@@ -7,6 +7,7 @@ import { loadUiAuditSeedContext, runAs } from './ui-audit-context.js';
 import { seedUiAuditMasterData } from './ui-audit-master-data.js';
 import { checkUiAuditMechanicQueue } from './ui-audit-mechanic.js';
 import { seedUiAuditHr } from './ui-audit-hr.js';
+import { seedUiAuditLabor } from './ui-audit-labor.js';
 import {
   seedUiAuditLoaners,
   seedUiAuditTyreSets,
@@ -29,6 +30,8 @@ export async function runUiAuditSeed(
   // Steps run as the seed admin at site MAIN; steps for GRZ switch the site themselves.
   await runAs(ctx, ctx.sites.main, async () => {
     const master = await seedUiAuditMasterData(ctx);
+    // Before the workshop step: the backdated KPI invoices take the lowest invoice numbers.
+    await seedUiAuditLabor(ctx, master);
     const workshop = await seedUiAuditWorkshop(ctx, master);
     await seedUiAuditSales(ctx, master);
     await seedUiAuditPurchasing(ctx);

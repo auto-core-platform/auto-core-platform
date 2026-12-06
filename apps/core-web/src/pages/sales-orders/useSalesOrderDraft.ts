@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
-import type { SalesOrderForm, SalesOrderPayload } from './sales-order-form'
+import { hasInvalidLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { attachSavedItemIds } from './sales-order-item-ids'
 
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
@@ -61,21 +61,29 @@ export function useSalesOrderDraft(
     }
   }, [toPayload, form])
 
-  const { saveStatus, triggerAutoSave } = useDebouncedAutoSave<SalesOrderForm>({
+  const { saveStatus, triggerAutoSave, markInvalid } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,
     shouldSave: (snapshot) => Boolean(snapshot.customer_id),
   })
 
   useEffect(() => {
     if (!form.formState.isDirty) return
+    if (hasInvalidLines(items)) {
+      markInvalid()
+      return
+    }
     triggerAutoSave({
       customer_id: customerId,
       notes,
       items,
     })
-  }, [customerId, notes, items, form.formState.isDirty, triggerAutoSave])
+  }, [customerId, notes, items, form.formState.isDirty, triggerAutoSave, markInvalid])
 
   const finish = async () => {
+    if (hasInvalidLines(items)) {
+      markInvalid()
+      return
+    }
     await triggerAutoSave(
       {
         customer_id: customerId,
@@ -91,5 +99,13 @@ export function useSalesOrderDraft(
     navigate('/sales-orders')
   }
 
-  return { saveStatus, finish }
+  // Entries the server does not have yet: never saved, or changed since the last confirmed save
+  // (pending, in flight or failed saves all leave lastSavedRef behind).
+  const hasUnsavedEntries = () => {
+    const values = form.getValues()
+    if (lastSavedRef.current === null) return values.items.length > 0
+    return JSON.stringify(toPayload(values)) !== lastSavedRef.current
+  }
+
+  return { saveStatus, finish, hasUnsavedEntries }
 }

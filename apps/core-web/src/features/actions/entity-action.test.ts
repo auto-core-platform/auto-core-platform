@@ -1,3 +1,5 @@
+import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
+import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -214,12 +216,14 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).edit,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
+      ...createPurchaseBillQuickCostActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
+      createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

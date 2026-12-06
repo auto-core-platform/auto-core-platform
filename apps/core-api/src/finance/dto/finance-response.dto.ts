@@ -44,6 +44,9 @@ export class FinanceSettingsResponseDto {
   bank_reconciliation_enabled!: boolean;
 
   @ApiProperty()
+  split_invoicing_enabled!: boolean;
+
+  @ApiProperty()
   dunning_enabled!: boolean;
 }
 

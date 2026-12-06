@@ -6,7 +6,10 @@ import {
   parseLocalDate,
 } from '../workshop/workshop-planner.time.js';
 import type { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
-import { deriveAttendanceState } from './hr-attendance.service.js';
+import {
+  deriveAttendanceState,
+  EFFECTIVE_ATTENDANCE_WHERE,
+} from './hr-attendance-sequence.js';
 import type { HrWorkScheduleService } from './hr-work-schedule.service.js';
 import { expectedMinutesForScheduleDay } from './hr-work-schedule.time.js';
 import { NotFoundException } from '@nestjs/common';
@@ -40,6 +43,7 @@ export async function loadPresentNowEmployeeIds(
     where: {
       tenant_id: tenantId,
       employee_id: { in: employeeIds },
+      ...EFFECTIVE_ATTENDANCE_WHERE,
     },
     orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
     select: {

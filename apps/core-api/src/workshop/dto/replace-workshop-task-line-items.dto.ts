@@ -1,4 +1,4 @@
-import { WorkshopLineItemType } from '@prisma/client';
+import { CostBearer, WorkshopLineItemType } from '@prisma/client';
 import {
   IsArray,
   IsEnum,
@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -92,6 +93,29 @@ export class ReplaceWorkshopTaskLineItemDto {
   @Min(0)
   @Type(() => Number)
   internalCostRate?: number;
+
+  @ApiPropertyOptional({
+    enum: CostBearer,
+    nullable: true,
+    description:
+      'Cost bearer of this line (AUT-640). Null/omitted = the task cost bearer.',
+  })
+  @IsOptional()
+  @IsEnum(CostBearer)
+  costBearer?: CostBearer | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 100,
+    nullable: true,
+    description: 'Share in percent the customer pays of a GOODWILL line.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  @Type(() => Number)
+  customerSharePct?: number | null;
 }
 
 export class ReplaceWorkshopTaskLineItemsDto {

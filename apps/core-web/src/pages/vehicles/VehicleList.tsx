@@ -5,12 +5,10 @@ import { useActionDialogParam } from '@/features/actions/use-action-dialog-param
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { toast } from 'sonner'
-import type { components } from '@/api/generated/openapi'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { CarFront } from 'lucide-react'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -20,7 +18,6 @@ import {
   InteractionErrorMarker,
   isDataTablePendingRow,
 } from '@/components/data-table/data-table-states'
-import { useCreateVehicle } from '@/api/vehicles'
 import { useVehicleListState } from '@/api/vehicle-list'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from '@/features/dashboard-widgets/sources'
@@ -32,11 +29,8 @@ import { MAX_VEHICLE_LIST_PAGE_SIZE, VEHICLE_LIST_PAGE_SIZE_OPTIONS } from '@/li
 import type { VehicleListRow } from '@/features/actions/vehicle-row-actions'
 import { VehiclePeekSheet } from '@/features/peek/VehiclePeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
-import {
-  describePendingCreateError,
-  useListPendingCreate,
-  type PendingCreateRow,
-} from '@/features/interaction/use-list-pending-create'
+import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
+import { useVehiclePendingCreate } from './useVehiclePendingCreate'
 import { useVehicleListRowBehaviour } from './useVehicleListRowBehaviour'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -183,27 +177,7 @@ export default function VehicleList() {
     }))
   }, [list.vehicles, t])
 
-  const createVehicle = useCreateVehicle()
-  const buildPendingRow = useCallback(
-    (localId: string, payload: components['schemas']['CreateVehicleDto']): VehicleRow => ({
-      id: localId,
-      vehicle: `${payload.make} ${payload.model}`,
-      year: payload.year,
-      vin: payload.vin || t('shared.notAvailable'),
-      plate: payload.plate || t('shared.notAvailable'),
-      customer: '',
-    }),
-    [t],
-  )
-  const pending = useListPendingCreate<components['schemas']['CreateVehicleDto'], VehicleRow>({
-    create: createVehicle.mutateAsync,
-    buildRow: buildPendingRow,
-    serverRows: rows,
-    dataUpdatedAt: list.dataUpdatedAt,
-    describeError: (error) =>
-      describePendingCreateError(error, { unconfirmed: t('dialog.createUnconfirmed'), failed: t('dialog.saveFailed') }),
-    onCreated: () => toast.success(t('dialog.created')),
-  })
+  const pending = useVehiclePendingCreate(list, rows)
 
   const dismissPending = pending.dismiss
   const peek = usePeekSearchParam()

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -10,14 +11,23 @@ import {
 } from "@/components/ui/command";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatCurrency } from "@/lib/utils";
+import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { InventoryItem, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
+
+function unitCostText(t: TFunction<"finance">, cost: number | null) {
+  return cost === null
+    ? t("purchaseOrders.detail.unitCostMissing")
+    : t("purchaseOrders.detail.unitCostLabel", { price: formatCurrency(cost) });
+}
 
 function PartSuggestions({
   items,
+  vendorId,
   hasVendorBrands,
   onSelect,
 }: {
   items: InventoryItem[];
+  vendorId: string | undefined;
   hasVendorBrands: boolean;
   onSelect: (item: InventoryItem) => void;
 }) {
@@ -52,7 +62,7 @@ function PartSuggestions({
                       </div>
                     </div>
                     <div className="shrink-0 text-right text-xs text-muted-foreground">
-                      <div>{formatCurrency(item.price)}</div>
+                      <div>{unitCostText(t, resolvePurchaseUnitCost(item, vendorId))}</div>
                       <div>{t("shared.stock", { count: item.quantity_available })}</div>
                     </div>
                   </div>
@@ -80,6 +90,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
     setShowSuggestions,
     filteredInventory,
     hasVendorBrands,
+    vendorId,
     isAdding,
     stagePart,
     confirmAddItem,
@@ -104,6 +115,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
           {showSuggestions && debouncedSearchQuery && (
             <PartSuggestions
               items={filteredInventory}
+              vendorId={vendorId}
               hasVendorBrands={hasVendorBrands}
               onSelect={stagePart}
             />

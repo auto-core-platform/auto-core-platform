@@ -1,4 +1,9 @@
-import { DiscountType, InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  DiscountType,
+  InvoiceTaxMode,
+  Prisma,
+} from '@prisma/client';
 import {
   aggregateRevenueReport,
   classifyRevenueSource,
@@ -30,6 +35,70 @@ function workshopInvoice(
 }
 
 describe('finance-revenue-report.aggregate', () => {
+  it('AUT-640: counts revenue per cost bearer, credit notes reduce their own bearer', () => {
+    const line = (id: string, price: string) => ({
+      id,
+      revenue_group_name: 'Labor',
+      quantity: d('1'),
+      unit_price: d(price),
+      line_total: d(price),
+      line_discount_type: null,
+      line_discount_value: null,
+      tax_rate: d('20'),
+    });
+    const report = aggregateRevenueReport({
+      period: { from: '2026-01-01', to: '2026-01-31', timezone: 'Europe/Vienna' },
+      site_id: null,
+      invoices: [
+        workshopInvoice({
+          id: 'inv-customer',
+          cost_bearer: CostBearer.CUSTOMER,
+          items: [line('l1', '100.00')],
+        }),
+        workshopInvoice({
+          id: 'inv-warranty',
+          cost_bearer: CostBearer.WARRANTY,
+          items: [line('l2', '60.00')],
+        }),
+        workshopInvoice({ id: 'inv-legacy', items: [line('l3', '10.00')] }),
+      ],
+      creditNotes: [
+        {
+          id: 'cn-1',
+          total_net: d('60.00'),
+          total_tax: d('12.00'),
+          total_gross: d('72.00'),
+          snapshot: null,
+          original_invoice: {
+            workshop_order_id: 'wo-1',
+            vehicle_sale_id: null,
+            cost_bearer: CostBearer.WARRANTY,
+            tax_mode: InvoiceTaxMode.STANDARD,
+            total_tax: d('12.00'),
+          },
+          items: [
+            {
+              snapshot: { net: '60.00', tax: '12.00', gross: '72.00' },
+              original_invoice_item: { revenue_group_name: 'Labor' },
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      report.by_cost_bearer.map((row) => [row.cost_bearer, row.net.toFixed(2)]),
+    ).toEqual([
+      [CostBearer.CUSTOMER, '110.00'],
+      [CostBearer.WARRANTY, '0.00'],
+    ]);
+    // The bearers add up to the report total.
+    expect(
+      report.by_cost_bearer
+        .reduce((sum, row) => sum.add(row.net), d('0'))
+        .toFixed(2),
+    ).toBe(report.totals.net.toFixed(2));
+  });
+
   it('classifies workshop, vehicle sales, and other sources', () => {
     expect(
       classifyRevenueSource({

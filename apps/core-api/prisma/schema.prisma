@@ -242,6 +242,7 @@ model Tenant {
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
+  scannerReceiptReversals          ScannerReceiptReversal[]
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
   pushPreferences                  PushPreference[]
@@ -251,6 +252,7 @@ model Tenant {
   savedViewImports                 SavedViewImport[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
+  costBearerPayers                 CostBearerPayer[]
   salesOrderItemPicks              SalesOrderItemPick[]
 
   @@map("tenants")
@@ -746,12 +748,15 @@ model BankTransaction {
   bank_ref                  String
   payments                  Payment[]
   status                    BankTransactionStatus @default(UNMATCHED)
+  // AUT-1313: MATCHED but not fully allocated; maintained by the allocation service on every confirm and undo.
+  has_open_remainder        Boolean               @default(false)
   version                   Int                   @default(1)
   createdAt                 DateTime              @default(now())
   updatedAt                 DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
+  @@index([tenant_id, has_open_remainder, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, status, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, legal_entity_id, booking_date(sort: Desc), id(sort: Desc)])
@@ -1163,6 +1168,8 @@ model FinanceSettings {
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
   estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
+  /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
+  split_invoicing_enabled        Boolean   @default(false)
   dunning_enabled                Boolean   @default(false)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
@@ -1281,6 +1288,7 @@ model Brand {
   marginRules              MarginRule[]
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
   laborPackages            LaborPackage[]
+  costBearerPayers         CostBearerPayer[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
@@ -2100,26 +2108,47 @@ model ScannerWrite {
 /// One scanner goods receipt on a purchase order line (ADR-0044 section 7). It is the data source for the cap of a
 /// later receipt reversal; the ledger row it refers to is the `PURCHASE_RECEIPT` the receipt posted.
 model ScannerReceipt {
-  id                      String              @id @default(uuid())
+  id                      String                   @id @default(uuid())
   tenant_id               String
-  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant                  Tenant                   @relation(fields: [tenant_id], references: [id])
   /// Plain id without a foreign key: receipts outlive the removal of the device (the reversal cap needs them).
   scanner_installation_id String
   user_id                 String
-  user                    User                @relation(fields: [user_id], references: [id])
+  user                    User                     @relation(fields: [user_id], references: [id])
   purchase_order_item_id  String
-  purchase_order_item     PurchaseOrderItem   @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
-  quantity                Decimal             @db.Decimal(10, 3)
+  purchase_order_item     PurchaseOrderItem        @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  reversals               ScannerReceiptReversal[]
+  quantity                Decimal                  @db.Decimal(10, 3)
   /// Where the stock went: the default bin, the General Bin or the job tote of a reserved line.
   target_location_id      String
   /// The line's `unit_cost` at receipt time, the value a reversal removes.
-  unit_cost               Decimal             @db.Decimal(10, 2)
+  unit_cost               Decimal                  @db.Decimal(10, 2)
   ledger_transaction_id   String
-  created_at              DateTime            @default(now())
+  created_at              DateTime                 @default(now())
 
+  @@unique([tenant_id, id])
   @@index([tenant_id, purchase_order_item_id])
   @@index([tenant_id, scanner_installation_id])
   @@map("scanner_receipts")
+}
+
+/// A scanner receipt reversal (ADR-0044 section 7): `quantity` of one `ScannerReceipt` taken back by the negative
+/// `PURCHASE_RECEIPT` ledger row. Partial and repeated, so several rows may point at one receipt; the receipt's
+/// open quantity is its quantity minus the sum of these.
+model ScannerReceiptReversal {
+  id                    String         @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant         @relation(fields: [tenant_id], references: [id])
+  scanner_receipt_id    String
+  scanner_receipt       ScannerReceipt @relation(fields: [tenant_id, scanner_receipt_id], references: [tenant_id, id])
+  /// The negative ledger row this reversal posted.
+  ledger_transaction_id String
+  /// Positive: the quantity taken back from the receipt.
+  quantity              Decimal        @db.Decimal(10, 3)
+  created_at            DateTime       @default(now())
+
+  @@index([tenant_id, scanner_receipt_id])
+  @@map("scanner_receipt_reversals")
 }
 
 model DecisionShadowLog {
@@ -2362,6 +2391,7 @@ model Customer {
   sales_orders               SalesOrder[]
   workshop_orders            WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
   bill_to_workshop_orders    WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
+  cost_bearer_payers         CostBearerPayer[]
   vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
   vehicle_sales              VehicleSale[]
   loaner_bookings            LoanerBooking[]
@@ -4012,6 +4042,11 @@ model Invoice {
   legal_entity_id   String?
   legal_entity      LegalEntity?   @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   tax_mode          InvoiceTaxMode @default(STANDARD)
+  /// AUT-640: who bears the cost of the invoiced lines (CUSTOMER unless split invoicing is on).
+  cost_bearer       CostBearer     @default(CUSTOMER)
+  /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.
+  warranty_claim_id String?
+  warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
 
   status   InvoiceStatus @default(DRAFT)
   date     DateTime      @default(now())
@@ -4056,9 +4091,12 @@ model Invoice {
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@unique([tenant_id, draft_number])
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
-  @@unique([tenant_id, workshop_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
+  // AUT-640 (split-invoicing spec): at most one invoice per (order, cost bearer, payer); a cancelled
+  // invoice keeps its group, it is never recycled. NULL workshop_order_id (other sources) never collides.
+  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id]) // tenant-scoped
+  @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])
   @@index([tenant_id, legal_entity_id, date])
@@ -4478,6 +4516,7 @@ enum AttendanceEventSource {
   SELF
   MANAGER
   AUTO_SHIFT_CLOSE
+  CORRECTION
 }
 
 model AttendanceEvent {
@@ -4492,9 +4531,17 @@ model AttendanceEvent {
   note        String?
   createdAt   DateTime              @default(now())
 
+  // Append-only corrections (AUT-1377): an original row is never edited. A cancel row (voids_original) or a
+  // replacement row (CORRECTION) points at the original via corrects_event_id.
+  corrects_event_id String?
+  corrects_event    AttendanceEvent?  @relation("AttendanceCorrection", fields: [tenant_id, corrects_event_id], references: [tenant_id, id], onDelete: Restrict)
+  corrections       AttendanceEvent[] @relation("AttendanceCorrection")
+  voids_original    Boolean           @default(false)
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, occurred_at])
+  @@index([tenant_id, corrects_event_id])
   @@map("attendance_events")
 }
 
@@ -4604,7 +4651,7 @@ model WorkshopOrder {
   media                           WorkshopMedia[]
   check_in                        WorkshopCheckIn?
   tasks                           WorkshopTask[]
-  invoice                         Invoice?
+  invoices                        Invoice[]
   estimates                       WorkshopEstimate[]
   notification_outbox             NotificationOutbox[]
   vehicle_ledger_entries          VehicleLedgerEntry[]
@@ -4900,6 +4947,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_ACCEPTED
   /// AUT-1155 ADR-0041 §8: neutral notice that a request was rejected or its hold expired.
   ONLINE_BOOKING_REJECTED
+  /// AUT-1876: the six-digit confirmation code of an online booking request, mailed to the customer.
+  ONLINE_BOOKING_OTP
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
 }
@@ -5473,6 +5522,11 @@ model WorkshopTask {
   status         WorkshopTaskStatus @default(NOT_STARTED)
   mechanic_notes String?
 
+  /// AUT-640: default cost bearer of the task's lines (a line can override it).
+  cost_bearer       CostBearer     @default(CUSTOMER)
+  warranty_claim_id String?
+  warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.
   // Bay precedence: task.bay_id > order.bay_id.
@@ -5498,6 +5552,7 @@ model WorkshopTask {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([tenant_id, warranty_claim_id])
   @@index([tenant_id, mechanic_id], map: "idx_workshop_tasks_tenant_id_mechanic_id")
   @@index([tenant_id, bay_id], map: "idx_workshop_tasks_tenant_id_bay_id")
   @@index([scheduled_date], map: "idx_workshop_tasks_scheduled_date")
@@ -5539,6 +5594,10 @@ model WorkshopTaskLineItem {
   package_version_id        String?                          @db.Uuid
   package_version           LaborPackageVersion?             @relation(fields: [tenant_id, package_version_id], references: [tenant_id, id], onDelete: Restrict)
   package_group_id          String?                          @db.Uuid
+  /// AUT-640: null = the task's cost bearer.
+  cost_bearer               CostBearer?
+  /// AUT-640: share of a GOODWILL line the customer pays (0-100).
+  customer_share_pct        Decimal?                         @db.Decimal(5, 2)
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -5892,16 +5951,17 @@ model LaborEntry {
 }
 
 model LaborPriceGroup {
-  id          String     @id @default(uuid()) @db.Uuid
-  tenant_id   String
-  tenant      Tenant     @relation(fields: [tenant_id], references: [id])
-  code        String
-  name        String
-  hourly_rate Decimal    @db.Decimal(10, 2)
-  is_active   Boolean    @default(true)
-  customers   Customer[]
-  created_at  DateTime   @default(now())
-  updated_at  DateTime   @updatedAt
+  id                 String            @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant            @relation(fields: [tenant_id], references: [id])
+  code               String
+  name               String
+  hourly_rate        Decimal           @db.Decimal(10, 2)
+  is_active          Boolean           @default(true)
+  customers          Customer[]
+  cost_bearer_payers CostBearerPayer[]
+  created_at         DateTime          @default(now())
+  updated_at         DateTime          @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -6160,6 +6220,28 @@ enum CostBearer {
   WARRANTY
   GOODWILL
   INTERNAL
+}
+
+/// AUT-640: "warranty/goodwill of make X is billed to payer Y at labor price group Z".
+/// brand_id null = default payer for all makes of that cost bearer. Uniqueness per
+/// (tenant, cost_bearer, brand) is enforced by SQL partial unique indexes.
+model CostBearerPayer {
+  id                   String           @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant           @relation(fields: [tenant_id], references: [id])
+  cost_bearer          CostBearer
+  brand_id             Int?
+  brand                Brand?           @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade)
+  payer_customer_id    String
+  payer_customer       Customer         @relation(fields: [tenant_id, payer_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  labor_price_group_id String?          @db.Uuid
+  labor_price_group    LaborPriceGroup? @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, cost_bearer])
+  @@map("cost_bearer_payers")
 }
 
 enum LegacyDocumentType {
@@ -6546,6 +6628,8 @@ model WarrantyClaim {
   submitted_at       DateTime?
   closed_at          DateTime?
   lines              WarrantyClaimLine[]
+  tasks              WorkshopTask[]
+  invoices           Invoice[]
 
   pdf_storage_bucket   String?
   pdf_storage_key      String?

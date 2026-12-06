@@ -7,6 +7,9 @@ type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
     brand: true;
     stocks: { include: { location: true } };
     superseded_by: { select: { id: true; sku: true } };
+    vendorArticles: {
+      select: { vendor_id: true; last_cost: true; updatedAt: true };
+    };
     defaultLocations: {
       select: {
         warehouse_root_id: true;
@@ -48,6 +51,25 @@ function pickListDefaultLocationName(
   return preferred?.location.name ?? null;
 }
 
+/** Newest supplier price per vendor (purchase-side price source, before `cost_price`). */
+function toVendorCosts(
+  articles: CatalogItemWithStocksAndBrand['vendorArticles'],
+): { vendor_id: string; last_cost: number }[] {
+  const newestFirst = [...(articles ?? [])].sort(
+    (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+  );
+  const byVendor = new Map<string, number>();
+  for (const article of newestFirst) {
+    if (article.last_cost !== null && !byVendor.has(article.vendor_id)) {
+      byVendor.set(article.vendor_id, Number(article.last_cost));
+    }
+  }
+  return [...byVendor].map(([vendor_id, last_cost]) => ({
+    vendor_id,
+    last_cost,
+  }));
+}
+
 export function transformInventoryListItem(
   item: CatalogItemWithStocksAndBrand,
   atpService: AtpService,
@@ -77,6 +99,7 @@ export function transformInventoryListItem(
     brand_id: item.brand_id,
     price: Number(item.retail_price),
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
+    vendor_costs: toVendorCosts(item.vendorArticles),
     status,
     quantity_available: available,
     warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',

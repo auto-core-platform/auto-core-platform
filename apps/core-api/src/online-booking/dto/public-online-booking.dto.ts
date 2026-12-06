@@ -72,6 +72,12 @@ export class PublicSiteProfileDto {
   @ApiProperty({ description: 'How long a verified hold lasts, in hours' })
   holdTtlHours!: number;
 
+  @ApiProperty({
+    description:
+      'False while no email can be sent: the confirmation code would not reach the customer',
+  })
+  emailDeliveryAvailable!: boolean;
+
   @ApiProperty({ type: [PublicAppointmentTypeDto] })
   appointmentTypes!: PublicAppointmentTypeDto[];
 }

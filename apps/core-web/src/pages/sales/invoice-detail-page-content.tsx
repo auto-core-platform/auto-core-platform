@@ -7,6 +7,7 @@ import { useInvoice } from '@/api/sales'
 import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-dialog-content'
+import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import type { SettlementResponse } from '@/api/useInvoiceSettlement'
@@ -31,8 +32,6 @@ import { toNumber } from './invoice-detail-lines'
 import { resolveSettlementOutstanding } from './invoice-balance-display'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-
-const SETTLEMENT_STATUSES = new Set(['ISSUED', 'PAID'])
 
 const formatDate = (value: string) => formatDateShort(value)
 
@@ -131,7 +130,7 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
 }
 
 function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDetailViewProps) {
-  const showSettlement = Boolean(invoice.workshop_order_id) && SETTLEMENT_STATUSES.has(invoice.status)
+  const showSettlement = isSettleableStatus(invoice.status) || invoice.status === 'PAID'
 
   return (
     <div className="space-y-6">
