@@ -6,6 +6,7 @@ import {
 import {
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
+  LOANER_FEE_REASON_REQUIRED,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FLEET_NOT_BOOKABLE,
   LOANER_FORBIDDEN_WRITE,
@@ -81,5 +82,13 @@ export function loanerFleetNotBookableException(
   return new BadRequestException({
     code: LOANER_FLEET_NOT_BOOKABLE,
     message,
+  });
+}
+
+export function loanerFeeReasonRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_FEE_REASON_REQUIRED,
+    message:
+      'A reason is required when the proposed loaner cost is changed or not charged to the customer.',
   });
 }

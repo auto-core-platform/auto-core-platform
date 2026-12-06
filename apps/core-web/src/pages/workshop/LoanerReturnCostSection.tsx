@@ -1,0 +1,107 @@
+import { useTranslation } from 'react-i18next'
+import { formatCurrency } from '@/lib/format'
+import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  loanerCostNeedsReason,
+  type LoanerCostBearer,
+  type LoanerReturnCostForm,
+} from './loaner-return-cost'
+
+type Props = {
+  preview: LoanerReturnCostPreview
+  fuelIn: string
+  form: LoanerReturnCostForm
+  onChange: (form: LoanerReturnCostForm) => void
+}
+
+const BEARERS: LoanerCostBearer[] = ['CUSTOMER', 'GOODWILL', 'WARRANTY']
+
+export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Props) {
+  const { t } = useTranslation('workshop')
+  const fuelInValue = Number(fuelIn)
+  const showFuel = fuelIn.trim() !== '' && Number.isFinite(fuelInValue) && preview.fuelOut != null
+  const needsReason = loanerCostNeedsReason(form, preview)
+
+  return (
+    <section className='space-y-3 rounded-md border border-border p-3' aria-label={t('loaner.cost.title')}>
+      <h3 className='text-sm font-semibold'>{t('loaner.cost.title')}</h3>
+      <dl className='grid grid-cols-2 gap-x-3 gap-y-1 text-sm' data-testid='loaner-cost-breakdown'>
+        <dt className='text-muted-foreground'>{t('loaner.cost.dailyRate')}</dt>
+        <dd className='text-right tabular-nums'>
+          {preview.dailyRateCents == null
+            ? t('loaner.cost.noRate')
+            : formatCurrency(preview.dailyRateCents / 100)}
+        </dd>
+        <dt className='text-muted-foreground'>{t('loaner.cost.days')}</dt>
+        <dd className='text-right tabular-nums'>
+          {t('loaner.cost.daysValue', { actual: preview.actualDays, planned: preview.plannedDays })}
+        </dd>
+        {preview.lateDays > 0 ? (
+          <>
+            <dt className='text-muted-foreground'>{t('loaner.cost.late')}</dt>
+            <dd className='text-right tabular-nums'>{t('loaner.cost.lateValue', { count: preview.lateDays })}</dd>
+          </>
+        ) : null}
+        {showFuel ? (
+          <>
+            <dt className='text-muted-foreground'>{t('loaner.cost.fuel')}</dt>
+            <dd className='text-right tabular-nums'>
+              {t('loaner.cost.fuelValue', { out: preview.fuelOut, in: fuelInValue })}
+            </dd>
+          </>
+        ) : null}
+        <dt className='font-medium'>{t('loaner.cost.proposal')}</dt>
+        <dd className='text-right font-medium tabular-nums'>{formatCurrency(preview.suggestedCents / 100)}</dd>
+      </dl>
+      <div className='grid gap-3 sm:grid-cols-2'>
+        <div className='space-y-2'>
+          <Label htmlFor='return-cost-bearer'>{t('loaner.cost.bearer')}</Label>
+          <Select
+            value={form.bearer}
+            onValueChange={(value) => onChange({ ...form, bearer: value as LoanerCostBearer })}
+          >
+            <SelectTrigger id='return-cost-bearer' className='h-11'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {BEARERS.map((bearer) => (
+                <SelectItem key={bearer} value={bearer}>
+                  {t(`loaner.cost.bearers.${bearer}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className='space-y-2'>
+          <Label htmlFor='return-cost-amount'>{t('loaner.cost.amount')}</Label>
+          <Input
+            id='return-cost-amount'
+            inputMode='decimal'
+            className='h-11'
+            value={form.amount}
+            onChange={(event) => onChange({ ...form, amount: event.target.value })}
+          />
+        </div>
+      </div>
+      {needsReason ? (
+        <div className='space-y-2'>
+          <Label htmlFor='return-cost-reason'>{t('loaner.cost.reason')}</Label>
+          <Input
+            id='return-cost-reason'
+            className='h-11'
+            value={form.reason}
+            onChange={(event) => onChange({ ...form, reason: event.target.value })}
+          />
+        </div>
+      ) : null}
+      {!preview.workshopOrderId ? (
+        <p className='text-xs text-muted-foreground'>{t('loaner.cost.noOrder')}</p>
+      ) : preview.orderInvoiced ? (
+        <p className='text-xs text-destructive'>{t('loaner.cost.orderInvoiced')}</p>
+      ) : null}
+    </section>
+  )
+}

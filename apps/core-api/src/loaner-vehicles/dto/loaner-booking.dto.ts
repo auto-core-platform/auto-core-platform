@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -10,7 +11,13 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LoanerBookingStatus } from '@prisma/client';
+import { CostBearer, LoanerBookingStatus } from '@prisma/client';
+
+export const LOANER_RETURN_COST_BEARERS = [
+  CostBearer.CUSTOMER,
+  CostBearer.GOODWILL,
+  CostBearer.WARRANTY,
+] as const;
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -116,6 +123,59 @@ export class ReturnLoanerBookingDto {
   @IsOptional()
   @IsString()
   damageNotesIn?: string;
+
+  @ApiPropertyOptional({
+    enum: LOANER_RETURN_COST_BEARERS,
+    description: 'Who bears the loaner cost (default CUSTOMER).',
+  })
+  @IsOptional()
+  @IsIn(LOANER_RETURN_COST_BEARERS)
+  costBearer?: (typeof LOANER_RETURN_COST_BEARERS)[number];
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description:
+      'Loaner cost in cents; defaults to the proposal (actual days x daily rate).',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  feeCents?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Reason; required when the cost differs from the proposal or is not charged to the customer.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  feeReason?: string;
+}
+
+export class LoanerReturnCostPreviewDto {
+  @ApiProperty({ type: Number, nullable: true })
+  dailyRateCents!: number | null;
+
+  @ApiProperty()
+  plannedDays!: number;
+
+  @ApiProperty()
+  actualDays!: number;
+
+  @ApiProperty()
+  lateDays!: number;
+
+  @ApiProperty()
+  suggestedCents!: number;
+
+  @ApiProperty({ type: Number, nullable: true })
+  fuelOut!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  workshopOrderId!: string | null;
+
+  @ApiProperty()
+  orderInvoiced!: boolean;
 }
 
 export class LoanerOverdueQueryDto {
@@ -214,6 +274,12 @@ export class LoanerBookingResponseDto {
 
   @ApiProperty()
   updatedAt!: Date;
+
+  @ApiPropertyOptional({
+    enum: ['ATTACHED', 'NOT_CHARGED', 'NO_ORDER', 'ORDER_INVOICED'],
+    description: 'Set on return: what happened with the loaner cost.',
+  })
+  feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
 
   @ApiPropertyOptional({ type: () => LoanerBookingCustomerSummaryDto })
   customer?: LoanerBookingCustomerSummaryDto;

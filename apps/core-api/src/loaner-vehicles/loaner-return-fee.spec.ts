@@ -1,0 +1,192 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { CostBearer, LoanerBookingStatus } from '@prisma/client';
+import { LOANER_FEE_REASON_REQUIRED } from './loaner.constants.js';
+import { setLoanerNowForTests } from './loaner-clock.js';
+import { LoanerVehiclesService } from './loaner-vehicles.service.js';
+
+const NOW = new Date('2026-10-13T09:00:00.000Z');
+
+function bookingRow(orderId: string | null) {
+  return {
+    id: 'b-1',
+    loaner_vehicle_id: 'lv-1',
+    workshop_order_id: orderId,
+    customer_id: 'c-1',
+    planned_from: new Date('2026-10-10T08:00:00.000Z'),
+    planned_to: new Date('2026-10-12T08:00:00.000Z'),
+    status: LoanerBookingStatus.HANDED_OVER,
+    handed_over_at: new Date('2026-10-10T09:00:00.000Z'),
+    returned_at: null,
+    odometer_out: 100,
+    odometer_in: null,
+    fuel_out: 80,
+    fuel_in: null,
+    damage_notes_out: null,
+    damage_notes_in: null,
+    driver_licence_checked: true,
+    licence_checked_by_id: null,
+    notes: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
+}
+
+function setup(options: {
+  orderId: string | null;
+  orderStatus?: string;
+  assertWriteAccess?: jest.Mock;
+}) {
+  const lineCreate = jest.fn().mockResolvedValue({});
+  const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const tx = {
+    loanerBooking: {
+      updateMany,
+      findFirstOrThrow: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    loanerVehicle: { updateMany: jest.fn(), findFirst: jest.fn() },
+    workshopOrder: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ status: options.orderStatus ?? 'IN_PROGRESS' }),
+    },
+    workshopTask: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
+      create: jest.fn(),
+    },
+    workshopTaskLineItem: { create: lineCreate },
+  };
+  const prisma = {
+    loanerBooking: { findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)) },
+    loanerVehicle: {
+      findFirst: jest.fn().mockResolvedValue({ daily_rate_cents: 3900 }),
+    },
+    workshopOrder: tx.workshopOrder,
+    $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+  };
+  const service = new LoanerVehiclesService(
+    prisma as never,
+    { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
+    { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
+    { assertWriteAccess: options.assertWriteAccess ?? jest.fn() } as never,
+  );
+  const syncStub = service as unknown as {
+    syncLoanerVehicleStatus: jest.Mock;
+  };
+  syncStub.syncLoanerVehicleStatus = jest.fn().mockResolvedValue(undefined);
+  return { service, lineCreate, updateMany, prisma };
+}
+
+describe('LoanerVehiclesService.returnBooking fee', () => {
+  beforeEach(() => setLoanerNowForTests(NOW));
+  afterEach(() => setLoanerNowForTests(undefined));
+
+  const dto = { odometerIn: 200, fuelIn: 20 };
+
+  it('attaches days x daily rate as FEE line on the linked order', async () => {
+    const { service, lineCreate } = setup({ orderId: 'o-1' });
+    const result = await service.returnBooking('b-1', dto);
+    expect(result.feeOutcome).toBe('ATTACHED');
+    const data = lineCreate.mock.calls[0][0].data;
+    expect(data).toMatchObject({
+      tenant_id: 't-1',
+      workshop_task_id: 'task-1',
+      type: 'FEE',
+      item_no: 'LEIH',
+      cost_bearer: CostBearer.CUSTOMER,
+    });
+    expect(Number(data.quantity)).toBe(3);
+    expect(Number(data.unit_price)).toBe(39);
+  });
+
+  it('books an adjusted amount as one line with the reason', async () => {
+    const { service, lineCreate, updateMany } = setup({ orderId: 'o-1' });
+    await service.returnBooking('b-1', {
+      ...dto,
+      feeCents: 5000,
+      feeReason: 'Tankdifferenz',
+    });
+    const data = lineCreate.mock.calls[0][0].data;
+    expect(Number(data.quantity)).toBe(1);
+    expect(Number(data.unit_price)).toBe(50);
+    expect(data.fitment_notes).toBe('Tankdifferenz');
+    expect(updateMany.mock.calls[0][0].data.notes).toContain('Tankdifferenz');
+  });
+
+  it('books goodwill with zero customer share', async () => {
+    const { service, lineCreate } = setup({ orderId: 'o-1' });
+    await service.returnBooking('b-1', {
+      ...dto,
+      costBearer: CostBearer.GOODWILL,
+      feeReason: 'Kulanz',
+    });
+    const data = lineCreate.mock.calls[0][0].data;
+    expect(data.cost_bearer).toBe(CostBearer.GOODWILL);
+    expect(Number(data.customer_share_pct)).toBe(0);
+  });
+
+  it('requires a reason for a changed amount, 0 or non-customer bearer', async () => {
+    for (const extra of [
+      { feeCents: 0 },
+      { feeCents: 100 },
+      { costBearer: CostBearer.WARRANTY },
+    ]) {
+      const { service, lineCreate } = setup({ orderId: 'o-1' });
+      const error = await service
+        .returnBooking('b-1', { ...dto, ...extra })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(
+        ((error as BadRequestException).getResponse() as { code: string }).code,
+      ).toBe(LOANER_FEE_REASON_REQUIRED);
+      expect(lineCreate).not.toHaveBeenCalled();
+    }
+  });
+
+  it('writes no line for 0 with reason, without order, or on an invoiced order', async () => {
+    const zero = setup({ orderId: 'o-1' });
+    expect(
+      (await zero.service.returnBooking('b-1', { ...dto, feeCents: 0, feeReason: 'Kulanz' }))
+        .feeOutcome,
+    ).toBe('NOT_CHARGED');
+    const none = setup({ orderId: null });
+    expect((await none.service.returnBooking('b-1', dto)).feeOutcome).toBe('NO_ORDER');
+    const invoiced = setup({ orderId: 'o-1', orderStatus: 'INVOICED' });
+    expect((await invoiced.service.returnBooking('b-1', dto)).feeOutcome).toBe(
+      'ORDER_INVOICED',
+    );
+    for (const s of [zero, none, invoiced]) {
+      expect(s.lineCreate).not.toHaveBeenCalled();
+    }
+  });
+
+  it('previews the cost by actual duration', async () => {
+    const { service } = setup({ orderId: 'o-1', orderStatus: 'INVOICED' });
+    const preview = await service.getReturnCostPreview('b-1');
+    expect(preview).toMatchObject({
+      dailyRateCents: 3900,
+      actualDays: 3,
+      lateDays: 1,
+      suggestedCents: 11700,
+      fuelOut: 80,
+      workshopOrderId: 'o-1',
+      orderInvoiced: true,
+    });
+  });
+
+  it('answers 403 on preview and return for roles without write access', async () => {
+    const deny = jest.fn().mockRejectedValue(new ForbiddenException());
+    const { service, prisma, lineCreate } = setup({
+      orderId: 'o-1',
+      assertWriteAccess: deny,
+    });
+    await expect(service.getReturnCostPreview('b-1')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(service.returnBooking('b-1', dto)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(lineCreate).not.toHaveBeenCalled();
+  });
+});
