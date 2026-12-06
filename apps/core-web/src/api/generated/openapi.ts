@@ -19290,6 +19290,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `invoice_number` or `date` (default). */
                 sortField?: "invoice_number" | "date";
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -19408,6 +19410,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
