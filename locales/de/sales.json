@@ -216,7 +216,7 @@
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
         "title": "Eingaben verwerfen?",
-        "description": "Die erfassten Positionen sind noch nicht gespeichert.",
+        "message": "Die erfassten Positionen sind noch nicht gespeichert.",
         "stay": "Bleiben",
         "discard": "Verwerfen"
       }

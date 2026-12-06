@@ -52,7 +52,7 @@ export function useSalesOrderCreateGuards(
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orders.create.leave.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('orders.create.leave.description')}</AlertDialogDescription>
+          <AlertDialogDescription>{t('orders.create.leave.message')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="max-sm:min-h-11">{t('orders.create.leave.stay')}</AlertDialogCancel>
@@ -71,5 +71,5 @@ export function useSalesOrderCreateGuards(
     </AlertDialog>
   )
 
-  return { customerFieldRef, done, leave, leaveDialog }
+  return { customerFieldRef, done, navigate: leave, leaveDialog }
 }

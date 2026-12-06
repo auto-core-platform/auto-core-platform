@@ -168,7 +168,7 @@ export default function SalesOrderCreate() {
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
   const { saveStatus, finish, hasUnsavedEntries } = useSalesOrderDraft(form, toSalesOrderPayload)
-  const { customerFieldRef, done: handleDone, leave, leaveDialog } = useSalesOrderCreateGuards(
+  const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
     hasUnsavedEntries,
@@ -187,7 +187,7 @@ export default function SalesOrderCreate() {
         className="mb-0"
         leading={
           <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
-            <button aria-label={t('orders.create.backAria')} onClick={() => leave(-1)}>
+            <button aria-label={t('orders.create.backAria')} onClick={() => navigate(-1)}>
               <ArrowLeft className="h-4 w-4" />
             </button>
           </Button>
@@ -249,7 +249,7 @@ export default function SalesOrderCreate() {
           <SalesOrderLinesCard form={form} lines={lines} />
 
           <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={() => leave('/sales-orders')}>
+            <Button type="button" variant="outline" onClick={() => navigate('/sales-orders')}>
               {t('shared.cancel')}
             </Button>
             <Button type="button" size="lg" onClick={handleDone}>

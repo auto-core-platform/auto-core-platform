@@ -216,7 +216,7 @@
       "customerRequired": "Please select a customer",
       "leave": {
         "title": "Discard entries?",
-        "description": "The entered lines are not saved yet.",
+        "message": "The entered lines are not saved yet.",
         "stay": "Stay",
         "discard": "Discard"
       }
