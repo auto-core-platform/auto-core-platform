@@ -1100,14 +1100,141 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     );
   });
 
-  it('ignores draft and void credit notes (only FINALIZED is requested)', async () => {
-    const { prisma, service } = reportService({ ...base, invoices: [invoice] });
+  it('counts no order when a partial credit and a FULL remainder add up to the invoice', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: originalInvoice,
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+        {
+          id: 'credit-2',
+          date: new Date('2026-01-11T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('250.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '2.00', '200.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
 
     const report = await service.getReport(query);
 
-    const where = prisma.creditNote.findMany.mock.calls[0][0].where;
-    expect(where.status).toBe('FINALIZED');
-    expect(report.totals.labor_net_revenue).toBe('300.00');
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '0.00',
+      parts_net_revenue: '0.00',
+      sold_hours: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+    expect(report.data[0]).toMatchObject({
+      sold_hours: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+  });
+
+  it('keeps the order in the invoice week and shows no negative orders in the credit week', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-12T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('350.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '3.00', '300.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport({ ...query, groupBy: 'week' });
+
+    const rows = report.data.filter((row) => row.labor_net_revenue !== '0.00');
+    expect(rows.map((row) => row.closed_orders)).toEqual([1, 0]);
+    expect(rows.map((row) => row.average_net_revenue_per_order)).toEqual(['350.00', null]);
+    expect(rows.map((row) => row.labor_net_revenue)).toEqual(['300.00', '-300.00']);
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+  });
+
+  it('keeps an order with a second, uncredited invoice in the total count', async () => {
+    const secondInvoice = {
+      id: 'invoice-2',
+      date: new Date('2026-01-04T10:00:00.000Z'),
+      total_net: new Prisma.Decimal('20.00'),
+      workshop_order: order,
+      items: [{ id: 'item-extra', ...invoiceItem('Service', '1.00', '20.00', '20.00', 'Labor') }],
+    };
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice, secondInvoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('350.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '3.00', '300.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
     expect(report.totals.closed_orders).toBe(1);
+    expect(report.totals.average_net_revenue_per_order).toBe('20.00');
+  });
+
+  it('splits a credit across several mechanics like the invoice and keeps the total consistent', async () => {
+    const twoMechanicOrder = {
+      id: 'order-1',
+      mechanic_id: null,
+      tasks: [
+        { mechanic_id: 'employee-1', line_items: [line('LABOR', 'Service', '2.00')] },
+        { mechanic_id: 'employee-2', line_items: [line('LABOR', 'Service', '1.00')] },
+      ],
+    };
+    const items = [{ id: 'item-labor', ...invoiceItem('Service', '3.00', '100.00', '300.00', 'Labor') }];
+    const { service } = reportService({
+      employees: [
+        { id: 'employee-1', name: 'Alex Mechanic' },
+        { id: 'employee-2', name: 'Sam Mechanic' },
+      ],
+      schedules: [schedule, { ...schedule, employee_id: 'employee-2' }],
+      invoices: [{ ...invoice, total_net: new Prisma.Decimal('300.00'), workshop_order: twoMechanicOrder, items }],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: { id: 'invoice-1', total_net: new Prisma.Decimal('300.00'), workshop_order: twoMechanicOrder, items },
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.data.map((row) => row.labor_net_revenue)).toEqual(['133.33', '66.67']);
+    expect(report.data.map((row) => row.sold_hours)).toEqual(['1.33', '0.67']);
+    expect(report.totals).toMatchObject({ labor_net_revenue: '200.00', sold_hours: '2.00', closed_orders: 1 });
   });
 });

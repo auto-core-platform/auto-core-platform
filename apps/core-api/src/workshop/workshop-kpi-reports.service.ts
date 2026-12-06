@@ -223,9 +223,8 @@ function roundHours(minutes: number): Prisma.Decimal {
 
 function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   const availableHours = roundHours(value.availableMinutes);
-  const avgRevenue = value.closedOrders
-    ? value.revenue.dividedBy(value.closedOrders)
-    : null;
+  const avgRevenue =
+    value.closedOrders > 0 ? value.revenue.dividedBy(value.closedOrders) : null;
   return {
     key: value.key,
     period: value.period,
@@ -645,7 +644,9 @@ function addInvoiceToMechanics(
 function addInvoices(
   buckets: ReportBuckets,
   invoices: ReportInvoice[],
+  creditNotes: ReportCreditNote[],
 ): InvoiceTotals {
+  const fullCredits = fullCreditDates(invoices, creditNotes);
   const totals: InvoiceTotals = {
     orderIds: new Set<string>(),
     creditedNet: new Prisma.Decimal(0),
@@ -656,8 +657,15 @@ function addInvoices(
   for (const invoice of invoices) {
     const order = invoice.workshop_order;
     if (!order) continue;
-    totals.orderIds.add(order.id);
     const period = periodForInstant(buckets, invoice.date);
+    const fullCreditDate = fullCredits.get(invoice.id);
+    // Fully credited by the end of the range: no order. In the invoice's own bucket
+    // it is netted out; in an earlier bucket the order stays, the credit bucket gets none.
+    if (!fullCreditDate) totals.orderIds.add(order.id);
+    const orderDelta =
+      fullCreditDate && periodForDate(buckets.query, fullCreditDate) === period
+        ? 0
+        : 1;
     const laborByMechanic = laborHoursByMechanic(buckets, order);
     const amounts = invoiceAmounts(invoice.items, order.tasks);
     totals.soldHours = totals.soldHours.plus(amounts.soldHours);
@@ -670,11 +678,12 @@ function addInvoices(
         period,
         amounts,
         invoice.total_net,
+        orderDelta,
       );
     } else {
       const accumulator = buckets.periods.get(period);
       if (accumulator)
-        addInvoiceAmounts(accumulator, amounts, invoice.total_net);
+        addInvoiceAmounts(accumulator, amounts, invoice.total_net, orderDelta);
     }
   }
   return totals;
@@ -716,25 +725,50 @@ function creditNoteAmounts(credit: ReportCreditNote): InvoiceAmounts {
   return amounts;
 }
 
+/** Date (ISO) on which the finalized credits of an invoice first reach its net, per invoice id. */
+function fullCreditDates(
+  invoices: ReportInvoice[],
+  creditNotes: ReportCreditNote[],
+): Map<string, string> {
+  const invoiceNet = new Map(
+    invoices.map((invoice) => [invoice.id, invoice.total_net]),
+  );
+  const byInvoice = new Map<string, ReportCreditNote[]>();
+  for (const credit of creditNotes) {
+    const id = credit.original_invoice.id;
+    if (!invoiceNet.has(id)) continue;
+    byInvoice.set(id, [...(byInvoice.get(id) ?? []), credit]);
+  }
+  const result = new Map<string, string>();
+  for (const [id, credits] of byInvoice) {
+    const net = invoiceNet.get(id) as Prisma.Decimal;
+    if (!net.gt(0)) continue;
+    let credited = new Prisma.Decimal(0);
+    for (const credit of [...credits].sort(
+      (left, right) => left.date.getTime() - right.date.getTime(),
+    )) {
+      credited = credited.plus(credit.total_net);
+      if (credited.gte(net)) {
+        result.set(id, toIsoDate(credit.date));
+        break;
+      }
+    }
+  }
+  return result;
+}
+
 /**
- * Nets finalized credit notes (by credit date) against the report: amounts are subtracted,
- * a fully credited invoice of the range no longer counts as an order.
+ * Nets finalized credit notes (by credit date) against the report: amounts are subtracted
+ * in the period of the credit date. Order counts are handled in addInvoices.
  */
 function addCreditNotes(
   buckets: ReportBuckets,
   creditNotes: ReportCreditNote[],
-  invoices: ReportInvoice[],
   totals: InvoiceTotals,
 ): void {
-  const invoiceIds = new Set(invoices.map((invoice) => invoice.id));
   for (const credit of creditNotes) {
     const order = credit.original_invoice.workshop_order;
     if (!order) continue;
-    const fullyCredited =
-      invoiceIds.has(credit.original_invoice.id) &&
-      credit.total_net.gte(credit.original_invoice.total_net);
-    const orderDelta = fullyCredited ? -1 : 0;
-    if (fullyCredited) totals.orderIds.delete(order.id);
     const period = periodForDate(buckets.query, toIsoDate(credit.date));
     const amounts = negateAmounts(creditNoteAmounts(credit));
     const totalNet = credit.total_net.neg();
@@ -749,12 +783,11 @@ function addCreditNotes(
         period,
         amounts,
         totalNet,
-        orderDelta,
+        0,
       );
     } else {
       const accumulator = buckets.periods.get(period);
-      if (accumulator)
-        addInvoiceAmounts(accumulator, amounts, totalNet, orderDelta);
+      if (accumulator) addInvoiceAmounts(accumulator, amounts, totalNet, 0);
     }
   }
 }
@@ -841,8 +874,8 @@ export class WorkshopKpiReportsService {
       rangeEnd,
     );
     addOpenEntries(buckets, data.openEntries);
-    const invoiceTotals = addInvoices(buckets, data.invoices);
-    addCreditNotes(buckets, data.creditNotes, data.invoices, invoiceTotals);
+    const invoiceTotals = addInvoices(buckets, data.invoices, data.creditNotes);
+    addCreditNotes(buckets, data.creditNotes, invoiceTotals);
     const entries = reportEntries(buckets);
     const partsTurnover = await this.getPartsTurnover(
       tenantId,
