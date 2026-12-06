@@ -267,7 +267,11 @@ export class ScannerReceiptReversalService {
   private async lowerReceived(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    line: { id: string; quantity_received: Decimal },
+    line: {
+      id: string;
+      quantity_received: Decimal;
+      quantity_invoiced: Decimal;
+    },
     quantity: Decimal,
   ): Promise<void> {
     const result = await tx.purchaseOrderItem.updateMany({
@@ -275,6 +279,8 @@ export class ScannerReceiptReversalService {
         id: line.id,
         tenant_id: tenantId,
         quantity_received: line.quantity_received,
+        // An invoice booked meanwhile would otherwise end above the received quantity.
+        quantity_invoiced: line.quantity_invoiced,
       },
       data: { quantity_received: { decrement: quantity } },
     });

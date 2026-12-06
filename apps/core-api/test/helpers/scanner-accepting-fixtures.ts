@@ -183,3 +183,68 @@ export async function seedPurchaseOrder(
   }
   return { id: order.id, number: order.order_number, itemIds: items };
 }
+
+/** A workshop order with a job tote and a requisition reservation on one purchase order line. */
+export async function seedReservedLine(
+  world: AcceptingWorld,
+  input: { partId: string; sku: string; orderItemId: string; quantity: number },
+) {
+  const tp = world.tp();
+  const tenantId = world.tenant.tenantId;
+  const tote = await tp.storageLocation.create({
+    data: {
+      tenant_id: tenantId,
+      site_id: world.siteId,
+      code: `TOTE-${uniqueSuffix()}`,
+      name: 'Job tote',
+      type: 'staging_tote',
+    },
+  });
+  const vehicle = await tp.vehicle.create({
+    data: { tenant_id: tenantId, make: 'Toyota', model: 'Corolla', year: 2020 },
+  });
+  const workshopNumber = `WO-AS2-${uniqueSuffix()}`;
+  const workshopOrder = await tp.workshopOrder.create({
+    data: {
+      tenant_id: tenantId,
+      order_number: workshopNumber,
+      site_id: world.siteId,
+      vehicle_id: vehicle.id,
+      staging_location_id: tote.id,
+      status: 'IN_PROGRESS',
+      odometer: 1000,
+      fuel_level: 50,
+    },
+  });
+  const task = await tp.workshopTask.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_order_id: workshopOrder.id,
+      title: 'Brakes',
+    },
+  });
+  const taskLine = await tp.workshopTaskLineItem.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_task_id: task.id,
+      type: 'PART',
+      part_execution_status: 'PENDING_PICK',
+      item_no: input.sku,
+      description: 'Brake pad',
+      quantity: input.quantity,
+      unit_price: 20,
+      catalog_item_id: input.partId,
+    },
+  });
+  const reservation = await tp.partsReservation.create({
+    data: {
+      tenant_id: tenantId,
+      workshop_task_line_item_id: taskLine.id,
+      quantity: input.quantity,
+      kind: 'REQUISITION',
+      status: 'ORDERED',
+      purchase_order_item_id: input.orderItemId,
+    },
+  });
+  return { tote, reservation, workshopNumber };
+}

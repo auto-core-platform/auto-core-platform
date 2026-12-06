@@ -6,6 +6,7 @@ import {
   seedAcceptingWorld,
   seedArticle,
   seedPurchaseOrder,
+  seedReservedLine,
   uniqueSuffix,
   type AcceptingWorld,
 } from './helpers/scanner-accepting-fixtures.js';
@@ -204,64 +205,11 @@ describe('autoscan receipt reversal for scanner mis-scans (e2e, AUT-1193)', () =
       { itemId: part.id, quantity: 2, unitCost: 10 },
     ]);
     const tp = world.tp();
-    const tote = await tp.storageLocation.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        site_id: world.siteId,
-        code: `TOTE-${uniqueSuffix()}`,
-        name: 'Job tote',
-        type: 'staging_tote',
-      },
-    });
-    const vehicle = await tp.vehicle.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        make: 'Toyota',
-        model: 'Corolla',
-        year: 2020,
-      },
-    });
-    const workshopOrder = await tp.workshopOrder.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        order_number: `WO-AS2B-${uniqueSuffix()}`,
-        site_id: world.siteId,
-        vehicle_id: vehicle.id,
-        staging_location_id: tote.id,
-        status: 'IN_PROGRESS',
-        odometer: 1000,
-        fuel_level: 50,
-      },
-    });
-    const task = await tp.workshopTask.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        workshop_order_id: workshopOrder.id,
-        title: 'Brakes',
-      },
-    });
-    const taskLine = await tp.workshopTaskLineItem.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        workshop_task_id: task.id,
-        type: 'PART',
-        part_execution_status: 'PENDING_PICK',
-        item_no: part.sku,
-        description: 'Brake pad',
-        quantity: 2,
-        unit_price: 20,
-        catalog_item_id: part.id,
-      },
-    });
-    const reservation = await tp.partsReservation.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        workshop_task_line_item_id: taskLine.id,
-        quantity: 2,
-        kind: 'REQUISITION',
-        status: 'ORDERED',
-        purchase_order_item_id: order.itemIds[0],
-      },
+    const { tote, reservation } = await seedReservedLine(world, {
+      partId: part.id,
+      sku: part.sku,
+      orderItemId: order.itemIds[0],
+      quantity: 2,
     });
     await accept(order, order.itemIds[0], '2');
     const staged = await tp.partsReservation.findFirstOrThrow({
