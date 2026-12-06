@@ -36439,7 +36439,17 @@
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
-            "description": "Sum of LABOR line quantities (hours)."
+            "description": "This day's share of the order's LABOR hours."
+          },
+          "dayIndex": {
+            "type": "number",
+            "example": 2,
+            "description": "1-based position among the days the order occupies."
+          },
+          "dayCount": {
+            "type": "number",
+            "example": 3,
+            "description": "Days the order occupies; hours are spread over them."
           },
           "scheduledStartAt": {
             "type": "string",
@@ -36459,6 +36469,8 @@
           "status",
           "occupancyKind",
           "plannedLaborHours",
+          "dayIndex",
+          "dayCount",
           "carriedOverFrom"
         ]
       },
