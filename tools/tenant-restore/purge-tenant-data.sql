@@ -153,6 +153,7 @@ VALUES
   ('pickerl_contact_logs'),
   ('purchase_invoice_lines'),
   ('sales_orders'),
+  ('scanner_receipts'),
   ('tyre_sets'),
   ('vehicle_media'),
   ('vehicle_parties'),
@@ -592,6 +593,9 @@ VALUES
   ('scanner_installations', 'scanner_integrations', 'tenant_id,integration_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('scanner_installations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_integrations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_receipts', 'purchase_order_items', 'tenant_id,purchase_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('scanner_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_receipts', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_request_logs', 'scanner_installations', 'tenant_id,scanner_installation_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
   ('scanner_request_logs', 'scanner_integrations', 'tenant_id,integration_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('scanner_request_logs', 'scanner_user_links', 'tenant_id,user_link_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
@@ -1138,6 +1142,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_sets"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

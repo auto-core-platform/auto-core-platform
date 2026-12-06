@@ -5,7 +5,11 @@ import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.se
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 
 describe('PurchaseInvoiceService', () => {
@@ -197,6 +201,7 @@ describe('PurchaseInvoiceService', () => {
           id: 'inv-1',
           lines: [{ purchase_order_item_id: 'poi-old', quantity: 3 }],
         })
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           id: 'inv-1',
           total_amount: 120,
@@ -242,6 +247,99 @@ describe('PurchaseInvoiceService', () => {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',
         entityId: 'inv-1',
+      });
+    });
+  });
+
+  describe('duplicate vendor bill number (AUT-1524)', () => {
+    const dto = {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: ' uia-er 03 ',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+      items: [],
+    };
+
+    it('create rejects a normalized duplicate of the same vendor with 409 and code, scoped to the tenant', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-9',
+        vendor_invoice_number: 'UIA-ER 03',
+      });
+
+      const error = await service.create(dto).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+      });
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            vendor_id: 'vendor-1',
+            vendor_invoice_number_normalized: 'uia-er03',
+          },
+        }),
+      );
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('create stores the normalized number and allows it when no bill of this vendor matches', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-2' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({ id: 'inv-2', lines: [] });
+
+      await expect(
+        service.create({ ...dto, vendorId: 'vendor-2' }),
+      ).resolves.toMatchObject({ id: 'inv-2' });
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            vendor_invoice_number_normalized: 'uia-er03',
+          }),
+        }),
+      );
+    });
+
+    it('update excludes the edited bill itself and rejects a duplicate of another bill', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirst
+        .mockResolvedValueOnce({ id: 'inv-1', lines: [] })
+        .mockResolvedValueOnce({ id: 'inv-9', vendor_invoice_number: 'UIA-ER 03' });
+
+      await expect(service.update('inv-1', dto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            vendor_id: 'vendor-1',
+            vendor_invoice_number_normalized: 'uia-er03',
+            id: { not: 'inv-1' },
+          },
+        }),
+      );
+    });
+
+    it('checkDuplicate returns the existing bill, or null when none matches or the number is blank', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-9',
+        vendor_invoice_number: 'UIA-ER-03',
+      });
+      await expect(
+        service.checkDuplicate('vendor-1', 'uia-er-03'),
+      ).resolves.toEqual({
+        duplicate: { id: 'inv-9', vendorInvoiceNumber: 'UIA-ER-03' },
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.checkDuplicate('vendor-1', 'OTHER'),
+      ).resolves.toEqual({ duplicate: null });
+      await expect(service.checkDuplicate('vendor-1', '  ')).resolves.toEqual({
+        duplicate: null,
       });
     });
   });

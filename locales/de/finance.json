@@ -339,6 +339,8 @@
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
       "vendorBillPlaceholder": "VND-2026-…",
+      "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
+      "duplicateBillOpen": "Rechnung öffnen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "vendorRequired": "Lieferant ist erforderlich",

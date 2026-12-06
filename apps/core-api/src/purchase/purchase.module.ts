@@ -42,6 +42,10 @@ import { SiteModule } from '../site/site.module.js';
     PurchaseInvoicePaymentService,
     PurchaseProposeDraftService,
   ],
-  exports: [PurchaseService, PurchaseProposeDraftService],
+  exports: [
+    PurchaseService,
+    PurchaseProposeDraftService,
+    PurchaseReceiptService,
+  ],
 })
 export class PurchaseModule {}

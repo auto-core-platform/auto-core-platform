@@ -96,6 +96,23 @@ export type PurchaseOrderWithItems = Prisma.PurchaseOrderGetPayload<{
   include: { items: true };
 }>;
 
+/** A receipt row the receipt posted: which PO line, where the stock went and the ledger row. */
+export interface PostedReceiptRow {
+  poItemId: string;
+  locationId: string;
+  ledgerRowId: string;
+}
+
+export interface ReceiptResult {
+  order: PurchaseOrderWithItems;
+  rows: PostedReceiptRow[];
+}
+
+interface PendingReceiptEntry {
+  poItemId: string;
+  entry: RecordTransactionParams;
+}
+
 interface ApplyReceiptItemsParams {
   tenantId: string;
   siteId: string;
@@ -285,65 +302,87 @@ export class PurchaseReceiptService {
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
   ): Promise<PurchaseOrderWithItems> {
+    const { order } = await this.prisma.$transaction((tx) =>
+      this.receiveItemsInTransaction(
+        tx,
+        orderId,
+        receivedItems,
+        warehouseRootId,
+      ),
+    );
+    return order;
+  }
+
+  /**
+   * `receiveItems` inside a transaction the caller owns (the scanner holds an advisory lock and stores its own
+   * rows in the same transaction). Returns the receipt's ledger rows with the PO line each belongs to.
+   */
+  async receiveItemsInTransaction(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    receivedItems: IncomingReceiptItem[],
+    warehouseRootId?: string,
+  ): Promise<ReceiptResult> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
-    return this.prisma.$transaction(async (tx) => {
-      const snapshot = await this.loadReceiptOrder(
-        tx,
-        tenantId,
-        siteId,
-        orderId,
-      );
-      this.assertReceivable(snapshot);
+    const snapshot = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
+    this.assertReceivable(snapshot);
 
-      const locks = collectReceiptLocks(snapshot);
-      await lockWorkshopTasks(tx, tenantId, locks.taskIds);
-      await lockWorkshopTaskLineItems(tx, tenantId, locks.lineIds);
-      await lockPartsReservations(tx, tenantId, locks.reservationIds);
-      await lockPurchaseOrderHeader(tx, tenantId, orderId);
-      await lockPurchaseOrderItems(tx, tenantId, locks.itemIds);
+    const locks = collectReceiptLocks(snapshot);
+    await lockWorkshopTasks(tx, tenantId, locks.taskIds);
+    await lockWorkshopTaskLineItems(tx, tenantId, locks.lineIds);
+    await lockPartsReservations(tx, tenantId, locks.reservationIds);
+    await lockPurchaseOrderHeader(tx, tenantId, orderId);
+    await lockPurchaseOrderItems(tx, tenantId, locks.itemIds);
 
-      const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
-      this.assertReceivable(po);
+    const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
+    this.assertReceivable(po);
 
-      const poItemById = new Map(po.items.map((item) => [item.id, item]));
-      const validatedItems = aggregateAndValidateReceiptItems(
-        receivedItems,
-        po.items,
-        poItemById,
-      );
+    const poItemById = new Map(po.items.map((item) => [item.id, item]));
+    const validatedItems = aggregateAndValidateReceiptItems(
+      receivedItems,
+      po.items,
+      poItemById,
+    );
 
-      const { generalBin } = await this.resolveWarehouseAndGeneralBin(
-        tx,
-        tenantId,
-        siteId,
-        warehouseRootId,
-      );
+    const { generalBin } = await this.resolveWarehouseAndGeneralBin(
+      tx,
+      tenantId,
+      siteId,
+      warehouseRootId,
+    );
 
-      const { ledgerEntries, affectedTaskIds } = await this.applyReceiptItems(
-        tx,
-        {
-          tenantId,
-          siteId,
-          orderNumber: po.order_number,
-          generalBinId: generalBin.id,
-          poItemById,
-          validatedItems,
-        },
-      );
-
-      await this.ledgerService.recordTransactions(ledgerEntries, tx);
-      await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
-
-      return this.finalizePurchaseOrderStatus(
-        tx,
-        tenantId,
-        siteId,
-        orderId,
-        po.status,
-      );
+    const { pending, affectedTaskIds } = await this.applyReceiptItems(tx, {
+      tenantId,
+      siteId,
+      orderNumber: po.order_number,
+      generalBinId: generalBin.id,
+      poItemById,
+      validatedItems,
     });
+
+    const ledgerRowIds = await this.ledgerService.recordTransactions(
+      pending.map((p) => p.entry),
+      tx,
+    );
+    await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
+
+    const order = await this.finalizePurchaseOrderStatus(
+      tx,
+      tenantId,
+      siteId,
+      orderId,
+      po.status,
+    );
+    return {
+      order,
+      rows: pending.map((p, index) => ({
+        poItemId: p.poItemId,
+        locationId: p.entry.locationId,
+        ledgerRowId: ledgerRowIds[index],
+      })),
+    };
   }
 
   private async loadReceiptOrder(
@@ -374,10 +413,10 @@ export class PurchaseReceiptService {
     tx: Prisma.TransactionClient,
     params: ApplyReceiptItemsParams,
   ): Promise<{
-    ledgerEntries: RecordTransactionParams[];
+    pending: PendingReceiptEntry[];
     affectedTaskIds: string[];
   }> {
-    const ledgerEntries: RecordTransactionParams[] = [];
+    const pending: PendingReceiptEntry[] = [];
     const affectedTaskIds = new Set<string>();
 
     await chunkedPromiseAll(params.validatedItems, async (validatedItem) => {
@@ -409,14 +448,17 @@ export class PurchaseReceiptService {
         affectedTaskIds.add(
           reservation.workshop_task_line_item.workshop_task_id,
         );
-        ledgerEntries.push({
-          itemId: poItem.catalog_item_id,
-          locationId: toteId,
-          quantity: validatedItem.quantity,
-          type: TransactionType.PURCHASE_RECEIPT,
-          referenceId: params.orderNumber,
-          costBasis: poItem.unit_cost,
-          partsReservationId: reservation.id,
+        pending.push({
+          poItemId: poItem.id,
+          entry: {
+            itemId: poItem.catalog_item_id,
+            locationId: toteId,
+            quantity: validatedItem.quantity,
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: params.orderNumber,
+            costBasis: poItem.unit_cost,
+            partsReservationId: reservation.id,
+          },
         });
         return;
       }
@@ -428,17 +470,20 @@ export class PurchaseReceiptService {
         reservation,
         generalBinId: params.generalBinId,
       });
-      ledgerEntries.push({
-        itemId: poItem.catalog_item_id,
-        locationId,
-        quantity: validatedItem.quantity,
-        type: TransactionType.PURCHASE_RECEIPT,
-        referenceId: params.orderNumber,
-        costBasis: poItem.unit_cost,
+      pending.push({
+        poItemId: poItem.id,
+        entry: {
+          itemId: poItem.catalog_item_id,
+          locationId,
+          quantity: validatedItem.quantity,
+          type: TransactionType.PURCHASE_RECEIPT,
+          referenceId: params.orderNumber,
+          costBasis: poItem.unit_cost,
+        },
       });
     });
 
-    return { ledgerEntries, affectedTaskIds: [...affectedTaskIds] };
+    return { pending, affectedTaskIds: [...affectedTaskIds] };
   }
 
   private async incrementReceivedQuantity(

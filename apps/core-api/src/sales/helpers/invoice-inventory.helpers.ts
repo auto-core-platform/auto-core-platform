@@ -5,11 +5,21 @@ import {
   LocationType,
   type InvoiceItem,
 } from '@prisma/client';
+import type { StockMoveService } from '../../inventory/stock-move.service.js';
 import type { AtpService } from '../../inventory/atp.service.js';
 import type {
   InventoryValuationService,
   PreparedValuationBatch,
 } from '../../inventory/inventory-valuation.service.js';
+
+import {
+  addPickStockUpdates,
+  buildPickSaleIssues,
+  loadSalesPickPlan,
+  quantityLeftForAllocation,
+  releaseConsumedReservations,
+  settleSalesPicks,
+} from './invoice-sales-picks.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -37,6 +47,9 @@ export interface SaleInventoryDeductionParams {
   inventoryValuationService?: InventoryValuationService;
   /** Internal id of the user who finalizes the invoice; stamped on every SALE_ISSUE row. */
   createdByUserId?: string | null;
+  /** Sales order of the invoice: its open picks are consumed first and the rest is released. */
+  salesOrderId?: string | null;
+  stockMoveService?: StockMoveService;
 }
 
 export async function processSaleInventoryDeduction({
@@ -48,7 +61,16 @@ export async function processSaleInventoryDeduction({
   atpService,
   inventoryValuationService,
   createdByUserId = null,
+  salesOrderId = null,
+  stockMoveService,
 }: SaleInventoryDeductionParams): Promise<void> {
+  const pickPlan = await loadSalesPickPlan(
+    tx,
+    tenantId,
+    salesOrderId,
+    invoiceItems,
+    stockMoveService,
+  );
   const uniqueCatalogItemIds = [
     ...new Set(
       invoiceItems
@@ -93,7 +115,12 @@ export async function processSaleInventoryDeduction({
   }
 
   const stockUpdatesMap = new Map<string, StockUpdate>();
-  const transactionCreations: Prisma.InventoryTransactionCreateManyInput[] = [];
+  const transactionCreations = buildPickSaleIssues(pickPlan, {
+    tenantId,
+    invoiceNumber,
+    createdByUserId,
+  });
+  await addPickStockUpdates(tx, tenantId, pickPlan, stockUpdatesMap);
 
   for (const item of invoiceItems) {
     if (!item.catalog_item_id) continue;
@@ -106,40 +133,24 @@ export async function processSaleInventoryDeduction({
     }
 
     const stocks = stockMap.get(item.catalog_item_id) || [];
-    let remainingQuantity = quantityToDeduct;
+    // Picks of the order already cover part of the item; today's allocation takes the rest.
+    let remainingQuantity = quantityLeftForAllocation(
+      pickPlan,
+      item.id,
+      quantityToDeduct,
+    );
 
-    for (const stock of stocks) {
-      if (remainingQuantity.isZero()) break;
-      if (!stock.quantityAvailable.gt(0)) continue;
-
-      const quantityFromStock = remainingQuantity.lt(stock.quantityAvailable)
-        ? remainingQuantity
-        : stock.quantityAvailable;
-      const compositeKey = `${item.catalog_item_id}_${stock.location_id}`;
-      const existingUpdate = stockUpdatesMap.get(compositeKey) || {
-        catalog_item_id: item.catalog_item_id,
-        stockId: stock.id,
-        locationId: stock.location_id,
-        quantityToDeduct: new Decimal(0),
-      };
-
-      existingUpdate.quantityToDeduct =
-        existingUpdate.quantityToDeduct.add(quantityFromStock);
-      stockUpdatesMap.set(compositeKey, existingUpdate);
-      stock.quantityAvailable = stock.quantityAvailable.sub(quantityFromStock);
-      remainingQuantity = remainingQuantity.sub(quantityFromStock);
-
-      transactionCreations.push({
-        tenant_id: tenantId,
-        site_id: siteId,
-        item_id: item.catalog_item_id,
-        location_id: stock.location_id,
-        quantity: quantityFromStock.negated(),
-        type: TransactionType.SALE_ISSUE,
-        reference_id: invoiceNumber,
-        created_by_user_id: createdByUserId,
-      });
-    }
+    remainingQuantity = allocateFromStocks({
+      item,
+      stocks,
+      remainingQuantity,
+      tenantId,
+      siteId,
+      invoiceNumber,
+      createdByUserId,
+      stockUpdatesMap,
+      transactionCreations,
+    });
 
     if (remainingQuantity.gt(0)) {
       const availableQuantity = quantityToDeduct.sub(remainingQuantity);
@@ -163,6 +174,8 @@ export async function processSaleInventoryDeduction({
 
   await lockSaleStockRows(tx, tenantId, stockUpdates);
 
+  await releaseConsumedReservations(tx, atpService, tenantId, pickPlan);
+
   for (const update of stockUpdates) {
     await atpService.deductOnHandForSale(
       {
@@ -182,6 +195,75 @@ export async function processSaleInventoryDeduction({
       preparedValuation,
     );
   }
+
+  await settleSalesPicks(
+    tx,
+    { atpService, stockMoveService },
+    tenantId,
+    pickPlan,
+  );
+}
+
+interface AllocateFromStocksParams {
+  item: InvoiceItem;
+  stocks: SaleStockCandidate[];
+  remainingQuantity: Decimal;
+  tenantId: string;
+  siteId: string;
+  invoiceNumber: string;
+  createdByUserId: string | null;
+  stockUpdatesMap: Map<string, StockUpdate>;
+  transactionCreations: Prisma.InventoryTransactionCreateManyInput[];
+}
+
+/** Today's allocation: takes the quantity from the available stocks in order; returns what is left. */
+function allocateFromStocks({
+  item,
+  stocks,
+  remainingQuantity,
+  tenantId,
+  siteId,
+  invoiceNumber,
+  createdByUserId,
+  stockUpdatesMap,
+  transactionCreations,
+}: AllocateFromStocksParams): Decimal {
+  const catalogItemId = item.catalog_item_id as string;
+  let remaining = remainingQuantity;
+  for (const stock of stocks) {
+    if (remaining.isZero()) break;
+    if (!stock.quantityAvailable.gt(0)) continue;
+
+    const quantityFromStock = remaining.lt(stock.quantityAvailable)
+      ? remaining
+      : stock.quantityAvailable;
+    const compositeKey = `${catalogItemId}_${stock.location_id}`;
+    const existingUpdate = stockUpdatesMap.get(compositeKey) || {
+      catalog_item_id: catalogItemId,
+      stockId: stock.id,
+      locationId: stock.location_id,
+      quantityToDeduct: new Decimal(0),
+    };
+
+    existingUpdate.quantityToDeduct =
+      existingUpdate.quantityToDeduct.add(quantityFromStock);
+    stockUpdatesMap.set(compositeKey, existingUpdate);
+    stock.quantityAvailable = stock.quantityAvailable.sub(quantityFromStock);
+    remaining = remaining.sub(quantityFromStock);
+
+    transactionCreations.push({
+      tenant_id: tenantId,
+      site_id: siteId,
+      item_id: catalogItemId,
+      location_id: stock.location_id,
+      quantity: quantityFromStock.negated(),
+      type: TransactionType.SALE_ISSUE,
+      reference_id: invoiceNumber,
+      created_by_user_id: createdByUserId,
+    });
+  }
+
+  return remaining;
 }
 
 async function prepareSaleValuationBatch(
