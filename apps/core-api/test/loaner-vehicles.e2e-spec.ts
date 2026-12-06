@@ -1228,6 +1228,8 @@ describe('Loaner vehicles (e2e)', () => {
     });
 
     it('reports customer and period of an overlapping follow-up booking', async () => {
+      // Booking while the handed-over loan is overdue is rejected; keep the clock inside its window.
+      setLoanerNowForTests(new Date('2026-10-11T08:00:00.000Z'));
       const created = await createHandedOverBooking();
       await createReservedBooking({
         plannedFrom: '2026-10-13T08:00:00.000Z',
