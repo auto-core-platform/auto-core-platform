@@ -34,6 +34,7 @@ type CapacityWeek = {
         orderNumber: string;
         plate: string | null;
         plannedLaborHours: number;
+        carriedOverFrom: string | null;
       }>;
     }>;
   }>;
@@ -294,7 +295,9 @@ describe('Workshop capacity week (e2e)', () => {
     scheduledStartAt: string | null;
     laborHours: string[];
   }) {
-    const start = input.scheduledStartAt ? new Date(input.scheduledStartAt) : null;
+    const start = input.scheduledStartAt
+      ? new Date(input.scheduledStartAt)
+      : null;
     return prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
@@ -306,7 +309,9 @@ describe('Workshop capacity week (e2e)', () => {
         odometer: 1000,
         fuel_level: 50,
         scheduled_start_at: start,
-        scheduled_end_at: start ? new Date(start.getTime() + 60 * 60 * 1000) : null,
+        scheduled_end_at: start
+          ? new Date(start.getTime() + 60 * 60 * 1000)
+          : null,
         tasks: {
           create: [
             {
@@ -429,6 +434,60 @@ describe('Workshop capacity week (e2e)', () => {
     expect(serialized).not.toContain('WO-CAP-TENANT2');
     expect(serialized).not.toContain('WO-CAP-5');
     expect(serialized).not.toContain('WO-CAP-6');
+  });
+
+  it('carries an in-progress order planned before this week over to today', async () => {
+    // Derived from the same clock the endpoint uses, so the test is time-stable.
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const todayUtc = new Date(`${today}T00:00:00Z`);
+    const weekday = todayUtc.getUTCDay();
+    const monday = new Date(
+      todayUtc.getTime() - ((weekday + 6) % 7) * 86_400_000,
+    );
+    // Friday of the previous week, 10:00Z (11:00/12:00 in Vienna): same local day.
+    const lastFriday = new Date(
+      monday.getTime() - 3 * 86_400_000 + 10 * 3_600_000,
+    );
+    const plannedDay = lastFriday.toISOString().slice(0, 10);
+    await createOrder({
+      orderNumber: 'WO-CAP-CARRY',
+      bayId: bayTwoId,
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      scheduledStartAt: lastFriday.toISOString(),
+      laborHours: ['2', '0.5'],
+    });
+
+    const week = await getWeek();
+    const serialized = JSON.stringify(week);
+    expect(serialized).not.toContain('WO-CAP-SITE2');
+    expect(serialized).not.toContain('WO-CAP-TENANT2');
+    expect(serialized).not.toContain('WO-CAP-5');
+    expect(serialized).not.toContain('WO-CAP-6');
+
+    if (weekday === 0) {
+      // Sunday is not a grid column (AUT-1898), so there is no cell to carry to.
+      expect(serialized).not.toContain('WO-CAP-CARRY');
+      return;
+    }
+    const todayCell = cell(week, 'Bay 2', today);
+    const carried = todayCell.orders.find(
+      (order) => order.orderNumber === 'WO-CAP-CARRY',
+    );
+    expect(carried).toMatchObject({
+      plannedLaborHours: 2.5,
+      carriedOverFrom: plannedDay,
+    });
+    const orderedHours = todayCell.orders.reduce(
+      (sum, order) => sum + order.plannedLaborHours,
+      0,
+    );
+    expect(todayCell.bookedHours).toBeCloseTo(orderedHours, 2);
+    expect(todayCell.bookedHours).toBeGreaterThanOrEqual(2.5);
   });
 
   it('defaults to the Monday of the current week in the site timezone', async () => {

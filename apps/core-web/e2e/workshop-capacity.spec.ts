@@ -173,10 +173,14 @@ test.describe('Workshop capacity week board', () => {
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
-    await expect(page.getByText('Überfällig seit 13.10.2026', { exact: true })).toBeVisible()
+    const overdue = page.getByText('Überfällig seit 13.10.2026', { exact: true })
+    await expect(overdue).toBeVisible()
+    // Centre today's Bay 3 chip so it is clear of the bottom nav in the viewport shot.
+    await overdue.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
+    await expect(overdue).toBeInViewport({ ratio: 1 })
 
     await testInfo.attach('workshop-capacity-carried-over-de-375', {
-      body: await page.screenshot({ fullPage: true }),
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
