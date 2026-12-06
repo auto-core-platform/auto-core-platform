@@ -1694,7 +1694,6 @@
     "vin": "FIN {{vin}}",
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
-    "gross": "(brutto)",
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",
