@@ -29,7 +29,8 @@
       "color": "Color",
       "status": "Status",
       "rowIndicator": "Vehicle"
-    }
+    },
+    "openRecallBadge": "Recall open"
   },
   "stockDetail": {
     "loading": "Loading stock vehicle...",
@@ -171,7 +172,8 @@
       "missingHandover": "Warning: handover date is missing.",
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
-      "confirmLabel": "Confirm and issue"
+      "confirmLabel": "Confirm and issue",
+      "openRecall": "Open recall: do not hand over. Create a prep or workshop order first."
     }
   },
   "reports": {

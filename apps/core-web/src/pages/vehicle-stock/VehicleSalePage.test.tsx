@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import VehicleSalePage from './VehicleSalePage'
 import * as vehicleStockApi from '@/api/vehicle-stock'
+import * as vehicleNoticesApi from '@/api/vehicle-notices'
 import { expectFieldErrorLinked, expectFieldValid } from '@/test/form-a11y'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
@@ -41,6 +42,10 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-notices', () => ({
+  useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
+  useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: calculateNova, reset: resetNova, data: undefined, error: null, isPending: false }),
 }))
@@ -108,6 +113,7 @@ function clickFinalizeAndConfirm() {
 describe('VehicleSalePage NoVA preview boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    asMock(vehicleNoticesApi.useVehicleNotices).mockReturnValue({ data: { data: [], open_count: 0 } })
     sessionCapabilities.value = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
     vi.useFakeTimers()
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: existingSale })
@@ -419,6 +425,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
 describe('VehicleSalePage Kaufvertrag PDF and Garantie', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    asMock(vehicleNoticesApi.useVehicleNotices).mockReturnValue({ data: { data: [], open_count: 0 } })
     vi.useFakeTimers()
     sessionCapabilities.value = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: existingSale })
@@ -639,6 +646,7 @@ describe('VehicleSalePage trade-in', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    asMock(vehicleNoticesApi.useVehicleNotices).mockReturnValue({ data: { data: [], open_count: 0 } })
     vi.useFakeTimers()
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, trade_in_purchase: null } })
     asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
@@ -781,6 +789,34 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
   })
 
+  it('WHEN the vehicle has an open recall THEN the banner shows and the confirmation warns without blocking', async () => {
+    asMock(vehicleNoticesApi.useVehicleNotices).mockReturnValue({
+      data: {
+        open_count: 1,
+        data: [{ id: 'n-1', vehicle_id: 'vehicle-1', type: 'RECALL', status: 'OPEN', title: 'Rückruf Gurtstraffer', body: null, external_ref: 'UIA-RC-77', workshop_order_id: null }],
+      },
+    })
+    renderSalePage()
+
+    expect(screen.getByTestId('vehicle-notice-banner')).toHaveTextContent('UIA-RC-77')
+    openFinalizeConfirm()
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(deVehicleStock.sale.confirm.openRecall)
+    await act(async () => {
+      confirmFinalize()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(finalizeSale).toHaveBeenCalled()
+  })
+
+  it('WHEN the vehicle has no open notice THEN no banner and no recall warning show', () => {
+    renderSalePage()
+
+    expect(screen.queryByTestId('vehicle-notice-banner')).toBeNull()
+    openFinalizeConfirm()
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent(deVehicleStock.sale.confirm.openRecall)
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+  })
+
   it('stops the invoice with the reason when the trade-in on the form is incomplete', async () => {
     renderSalePage()
 
@@ -903,6 +939,7 @@ describe('VehicleSalePage Gewährleistung after invoicing', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    asMock(vehicleNoticesApi.useVehicleNotices).mockReturnValue({ data: { data: [], open_count: 0 } })
     vi.useFakeTimers()
     asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
     asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
@@ -991,6 +1028,7 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    asMock(vehicleNoticesApi.useVehicleNotices).mockReturnValue({ data: { data: [], open_count: 0 } })
     vi.useFakeTimers()
     asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
     asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })

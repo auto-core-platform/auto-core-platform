@@ -77,6 +77,38 @@ describe('Vehicle stock trading (e2e)', () => {
     expect(years).toEqual([2010, 2020]);
   });
 
+  it('flags stock vehicles with an open recall via open_notice_count', async () => {
+    const flagged = await createAndReceive({
+      vin: vin('NTC001'),
+      sellerType: 'VENDOR',
+    });
+    const clean = await createAndReceive({
+      vin: vin('NTC002'),
+      sellerType: 'VENDOR',
+    });
+    await prisma.vehicleNotice.create({
+      data: {
+        tenant_id: tenantId,
+        vehicle_id: flagged.received.vehicle_id,
+        type: 'RECALL',
+        title: 'Recall belt tensioner',
+        external_ref: 'LIST-RC-1',
+      },
+    });
+
+    const listRes = await request(app.getHttpServer())
+      .get('/api/vehicle-stock')
+      .query({ limit: '100' })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const count = (id: string) =>
+      listRes.body.data.find((item: { id: string }) => item.id === id)
+        .open_notice_count;
+    expect(count(flagged.received.vehicle_id)).toBe(1);
+    expect(count(clean.received.vehicle_id)).toBe(0);
+  });
+
   it('rejects an invalid stock_status filter with 400', async () => {
     await request(app.getHttpServer())
       .get('/api/vehicle-stock')
