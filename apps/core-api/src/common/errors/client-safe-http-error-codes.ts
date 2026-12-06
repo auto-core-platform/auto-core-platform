@@ -38,6 +38,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_REQUEST_NOT_FOUND',
   'ONLINE_BOOKING_REQUEST_NOT_HELD',
   'ONLINE_BOOKING_SLOT_TAKEN',
+  'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND',
   'ONLINE_BOOKING_DISABLED',
   'ONLINE_BOOKING_NOT_FOUND',
@@ -58,6 +59,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
@@ -66,6 +68,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
+  'VENDOR_HAS_LINKED_RECORDS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -621,6 +624,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Counts of records that block deleting a vendor (tenant-wide).
+  VENDOR_HAS_LINKED_RECORDS: [
+    'purchaseOrders',
+    'purchaseInvoices',
+    'vehiclePurchases',
+    'vendorArticles',
+  ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],

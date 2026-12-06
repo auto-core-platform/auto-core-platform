@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog'
@@ -8,6 +10,9 @@ import { useCreateWorkshopOrder } from '../../api/workshop'
 import type { CreateWorkshopOrderPayload } from '../../api/types'
 import { toast } from 'sonner'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
+import { Alert, AlertDescription } from '../ui/alert'
+import { conflictFromError, type ExistingOrderConflict } from '@/features/workshop/intake-form'
+import { getErrorMessage } from '@/lib/error-utils'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 interface StartServiceDialogProps {
@@ -73,8 +78,11 @@ function StartServiceDialogForm({
     })
 
     const mutation = useCreateWorkshopOrder()
+    const navigate = useNavigate()
+    const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
 
     const onSubmit = (data: CreateWorkshopOrderPayload) => {
+        setConflict(null)
         data.customerId = customerId
         data.vehicleId = vehicleId
         data.odometer = Number(data.odometer)
@@ -87,8 +95,13 @@ function StartServiceDialogForm({
                 reset()
                 onCreated?.(order)
             },
-            onError: () => {
-                toast.error(t('startService.error'))
+            onError: (error) => {
+                const found = conflictFromError(error, { vehicleId, tab: 'existing', formSignature: '' })
+                if (found) {
+                    setConflict(found)
+                    return
+                }
+                toast.error(getErrorMessage(error, t('startService.error')))
             }
         })
     }
@@ -132,6 +145,27 @@ function StartServiceDialogForm({
                         {...register('notes')}
                     />
                 </div>
+
+                {conflict ? (
+                    <Alert>
+                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                            <span>{conflict.message}</span>
+                            <Button
+                                type="button"
+                                variant="link"
+                                className="h-auto min-h-11 p-0"
+                                onClick={() => {
+                                    onOpenChange(false)
+                                    navigate(`/workshop/orders/${conflict.orderId}`)
+                                }}
+                            >
+                                {conflict.orderNumber
+                                    ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
+                                    : t('orderIntake.openExistingOrder')}
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={mutation.isPending}>
