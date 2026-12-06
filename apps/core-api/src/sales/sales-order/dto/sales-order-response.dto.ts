@@ -76,6 +76,22 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
   items!: SalesOrderItemResponseDto[];
 
   @ApiProperty({
+    type: String,
+    required: false,
+    example: 'S:SO-2026-001',
+    description: 'The number the autoscan scanner reads from the order print.',
+  })
+  scanner_number?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Code 128 SVG of `scanner_number`.',
+  })
+  scanner_barcode_svg?: string | null;
+
+  @ApiProperty({
     type: () => SalesOrderInvoiceSummaryDto,
     required: false,
     nullable: true,

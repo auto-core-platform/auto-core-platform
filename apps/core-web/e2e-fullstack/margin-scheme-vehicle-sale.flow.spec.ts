@@ -89,6 +89,10 @@ test.describe('Full-stack margin-scheme vehicle sale flow', () => {
     ).toBeEnabled()
     await scanA11y(page, 'vehicle-sale-detail')
     await page.getByRole('button', { name: DE_FULLSTACK_VEHICLE_STOCK.sale.finalizeInvoice }).click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: DE_FULLSTACK_VEHICLE_STOCK.sale.confirm.confirmLabel })
+      .click()
     await expect(page).toHaveURL(/\/sales\/invoices\/[0-9a-f-]+$/)
 
     await expect(page.getByText(/Differenzbesteuerung/i)).toBeVisible()

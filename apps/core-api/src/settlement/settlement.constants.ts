@@ -12,6 +12,9 @@ export function isAcpRksvLiveConfigured(): boolean {
   return isFiskalySignAtLiveEnabled() && FISKALY_SIGN_AT_LIVE_WIRED;
 }
 
+/** Invoice statuses a settlement can start from (workshop invoices are ISSUED, sales-order invoices FINALIZED). */
+export const SETTLEABLE_INVOICE_STATUSES = ['ISSUED', 'FINALIZED'] as const;
+
 export const SETTLEMENT_ERROR_CODES = {
   ACP_RKSV_UNAVAILABLE: 'ACP_RKSV_UNAVAILABLE',
   FISCAL_PATH_DISABLED: 'FISCAL_PATH_DISABLED',

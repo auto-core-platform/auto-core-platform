@@ -169,3 +169,98 @@ test.describe('Mechanic task completion refused by the server (AUT-1479)', () =>
     })
   })
 })
+
+/**
+ * AUT-2039: a staged part is handed over with one tap ("Teile erhalten"), which books it out and unlocks Abschließen.
+ */
+const stagedLine = {
+  id: 'line-3',
+  type: 'PART',
+  description: 'Bremsbeläge vorne',
+  qty: 2,
+  partExecutionStatus: 'STAGED',
+  blocksCompletion: true,
+}
+const receivedLine = { ...stagedLine, partExecutionStatus: 'CONSUMED', blocksCompletion: false }
+const receivePath = `/api/mechanic/tasks/${TASK_ID}/parts/${stagedLine.id}/receive`
+const receiveButton = (page: Page) =>
+  page.getByRole('button', { name: taskDetailText.parts.receiveAria.replace('{{description}}', stagedLine.description) })
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812 },
+  { name: '1024', width: 1024, height: 768 },
+]) {
+  test.describe(`Mechanic hands over staged parts (AUT-2039, ${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+    test('staged part: no "Offen", receive button shown, Abschließen disabled', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockApis(page, () => detail([stagedLine], true))
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      await expect(page.getByText(stagedLine.description)).toBeVisible()
+      await expect(page.getByText(taskDetailText.parts.status.STAGED, { exact: true })).toBeVisible()
+      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
+      await expect(receiveButton(page)).toBeVisible()
+      expect((await receiveButton(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await expect(completeButton(page)).toBeDisabled()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      expect(problems, 'console, page and request errors').toEqual([])
+      await testInfo.attach(`mechanic-parts-staged-receive-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('receive: line shows Ausgegeben and Abschließen becomes enabled', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      let received = false
+      await mockApis(page, () => (received ? detail([receivedLine], false) : detail([stagedLine], true)))
+      await page.route(AutoCorePage.apiRouteMatcher(receivePath), (route) => {
+        received = true
+        return route.fulfill(json(detail([receivedLine], false)))
+      })
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      await receiveButton(page).click()
+
+      await expect(page.getByText(taskDetailText.parts.status.CONSUMED, { exact: true })).toBeVisible()
+      await expect(receiveButton(page)).toHaveCount(0)
+      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
+      await expect(completeButton(page)).toBeEnabled()
+      expect(problems, 'console, page and request errors').toEqual([])
+      await testInfo.attach(`mechanic-parts-received-enabled-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  })
+}
+
+test.describe('Mechanic receive refused by the server (AUT-2039)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('422: error toast, line stays staged, Abschließen stays disabled', async ({ page }, testInfo) => {
+    const problems = collectProblems(page, { status: 422, urlPart: receivePath })
+    await mockApis(page, () => detail([stagedLine], true))
+    await page.route(AutoCorePage.apiRouteMatcher(receivePath), (route) =>
+      route.fulfill(json({ statusCode: 422, message: 'No staged parts to receive for this line.' }, 422)),
+    )
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    await receiveButton(page).click()
+
+    const toast = page.locator('[data-sonner-toast]').first()
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(receiveButton(page)).toBeEnabled()
+    await expect(completeButton(page)).toBeDisabled()
+    expect(problems, 'only the intended 422 on receive is allowed').toEqual([])
+    await testInfo.attach('mechanic-parts-receive-422-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})

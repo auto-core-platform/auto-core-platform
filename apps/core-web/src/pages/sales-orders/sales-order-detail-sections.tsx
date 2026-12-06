@@ -42,6 +42,28 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
   )
 }
 
+/** The Code 128 of the order's scanner number: the clerk scans it on the printed order (ADR-0044 section 10). */
+export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  if (!order.scanner_barcode_svg || !order.scanner_number) return null
+
+  return (
+    <Card data-testid="sales-order-barcode">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.scannerCode')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        <img
+          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(order.scanner_barcode_svg)}`}
+          alt={order.scanner_number}
+          className="h-12 max-w-full"
+        />
+        <div className="font-mono text-xs">{order.scanner_number}</div>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesOrder['vehicle']> }) {
   const { t } = useTranslation('sales')
 

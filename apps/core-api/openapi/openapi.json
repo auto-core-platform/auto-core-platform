@@ -12962,6 +12962,45 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/receive": {
+      "post": {
+        "operationId": "MechanicController_receivePart",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm receipt of staged parts of a line (books them out of the job tote)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/media/uploads": {
       "post": {
         "operationId": "MechanicController_createMediaUploadPolicy",
@@ -28674,6 +28713,18 @@
           "addressCountry": {
             "type": "string"
           },
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Vienna"
+          },
+          "holidayCountryIso": {
+            "type": "string",
+            "example": "AT"
+          },
+          "holidaySubdivisionCode": {
+            "type": "string",
+            "description": "Empty string clears the value."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -34052,13 +34103,16 @@
             "format": "uuid"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "Line description; trimmed, must not be blank."
           },
           "quantity": {
-            "type": "number"
+            "type": "number",
+            "description": "Quantity, must be greater than 0."
           },
           "unit_price": {
-            "type": "number"
+            "type": "number",
+            "description": "Unit price, must not be negative."
           },
           "tax_rate": {
             "type": "number"
@@ -34222,6 +34276,16 @@
               "$ref": "#/components/schemas/SalesOrderItemResponseDto"
             }
           },
+          "scanner_number": {
+            "type": "string",
+            "example": "S:SO-2026-001",
+            "description": "The number the autoscan scanner reads from the order print."
+          },
+          "scanner_barcode_svg": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code 128 SVG of `scanner_number`."
+          },
           "invoice": {
             "nullable": true,
             "type": "object",
@@ -34291,13 +34355,16 @@
             "format": "uuid"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "Line description; trimmed, must not be blank."
           },
           "quantity": {
-            "type": "number"
+            "type": "number",
+            "description": "Quantity, must be greater than 0."
           },
           "unit_price": {
-            "type": "number"
+            "type": "number",
+            "description": "Unit price, must not be negative."
           },
           "tax_rate": {
             "type": "number"

@@ -43,6 +43,23 @@ describe('inventory-valuation.math', () => {
     expect(step2.state.valuedQuantity.toFixed(3)).toBe('3.000');
   });
 
+  it('removes a negative receipt at its own unit cost and moves the average', () => {
+    const pool: ValuationState = {
+      averageUnitCost: new Decimal('12.0000'),
+      valuedQuantity: new Decimal('5.000'),
+    };
+
+    const reversal = applyValuationStep(pool, {
+      type: TransactionType.PURCHASE_RECEIPT,
+      quantity: -1,
+      costBasis: 10,
+    });
+
+    expect(reversal.state.valuedQuantity.toFixed(3)).toBe('4.000');
+    expect(reversal.state.averageUnitCost?.toFixed(4)).toBe('12.5000');
+    expect(reversal.stampedCostBasis?.toFixed(4)).toBe('10.0000');
+  });
+
   it('reduces valued quantity and stamps current average on outbound sale and workshop consumption', () => {
     const initial: ValuationState = {
       averageUnitCost: new Decimal('15.2500'),
