@@ -371,7 +371,7 @@ export class OnlineBookingDecisionService {
         tenant_id: tenantId,
         plate_normalized: request.plate_normalized,
       },
-      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, customer_id: true },
     });
     if (existing) {
