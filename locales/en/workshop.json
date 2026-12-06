@@ -519,6 +519,8 @@
       "searchToteAria": "Search tote",
       "noTote": "No staging tote found.",
       "selectedTote": "Selected tote {{code}}",
+      "toteOccupied": "in use: {{order}}",
+      "toteOccupiedError": "Tote is in use by {{order}}. Pick another.",
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
       "totalQty": "Total Qty {{qty}}",

@@ -19,6 +19,11 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  assertToteNotOccupied,
+  loadStagingToteOptions,
+  suggestFreeTote,
+} from './workshop-staging-tote.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
@@ -225,6 +230,40 @@ export class WorkshopPickPartsService {
     return { lines };
   }
 
+  /** Staging totes of the active site with the holding order, and the free one to preselect. */
+  async getStagingTotes(orderId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const order = await this.prisma.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+      select: { id: true, staging_location_id: true },
+    });
+    if (!order) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
+    const totes = await loadStagingToteOptions(
+      this.prisma,
+      tenantId,
+      siteId,
+      orderId,
+    );
+    const own = totes.find((tote) => tote.id === order.staging_location_id);
+    return {
+      totes,
+      suggestedLocationId: own?.id ?? suggestFreeTote(totes)?.id ?? null,
+    };
+  }
+
+  /** Free tote with the lowest code for an order without one (scanner path); same rule as the drawer. */
+  async findFreeToteId(): Promise<string | null> {
+    const totes = await loadStagingToteOptions(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+    );
+    return suggestFreeTote(totes)?.id ?? null;
+  }
+
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
     return this.executePick(
       orderId,
@@ -406,6 +445,13 @@ export class WorkshopPickPartsService {
         'Destination location is not a staging tote.',
       );
     }
+    await assertToteNotOccupied(
+      db,
+      tenantId,
+      siteId,
+      orderId,
+      destinationLocationId,
+    );
 
     return { order, destinationLocation };
   }

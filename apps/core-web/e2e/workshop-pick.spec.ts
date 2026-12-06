@@ -126,6 +126,17 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123') {
     });
   });
 
+  await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/staging-totes(\\?.*)?$`), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        totes: [{ id: 'loc-tote-001', code: 'TOTE-001', name: 'Staging Tote 001', occupiedByOrderNumber: null }],
+        suggestedLocationId: null,
+      }),
+    });
+  });
+
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     await route.fulfill({
       status: 200,
@@ -424,6 +435,96 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(marker).toBeVisible();
     await expect(marker).toHaveText(PICK.drawer.shortage.replace('{{qty}}', '1'));
     await testInfo.attach('pick-drawer-line-shortage-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('preselects the free tote and marks the occupied one with its order at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/staging-totes(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            totes: [
+              { id: 'loc-tote-000', code: 'TOTE-000', name: 'Staging Tote 000', occupiedByOrderNumber: 'WO-2026-0004' },
+              { id: 'loc-tote-001', code: 'TOTE-001', name: 'Staging Tote 001', occupiedByOrderNumber: null },
+            ],
+            suggestedLocationId: 'loc-tote-001',
+          }),
+        });
+      },
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          createMockStorageLocation({ id: 'loc-tote-000', code: 'TOTE-000', name: 'Staging Tote 000', type: 'staging_tote' }),
+          createMockStorageLocation({ id: 'loc-tote-001', code: 'TOTE-001', name: 'Staging Tote 001', type: 'staging_tote' }),
+        ]),
+      });
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const combobox = page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]');
+    await expect(combobox).toContainText('TOTE-001 - Staging Tote 001');
+    await combobox.click();
+    await expect(page.getByTestId('pick-tote-occupied')).toHaveText(
+      PICK.drawer.toteOccupied.replace('{{order}}', 'WO-2026-0004'),
+    );
+    await testInfo.attach('pick-drawer-tote-occupied-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('shows the occupying order when the backend refuses the tote at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 'STAGING_TOTE_OCCUPIED',
+            message: 'Staging tote is occupied by order WO-2026-0004.',
+            orderNumber: 'WO-2026-0004',
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    await expect(
+      page.getByText(PICK.drawer.toteOccupiedError.replace('{{order}}', 'WO-2026-0004')),
+    ).toBeVisible();
+    await testInfo.attach('pick-drawer-tote-refused-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

@@ -59,6 +59,7 @@ describe('WorkshopOrderPickDrawer', () => {
       isLoading: false,
     })
     mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
     mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   })
 
@@ -133,6 +134,76 @@ describe('WorkshopOrderPickDrawer', () => {
     })
 
     expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.failed)
+  })
+
+  // AUT-2045: one tote per open order; the free tote is preselected and an occupied one is marked.
+  describe('staging tote occupancy', () => {
+    const totes = {
+      totes: [
+        { id: 'tote-1', code: 'TOTE-01', name: 'Primary Tote', occupiedByOrderNumber: 'WO-2026-0004' },
+        { id: 'tote-2', code: 'TOTE-02', name: 'Overflow Tote', occupiedByOrderNumber: null },
+      ],
+      suggestedLocationId: 'tote-2',
+    }
+
+    function renderDrawer() {
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+    }
+
+    it('preselects the free tote and marks the occupied one with its order number', async () => {
+      await changeUiLanguage('de')
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder(null as never), isLoading: false })
+      mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({ data: totes } as never)
+      renderDrawer()
+
+      const trigger = screen.getByRole('combobox')
+      expect(trigger).toHaveTextContent('TOTE-02 - Overflow Tote')
+      expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).not.toBeDisabled()
+
+      fireEvent.click(trigger)
+      expect(screen.getByTestId('pick-tote-occupied')).toHaveTextContent('belegt: WO-2026-0004')
+    })
+
+    it('shows the occupying order when the server refuses the tote', async () => {
+      await changeUiLanguage('de')
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+      mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({ data: totes } as never)
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({
+        mutateAsync: vi
+          .fn()
+          .mockRejectedValue(
+            Object.assign(new Error('occupied'), {
+              status: 409,
+              data: { code: 'STAGING_TOTE_OCCUPIED', orderNumber: 'WO-2026-0004' },
+            }),
+          ),
+        isPending: false,
+      })
+      renderDrawer()
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+
+      expect(screen.getByText('Behälter von WO-2026-0004 belegt. Anderen wählen.')).toBeInTheDocument()
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('keeps the order tote and shows no marker when nothing is occupied', () => {
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+      mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({
+        data: { totes: totes.totes.map((t) => ({ ...t, occupiedByOrderNumber: null })), suggestedLocationId: 'tote-1' },
+      } as never)
+      renderDrawer()
+
+      expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(screen.queryByTestId('pick-tote-occupied')).toBeNull()
+    })
   })
 
   // AUT-989: the drawer header printed the raw status code (INTAKE) instead of the shared WO status label.

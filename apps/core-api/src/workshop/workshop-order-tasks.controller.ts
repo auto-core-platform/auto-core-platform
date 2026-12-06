@@ -30,6 +30,7 @@ import {
   UpdateWorkshopTaskDto,
   WorkshopInspectionResponseDto,
   WorkshopPickAvailabilityResponseDto,
+  WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
 import * as line from './workshop-catalog-line.service.js';
@@ -109,6 +110,17 @@ export class WorkshopOrderTasksController {
   getPickAvailability(@Param('id') orderId: string) {
     this.logAction('getPickAvailability');
     return this.pickPartsService.getPickAvailability(orderId);
+  }
+
+  @Get('orders/:id/staging-totes')
+  @ApiOperation({ operationId: 'WorkshopController_getStagingTotes' })
+  @ApiOkResponse({
+    description: 'Staging totes of the active site, occupied ones named.',
+    type: WorkshopStagingTotesResponseDto,
+  })
+  getStagingTotes(@Param('id') orderId: string) {
+    this.logAction('getStagingTotes');
+    return this.pickPartsService.getStagingTotes(orderId);
   }
 
   @Post('orders/:id/pick-parts')

@@ -2660,6 +2660,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/staging-totes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getStagingTotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-parts": {
         parameters: {
             query?: never;
@@ -11554,6 +11570,18 @@ export interface components {
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        WorkshopStagingToteDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            occupiedByOrderNumber: string | null;
+        };
+        WorkshopStagingTotesResponseDto: {
+            totes: components["schemas"]["WorkshopStagingToteDto"][];
+            /** Format: uuid */
+            suggestedLocationId: string | null;
         };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
@@ -23060,6 +23088,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getStagingTotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staging totes of the active site, occupied ones named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopStagingTotesResponseDto"];
                 };
             };
         };

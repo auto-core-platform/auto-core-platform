@@ -519,6 +519,8 @@
       "searchToteAria": "Behälter suchen",
       "noTote": "Kein Bereitstellungsbehälter gefunden.",
       "selectedTote": "Gewählter Behälter {{code}}",
+      "toteOccupied": "belegt: {{order}}",
+      "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
