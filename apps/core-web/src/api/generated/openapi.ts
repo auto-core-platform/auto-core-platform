@@ -14027,6 +14027,8 @@ export interface components {
             /** Format: date */
             hiredOn?: string | null;
             annualLeaveMinutes?: number;
+            /** @description Annual leave in working days; converted server-side with the average workday of the newly created work schedule. Ignored when annualLeaveMinutes is set. */
+            annualLeaveDays?: number;
         };
         UpdateEmployeeDto: {
             name?: string;

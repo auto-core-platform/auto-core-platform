@@ -90,9 +90,12 @@
       "part": "Teil",
       "description": "Beschreibung",
       "storageLocation": "Lagerort",
+      "available": "Verfügbar",
       "price": "Preis",
       "defaultLocation": "Standardplatz"
     },
+    "quantityPieces": "{{qty}} Stk.",
+    "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A."
   },
   "bulk": {
