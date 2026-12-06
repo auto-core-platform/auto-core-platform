@@ -288,4 +288,40 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
     ).toBe(2);
     await expectCleanKom(order.orderId);
   });
+
+  it('issues exactly the invoiced quantity when a web pick runs with the invoice (scenario 5)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 2);
+    const draft = await http(
+      'post',
+      `/sales-orders/${order.orderId}/create-invoice`,
+    )
+      .send()
+      .expect(201);
+
+    const [finalized, extraPick] = await Promise.allSettled([
+      http('put', `/sales/invoices/${draft.body.id}/finalize`).send(),
+      pick(order.orderId, order.itemId, 1),
+    ]);
+
+    expect(finalized.status).toBe('fulfilled');
+    if (finalized.status === 'fulfilled') {
+      expect(finalized.value.status).toBe(200);
+    }
+    // The pick is refused (order has an invoice) or, if it won the race, consumed with the rest.
+    if (extraPick.status === 'rejected') {
+      expect(extraPick.reason).toMatchObject({
+        response: { code: 'SALES_PICK_ORDER_CLOSED' },
+      });
+    }
+    const invoiceRow = await tenantPrisma().invoice.findFirstOrThrow({
+      where: { id: draft.body.id },
+    });
+    const issues = await saleIssues(invoiceRow.invoice_number ?? '');
+    expect(issues.reduce((sum, row) => sum + row.quantity, 0)).toBe(-3);
+    expect(
+      (await stockAt(binR12)).onHand + (await stockAt(await komId())).onHand,
+    ).toBe(2);
+    await expectCleanKom(order.orderId);
+  });
 });
