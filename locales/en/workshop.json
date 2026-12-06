@@ -1960,7 +1960,7 @@
   },
   "issueConfirm": {
     "title": "Issue invoice?",
-    "description": "The invoice number is assigned permanently.",
+    "finalNote": "The invoice number is assigned permanently.",
     "recipient": "Recipient",
     "discount": "Discount",
     "net": "Net",

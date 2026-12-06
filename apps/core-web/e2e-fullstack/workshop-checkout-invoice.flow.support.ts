@@ -150,7 +150,7 @@ export async function issueCheckoutDraftInvoice(page: Page, testInfo?: TestInfo)
   await page.getByRole('button', { name: DE_FULLSTACK_WORKSHOP.checkoutSummary.issue }).click()
   // AUT-2024: the issue button only opens the confirmation; the dialog confirm sends PATCH /issue.
   const dialog = page.getByRole('alertdialog')
-  await expect(dialog.getByText(DE_FULLSTACK_WORKSHOP.issueConfirm.description)).toBeVisible()
+  await expect(dialog.getByText(DE_FULLSTACK_WORKSHOP.issueConfirm.finalNote)).toBeVisible()
   await testInfo?.attach('workshop-issue-confirm-de', {
     body: await page.screenshot(),
     contentType: 'image/png',

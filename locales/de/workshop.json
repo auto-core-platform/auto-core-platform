@@ -1960,7 +1960,7 @@
   },
   "issueConfirm": {
     "title": "Rechnung ausstellen?",
-    "description": "Die Rechnungsnummer wird endgültig vergeben.",
+    "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
     "recipient": "Empfänger",
     "discount": "Rabatt",
     "net": "Netto",

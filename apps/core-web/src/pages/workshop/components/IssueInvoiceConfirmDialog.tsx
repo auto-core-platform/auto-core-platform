@@ -59,7 +59,7 @@ export function IssueInvoiceConfirmDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('workshop:issueConfirm.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('workshop:issueConfirm.description')}</AlertDialogDescription>
+          <AlertDialogDescription>{t('workshop:issueConfirm.finalNote')}</AlertDialogDescription>
         </AlertDialogHeader>
         <dl className='space-y-1 text-sm' data-testid='issue-confirm-summary'>
           <SummaryRow label={t('workshop:issueConfirm.recipient')} value={recipientName(invoice?.customer)} />

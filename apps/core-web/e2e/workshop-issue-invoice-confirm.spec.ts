@@ -53,7 +53,7 @@ async function openIssueDialog(page: Page, language: 'de' | 'en') {
   await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
   await page.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
   const dialog = page.getByRole('alertdialog')
-  await expect(dialog.getByText(copy.issueConfirm.description)).toBeVisible()
+  await expect(dialog.getByText(copy.issueConfirm.finalNote)).toBeVisible()
   return { dialog, copy }
 }
 
