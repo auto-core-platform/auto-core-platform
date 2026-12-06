@@ -100,13 +100,14 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
     await shot(page, testInfo, 'stock-detail-no-recall-de-375')
   })
 
-  test('WHEN the notices cannot be loaded THEN the detail still renders without banner', async ({ page }) => {
+  test('WHEN the notices cannot be loaded THEN the detail still renders without banner', async ({ page }, testInfo) => {
     await mockApi(page, [])
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) => json(route, { message: 'down' }, 500))
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
 
     await expect(page.getByRole('heading', { name: /Škoda Octavia/ })).toBeVisible()
     await expect(page.getByTestId('vehicle-notice-banner')).toHaveCount(0)
+    await shot(page, testInfo, 'stock-detail-notices-error-de-375')
   })
 
   test('WHEN the sale of a recalled vehicle is invoiced THEN the banner shows and the confirmation warns without blocking', async ({ page }, testInfo) => {
@@ -134,12 +135,13 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN the sale vehicle has no open notice THEN the confirmation has no recall warning', async ({ page }) => {
+  test('WHEN the sale vehicle has no open notice THEN the confirmation has no recall warning', async ({ page }, testInfo) => {
     await mockApi(page, [])
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`)
 
     await expect(page.getByTestId('vehicle-notice-banner')).toHaveCount(0)
     await page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }).click()
     await expect(page.getByRole('alertdialog')).not.toContainText(deVehicleStock.sale.confirm.openRecall)
+    await shot(page, testInfo, 'sale-no-recall-confirm-de-375')
   })
 })
