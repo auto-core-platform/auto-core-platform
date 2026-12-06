@@ -474,7 +474,20 @@
         "FAILED": "Failed"
       }
     },
-    "heading": "Integrations"
+    "heading": "Integrations",
+    "duplicates": {
+      "heading": "Possible duplicate bookings",
+      "infoLabel": "Notes on duplicate bookings",
+      "info": "For review only. Correct through a normal reversal or a bin move.",
+      "empty": "No duplicate bookings.",
+      "loadFailed": "Could not load duplicate bookings",
+      "booked": "Booked",
+      "earlier": "Earlier",
+      "ledger": "Ledger",
+      "operations": {
+        "TransferArticle": "Transfer"
+      }
+    }
   },
   "auditLogs": {
     "filters": {

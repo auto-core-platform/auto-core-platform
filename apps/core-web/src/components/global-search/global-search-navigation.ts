@@ -85,6 +85,12 @@ export function getSettingsSection(
               label: i18n.t('settings:labor.priceGroups.title'),
               description: i18n.t('nav:modules.settings'),
             },
+            {
+              href: `${getSettingsSectionPath('scanner')}#duplicate-writes`,
+              icon: Settings,
+              label: i18n.t('settings:scanner.duplicates.heading'),
+              description: i18n.t('nav:modules.settings'),
+            },
           ]
         : []),
     ].filter((item) => !linked.has(item.href)),
