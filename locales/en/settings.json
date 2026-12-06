@@ -1737,6 +1737,9 @@
       },
       "WORKSHOP_TASK_WAITING_CUSTOMER": {
         "label": "Waiting for the customer"
+      },
+      "WORKSHOP_PART_REQUESTED": {
+        "label": "Part requested"
       }
     },
     "quietHours": {

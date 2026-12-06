@@ -556,6 +556,21 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(Number(line.unit_price)).toBe(12.5);
   });
 
+  it('POST /tasks/:taskId/parts rejects non-TECH token with 403 and writes nothing', async () => {
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const itemNo = `ADMIN-DENIED-${Date.now()}`;
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ itemNo, description: 'Denied', qty: 1 })
+      .expect(403);
+
+    const lines = await prisma.workshopTaskLineItem.count({
+      where: { tenant_id: tenantId, item_no: itemNo },
+    });
+    expect(lines).toBe(0);
+  });
+
   it('POST /tasks/:taskId/parts rejects missing required fields with 400', async () => {
     await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)

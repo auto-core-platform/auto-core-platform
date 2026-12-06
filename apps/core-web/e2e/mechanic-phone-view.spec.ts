@@ -118,6 +118,52 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await testInfo.attach('mechanic-parts-requested-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
+  test('request a part: submit, toast and Angefordert badge, no console or network errors (AUT-1483)', async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/mechanic/')) problems.push(`requestfailed: ${request.url()}`);
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/mechanic/') && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+
+    await mockMechanicApis(page);
+    let requested = false;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
+      route.fulfill(
+        json({
+          ...taskDetail,
+          lineItems: requested
+            ? [{ id: 'line-9', type: 'PART', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'PENDING_PICK' }]
+            : [],
+        }),
+      ),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
+      requested = true;
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'line-9', itemNo: 'OF-1013-CON', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'PENDING_PICK' }),
+      });
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.itemNo).fill('OF-1013-CON');
+    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.description).fill('Ölfilter Continental');
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.requestPart.submit }).click();
+
+    await expect(page.getByText(deWorkshop.mechanic.taskDetail.partRequest.toast.submitted)).toBeVisible();
+    await expect(page.getByText('Angefordert', { exact: true })).toBeVisible();
+    expect(problems).toEqual([]);
+    await testInfo.attach('mechanic-part-request-submitted-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+
   for (const viewport of [PHONE, { width: 768, height: 1024 }]) {
     test(`task detail ${viewport.width}px: Complete asks first, is 16px apart from Pause, sends nothing on cancel, no errors`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);

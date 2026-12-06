@@ -39501,7 +39501,8 @@
         "enum": [
           "CUSTOMER_ESTIMATE_DECIDED",
           "WORKSHOP_TASK_WAITING_CUSTOMER",
-          "WORKSHOP_ORDER_READY"
+          "WORKSHOP_ORDER_READY",
+          "WORKSHOP_PART_REQUESTED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },

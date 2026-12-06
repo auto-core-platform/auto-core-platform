@@ -670,7 +670,9 @@ export class MechanicExecutionService {
         status: true,
         mechanic_id: true,
         workshop_order_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
 
@@ -693,6 +695,7 @@ export class MechanicExecutionService {
       select: { id: true, sku: true, name: true, retail_price: true },
     });
 
+    let pushRowIds: string[] = [];
     const lineItem = await this.prisma.$transaction(async (tx) => {
       const created = await tx.workshopTaskLineItem.create({
         data: {
@@ -731,8 +734,22 @@ export class MechanicExecutionService {
           catalogLinked: catalogItem != null,
         }),
       );
+      const siteId = task.workshop_order.site_id;
+      if (siteId) {
+        // Advisors and parts clerks who switched the event on get a push (ADR-0033).
+        pushRowIds = await this.pushNotifier.enqueueInTx(tx, {
+          tenantId,
+          siteId,
+          workshopOrderId: task.workshop_order_id,
+          eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
+          occurrenceId: created.id,
+          sourceEntityType: 'WorkshopTaskLineItem',
+          sourceEntityId: created.id,
+        });
+      }
       return created;
     });
+    await this.pushNotifier.wakeUp(tenantId, pushRowIds);
 
     // The Prisma dashboard-realtime extension emits WORKSHOP_TASK_LINE_ITEM CREATED
     // automatically for this create; no manual emit is needed.

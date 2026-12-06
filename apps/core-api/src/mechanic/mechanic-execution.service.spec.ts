@@ -1361,7 +1361,14 @@ describe('MechanicExecutionService', () => {
 
     it('creates a REQUESTED free-text line and notifies parts staff when no catalog article matches', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-        makeTaskForPart({ workshop_order_id: ORDER_ID }),
+        makeTaskForPart({
+          workshop_order_id: ORDER_ID,
+          workshop_order: {
+            mechanic_id: MECHANIC_ID,
+            bay_id: null,
+            site_id: 'site-1',
+          },
+        }),
       );
       (mockPrisma.catalogItem.findFirst as jest.Mock).mockResolvedValue(null);
       (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
@@ -1399,6 +1406,18 @@ describe('MechanicExecutionService', () => {
       expect(result.partExecutionStatus).toBe(
         WorkshopPartLineExecutionStatus.REQUESTED,
       );
+      expect(pushNotifier.enqueueInTx).toHaveBeenCalledWith(mockPrisma, {
+        tenantId: TENANT_ID,
+        siteId: 'site-1',
+        workshopOrderId: ORDER_ID,
+        eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
+        occurrenceId: 'line-1',
+        sourceEntityType: 'WorkshopTaskLineItem',
+        sourceEntityId: 'line-1',
+      });
+      expect(pushNotifier.wakeUp).toHaveBeenCalledWith(TENANT_ID, [
+        'push-row-1',
+      ]);
       expect(mockNotificationOutbox.enqueueInTx).toHaveBeenCalledWith(
         mockPrisma,
         expect.objectContaining({
