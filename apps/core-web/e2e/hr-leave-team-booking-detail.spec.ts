@@ -10,15 +10,19 @@ const ME_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_ID = '22222222-2222-4222-8222-222222222222'
 const BOOKING_ID = '33333333-3333-4333-8333-333333333333'
 
+const PALETTE_INPUT = 'Teile, Kunden, Fahrzeuge, Aufträge oder Befehle suchen'
 const REMAINING_BEFORE = 12875
 const REMAINING_AFTER = REMAINING_BEFORE + 1030
 
-/** Console errors, uncaught page errors and failed HR/employee responses of the flow (unmocked shell calls are not part of it). */
+/** Console errors, uncaught page errors and failed HR/employee responses of the flow (failed loads of unmocked shell calls are not part of it). */
 function trackErrors(page: Page): string[] {
   const errors: string[] = []
   const isFlowUrl = (url: string) => /\/api\/(hr|employees)/.test(url)
   page.on('console', (message) => {
-    if (message.type() === 'error' && isFlowUrl(message.location().url)) errors.push(`console: ${message.text()}`)
+    if (message.type() !== 'error') return
+    // "Failed to load resource" for unmocked shell calls is not part of the flow; every other console error is.
+    const isResourceNoise = message.text().startsWith('Failed to load resource') && !isFlowUrl(message.location().url)
+    if (!isResourceNoise) errors.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('response', (response) => {
@@ -174,9 +178,15 @@ test('AUT-1416: WHEN the detail of a foreign booking is open THEN Cmd+K offers c
   await bookedCell(page, state).click()
   await expect(page.getByTestId('leave-booking-details')).toBeVisible()
   await page.keyboard.press('Control+k')
-  const palette = page.getByRole('dialog').filter({ has: page.locator('[data-action-id]') }).last()
-  await expect(palette.locator('[data-action-id="hrLeave.cancel"]')).toBeVisible()
+  const paletteInput = page.getByRole('combobox', { name: PALETTE_INPUT })
+  await expect(paletteInput).toBeVisible()
+  const palette = page.getByRole('dialog').filter({ has: paletteInput })
+  const cancelItem = palette.locator('[data-action-id="hrLeave.cancel"]')
+  await expect(cancelItem).toBeVisible()
   await testInfo.attach('hr-leave-team-booking-palette-cancel-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await cancelItem.click()
+  await expect(page.getByRole('alertdialog')).toContainText('Diese Urlaubsbuchung wirklich stornieren?')
 })
 
 test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K offers no cancel', async ({ page }) => {
@@ -189,6 +199,9 @@ test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K off
   await bookedCell(page, state).click()
   await expect(page.getByTestId('leave-booking-details')).toBeVisible()
   await page.keyboard.press('Control+k')
-  await expect(page.locator('[data-action-id]').first()).toBeVisible()
-  await expect(page.locator('[data-action-id="hrLeave.cancel"]')).toHaveCount(0)
+  const paletteInput = page.getByRole('combobox', { name: PALETTE_INPUT })
+  await expect(paletteInput).toBeVisible()
+  const palette = page.getByRole('dialog').filter({ has: paletteInput })
+  await expect(palette.locator('[data-action-id]').first()).toBeVisible()
+  await expect(palette.locator('[data-action-id="hrLeave.cancel"]')).toHaveCount(0)
 })

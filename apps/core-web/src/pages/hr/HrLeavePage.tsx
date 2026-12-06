@@ -183,7 +183,7 @@ export default function HrLeavePage() {
     shiftMonthBy,
     access,
     bookings: pagedBookings,
-    selectedBooking,
+    selectedBooking: sheetOpen ? selectedBooking : null,
     isManager,
     employeeId: hrMeQuery.data?.employee.id,
     today: tenantToday,
