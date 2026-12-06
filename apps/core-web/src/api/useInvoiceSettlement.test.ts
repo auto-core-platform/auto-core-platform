@@ -114,8 +114,7 @@ function jsonResponse(body: unknown, status: number): Response {
   })
 }
 
-function renderWithQueryClient<T>(hook: () => T) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderWithQueryClient<T>(hook: () => T, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children)
   return renderHook(hook, { wrapper })
@@ -176,6 +175,17 @@ describe('settlement requests use the authenticated client', () => {
       externalReceiptNumber: 'receipt-1',
       externalReceiptDate: '2026-10-28',
     })
+  })
+
+  it('refreshes the invoice list and detail after a settlement is recorded (AUT-1600)', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const listKey = ['invoices', 'cursor-list', { sortField: 'date' }]
+    client.setQueryData(listKey, { data: [] })
+    const { result } = renderWithQueryClient(() => useRecordSettlement('inv-1'), client)
+
+    await act(() => result.current.mutateAsync({ method: 'CASH' }))
+
+    expect(client.getQueryState(listKey)?.isInvalidated).toBe(true)
   })
 
   it('reconciles a settlement through fetchWithAuth', async () => {

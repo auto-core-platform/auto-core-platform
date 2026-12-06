@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { calculateOrderTotal, type SalesOrderForm } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
+import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
@@ -89,7 +90,6 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
       description: `${item.sku} - ${item.name}`,
       quantity: 1,
       unit_price: Number(item.price),
-      tax_rate: 20,
     })
 
   return (
@@ -142,7 +142,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
       ...(order_item_id ? { id: order_item_id } : {}),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
-      tax_rate: Number(item.tax_rate),
+      ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
     })),
   }
 }
@@ -152,7 +152,6 @@ export default function SalesOrderCreate() {
   useEffect(() => {
     void ensureNamespaceLoaded('sales')
   }, [])
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
   const legacyDocNo = searchParams.get('legacyDocNo')
@@ -167,7 +166,12 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, finish: handleDone } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const { saveStatus, finish, hasUnsavedEntries } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
+    form,
+    finish,
+    hasUnsavedEntries,
+  )
 
   useEffect(() => {
     if (preselectedCustomer) {
@@ -204,16 +208,21 @@ export default function SalesOrderCreate() {
                 name="customer_id"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>{t('orders.create.selectCustomer')}</FormLabel>
-                    <FormControl>
-                      <CustomerSearch
-                        value={selectedCustomer}
-                        onChange={(customer) => {
-                          setSelectedCustomer(customer)
-                          field.onChange(customer?.id ?? '')
-                        }}
-                      />
-                    </FormControl>
+                    <FormLabel>
+                      {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
+                    </FormLabel>
+                    <div ref={customerFieldRef}>
+                      <FormControl>
+                        <CustomerSearch
+                          value={selectedCustomer}
+                          onChange={(customer) => {
+                            setSelectedCustomer(customer)
+                            field.onChange(customer?.id ?? '')
+                            form.clearErrors('customer_id')
+                          }}
+                        />
+                      </FormControl>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -248,6 +257,7 @@ export default function SalesOrderCreate() {
           </div>
         </form>
       </Form>
+      {leaveDialog}
     </div>
   )
 }

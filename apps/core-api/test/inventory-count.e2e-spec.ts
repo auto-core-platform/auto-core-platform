@@ -302,6 +302,139 @@ describe('Inventory count (e2e)', () => {
     expect(await countAdjustments()).toHaveLength(0);
   });
 
+  it('AUT-2111: a second open count over the same bins is refused and names the other count', async () => {
+    await receive(2);
+    const first = await createCount();
+    const second = await createCount();
+    await act(first.id, 'open', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${second.id}/open`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_OVERLAP',
+      countNumber: first.countNumber,
+      countId: first.id,
+    });
+    expect((await act(second.id, 'cancel', 200)).status).toBe('CANCELLED');
+  });
+
+  it('AUT-2111: after the other count is cancelled the same bins can be counted', async () => {
+    await receive(2);
+    const first = await createCount();
+    const second = await createCount();
+    await act(first.id, 'open', 200);
+    await act(first.id, 'cancel', 200);
+
+    const opened = await act(second.id, 'open', 200);
+
+    expect(opened.status).toBe('OPEN');
+  });
+
+  it('AUT-2111: legacy overlapping counts (3 counted, expected 2) never book the difference twice', async () => {
+    await receive(2);
+    const first = await createCount();
+    const second = await createCount();
+    const openedFirst = await act(first.id, 'open', 200);
+    await enter(first.id, openedFirst.lines[0].id, 3);
+    await act(first.id, 'cancel', 200);
+    const openedSecond = await act(second.id, 'open', 200);
+    await enter(second.id, openedSecond.lines[0].id, 3);
+    // Stand-in for data from before the open guard: both counts end up live and
+    // completed, which the open guard now prevents through the API.
+    await createTenantAwarePrisma(prisma, tenantId).inventoryCount.updateMany({
+      where: { id: first.id, tenant_id: tenantId },
+      data: { status: 'COUNTING' },
+    });
+    await act(first.id, 'complete', 200);
+    await act(second.id, 'complete', 200);
+
+    await act(first.id, 'post', 200);
+    const res = await http()
+      .post(`/api/inventory-counts/${second.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+    });
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('3');
+    expect(await countAdjustments()).toHaveLength(1);
+  });
+
+  it('AUT-2111: a manual INVENTORY_COUNT adjustment after the entry is kept and does not block posting', async () => {
+    const completed = await countedAndCompleted(8);
+    await http()
+      .post(`/api/inventory/${itemId}/adjust`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: binId, quantity: 3, reason: 'INVENTORY_COUNT' })
+      .expect(204);
+
+    await act(completed.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows.map((row) => row.quantity.toString())).toEqual(['3', '-2']);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('11');
+  });
+
+  it('AUT-2111: a live count of another site (same item, its own bin) blocks neither open nor post', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const mainSite = await tenantPrisma.site.findFirstOrThrow({
+      where: { id: siteId },
+    });
+    const otherSite = await tenantPrisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'OTHER',
+        name: 'Other site',
+        timezone: mainSite.timezone,
+        holiday_country_iso: mainSite.holiday_country_iso,
+        is_active: true,
+      },
+    });
+    await receive(10);
+    const foreignBin = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        code: 'BIN-OTHER-SITE',
+        name: 'Other site bin',
+        type: LocationType.bin,
+        site_id: otherSite.id,
+      },
+    });
+    const foreign = await tenantPrisma.inventoryCount.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: otherSite.id,
+        count_number: 'IV-OTHER-0',
+        scope: 'SITE',
+        effective_date: new Date(),
+        status: 'COUNTING',
+      },
+    });
+    await tenantPrisma.inventoryCountLine.create({
+      data: {
+        tenant_id: tenantId,
+        count_id: foreign.id,
+        site_id: otherSite.id,
+        catalog_item_id: itemId,
+        location_id: foreignBin.id,
+        expected_qty_snapshot: new Prisma.Decimal(10),
+      },
+    });
+    const created = await createCount();
+
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 8);
+    await act(created.id, 'complete', 200);
+    await act(created.id, 'post', 200);
+
+    await expectSingleMinusTwoPosting('8');
+  });
+
   it('scenario 6: two counts in a year are numbered IV-YYYY-0001 and IV-YYYY-0002', async () => {
     const year = new Date().getFullYear();
 
@@ -449,6 +582,8 @@ describe('Inventory count (e2e)', () => {
     expect(opened.lines.map((entry) => entry.expectedQtySnapshot)).toEqual([
       '10',
     ]);
+    // Overlapping live counts are refused (AUT-2111), so the next scope starts after this one.
+    await act(subtree.id, 'cancel', 200);
 
     const itemList = await createCount({
       scope: 'ITEM_LIST',

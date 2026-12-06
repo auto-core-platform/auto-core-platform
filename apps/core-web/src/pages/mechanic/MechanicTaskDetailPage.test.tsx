@@ -87,6 +87,7 @@ function setupDefaultMocks(task = makeTask()) {
     }),
   )
   asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+  asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useUploadVoiceNote).mockReturnValue(createMutationMock())
@@ -476,6 +477,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.usePauseTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -512,6 +514,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.usePauseTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -558,6 +561,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.usePauseTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -877,6 +881,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -916,6 +921,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -950,6 +956,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -981,6 +988,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -1001,6 +1009,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 

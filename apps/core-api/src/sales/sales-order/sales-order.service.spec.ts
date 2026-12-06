@@ -107,6 +107,11 @@ describe('SalesOrderService', () => {
     siteMembership: {
       findFirst: jest.fn(),
     },
+    site: {
+      findFirst: jest.fn().mockResolvedValue({
+        legal_entity: { country_iso: 'AT' },
+      }),
+    },
   };
 
   const transactionContext = {
@@ -205,6 +210,34 @@ describe('SalesOrderService', () => {
 
     expect(result.vehicle).not.toHaveProperty('identity_resolution_generation');
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
+  });
+
+  it('checks line rates against the order site legal entity country within the tenant', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
+    mockPrisma.catalogItem.count.mockResolvedValue(1);
+    mockPrisma.site.findFirst.mockResolvedValueOnce({
+      legal_entity: { country_iso: 'DE' },
+    });
+    const item = {
+      catalog_item_id: '00000000-0000-4000-8000-000000000001',
+      description: 'Teil',
+      quantity: 1,
+      unit_price: 10,
+    };
+
+    await expect(
+      service.create({
+        customer_id: 'customer-1',
+        items: [{ ...item, tax_rate: 13 }],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_TAX_RATE_NOT_ALLOWED' },
+    });
+    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: expect.any(String) }),
+      }),
+    );
   });
 
   it('does not expose identity resolution state from listed sales order vehicles', async () => {
@@ -395,7 +428,9 @@ describe('SalesOrderService', () => {
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       salesOrder: {
-        findFirst: jest.fn().mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -468,7 +503,9 @@ describe('SalesOrderService', () => {
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       salesOrder: {
-        findFirst: jest.fn().mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {

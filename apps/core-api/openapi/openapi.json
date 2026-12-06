@@ -12962,6 +12962,45 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/receive": {
+      "post": {
+        "operationId": "MechanicController_receivePart",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm receipt of staged parts of a line (books them out of the job tote)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/media/uploads": {
       "post": {
         "operationId": "MechanicController_createMediaUploadPolicy",

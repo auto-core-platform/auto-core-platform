@@ -173,4 +173,19 @@ describe('parseDisplayDate', () => {
     expect(autoDotDate('120320')).toBe('12.03.20')
     expect(autoDotDate('12.03.2026x')).toBe('12.03.2026')
   })
+
+  it('marks dates later than maxDate as invalid and blocks form submit', () => {
+    render(
+      <form>
+        <DateField aria-label="Bis" value="2026-12-05" maxDate="2026-12-05" onChange={() => undefined} />
+      </form>,
+    )
+    const input = screen.getByLabelText('Bis') as HTMLInputElement
+
+    expect(input.checkValidity()).toBe(true)
+    fireEvent.change(input, { target: { value: '06.12.2026' } })
+
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input.checkValidity()).toBe(false)
+  })
 })

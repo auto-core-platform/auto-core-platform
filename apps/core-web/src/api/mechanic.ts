@@ -453,6 +453,33 @@ export function useRequestPart() {
   });
 }
 
+export function useReceivePart() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "part", "receive"],
+    mutationFn: async ({
+      taskId,
+      lineItemId,
+    }: {
+      taskId: string;
+      lineItemId: string;
+    }) => {
+      const response = await fetchWithAuth(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/parts/${encodeURIComponent(lineItemId)}/receive`,
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        return throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.receivePartFailed'));
+      }
+      return response.json() as Promise<MechanicTaskDetail>;
+    },
+    onSuccess: (detail, { taskId }) => {
+      queryClient.setQueryData(mechanicQueueKeys.taskDetail(taskId), detail);
+      void queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.queue() });
+    },
+  });
+}
+
 export function useCreateMediaUploadPolicy() {
   return useMutation({
     mutationFn: async ({
