@@ -110,31 +110,19 @@ function toEditFormState(tenant: PlatformTenant): TenantFormState {
   }
 }
 
-export default function PlatformTenantsPage() {
-  const { t } = useTranslation('platform')
-  useEffect(() => {
-    void ensureNamespaceLoaded('platform')
-  }, [])
+type TenantTableQuery = {
+  search?: string
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
+  pageSize: number
+  page: number
+}
 
-  const sessionQuery = useAuthSession()
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
-    includeInactive: true,
-    limit: 100,
-  })
-  const createMutation = useCreatePlatformTenant()
-  const updateMutation = useUpdatePlatformTenant()
-  const inviteMutation = useInvitePlatformTenantAdmin()
-
-  const [createOpen, setCreateOpen] = React.useState(false)
-  const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
-  const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const [sheetOpen, setSheetOpen] = React.useState(false)
-
-  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-  const detailTenant = tenants.find((tenant) => tenant.id === selectedTenant?.id) ?? selectedTenant
-
+function usePagedTenants(
+  tenants: PlatformTenant[],
+  queryParams: TenantTableQuery,
+  setPagination: React.Dispatch<React.SetStateAction<{ pageIndex: number; pageSize: number }>>,
+) {
   const filteredTenants = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
     return tenants.filter((tenant) => matchesTenantSearch(tenant, term))
@@ -160,6 +148,56 @@ export default function PlatformTenantsPage() {
 
   const pageStart = (currentPage - 1) * pageSize
   const pagedTenants = sortedTenants.slice(pageStart, pageStart + pageSize)
+
+  return { pagedTenants, pageCount }
+}
+
+function TenantStatusRow({
+  tenant,
+  isPending,
+  onConfirm,
+}: {
+  tenant: PlatformTenant
+  isPending: boolean
+  onConfirm: (nextIsActive: boolean) => Promise<void>
+}) {
+  const { t } = useTranslation('platform')
+  return (
+    <div className='mt-6 flex items-center justify-between gap-3 border-t border-border pt-4'>
+      <span className='text-sm text-muted-foreground'>
+        {t('tenants.form.status')}: {tenant.isActive ? t('tenants.form.statusActive') : t('tenants.form.statusInactive')}
+      </span>
+      <TenantStatusAction tenant={tenant} isPending={isPending} onConfirm={onConfirm} />
+    </div>
+  )
+}
+
+export default function PlatformTenantsPage() {
+  const { t } = useTranslation('platform')
+  useEffect(() => {
+    void ensureNamespaceLoaded('platform')
+  }, [])
+
+  const sessionQuery = useAuthSession()
+  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
+    includeInactive: true,
+    limit: 100,
+  })
+  const createMutation = useCreatePlatformTenant()
+  const updateMutation = useUpdatePlatformTenant()
+  const inviteMutation = useInvitePlatformTenantAdmin()
+
+  const [createOpen, setCreateOpen] = React.useState(false)
+  const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
+  const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [sheetOpen, setSheetOpen] = React.useState(false)
+
+  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const detailTenant = tenants.find((tenant) => tenant.id === selectedTenant?.id) ?? selectedTenant
+
+  const { pagedTenants, pageCount } = usePagedTenants(tenants, queryParams, setPagination)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
@@ -408,16 +446,11 @@ export default function PlatformTenantsPage() {
           ) : null}
 
           {selectedTenant ? (
-            <div className='mt-6 flex items-center justify-between gap-3 border-t border-border pt-4'>
-              <span className='text-sm text-muted-foreground'>
-                {t('tenants.form.status')}: {selectedTenant.isActive ? t('tenants.form.statusActive') : t('tenants.form.statusInactive')}
-              </span>
-              <TenantStatusAction
-                tenant={selectedTenant}
-                isPending={updateMutation.isPending}
-                onConfirm={handleStatusChange}
-              />
-            </div>
+            <TenantStatusRow
+              tenant={selectedTenant}
+              isPending={updateMutation.isPending}
+              onConfirm={handleStatusChange}
+            />
           ) : null}
           {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
         </SheetContent>
