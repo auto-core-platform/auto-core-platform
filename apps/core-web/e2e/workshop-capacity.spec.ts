@@ -41,9 +41,13 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
     ],
     '2026-10-14': [
       { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z' },
+      { id: 'demo-205', number: 'WO-DEMO-MULTI', status: 'IN_PROGRESS', plate: 'M 777 XY', hours: 4.7, start: '2026-10-14T05:30:00.000Z', dayIndex: 1, dayCount: 3 },
     ],
     '2026-10-15': [
       { id: 'demo-205', number: 'WO-DEMO-MULTI', status: 'IN_PROGRESS', plate: 'M 777 XY', hours: 4.7, start: '2026-10-14T05:30:00.000Z', dayIndex: 2, dayCount: 3 },
+    ],
+    '2026-10-16': [
+      { id: 'demo-205', number: 'WO-DEMO-MULTI', status: 'IN_PROGRESS', plate: 'M 777 XY', hours: 4.7, start: '2026-10-14T05:30:00.000Z', dayIndex: 3, dayCount: 3 },
     ],
     '2026-10-17': [
       { id: 'demo-204', number: 'WO-DEMO-204', status: 'SCHEDULED', plate: 'M 444 NO', hours: 1.5, start: '2026-10-17T06:00:00.000Z' },
@@ -162,12 +166,27 @@ test.describe('Workshop capacity week board', () => {
   })
 
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text())
+    })
+    page.on('response', (res) => {
+      if (res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+    })
     await setupCapacityRoutes(page, [])
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
-    const chip = page.getByRole('link', { name: /WO-DEMO-MULTI/ })
-    await expect(chip).toContainText(C.chip.day.replace('{{index}}', '2').replace('{{count}}', '3'))
+    const chips = page.getByRole('link', { name: /WO-DEMO-MULTI/ })
+    await expect(chips).toHaveCount(3)
+    for (const index of [1, 2, 3]) {
+      await expect(chips.nth(index - 1)).toContainText(
+        C.chip.day.replace('{{index}}', String(index)).replace('{{count}}', '3'),
+      )
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
     await expect(page.getByRole('link', { name: /WO-DEMO-101/ })).not.toContainText(/\d\/\d/)
 
     await testInfo.attach('workshop-capacity-multiday-chip-de', {

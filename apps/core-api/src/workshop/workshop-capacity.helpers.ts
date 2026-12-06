@@ -220,7 +220,7 @@ function occupiedDates(
   const end = order.scheduled_end_at;
   const endDate =
     start && end && end > start
-      ? formatLocalDate(end, week.timezone)
+      ? formatLocalDate(new Date(end.getTime() - 1), week.timezone)
       : startDate;
   const dates = [startDate];
   let cursor = startDate;

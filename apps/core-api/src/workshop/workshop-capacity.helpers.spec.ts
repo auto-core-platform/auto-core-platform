@@ -462,6 +462,19 @@ describe('workshop-capacity.helpers', () => {
       expect(rows[0].dayCount).toBe(5);
     });
 
+    it('does not occupy the next day when the order ends exactly at local midnight', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          scheduled_start_at: new Date('2026-10-12T08:00:00.000Z'),
+          // 00:00 Vienna (CEST) on the 14th.
+          scheduled_end_at: new Date('2026-10-13T22:00:00.000Z'),
+        }),
+        week,
+      );
+
+      expect(rows.map((r) => r.localDate)).toEqual(['2026-10-12', '2026-10-13']);
+    });
+
     it('books everything on the start day when every day is closed', () => {
       const rows = toCapacityOrderRows(
         source({
