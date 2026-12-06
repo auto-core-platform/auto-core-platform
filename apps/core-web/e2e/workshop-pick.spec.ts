@@ -379,9 +379,9 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       .getByRole('button', { name: PICK.drawer.confirm, exact: true })
       .click();
 
-    await expect(
-      page.getByText('Fehlmenge: 1 Stück fehlen im Lager (verfügbar: 1).'),
-    ).toBeVisible();
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Fehlmenge 1, verfügbar 1.' });
+    await expect(toast).toBeVisible();
+    await expect(toast).toHaveCSS('opacity', '1');
     await expect(page.getByText('Die Anfrage konnte nicht verarbeitet werden.')).toHaveCount(0);
     await testInfo.attach('pick-drawer-shortage-de', {
       body: await page.screenshot(),
@@ -393,6 +393,18 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        problems.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.url().includes('/api/workshop/') && response.status() >= 400) {
+        problems.push(`http ${response.status()}: ${response.url()}`);
+      }
+    });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
     await page.route(
@@ -422,7 +434,10 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       .getByRole('button', { name: PICK.drawer.confirm, exact: true })
       .click();
 
-    await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+    const successToast = page.locator('[data-sonner-toast]', { hasText: PICK.drawer.success });
+    await expect(successToast).toBeVisible();
+    await expect(successToast).toHaveCSS('opacity', '1');
+    expect(problems).toEqual([]);
     await testInfo.attach('pick-drawer-success-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

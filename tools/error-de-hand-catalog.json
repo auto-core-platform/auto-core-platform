@@ -602,7 +602,7 @@
   "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
   "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
   "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
-  "PICK_STOCK_SHORTAGE": "Fehlmenge: {{missing}} Stück fehlen im Lager (verfügbar: {{available}}).",
+  "PICK_STOCK_SHORTAGE": "Fehlmenge {{missing}}, verfügbar {{available}}.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
   "VEHICLE_IDENTITY_MISMATCH": "Fahrzeugidentität stimmt nicht überein.",
   "VEHICLE_INVALID_VIN": "Die Fahrzeug-Identifizierungsnummer (FIN) muss genau 17 gültige Zeichen ohne I, O oder Q enthalten.",

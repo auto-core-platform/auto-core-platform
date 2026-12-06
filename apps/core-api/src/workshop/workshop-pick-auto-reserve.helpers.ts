@@ -5,6 +5,8 @@ import {
   PartsReservationStatus,
   Prisma,
 } from '@prisma/client';
+import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
+import { assertLineAllocationFits } from '../parts-requisition/parts-requisition-lifecycle.validation.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type {
   LockRowsFn,
@@ -106,11 +108,25 @@ async function reserveForLine(
   line: PickLine,
   missing: Decimal,
 ): Promise<ReservationSlice[]> {
+  const catalogItemId = line.catalog_item_id as string;
+  // Lock first, then read: the free quantity must not change between the read and the guarded reserve.
+  const candidates = await findReservableStocks(
+    tx,
+    tenantId,
+    siteId,
+    catalogItemId,
+  );
+  await lockRows(
+    tx,
+    'inventory_stocks',
+    tenantId,
+    candidates.map((stock) => stock.id),
+  );
   const stocks = await findReservableStocks(
     tx,
     tenantId,
     siteId,
-    line.catalog_item_id as string,
+    catalogItemId,
   );
   const totalAvailable = stocks.reduce(
     (sum, stock) => sum.add(stock.available),
@@ -119,12 +135,6 @@ async function reserveForLine(
   if (totalAvailable.lt(missing)) {
     throw shortageError(line, missing.sub(totalAvailable), totalAvailable);
   }
-  await lockRows(
-    tx,
-    'inventory_stocks',
-    tenantId,
-    stocks.map((stock) => stock.id),
-  );
   const created: ReservationSlice[] = [];
   let remaining = missing;
   for (const stock of stocks) {
@@ -174,13 +184,12 @@ export async function reserveMissingPickQuantities(
     if (missing.lte(0)) {
       continue;
     }
-    const reservedTotal = existing.reduce(
-      (sum, reservation) => sum.add(reservation.quantity),
-      new Decimal(0),
+    // Counts consumed quantity and active reservations of every kind, like the manual reserve path.
+    assertLineAllocationFits(
+      line.quantity,
+      await findLineReservations(tx, tenantId, line.id),
+      missing,
     );
-    if (reservedTotal.add(missing).gt(line.quantity)) {
-      continue;
-    }
     const created = await reserveForLine(
       tx,
       atp,
