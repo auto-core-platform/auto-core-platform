@@ -162,3 +162,33 @@ export class BankTransactionActionDto {
   @ApiProperty({ type: [BankAllocationDto] })
   allocations!: BankAllocationDto[];
 }
+
+export class BankCandidatesQueryDto {
+  @ApiPropertyOptional({ maxLength: 60 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  q?: string;
+}
+
+class BankCandidateDto {
+  @ApiProperty({ format: 'uuid' })
+  invoiceId!: string;
+
+  @ApiProperty()
+  invoiceNumber!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  outstandingAmount!: string;
+
+  @ApiProperty()
+  suggestedAmount!: string;
+}
+
+export class BankCandidatesDto {
+  @ApiProperty({ type: [BankCandidateDto] })
+  data!: BankCandidateDto[];
+}

@@ -549,6 +549,63 @@ describe('Bank reconciliation matching (e2e)', () => {
     await confirm(transfer.id, foreign.id).expect(404);
   });
 
+  describe('manual candidate search (AUT-1314)', () => {
+    const search = (id: string, q: string, header = admin) =>
+      request(app.getHttpServer())
+        .get(`${path(id)}/candidates`)
+        .query({ q })
+        .set('Authorization', header);
+
+    it('finds an open invoice by number even when the transfer has no matching reference', async () => {
+      const invoice = await fixture.invoice('RE-CAND-FIND');
+      const transfer = await fixture.transfer('Anzahlung Winterreifen', 50);
+      const response = await search(transfer.id, 'cand-find').expect(200);
+      expect(response.body.data).toEqual([
+        expect.objectContaining({
+          invoiceId: invoice.id,
+          invoiceNumber: 'RE-CAND-FIND',
+          outstandingAmount: '120.00',
+          suggestedAmount: '50.00',
+        }),
+      ]);
+    });
+
+    it('finds an open invoice by amount and confirms it manually with an edited amount', async () => {
+      const invoice = await fixture.invoice('RE-CAND-AMOUNT');
+      const transfer = await fixture.transfer('Sonstiges', 200);
+      const response = await search(transfer.id, '120,00').expect(200);
+      expect(
+        response.body.data.map(
+          (candidate: { invoiceId: string }) => candidate.invoiceId,
+        ),
+      ).toContain(invoice.id);
+      await request(app.getHttpServer())
+        .post(`${path(transfer.id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          source: 'MANUAL',
+          allocations: [{ invoiceId: invoice.id, amount: '70.00' }],
+        })
+        .expect(200);
+    });
+
+    it('returns an empty list for a blank query or an unknown number', async () => {
+      const transfer = await fixture.transfer('Leer', 10);
+      expect((await search(transfer.id, '  ').expect(200)).body.data).toEqual(
+        [],
+      );
+      expect(
+        (await search(transfer.id, 'RE-DOES-NOT-EXIST').expect(200)).body.data,
+      ).toEqual([]);
+    });
+
+    it('rejects non-admin members with 403', async () => {
+      const transfer = await fixture.transfer('RE-CAND-ROLE', 10);
+      await search(transfer.id, 'RE', sales).expect(403);
+    });
+  });
+
   it('excludes a legacy open item even when its reference and amount match', async () => {
     const source = {
       tenant_id: fixture.ownership.tenant_id,

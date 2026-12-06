@@ -6272,6 +6272,45 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/{id}/candidates": {
+      "get": {
+        "operationId": "BankReconciliationController_searchCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankCandidatesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/confirm": {
       "post": {
         "operationId": "BankReconciliationController_confirm",
@@ -32525,6 +32564,48 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "BankCandidateDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "outstandingAmount": {
+            "type": "string"
+          },
+          "suggestedAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "outstandingAmount",
+          "suggestedAmount"
+        ]
+      },
+      "BankCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCandidateDto"
             }
           }
         },
