@@ -122,14 +122,8 @@ async function getCustomerReferenceCounts(
   prisma: PrismaService,
   tenantId: string,
   customerId: string,
-  authorizedSiteIds: string[],
   now: Date,
 ) {
-  const siteScoped = {
-    tenant_id: tenantId,
-    customer_id: customerId,
-    site_id: { in: authorizedSiteIds },
-  };
   const tenantScoped = { tenant_id: tenantId, customer_id: customerId };
 
   const [
@@ -144,13 +138,16 @@ async function getCustomerReferenceCounts(
     vehicleParties,
     retainedNotes,
     billToOrders,
+    loanerBookings,
+    tyreSets,
+    legacyDocuments,
   ] = await Promise.all([
-    prisma.salesOrder.count({ where: siteScoped }),
+    prisma.salesOrder.count({ where: tenantScoped }),
     prisma.invoice.count({ where: tenantScoped }),
-    prisma.workshopOrder.count({ where: siteScoped }),
+    prisma.workshopOrder.count({ where: tenantScoped }),
     prisma.vehicle.count({ where: tenantScoped }),
-    prisma.vehiclePurchase.count({ where: siteScoped }),
-    prisma.vehicleSale.count({ where: siteScoped }),
+    prisma.vehiclePurchase.count({ where: tenantScoped }),
+    prisma.vehicleSale.count({ where: tenantScoped }),
     prisma.customerContactPoint.count({ where: tenantScoped }),
     prisma.customerConsent.count({ where: tenantScoped }),
     prisma.vehicleParty.count({ where: tenantScoped }),
@@ -165,7 +162,14 @@ async function getCustomerReferenceCounts(
       where: {
         tenant_id: tenantId,
         bill_to_customer_id: customerId,
-        site_id: { in: authorizedSiteIds },
+      },
+    }),
+    prisma.loanerBooking.count({ where: tenantScoped }),
+    prisma.tyreSet.count({ where: tenantScoped }),
+    prisma.legacyDocument.count({
+      where: {
+        tenant_id: tenantId,
+        OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
       },
     }),
   ]);
@@ -181,6 +185,9 @@ async function getCustomerReferenceCounts(
     vehicleParties,
     retainedNotes,
     billToOrders,
+    loanerBookings,
+    tyreSets,
+    legacyDocuments,
   };
 }
 
@@ -471,7 +478,6 @@ export class CustomerService {
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     await this.ensureCustomerExists(id);
 
     const now = new Date();
@@ -479,7 +485,6 @@ export class CustomerService {
       this.prisma,
       tenantId,
       id,
-      authorizedSiteIds,
       now,
     );
 
@@ -489,6 +494,9 @@ export class CustomerService {
       counts.workshopOrders,
       counts.vehiclePurchases,
       counts.vehicleSales,
+      counts.loanerBookings,
+      counts.tyreSets,
+      counts.legacyDocuments,
     ].some((count) => count > 0);
 
     if (hasActiveReferences) {

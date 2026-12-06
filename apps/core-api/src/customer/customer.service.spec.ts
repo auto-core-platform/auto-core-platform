@@ -92,6 +92,9 @@ describe('CustomerService', () => {
     customerContactPoint: { count: jest.fn() },
     customerConsent: { count: jest.fn() },
     vehicleParty: { count: jest.fn() },
+    loanerBooking: { count: jest.fn() },
+    tyreSet: { count: jest.fn() },
+    legacyDocument: { count: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -1003,11 +1006,88 @@ describe('CustomerService', () => {
         where: {
           tenant_id: 'tenant-1',
           bill_to_customer_id: 'c-1',
-          site_id: { in: ['site-1'] },
         },
       });
       expect(customer.deleteMany).not.toHaveBeenCalled();
       mockPrisma.workshopOrder.count.mockReset();
     });
+  });
+  describe('remove: tenant-wide reference checks (AUT-1579)', () => {
+    const zeroAll = () => {
+      for (const m of [
+        mockPrisma.salesOrder,
+        mockPrisma.invoice,
+        mockPrisma.workshopOrder,
+        mockPrisma.vehicle,
+        mockPrisma.vehiclePurchase,
+        mockPrisma.vehicleSale,
+        mockPrisma.vehicleParty,
+        mockPrisma.loanerBooking,
+        mockPrisma.tyreSet,
+        mockPrisma.legacyDocument,
+      ]) {
+        m.count.mockResolvedValue(0);
+      }
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    };
+
+    it('counts delete blockers without a site_id filter', async () => {
+      zeroAll();
+      mockPrisma.customer.deleteMany.mockResolvedValue({ count: 1 });
+
+      await service.remove('c-1');
+
+      const tenantWhere = { tenant_id: 'tenant-1', customer_id: 'c-1' };
+      expect(mockPrisma.salesOrder.count).toHaveBeenCalledWith({
+        where: tenantWhere,
+      });
+      expect(mockPrisma.vehiclePurchase.count).toHaveBeenCalledWith({
+        where: tenantWhere,
+      });
+      expect(mockPrisma.vehicleSale.count).toHaveBeenCalledWith({
+        where: tenantWhere,
+      });
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: tenantWhere,
+      });
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', bill_to_customer_id: 'c-1' },
+      });
+      expect(mockPrisma.loanerBooking.count).toHaveBeenCalledWith({
+        where: tenantWhere,
+      });
+      expect(mockPrisma.tyreSet.count).toHaveBeenCalledWith({
+        where: tenantWhere,
+      });
+      expect(mockPrisma.legacyDocument.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          OR: [{ customer_id: 'c-1' }, { bill_to_customer_id: 'c-1' }],
+        },
+      });
+    });
+
+    it.each([
+      ['vehiclePurchase'],
+      ['loanerBooking'],
+      ['tyreSet'],
+      ['legacyDocument'],
+    ] as const)(
+      'blocks delete with CUSTOMER_HAS_ACTIVE_REFERENCES for %s in any site',
+      async (model) => {
+        zeroAll();
+        mockPrisma[model].count.mockResolvedValue(1);
+
+        const error = await service
+          .remove('c-1')
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect(error).toMatchObject({
+          response: { code: 'CUSTOMER_HAS_ACTIVE_REFERENCES' },
+        });
+        expect(mockPrisma.customer.deleteMany).not.toHaveBeenCalled();
+      },
+    );
   });
 });
