@@ -451,7 +451,7 @@ describe('Workshop capacity week (e2e)', () => {
   it('lists active orders without a bay in the unassigned row and counts them in the day total', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
-    expect(week.unassigned).toHaveLength(6);
+    expect(week.unassigned).toHaveLength(week.days.length);
     expect(week.unassigned[0]).toMatchObject({
       date: WEEK_START,
       capacityHours: 0,
