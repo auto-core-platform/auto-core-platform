@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
@@ -242,6 +243,28 @@ describe('applyBillLineUpdates', () => {
       taxRate: -3,
     })
     expect(next).toMatchObject({ quantity: 0, unitCost: 0, taxRate: 0 })
+  })
+})
+
+describe('appendFreeTextLine', () => {
+  it('adds a manual line without article ids (qty 1, default VAT)', () => {
+    const next = appendFreeTextLine([manualLine], '  Fracht ')
+    expect(next).toHaveLength(2)
+    expect(next[1]).toMatchObject({
+      source: 'manual',
+      description: 'Fracht',
+      quantity: 1,
+      unitCost: 0,
+      taxRate: 20,
+    })
+    expect(next[1]?.catalogItemId).toBeUndefined()
+    expect(next[1]?.purchaseOrderItemId).toBeUndefined()
+    expect(buildInvoiceItems(next)[1]).toMatchObject({ description: 'Fracht', quantity: 1 })
+  })
+
+  it('ignores blank text', () => {
+    const lines = [manualLine]
+    expect(appendFreeTextLine(lines, '   ')).toBe(lines)
   })
 })
 

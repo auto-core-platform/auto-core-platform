@@ -149,6 +149,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     sales_order: salesOrderQuery.isLoading,
     purchase_order: purchaseOrderData.isLoading,
     vendor: vendorQuery.isLoading,
+    purchase_bill: false,
     invoice: invoiceQuery.isLoading,
     vehicle_stock: vehicleStockQuery.isLoading,
     vehicle_stock_list: false,

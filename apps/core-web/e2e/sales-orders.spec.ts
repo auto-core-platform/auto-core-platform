@@ -263,6 +263,55 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
   })
+  test('Done without customer keeps the lines and flags the customer at 375px', async ({ page }, testInfo) => {
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Oil Filter', price: 10 })
+    const writes: string[] = []
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() !== 'GET') writes.push(route.request().method())
+      await route.fulfill({ json: createMockListResponse([]) })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
+
+    await page.getByRole('button', { name: deSales.orders.create.done }).click()
+
+    await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
+    await expect(page.getByRole('combobox').first()).toBeFocused()
+    await expect(page.locator('input[type="number"]')).toHaveCount(2)
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+    expect(writes).toEqual([])
+    expect(errors).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-done-without-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
+    await testInfo.attach('sales-order-leave-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })
 
 test.describe('Sales order line validation (AUT-1616)', () => {

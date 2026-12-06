@@ -218,6 +218,13 @@
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",
         "priceNegative": "Preis darf nicht negativ sein"
+      },
+      "customerRequired": "Bitte Kunde auswählen",
+      "leave": {
+        "title": "Eingaben verwerfen?",
+        "message": "Die erfassten Positionen sind noch nicht gespeichert.",
+        "stay": "Bleiben",
+        "discard": "Verwerfen"
       }
     }
   },

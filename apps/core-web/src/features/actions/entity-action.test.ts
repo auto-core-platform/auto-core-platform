@@ -1,3 +1,4 @@
+import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
@@ -215,6 +216,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).edit,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
+      ...createPurchaseBillQuickCostActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),

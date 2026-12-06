@@ -15,6 +15,7 @@ import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import {
+  appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
@@ -170,6 +171,19 @@ export function buildPurchaseInvoiceMutationPayload(
     dueDate: toLocalDateIsoString(dueDate),
     items: buildInvoiceItems(lines),
   }
+}
+
+/** The text offered as a free line: only once the search has settled and found no article. */
+export function getFreeTextCandidate(params: {
+  searchQuery: string
+  debouncedSearchQuery: string
+  isInventoryFetching: boolean
+  matchCount: number
+  hasStagedItem: boolean
+}): string | null {
+  const text = params.searchQuery.trim()
+  if (!text || params.hasStagedItem || params.isInventoryFetching || params.matchCount > 0) return null
+  return text === params.debouncedSearchQuery ? text : null
 }
 
 export function usePurchaseBillQuickEntry() {
@@ -340,7 +354,7 @@ export function usePurchaseBillVendorData(
   )
   const shouldSearchInventory =
     debouncedSearchQuery.length > 0 && vendorBrandNames.length > 0
-  const { data: inventoryResponse } = useInventory(
+  const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
       pageSize: 100,
@@ -369,6 +383,7 @@ export function usePurchaseBillVendorData(
     receiptSummaries,
     filteredReceiptSummaries,
     filteredInventory,
+    isInventoryFetching: shouldSearchInventory && isInventoryFetching,
   }
 }
 
@@ -460,6 +475,18 @@ export function usePurchaseBillLines(params: {
     return true
   }
 
+  const addFreeTextLine = (description: string) => {
+    if (!description.trim()) return false
+    setLines((previous) => {
+      const next = appendFreeTextLine(previous, description)
+      onQueueSave({ lines: next }, true)
+      return next
+    })
+    toast.success(i18n.t('purchaseBills.form.toast.itemAdded', { ns: 'finance' }))
+    onClearQuickEntry()
+    return true
+  }
+
   const updateLine = (lineId: string, updates: Partial<BillLine>, immediate = false) => {
     setLines((previous) => {
       const next = previous.map((line) =>
@@ -497,6 +524,7 @@ export function usePurchaseBillLines(params: {
     selectedReceiptIds,
     toggleReceiptSelection,
     confirmAddItem,
+    addFreeTextLine,
     updateLine,
     removeLine,
   }
@@ -584,6 +612,14 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     deleteLineMutation,
   })
 
+  const freeTextCandidate = getFreeTextCandidate({
+    searchQuery: quickEntry.searchQuery,
+    debouncedSearchQuery: quickEntry.debouncedSearchQuery,
+    isInventoryFetching: vendorData.isInventoryFetching,
+    matchCount: vendorData.filteredInventory.length,
+    hasStagedItem: Boolean(quickEntry.stagedItem),
+  })
+
   const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
 
   const handleVendorChange = (nextVendorId: string) => {
@@ -668,6 +704,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,
     receiptSummaries: vendorData.receiptSummaries,
     selectedReceiptIds: linesManager.selectedReceiptIds,
+    freeTextCandidate,
     totals,
     saveStatus,
     isCreating,
@@ -677,6 +714,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,
+    addFreeTextLine: linesManager.addFreeTextLine,
     updateLine: linesManager.updateLine,
     removeLine: linesManager.removeLine,
     handleCreateDraft,
