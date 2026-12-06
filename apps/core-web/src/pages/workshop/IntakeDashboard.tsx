@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { IntakeWriteGate } from './IntakeWriteGate'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -38,11 +39,11 @@ export function IntakeDashboard() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('intakeDashboard.title')}</h1>
         </div>
-        {canRegister && (
+        <IntakeWriteGate allowed={canRegister}>
           <Button onClick={() => setIsRegisterOpen(true)}>
             <Plus className="mr-2 h-4 w-4" /> {t('intakeDashboard.quickRegister')}
           </Button>
-        )}
+        </IntakeWriteGate>
       </div>
 
       <Card>
@@ -81,7 +82,7 @@ export function IntakeDashboard() {
                         </div>
                       )}
                     </div>
-                    {canCreateOrder && (
+                    <IntakeWriteGate allowed={canCreateOrder}>
                     <Button
                       size="sm"
                       onClick={() => vehicle.customer && setSelectedVehicle({
@@ -93,7 +94,7 @@ export function IntakeDashboard() {
                     >
                       <Wrench className="mr-2 h-3 w-3" /> {t('intakeDashboard.startService')}
                     </Button>
-                    )}
+                    </IntakeWriteGate>
                   </CardContent>
                 </Card>
               ))}
@@ -114,7 +115,7 @@ export function IntakeDashboard() {
                         {customer.vehicles.map(v => (
                           <div key={v.id} className="text-sm flex justify-between items-center bg-card p-2 rounded border">
                             <span>{v.make} {v.model} ({v.plate})</span>
-                            {canCreateOrder && (
+                            <IntakeWriteGate allowed={canCreateOrder}>
                             <Button
                               size="sm"
                               variant="outline"
@@ -127,7 +128,7 @@ export function IntakeDashboard() {
                             >
                               {t('intakeDashboard.service')}
                             </Button>
-                            )}
+                            </IntakeWriteGate>
                           </div>
                         ))}
                       </div>
@@ -143,11 +144,11 @@ export function IntakeDashboard() {
       {data && debouncedSearch.length >= 2 && data.data.vehicles.length === 0 && data.data.customers.length === 0 && !isLoading && (
         <Empty className="border">
           <EmptyDescription>{t('intakeDashboard.noResults')}</EmptyDescription>
-          {canRegister && (
+          <IntakeWriteGate allowed={canRegister}>
             <EmptyContent>
               <Button variant="outline" className="max-md:min-h-11" onClick={() => setIsRegisterOpen(true)}>{t('intakeDashboard.registerNew')}</Button>
             </EmptyContent>
-          )}
+          </IntakeWriteGate>
         </Empty>
       )}
 
