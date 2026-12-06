@@ -579,12 +579,10 @@ describe('workshop-intake.helpers', () => {
               { id: 'target-1', scheduled_start_at: scheduledDate },
             ]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              id: 'target-1',
-              status: WorkshopOrderStatus.INTAKE,
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'target-1',
+            status: WorkshopOrderStatus.INTAKE,
+          }),
         },
       } as any;
 
@@ -767,17 +765,108 @@ describe('workshop-intake.helpers', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('returns existing customer id when email matches', async () => {
+    const emailOwner = {
+      id: 'c-email',
+      first_name: 'Max',
+      last_name: 'Mustermann',
+      phone: '+43 664 1234567',
+    };
+
+    it('returns existing customer id when email and name match', async () => {
       const prisma = {
-        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-email' }) },
+        customer: { findFirst: jest.fn().mockResolvedValue(emailOwner) },
       } as any;
 
       const id = await computeCustomerId(
         prisma,
         'tenant-1',
-        asFake<RegisterIntakeDto>({ email: 'john@example.com' }),
+        asFake<RegisterIntakeDto>({
+          email: 'max@example.at',
+          firstName: ' max ',
+          lastName: 'MUSTERMANN',
+        }),
       );
       expect(id).toBe('c-email');
+      expect(prisma.customer.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', email: 'max@example.at' },
+      });
+    });
+
+    it('409 with candidate when the email belongs to another name', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(emailOwner),
+          create: jest.fn(),
+        },
+      } as any;
+
+      const error = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          email: 'max@example.at',
+          firstName: 'Susanne',
+          lastName: 'Andere',
+          phone: '0699 1111111',
+        }),
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+        candidateCustomerId: 'c-email',
+        candidateName: 'Max Mustermann',
+        candidatePhone: '+43 664 1234567',
+      });
+      expect(prisma.customer.create).not.toHaveBeenCalled();
+    });
+
+    it('createNewCustomer creates the customer without the taken email', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(emailOwner),
+          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+        },
+      } as any;
+
+      const id = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          email: 'max@example.at',
+          firstName: 'Susanne',
+          lastName: 'Andere',
+          phone: '0699 1111111',
+          createNewCustomer: true,
+        }),
+      );
+      expect(id).toBe('c-new');
+      const data = prisma.customer.create.mock.calls[0][0].data;
+      expect(data.email).toBeUndefined();
+      expect(data.first_name).toBe('Susanne');
+      expect(data.phone).toBe('0699 1111111');
+    });
+
+    it('createNewCustomer keeps a free email', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+        },
+      } as any;
+
+      await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          email: 'free@example.at',
+          firstName: 'Susanne',
+          lastName: 'Andere',
+          createNewCustomer: true,
+        }),
+      );
+      expect(prisma.customer.create.mock.calls[0][0].data.email).toBe(
+        'free@example.at',
+      );
     });
 
     it('creates private customer when not found', async () => {
@@ -973,16 +1062,20 @@ describe('workshop-intake.helpers', () => {
       const tx = {
         ...ownerSyncMocks(),
         vehicle: {
-          findFirst: jest.fn().mockResolvedValueOnce({
-            id: 'v-exist',
-            plate: 'OLD',
-            identity_resolution_generation: null,
-            identity_resolution_token: null,
-          }).mockResolvedValueOnce({ customer_id: null }).mockResolvedValueOnce({
-            id: 'v-exist',
-            plate: 'NEW',
-            customer: { id: 'c-1' },
-          }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce({
+              id: 'v-exist',
+              plate: 'OLD',
+              identity_resolution_generation: null,
+              identity_resolution_token: null,
+            })
+            .mockResolvedValueOnce({ customer_id: null })
+            .mockResolvedValueOnce({
+              id: 'v-exist',
+              plate: 'NEW',
+              customer: { id: 'c-1' },
+            }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
@@ -1001,6 +1094,7 @@ describe('workshop-intake.helpers', () => {
         customer: {
           findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }),
         },
+        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         $transaction: jest.fn().mockImplementation((cb) =>
           cb({
             ...ownerSyncMocks(),
@@ -1020,15 +1114,165 @@ describe('workshop-intake.helpers', () => {
       );
       expect(result.id).toBe('v-registered');
     });
+
+    describe('with an existing VIN', () => {
+      const golf = {
+        id: 'v-golf',
+        plate: 'W-12345AB',
+        make: 'VW',
+        model: 'Golf VII',
+        customer_id: 'c-max',
+        customer: {
+          id: 'c-max',
+          company_name: null,
+          first_name: 'Max',
+          last_name: 'Mustermann',
+        },
+      };
+      const intake = (extra: Partial<RegisterIntakeDto> = {}) =>
+        asFake<RegisterIntakeDto>({
+          vin: 'VWZZZ12345678901',
+          plate: 'W-NEU1',
+          make: 'Fiat',
+          model: 'Panda',
+          year: 2026,
+          firstName: 'Fritz',
+          lastName: 'Fremd',
+          ...extra,
+        });
+      // Legacy vehicle: contact c-max, no vehicle_parties rows.
+      const build = (existing: unknown) => {
+        const tx = {
+          customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-new' }) },
+          vehicle: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findFirst: jest
+              .fn()
+              .mockResolvedValueOnce({
+                id: 'v-golf',
+                plate: 'W-12345AB',
+                identity_resolution_generation: null,
+                identity_resolution_token: null,
+              })
+              .mockResolvedValueOnce({ customer_id: 'c-max' })
+              .mockResolvedValue({ id: 'v-golf', plate: 'W-NEU1' }),
+          },
+          vehicleParty: {
+            findMany: jest.fn().mockResolvedValue([]),
+            create: jest
+              .fn()
+              .mockImplementation(({ data }) => ({ id: 'p', ...data })),
+          },
+        };
+        const prisma = {
+          customer: {
+            findFirst: jest.fn().mockResolvedValue({ id: 'c-same' }),
+            create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+          },
+          vehicle: { findFirst: jest.fn().mockResolvedValue(existing) },
+          $transaction: jest.fn().mockImplementation((cb) => cb(tx)),
+        } as any;
+        return { prisma, tx };
+      };
+
+      it.each([
+        [
+          false,
+          'answers 409 with vehicle and owner, tenant-scoped, and writes nothing',
+        ],
+        [true, 'hands the vehicle over and records the former owner'],
+      ])('confirmOwnerChange=%s %s', async (confirmed) => {
+        const { prisma, tx } = build(golf);
+        const run = executeRegisterIntake(
+          prisma,
+          'tenant-1',
+          intake({ confirmOwnerChange: confirmed }),
+        );
+
+        if (!confirmed) {
+          const error = await run.catch((e: unknown) => e);
+          expect(error).toBeInstanceOf(ConflictException);
+          expect((error as ConflictException).getResponse()).toMatchObject({
+            code: 'VEHICLE_ALREADY_EXISTS',
+            vehicleId: 'v-golf',
+            plate: 'W-12345AB',
+            make: 'VW',
+            model: 'Golf VII',
+            ownerName: 'Max Mustermann',
+            ownerCustomerId: 'c-max',
+          });
+          expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+            expect.objectContaining({
+              where: { tenant_id: 'tenant-1', vin: 'VWZZZ12345678901' },
+            }),
+          );
+          expect(prisma.customer.create).not.toHaveBeenCalled();
+          expect(prisma.$transaction).not.toHaveBeenCalled();
+          expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+          return;
+        }
+        await run;
+        expect(prisma.customer.create).toHaveBeenCalledTimes(1);
+        expect(tx.vehicleParty.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            customer_id: 'c-max',
+            role: 'OWNER',
+            valid_to: expect.any(Date),
+          }),
+        });
+        expect(tx.vehicleParty.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            customer_id: 'c-new',
+            role: 'OWNER',
+            valid_to: null,
+          }),
+        });
+      });
+
+      it('needs no confirmation when owner and plate stay the same', async () => {
+        const { prisma, tx } = build(golf);
+        prisma.customer.findFirst.mockResolvedValue({ id: 'c-max' });
+        tx.customer.findFirst.mockResolvedValue({ id: 'c-max' });
+        tx.vehicle.findFirst
+          .mockReset()
+          .mockResolvedValueOnce({
+            id: 'v-golf',
+            plate: 'W-12345AB',
+            identity_resolution_generation: null,
+            identity_resolution_token: null,
+          })
+          .mockResolvedValue({ id: 'v-golf', plate: 'W-12345AB' });
+        tx.vehicleParty.findMany.mockResolvedValue([
+          {
+            id: 'p-owner',
+            role: 'OWNER',
+            customer_id: 'c-max',
+            valid_from: null,
+            valid_to: null,
+          },
+        ]);
+
+        const result = await executeRegisterIntake(
+          prisma,
+          'tenant-1',
+          intake({ customerId: 'c-max', plate: 'w 12345 ab' }),
+        );
+
+        expect(result.id).toBe('v-golf');
+        expect(prisma.customer.create).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('executeFindAllWorkshopOrders and executeFindOneWorkshopOrder', () => {
     it('executes findAll with pagination and normalization', async () => {
       const prisma = {
         workshopOrder: {
-          findMany: jest.fn().mockResolvedValue([
-            { id: 'wo-1', order_number: 'WO-1', tasks: [] },
-          ]),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { id: 'wo-1', order_number: 'WO-1', tasks: [] },
+            ]),
           count: jest.fn().mockResolvedValue(1),
         },
       } as any;

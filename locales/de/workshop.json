@@ -771,7 +771,8 @@
     "loading": "Wird geladen …",
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
-    "previousMonth": "(Vormonat {{value}})",
+    "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Workshop-Daten für diesen Monat.",
     "reportLink": "Zum Workshop-Bericht"
   },
@@ -793,7 +794,20 @@
     "registering": "Wird registriert…",
     "register": "Registrieren",
     "success": "Fahrzeug erfolgreich registriert",
-    "error": "Fahrzeug konnte nicht registriert werden"
+    "error": "Fahrzeug konnte nicht registriert werden",
+    "existingTitle": "Fahrzeug existiert bereits",
+    "existingHintLabel": "Hinweis zum Halterwechsel",
+    "existingHint": "Halter wechseln überschreibt Halter und Kennzeichen ab heute. Der bisherige Halter bleibt im Verlauf. Offene Vorgänge bleiben beim bisherigen Halter.",
+    "existingVehicle": "Fahrzeug",
+    "existingOwner": "Halter",
+    "existingOwnerLine": "Halter: {{name}}",
+    "useExisting": "Dieses Fahrzeug verwenden",
+    "changeOwner": "Halter wechseln",
+    "match": {
+      "title": "Kunde mit dieser E-Mail vorhanden",
+      "useExisting": "Diesen Kunden verwenden",
+      "createNew": "Trotzdem neu anlegen"
+    }
   },
   "startService": {
     "title": "Service starten",
@@ -873,7 +887,9 @@
     "weekGrid": {
       "caption": "Geplante Arbeit pro Hebebühne und Tag in der gewählten Woche",
       "bay": "Hebebühne",
-      "today": "Heute"
+      "today": "Heute",
+      "unassigned": "Ohne Hebebühne",
+      "dayBooked": "{{hours}} gebucht"
     },
     "cell": {
       "closed": "Geschlossen",
@@ -883,9 +899,11 @@
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
       "meterLabel": "{{bay}} gebuchte Stunden",
+      "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}"
     },
     "chip": {
+      "day": "Tag {{index}}/{{count}}",
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",

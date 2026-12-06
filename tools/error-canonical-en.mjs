@@ -12,6 +12,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
+    "This email already belongs to a customer with another name.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
@@ -38,6 +40,15 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
+  LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
+  LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
+  LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
+  LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
+  LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
+  LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
+  LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
+  LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
@@ -52,6 +63,8 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  VEHICLE_ALREADY_EXISTS:
+    'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
@@ -467,5 +480,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
   WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
   PLATFORM_TENANT_INACTIVE: 'The tenant is inactive. Activate it first.',
+  TENANT_MEMBER_INVITE_NOT_PENDING:
+    'This member has already signed in. No new invitation is needed.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
 }

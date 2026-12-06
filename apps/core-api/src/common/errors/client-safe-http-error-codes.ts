@@ -45,6 +45,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_SLUG_TAKEN',
   'PLATFORM_TENANT_NOT_FOUND',
   'PLATFORM_TENANT_INACTIVE',
+  'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -56,10 +57,21 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
+  'LOANER_BOOKING_OVERLAP',
+  'LOANER_RETURN_BEFORE_HANDOVER',
+  'LOANER_ODOMETER_IN_INVALID',
+  'LOANER_ALREADY_RETURNED',
+  'LOANER_INVALID_HANDOVER_STATE',
+  'LOANER_FORBIDDEN_WRITE',
+  'LOANER_VEHICLE_ON_LOAN',
+  'LOANER_FLEET_DELETE_BLOCKED',
+  'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
@@ -71,6 +83,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
   'VENDOR_HAS_LINKED_RECORDS',
+  'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -643,6 +656,21 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Existing vehicle (same VIN) found during intake registration.
+  VEHICLE_ALREADY_EXISTS: [
+    'vehicleId',
+    'plate',
+    'make',
+    'model',
+    'ownerName',
+    'ownerCustomerId',
+  ],
+  // Existing customer with the same email (AUT-1943): the client offers to use them or create a new one.
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: [
+    'candidateCustomerId',
+    'candidateName',
+    'candidatePhone',
+  ],
   PICK_STOCK_SHORTAGE: ['missing', 'available'],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
@@ -665,6 +693,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
+  LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
+  LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],

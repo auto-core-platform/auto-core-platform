@@ -9,6 +9,10 @@ import {
   extractCodeMessagePairs,
 } from './public-error-registry-lib.mjs'
 import { deTranslationFailsQualityCheck } from './error-de-quality.mjs'
+import {
+  checkThrownCodesPublic,
+  collectThrownCodes,
+} from './error-code-i18n-check.mjs'
 
 describe('error-code i18n check', () => {
   it('passes on generated registry and locale files', () => {
@@ -88,5 +92,25 @@ describe('error-code i18n check', () => {
       pairs.get('BRAND_EXTRACTION_PROVIDER_RATE_LIMIT'),
       'The letterhead extraction provider is rate limited.',
     )
+  })
+
+  it('fails when a thrown domain code is not client-safe and is not in the baseline', () => {
+    const registry = { codes: { SAFE_ONE: { public: true }, HIDDEN_ONE: { public: false } } }
+    const errors = checkThrownCodesPublic(registry, [], ['SAFE_ONE', 'HIDDEN_ONE'])
+    assert.equal(errors.length, 1)
+    assert.match(errors[0], /HIDDEN_ONE/)
+  })
+
+  it('accepts a baselined gap and flags a stale baseline entry', () => {
+    const registry = { codes: { SAFE_ONE: { public: true }, HIDDEN_ONE: { public: false } } }
+    assert.deepEqual(checkThrownCodesPublic(registry, ['HIDDEN_ONE'], ['HIDDEN_ONE']), [])
+    const stale = checkThrownCodesPublic(registry, ['SAFE_ONE'], ['SAFE_ONE'])
+    assert.match(stale[0], /Stale entry SAFE_ONE/)
+  })
+
+  it('scans thrown codes, including exported constants', () => {
+    const thrown = collectThrownCodes()
+    assert.ok(thrown.includes('LOANER_BOOKING_OVERLAP'))
+    assert.ok(thrown.includes('LOANER_NOT_PERMITTED') || thrown.length > 100)
   })
 })
