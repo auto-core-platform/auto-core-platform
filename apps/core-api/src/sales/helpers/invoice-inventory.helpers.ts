@@ -140,38 +140,17 @@ export async function processSaleInventoryDeduction({
       quantityToDeduct,
     );
 
-    for (const stock of stocks) {
-      if (remainingQuantity.isZero()) break;
-      if (!stock.quantityAvailable.gt(0)) continue;
-
-      const quantityFromStock = remainingQuantity.lt(stock.quantityAvailable)
-        ? remainingQuantity
-        : stock.quantityAvailable;
-      const compositeKey = `${item.catalog_item_id}_${stock.location_id}`;
-      const existingUpdate = stockUpdatesMap.get(compositeKey) || {
-        catalog_item_id: item.catalog_item_id,
-        stockId: stock.id,
-        locationId: stock.location_id,
-        quantityToDeduct: new Decimal(0),
-      };
-
-      existingUpdate.quantityToDeduct =
-        existingUpdate.quantityToDeduct.add(quantityFromStock);
-      stockUpdatesMap.set(compositeKey, existingUpdate);
-      stock.quantityAvailable = stock.quantityAvailable.sub(quantityFromStock);
-      remainingQuantity = remainingQuantity.sub(quantityFromStock);
-
-      transactionCreations.push({
-        tenant_id: tenantId,
-        site_id: siteId,
-        item_id: item.catalog_item_id,
-        location_id: stock.location_id,
-        quantity: quantityFromStock.negated(),
-        type: TransactionType.SALE_ISSUE,
-        reference_id: invoiceNumber,
-        created_by_user_id: createdByUserId,
-      });
-    }
+    remainingQuantity = allocateFromStocks({
+      item,
+      stocks,
+      remainingQuantity,
+      tenantId,
+      siteId,
+      invoiceNumber,
+      createdByUserId,
+      stockUpdatesMap,
+      transactionCreations,
+    });
 
     if (remainingQuantity.gt(0)) {
       const availableQuantity = quantityToDeduct.sub(remainingQuantity);
@@ -223,6 +202,68 @@ export async function processSaleInventoryDeduction({
     tenantId,
     pickPlan,
   );
+}
+
+interface AllocateFromStocksParams {
+  item: InvoiceItem;
+  stocks: SaleStockCandidate[];
+  remainingQuantity: Decimal;
+  tenantId: string;
+  siteId: string;
+  invoiceNumber: string;
+  createdByUserId: string | null;
+  stockUpdatesMap: Map<string, StockUpdate>;
+  transactionCreations: Prisma.InventoryTransactionCreateManyInput[];
+}
+
+/** Today's allocation: takes the quantity from the available stocks in order; returns what is left. */
+function allocateFromStocks({
+  item,
+  stocks,
+  remainingQuantity,
+  tenantId,
+  siteId,
+  invoiceNumber,
+  createdByUserId,
+  stockUpdatesMap,
+  transactionCreations,
+}: AllocateFromStocksParams): Decimal {
+  const catalogItemId = item.catalog_item_id as string;
+  let remaining = remainingQuantity;
+  for (const stock of stocks) {
+    if (remaining.isZero()) break;
+    if (!stock.quantityAvailable.gt(0)) continue;
+
+    const quantityFromStock = remaining.lt(stock.quantityAvailable)
+      ? remaining
+      : stock.quantityAvailable;
+    const compositeKey = `${catalogItemId}_${stock.location_id}`;
+    const existingUpdate = stockUpdatesMap.get(compositeKey) || {
+      catalog_item_id: catalogItemId,
+      stockId: stock.id,
+      locationId: stock.location_id,
+      quantityToDeduct: new Decimal(0),
+    };
+
+    existingUpdate.quantityToDeduct =
+      existingUpdate.quantityToDeduct.add(quantityFromStock);
+    stockUpdatesMap.set(compositeKey, existingUpdate);
+    stock.quantityAvailable = stock.quantityAvailable.sub(quantityFromStock);
+    remaining = remaining.sub(quantityFromStock);
+
+    transactionCreations.push({
+      tenant_id: tenantId,
+      site_id: siteId,
+      item_id: catalogItemId,
+      location_id: stock.location_id,
+      quantity: quantityFromStock.negated(),
+      type: TransactionType.SALE_ISSUE,
+      reference_id: invoiceNumber,
+      created_by_user_id: createdByUserId,
+    });
+  }
+
+  return remaining;
 }
 
 async function prepareSaleValuationBatch(

@@ -36,21 +36,15 @@ export async function loadOpenSalesPicks(
   tenantId: string,
   salesOrderId: string,
 ): Promise<OpenSalesPick[]> {
-  const lines = await tx.salesOrderItem.findMany({
+  // One statement for any number of lines, so finalization cost does not grow with the order size.
+  await tx.salesOrderItem.updateMany({
     where: { sales_order_id: salesOrderId, tenant_id: tenantId },
-    select: { id: true },
-    orderBy: { id: 'asc' },
+    data: { updatedAt: new Date() },
   });
-  for (const line of lines) {
-    await tx.salesOrderItem.updateMany({
-      where: { id: line.id, tenant_id: tenantId },
-      data: { updatedAt: new Date() },
-    });
-  }
   const rows = await tx.salesOrderItemPick.findMany({
     where: {
       tenant_id: tenantId,
-      sales_order_item_id: { in: lines.map((line) => line.id) },
+      sales_order_item: { sales_order_id: salesOrderId },
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
@@ -66,6 +60,27 @@ export async function loadOpenSalesPicks(
     .filter((pick) => pick.open.gt(0));
 }
 
+/** Takes up to `wanted` from the pool of the item's picks (oldest first). */
+function takeFromPicks(
+  picks: readonly OpenSalesPick[],
+  poolByPickId: Map<string, Prisma.Decimal>,
+  catalogItemId: string,
+  wanted: Prisma.Decimal,
+): PickConsumption[] {
+  const taken: PickConsumption[] = [];
+  let remaining = wanted;
+  for (const pick of picks) {
+    const left = poolByPickId.get(pick.id) ?? new Decimal(0);
+    if (remaining.lte(0)) break;
+    if (pick.catalog_item_id !== catalogItemId || left.lte(0)) continue;
+    const take = Decimal.min(left, remaining);
+    poolByPickId.set(pick.id, left.sub(take));
+    taken.push({ pick, quantity: take });
+    remaining = remaining.sub(take);
+  }
+  return taken;
+}
+
 /** Assigns the open picks to the invoice items per catalog item (oldest pick first). */
 export function planSalesPickConsumption(
   picks: readonly OpenSalesPick[],
@@ -79,20 +94,18 @@ export function planSalesPickConsumption(
   const consumptions: PickConsumption[] = [];
   const remainingByItemId = new Map<string, Prisma.Decimal>();
   for (const item of items) {
-    let remaining = new Decimal(item.quantity);
-    if (item.catalog_item_id && remaining.gt(0)) {
-      for (const pick of picks) {
-        if (remaining.lte(0)) break;
-        if (pick.catalog_item_id !== item.catalog_item_id) continue;
-        const left = poolByPickId.get(pick.id) ?? new Decimal(0);
-        if (left.lte(0)) continue;
-        const take = Decimal.min(left, remaining);
-        poolByPickId.set(pick.id, left.sub(take));
-        consumptions.push({ pick, quantity: take });
-        remaining = remaining.sub(take);
-      }
-    }
-    remainingByItemId.set(item.id, remaining);
+    const wanted = new Decimal(item.quantity);
+    const taken = takeFromPicks(
+      picks,
+      poolByPickId,
+      item.catalog_item_id ?? '',
+      wanted,
+    );
+    consumptions.push(...taken);
+    remainingByItemId.set(
+      item.id,
+      taken.reduce((rest, entry) => rest.sub(entry.quantity), wanted),
+    );
   }
   return {
     picks: picks.map((pick) => ({

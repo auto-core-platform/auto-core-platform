@@ -122,6 +122,27 @@ describe('Sales multi-stock concurrency (e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
+  const runSaleDeduction = (
+    invoiceItems: unknown[],
+    invoiceNumber: string,
+    salesOrderId?: string,
+  ) =>
+    runWithTenantContext(tenant.tenantId, () =>
+      basePrisma.$transaction(
+        (tx) =>
+          processSaleInventoryDeduction({
+            tx,
+            tenantId: tenant.tenantId,
+            siteId,
+            invoiceItems: invoiceItems as never,
+            invoiceNumber,
+            atpService,
+            ...(salesOrderId ? { stockMoveService, salesOrderId } : {}),
+          }),
+        { maxWait: 1000, timeout: 5000 },
+      ),
+    );
+
   it('avoids deadlock when concurrent sales contend for multiple stock rows', async () => {
     const invoiceItems = catalogItemIds.map((catalogItemId) => ({
       catalog_item_id: catalogItemId,
@@ -130,20 +151,7 @@ describe('Sales multi-stock concurrency (e2e)', () => {
     }));
 
     const runSale = (invoiceNumber: string) =>
-      runWithTenantContext(tenant.tenantId, () =>
-        basePrisma.$transaction(
-          (tx) =>
-            processSaleInventoryDeduction({
-              tx,
-              tenantId: tenant.tenantId,
-              siteId,
-              invoiceItems: invoiceItems as never,
-              invoiceNumber,
-              atpService,
-            }),
-          { maxWait: 1000, timeout: 5000 },
-        ),
-      );
+      runSaleDeduction(invoiceItems, invoiceNumber);
 
     const outcomes = await Promise.allSettled([
       runSale('RE-CONCURRENCY-A'),
@@ -249,22 +257,7 @@ describe('Sales multi-stock concurrency (e2e)', () => {
     ];
 
     const runSale = (invoiceNumber: string) =>
-      runWithTenantContext(tenant.tenantId, () =>
-        basePrisma.$transaction(
-          (tx) =>
-            processSaleInventoryDeduction({
-              tx,
-              tenantId: tenant.tenantId,
-              siteId,
-              invoiceItems: invoiceItems as never,
-              invoiceNumber,
-              atpService,
-              stockMoveService,
-              salesOrderId: order.id,
-            }),
-          { maxWait: 1000, timeout: 5000 },
-        ),
-      );
+      runSaleDeduction(invoiceItems, invoiceNumber, order.id);
 
     const outcomes = await Promise.allSettled([
       runSale('RE-PICK-A'),

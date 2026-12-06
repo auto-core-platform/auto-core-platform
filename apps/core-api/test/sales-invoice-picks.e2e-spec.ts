@@ -9,6 +9,11 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SalesPickService } from '../src/sales/sales-order/sales-pick.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
+  createPickBin,
+  createStockedPart,
+  salesPickFixtures,
+} from './helpers/sales-pick-fixtures.js';
+import {
   activateTestSite,
   runInTestSession,
   teardownTestSuite,
@@ -45,42 +50,21 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
       [method](`/api${path}`)
       .set('Authorization', `Bearer ${token}`);
 
-  const stockAt = async (locationId: string) => {
-    const stock = await tenantPrisma().inventoryStock.findFirst({
-      where: { catalog_item_id: itemId, location_id: locationId },
-    });
-    return {
-      onHand: Number(stock?.quantity_on_hand ?? 0),
-      reserved: Number(stock?.quantity_reserved ?? 0),
-    };
+  const {
+    stockAt,
+    komId,
+    createOrder: createPickOrder,
+  } = salesPickFixtures({
+    tenantPrisma,
+    siteId: () => siteId,
+    itemId: () => itemId,
+    customerId: () => customerId,
+    post: (path) => http('post', path),
+  });
+  const createOrder = async (quantity: number) => {
+    const created = await createPickOrder(quantity);
+    return { orderId: created.orderId, itemId: created.itemIds[0] };
   };
-  const komId = async () =>
-    (
-      await tenantPrisma().storageLocation.findFirstOrThrow({
-        where: { site_id: siteId, code: 'KOM' },
-      })
-    ).id;
-
-  async function createOrder(quantity: number) {
-    const res = await http('post', '/sales-orders')
-      .send({
-        customer_id: customerId,
-        items: [
-          {
-            catalog_item_id: itemId,
-            description: 'Pick part',
-            quantity,
-            unit_price: 10,
-            tax_rate: 20,
-          },
-        ],
-      })
-      .expect(201);
-    return {
-      orderId: res.body.id as string,
-      itemId: res.body.items[0].id as string,
-    };
-  }
 
   const pick = (orderId: string, orderItemId: string, quantity: number) =>
     inSession(() => picks.pick({ orderId, itemId: orderItemId, quantity }));
@@ -167,17 +151,12 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
     token = createTestAuthToken(app.get(AuthService), tenant);
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     await activateTestSite(prisma, tenant, siteId);
-    binR12 = (
-      await tenantPrisma().storageLocation.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          site_id: siteId,
-          code: 'R-12',
-          name: 'R-12',
-          type: 'bin',
-        },
-      })
-    ).id;
+    binR12 = await createPickBin(
+      tenantPrisma(),
+      tenant.tenantId,
+      siteId,
+      'R-12',
+    );
     await seedReadySellerAndAccountingProfile(tenantPrisma(), tenant.tenantId);
     customerId = (
       await seedInvoiceReadyCustomer(tenantPrisma(), tenant.tenantId)
@@ -190,29 +169,14 @@ describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => 
 
   /** A fresh article per test with 5 units in R-12. */
   beforeEach(async () => {
-    itemId = (
-      await tenantPrisma().catalogItem.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          sku: `AUT1204-${randomUUID().slice(0, 8)}`,
-          name: 'Pick part',
-          cost_price: 4.5,
-          retail_price: 9.9,
-        },
-      })
-    ).id;
-    await inSession(() =>
-      ledger.recordTransactions([
-        {
-          itemId,
-          locationId: binR12,
-          quantity: 5,
-          type: TransactionType.PURCHASE_RECEIPT,
-          referenceId: `aut1204-${randomUUID()}`,
-          costBasis: 4.5,
-        },
-      ]),
-    );
+    itemId = await createStockedPart({
+      tenantPrisma: tenantPrisma(),
+      tenantId: tenant.tenantId,
+      ledger,
+      inSession,
+      binId: binR12,
+      skuPrefix: 'AUT1204',
+    });
   });
 
   it('issues 3 picked units from KOM and leaves nothing reserved (scenario 1)', async () => {
