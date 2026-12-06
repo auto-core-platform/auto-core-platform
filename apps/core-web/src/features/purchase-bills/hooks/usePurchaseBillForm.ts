@@ -15,8 +15,11 @@ import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import {
+  appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
+  hasMissingUnitCost,
+  purchaseCostOf,
   calculateBillTotals,
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
@@ -46,11 +49,13 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.vendorRequired'
   | 'purchaseBills.form.vendorInvoiceNumberRequired'
   | 'purchaseBills.form.atLeastOneLine'
+  | 'purchaseBills.form.unitCostRequired'
 
 export function validatePurchaseBillForm(
   vendorId: string,
   vendorInvoiceNumber: string,
   linesCount: number,
+  hasMissingUnitCost = false,
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
@@ -60,6 +65,9 @@ export function validatePurchaseBillForm(
   }
   if (linesCount === 0) {
     return { valid: false, errorKey: 'purchaseBills.form.atLeastOneLine' }
+  }
+  if (hasMissingUnitCost) {
+    return { valid: false, errorKey: 'purchaseBills.form.unitCostRequired' }
   }
   return { valid: true }
 }
@@ -126,7 +134,11 @@ export function addOrMergeStagedItem(
     next[existingManualLineIndex] = {
       ...next[existingManualLineIndex],
       quantity: next[existingManualLineIndex].quantity + qty,
-      unitCost: stagedItem.price,
+      // keep a cost the user already entered; only fill in a missing one
+      unitCost:
+        next[existingManualLineIndex].unitCost > 0
+          ? next[existingManualLineIndex].unitCost
+          : stagedItem.unitCost,
     }
     return next
   }
@@ -139,7 +151,7 @@ export function addOrMergeStagedItem(
       catalogItemId: stagedItem.id,
       description: `${stagedItem.sku} · ${stagedItem.name}`,
       quantity: qty,
-      unitCost: stagedItem.price,
+      unitCost: stagedItem.unitCost,
       taxRate: DEFAULT_TAX_RATE,
     },
   ]
@@ -161,6 +173,19 @@ export function buildPurchaseInvoiceMutationPayload(
   }
 }
 
+/** The text offered as a free line: only once the search has settled and found no article. */
+export function getFreeTextCandidate(params: {
+  searchQuery: string
+  debouncedSearchQuery: string
+  isInventoryFetching: boolean
+  matchCount: number
+  hasStagedItem: boolean
+}): string | null {
+  const text = params.searchQuery.trim()
+  if (!text || params.hasStagedItem || params.isInventoryFetching || params.matchCount > 0) return null
+  return text === params.debouncedSearchQuery ? text : null
+}
+
 export function usePurchaseBillQuickEntry() {
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
@@ -180,7 +205,7 @@ export function usePurchaseBillQuickEntry() {
       id: item.id,
       sku: item.sku,
       name: item.name,
-      price: Number(item.price),
+      unitCost: purchaseCostOf(item),
     })
     setSearchQuery(`${item.sku} · ${item.name}`)
     setDebouncedSearchQuery('')
@@ -226,6 +251,7 @@ export async function executeCreatePurchaseBillDraft(params: {
     params.vendorId,
     params.vendorInvoiceNumber,
     params.lines.length,
+    hasMissingUnitCost(params.lines),
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -275,6 +301,7 @@ export async function executePostPurchaseBill(params: {
     params.vendorId,
     params.vendorInvoiceNumber,
     params.lines.length,
+    hasMissingUnitCost(params.lines),
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -327,7 +354,7 @@ export function usePurchaseBillVendorData(
   )
   const shouldSearchInventory =
     debouncedSearchQuery.length > 0 && vendorBrandNames.length > 0
-  const { data: inventoryResponse } = useInventory(
+  const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
       pageSize: 100,
@@ -356,6 +383,7 @@ export function usePurchaseBillVendorData(
     receiptSummaries,
     filteredReceiptSummaries,
     filteredInventory,
+    isInventoryFetching: shouldSearchInventory && isInventoryFetching,
   }
 }
 
@@ -447,6 +475,18 @@ export function usePurchaseBillLines(params: {
     return true
   }
 
+  const addFreeTextLine = (description: string) => {
+    if (!description.trim()) return false
+    setLines((previous) => {
+      const next = appendFreeTextLine(previous, description)
+      onQueueSave({ lines: next }, true)
+      return next
+    })
+    toast.success(i18n.t('purchaseBills.form.toast.itemAdded', { ns: 'finance' }))
+    onClearQuickEntry()
+    return true
+  }
+
   const updateLine = (lineId: string, updates: Partial<BillLine>, immediate = false) => {
     setLines((previous) => {
       const next = previous.map((line) =>
@@ -484,6 +524,7 @@ export function usePurchaseBillLines(params: {
     selectedReceiptIds,
     toggleReceiptSelection,
     confirmAddItem,
+    addFreeTextLine,
     updateLine,
     removeLine,
   }
@@ -571,6 +612,14 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     deleteLineMutation,
   })
 
+  const freeTextCandidate = getFreeTextCandidate({
+    searchQuery: quickEntry.searchQuery,
+    debouncedSearchQuery: quickEntry.debouncedSearchQuery,
+    isInventoryFetching: vendorData.isInventoryFetching,
+    matchCount: vendorData.filteredInventory.length,
+    hasStagedItem: Boolean(quickEntry.stagedItem),
+  })
+
   const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
 
   const handleVendorChange = (nextVendorId: string) => {
@@ -655,6 +704,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,
     receiptSummaries: vendorData.receiptSummaries,
     selectedReceiptIds: linesManager.selectedReceiptIds,
+    freeTextCandidate,
     totals,
     saveStatus,
     isCreating,
@@ -664,6 +714,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,
+    addFreeTextLine: linesManager.addFreeTextLine,
     updateLine: linesManager.updateLine,
     removeLine: linesManager.removeLine,
     handleCreateDraft,

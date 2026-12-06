@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -166,9 +166,21 @@ function FormStep({ flow, profile }: { flow: Flow; profile: PublicBookingProfile
   )
 }
 
+/** Without outgoing mail the code never arrives, so the page says so instead of promising "Code sent". */
+function EmailUnavailableNotice() {
+  const { t } = useTranslation('workshop')
+  return (
+    <Alert data-testid='booking-email-unavailable'>
+      <AlertTitle>{t('publicBooking.emailUnavailable.title')}</AlertTitle>
+      <AlertDescription>{t('publicBooking.emailUnavailable.body')}</AlertDescription>
+    </Alert>
+  )
+}
+
 /** The whole customer flow of /book/<slug>. */
 export function BookingFlow({ slug, profile }: BookingFlowProps) {
   const flow = useBookingFlow(slug, profile)
+  if (!profile.emailDeliveryAvailable) return <EmailUnavailableNotice />
   if (flow.stage === 'done') return <DoneCard flow={flow} profile={profile} />
   return (
     <div className='space-y-5'>

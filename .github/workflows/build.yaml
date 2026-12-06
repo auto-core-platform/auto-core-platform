@@ -611,7 +611,9 @@ jobs:
     # serves it with `vite preview`. No API/Postgres: the flags make the app skip auth.
     name: Frontend UI Smoke (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A shard run takes ~15 min. run-ui-smoke.sh retries a failed first attempt once, so the job
+    # needs room for two runs; at 20 min the retry was cut off and the shard ended "cancelled".
+    timeout-minutes: 35
     # Official Playwright image: Chromium and its system libraries are preinstalled, so the job never
     # runs apt-get (the Azure apt mirror stalled shards for ~10 min). The tag must match the
     # playwright version in package-lock.json (enforced by check-playwright-docker-version.spec.ts).

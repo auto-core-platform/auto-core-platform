@@ -9,6 +9,7 @@ import {
   HttpCode,
   Patch,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -19,6 +20,7 @@ import {
   ApiQuery,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseService } from './purchase.service.js';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto.js';
 import { ReceivePurchaseOrderDto } from './dto/receive-items.dto.js';
@@ -39,6 +41,7 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 
 @Controller('purchase-orders')
+@UseGuards(PermissionGuard)
 export class PurchaseController {
   constructor(
     private readonly purchaseService: PurchaseService,

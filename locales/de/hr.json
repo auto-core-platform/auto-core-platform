@@ -144,6 +144,44 @@
       "loadTimeClockFailed": "Zeiterfassung konnte nicht geladen werden",
       "punchFailed": "Stempelung fehlgeschlagen",
       "punchEmployeeFailed": "Mitarbeiter-Stempelung fehlgeschlagen"
+    },
+    "entry": {
+      "type": "Art",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "note": "Notiz",
+      "reason": "Grund",
+      "close": "Abbrechen",
+      "failed": "Eintrag konnte nicht gespeichert werden",
+      "add": {
+        "title": "Stempelung nachtragen",
+        "submit": "Nachtragen",
+        "success": "Stempelung nachgetragen"
+      },
+      "correct": {
+        "title": "Stempelung korrigieren",
+        "submit": "Korrigieren",
+        "success": "Stempelung korrigiert"
+      },
+      "cancel": {
+        "title": "Stempelung stornieren",
+        "submit": "Stornieren",
+        "success": "Stempelung storniert"
+      }
+    },
+    "addEntry": "Nachtragen",
+    "correctEntry": "Korrigieren",
+    "cancelEntry": "Stornieren",
+    "actions": "Aktionen",
+    "voided": "Storniert",
+    "correctionOf": "Korrektur",
+    "autoClosedReview": "Automatisch beendet – bitte prüfen",
+    "correctionsHint": "Korrekturen werden als neue Einträge mit Bezug gespeichert. Originale bleiben im Verlauf sichtbar.",
+    "correctionsHintLabel": "Hinweis zu Korrekturen",
+    "review": {
+      "title": "Automatisch beendete Schichten ({{count}})",
+      "open": "Prüfen",
+      "none": "Keine automatisch beendeten Schichten zu prüfen."
     }
   },
   "punchBar": {

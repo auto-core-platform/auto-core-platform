@@ -48,6 +48,9 @@ export type UnbilledReceiptItem = OpenApiSchemas['UnbilledReceiptItemDto']
 
 export type FinanceSettings = OpenApiSchemas['FinanceSettingsResponseDto']
 export type RevenueGroup = OpenApiSchemas['RevenueGroupResponseDto']
+export type CostBearer = NonNullable<OpenApiSchemas['WorkshopTaskResponseDto']['cost_bearer']>
+export type CreateDraftInvoiceResponse = OpenApiSchemas['CreateDraftInvoiceResponseDto']
+export type CostBearerPayer = OpenApiSchemas['CostBearerPayerResponseDto']
 export type RevenueAnalytics = OpenApiSchemas['RevenueAnalyticsResponseDto']
 
 export type CatalogProviderSettings = OpenApiSchemas['CatalogProviderSettingsResponseDto']

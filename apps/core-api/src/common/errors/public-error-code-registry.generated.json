@@ -49,6 +49,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_EVENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_SEQUENCE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
       "params": []
@@ -361,6 +377,14 @@
     },
     "CONTRACT_VERSION_UNSUPPORTED": {
       "public": true,
+      "params": []
+    },
+    "COST_BEARER_PAYER_AMBIGUOUS": {
+      "public": false,
+      "params": []
+    },
+    "COST_BEARER_PAYER_MISSING": {
+      "public": false,
       "params": []
     },
     "CREDIT_DATE_IN_FUTURE": {
@@ -2364,6 +2388,14 @@
       "params": []
     },
     "SOURCE_DOCUMENT_REQUIRED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_DISABLED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_USE_APP": {
       "public": false,
       "params": []
     },

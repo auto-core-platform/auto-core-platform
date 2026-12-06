@@ -1,0 +1,260 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  seedInvoiceReadyCustomer,
+  seedReadySellerAndAccountingProfile,
+} from './invoice-snapshot-v2-test-utils.js';
+import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let token: string;
+  let ordererId: string;
+  let importerId: string;
+
+  const api = () => request(app.getHttpServer());
+  const asAdmin = (req: request.Test) =>
+    req.set('Authorization', `Bearer ${token}`);
+
+  async function setFlag(enabled: boolean) {
+    await prisma.financeSettings.upsert({
+      where: { tenant_id: tenantId },
+      update: { split_invoicing_enabled: enabled },
+      create: {
+        tenant_id: tenantId,
+        fiscal_year_start_month: 1,
+        next_invoice_number: 1001,
+        invoice_prefix: 'RE-SPLIT-',
+        next_sales_order_number: 1001,
+        sales_order_prefix: 'SO-SPLIT-',
+        next_workshop_order_number: 1,
+        workshop_order_prefix: 'WO-SPLIT-',
+        split_invoicing_enabled: enabled,
+      },
+    });
+  }
+
+  /** A completed order with one task per entry; each task has one labor line. */
+  async function completedOrder(
+    tasks: Array<{ costBearer?: string; unitPrice: number }>,
+  ) {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        customer_id: ordererId,
+      },
+    });
+    const order = await asAdmin(api().post('/api/workshop/orders'))
+      .send({
+        customerId: ordererId,
+        vehicleId: vehicle.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      })
+      .expect(201);
+    const orderId = order.body.id as string;
+    for (const [index, spec] of tasks.entries()) {
+      const task = await asAdmin(
+        api().post(`/api/workshop/orders/${orderId}/tasks`),
+      )
+        .send({ title: `Task ${index + 1}` })
+        .expect(201);
+      await asAdmin(
+        api().patch(
+          `/api/workshop/orders/${orderId}/tasks/${task.body.id}/line-items`,
+        ),
+      )
+        .send({
+          expectedLineItemsVersion: 0,
+          items: [
+            {
+              type: 'LABOR',
+              itemNo: `LAB-${index + 1}`,
+              description: `Labor ${index + 1}`,
+              qty: 1,
+              unitPrice: spec.unitPrice,
+            },
+          ],
+        })
+        .expect(200);
+      await asAdmin(
+        api().patch(`/api/workshop/orders/${orderId}/tasks/${task.body.id}`),
+      )
+        .send({
+          status: 'DONE',
+          ...(spec.costBearer ? { costBearer: spec.costBearer } : {}),
+        })
+        .expect(200);
+    }
+    return orderId;
+  }
+
+  const createDraft = (orderId: string) =>
+    asAdmin(api().post('/api/invoices/drafts')).send({
+      workshopOrderId: orderId,
+    });
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
+    const auth = app.get(AuthService);
+    const tenant = await createTestTenant(basePrisma, 'aut-640');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    token = createTestAuthToken(auth, tenant);
+    await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
+    ordererId = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
+    importerId = (
+      await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          type: 'COMPANY',
+          company_name: 'Synthetic Importer GmbH',
+          first_name: 'Synthetic',
+          last_name: 'Importer',
+          email: `importer-${randomUUID()}@importer.example`,
+          address_street: 'Importerweg 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          payment_terms_days: 30,
+        },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    if (basePrisma && tenantId)
+      await cleanupTestTenantGraph(basePrisma, tenantId);
+    if (app) await teardownTestApp(app);
+  });
+
+  it('rejects a warranty task while the flag is off (flag OFF behaves as today)', async () => {
+    await setFlag(false);
+    const orderId = await completedOrder([{ unitPrice: 80 }]);
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+    });
+    const res = await asAdmin(
+      api().patch(`/api/workshop/orders/${orderId}/tasks/${task.id}`),
+    ).send({ costBearer: 'WARRANTY' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('SPLIT_INVOICING_DISABLED');
+
+    const draft = await createDraft(orderId).expect(201);
+    expect(draft.body.invoices).toBeUndefined();
+    expect(draft.body.cost_bearer).toBe('CUSTOMER');
+  });
+
+  it('only an owner may change the flag', async () => {
+    await asAdmin(api().patch('/api/finance/settings'))
+      .send({ split_invoicing_enabled: true })
+      .expect(403);
+  });
+
+  it('role matrix: the payer routes are closed to roles outside their permission', async () => {
+    const auth = app.get(AuthService);
+    const tenant = {
+      tenantId,
+      firebaseUid: 'unused',
+      email: 'unused@example.com',
+      role: 'ADMIN',
+    } as const;
+    const tech = await createMemberBearer(basePrisma, auth, tenant, 'TECH');
+    const sales = await createMemberBearer(basePrisma, auth, tenant, 'SALES');
+    const payload = { cost_bearer: 'WARRANTY', payer_customer_id: importerId };
+    const anyId = randomUUID();
+
+    await api()
+      .get('/api/finance/cost-bearer-payers')
+      .set('Authorization', tech)
+      .expect(403);
+    for (const bearer of [tech, sales]) {
+      await api()
+        .put('/api/finance/cost-bearer-payers')
+        .set('Authorization', bearer)
+        .send(payload)
+        .expect(403);
+      await api()
+        .delete(`/api/finance/cost-bearer-payers/${anyId}`)
+        .set('Authorization', bearer)
+        .expect(403);
+    }
+  });
+
+  it('customer + warranty + internal lines give two invoices and an internal summary; both issue with their own number', async () => {
+    await setFlag(true);
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'WARRANTY', payer_customer_id: importerId })
+      .expect(200);
+
+    const orderId = await completedOrder([
+      { unitPrice: 100 },
+      { costBearer: 'WARRANTY', unitPrice: 60 },
+      { costBearer: 'INTERNAL', unitPrice: 40 },
+    ]);
+    const draft = await createDraft(orderId).expect(201);
+
+    expect(draft.body.invoices).toHaveLength(2);
+    expect(draft.body.internal_settlement).toEqual({
+      lineCount: 1,
+      totalNet: '40.00',
+    });
+    const stored = await prisma.invoice.findMany({
+      where: { workshop_order_id: orderId },
+      orderBy: { cost_bearer: 'asc' },
+    });
+    expect(stored.map((i) => [i.cost_bearer, i.customer_id])).toEqual([
+      ['CUSTOMER', ordererId],
+      ['WARRANTY', importerId],
+    ]);
+
+    const numbers = new Set<string | null>();
+    for (const invoice of stored) {
+      await asAdmin(api().patch(`/api/invoices/${invoice.id}/issue`)).expect(
+        200,
+      );
+      const issued = await prisma.invoice.findFirstOrThrow({
+        where: { id: invoice.id },
+      });
+      numbers.add(issued.invoice_number);
+    }
+    expect(numbers.size).toBe(2);
+    expect(numbers.has(null)).toBe(false);
+
+    // The same order cannot be split-invoiced twice.
+    await createDraft(orderId).expect(400);
+  });
+
+  it('blocks invoicing when no payer is configured for the cost bearer', async () => {
+    await setFlag(true);
+    await prisma.costBearerPayer.deleteMany({
+      where: { cost_bearer: 'GOODWILL' },
+    });
+    const orderId = await completedOrder([
+      { unitPrice: 100 },
+      { costBearer: 'GOODWILL', unitPrice: 50 },
+    ]);
+    const res = await createDraft(orderId);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('COST_BEARER_PAYER_MISSING');
+  });
+});

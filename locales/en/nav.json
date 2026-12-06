@@ -164,7 +164,8 @@
       "salesOrder": "Actions for {{orderNo}}",
       "vehicleStock": "Actions for {{vehicle}}",
       "purchaseOrder": "Actions for {{orderNo}}",
-      "vendor": "Actions for {{name}}"
+      "vendor": "Actions for {{name}}",
+      "purchaseBill": "Actions for this purchase bill"
     },
     "savedViews": {
       "heading": "Saved views",

@@ -3,6 +3,7 @@ import { AttendanceEventType } from '@prisma/client';
 import {
   IsDateString,
   IsEnum,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -50,4 +51,31 @@ export class CreateHrAttendanceDto {
   @IsOptional()
   @IsString()
   note?: string;
+}
+
+export class CancelHrAttendanceDto {
+  @ApiProperty({ type: String })
+  @IsString()
+  @IsNotEmpty()
+  reason!: string;
+}
+
+export class CorrectHrAttendanceDto {
+  @ApiPropertyOptional({
+    enum: AttendanceEventType,
+    enumName: 'AttendanceEventType',
+  })
+  @IsOptional()
+  @IsEnum(AttendanceEventType)
+  type?: AttendanceEventType;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @IsDateString()
+  occurredAt?: string;
+
+  @ApiProperty({ type: String })
+  @IsString()
+  @IsNotEmpty()
+  reason!: string;
 }

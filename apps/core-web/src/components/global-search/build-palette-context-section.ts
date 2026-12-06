@@ -506,6 +506,8 @@ const PALETTE_ITEMS: Record<
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,
+  /** Published by the mounted form (`usePublishCurrentRecordActions`), not derived from the route. */
+  purchase_bill: () => [],
   stock_transfer: () => [],
   purchase_invoice: () => [],
   invoice: ({ records, access, translations, runContexts }) => {

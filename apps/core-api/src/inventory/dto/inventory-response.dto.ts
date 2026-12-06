@@ -34,6 +34,14 @@ export class AvailabilityCheckResultDto {
   is_superseded!: boolean;
 }
 
+export class InventoryVendorCostDto {
+  @ApiProperty()
+  vendor_id!: string;
+
+  @ApiProperty({ description: 'Latest supplier unit cost (net)' })
+  last_cost!: number;
+}
+
 export class InventoryItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -53,6 +61,12 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   price!: number;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  cost_price?: number | null;
+
+  @ApiProperty({ type: [InventoryVendorCostDto], required: false })
+  vendor_costs?: InventoryVendorCostDto[];
+
   @ApiProperty({ enum: ['IN_STOCK', 'OUT_OF_STOCK', 'SUPERSEDED'] })
   status!: 'IN_STOCK' | 'OUT_OF_STOCK' | 'SUPERSEDED';
 
@@ -69,10 +83,8 @@ export class InventoryItemResponseDto {
   revision!: number;
 }
 
-export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
-  @ApiProperty()
-  cost_price!: number;
-}
+/** Detail always carries `cost_price` (0 when unset); the list returns null when unset. */
+export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {}
 
 export class InventoryTransactionItemDto {
   @ApiProperty()
