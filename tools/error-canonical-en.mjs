@@ -40,6 +40,7 @@ export const CANONICAL_EN_MESSAGES = {
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
+  SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:

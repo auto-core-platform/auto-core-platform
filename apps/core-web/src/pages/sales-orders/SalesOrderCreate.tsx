@@ -90,7 +90,6 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
       description: `${item.sku} - ${item.name}`,
       quantity: 1,
       unit_price: Number(item.price),
-      tax_rate: 20,
     })
 
   return (
@@ -143,7 +142,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
       ...(order_item_id ? { id: order_item_id } : {}),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
-      tax_rate: Number(item.tax_rate),
+      ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
     })),
   }
 }
