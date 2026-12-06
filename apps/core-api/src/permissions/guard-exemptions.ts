@@ -45,7 +45,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'MarginRuleController',
   'NotificationOutboxReplayController',
   'OnlineBookingController',
-  'OnlineBookingRequestsController',
   'PartsRequisitionController',
   'RegistrationIntakeController',
   'ScannerIntegrationController',
