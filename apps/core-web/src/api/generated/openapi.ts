@@ -16157,6 +16157,8 @@ export interface components {
             enabled: boolean;
             publicSlug: string | null;
             siteId: string | null;
+            /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
+            emailDeliveryAvailable: boolean;
         };
         UpdateOnlineBookingSettingsDto: {
             enabled?: boolean;
@@ -16235,6 +16237,8 @@ export interface components {
             minLeadHours: number;
             /** @description How long a verified hold lasts, in hours */
             holdTtlHours: number;
+            /** @description False while no email can be sent: the confirmation code would not reach the customer */
+            emailDeliveryAvailable: boolean;
             appointmentTypes: components["schemas"]["PublicAppointmentTypeDto"][];
         };
         PublicSlotDto: {
