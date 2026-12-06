@@ -455,5 +455,46 @@ describe('WorkshopBoard', () => {
     expect(screen.getByText('WO-2026-0099')).toBeInTheDocument()
     expect(screen.queryByText('Keine Teile')).not.toBeInTheDocument()
   })
+  // AUT-1853: a failed load must never look like an empty day.
+  it.each([
+    ['board', 'useBoardActive'],
+    ['resources', 'useWorkshopResources'],
+  ] as const)(
+    'WHEN the %s query fails THEN an error with retry is shown instead of empty states, and retry refetches both',
+    (_name, hook) => {
+      const refetchBoard = vi.fn()
+      const refetchResources = vi.fn()
+      const failed = (refetch: () => void) => ({
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        refetch,
+      })
+      ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+        hook === 'useBoardActive'
+          ? failed(refetchBoard)
+          : { data: { data: [] }, isLoading: false, isError: false, refetch: refetchBoard },
+      )
+      ;(workshopApi.useWorkshopResources as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+        hook === 'useWorkshopResources'
+          ? failed(refetchResources)
+          : { data: { mechanics: [], bays: [] }, isLoading: false, isError: false, refetch: refetchResources },
+      )
+
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopBoard />
+        </QueryClientProvider>,
+      )
+
+      expect(screen.getByRole('alert')).toHaveTextContent(deWorkshop.board.loadError.title)
+      expect(screen.queryByText(deWorkshop.board.emptyColumn)).not.toBeInTheDocument()
+      expect(screen.queryByText(/konfiguriert/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+      expect(refetchBoard).toHaveBeenCalledTimes(1)
+      expect(refetchResources).toHaveBeenCalledTimes(1)
+    },
+  )
 })
 

@@ -10,17 +10,18 @@ import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
-import { useBoardActive, useWorkshopResources } from '@/api/workshop'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
+import { WorkshopBoardLoadError } from './WorkshopBoardLoadError'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets, buildWorkshopBoardColumns } from './workshop-board-model'
 import {
   readWorkshopBoardViewMode,
   WORKSHOP_BOARD_VIEW_MODE_KEY,
 } from './workshop-board-view-mode'
+import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 
 export default function WorkshopBoard() {
@@ -36,8 +37,7 @@ export default function WorkshopBoard() {
     }
   }, [viewMode])
 
-  const { data: resourcesData, isLoading: resourcesLoading } = useWorkshopResources()
-  const { data: boardData, isLoading: boardLoading } = useBoardActive()
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData()
   const { assign: performBoardAssign, pendingMoves } = useWorkshopBoardAssignment(viewMode)
 
   const sensors = useDndSensors()
@@ -74,8 +74,6 @@ export default function WorkshopBoard() {
     [viewMode, performBoardAssign],
   )
 
-  const isLoading = resourcesLoading || boardLoading
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -91,6 +89,8 @@ export default function WorkshopBoard() {
             <CardSkeleton key={index} lines={4} />
           ))}
         </div>
+      ) : hasLoadError ? (
+        <WorkshopBoardLoadError onRetry={retryLoad} />
       ) : (
         <>
           {resources.length === 0 && <WorkshopBoardEmptyResources mode={viewMode} />}

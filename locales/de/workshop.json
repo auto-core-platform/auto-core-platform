@@ -173,6 +173,10 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "loadError": {
+      "title": "Board konnte nicht geladen werden",
+      "description": "Die Daten konnten nicht abgerufen werden. Bitte erneut versuchen."
+    },
     "emptyColumn": "Keine Aufträge",
     "emptyResources": {
       "mechanics": "Mechaniker",

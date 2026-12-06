@@ -293,6 +293,38 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(DE_WORKSHOP.board.unassigned)).toBeVisible()
   })
 
+  for (const endpoint of ['/api/workshop/board/active', '/api/workshop/resources'] as const) {
+    const slug = endpoint.split('/').pop()
+    test(`WHEN ${endpoint} fails THEN an error with retry replaces the empty states and retry reloads`, async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await setupBoardRoutes(page)
+      let failing = true
+      await page.route(AutoCorePage.apiRouteMatcher(endpoint), async (route) => {
+        if (failing) {
+          await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+          return
+        }
+        await route.fallback()
+      })
+
+      await corePage.navigate('/workshop/board')
+
+      const alert = page.getByRole('alert').filter({ hasText: DE_WORKSHOP.board.loadError.title })
+      await expect(alert).toBeVisible()
+      await expect(page.getByText(DE_WORKSHOP.board.emptyColumn)).toHaveCount(0)
+      await expect(page.getByText(workshopEmptyMechanicsTitle())).toHaveCount(0)
+      await testInfo.attach(`workshop-board-load-error-${slug}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      failing = false
+      await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
+      await expect(alert).toHaveCount(0)
+      await expect(page.getByText(mockMechanic.name)).toBeVisible()
+    })
+  }
+
   test('Empty state "Go to Settings" routes to Settings employees tab', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 

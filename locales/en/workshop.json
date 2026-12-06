@@ -173,6 +173,10 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "loadError": {
+      "title": "Could not load board",
+      "description": "The data could not be retrieved. Please try again."
+    },
     "emptyColumn": "No orders",
     "emptyResources": {
       "mechanics": "Mechanics",
