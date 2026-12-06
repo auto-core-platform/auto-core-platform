@@ -24,6 +24,11 @@ export function selectIntakeNotices<T extends Pick<VehicleNotice, 'type' | 'stat
   return notices.filter((notice) => isOpenNotice(notice) && INTAKE_WARNING_TYPES.includes(notice.type))
 }
 
+/** Open campaigns and recalls: what the stock list counts (same filter as the backend `open_notice_count`). */
+export function selectOpenRecalls<T extends Pick<VehicleNotice, 'type' | 'status'>>(notices: readonly T[]): T[] {
+  return notices.filter(canAddNoticeTask)
+}
+
 /** Campaigns and recalls can become a task on the order. */
 export function canAddNoticeTask(notice: Pick<VehicleNotice, 'type' | 'status'>): boolean {
   return isOpenNotice(notice) && (notice.type === 'CAMPAIGN' || notice.type === 'RECALL')
