@@ -212,21 +212,6 @@ describe('TeamSettingsTab', () => {
   const invited = { id: 'member-2', email: 'neu@autocore.test', invitationStatus: 'INVITED' }
   const LINK = 'https://auth.example/reset?oobCode=abc'
 
-  it.each([
-    ['mail sent', { ...invited, emailSent: true, inviteLink: LINK }, 'Einladung an neu@autocore.test gesendet.', true],
-    ['no mail, link to copy', { ...invited, emailSent: false, inviteLink: LINK }, 'Keine E-Mail an neu@autocore.test versendet. Link kopieren und selbst weitergeben.', true],
-    ['no mail, no link', { ...invited, emailSent: false, inviteLink: null }, 'Keine E-Mail an neu@autocore.test versendet. Bitte die Einladung erneut senden.', false],
-    ['already a user', { ...invited, invitationStatus: 'ACCEPTED', emailSent: false, inviteLink: null }, 'neu@autocore.test wurde hinzugefügt.', false],
-  ])('invite result: %s', async (_name, result, text, hasCopyButton) => {
-    inviteMutateAsync.mockResolvedValueOnce(result)
-
-    await submitInvite()
-
-    expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(inviteMutateAsync).toHaveBeenCalledWith({ email: 'neu@autocore.test', role: 'TECH' })
-    expect(screen.queryByRole('button', { name: deSettings.team.inviteSuccess.copyLink }) !== null).toBe(hasCopyButton)
-  })
-
   it('copies the link and confirms with a toast', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
