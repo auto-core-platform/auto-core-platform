@@ -114,6 +114,7 @@ describe('WorkshopIntakeService', () => {
         id: 'v-1',
         plate: 'OLD-1',
       })
+      .mockResolvedValueOnce({ customer_id: null })
       .mockResolvedValueOnce({
         id: 'v-1',
         vin: 'VIN-1',
@@ -174,7 +175,7 @@ describe('WorkshopIntakeService', () => {
       },
       data: { customer_id: 'c-1' },
     });
-    expect(mockPrisma.vehicle.findFirst).toHaveBeenNthCalledWith(2, {
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenNthCalledWith(3, {
       where: {
         id: 'v-1',
         tenant_id: '00000000-0000-0000-0000-000000000001',
@@ -435,8 +436,8 @@ describe('WorkshopIntakeService', () => {
       year: 2024,
     });
 
-    // No VIN lookup: the only read is the read-back of the created vehicle.
-    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(1);
+    // No VIN lookup: the reads are the legacy-contact check and the read-back of the created vehicle.
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(2);
     expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ id: 'v-1' }) }),
     );
@@ -471,8 +472,8 @@ describe('WorkshopIntakeService', () => {
       year: 2024,
     });
 
-    // No VIN lookup, so no existing vehicle can be reused: the only read is the read-back.
-    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(1);
+    // No VIN lookup, so no existing vehicle can be reused: the reads are the legacy-contact check and the read-back.
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledTimes(2);
     expect(mockPrisma.vehicle.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ vin: null }),

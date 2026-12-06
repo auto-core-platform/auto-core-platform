@@ -290,6 +290,39 @@ async function handOverOwner(
 }
 
 /**
+ * Legacy vehicles have a main contact but no OWNER row. Before the next owner starts, that
+ * contact is stored as an ended OWNER so the history keeps them.
+ */
+async function archiveLegacyContact(
+  tx: Prisma.TransactionClient,
+  ctx: PartyWriteContext,
+  vehicleId: string,
+  timeline: VehicleParty[],
+  customerId: string | null,
+): Promise<void> {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, tenant_id: ctx.tenantId },
+    select: { customer_id: true },
+  });
+  const previous = vehicle?.customer_id ?? null;
+  if (previous === null || previous === customerId) {
+    return;
+  }
+  const legacy: NewParty = {
+    customer_id: previous,
+    role: VehiclePartyRole.OWNER,
+    valid_from: null,
+    valid_to: ctx.today,
+    notes: null,
+    source: VehicleRecordSource.LEGACY_IMPORT,
+  };
+  if (findPartyConflict(timeline.map(toPartyInterval), legacy)) {
+    return;
+  }
+  await createPartyRow(tx, ctx.tenantId, vehicleId, legacy);
+}
+
+/**
  * The only writer of `Vehicle.customer_id`: the active OWNER and the main contact change
  * together, in the caller's transaction. The active OWNER ends and, for a customer, a new OWNER
  * starts (`source` is the origin of that row). The same customer changes nothing. `null` ends
@@ -317,6 +350,9 @@ export async function setOwnerInTx(
     : customerId === null;
 
   if (!unchanged) {
+    if (!active) {
+      await archiveLegacyContact(tx, ctx, vehicleId, timeline, customerId);
+    }
     await handOverOwner(
       tx,
       ctx,
