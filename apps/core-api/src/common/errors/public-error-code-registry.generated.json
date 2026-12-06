@@ -363,7 +363,19 @@
       "public": true,
       "params": []
     },
+    "CREDIT_DATE_IN_FUTURE": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_LIMIT_EXCEEDED": {
+      "public": false,
+      "params": []
+    },
+    "CREDIT_NOTE_REASON_REQUIRED": {
+      "public": false,
+      "params": []
+    },
+    "CREDIT_QUANTITY_INVALID": {
       "public": false,
       "params": []
     },
@@ -804,6 +816,14 @@
       "params": []
     },
     "GUARDED_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": {
       "public": true,
       "params": []
     },
@@ -1391,7 +1411,8 @@
       "public": true,
       "params": [
         "sku",
-        "locationCode"
+        "locationCode",
+        "blockedLines"
       ]
     },
     "INVENTORY_REVISION_CONFLICT": {
@@ -1492,6 +1513,32 @@
     },
     "LEASE_EXPIRED": {
       "public": false,
+      "params": []
+    },
+    "LEAVE_END_BEFORE_START": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_INSUFFICIENT_BALANCE": {
+      "public": true,
+      "params": [
+        "requestedHours",
+        "remainingHours"
+      ]
+    },
+    "LEAVE_NO_WORKDAYS": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_OVERLAP": {
+      "public": true,
+      "params": [
+        "startOn",
+        "endOn"
+      ]
+    },
+    "LEAVE_SPANS_TWO_YEARS": {
+      "public": true,
       "params": []
     },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
@@ -2002,6 +2049,10 @@
       "public": false,
       "params": []
     },
+    "RECEIPT_WAREHOUSE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RECIPIENT_INVALID": {
       "public": false,
       "params": []
@@ -2123,6 +2174,26 @@
       "params": []
     },
     "RRP_MISSING_FOR_MARGIN_RULE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_EXCEEDS_LINE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INVALID_QUANTITY": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_LINE_NOT_PICKABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_ORDER_CLOSED": {
       "public": true,
       "params": []
     },

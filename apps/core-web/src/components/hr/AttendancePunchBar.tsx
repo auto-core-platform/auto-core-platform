@@ -82,7 +82,7 @@ export function AttendancePunchBar({
   const isCompact = size === 'compact'
 
   return (
-    <div className={cn('flex items-center gap-2 max-md:flex-wrap', isCompact && 'gap-1')}>
+    <div className={cn('flex items-center gap-2 max-lg:flex-wrap', isCompact && 'gap-1')}>
       <StatusBadge
         status={state}
         label={statusLabel}

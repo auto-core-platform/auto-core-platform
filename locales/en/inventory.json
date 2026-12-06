@@ -90,9 +90,12 @@
       "part": "Part",
       "description": "Description",
       "storageLocation": "Storage location",
+      "available": "Available",
       "price": "Price",
       "defaultLocation": "Default bin"
     },
+    "quantityPieces": "{{qty}} pcs",
+    "lowStock": "Low stock",
     "notAvailable": "N/A"
   },
   "bulk": {

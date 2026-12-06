@@ -52,6 +52,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'COMMAND_ID_REUSED',
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
+  'HR_ATTENDANCE_LATER_EVENT_EXISTS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
@@ -83,6 +84,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_500',
   'HTTP_502',
   'HTTP_503',
+  'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -143,6 +145,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_INVALID',
   'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
   'STOCK_MOVE_CROSS_SITE',
+  // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
+  'SALES_PICK_INVALID_QUANTITY',
+  'SALES_PICK_LINE_NOT_PICKABLE',
+  'SALES_PICK_EXCEEDS_LINE',
+  'SALES_PICK_INSUFFICIENT_AVAILABLE',
+  'SALES_PICK_ORDER_CLOSED',
   'DEFAULT_LOCATION_HOLDS_STOCK',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
@@ -150,6 +158,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
+  'LEAVE_END_BEFORE_START',
+  'LEAVE_SPANS_TWO_YEARS',
+  'LEAVE_NO_WORKDAYS',
+  'LEAVE_OVERLAP',
+  'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -243,6 +257,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_SERIALIZER_UNSUPPORTED',
   'ACP_RKSV_UNAVAILABLE',
   'FISCAL_PATH_DISABLED',
+  'RECEIPT_WAREHOUSE_REQUIRED',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -571,6 +586,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
   // Tells the client which undo gate refused, using a stable blocked-reason key.

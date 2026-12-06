@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/sheet'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
+import { leaveErrorInterpolation } from './leave-booking-error'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 
 function hrT(key: string): string {
@@ -216,7 +217,7 @@ export function LeaveBookingSheet({
       }
       onOpenChange(false)
     } catch (error) {
-      const message = getErrorMessage(error, t('leave.bookingSheet.createFailed'))
+      const message = getErrorMessage(error, t('leave.bookingSheet.createFailed'), leaveErrorInterpolation(error))
       setErrorMessage(message)
     }
   }

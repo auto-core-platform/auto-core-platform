@@ -1,5 +1,15 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  LEAVE_END_BEFORE_START:
+    "The end is before the start.",
+  LEAVE_SPANS_TWO_YEARS:
+    "Spans two years – please split it.",
+  LEAVE_NO_WORKDAYS:
+    "No working days in this period.",
+  LEAVE_OVERLAP:
+    "Overlaps leave {{startOn}} – {{endOn}}.",
+  LEAVE_INSUFFICIENT_BALANCE:
+    "Not enough leave: {{requestedHours}} h needed, {{remainingHours}} h left.",
   PUBLIC_API_APPOINTMENT_INVALID:
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
@@ -27,6 +37,9 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  HR_ATTENDANCE_LATER_EVENT_EXISTS:
+    'A later time entry already exists. Please inform your supervisor.',
+  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -388,6 +401,8 @@ export const CANONICAL_EN_MESSAGES = {
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
+  RECEIPT_WAREHOUSE_REQUIRED:
+    'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
