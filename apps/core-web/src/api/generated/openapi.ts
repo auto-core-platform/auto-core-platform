@@ -688,6 +688,22 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_pay"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/payments/{paymentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_cancelPayment"];
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/lines/{lineId}": {
         parameters: {
             query?: never;
@@ -1805,6 +1821,70 @@ export interface paths {
         };
         get: operations["DunningSettingsController_getSettings"];
         put: operations["DunningSettingsController_updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_exportCsv"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -8502,6 +8582,28 @@ export interface components {
             /** @example 10.00 */
             line_total: string;
         };
+        PurchaseInvoicePaymentUserDto: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            email: string;
+        };
+        PurchaseInvoicePaymentResponseDto: {
+            id: string;
+            /** @example 2026-12-06T00:00:00.000Z */
+            paid_at: string;
+            /** @example 100.00 */
+            amount: string;
+            /** @example 0.00 */
+            discount_amount: string;
+            note?: string | null;
+            recorded_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancelled_at?: string | null;
+            cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancel_reason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         PurchaseInvoiceResponseDto: {
             id: string;
             vendor_id: string;
@@ -8514,7 +8616,13 @@ export interface components {
             due_date: string;
             /** @example 100.00 */
             total_amount: string;
+            /** @example 0.00 */
+            paid_amount: string;
+            /** @example 100.00 */
+            open_amount: string;
             lines: components["schemas"]["PurchaseInvoiceLineResponseDto"][];
+            /** @description Payment history (detail only). */
+            payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
             /** Format: date-time */
             createdAt: string;
         };
@@ -8525,6 +8633,27 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        RecordPurchaseInvoicePaymentDto: {
+            /**
+             * @description Payment day (YYYY-MM-DD). Defaults to today.
+             * @example 2026-12-06
+             */
+            paidAt?: string;
+            /**
+             * @description Money paid. Defaults to the open amount.
+             * @example 100
+             */
+            amount?: number;
+            /**
+             * @description Skonto deducted.
+             * @example 2
+             */
+            discountAmount?: number;
+            note?: string;
+        };
+        CancelPurchaseInvoicePaymentDto: {
+            reason: string;
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -9983,6 +10112,113 @@ export interface components {
         UpdateDunningSettingsDto: {
             b2b_flat_fee_enabled?: boolean;
             levels: components["schemas"]["DunningLevelInputDto"][];
+        };
+        /** @enum {string} */
+        ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+        ReceivableRowDto: {
+            /** Format: uuid */
+            id: string;
+            invoiceNumber: string | null;
+            /** @enum {string} */
+            status: "ISSUED" | "FINALIZED" | "PAID";
+            /** @example 2026-11-02 */
+            invoiceDate: string;
+            /** @example 2026-12-02 */
+            dueDate: string;
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            legalEntityId: string | null;
+            legalEntityName: string | null;
+            siteId: string | null;
+            siteName: string | null;
+            /** @example EUR */
+            currency: string;
+            /** @example 1000.00 */
+            gross: string;
+            /** @example 0.00 */
+            credited: string;
+            /** @example 300.00 */
+            paid: string;
+            /** @example 700.00 */
+            outstanding: string;
+            daysOverdue: number;
+            bucket: components["schemas"]["ReceivableBucket"];
+            /** @example 2026-11-20 */
+            lastPaymentDate: string | null;
+            /** @description A payment is pending or unknown. */
+            paymentUnderReview: boolean;
+            /** @description Paid and credited exceed the gross amount. */
+            overpayment: boolean;
+        };
+        ReceivablesListMetaDto: {
+            nextCursor: string | null;
+            hasNextPage: boolean;
+            limit: number;
+            /** @description Echoed SHA-256 digest of a valid X-ACP-Scope-Context header (ADR-0038 §8). */
+            scopeContextDigest?: string;
+            /** @description Exact number of rows matching the filters. */
+            totalCount: number;
+        };
+        ListReceivablesResponseDto: {
+            data: components["schemas"]["ReceivableRowDto"][];
+            meta: components["schemas"]["ReceivablesListMetaDto"];
+        };
+        ReceivableBucketAmountsDto: {
+            /** @example 0.00 */
+            notDue: string;
+            /** @example 0.00 */
+            days1To30: string;
+            /** @example 0.00 */
+            days31To60: string;
+            /** @example 0.00 */
+            days61To90: string;
+            /** @example 0.00 */
+            days91Plus: string;
+        };
+        ReceivableCustomerRowDto: {
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            /** @example 700.00 */
+            openTotal: string;
+            /** @example 700.00 */
+            overdueTotal: string;
+            /** @example 2026-12-02 */
+            oldestDueDate: string | null;
+            invoiceCount: number;
+            /** @description Invoices in other currencies, not summed. */
+            nonEurInvoiceCount: number;
+            buckets: components["schemas"]["ReceivableBucketAmountsDto"];
+        };
+        ListReceivableCustomersResponseDto: {
+            data: components["schemas"]["ReceivableCustomerRowDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        ReceivableSummaryBucketDto: {
+            bucket: components["schemas"]["ReceivableBucket"];
+            invoiceCount: number;
+            /** @example 0.00 */
+            outstanding: string;
+        };
+        ReceivablesSummaryDto: {
+            /**
+             * @description Vienna calendar day.
+             * @example 2026-12-05
+             */
+            referenceDate: string;
+            /** @example 0.00 */
+            totalOutstanding: string;
+            /** @example 0.00 */
+            totalOverdue: string;
+            invoiceCount: number;
+            /** @description Invoices in other currencies, not summed. */
+            nonEurInvoiceCount: number;
+            buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -18839,7 +19075,37 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPurchaseInvoicePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cancelPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseInvoicePaymentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -21012,6 +21278,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_list: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                cursor?: string;
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                limit?: number;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "dueDate" | "daysOverdue" | "outstanding";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReceivablesResponseDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_customers: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                cursor?: string;
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                limit?: number;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+                sortDirection?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReceivableCustomersResponseDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_summary: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesSummaryDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_exportCsv: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

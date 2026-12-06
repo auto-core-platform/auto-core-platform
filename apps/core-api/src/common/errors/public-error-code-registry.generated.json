@@ -2098,6 +2098,30 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []
@@ -2140,6 +2164,10 @@
     },
     "RECEIPT_WAREHOUSE_REQUIRED": {
       "public": true,
+      "params": []
+    },
+    "RECEIVABLES_EXPORT_TOO_LARGE": {
+      "public": false,
       "params": []
     },
     "RECIPIENT_INVALID": {

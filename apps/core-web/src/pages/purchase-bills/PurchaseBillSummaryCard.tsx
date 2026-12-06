@@ -22,19 +22,27 @@ function BillDate({ label, value }: { label: string; value: string }) {
 /** Read-only summary of a posted or paid purchase bill: number, vendor, total, dates and line items. */
 export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
+    const hasPayments = parseFloat(invoice.paid_amount) > 0
+    const partiallyPaid = hasPayments && invoice.status === 'POSTED'
 
     return (
         <div className="bg-card rounded-lg border p-6">
-            <div className="flex items-center justify-between mb-6">
-                <div>
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <div className="min-w-0">
                     <h1 className="text-2xl font-semibold tracking-tight">{invoice.vendor_invoice_number}</h1>
                     <p className="text-muted-foreground">{invoice.vendor?.name}</p>
                 </div>
                 <div className="text-right">
                     <div className="text-3xl font-bold">{formatCurrency(parseFloat(invoice.total_amount))}</div>
                     <div className="mt-1 flex justify-end">
-                        <StatusBadge status={invoice.status} />
+                        <StatusBadge status={invoice.status} label={partiallyPaid ? t('purchaseBills.list.statusPartiallyPaid') : undefined} />
                     </div>
+                    {hasPayments && (
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            {t('purchaseBills.detail.paidAmount')} {formatCurrency(parseFloat(invoice.paid_amount))} ·{' '}
+                            {t('purchaseBills.detail.openAmount')} {formatCurrency(parseFloat(invoice.open_amount))}
+                        </p>
+                    )}
                 </div>
             </div>
 
