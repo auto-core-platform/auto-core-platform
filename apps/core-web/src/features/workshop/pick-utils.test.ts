@@ -210,6 +210,16 @@ describe('resolvePickLineError', () => {
     ).toEqual({ lineId: 'line-1', available: null })
   })
 
+  it('offers no quantity when several lines share the short part', () => {
+    const twoLines = [...lines, { ...lines[0], workshopTaskLineItemId: 'line-2' }]
+    expect(
+      resolvePickLineError(
+        apiError({ code: 'WORKSHOP_PICK_INSUFFICIENT_STOCK', itemNo: 'OIL-1', requested: '2', available: '1' }),
+        twoLines,
+      ),
+    ).toEqual({ lineId: 'line-1', available: null })
+  })
+
   it('ignores other errors and unknown lines', () => {
     expect(resolvePickLineError(apiError({ code: 'HTTP_422' }), lines)).toBeNull()
     expect(

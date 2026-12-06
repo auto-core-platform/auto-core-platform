@@ -89,9 +89,12 @@ export function resolvePickLineError(
       candidate.workshopTaskLineItemId === lineId || (!lineId && candidate.itemNo === itemNo),
   )
   if (!line) return null
+  // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
+  // available quantity cannot be attributed to one line, so mark the row but do not offer a quantity.
+  const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
   const whole = Math.floor(Number(available))
   return {
     lineId: line.workshopTaskLineItemId,
-    available: Number.isFinite(whole) && whole > 0 ? whole : null,
+    available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,
   }
 }

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  type HttpException,
   InternalServerErrorException,
   NotFoundException,
   UnprocessableEntityException,
@@ -36,6 +37,15 @@ import type {
 } from './workshop-pick-allocation.helpers.js';
 
 const Decimal = Prisma.Decimal;
+
+function thrownResponse(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    return (error as HttpException).getResponse();
+  }
+  throw new Error('Expected the call to throw');
+}
 
 describe('workshop-pick-allocation.helpers', () => {
   const mockTx = mockPrisma as unknown as Prisma.TransactionClient;
@@ -181,6 +191,15 @@ describe('workshop-pick-allocation.helpers', () => {
       expect(() =>
         calculatePickAllocations(lines, reservationsByLine, requestedPicks),
       ).toThrow(UnprocessableEntityException);
+      expect(
+        thrownResponse(() =>
+          calculatePickAllocations(lines, reservationsByLine, requestedPicks),
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED',
+        }),
+      );
     });
 
     it('throws UnprocessableEntityException if requested quantity exceeds available reservations', () => {
@@ -198,19 +217,19 @@ describe('workshop-pick-allocation.helpers', () => {
       expect(() =>
         calculatePickAllocations(lines, reservationsByLine, requestedPicks),
       ).toThrow(UnprocessableEntityException);
-      try {
-        calculatePickAllocations(lines, reservationsByLine, requestedPicks);
-      } catch (error) {
-        expect((error as UnprocessableEntityException).getResponse()).toEqual(
-          expect.objectContaining({
-            code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
-            lineId: 'line-1',
-            itemNo: 'OIL-1',
-            requested: '5',
-            available: '2',
-          }),
-        );
-      }
+      expect(
+        thrownResponse(() =>
+          calculatePickAllocations(lines, reservationsByLine, requestedPicks),
+        ),
+      ).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+          lineId: 'line-1',
+          itemNo: 'OIL-1',
+          requested: '5',
+          available: '2',
+        }),
+      );
     });
 
     it('ignores non-OPEN reservations', () => {

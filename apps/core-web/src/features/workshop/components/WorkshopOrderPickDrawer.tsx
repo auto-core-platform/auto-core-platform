@@ -1,4 +1,4 @@
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -314,7 +314,12 @@ function WorkshopOrderPickDrawerBody({
     } catch (error) {
       const status = getErrorStatus(error)
       if (status === 409) {
-        toast.error(t('pick.drawer.conflict'))
+        const conflictText = t('pick.drawer.conflict')
+        toast.error(
+          getErrorCode(error) === 'WORKSHOP_PICK_TOTE_MISMATCH'
+            ? getErrorMessage(error, conflictText)
+            : conflictText,
+        )
         queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
         queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
         return
@@ -328,7 +333,10 @@ function WorkshopOrderPickDrawerBody({
 
       const message = getErrorMessage(error, t('pick.drawer.failed'))
       const rowError = resolvePickLineError(error, requiredPartLines)
-      if (rowError) setLineError({ ...rowError, text: message })
+      if (rowError) {
+        setLineError({ ...rowError, text: message })
+        return
+      }
       toast.error(message)
     }
   }

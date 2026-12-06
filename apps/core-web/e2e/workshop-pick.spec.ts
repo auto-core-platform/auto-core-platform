@@ -522,6 +522,18 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 });
 
 
+/** Console and page errors; "Failed to load resource" is network noise (mocked 422, unmocked endpoints without backend). */
+function trackUnexpectedErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      errors.push(message.text());
+    }
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
 test.describe('Parts pick queue — shortfall errors (mocked)', () => {
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
@@ -533,8 +545,7 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const { mockedOrder } = await mockPickQueueBaseRoutes(page);
       const requestBodies: Array<Record<string, unknown>> = [];
-      const pageErrors: string[] = [];
-      page.on('pageerror', (error) => pageErrors.push(error.message));
+      const unexpectedErrors = trackUnexpectedErrors(page);
 
       await page.route(
         new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
@@ -616,13 +627,14 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
         destinationLocationId: 'loc-tote-001',
         items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
       });
-      expect(pageErrors).toEqual([]);
+      expect(unexpectedErrors).toEqual([]);
     });
   }
 
   test('shows the localized text without a row action for an unrelated coded 422', async ({
     page,
   }, testInfo) => {
+    const unexpectedErrors = trackUnexpectedErrors(page);
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
     await page.route(
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
@@ -650,10 +662,44 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
       .click();
 
     await expect(page.getByText(deErrorCode('WORKSHOP_PICK_DESTINATION_NOT_TOTE')).first()).toBeVisible();
+    await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+    await page.waitForTimeout(400);
     await expect(page.getByRole('alert').filter({ hasText: PICK.drawer.useAvailable.slice(0, 3) })).toHaveCount(0);
+    expect(unexpectedErrors).toEqual([]);
     await testInfo.attach('pick-coded-error-toast-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('shows the tote mismatch text instead of the generic conflict text', async ({ page }) => {
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            message: 'Workshop order is already linked to a different staging location',
+            code: 'WORKSHOP_PICK_TOTE_MISMATCH',
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    await expect(page.getByText(deErrorCode('WORKSHOP_PICK_TOTE_MISMATCH')).first()).toBeVisible();
+    await expect(page.getByText(PICK.drawer.conflict)).toHaveCount(0);
   });
 });

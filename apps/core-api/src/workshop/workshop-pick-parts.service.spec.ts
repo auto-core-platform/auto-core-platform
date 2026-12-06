@@ -71,7 +71,32 @@ describe('WorkshopPickPartsService', () => {
           },
         ],
       }),
-    ).rejects.toThrow(UnprocessableEntityException);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_ORDER_NOT_ELIGIBLE',
+      }),
+    });
+  });
+
+  it('rejects a different staging tote with a coded conflict', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      site_id: 'site-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      staging_location_id: 'tote-other',
+    });
+
+    await expect(
+      service.pickParts('wo-1', {
+        destinationLocationId: 'tote-1',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_TOTE_MISMATCH',
+      }),
+    });
   });
 
   it('rejects cancelled workshop lines before reservation or ledger side effects', async () => {
@@ -925,7 +950,14 @@ describe('WorkshopPickPartsService', () => {
         destinationLocationId: 'tote-1',
         items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
       }),
-    ).rejects.toThrow(/Inventory ATP changed before staging stock/);
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
+        message: expect.stringMatching(
+          /Inventory ATP changed before staging stock/,
+        ),
+      }),
+    });
 
     expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
   });
