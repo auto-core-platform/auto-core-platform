@@ -114,9 +114,11 @@ test.describe('Accounting export readiness CSV (AUT-1303)', () => {
 
     expect(lines).toHaveLength(CAP + 2);
     expect(lines.at(-1)).toContain(notice);
-    await expect(page.getByText(notice).first()).toBeVisible();
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: notice });
+    await expect(toast).toBeVisible();
+    await expect(toast).toBeInViewport({ ratio: 1 });
     await testInfo.attach('accounting-export-readiness-csv-capped-de', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     });
   });
