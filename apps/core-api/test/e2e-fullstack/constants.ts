@@ -31,3 +31,9 @@ export const E2E_FULLSTACK_COMMAND_POLO_PLATE = 'W-CMD 516';
 export const E2E_FULLSTACK_COMMAND_BAY_NAME = 'Bucht 1';
 export const E2E_FULLSTACK_COMMAND_LOANER_DISPLAY_NAME = 'Leihwagen Gelb';
 
+/** AUT-1752: a legacy vehicle (customer_id, no OWNER row) and the customer it is handed over to. */
+export const E2E_FULLSTACK_LEGACY_PREVIOUS_FIRST = 'Lena';
+export const E2E_FULLSTACK_LEGACY_PREVIOUS_LAST = 'Altbestand';
+export const E2E_FULLSTACK_LEGACY_NEW_FIRST = 'Noah';
+export const E2E_FULLSTACK_LEGACY_NEW_LAST = 'Neuhalter';
+export const E2E_FULLSTACK_LEGACY_PLATE = 'W-1752LG';

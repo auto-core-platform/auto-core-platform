@@ -1,8 +1,67 @@
+import { computePickerlDue } from './pickerl/compute-pickerl-due.js';
 import { VehiclePickerlQueryBuilder } from './vehicle-pickerl-query.builder.js';
 
 describe('VehiclePickerlQueryBuilder', () => {
   const tenantId = 'tenant-1';
   const today = new Date('2026-10-13T12:00:00.000Z');
+
+  describe('search (AUT-1804)', () => {
+    it('adds no search clause for blank input', () => {
+      expect(VehiclePickerlQueryBuilder.buildSearchWhere('   ')).toBeNull();
+      const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { search: '' },
+        today,
+      );
+      expect(where.AND).toBeUndefined();
+    });
+
+    it('normalises the plate and keeps the tenant scope and window OR intact', () => {
+      const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { window: 30, search: 'w pk 20' },
+        today,
+      );
+      expect(where.tenant_id).toBe(tenantId);
+      const withoutSearch = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { window: 30 },
+        today,
+      ).where;
+      expect(where.OR).toEqual(withoutSearch.OR);
+      expect(JSON.stringify(where.AND)).toContain(
+        '"plate_normalized":{"contains":"WPK20"}',
+      );
+    });
+
+    it('requires every name word to hit a customer name column', () => {
+      const where = VehiclePickerlQueryBuilder.buildSearchWhere('Mustermann Max');
+      const json = JSON.stringify(where);
+      expect(json).toContain('"contains":"Mustermann"');
+      expect(json).toContain('"contains":"Max"');
+      expect(json).not.toContain('phone_digits');
+    });
+
+    it('requires every word to hit make or model ("VW Golf")', () => {
+      const json = JSON.stringify(
+        VehiclePickerlQueryBuilder.buildSearchWhere('VW Golf'),
+      );
+      expect(json).toContain('{"make":{"contains":"VW","mode":"insensitive"}}');
+      expect(json).toContain('{"model":{"contains":"Golf","mode":"insensitive"}}');
+    });
+
+    it('skips the phone branch for short digit input', () => {
+      const json = JSON.stringify(
+        VehiclePickerlQueryBuilder.buildSearchWhere('4312'),
+      );
+      expect(json).not.toContain('phone_digits');
+    });
+
+    it('searches phone digits only for phone-like input', () => {
+      const where = VehiclePickerlQueryBuilder.buildSearchWhere('+43 1 234 56');
+      expect(JSON.stringify(where)).toContain('"phone_digits":{"contains":"0123456"}');
+    });
+  });
 
   describe('buildCustomerWhere', () => {
     it('scopes customer vehicles to the tenant without a window', () => {
@@ -55,8 +114,39 @@ describe('VehiclePickerlQueryBuilder', () => {
             },
           },
         },
+        {
+          inspection_records: { none: {} },
+          first_registration_date: {
+            gte: new Date('2022-06-01T00:00:00.000Z'),
+            lte: new Date('2023-11-30T23:59:59.999Z'),
+          },
+        },
       ]);
     });
+
+    it.each<[30 | 60 | 90, string]>([
+      [30, '2023-11-30T23:59:59.999Z'],
+      [60, '2023-12-31T23:59:59.999Z'],
+      [90, '2024-01-31T23:59:59.999Z'],
+    ])(
+      'keeps tenant scope and bounds first-Pickerl candidates for window %i',
+      (window, upper) => {
+        const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+          tenantId,
+          { window },
+          today,
+        );
+
+        expect(where.tenant_id).toBe(tenantId);
+        expect(where.OR).toContainEqual({
+          inspection_records: { none: {} },
+          first_registration_date: {
+            gte: new Date('2022-06-01T00:00:00.000Z'),
+            lte: new Date(upper),
+          },
+        });
+      },
+    );
 
     it('also matches vehicles without any inspection record when filtering UNKNOWN', () => {
       const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
@@ -65,8 +155,56 @@ describe('VehiclePickerlQueryBuilder', () => {
         today,
       );
 
-      expect(where.OR).toHaveLength(3);
-      expect(where.OR?.[2]).toEqual({ inspection_records: { none: {} } });
+      expect(where.OR).toHaveLength(4);
+      expect(where.OR?.[3]).toEqual({ inspection_records: { none: {} } });
+    });
+  });
+
+  describe('first Pickerl without inspection record', () => {
+    it.each([30, 60, 90] as const)(
+      'keeps a vehicle with EZ 3 years and 1 month ago inside the %i-day window',
+      (window) => {
+        const registration = new Date(Date.UTC(2023, 8, 10));
+        const due = computePickerlDue(
+          { first_registration_date: registration },
+          [],
+          today,
+        );
+        const { where, windowEndDate } =
+          VehiclePickerlQueryBuilder.buildCustomerWhere(
+            tenantId,
+            { window },
+            today,
+          );
+        const branch = where.OR?.find(
+          (candidate) => candidate.first_registration_date !== undefined,
+        )?.first_registration_date as { gte: Date; lte: Date };
+
+        expect(due.status).toBe('DUE_SOON');
+        expect(registration.getTime()).toBeGreaterThanOrEqual(
+          branch.gte.getTime(),
+        );
+        expect(registration.getTime()).toBeLessThanOrEqual(
+          branch.lte.getTime(),
+        );
+        expect(
+          VehiclePickerlQueryBuilder.isWithinWindow(
+            due,
+            { window },
+            windowEndDate,
+          ),
+        ).toBe(true);
+      },
+    );
+
+    it('leaves vehicles without registration date to the UNKNOWN status', () => {
+      expect(
+        VehiclePickerlQueryBuilder.isWithinWindow(
+          { status: 'UNKNOWN', due_month: null },
+          { window: 30 },
+          new Date('2026-11-12T23:59:59.999Z'),
+        ),
+      ).toBe(false);
     });
   });
 

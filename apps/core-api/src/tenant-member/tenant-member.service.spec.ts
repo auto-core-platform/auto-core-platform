@@ -42,6 +42,11 @@ const mockPrisma = {
   tenantMember: {
     delete: jest.fn(),
     updateMany: jest.fn(),
+    // remove() re-reads the member under the tenant lock: same row as the system client returns.
+    findFirst: jest.fn((args: unknown) =>
+      mockSystemPrisma.tenantMember.findFirst(args),
+    ),
+    count: jest.fn((args: unknown) => mockSystemPrisma.tenantMember.count(args)),
   },
   savedView: {
     deleteMany: jest.fn(),
@@ -110,7 +115,6 @@ describe('TenantMemberService', () => {
     });
     mockSystemPrisma.tenantMember.findMany.mockReset();
     mockSystemPrisma.tenantMember.count.mockReset();
-    mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
     mockSystemPrisma.tenantMember.upsert.mockReset();
     mockSystemPrisma.tenantMember.findFirst.mockReset();
     mockSystemPrisma.tenantMember.findFirstOrThrow.mockReset();
@@ -234,6 +238,7 @@ describe('TenantMemberService', () => {
   });
 
   it('invites a tenant member, provisioning the Firebase user when it does not yet exist', async () => {
+    mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
     mockFirebaseAuth.getUserByEmail.mockRejectedValue({
       code: 'auth/user-not-found',
     });
@@ -640,6 +645,7 @@ describe('TenantMemberService', () => {
     };
 
     it('sends the invitation again while the member has not signed in', async () => {
+      mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
       mockFirebaseAuth.getUser.mockResolvedValue({
         uid: 'fb-tech',

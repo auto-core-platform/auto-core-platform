@@ -109,6 +109,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(200);
     expect(settings.body).toEqual({
       enabled: false,
+      openRequestCount: 0,
       siteId: null,
       publicSlug: null,
       emailDeliveryAvailable: expect.any(Boolean),
@@ -198,6 +199,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(200);
     expect(off.body).toEqual({
       enabled: false,
+      openRequestCount: 0,
       siteId: null,
       publicSlug: null,
       emailDeliveryAvailable: expect.any(Boolean),

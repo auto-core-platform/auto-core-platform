@@ -21,6 +21,15 @@ vi.mock('@/api/tenant-members', () => ({
   useUpdateTenantMember: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
+const authState = vi.hoisted(() => ({
+  email: 'admin@autocore.test',
+  role: 'ADMIN',
+}))
+
+vi.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: { email: authState.email }, claims: { role: authState.role } }),
+}))
+
 function renderTab() {
   return render(
     <MemoryRouter>

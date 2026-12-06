@@ -99,6 +99,7 @@ describe('membership role change when the audit insert fails', () => {
         findFirst: jest.fn().mockResolvedValue(membership),
         findFirstOrThrow: jest.fn().mockResolvedValue(committedMembership),
         update,
+        count: jest.fn().mockResolvedValue(1),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       tenant: {

@@ -84,7 +84,7 @@ export function AppRoutes() {
               </Route>
               <Route path={APP_ROUTE_PATHS.dashboard} element={<Lazy.DashboardPage />} />
               <Route element={<LazyNamespaceLayout namespaces={['vehicles']} />}>
-                <Route path={APP_ROUTE_PATHS.vehicles} element={<Lazy.VehicleList />} />
+                <Route path={APP_ROUTE_PATHS.vehicles} element={<RequirePermission anyOf={['vehicle.read']}><Lazy.VehicleList /></RequirePermission>} />
                 <Route
                   path={APP_ROUTE_PATHS.vehiclePickerlDue}
                   element={
@@ -93,9 +93,11 @@ export function AppRoutes() {
                       fallback={<Lazy.NotFoundPage />}
                       loadingFallback={<PageLoader />}
                     >
-                      <React.Suspense fallback={<PageLoader />}>
-                        <Lazy.PickerlDueList />
-                      </React.Suspense>
+                      <RequirePermission anyOf={['vehicle.pickerl.read']}>
+                        <React.Suspense fallback={<PageLoader />}>
+                          <Lazy.PickerlDueList />
+                        </React.Suspense>
+                      </RequirePermission>
                     </CapabilityGate>
                   }
                 />
@@ -115,7 +117,7 @@ export function AppRoutes() {
                     </React.Suspense>
                   }
                 />
-                <Route path={APP_ROUTE_PATHS.vehicleDetail} element={<Lazy.VehicleDetail />} />
+                <Route path={APP_ROUTE_PATHS.vehicleDetail} element={<RequirePermission anyOf={['vehicle.read']}><Lazy.VehicleDetail /></RequirePermission>} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['vehicleStock']} />}>
                 <Route path={APP_ROUTE_PATHS.vehicleStock} element={<Lazy.VehicleStockList />} />
@@ -204,9 +206,9 @@ export function AppRoutes() {
                   element={<Navigate to={APP_ROUTE_PATHS.workshopPickList} replace />}
                 />
                 <Route path={APP_ROUTE_PATHS.workshopPickList} element={<Lazy.WorkshopPickList />} />
-                <Route path={APP_ROUTE_PATHS.workshopBoard} element={<Lazy.WorkshopBoard />} />
+                <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
-                <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<Lazy.WorkshopCapacityPage />} />
+                <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
                 <Route
                   path={APP_ROUTE_PATHS.workshopBookingRequests}
                   element={

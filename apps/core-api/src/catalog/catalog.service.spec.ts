@@ -22,6 +22,9 @@ describe('CatalogService Search (Mocked)', () => {
     catalogItem: {
       findMany: jest.fn(),
     },
+    partFitment: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
 
   const mockTenantContext = {
@@ -110,18 +113,65 @@ describe('CatalogService Search (Mocked)', () => {
                 }),
               ]),
             }),
-            expect.objectContaining({
-              OR: expect.arrayContaining([
-                expect.objectContaining({
-                  fitments: { some: expect.any(Object) },
-                }),
-                expect.objectContaining({ fitments: { none: {} } }),
-              ]),
-            }),
           ]),
         }),
       }),
     );
+  });
+
+  it('finds labor by exact code regardless of fitments (BRK-001, Golf VII 2018)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([
+      {
+        id: 'op-1',
+        code: 'BRK-001',
+        description: 'Front Brake Pad Replacement',
+        standard_aw: 1.5,
+        hourly_rate: 100,
+        category: { name: 'Brakes' },
+      },
+    ]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+
+    const result = await service.search('BRK-001', 'mock-order-id');
+
+    expect(result.labor).toEqual([
+      expect.objectContaining({ code: 'BRK-001', standardAw: 1.5 }),
+    ]);
+    const where = mockPrisma.laborOperation.findMany.mock.calls[0][0].where;
+    expect(where.tenant_id).toBe('test-tenant-id');
+    expect(JSON.stringify(where)).not.toContain('fitments');
+  });
+
+  it('matches part fitment makes with the same alias normalization as time resolution', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Mercedes-Benz',
+        model: 'C 220',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.partFitment.findMany.mockResolvedValueOnce([
+      { make: 'MERCEDES BENZ' },
+      { make: 'Audi' },
+    ]);
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+
+    await service.search('filter', 'mock-order-id');
+
+    const where = mockPrisma.masterPart.findMany.mock.calls[0][0].where;
+    expect(JSON.stringify(where)).toContain('"make":{"in":["MERCEDES BENZ"]');
   });
 
   it.each([

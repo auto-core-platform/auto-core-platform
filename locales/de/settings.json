@@ -1047,7 +1047,11 @@
       "status": "Status",
       "deactivate": "Mitglied deaktivieren",
       "reactivate": "Mitglied reaktivieren",
-      "resendInvite": "Einladung erneut senden"
+      "resendInvite": "Einladung erneut senden",
+      "lock": {
+        "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
+        "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
+      }
     },
     "toast": {
       "invited": "Mitglied eingeladen",
@@ -1140,6 +1144,7 @@
         "paymentTermsDays": "Zahlungsziel (Tage)",
         "paymentTermsText": "Zahlungsbedingungen (Text)"
       },
+      "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
         "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
@@ -1959,7 +1964,11 @@
       "createTitle": "Neue Terminart",
       "editTitle": "Terminart bearbeiten",
       "saved": "Terminart gespeichert"
-    }
+    },
+    "disableTitle": "Online-Buchung ausschalten?",
+    "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",
+    "disableBody_other": "{{count}} offene Anfragen werden abgesagt, die Bühnen werden frei.",
+    "disableConfirm": "Ausschalten und absagen"
   },
   "tyreStorage": {
     "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",

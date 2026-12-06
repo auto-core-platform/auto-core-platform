@@ -137,6 +137,16 @@ function resolveTolerance(
   return ruleSet.tolerance;
 }
 
+/** True while `onDate` lies inside the tolerance window of `dueMonth` (cap included). */
+export function isInsideToleranceWindow(
+  onDate: Date,
+  dueMonth: YearMonth,
+  ruleSet: PickerlRuleSet,
+): boolean {
+  const tolerance = resolveTolerance(ruleSet, dueMonth, []);
+  return computeStatus(onDate, dueMonth, tolerance) === 'DUE_SOON';
+}
+
 function computeStatus(
   onDate: Date,
   dueMonth: YearMonth,

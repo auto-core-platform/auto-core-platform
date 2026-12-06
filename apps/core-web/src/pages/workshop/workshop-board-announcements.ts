@@ -4,6 +4,7 @@ import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardOrder } from '@/api/workshop'
 
 export const WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID = '__unassigned__'
+export const WORKSHOP_BOARD_REASSIGN_COLUMN_ID = '__reassign__'
 
 /**
  * Screen-reader messages for board drags. dnd-kit's defaults read out raw ids, so these name the
@@ -24,6 +25,7 @@ export function createWorkshopBoardAnnouncements(
   const columnLabel = (id: UniqueIdentifier) => {
     const column = columns.find((candidate) => candidate.id === String(id))
     if (!column) return t('board.a11y.unknownColumn')
+    if (column.id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return t('board.reassign.title')
     return column.id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
       ? t('board.unassigned')
       : t('board.a11y.resourceColumn', { resource: resourceNoun, label: column.label })

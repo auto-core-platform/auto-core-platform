@@ -1,6 +1,9 @@
 import { Prisma } from '@prisma/client';
 import {
   VEHICLE_IDENTITY_RESET,
+  VEHICLE_VIN_INVALID_CODE,
+  assertVehicleVin,
+  normalizeVehicleVin,
   createIdentityInputFingerprint,
   normalizeVehicleIdentityValue,
   normalizeVehicleIdentityValueOrNull,
@@ -107,4 +110,36 @@ describe('SandboxVehicleIdentityProvider', () => {
       provider.resolve({ vin: ' fail-vehicle-1 ', plate: null }),
     ).rejects.toThrow(new Error('Sandbox identity resolution failed'));
   });
+});
+
+describe('vehicle VIN normalization and validation', () => {
+  it('strips spaces and hyphens and upper-cases', () => {
+    expect(normalizeVehicleVin('wvw zzz 1kz 8w 123456')).toBe(
+      'WVWZZZ1KZ8W123456',
+    );
+    expect(normalizeVehicleVin('wvw-zzz-1kz-8w-123456')).toBe(
+      'WVWZZZ1KZ8W123456',
+    );
+    expect(normalizeVehicleVin('   ')).toBeNull();
+  });
+
+  it('accepts a 17 character VIN in any spelling and empty values', () => {
+    expect(() => assertVehicleVin('wvw zzz 1kz 8w 123456')).not.toThrow();
+    expect(() => assertVehicleVin('')).not.toThrow();
+    expect(() => assertVehicleVin(undefined)).not.toThrow();
+  });
+
+  it.each(['123', 'WVWZZZ1KZIOQ12345', 'WVWZZZ1KZ8W1234567'])(
+    'rejects %s with the VIN error code',
+    (vin) => {
+      expect(() => assertVehicleVin(vin)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: VEHICLE_VIN_INVALID_CODE,
+            field: 'vin',
+          }),
+        }),
+      );
+    },
+  );
 });

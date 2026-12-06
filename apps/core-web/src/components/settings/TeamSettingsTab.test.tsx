@@ -6,6 +6,15 @@ import { toast } from 'sonner'
 import deSettings from '../../../../../locales/de/settings.json'
 import { TeamSettingsTab } from './TeamSettingsTab'
 
+const authState = vi.hoisted(() => ({
+  email: 'admin@autocore.test',
+  role: 'ADMIN',
+}))
+
+vi.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: { email: authState.email }, claims: { role: authState.role } }),
+}))
+
 const updateMutateAsync = vi.fn()
 const inviteMutateAsync = vi.fn()
 const resendMutateAsync = vi.fn()
@@ -71,6 +80,67 @@ describe('TeamSettingsTab', () => {
     updateMutateAsync.mockReset()
     inviteMutateAsync.mockReset()
     resendMutateAsync.mockReset()
+    authState.email = 'admin@autocore.test'
+    authState.role = 'ADMIN'
+    tenantMembersResult.data.data[0].role = 'TECH'
+  })
+
+  function openSheet() {
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'owner@autocore.test' }))
+  }
+
+  it('locks role and deactivate on the own account and explains why (AUT-1644)', async () => {
+    authState.email = 'Owner@autocore.test'
+    openSheet()
+
+    expect(await screen.findByLabelText(deSettings.team.sheet.roleAria)).toBeDisabled()
+    expect(screen.getByRole('button', { name: deSettings.team.sheet.deactivate })).toBeDisabled()
+    expect(screen.getByTestId('team-member-lock-hint')).toHaveTextContent(deSettings.team.sheet.lock.self)
+  })
+
+  it('locks an owner for an admin but not for an owner (AUT-1644)', async () => {
+    tenantMembersResult.data.data[0].role = 'OWNER'
+    openSheet()
+    expect(await screen.findByLabelText(deSettings.team.sheet.roleAria)).toBeDisabled()
+    expect(screen.getByTestId('team-member-lock-hint')).toHaveTextContent(deSettings.team.sheet.lock.ownerOnly)
+    cleanup()
+
+    authState.role = 'OWNER'
+    openSheet()
+    expect(await screen.findByLabelText(deSettings.team.sheet.roleAria)).toBeEnabled()
+    expect(screen.queryByTestId('team-member-lock-hint')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSettings.team.sheet.deactivate })).toBeEnabled()
+  })
+
+  it('does not offer Inhaber to an admin, but to an owner (AUT-1644)', async () => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+    })
+    openSheet()
+    fireEvent.pointerDown(await screen.findByLabelText(deSettings.team.sheet.roleAria), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: 'mouse',
+    })
+    expect(await screen.findByRole('option', { name: 'Administrator' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Inhaber' })).not.toBeInTheDocument()
+    cleanup()
+
+    authState.role = 'OWNER'
+    openSheet()
+    fireEvent.pointerDown(await screen.findByLabelText(deSettings.team.sheet.roleAria), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: 'mouse',
+    })
+    expect(await screen.findByRole('option', { name: 'Inhaber' })).toBeInTheDocument()
   })
 
   it('keeps the invite action and renders no heading of its own (AUT-1165)', () => {

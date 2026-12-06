@@ -35,6 +35,7 @@
     "notFound": "Vehicle not found.",
     "updated": "Vehicle updated",
     "updateFailed": "Failed to update vehicle",
+    "requiredText": "Value must not be empty.",
     "invalidYear": "Year must be a valid number between 1900 and 2100.",
     "customerUpdated": "Vehicle customer updated",
     "customerUpdateFailed": "Failed to update vehicle customer",
@@ -145,7 +146,6 @@
     "statusDueSoon": "Due soon",
     "statusOverdue": "Overdue",
     "statusUnknown": "Unknown",
-    "searchLoadedRows": "Search loaded rows…",
     "vehicleRowAria": "Vehicle {{plate}}",
     "columns": {
       "plate": "Plate",
@@ -248,7 +248,11 @@
     "year": "Year",
     "plate": "License plate",
     "vin": "VIN",
+    "vinInvalid": "The VIN must have 17 characters (no I, O, Q).",
+    "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",
+    "makeRequired": "Enter a make",
+    "modelRequired": "Enter a model",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Customer",
@@ -301,7 +305,13 @@
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
-    "saveFailed": "Could not save Pickerl"
+    "saveFailed": "Could not save Pickerl",
+    "reason": {
+      "toleranceMonthKept": "Within tolerance: month stays {{month}}",
+      "annualByAge": "Vehicle {{years}}+ years old: yearly",
+      "interval_one": "Next inspection in {{count}} year",
+      "interval_other": "Next inspection in {{count}} years"
+    }
   },
   "inspectionImport": {
     "title": "Import inspection",

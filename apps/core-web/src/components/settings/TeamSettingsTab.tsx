@@ -29,25 +29,21 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
 import { TeamInviteSuccess } from '@/components/settings/TeamInviteSuccess'
 import { useTeamInviteFlow } from '@/components/settings/use-team-invite-flow'
+import { useAuth } from '@/auth/AuthProvider'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
-const TEAM_ROLE_OPTIONS = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'ACCOUNTING'] as const
+import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from '@/access/team-member-access'
+import { isInvitePending, TeamMemberSheetContent } from './TeamMemberSheetContent'
 
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function getDisplayName(member: TenantMember) {
-  const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
-  return fullName || member.email
 }
 
 /** Name with the e-mail below it; an unnamed member shows the e-mail once. */
@@ -61,39 +57,11 @@ function MemberNameCell({ member }: { member: TenantMember }) {
   )
 }
 
-function isInvitePending(member: TenantMember) {
-  return member.isActive && member.invitationStatus === 'INVITED'
-}
-
 function MemberStatusCell({ member }: { member: TenantMember }) {
   const { t } = useTranslation('settings')
   if (!member.isActive) return <StatusBadge status='INACTIVE' />
   if (isInvitePending(member)) return <StatusBadge status='PENDING' label={t('team.status.invited')} />
   return null
-}
-
-function MemberSheetStatus({
-  member,
-  onResend,
-  resending,
-}: {
-  member: TenantMember
-  onResend: () => void
-  resending: boolean
-}) {
-  const { t } = useTranslation('settings')
-  const pending = isInvitePending(member)
-  return (
-    <>
-      <MemberStatusCell member={member} />
-      {member.isActive && !pending ? <StatusBadge status='ACTIVE' /> : null}
-      {pending ? (
-        <Button variant='outline' className='min-h-11' onClick={onResend} disabled={resending}>
-          {t('team.sheet.resendInvite')}
-        </Button>
-      ) : null}
-    </>
-  )
 }
 
 function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'settings'>) {
@@ -145,6 +113,8 @@ function sortMembers(
 
 export function TeamSettingsTab() {
   const { t } = useTranslation('settings')
+  const { user, claims } = useAuth()
+  const callerRole = claims?.role
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = useTenantMembers({
     includeInactive: true,
@@ -155,6 +125,10 @@ export function TeamSettingsTab() {
   const invite = useTeamInviteFlow({ onResent: () => setSheetOpen(false) })
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+
+  const selectedAccess = selectedMember
+    ? getTeamMemberAccess(selectedMember, { email: user?.email, role: callerRole })
+    : null
 
   const members = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
@@ -197,6 +171,17 @@ export function TeamSettingsTab() {
       setSelectedMember(updatedMember)
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('team.toast.statusFailed')))
+    }
+  }
+
+  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole) => {
+    if (nextRole === member.role) return
+    try {
+      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole } })
+      setSelectedMember(updatedMember)
+      toast.success(t('team.toast.roleUpdated'))
+    } catch (updateError: unknown) {
+      toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
     }
   }
 
@@ -294,7 +279,7 @@ export function TeamSettingsTab() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TEAM_ROLE_OPTIONS.map((role) => (
+                  {getSelectableRoles(callerRole).map((role) => (
                     <SelectItem key={role} value={role}>
                       {formatTenantMemberRole(role)}
                     </SelectItem>
@@ -322,64 +307,17 @@ export function TeamSettingsTab() {
             </SheetDescription>
           </SheetHeader>
 
-          {selectedMember ? (
-            <div className='space-y-6'>
-              <div className='space-y-1'>
-                <p className='text-sm font-medium text-foreground'>{getDisplayName(selectedMember)}</p>
-                <p className='text-sm text-muted-foreground'>{selectedMember.email}</p>
-              </div>
-
-              <div className='space-y-2'>
-                <Label>{t('team.sheet.role')}</Label>
-                <Select
-                  value={selectedMember.role}
-                  disabled={updateMutation.isPending}
-                  onValueChange={async (nextRole) => {
-                    if (nextRole === selectedMember.role) return
-                    try {
-                      const updatedMember = await updateMutation.mutateAsync({
-                        id: selectedMember.id,
-                        data: { role: nextRole as TenantMemberRole },
-                      })
-                      setSelectedMember(updatedMember)
-                      toast.success(t('team.toast.roleUpdated'))
-                    } catch (updateError: unknown) {
-                      toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
-                    }
-                  }}
-                >
-                  <SelectTrigger aria-label={t('team.sheet.roleAria')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TEAM_ROLE_OPTIONS.map((role) => (
-                      <SelectItem key={role} value={role}>
-                        {formatTenantMemberRole(role)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className='space-y-2'>
-                <Label>{t('team.sheet.status')}</Label>
-                <MemberSheetStatus
-                  member={selectedMember}
-                  onResend={() => void invite.resend(selectedMember)}
-                  resending={invite.isResending}
-                />
-              </div>
-
-              <SheetFooter>
-                <Button
-                  variant={selectedMember.isActive ? 'destructive' : 'default'}
-                  onClick={() => void handleToggleActive(selectedMember)}
-                  disabled={updateMutation.isPending}
-                >
-                  {selectedMember.isActive ? t('team.sheet.deactivate') : t('team.sheet.reactivate')}
-                </Button>
-              </SheetFooter>
-            </div>
+          {selectedMember && selectedAccess ? (
+            <TeamMemberSheetContent
+              member={selectedMember}
+              access={selectedAccess}
+              callerRole={callerRole}
+              isPending={updateMutation.isPending}
+              onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
+              onToggleActive={() => void handleToggleActive(selectedMember)}
+              onResend={() => void invite.resend(selectedMember)}
+              isResending={invite.isResending}
+            />
           ) : null}
         </SheetContent>
       </Sheet>
