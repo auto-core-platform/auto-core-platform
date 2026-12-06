@@ -549,8 +549,8 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body.partExecutionStatus).toBe('PENDING_PICK');
     expect(res.body.itemNo).toBe(sku);
     expect(res.body).not.toHaveProperty('unitPrice');
-    const line = await prisma.workshopTaskLineItem.findUniqueOrThrow({
-      where: { id: res.body.id },
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: res.body.id, tenant_id: tenantId },
     });
     expect(line.catalog_item_id).toBe(article.id);
     expect(Number(line.unit_price)).toBe(12.5);
