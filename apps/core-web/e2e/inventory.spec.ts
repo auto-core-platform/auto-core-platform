@@ -1269,6 +1269,56 @@ test.describe('Inventory — 403 error state (AUT-1066)', () => {
   });
 });
 
+
+/** AUT-1462: the new article replaces its placeholder in the cursor list without a reload. */
+test.describe('Inventory — create in the cursor list (mocked)', () => {
+  test('WHEN an article is created THEN the placeholder becomes the clickable row within 2 s', async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      // Failed requests are reported by the response check; unmocked background endpoints have no backend here.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400 && response.url().includes('/api/inventory')) problems.push(`http ${response.status()}: ${response.url()}`);
+    });
+    const rows: ReturnType<typeof createMockInventoryItem>[] = [];
+    await mockCursorList(page, { path: '/api/inventory', rows });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { hasNextPage: false, nextCursor: null } }),
+      });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      rows.push(createMockInventoryItem({ id: 'item-new', sku: 'UIA-INV-0002', name: 'Pending-Test', price: 2 }));
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'item-new' }) });
+    });
+
+    await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+    await page.getByRole('button', { name: DE_INVENTORY.addItemDialog.trigger }).click();
+    await page.getByLabel(DE_INVENTORY.addItemDialog.sku).fill('UIA-INV-0002');
+    await page.getByLabel(DE_INVENTORY.addItemDialog.name).fill('Pending-Test');
+    await page.getByLabel(DE_INVENTORY.addItemDialog.costPrice).fill('1');
+    await page.getByLabel(DE_INVENTORY.addItemDialog.retailPrice).fill('2');
+    await page.getByRole('button', { name: DE_INVENTORY.addItemDialog.submit }).click();
+
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'UIA-INV-0002' });
+    await expect(row).toBeVisible({ timeout: 2_000 });
+    await expect(row).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText(DE_COMMON.dataTable.loading.pendingRow)).toHaveCount(0);
+    await testInfo.attach('aut1462-inventory-created-row-de', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(problems).toEqual([]);
+    await row.click();
+    await expect(page).toHaveURL(/\/inventory\/item-new/);
+  });
+});
+
 /** AUT-1439: the parts list shows the available quantity with unit, low stock highlighted, on desktop and phone cards. */
 test.describe('Inventory — available quantity (AUT-1439)', () => {
   const rows = [

@@ -203,6 +203,7 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
   const [selectedSwitchReason, setSelectedSwitchReason] =
     useState<SwitchReason>('SWITCHED_TO_HIGHER_PRIORITY')
   const [switchRetrying, setSwitchRetrying] = useState(false)
+  const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
 
   const handleStart = async () => {
     await executeTaskStart({ taskId, startTask })
@@ -238,6 +239,7 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
       cancelPendingSave,
       refetch,
       onSuccess: () => {
+        setCompleteDialogOpen(false)
         onCompleted?.()
         navigate('/mechanic/queue')
       },
@@ -249,6 +251,8 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
     switchTask,
     pauseTask,
     completeTask,
+    completeDialogOpen,
+    setCompleteDialogOpen,
     pauseDialogOpen,
     setPauseDialogOpen,
     selectedPauseReason,

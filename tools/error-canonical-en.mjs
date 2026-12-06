@@ -350,6 +350,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The uploaded file is no longer available. Please upload it again.',
   INVENTORY_COUNT_INVALID_STATE:
     'The current stocktake status does not allow this action.',
+  STOCK_ADJUST_INSUFFICIENT_ON_HAND:
+    'Only {{available}} pcs at {{locationName}}.',
+  STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
+  STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   MECHANIC_TASK_PARTS_OPEN:
