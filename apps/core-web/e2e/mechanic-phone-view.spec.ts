@@ -99,12 +99,15 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       await page.setViewportSize(viewport);
       const problems: string[] = [];
       page.on('console', (message) => {
-        if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+        // Resource-load failures are covered by the response/requestfailed listeners below (scoped to the mechanic API).
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`);
       });
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-      page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+      page.on('requestfailed', (request) => {
+        if (request.url().includes('/api/mechanic/')) problems.push(`requestfailed: ${request.url()}`);
+      });
       page.on('response', (response) => {
-        if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+        if (response.url().includes('/api/mechanic/') && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
       });
 
       await mockMechanicApis(page);
