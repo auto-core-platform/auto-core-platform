@@ -58,24 +58,37 @@ describe('VehiclePickerlQueryBuilder', () => {
         },
         {
           inspection_records: { none: {} },
-          first_registration_date: { lte: new Date('2023-11-30T23:59:59.999Z') },
+          first_registration_date: {
+            gte: new Date('2022-06-01T00:00:00.000Z'),
+            lte: new Date('2023-11-30T23:59:59.999Z'),
+          },
         },
       ]);
     });
 
-    it('keeps tenant scope and includes first-Pickerl candidates without inspection records', () => {
-      const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
-        tenantId,
-        { window: 90 },
-        today,
-      );
+    it.each<[30 | 60 | 90, string]>([
+      [30, '2023-11-30T23:59:59.999Z'],
+      [60, '2023-12-31T23:59:59.999Z'],
+      [90, '2024-01-31T23:59:59.999Z'],
+    ])(
+      'keeps tenant scope and bounds first-Pickerl candidates for window %i',
+      (window, upper) => {
+        const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+          tenantId,
+          { window },
+          today,
+        );
 
-      expect(where.tenant_id).toBe(tenantId);
-      expect(where.OR).toContainEqual({
-        inspection_records: { none: {} },
-        first_registration_date: { lte: new Date('2024-01-31T23:59:59.999Z') },
-      });
-    });
+        expect(where.tenant_id).toBe(tenantId);
+        expect(where.OR).toContainEqual({
+          inspection_records: { none: {} },
+          first_registration_date: {
+            gte: new Date('2022-06-01T00:00:00.000Z'),
+            lte: new Date(upper),
+          },
+        });
+      },
+    );
 
     it('also matches vehicles without any inspection record when filtering UNKNOWN', () => {
       const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
@@ -90,33 +103,41 @@ describe('VehiclePickerlQueryBuilder', () => {
   });
 
   describe('first Pickerl without inspection record', () => {
-    it('keeps a vehicle with EZ 3 years and 1 month ago inside the 30-day window', () => {
-      const registration = new Date(Date.UTC(2023, 8, 10));
-      const due = computePickerlDue(
-        { first_registration_date: registration },
-        [],
-        today,
-      );
-      const { where, windowEndDate } =
-        VehiclePickerlQueryBuilder.buildCustomerWhere(
-          tenantId,
-          { window: 30 },
+    it.each([30, 60, 90] as const)(
+      'keeps a vehicle with EZ 3 years and 1 month ago inside the %i-day window',
+      (window) => {
+        const registration = new Date(Date.UTC(2023, 8, 10));
+        const due = computePickerlDue(
+          { first_registration_date: registration },
+          [],
           today,
         );
+        const { where, windowEndDate } =
+          VehiclePickerlQueryBuilder.buildCustomerWhere(
+            tenantId,
+            { window },
+            today,
+          );
+        const branch = where.OR?.find(
+          (candidate) => candidate.first_registration_date !== undefined,
+        )?.first_registration_date as { gte: Date; lte: Date };
 
-      expect(due.status).toBe('DUE_SOON');
-      expect(where.OR).toContainEqual({
-        inspection_records: { none: {} },
-        first_registration_date: { lte: expect.any(Date) as Date },
-      });
-      expect(
-        VehiclePickerlQueryBuilder.isWithinWindow(
-          due,
-          { window: 30 },
-          windowEndDate,
-        ),
-      ).toBe(true);
-    });
+        expect(due.status).toBe('DUE_SOON');
+        expect(registration.getTime()).toBeGreaterThanOrEqual(
+          branch.gte.getTime(),
+        );
+        expect(registration.getTime()).toBeLessThanOrEqual(
+          branch.lte.getTime(),
+        );
+        expect(
+          VehiclePickerlQueryBuilder.isWithinWindow(
+            due,
+            { window },
+            windowEndDate,
+          ),
+        ).toBe(true);
+      },
+    );
 
     it('leaves vehicles without registration date to the UNKNOWN status', () => {
       expect(

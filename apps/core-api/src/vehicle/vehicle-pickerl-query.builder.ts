@@ -4,10 +4,14 @@ import type {
   PickerlDueListQueryDto,
 } from './dto/pickerl-due-list.dto.js';
 import {
+  addMonths,
   compareUtcDates,
   endOfMonthUtc,
   parseYearMonthString,
+  startOfMonthUtc,
+  toYearMonthFromDate,
 } from './pickerl/pickerl-date.util.js';
+import { PICKERL_RULE_SETS } from './pickerl/pickerl-rule-sets.js';
 
 export type VehiclePickerlQuery =
   PickerlDueListQueryDto | PickerlDueListExportQueryDto;
@@ -17,7 +21,16 @@ export interface VehiclePickerlDueSummary {
   due_month?: string | null;
 }
 
-const FIRST_PICKERL_YEARS = 3;
+/** Shortest / longest first inspection interval across all rule sets. */
+const MIN_FIRST_PICKERL_YEARS = Math.min(
+  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
+);
+const MAX_FIRST_PICKERL_YEARS = Math.max(
+  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
+);
+const MAX_TOLERANCE_MONTHS_AFTER = Math.max(
+  ...PICKERL_RULE_SETS.map((set) => set.tolerance.monthsAfter),
+);
 
 export class VehiclePickerlQueryBuilder {
   static readonly DEFAULT_PAGE_SIZE = 25;
@@ -177,13 +190,20 @@ export class VehiclePickerlQueryBuilder {
     ];
 
     // First Pickerl without any inspection record is derived from the first
-    // registration (due 3 years after EZ); keep those vehicles as candidates.
+    // registration. Bounded on both sides: vehicles past their tolerance turn
+    // UNKNOWN (own branch below) and must not be loaded for every window.
     branches.push({
       inspection_records: { none: {} },
       first_registration_date: {
+        gte: startOfMonthUtc(
+          addMonths(
+            toYearMonthFromDate(today),
+            -(MAX_FIRST_PICKERL_YEARS * 12 + MAX_TOLERANCE_MONTHS_AFTER),
+          ),
+        ),
         lte: new Date(
           Date.UTC(
-            windowEndDate.getUTCFullYear() - FIRST_PICKERL_YEARS,
+            windowEndDate.getUTCFullYear() - MIN_FIRST_PICKERL_YEARS,
             windowEndDate.getUTCMonth() + 1,
             0,
             23,
