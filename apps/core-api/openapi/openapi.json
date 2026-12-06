@@ -6663,6 +6663,15 @@
             }
           },
           {
+            "name": "includePartial",
+            "required": false,
+            "in": "query",
+            "description": "With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legal_entity_id",
             "required": false,
             "in": "query",
@@ -26319,6 +26328,22 @@
           "location"
         ]
       },
+      "InventoryVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": "string"
+          },
+          "last_cost": {
+            "type": "number",
+            "description": "Latest supplier unit cost (net)"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "last_cost"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -26344,6 +26369,12 @@
           "cost_price": {
             "type": "number",
             "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
           },
           "status": {
             "type": "string",
@@ -26606,6 +26637,12 @@
           "cost_price": {
             "type": "number",
             "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
           },
           "status": {
             "type": "string",
@@ -33852,6 +33889,23 @@
           "version": {
             "type": "number"
           },
+          "allocated_amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "unallocated_amount": {
+            "type": "string",
+            "example": "47.40"
+          },
+          "latest_allocation_amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Amount of the allocation an undo would reverse."
+          },
+          "latest_allocation_invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           }
@@ -33873,6 +33927,10 @@
           "bank_ref",
           "status",
           "version",
+          "allocated_amount",
+          "unallocated_amount",
+          "latest_allocation_amount",
+          "latest_allocation_invoice_number",
           "createdAt"
         ]
       },

@@ -267,6 +267,8 @@
       "noVendorBrands": "No vendor brands configured.",
       "noPartsForBrands": "No parts found for this vendor's brands.",
       "partsGroup": "Parts",
+      "unitCostLabel": "Cost {{price}}",
+      "unitCostMissing": "No cost",
       "qtyPlaceholder": "Qty",
       "addButton": "+ Add",
       "quickAddLabel": "Add item",
@@ -290,6 +292,7 @@
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",
+        "unitCostMissing": "No purchase cost on file",
         "cannotReduceBelowReceived": "Cannot reduce quantity below {{received}} already received",
         "itemDeleted": "Item deleted",
         "deleteItemFailed": "Failed to delete item",
@@ -507,6 +510,10 @@
     "noSuggestions": "No matching invoice suggestion found.",
     "outstandingLabel": "Open: {{amount}}",
     "suggestedLabel": "Suggested: {{amount}}",
+    "partialBadge": "Partial",
+    "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
+    "remainingInvoiceLabel": "Invoice left: {{amount}}",
+    "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
     "confidence": {
       "check": "Check",
@@ -532,6 +539,7 @@
       "title": "Undo allocation?",
       "ignoreTitle": "Restore ignored transaction?",
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
+      "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
       "confirm": "Undo"
     },
@@ -540,6 +548,7 @@
     },
     "toast": {
       "confirmed": "Matched invoice {{invoiceNumber}}.",
+      "confirmedPartial": "Matched invoice {{invoiceNumber}}. {{remaining}} left.",
       "confirmFailed": "Failed to confirm match.",
       "ignored": "Transaction ignored.",
       "ignoreFailed": "Failed to ignore transaction.",

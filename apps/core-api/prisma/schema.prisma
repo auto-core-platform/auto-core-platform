@@ -747,12 +747,15 @@ model BankTransaction {
   bank_ref                  String
   payments                  Payment[]
   status                    BankTransactionStatus @default(UNMATCHED)
+  // AUT-1313: MATCHED but not fully allocated; maintained by the allocation service on every confirm and undo.
+  has_open_remainder        Boolean               @default(false)
   version                   Int                   @default(1)
   createdAt                 DateTime              @default(now())
   updatedAt                 DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, receiving_iban, bank_ref])
+  @@index([tenant_id, has_open_remainder, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, status, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, booking_date(sort: Desc), id(sort: Desc)])
   @@index([tenant_id, legal_entity_id, booking_date(sort: Desc), id(sort: Desc)])

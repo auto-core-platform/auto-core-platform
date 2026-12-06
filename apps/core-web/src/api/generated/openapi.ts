@@ -8123,6 +8123,11 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryVendorCostDto: {
+            vendor_id: string;
+            /** @description Latest supplier unit cost (net) */
+            last_cost: number;
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             sku: string;
@@ -8131,6 +8136,7 @@ export interface components {
             brand_id?: number | null;
             price: number;
             cost_price?: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
@@ -8202,6 +8208,7 @@ export interface components {
             brand_id?: number | null;
             price: number;
             cost_price?: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
@@ -10270,6 +10277,13 @@ export interface components {
             bank_ref: string;
             status: components["schemas"]["BankTransactionStatus"];
             version: number;
+            /** @example 204.00 */
+            allocated_amount: string;
+            /** @example 47.40 */
+            unallocated_amount: string;
+            /** @description Amount of the allocation an undo would reverse. */
+            latest_allocation_amount: string | null;
+            latest_allocation_invoice_number: string | null;
             createdAt: string;
         };
         ListBankTransactionsResponseDto: {
@@ -21284,6 +21298,8 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
+                /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
+                includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
                 sortDirection?: "asc" | "desc";
