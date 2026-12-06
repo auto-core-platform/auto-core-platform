@@ -5,11 +5,21 @@ import {
   LocationType,
   type InvoiceItem,
 } from '@prisma/client';
+import type { StockMoveService } from '../../inventory/stock-move.service.js';
 import type { AtpService } from '../../inventory/atp.service.js';
 import type {
   InventoryValuationService,
   PreparedValuationBatch,
 } from '../../inventory/inventory-valuation.service.js';
+
+import {
+  addPickStockUpdates,
+  buildPickSaleIssues,
+  loadSalesPickPlan,
+  quantityLeftForAllocation,
+  releaseConsumedReservations,
+  settleSalesPicks,
+} from './invoice-sales-picks.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -37,6 +47,9 @@ export interface SaleInventoryDeductionParams {
   inventoryValuationService?: InventoryValuationService;
   /** Internal id of the user who finalizes the invoice; stamped on every SALE_ISSUE row. */
   createdByUserId?: string | null;
+  /** Sales order of the invoice: its open picks are consumed first and the rest is released. */
+  salesOrderId?: string | null;
+  stockMoveService?: StockMoveService;
 }
 
 export async function processSaleInventoryDeduction({
@@ -48,7 +61,16 @@ export async function processSaleInventoryDeduction({
   atpService,
   inventoryValuationService,
   createdByUserId = null,
+  salesOrderId = null,
+  stockMoveService,
 }: SaleInventoryDeductionParams): Promise<void> {
+  const pickPlan = await loadSalesPickPlan(
+    tx,
+    tenantId,
+    salesOrderId,
+    invoiceItems,
+    stockMoveService,
+  );
   const uniqueCatalogItemIds = [
     ...new Set(
       invoiceItems
@@ -93,7 +115,12 @@ export async function processSaleInventoryDeduction({
   }
 
   const stockUpdatesMap = new Map<string, StockUpdate>();
-  const transactionCreations: Prisma.InventoryTransactionCreateManyInput[] = [];
+  const transactionCreations = buildPickSaleIssues(pickPlan, {
+    tenantId,
+    invoiceNumber,
+    createdByUserId,
+  });
+  await addPickStockUpdates(tx, tenantId, pickPlan, stockUpdatesMap);
 
   for (const item of invoiceItems) {
     if (!item.catalog_item_id) continue;
@@ -106,7 +133,12 @@ export async function processSaleInventoryDeduction({
     }
 
     const stocks = stockMap.get(item.catalog_item_id) || [];
-    let remainingQuantity = quantityToDeduct;
+    // Picks of the order already cover part of the item; today's allocation takes the rest.
+    let remainingQuantity = quantityLeftForAllocation(
+      pickPlan,
+      item.id,
+      quantityToDeduct,
+    );
 
     for (const stock of stocks) {
       if (remainingQuantity.isZero()) break;
@@ -163,6 +195,8 @@ export async function processSaleInventoryDeduction({
 
   await lockSaleStockRows(tx, tenantId, stockUpdates);
 
+  await releaseConsumedReservations(tx, atpService, tenantId, pickPlan);
+
   for (const update of stockUpdates) {
     await atpService.deductOnHandForSale(
       {
@@ -182,6 +216,13 @@ export async function processSaleInventoryDeduction({
       preparedValuation,
     );
   }
+
+  await settleSalesPicks(
+    tx,
+    { atpService, stockMoveService },
+    tenantId,
+    pickPlan,
+  );
 }
 
 async function prepareSaleValuationBatch(

@@ -1,0 +1,327 @@
+import { randomUUID } from 'node:crypto';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { TransactionType } from '@prisma/client';
+import { AuthService } from '../src/auth/auth.service.js';
+import { AtpService } from '../src/inventory/atp.service.js';
+import { LedgerService } from '../src/inventory/ledger.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SalesPickService } from '../src/sales/sales-order/sales-pick.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  activateTestSite,
+  runInTestSession,
+  teardownTestSuite,
+} from './helpers/role-session.js';
+import {
+  seedInvoiceReadyCustomer,
+  seedReadySellerAndAccountingProfile,
+} from './invoice-snapshot-v2-test-utils.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+
+describe('Sales invoice consumes picks per catalog item (AUT-1204, e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let ledger: LedgerService;
+  let picks: SalesPickService;
+  let atp: AtpService;
+  let tenant: TestTenantResult;
+  let token: string;
+  let siteId: string;
+  let binR12: string;
+  let itemId = '';
+  let customerId: string;
+
+  const tenantPrisma = () => createTenantAwarePrisma(prisma, tenant.tenantId);
+  const inSession = <T>(fn: () => T) => runInTestSession(tenant, siteId, fn);
+  const http = (method: 'post' | 'patch' | 'put' | 'get', path: string) =>
+    request(app.getHttpServer())
+      [method](`/api${path}`)
+      .set('Authorization', `Bearer ${token}`);
+
+  const stockAt = async (locationId: string) => {
+    const stock = await tenantPrisma().inventoryStock.findFirst({
+      where: { catalog_item_id: itemId, location_id: locationId },
+    });
+    return {
+      onHand: Number(stock?.quantity_on_hand ?? 0),
+      reserved: Number(stock?.quantity_reserved ?? 0),
+    };
+  };
+  const komId = async () =>
+    (
+      await tenantPrisma().storageLocation.findFirstOrThrow({
+        where: { site_id: siteId, code: 'KOM' },
+      })
+    ).id;
+
+  async function createOrder(quantity: number) {
+    const res = await http('post', '/sales-orders')
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            catalog_item_id: itemId,
+            description: 'Pick part',
+            quantity,
+            unit_price: 10,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    return {
+      orderId: res.body.id as string,
+      itemId: res.body.items[0].id as string,
+    };
+  }
+
+  const pick = (orderId: string, orderItemId: string, quantity: number) =>
+    inSession(() => picks.pick({ orderId, itemId: orderItemId, quantity }));
+
+  /** Draft invoice of the order, optionally with a changed item quantity, finalized. */
+  async function invoice(orderId: string, quantity?: number) {
+    const draft = await http('post', `/sales-orders/${orderId}/create-invoice`)
+      .send()
+      .expect(201);
+    if (quantity !== undefined) {
+      await http('patch', `/sales/invoices/${draft.body.id}`)
+        .send({
+          customerId,
+          items: [
+            {
+              catalogItemId: itemId,
+              description: 'Pick part',
+              quantity,
+              unitPrice: 10,
+              taxRate: 20,
+            },
+          ],
+        })
+        .expect(200);
+    }
+    const done = await http(
+      'put',
+      `/sales/invoices/${draft.body.id}/finalize`,
+    ).send();
+    expect(done.status).toBe(200);
+    return done.body as { invoice_number: string };
+  }
+
+  const saleIssues = async (invoiceNumber: string) =>
+    (
+      await tenantPrisma().inventoryTransaction.findMany({
+        where: {
+          item_id: itemId,
+          type: TransactionType.SALE_ISSUE,
+          reference_id: invoiceNumber,
+        },
+      })
+    ).map((row) => ({
+      location_id: row.location_id,
+      quantity: Number(row.quantity),
+    }));
+
+  /** Anti-criteria: nothing stays reserved on KOM, ledger and reservations reconcile. */
+  async function expectCleanKom(orderId: string) {
+    const kom = await komId();
+    expect((await stockAt(kom)).reserved).toBe(0);
+    const order = await tenantPrisma().salesOrder.findFirstOrThrow({
+      where: { id: orderId },
+    });
+    expect(order.status).toBe('INVOICED');
+    const open = await tenantPrisma().salesOrderItemPick.findMany({
+      where: { sales_order_item: { sales_order_id: orderId } },
+    });
+    expect(
+      open.every(
+        (row) =>
+          Number(row.quantity) ===
+          Number(row.released_quantity) + Number(row.consumed_quantity),
+      ),
+    ).toBe(true);
+    await inSession(async () => {
+      for (const location of [binR12, kom]) {
+        expect(await ledger.verifyLedgerIntegrity(itemId, location)).toBe(true);
+        const stock = await tenantPrisma().inventoryStock.findFirst({
+          where: { catalog_item_id: itemId, location_id: location },
+        });
+        if (stock) await atp.reconcileStock(stock.id);
+      }
+    });
+  }
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    prisma = app.get(PrismaService);
+    ledger = app.get(LedgerService);
+    picks = app.get(SalesPickService);
+    atp = app.get(AtpService);
+    tenant = await createTestTenant(prisma, 'aut1204');
+    token = createTestAuthToken(app.get(AuthService), tenant);
+    siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
+    await activateTestSite(prisma, tenant, siteId);
+    binR12 = (
+      await tenantPrisma().storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          code: 'R-12',
+          name: 'R-12',
+          type: 'bin',
+        },
+      })
+    ).id;
+    await seedReadySellerAndAccountingProfile(tenantPrisma(), tenant.tenantId);
+    customerId = (
+      await seedInvoiceReadyCustomer(tenantPrisma(), tenant.tenantId)
+    ).id;
+  });
+
+  afterAll(async () => {
+    await teardownTestSuite(app, prisma, tenant);
+  });
+
+  /** A fresh article per test with 5 units in R-12. */
+  beforeEach(async () => {
+    itemId = (
+      await tenantPrisma().catalogItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          sku: `AUT1204-${randomUUID().slice(0, 8)}`,
+          name: 'Pick part',
+          cost_price: 4.5,
+          retail_price: 9.9,
+        },
+      })
+    ).id;
+    await inSession(() =>
+      ledger.recordTransactions([
+        {
+          itemId,
+          locationId: binR12,
+          quantity: 5,
+          type: TransactionType.PURCHASE_RECEIPT,
+          referenceId: `aut1204-${randomUUID()}`,
+          costBasis: 4.5,
+        },
+      ]),
+    );
+  });
+
+  it('issues 3 picked units from KOM and leaves nothing reserved (scenario 1)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 3);
+
+    const { invoice_number } = await invoice(order.orderId);
+
+    expect(await saleIssues(invoice_number)).toEqual([
+      { location_id: await komId(), quantity: -3 },
+    ]);
+    expect(await stockAt(await komId())).toEqual({ onHand: 0, reserved: 0 });
+    expect(await stockAt(binR12)).toEqual({ onHand: 2, reserved: 0 });
+    const rows = await tenantPrisma().salesOrderItemPick.findMany({
+      where: { sales_order_item_id: order.itemId },
+    });
+    expect(rows.map((row) => Number(row.consumed_quantity))).toEqual([3]);
+    await expectCleanKom(order.orderId);
+  });
+
+  it('issues 2 from KOM and returns 1 to the source bin when the draft was lowered (scenario 2)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 3);
+
+    const { invoice_number } = await invoice(order.orderId, 2);
+
+    expect(await saleIssues(invoice_number)).toEqual([
+      { location_id: await komId(), quantity: -2 },
+    ]);
+    expect(await stockAt(await komId())).toEqual({ onHand: 0, reserved: 0 });
+    expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 0 });
+    const rows = await tenantPrisma().salesOrderItemPick.findMany({
+      where: { sales_order_item_id: order.itemId },
+    });
+    expect(
+      rows.map((row) => [
+        Number(row.consumed_quantity),
+        Number(row.released_quantity),
+      ]),
+    ).toEqual([[2, 1]]);
+    await expectCleanKom(order.orderId);
+  });
+
+  it('issues 3 from KOM and 2 by allocation when the invoice exceeds the picks (scenario 3)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 3);
+
+    const { invoice_number } = await invoice(order.orderId, 5);
+
+    const issues = await saleIssues(invoice_number);
+    expect(issues).toHaveLength(2);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        { location_id: await komId(), quantity: -3 },
+        { location_id: binR12, quantity: -2 },
+      ]),
+    );
+    expect(await stockAt(binR12)).toEqual({ onHand: 0, reserved: 0 });
+    expect(await stockAt(await komId())).toEqual({ onHand: 0, reserved: 0 });
+    await expectCleanKom(order.orderId);
+  });
+
+  it('invoices an order without picks as before (scenario 4)', async () => {
+    const order = await createOrder(3);
+
+    const { invoice_number } = await invoice(order.orderId);
+
+    expect(await saleIssues(invoice_number)).toEqual([
+      { location_id: binR12, quantity: -3 },
+    ]);
+    expect(await stockAt(binR12)).toEqual({ onHand: 2, reserved: 0 });
+    await expectCleanKom(order.orderId);
+  });
+
+  it('refuses a pick once the order has an invoice (scenario 5)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 1);
+    await http('post', `/sales-orders/${order.orderId}/create-invoice`)
+      .send()
+      .expect(201);
+
+    await expect(pick(order.orderId, order.itemId, 1)).rejects.toMatchObject({
+      response: { code: 'SALES_PICK_ORDER_CLOSED' },
+    });
+  });
+
+  it('does not issue twice when a release runs with the invoice (scenario 5)', async () => {
+    const order = await createOrder(3);
+    await pick(order.orderId, order.itemId, 3);
+    const draft = await http(
+      'post',
+      `/sales-orders/${order.orderId}/create-invoice`,
+    )
+      .send()
+      .expect(201);
+
+    await Promise.allSettled([
+      http('put', `/sales/invoices/${draft.body.id}/finalize`).send(),
+      http('post', `/sales-orders/${order.orderId}/release-picks`).send(),
+    ]);
+
+    const finalized = await tenantPrisma().invoice.findFirstOrThrow({
+      where: { id: draft.body.id },
+    });
+    const issues = await saleIssues(finalized.invoice_number ?? '');
+    expect(issues.reduce((sum, row) => sum + row.quantity, 0)).toBe(-3);
+    expect(
+      (await stockAt(binR12)).onHand + (await stockAt(await komId())).onHand,
+    ).toBe(2);
+    await expectCleanKom(order.orderId);
+  });
+});

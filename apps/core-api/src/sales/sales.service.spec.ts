@@ -9,6 +9,7 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { FinanceService } from '../finance/finance.service.js';
+import { StockMoveService } from '../inventory/stock-move.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SalesService } from './sales.service.js';
@@ -41,6 +42,14 @@ describe('SalesService', () => {
     },
     salesOrder: {
       findFirst: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    salesOrderItem: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
+    },
+    salesOrderItemPick: {
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
   };
@@ -88,6 +97,7 @@ describe('SalesService', () => {
           useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
         },
         InvoiceFinalizationService,
+        { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
         {
           provide: InventoryValuationService,
           useValue: {
@@ -230,7 +240,9 @@ describe('SalesService', () => {
       ],
     });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
-    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([{ id: 'wtl-1' }]);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      { id: 'wtl-1' },
+    ]);
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
     tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
 
@@ -285,7 +297,9 @@ describe('SalesService', () => {
       ],
     });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
-    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([{ id: 'wtl-1' }]);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      { id: 'wtl-1' },
+    ]);
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
     tx.invoice.findFirst.mockResolvedValue({ id: 'inv-2', items: [] });
 

@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AtpService } from '../src/inventory/atp.service.js';
+import { StockMoveService } from '../src/inventory/stock-move.service.js';
 import { processSaleInventoryDeduction } from '../src/sales/helpers/invoice-inventory.helpers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -19,6 +20,7 @@ describe('Sales multi-stock concurrency (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
   let atpService: AtpService;
+  let stockMoveService: StockMoveService;
   let tenant: TestTenantResult;
   let tenantPrisma: PrismaService;
   let siteId: string;
@@ -37,6 +39,7 @@ describe('Sales multi-stock concurrency (e2e)', () => {
 
     basePrisma = app.get(PrismaService);
     atpService = app.get(AtpService);
+    stockMoveService = app.get(StockMoveService);
   });
 
   beforeEach(async () => {
@@ -147,9 +150,9 @@ describe('Sales multi-stock concurrency (e2e)', () => {
       runSale('RE-CONCURRENCY-B'),
     ]);
 
-    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(
-      1,
-    );
+    expect(
+      outcomes.filter((outcome) => outcome.status === 'fulfilled'),
+    ).toHaveLength(1);
     const rejected = outcomes.find((outcome) => outcome.status === 'rejected');
     expect(rejected).toMatchObject({
       status: 'rejected',
@@ -167,5 +170,122 @@ describe('Sales multi-stock concurrency (e2e)', () => {
 
     const ledgerCount = await tenantPrisma.inventoryTransaction.count({});
     expect(ledgerCount).toBe(2);
+  });
+
+  it('consumes a pick once when two invoices of the order run concurrently (AUT-1204)', async () => {
+    const customer = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        type: 'PRIVATE',
+      },
+    });
+    const kom = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        code: 'KOM',
+        name: 'Kommissionierplatz',
+        type: 'bin',
+        is_system: true,
+      },
+    });
+    const source = await tenantPrisma.inventoryStock.findFirstOrThrow({
+      where: { id: stockIds[0] },
+    });
+    const komStock = await tenantPrisma.inventoryStock.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        catalog_item_id: catalogItemIds[0],
+        site_id: siteId,
+        location_id: kom.id,
+        quantity_on_hand: 1,
+        quantity_reserved: 1,
+      },
+    });
+    await tenantPrisma.inventoryStock.update({
+      where: { id: source.id },
+      data: { quantity_on_hand: 0 },
+    });
+    const order = await tenantPrisma.salesOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `SO-CONC-${Date.now()}`,
+        customer_id: customer.id,
+        total_amount: 20,
+        items: {
+          create: {
+            tenant_id: tenant.tenantId,
+            catalog_item_id: catalogItemIds[0],
+            description: 'Picked part',
+            quantity: 1,
+            unit_price: 20,
+            total: 20,
+          },
+        },
+      },
+      include: { items: true },
+    });
+    await tenantPrisma.salesOrderItemPick.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        sales_order_item_id: order.items[0].id,
+        catalog_item_id: catalogItemIds[0],
+        source_location_id: source.location_id,
+        pick_location_id: kom.id,
+        quantity: 1,
+      },
+    });
+    const invoiceItems = [
+      {
+        id: 'item-1',
+        catalog_item_id: catalogItemIds[0],
+        description: 'Picked part',
+        quantity: new Prisma.Decimal('1'),
+      },
+    ];
+
+    const runSale = (invoiceNumber: string) =>
+      runWithTenantContext(tenant.tenantId, () =>
+        basePrisma.$transaction(
+          (tx) =>
+            processSaleInventoryDeduction({
+              tx,
+              tenantId: tenant.tenantId,
+              siteId,
+              invoiceItems: invoiceItems as never,
+              invoiceNumber,
+              atpService,
+              stockMoveService,
+              salesOrderId: order.id,
+            }),
+          { maxWait: 1000, timeout: 5000 },
+        ),
+      );
+
+    const outcomes = await Promise.allSettled([
+      runSale('RE-PICK-A'),
+      runSale('RE-PICK-B'),
+    ]);
+
+    expect(
+      outcomes.filter((outcome) => outcome.status === 'fulfilled'),
+    ).toHaveLength(1);
+    expect(
+      outcomes.find((outcome) => outcome.status === 'rejected'),
+    ).toMatchObject({ reason: expect.any(ConflictException) });
+    const after = await tenantPrisma.inventoryStock.findFirstOrThrow({
+      where: { id: komStock.id },
+    });
+    expect(after.quantity_on_hand).toEqual(new Prisma.Decimal('0'));
+    expect(after.quantity_reserved).toEqual(new Prisma.Decimal('0'));
+    const issues = await tenantPrisma.inventoryTransaction.findMany({
+      where: { type: 'SALE_ISSUE', item_id: catalogItemIds[0] },
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0].location_id).toBe(kom.id);
   });
 });
