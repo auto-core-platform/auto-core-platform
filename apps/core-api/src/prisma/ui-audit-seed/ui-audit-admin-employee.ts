@@ -8,7 +8,7 @@ import {
   UI_AUDIT_ADMIN_EMAIL,
   type UiAuditSeedContext,
 } from './ui-audit-context.js';
-import { viennaDate, viennaDateTime } from './ui-audit-dates.js';
+import { seedPunchInstant, viennaDate } from './ui-audit-dates.js';
 import { ensureWorkSchedules } from './ui-audit-hr.js';
 
 /**
@@ -83,15 +83,17 @@ export async function seedUiAuditAdminEmployee(
   if (clockEvents === 0) {
     const attendance = service(ctx, HrAttendanceService);
     for (const punch of adminPunchPlan()) {
+      const occurredAt = seedPunchInstant(
+        punch.day,
+        punch.hour,
+        punch.minute,
+        now,
+      );
+      if (!occurredAt) continue;
       await attendance.punchEmployee({
         employeeId,
         type: punch.type,
-        occurredAt: viennaDateTime(
-          punch.day,
-          punch.hour,
-          punch.minute,
-          now,
-        ).toISOString(),
+        occurredAt: occurredAt.toISOString(),
         note: CLOCK_NOTE,
       });
     }
