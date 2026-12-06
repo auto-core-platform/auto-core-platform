@@ -171,8 +171,14 @@
         "description": "Beschreibung",
         "qty": "Menge",
         "price": "Preis",
+        "picked": "Kommissioniert",
         "total": "Summe"
       },
+      "releasePicks": "Kommissionierung zurücksetzen",
+      "releasePicksTitle": "Kommissionierung zurücksetzen?",
+      "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
+      "releaseLinePicks": "Position zurücksetzen",
+      "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "orderTotal": "Auftragssumme",
       "totalAmount": "Gesamtbetrag:"

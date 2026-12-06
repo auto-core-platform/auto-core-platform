@@ -148,6 +148,27 @@ export function useCreateInvoiceFromOrder() {
     })
 }
 
+export function useReleaseSalesOrderPicks() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'release-picks'],
+        mutationFn: async ({ orderId, itemId }: { orderId: string; itemId?: string }) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/release-picks`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(itemId ? { item_id: itemId } : {}),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to reset picking')
+            return orderId
+        },
+        onSuccess: (orderId) => {
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(orderId) })
+            queryClient.invalidateQueries({ queryKey: salesOrderKeys.lists() })
+        },
+    })
+}
+
 export function useDeleteSalesOrder() {
     const queryClient = useQueryClient()
 

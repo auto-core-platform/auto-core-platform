@@ -146,6 +146,40 @@ describe('EmployeeLeaveService', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('converts requested annual leave days with the average workday of the newly seeded schedule', async () => {
+    mockScheduleService.seedInitialSchedule.mockResolvedValue({
+      id: 'sched-1',
+      days: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        is_working: true,
+        start_time: '07:30',
+        end_time: '17:00',
+        break_minutes: 0,
+      })),
+    });
+
+    const tx = {} as any;
+    const minutes = await service.seedInitialScheduleAndAllowance(
+      tx,
+      'tenant-1',
+      'emp-1',
+      new Date('2026-03-01T00:00:00.000Z'),
+      undefined,
+      25,
+    );
+
+    expect(mockScheduleService.seedInitialSchedule).toHaveBeenCalledWith(
+      tx,
+      'tenant-1',
+      'emp-1',
+      expect.any(Date),
+    );
+    expect(minutes).toBe(25 * 570);
+    expect(
+      mockScheduleService.defaultAnnualLeaveMinutes,
+    ).not.toHaveBeenCalled();
+  });
+
   it('upserts current year leave balance', async () => {
     const tx = {
       employeeLeaveBalance: {
