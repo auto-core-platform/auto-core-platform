@@ -213,7 +213,14 @@
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
-      "rowNumber": "#"
+      "rowNumber": "#",
+      "customerRequired": "Bitte Kunde auswählen",
+      "leave": {
+        "title": "Eingaben verwerfen?",
+        "message": "Die erfassten Positionen sind noch nicht gespeichert.",
+        "stay": "Bleiben",
+        "discard": "Verwerfen"
+      }
     }
   },
   "invoiceEditor": {
