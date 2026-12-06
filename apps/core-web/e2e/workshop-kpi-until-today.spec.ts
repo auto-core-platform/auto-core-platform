@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
-import reportsDe from '../../../locales/de/reports.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /** AUT-1968: KPIs stop at today; the dashboard card and the report say so. */
@@ -51,7 +50,7 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockApi(page, requests)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
-    await page.getByLabel(reportsDe.workshopKpi.to).fill('2027-01-31')
+    await page.locator('#workshop-report-to').fill('31.01.2027')
 
     await expect(page.getByTestId('kpi-until-today')).toHaveText('Kennzahlen bis heute (06.12.)')
     await testInfo.attach('aut1968-report-until-today-de-375', {
