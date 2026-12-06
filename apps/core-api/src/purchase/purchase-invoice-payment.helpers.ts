@@ -36,17 +36,25 @@ export function openAmount(
   return Decimal.max(new Decimal(total).minus(settledAmount(payments)), 0);
 }
 
-/** `paid_amount` / `open_amount` as 2-decimal strings for the response. */
+/**
+ * `paid_amount` / `open_amount` as 2-decimal strings for the response. A PAID bill without payment rows
+ * (paid before payments existed) counts as fully paid.
+ */
 export function withPaymentSummary<
-  T extends { total_amount: Prisma.Decimal.Value },
+  T extends { total_amount: Prisma.Decimal.Value; status?: string },
 >(
   invoice: T,
   payments: readonly PaymentAmounts[],
 ): T & { paid_amount: string; open_amount: string } {
+  const legacyPaid = invoice.status === 'PAID' && settledAmount(payments).eq(0);
   return {
     ...invoice,
-    paid_amount: settledAmount(payments).toFixed(2),
-    open_amount: openAmount(invoice.total_amount, payments).toFixed(2),
+    paid_amount: legacyPaid
+      ? new Decimal(invoice.total_amount).toFixed(2)
+      : settledAmount(payments).toFixed(2),
+    open_amount: legacyPaid
+      ? '0.00'
+      : openAmount(invoice.total_amount, payments).toFixed(2),
   };
 }
 
@@ -54,6 +62,7 @@ export function withPaymentSummary<
 export function toListRowWithPaymentSummary<
   T extends {
     total_amount: Prisma.Decimal.Value;
+    status?: string;
     payments: readonly PaymentAmounts[];
   },
 >(row: T) {

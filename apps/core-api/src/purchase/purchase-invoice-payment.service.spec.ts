@@ -49,7 +49,9 @@ describe('PurchaseInvoicePaymentService', () => {
     it('keeps the bill POSTED on a partial payment', async () => {
       await service.record('t-1', 'u-1', 'inv-1', { amount: 40 }, NOW);
 
-      expect(prisma.purchaseInvoicePayment.create).toHaveBeenCalled();
+      const data = prisma.purchaseInvoicePayment.create.mock.calls[0][0].data;
+      expect(data.amount.toFixed(2)).toBe('40.00');
+      expect(data.discount_amount.toFixed(2)).toBe('0.00');
       expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledTimes(1);
     });
 
@@ -109,6 +111,10 @@ describe('PurchaseInvoicePaymentService', () => {
       expect(prisma.purchaseInvoicePayment.updateMany).toHaveBeenCalledWith({
         where: { id: 'p-1', tenant_id: 't-1', cancelled_at: null },
         data: { cancelled_at: NOW, cancelled_by_user_id: 'u-1', cancel_reason: 'Fehlbuchung' },
+      });
+      expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inv-1', tenant_id: 't-1' },
+        data: { updatedAt: NOW },
       });
       expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.PAID },

@@ -316,8 +316,6 @@
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
-      "markedPaid": "Als bezahlt markiert",
-      "markPaidFailed": "Als bezahlt markieren fehlgeschlagen",
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"

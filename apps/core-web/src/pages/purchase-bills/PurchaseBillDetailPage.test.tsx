@@ -7,6 +7,10 @@ import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
 
 vi.mock('@/api/usePurchaseInvoices')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const postedBill = {
@@ -93,17 +97,6 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
   })
 
   // AUT-1526: "Als bezahlt markieren" opens a dialog instead of paying on click.
-  it('WHEN Mark as paid is clicked THEN a dialog opens with today and the open amount and nothing is sent yet', () => {
-    mockQuery({ data: postedBill, isLoading: false, error: null })
-    renderPage()
-
-    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsPaid }))
-
-    const dialog = screen.getByRole('dialog', { name: deFinance.purchaseBills.payment.title })
-    expect(within(dialog).getByLabelText(deFinance.purchaseBills.payment.amount)).toHaveValue('270,00')
-    expect(payMutate).not.toHaveBeenCalled()
-  })
-
   it('WHEN a partial amount is saved THEN the payment is sent with date and amount', async () => {
     payMutate.mockResolvedValue({ id: 'pb-1' })
     mockQuery({ data: postedBill, isLoading: false, error: null })
@@ -121,19 +114,6 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(call.payload.paidAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
-  it('WHEN the amount exceeds the open amount THEN an error shows and nothing is sent', () => {
-    mockQuery({ data: postedBill, isLoading: false, error: null })
-    renderPage()
-
-    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsPaid }))
-    const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText(deFinance.purchaseBills.payment.amount), { target: { value: '300' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.payment.save }))
-
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(/Maximal.*270,00/)
-    expect(payMutate).not.toHaveBeenCalled()
-  })
-
   it('WHEN the server rejects the payment THEN the translated error stays in the dialog', async () => {
     payMutate.mockRejectedValue(new Error('boom'))
     mockQuery({ data: postedBill, isLoading: false, error: null })
@@ -145,8 +125,7 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument()
   })
 
-  it('WHEN the bill has payments THEN the history shows date, amount and user, and cancel needs a reason', async () => {
-    cancelMutate.mockResolvedValue({ id: 'pb-1' })
+  it('WHEN the bill has payments THEN the history shows date, amount and user', async () => {
     mockQuery({
       data: {
         ...postedBill,
@@ -176,18 +155,6 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(row).toHaveTextContent('Anna Buchhalter')
     expect(row).toHaveTextContent(/100,00/)
     expect(screen.getByText(deFinance.purchaseBills.list.statusPartiallyPaid)).toBeInTheDocument()
-
-    fireEvent.click(within(row).getByRole('button', { name: deFinance.purchaseBills.payment.cancel }))
-    const dialog = screen.getByRole('dialog', { name: deFinance.purchaseBills.payment.cancelTitle })
-    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.payment.cancelConfirm }))
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(deFinance.purchaseBills.payment.errors.reasonRequired)
-    expect(cancelMutate).not.toHaveBeenCalled()
-
-    fireEvent.change(within(dialog).getByLabelText(deFinance.purchaseBills.payment.cancelReason), { target: { value: 'Fehlbuchung' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.payment.cancelConfirm }))
-    await waitFor(() =>
-      expect(cancelMutate).toHaveBeenCalledWith({ id: 'pb-1', paymentId: 'pay-1', reason: 'Fehlbuchung' }),
-    )
   })
 
   it('WHEN the bill is paid THEN there is no Mark as paid button', () => {

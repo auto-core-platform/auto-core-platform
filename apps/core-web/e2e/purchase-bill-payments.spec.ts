@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { contentClippedByAncestor, controlsShorterThan44, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 
@@ -27,7 +28,7 @@ const money = (n: number) => n.toFixed(2)
 async function mockBill(page: Page, total = 763.2) {
   const payments: Payment[] = []
   const requests: unknown[] = []
-  const vendor = createMockVendor({ name: 'Volkswagen' })
+  const vendor = createMockVendor({ name: 'Teile GmbH' })
   const view = () => {
     const active = payments.filter((p) => !p.cancelled_at)
     const settled = active.reduce((s, p) => s + Number(p.amount) + Number(p.discount_amount), 0)
@@ -92,6 +93,28 @@ async function openBill(page: Page) {
 }
 
 test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', () => {
+  // Acceptance criterion: no console or network errors in the tested flow.
+  let problems: string[] = []
+  test.beforeEach(({ page }) => {
+    problems = []
+    page.on('console', (message) => {
+      // Resource failures carry no URL here; unmocked shell endpoints answer 502 without a backend, so the
+      // purchase-invoice responses are checked by URL below.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        problems.push(`console: ${message.text()}`)
+      }
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.status() >= 400 && response.url().includes('/api/purchase-invoices')) {
+        problems.push(`${response.status()} ${response.url()}`)
+      }
+    })
+  })
+  test.afterEach(() => {
+    expect(problems, 'console, page and purchase-invoice network errors').toEqual([])
+  })
+
   test('WHEN Als bezahlt markieren THEN Dialog mit heutigem Datum und offenem Betrag, ohne Rückfrage-Abkürzung', async ({ page }, testInfo) => {
     const { requests } = await mockBill(page)
     await openBill(page)
@@ -173,4 +196,26 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
       await testInfo.attach(`purchase-payment-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('WHEN eine Rechnung teilweise bezahlt ist THEN zeigt die Liste Teilweise bezahlt und den offenen Rest', async ({ page }, testInfo) => {
+    const vendor = createMockVendor({ name: 'Teile GmbH' })
+    const bill = {
+      ...createMockPurchaseBill({
+        id: BILL_ID,
+        vendor_invoice_number: 'UIA-ER-02',
+        vendor,
+        status: 'POSTED',
+        total_amount: '763.20',
+      }),
+      paid_amount: '200.00',
+      open_amount: '563.20',
+    }
+    await mockCursorList(page, { path: '/api/purchase-invoices', rows: [bill] })
+    await new AutoCorePage(page, 'Rechnung').navigate('/purchase-bills')
+
+    const row = page.getByRole('row').filter({ hasText: 'UIA-ER-02' })
+    await expect(row.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)).toBeVisible()
+    await expect(row).toContainText('563,20')
+    await testInfo.attach('purchase-payment-list-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

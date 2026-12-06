@@ -29,6 +29,13 @@ describe('purchase invoice payment helpers', () => {
     });
   });
 
+  it('treats a PAID bill without payment rows as fully paid', () => {
+    expect(withPaymentSummary({ total_amount: '150.00', status: 'PAID' }, [])).toMatchObject({
+      paid_amount: '150.00',
+      open_amount: '0.00',
+    });
+  });
+
   it('replaces the payment rows by the summary in list rows', () => {
     const row = toListRowWithPaymentSummary({ total_amount: '150.00', payments });
     expect(row).not.toHaveProperty('payments');

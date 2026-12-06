@@ -316,8 +316,6 @@
     "detail": {
       "loading": "Loading bill details…",
       "loadFailed": "Failed to load bill. It might have been deleted.",
-      "markedPaid": "Bill marked as paid",
-      "markPaidFailed": "Failed to mark as paid",
       "lineItems": "Line items",
       "paidAmount": "Paid",
       "openAmount": "Open"

@@ -103,6 +103,11 @@ export class PurchaseInvoicePaymentService {
     now: Date = new Date(),
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      // Same invoice lock as record(): a concurrent record() must see this cancel before it settles the bill.
+      await tx.purchaseInvoice.updateMany({
+        where: { id: invoiceId, tenant_id: tenantId },
+        data: { updatedAt: now },
+      });
       const payment = await tx.purchaseInvoicePayment.findFirst({
         where: {
           id: paymentId,

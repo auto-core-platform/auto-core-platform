@@ -11,6 +11,7 @@ export type GlobalSearchRecordRef =
   | { entity: 'invoice'; id: string; fromList?: boolean }
   | { entity: 'sales_order'; id: string }
   | { entity: 'purchase_order'; id: string }
+  | { entity: 'purchase_invoice'; id: string }
   | { entity: 'vendor'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
@@ -47,6 +48,10 @@ const RESERVED_VEHICLE_STOCK_DETAIL_SEGMENTS = new Set([
 const RESERVED_VEHICLE_PURCHASE_SEGMENTS = new Set(['new'])
 const RESERVED_VEHICLE_SALE_SEGMENTS = new Set(['new'])
 
+const RESERVED_PURCHASE_BILL_DETAIL_SEGMENTS = new Set([
+  APP_ROUTE_PATHS.purchaseBillNew.replace(`${APP_ROUTE_PATHS.purchaseBills}/`, ''),
+])
+
 const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.purchaseOrderNew.replace(`${APP_ROUTE_PATHS.purchaseOrders}/`, ''),
 ])
@@ -68,6 +73,7 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.vehicleStockPurchaseDetail, entity: 'vehicle_purchase', reservedSegments: RESERVED_VEHICLE_PURCHASE_SEGMENTS },
   { path: APP_ROUTE_PATHS.vehicleStockSaleDetail, entity: 'vehicle_sale', reservedSegments: RESERVED_VEHICLE_SALE_SEGMENTS },
   { path: APP_ROUTE_PATHS.purchaseOrderDetail, entity: 'purchase_order', reservedSegments: RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS },
+  { path: APP_ROUTE_PATHS.purchaseBillDetail, entity: 'purchase_invoice', reservedSegments: RESERVED_PURCHASE_BILL_DETAIL_SEGMENTS },
   { path: APP_ROUTE_PATHS.vendorDetail, entity: 'vendor' },
 ]
 

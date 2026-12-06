@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { PurchaseInvoicePayment } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import type { PurchaseInvoice, PurchaseInvoicePayment } from '@/api/types'
 import { useCancelPurchaseInvoicePayment } from '@/api/usePurchaseInvoices'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,10 +11,12 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -26,17 +29,23 @@ function userName(user: PaymentUser | undefined): string {
     return name || user.email
 }
 
-function CancelPaymentDialog({ invoiceId, payment }: { invoiceId: string; payment: PurchaseInvoicePayment }) {
+function CancelPaymentDialog({
+    invoiceId,
+    payment,
+    onClose,
+}: {
+    invoiceId: string
+    payment: PurchaseInvoicePayment | null
+    onClose: () => void
+}) {
     const { t } = useTranslation('finance')
     const cancelMutation = useCancelPurchaseInvoicePayment()
-    const [open, setOpen] = useState(false)
-    const onClose = () => setOpen(false)
     const [reason, setReason] = useState('')
     const [error, setError] = useState<string | null>(null)
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
-        if (cancelMutation.isPending) return
+        if (!payment || cancelMutation.isPending) return
         if (!reason.trim()) {
             setError(t('purchaseBills.payment.errors.reasonRequired'))
             return
@@ -53,12 +62,7 @@ function CancelPaymentDialog({ invoiceId, payment }: { invoiceId: string; paymen
     }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="max-md:min-h-11">
-                    {t('purchaseBills.payment.cancel')}
-                </Button>
-            </DialogTrigger>
+        <Dialog open={payment !== null} onOpenChange={(next) => !next && onClose()}>
             <DialogContent className="sm:max-w-[425px]" aria-describedby={undefined}>
                 <DialogHeader>
                     <DialogTitle>{t('purchaseBills.payment.cancelTitle')}</DialogTitle>
@@ -94,14 +98,25 @@ function CancelPaymentDialog({ invoiceId, payment }: { invoiceId: string; paymen
 }
 
 /** Payment history of a bill: date, amount, Skonto, user; active payments can be cancelled with a reason. */
-export function PurchaseBillPaymentsSection({
-    invoiceId,
-    payments,
-}: {
-    invoiceId: string
-    payments: PurchaseInvoicePayment[]
-}) {
+export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
+    const access = useAccess()
+    const payments = useMemo(() => invoice.payments ?? [], [invoice.payments])
+    const [cancelTarget, setCancelTarget] = useState<PurchaseInvoicePayment | null>(null)
+    const actions = useMemo(() => createPurchaseInvoicePaymentActions(t), [t])
+    const active = payments.filter((payment) => !payment.cancelled_at)
+    const record = useMemo(
+        () => ({ id: invoice.id, status: invoice.status, activePaymentCount: active.length }),
+        [invoice.id, invoice.status, active.length],
+    )
+    const latestActive = active[active.length - 1]
+    const paletteContext = useMemo(
+        () => ({ open: () => setCancelTarget(latestActive ?? null) }),
+        [latestActive],
+    )
+    usePublishCurrentRecordActions(
+        'purchase_invoice', record, [actions.cancel], paletteContext, access, invoice.vendor_invoice_number,
+    )
 
     if (payments.length === 0) return null
 
@@ -139,12 +154,21 @@ export function PurchaseBillPaymentsSection({
                                     })}
                                 </p>
                             ) : (
-                                <CancelPaymentDialog invoiceId={invoiceId} payment={payment} />
+                                <RegistryActionButton
+                                    action={actions.cancel}
+                                    record={record}
+                                    runContext={{ open: () => setCancelTarget(payment) }}
+                                    access={access}
+                                    size="sm"
+                                    showIcon={false}
+                                    className="max-md:min-h-11"
+                                />
                             )}
                         </li>
                     )
                 })}
             </ul>
+            <CancelPaymentDialog invoiceId={invoice.id} payment={cancelTarget} onClose={() => setCancelTarget(null)} />
         </section>
     )
 }
