@@ -43,8 +43,6 @@
   "pages/public/PublicEstimateApprovalPage.tsx::Button::setConfirmingDecline(true)",
   "pages/public/PublicEstimateApprovalPage.tsx::Button::void submit('APPROVE')",
   "pages/public/PublicEstimateApprovalPage.tsx::Button::void submit('DECLINE')",
-  "pages/purchase-bills/PurchaseBillDetailPage.tsx::Button::handleMarkAsPaid",
-  "pages/purchase-bills/PurchaseBillDetailPage.tsx::Button::navigate('/purchase-bills')",
   "pages/purchase-bills/PurchaseBillDetailPage.tsx::Button::navigate('/purchase-bills')",
   "pages/purchase-bills/PurchaseBillsPage.tsx::Button::navigate('/purchase-bills/new')",
   "pages/purchase-invoices/PurchaseInvoiceCreatePage.tsx::Button::addManualLine",

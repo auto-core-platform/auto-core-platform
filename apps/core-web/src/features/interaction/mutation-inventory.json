@@ -518,7 +518,14 @@
       "owningHook": "usePayPurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "Marking a purchase invoice paid is a payment. The server confirms it."
+      "serverConfirmedReason": "Recording a purchase invoice payment is a payment. The server confirms the open amount and the status."
+    },
+    {
+      "operationId": "purchase-invoice.payment.cancel",
+      "owningHook": "useCancelPurchaseInvoicePayment",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a payment reopens the bill. The server confirms the status."
     },
     {
       "operationId": "purchase-invoice.delete",

@@ -48,21 +48,6 @@ export class PurchaseInvoiceLifecycleService {
     });
   }
 
-  async pay(tenantId: string, id: string): Promise<{ success: boolean }> {
-    const result = await this.prisma.purchaseInvoice.updateMany({
-      where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.POSTED },
-      data: { status: PurchaseInvoiceStatus.PAID },
-    });
-
-    if (result.count === 0) {
-      throw new BadRequestException(
-        'Failed to pay: Invoice not found or not in POSTED status',
-      );
-    }
-
-    return { success: true };
-  }
-
   async remove(tenantId: string, id: string): Promise<{ success: boolean }> {
     await this.prisma.$transaction(async (tx) => {
       // Atomic status enforcement: "touch" the invoice to ensure it's DRAFT and lock it

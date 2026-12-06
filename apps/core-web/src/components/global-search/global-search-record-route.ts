@@ -12,7 +12,7 @@ export type GlobalSearchRecordRef =
   | { entity: 'sales_order'; id: string }
   | { entity: 'purchase_order'; id: string }
   | { entity: 'vendor'; id: string }
-  /** The purchase bill form (`new` or a draft id): page-level quick-cost actions. */
+  /** A purchase bill: the form (`new` or a draft id) publishes quick-cost actions, a booked bill its payment actions. */
   | { entity: 'purchase_bill'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }

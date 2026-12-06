@@ -107,11 +107,19 @@ export default function PurchaseBillsPage() {
             ),
             cell: ({ row }) => {
                 if (row.original.status === 'POSTED') {
+                    const paid = parseFloat(row.original.paid_amount) > 0
                     return (
-                        <StatusBadge
-                            status={row.original.status}
-                            label={t('purchaseBills.list.statusUnpaid')}
-                        />
+                        <div className="flex flex-col items-start gap-1">
+                            <StatusBadge
+                                status={row.original.status}
+                                label={t(paid ? 'purchaseBills.list.statusPartiallyPaid' : 'purchaseBills.list.statusUnpaid')}
+                            />
+                            {paid && (
+                                <span className="text-xs text-muted-foreground">
+                                    {t('purchaseBills.list.openAmount', { amount: formatCurrency(parseFloat(row.original.open_amount)) })}
+                                </span>
+                            )}
+                        </div>
                     )
                 }
                 return <StatusBadge status={row.original.status} />

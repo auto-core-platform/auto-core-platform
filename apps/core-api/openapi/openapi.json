@@ -2412,6 +2412,64 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPurchaseInvoicePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/{id}/payments/{paymentId}/cancel": {
+      "patch": {
+        "operationId": "PurchaseInvoiceController_cancelPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPurchaseInvoicePaymentDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -27881,6 +27939,92 @@
           "line_total"
         ]
       },
+      "PurchaseInvoicePaymentUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email"
+        ]
+      },
+      "PurchaseInvoicePaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string",
+            "example": "2026-12-06T00:00:00.000Z"
+          },
+          "amount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "discount_amount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "recorded_by_user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "cancelled_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_by_user": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "paid_at",
+          "amount",
+          "discount_amount",
+          "createdAt"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -27915,10 +28059,25 @@
             "type": "string",
             "example": "100.00"
           },
+          "paid_amount": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "open_amount": {
+            "type": "string",
+            "example": "100.00"
+          },
           "lines": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseInvoiceLineResponseDto"
+            }
+          },
+          "payments": {
+            "description": "Payment history (detail only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoicePaymentResponseDto"
             }
           },
           "createdAt": {
@@ -27935,6 +28094,8 @@
           "invoice_date",
           "due_date",
           "total_amount",
+          "paid_amount",
+          "open_amount",
           "lines",
           "createdAt"
         ]
@@ -27973,6 +28134,40 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "RecordPurchaseInvoicePaymentDto": {
+        "type": "object",
+        "properties": {
+          "paidAt": {
+            "type": "string",
+            "description": "Payment day (YYYY-MM-DD). Defaults to today.",
+            "example": "2026-12-06"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Money paid. Defaults to the open amount.",
+            "example": 100
+          },
+          "discountAmount": {
+            "type": "number",
+            "description": "Skonto deducted.",
+            "example": 2
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "CancelPurchaseInvoicePaymentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "UnbilledReceiptItemDto": {
