@@ -29,7 +29,8 @@
       "color": "Farbe",
       "status": "Status",
       "rowIndicator": "Fahrzeug"
-    }
+    },
+    "openRecallBadge": "Rückruf offen"
   },
   "stockDetail": {
     "loading": "Bestandsfahrzeug wird geladen…",
@@ -178,7 +179,8 @@
       "missingHandover": "Warnung: Übergabedatum fehlt.",
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
-      "confirmLabel": "Ausstellen bestätigen"
+      "confirmLabel": "Ausstellen bestätigen",
+      "openRecall": "Warnung: offener Rückruf."
     }
   },
   "reports": {

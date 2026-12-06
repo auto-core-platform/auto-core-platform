@@ -9,6 +9,8 @@ import {
   Prisma,
   VehicleAcquisitionKind,
   VehicleInventoryRole,
+  VehicleNoticeStatus,
+  VehicleNoticeType,
   VehiclePurchaseStatus,
   VehicleStockStatus,
 } from '@prisma/client';
@@ -79,6 +81,22 @@ const VEHICLE_LIST_INCLUDE = {
     select: RESERVED_CUSTOMER_SELECT,
   },
   location: true,
+  // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
+  _count: {
+    select: {
+      notices: {
+        where: {
+          status: VehicleNoticeStatus.OPEN,
+          type: {
+            in: [
+              VehicleNoticeType.CAMPAIGN,
+              VehicleNoticeType.RECALL,
+            ] as VehicleNoticeType[],
+          },
+        },
+      },
+    },
+  },
 } as const;
 
 function isVehicleStockStatus(value: string): value is VehicleStockStatus {
@@ -248,6 +266,7 @@ export function mapDraftVehiclePurchase(
     mileage: purchase.mileage,
     location: null,
     reserved_for_customer: null,
+    open_notice_count: 0,
     updatedAt: purchase.updatedAt,
   };
 }
@@ -257,9 +276,11 @@ export function mapStockVehicle(
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
+  const { _count, ...row } = vehicle;
   return {
-    ...stripVehicleIdentityResolutionState(vehicle),
+    ...stripVehicleIdentityResolutionState(row),
     draft_purchase_id: null,
+    open_notice_count: _count.notices,
   };
 }
 

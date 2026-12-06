@@ -9,6 +9,9 @@ import {
   type TradeInSummary,
   type VehicleSaleTradeInHandle,
 } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
+import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
+import { useVehicleNotices } from '@/api/vehicle-notices'
+import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
@@ -36,7 +39,10 @@ function useVehicleSaleRecord() {
   const { data: existing } = useVehicleSale(id)
   const vehicleId = existing?.vehicle_id || (searchParams.get('vehicleId') ?? '')
   const { data: vehicle } = useVehicleStockDetail(vehicleId)
-  return { id, existing, vehicleId, vehicle }
+  // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
+  const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
+  const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
+  return { id, existing, vehicleId, vehicle, hasOpenRecall }
 }
 
 function getSaleStatusFlags(
@@ -118,7 +124,7 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const { id, existing, vehicleId, vehicle } = useVehicleSaleRecord()
+  const { id, existing, vehicleId, vehicle, hasOpenRecall } = useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId)
   const invoicing = useVehicleSaleInvoicing()
   const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
@@ -148,8 +154,9 @@ export default function VehicleSalePage() {
         buyerIsConsumer: form.buyerIsConsumer,
         garantieMonths: form.garantie.value,
         tradeIn: currentTradeIn,
+        hasOpenRecall,
       }),
-    [t, vehicle, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
+    [t, vehicle, hasOpenRecall, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
   )
 
   useVehicleSaleRegistryActions({
@@ -187,6 +194,8 @@ export default function VehicleSalePage() {
           onFinalize={onFinalize}
         />
       </div>
+
+      <VehicleNoticeBanner vehicleId={vehicleId} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
