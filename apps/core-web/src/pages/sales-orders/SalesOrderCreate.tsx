@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { calculateOrderTotal, type SalesOrderForm } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
+import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
@@ -152,7 +153,6 @@ export default function SalesOrderCreate() {
   useEffect(() => {
     void ensureNamespaceLoaded('sales')
   }, [])
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
   const legacyDocNo = searchParams.get('legacyDocNo')
@@ -167,7 +167,12 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, finish: handleDone } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const { saveStatus, finish, hasUnsavedEntries } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const { customerFieldRef, done: handleDone, leave, leaveDialog } = useSalesOrderCreateGuards(
+    form,
+    finish,
+    hasUnsavedEntries,
+  )
 
   useEffect(() => {
     if (preselectedCustomer) {
@@ -182,7 +187,7 @@ export default function SalesOrderCreate() {
         className="mb-0"
         leading={
           <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
-            <button aria-label={t('orders.create.backAria')} onClick={() => navigate(-1)}>
+            <button aria-label={t('orders.create.backAria')} onClick={() => leave(-1)}>
               <ArrowLeft className="h-4 w-4" />
             </button>
           </Button>
@@ -204,16 +209,21 @@ export default function SalesOrderCreate() {
                 name="customer_id"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>{t('orders.create.selectCustomer')}</FormLabel>
-                    <FormControl>
-                      <CustomerSearch
-                        value={selectedCustomer}
-                        onChange={(customer) => {
-                          setSelectedCustomer(customer)
-                          field.onChange(customer?.id ?? '')
-                        }}
-                      />
-                    </FormControl>
+                    <FormLabel>
+                      {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
+                    </FormLabel>
+                    <div ref={customerFieldRef}>
+                      <FormControl>
+                        <CustomerSearch
+                          value={selectedCustomer}
+                          onChange={(customer) => {
+                            setSelectedCustomer(customer)
+                            field.onChange(customer?.id ?? '')
+                            form.clearErrors('customer_id')
+                          }}
+                        />
+                      </FormControl>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -239,7 +249,7 @@ export default function SalesOrderCreate() {
           <SalesOrderLinesCard form={form} lines={lines} />
 
           <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={() => navigate('/sales-orders')}>
+            <Button type="button" variant="outline" onClick={() => leave('/sales-orders')}>
               {t('shared.cancel')}
             </Button>
             <Button type="button" size="lg" onClick={handleDone}>
@@ -248,6 +258,7 @@ export default function SalesOrderCreate() {
           </div>
         </form>
       </Form>
+      {leaveDialog}
     </div>
   )
 }
