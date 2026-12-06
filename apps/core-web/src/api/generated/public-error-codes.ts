@@ -400,6 +400,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "OPERATION_FENCED",
   "OPERATION_UNRESOLVED",
   "OUTCOME_UNAVAILABLE",
+  "PICK_STOCK_SHORTAGE",
   "PLAN_STALE",
   "PLATFORM_TENANT_INACTIVE",
   "PLATFORM_TENANT_NOT_FOUND",
@@ -488,6 +489,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "STOCK_MOVE_CROSS_SITE",
   "STOCK_MOVE_INSUFFICIENT_AVAILABLE",
   "STOCK_MOVE_INVALID",
+  "TENANT_MEMBER_INVITE_NOT_PENDING",
   "TENANT_MEMBER_LAST_ADMIN",
   "TENANT_MEMBER_LAST_OWNER",
   "TENANT_MEMBER_OWNER_ONLY",
@@ -559,6 +561,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "WEBHOOKS_NOT_CONFIGURED",
   "WEBHOOK_ENDPOINT_REVOKED",
   "WEBHOOK_URL_NOT_ALLOWED",
+  "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH",
   "WORKSHOP_ORDER_NOT_ESTIMATABLE",
   "WORKSHOP_ROLE_FORBIDDEN"
 ] as const
@@ -573,6 +576,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   LEAVE_INSUFFICIENT_BALANCE: ["requestedHours","remainingHours"],
   LEAVE_OVERLAP: ["startOn","endOn"],
   MECHANIC_TASK_PARTS_OPEN: ["parts"],
+  PICK_STOCK_SHORTAGE: ["missing","available"],
   SALES_ORDER_HAS_INVOICE: ["invoiceId"],
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ["locationName","available"],
   TYRE_DOT_FUTURE_DATE: ["position"],
@@ -584,4 +588,5 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   VEHICLE_HAS_ACTIVE_ORDER: ["orderId","orderNumber"],
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: ["currentYear","newYear","currentMake","newMake","currentModel","newModel"],
   VENDOR_HAS_LINKED_RECORDS: ["purchaseOrders","purchaseInvoices","vehiclePurchases","vendorArticles"],
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: ["candidateCustomerId","candidateName","candidatePhone"],
 }

@@ -1,3 +1,6 @@
+import { AtpService } from '../inventory/atp.service.js';
+import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
+import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from '../workshop/workshop-estimate-overrun-sync.js';
 import {
@@ -72,6 +75,7 @@ export class MechanicExecutionService {
     private readonly readyEmail: WorkshopOrderReadyEmailService,
     private readonly wakeUps: NotificationCloudTasksService,
     private readonly pushNotifier: PushNotifierService,
+    private readonly atp: AtpService,
   ) {}
 
   /**
@@ -670,6 +674,65 @@ export class MechanicExecutionService {
 
   // ─── Parts Requisition ─────────────────────────────────────────────────────
 
+  /** Notifies parts staff, reserves stock for a catalog part and queues the push; returns the push row ids. */
+  private async afterPartRequested(
+    tx: Prisma.TransactionClient,
+    params: {
+      created: {
+        id: string;
+        type: WorkshopLineItemType;
+        catalog_item_id: string | null;
+        item_no: string;
+        quantity: Prisma.Decimal;
+        part_execution_status: WorkshopPartLineExecutionStatus | null;
+      };
+      tenantId: string;
+      taskId: string;
+      orderId: string;
+      siteId: string | null;
+      mechanicId: string;
+      qty: number;
+      catalogLinked: boolean;
+    },
+  ): Promise<string[]> {
+    const { created, tenantId, taskId, orderId, siteId, mechanicId } = params;
+    await this.notificationOutbox.enqueueInTx(
+      tx,
+      buildPartRequestedNotification({
+        tenantId,
+        taskId,
+        workshopOrderId: orderId,
+        lineItemId: created.id,
+        mechanicEmployeeId: mechanicId,
+        itemNo: created.item_no,
+        qty: params.qty,
+        catalogLinked: params.catalogLinked,
+      }),
+    );
+    if (!siteId) {
+      return [];
+    }
+    // A requested catalog part holds an OPEN ON_HAND reservation from the start when the site has the stock.
+    await reserveNewPartLines(
+      tx,
+      this.atp,
+      lockReservationRows,
+      tenantId,
+      siteId,
+      [created],
+    );
+    // Advisors and parts clerks who switched the event on get a push (ADR-0033).
+    return this.pushNotifier.enqueueInTx(tx, {
+      tenantId,
+      siteId,
+      workshopOrderId: orderId,
+      eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
+      occurrenceId: created.id,
+      sourceEntityType: 'WorkshopTaskLineItem',
+      sourceEntityId: created.id,
+    });
+  }
+
   /**
    * Creates a part request line (`WorkshopTaskLineItem` of type PART). A part number that is a
    * catalog article of the tenant links the line (`PENDING_PICK`); otherwise it is `REQUESTED`. Parts staff are notified.
@@ -740,38 +803,24 @@ export class MechanicExecutionService {
         },
         select: {
           id: true,
+          type: true,
+          catalog_item_id: true,
           item_no: true,
           description: true,
           quantity: true,
           part_execution_status: true,
         },
       });
-      await this.notificationOutbox.enqueueInTx(
-        tx,
-        buildPartRequestedNotification({
-          tenantId,
-          taskId,
-          workshopOrderId: task.workshop_order_id,
-          lineItemId: created.id,
-          mechanicEmployeeId: mechanicId,
-          itemNo: created.item_no,
-          qty: dto.qty,
-          catalogLinked: catalogItem != null,
-        }),
-      );
-      const siteId = task.workshop_order.site_id;
-      if (siteId) {
-        // Advisors and parts clerks who switched the event on get a push (ADR-0033).
-        pushRowIds = await this.pushNotifier.enqueueInTx(tx, {
-          tenantId,
-          siteId,
-          workshopOrderId: task.workshop_order_id,
-          eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
-          occurrenceId: created.id,
-          sourceEntityType: 'WorkshopTaskLineItem',
-          sourceEntityId: created.id,
-        });
-      }
+      pushRowIds = await this.afterPartRequested(tx, {
+        created,
+        tenantId,
+        taskId,
+        orderId: task.workshop_order_id,
+        siteId: task.workshop_order.site_id,
+        mechanicId,
+        qty: dto.qty,
+        catalogLinked: catalogItem != null,
+      });
       return created;
     });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);

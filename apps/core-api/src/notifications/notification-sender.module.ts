@@ -38,5 +38,6 @@ import { PushModule } from '../push/push.module.js';
     NotificationOutboxReplayService,
     NotificationTaskGuard,
   ],
+  exports: [EmailProviderResolver],
 })
 export class NotificationSenderModule {}

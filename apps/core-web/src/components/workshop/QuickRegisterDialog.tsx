@@ -5,10 +5,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { useRegisterIntake } from '../../api/workshop'
 import type { RegisterIntakePayload } from '../../api/types'
 import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
+import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -62,25 +62,25 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
 
 export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
-    const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<RegisterIntakePayload>({
+    const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
             vin: defaultVin || '',
             year: new Date().getFullYear(),
         }
     })
 
-    const mutation = useRegisterIntake()
+    const { isPending, candidate, submit, choose, clearMatch } = useQuickRegisterSubmit({
+        watch,
+        onRegistered: () => {
+            onOpenChange(false)
+            reset()
+        },
+        onOtherError: (error) => reportRegisterError(error, t, () => setError('email', { type: 'server' })),
+    })
 
     const onSubmit = (data: RegisterIntakePayload) => {
-        mutation.mutate(toRegisterPayload(data), {
-            onSuccess: () => {
-                toast.success(t('quickRegister.success'))
-                onOpenChange(false)
-                reset()
-            },
-            onError: (error) =>
-                reportRegisterError(error, t, () => setError('email', { type: 'server' }))
-        })
+        clearMatch()
+        submit(toRegisterPayload(data))
     }
 
     return (
@@ -89,6 +89,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
                 <DialogHeader>
                     <DialogTitle>{t('quickRegister.title')}</DialogTitle>
                 </DialogHeader>
+                <QuickRegisterCustomerMatch candidate={candidate} disabled={isPending} onChoose={choose} />
                 <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-2">
@@ -181,8 +182,8 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
 
                 </form>
                 <DialogFooter>
-                    <Button type="submit" form="quick-register-form" disabled={mutation.isPending}>
-                        {mutation.isPending ? t('quickRegister.registering') : t('quickRegister.register')}
+                    <Button type="submit" form="quick-register-form" disabled={isPending}>
+                        {isPending ? t('quickRegister.registering') : t('quickRegister.register')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
