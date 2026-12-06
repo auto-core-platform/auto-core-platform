@@ -4491,6 +4491,7 @@ enum AttendanceEventSource {
   SELF
   MANAGER
   AUTO_SHIFT_CLOSE
+  CORRECTION
 }
 
 model AttendanceEvent {
@@ -4505,9 +4506,17 @@ model AttendanceEvent {
   note        String?
   createdAt   DateTime              @default(now())
 
+  // Append-only corrections (AUT-1377): an original row is never edited. A cancel row (voids_original) or a
+  // replacement row (CORRECTION) points at the original via corrects_event_id.
+  corrects_event_id String?
+  corrects_event    AttendanceEvent?  @relation("AttendanceCorrection", fields: [tenant_id, corrects_event_id], references: [tenant_id, id], onDelete: Restrict)
+  corrections       AttendanceEvent[] @relation("AttendanceCorrection")
+  voids_original    Boolean           @default(false)
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, employee_id, occurred_at])
+  @@index([tenant_id, corrects_event_id])
   @@map("attendance_events")
 }
 

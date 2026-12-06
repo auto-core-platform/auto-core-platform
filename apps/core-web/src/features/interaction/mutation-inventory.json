@@ -743,6 +743,13 @@
       "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
     },
     {
+      "operationId": "hr.attendance.correctOrCancel",
+      "owningHook": "useAttendanceEventMutation",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
+    },
+    {
       "operationId": "platform-tenant.inviteAdmin",
       "owningHook": "useInvitePlatformTenantAdmin",
       "sourceFile": "api/platform-tenants.ts",

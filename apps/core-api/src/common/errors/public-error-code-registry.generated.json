@@ -49,6 +49,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_EVENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_SEQUENCE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
       "params": []

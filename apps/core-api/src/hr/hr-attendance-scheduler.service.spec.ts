@@ -83,6 +83,21 @@ describe('HrAttendanceSchedulerService', () => {
     });
   });
 
+  it('ignores cancelled events when it looks for the latest event (AUT-1377)', async () => {
+    systemPrisma.attendanceEvent.groupBy.mockResolvedValue([]);
+
+    await service.run(new Date('2026-08-22T23:59:00Z'));
+
+    expect(systemPrisma.attendanceEvent.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          voids_original: false,
+          corrections: { none: { voids_original: true } },
+        },
+      }),
+    );
+  });
+
   it('inserts CLOCK_OUT AUTO_SHIFT_CLOSE when latest event is PAUSE or DOCTOR', async () => {
     systemPrisma.attendanceEvent.groupBy.mockResolvedValue([
       {

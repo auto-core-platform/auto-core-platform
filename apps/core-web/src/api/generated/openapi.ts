@@ -5388,6 +5388,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/{eventId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only) */
+        post: operations["HrController_cancelAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/{eventId}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only) */
+        post: operations["HrController_correctAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/me/leave": {
         parameters: {
             query?: never;
@@ -14306,7 +14340,7 @@ export interface components {
         /** @enum {string} */
         AttendanceEventType: "CLOCK_IN" | "PAUSE" | "DOCTOR" | "CLOCK_OUT";
         /** @enum {string} */
-        AttendanceEventSource: "SELF" | "MANAGER" | "AUTO_SHIFT_CLOSE";
+        AttendanceEventSource: "SELF" | "MANAGER" | "AUTO_SHIFT_CLOSE" | "CORRECTION";
         AttendanceEventResponseDto: {
             /** Format: uuid */
             id: string;
@@ -14319,6 +14353,13 @@ export interface components {
             note?: string | null;
             /** Format: date-time */
             createdAt: string;
+            /** Format: uuid */
+            correctsEventId?: string | null;
+            voided: boolean;
+            voidReason?: string | null;
+            /** Format: date-time */
+            voidedAt?: string | null;
+            needsReview: boolean;
         };
         ClockResponseDto: {
             timezone: string;
@@ -14341,6 +14382,15 @@ export interface components {
             /** Format: date-time */
             occurredAt?: string;
             note?: string;
+        };
+        CancelHrAttendanceDto: {
+            reason: string;
+        };
+        CorrectHrAttendanceDto: {
+            type?: components["schemas"]["AttendanceEventType"];
+            /** Format: date-time */
+            occurredAt?: string;
+            reason: string;
         };
         LeaveRequestEmployeeDto: {
             id: string;
@@ -27979,6 +28029,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClockResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_cancelAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelHrAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_correctAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectHrAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PunchResponseDto"];
                 };
             };
         };

@@ -92,6 +92,11 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  ATTENDANCE_SEQUENCE_INVALID:
+    'This entry does not fit the clock-in sequence of the day. Check the times and types.',
+  ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
+  ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
+  ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
