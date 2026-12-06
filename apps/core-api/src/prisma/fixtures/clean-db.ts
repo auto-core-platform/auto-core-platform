@@ -21,6 +21,10 @@ export interface TableCleaner {
  */
 export const TABLE_CLEANERS: TableCleaner[] = [
   {
+    table: 'webhook_deliveries',
+    clean: (p) => p.webhookDelivery.deleteMany(),
+  },
+  {
     table: 'inventory_count_entries',
     clean: (p) => p.inventoryCountEntry.deleteMany(),
   },
@@ -45,6 +49,8 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'webhook_endpoints',
     clean: (p) => p.webhookEndpoint.deleteMany(),
   },
+  { table: 'scanner_writes', clean: (p) => p.scannerWrite.deleteMany() },
+  { table: 'scanner_receipts', clean: (p) => p.scannerReceipt.deleteMany() },
   {
     table: 'scanner_request_logs',
     clean: (p) => p.scannerRequestLog.deleteMany(),
@@ -116,6 +122,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'invoice_brand_asset_references',
     clean: (p) => p.invoiceBrandAssetReference.deleteMany(),
+  },
+  {
+    table: 'sales_order_item_picks',
+    clean: (p) => p.salesOrderItemPick.deleteMany(),
   },
   { table: 'sales_order_items', clean: (p) => p.salesOrderItem.deleteMany() },
   {
@@ -220,6 +230,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'bank_statement_imports',
     clean: (p) => p.bankStatementImport.deleteMany(),
+  },
+  {
+    table: 'invoice_dunning_states',
+    clean: (p) => p.invoiceDunningState.deleteMany(),
   },
   {
     table: 'invoices',
@@ -405,6 +419,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'pickerl_contact_logs',
     clean: (p) => p.pickerlContactLog.deleteMany(),
+  },
+  {
+    table: 'customer_dunning_blocks',
+    clean: (p) => p.customerDunningBlock.deleteMany(),
   },
   {
     table: 'customer_notes',

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import { describe, it } from 'node:test'
 
 import {
@@ -7,12 +8,14 @@ import {
   buildDatabaseEnv,
   buildTestTokenClaims,
   commandLineRunsScript,
+  decideSeedAction,
   describeDownResult,
   DEFAULT_API_PORT,
   DEFAULT_DB_NAME,
   DEFAULT_WEB_PORT,
   isApiBuildStale,
   parseUpArgv,
+  readCloudbuildBackendFlags,
   readCloudbuildViteFeatureFlags,
   resolveDatabaseTarget,
   resolveRoleEmail,
@@ -38,7 +41,7 @@ describe('parseUpArgv', () => {
       'tech',
       '--reset',
       '--db',
-      'acp_x',
+      'acp_ui_audit_x',
       '--api-port',
       '3403',
       '--web-port',
@@ -47,10 +50,24 @@ describe('parseUpArgv', () => {
     ])
     assert.equal(parsed.role, 'tech')
     assert.equal(parsed.reset, true)
-    assert.equal(parsed.db, 'acp_x')
+    assert.equal(parsed.db, 'acp_ui_audit_x')
     assert.equal(parsed.apiPort, 3403)
     assert.equal(parsed.webPort, 5403)
     assert.equal(parsed.allowPartialSeed, true)
+  })
+
+  it('aborts --reset for a database name without the ui-audit prefix', () => {
+    assert.throws(() => parseUpArgv(['--reset', '--db', 'acp_aut_1234']), /nothing was dropped/)
+    assert.throws(() => parseUpArgv(['--reset', '--db', 'postgres']), /acp_ui_audit/)
+  })
+
+  it('keeps --reset working for the default and prefixed ui-audit databases', () => {
+    assert.equal(parseUpArgv(['--reset', '--db', 'acp_ui_audit']).reset, true)
+    assert.equal(parseUpArgv(['--reset']).db, DEFAULT_DB_NAME)
+  })
+
+  it('still allows other database names without --reset', () => {
+    assert.equal(parseUpArgv(['--db', 'acp_aut_1234']).db, 'acp_aut_1234')
   })
 
   it('rejects unknown flags', () => {
@@ -113,6 +130,51 @@ describe('readCloudbuildViteFeatureFlags', () => {
 
   it('returns an empty object without a substitutions block', () => {
     assert.deepEqual(readCloudbuildViteFeatureFlags('steps: []\n'), {})
+  })
+})
+
+describe('readCloudbuildBackendFlags', () => {
+  const yaml = [
+    'substitutions:',
+    '  _CUSTOMER_ESTIMATE_SEND_ENABLED: "true"',
+    '  _OFF_FLAG: "false"',
+    'steps:',
+    '  - name: x',
+    '    args:',
+    '      - |',
+    '        gcloud run deploy a \\',
+    '          --set-env-vars "NODE_ENV=production,PUSH_ENABLED=true,INVOICE_BRANDING_WRITER_ENABLED=true,CUSTOMER_ESTIMATE_SEND_ENABLED=${_CUSTOMER_ESTIMATE_SEND_ENABLED},ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED=true,CLOUD_TASKS_ENABLED=true" \\',
+  ].join('\n')
+
+  for (const [lineEndings, eol] of [
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ]) {
+    it(`returns only allowlisted *_ENABLED=true switches (${lineEndings})`, () => {
+      assert.deepEqual(readCloudbuildBackendFlags(yaml.replace(/\n/g, eol)), {
+        INVOICE_BRANDING_WRITER_ENABLED: 'true',
+        CUSTOMER_ESTIMATE_SEND_ENABLED: 'true',
+        ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED: 'true',
+      })
+    })
+  }
+
+  it('skips switches whose substitution is not true', () => {
+    const off =
+      'substitutions:\n  _X: "false"\nsteps:\n  --set-env-vars "CUSTOMER_ESTIMATE_SEND_ENABLED=${_X}"\n'
+    assert.deepEqual(readCloudbuildBackendFlags(off), {})
+  })
+
+  it('returns an empty object without --set-env-vars', () => {
+    assert.deepEqual(readCloudbuildBackendFlags('steps: []\n'), {})
+  })
+
+  it('finds the invoice branding writer in the real cloudbuild.yaml', () => {
+    const real = readCloudbuildBackendFlags(
+      fs.readFileSync(new URL('../../cloudbuild.yaml', import.meta.url), 'utf8'),
+    )
+    assert.equal(real.INVOICE_BRANDING_WRITER_ENABLED, 'true')
+    assert.equal(real.CUSTOMER_ESTIMATE_SEND_ENABLED, 'true')
   })
 })
 
@@ -350,5 +412,28 @@ describe('describeDownResult', () => {
     const { messages } = describeDownResult({ stopped: [], skipped: [], busyPorts: [3385, 5199] })
     assert.match(messages.at(-1).text, /3385, 5199/)
     assert.doesNotMatch(messages.at(-1).text, /ERROR/)
+  })
+})
+
+describe('decideSeedAction', () => {
+  it('does not seed an existing seeded database without a status file', () => {
+    assert.equal(
+      decideSeedAction({ created: false, hasStateFile: false, hasSeedData: true }),
+      'adopt',
+    )
+  })
+
+  it('seeds a new or empty database', () => {
+    assert.equal(decideSeedAction({ created: true, hasStateFile: false, hasSeedData: false }), 'seed')
+    assert.equal(decideSeedAction({ created: false, hasStateFile: false, hasSeedData: false }), 'seed')
+  })
+
+  it('trusts the status file of an existing database', () => {
+    assert.equal(decideSeedAction({ created: false, hasStateFile: true, hasSeedData: true }), 'keep')
+    assert.equal(decideSeedAction({ created: false, hasStateFile: true, hasSeedData: false }), 'keep')
+  })
+
+  it('ignores a stale status file when the database was just created', () => {
+    assert.equal(decideSeedAction({ created: true, hasStateFile: true, hasSeedData: false }), 'seed')
   })
 })

@@ -1,8 +1,7 @@
-import type {
-  ScannerOperationCall,
-  ScannerOperationHandler,
+import {
+  inStorageSite,
+  type ScannerOperationHandler,
 } from '../soap/scanner-operation-handler.js';
-import type { ResultFields } from '../soap/soap-response.js';
 import { serializeGroup } from '../soap/soap-response.js';
 import { readString } from '../soap/soap-xml.js';
 import type {
@@ -26,16 +25,7 @@ export function createDepotHandlers(
   reader: ScannerDepotReadService,
   writer: ScannerDepotWriteService,
 ): ScannerOperationHandler[] {
-  const inSite = (
-    { principal, context, request }: ScannerOperationCall,
-    fn: (target: ScannerSiteTarget) => Promise<ResultFields>,
-  ) =>
-    runner.runInStorageSite(
-      principal,
-      context,
-      readString(request, 'StorageLocation'),
-      fn,
-    );
+  const inSite = inStorageSite(runner);
 
   /** The written set as the contract's `DepotOrder`, read after the write. */
   const orderAfter = async (id: string, target: ScannerSiteTarget) => [

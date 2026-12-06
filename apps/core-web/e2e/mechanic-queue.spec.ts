@@ -86,4 +86,55 @@ test.describe('Mechanic queue card navigation', () => {
       expect(page.url()).toContain(`/mechanic/tasks/${TASK_ID}`)
     }).toPass({ timeout: 5000 })
   })
+
+  test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
+    let punched = false
+    const item = (status: string) => ({
+      taskId: TASK_ID,
+      taskTitle: 'Batterie testen',
+      taskStatus: status,
+      orderId: 'order-1',
+      orderNumber: 'WO-2026-0009',
+      reportedComplaint: null,
+      vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: null,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    })
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill(json({ data: [item(punched ? 'PAUSED' : 'IN_PROGRESS')] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
+      if (route.request().method() === 'POST') {
+        punched = true
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT' } }))
+        return
+      }
+      await route.fulfill(
+        json({
+          state: punched ? 'CLOCKED_OUT' : 'CLOCKED_IN',
+          timezone: 'Europe/Vienna',
+          lastEvent: null,
+          todayEvents: [],
+        }),
+      )
+    })
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByText('In Bearbeitung')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Gehen' }).click()
+
+    await expect(page.getByText('Batterie testen')).toBeVisible()
+    await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
+    await testInfo.attach('mechanic-queue-after-gehen-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

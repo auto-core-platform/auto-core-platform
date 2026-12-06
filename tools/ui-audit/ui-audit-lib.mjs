@@ -4,6 +4,8 @@ import { parseArgs } from 'node:util'
 import { buildPostgresUrl } from '../worktree/worktree-lib.mjs'
 
 export const DEFAULT_DB_NAME = 'acp_ui_audit'
+/** `--reset` drops only databases whose name starts with this prefix. */
+export const RESET_DB_PREFIX = 'acp_ui_audit'
 export const DEFAULT_API_PORT = 3385
 export const DEFAULT_WEB_PORT = 5199
 
@@ -45,6 +47,11 @@ export function parseUpArgv(argv) {
   if (!/^[a-z][a-z0-9_]{0,62}$/.test(values.db)) {
     throw new Error('--db must be a lowercase Postgres identifier (a-z, 0-9, _)')
   }
+  if (values.reset && !values.db.startsWith(RESET_DB_PREFIX)) {
+    throw new Error(
+      `--reset only works for databases named "${RESET_DB_PREFIX}*" (got "${values.db}"); nothing was dropped.`,
+    )
+  }
   return {
     help: values.help,
     role: values.role,
@@ -54,6 +61,17 @@ export function parseUpArgv(argv) {
     apiPort: parsePort('--api-port', values['api-port']),
     webPort: parsePort('--web-port', values['web-port']),
   }
+}
+
+/**
+ * Seed decision based on the database content, not only on the gitignored status file.
+ * @param {{ created: boolean, hasStateFile: boolean, hasSeedData: boolean }} input
+ * @returns {'keep' | 'adopt' | 'seed'} keep: trust the status file; adopt: seeded DB without
+ *   status file, record it as complete; seed: run the seed
+ */
+export function decideSeedAction({ created, hasStateFile, hasSeedData }) {
+  if (hasStateFile && !created) return 'keep'
+  return hasSeedData ? 'adopt' : 'seed'
 }
 
 /**
@@ -90,6 +108,60 @@ export function readCloudbuildViteFeatureFlags(yamlText) {
     flags[match[1]] = raw.replace(/^(["'])(.*)\1$/, '$2')
   }
   return flags
+}
+
+/** Backend switches that are safe locally (no secrets, no cloud resources). */
+export const BACKEND_FLAG_ALLOWLIST = [
+  'INVOICE_BRANDING_WRITER_ENABLED',
+  'ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED',
+  'CUSTOMER_ESTIMATE_SEND_ENABLED',
+]
+
+/** core-api rejects a non-https value; the local mode never sends links to production. */
+export const LOCAL_ESTIMATE_APPROVAL_BASE_URL = 'https://kva.local.test'
+
+/**
+ * Reads the allowlisted `*_ENABLED=true` backend switches that `cloudbuild.yaml` passes to
+ * core-api via `--set-env-vars` (literal `true` or a `${_SUBSTITUTION}` that resolves to it).
+ * @param {string} yamlText content of `cloudbuild.yaml`
+ * @returns {Record<string, string>}
+ */
+export function readCloudbuildBackendFlags(yamlText) {
+  const text = yamlText.replace(/\r\n/g, '\n')
+  const substitutions = readSubstitutions(text)
+  /** @type {Record<string, string>} */
+  const flags = {}
+  for (const [, list] of text.matchAll(/--set-env-vars\s+"([^"]*)"/g)) {
+    for (const entry of list.split(',')) {
+      const [key, value] = resolveEnvEntry(entry, substitutions)
+      if (BACKEND_FLAG_ALLOWLIST.includes(key) && value === 'true') flags[key] = value
+    }
+  }
+  return flags
+}
+
+/** @returns {Record<string, string>} all top-level `substitutions` (names keep the underscore) */
+function readSubstitutions(text) {
+  /** @type {Record<string, string>} */
+  const substitutions = {}
+  let inBlock = false
+  for (const line of text.split('\n')) {
+    if (/^\S/.test(line)) inBlock = /^substitutions:\s*$/.test(line)
+    const match = inBlock ? line.match(/^ {2}(_[A-Z0-9_]+):\s*(.*)$/) : null
+    if (match) {
+      substitutions[match[1]] = match[2].replace(/\s+#.*$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
+    }
+  }
+  return substitutions
+}
+
+/** @returns {[string, string]} key and value of `KEY=value`, a `${_SUB}` value resolved */
+function resolveEnvEntry(entry, substitutions) {
+  const eq = entry.indexOf('=')
+  if (eq < 0) return ['', '']
+  const rawValue = entry.slice(eq + 1).trim()
+  const ref = rawValue.match(/^\$\{(_[A-Z0-9_]+)\}$/)
+  return [entry.slice(0, eq).trim(), ref ? (substitutions[ref[1]] ?? '') : rawValue]
 }
 
 /**

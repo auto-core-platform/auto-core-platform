@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { useBrands } from "@/api/brands"
+import { ensureNamespaceLoaded } from "@/lib/i18n"
 import { Loader2 } from "lucide-react"
 
 interface BrandComboboxProps {
@@ -28,6 +29,9 @@ interface BrandComboboxProps {
 
 export function BrandCombobox({ value, onChange, placeholder }: BrandComboboxProps) {
   const { t } = useTranslation('settings')
+  React.useEffect(() => {
+    void ensureNamespaceLoaded('settings')
+  }, [])
   const [open, setOpen] = React.useState(false)
   const { data: brands, isLoading } = useBrands()
 

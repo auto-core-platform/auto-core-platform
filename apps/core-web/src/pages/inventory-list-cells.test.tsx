@@ -1,0 +1,45 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { InventoryItem } from '@/api/types'
+import { formatNumber } from '@/lib/format'
+import { InventoryQuantityCell } from './inventory-list-cells'
+
+const item = (quantity_available: number): InventoryItem => ({
+  id: 'item-1',
+  sku: 'OF-1007-MAH',
+  name: 'Ölfilter',
+  brand: 'Mahle',
+  price: 12,
+  status: 'IN_STOCK',
+  quantity_available,
+  warehouse_location: 'A-1',
+  revision: 0,
+})
+
+describe('InventoryQuantityCell (AUT-1439)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the quantity is above 999 THEN the de-AT number format is used', () => {
+    render(<InventoryQuantityCell item={item(12345)} />)
+    expect(screen.getByText(`${formatNumber(12345)} Stk.`)).toBeInTheDocument()
+  })
+
+  it.each([
+    [0, true],
+    [1, true],
+    [2, true],
+    [3, false],
+    [14, false],
+  ])('WHEN %i pieces are available THEN low-stock marking is %s', (qty, low) => {
+    render(<InventoryQuantityCell item={item(qty)} />)
+    const cell = screen.getByText(`${qty} Stk.`)
+    expect(cell).toHaveAttribute('data-low-stock', String(low))
+    expect(cell.classList.contains('text-destructive')).toBe(low)
+    expect(screen.queryByText('(Niedriger Bestand)') !== null).toBe(low)
+  })
+
+  it('WHEN the quantity is missing THEN nothing is rendered', () => {
+    const { container } = render(<InventoryQuantityCell item={{ ...item(1), quantity_available: Number.NaN }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})

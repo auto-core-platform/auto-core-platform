@@ -2,6 +2,7 @@ import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
 
 import type { InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
+import { invoiceLineErrors, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -45,7 +46,9 @@ export function InvoiceLineItemsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item, index) => (
+          {items.map((item, index) => {
+            const errors = invoiceLineErrors(item)
+            return (
             <TableRow key={item.tempId}>
               <TableCell className="text-center text-muted-foreground">
                 {index + 1}
@@ -57,6 +60,8 @@ export function InvoiceLineItemsTable({
                     onChange={(e) => onUpdateItem(index, { description: e.target.value })}
                     placeholder={t('invoiceEditor.lineItemsTable.descriptionPlaceholder')}
                     className="pr-10"
+                    aria-invalid={errors.description || undefined}
+                    aria-describedby={errors.description ? `line-${index}-description-error` : undefined}
                   />
                   <Button
                     variant="ghost"
@@ -68,6 +73,11 @@ export function InvoiceLineItemsTable({
                     <Search className="h-4 w-4" />
                   </Button>
                 </div>
+                {errors.description && (
+                  <p id={`line-${index}-description-error`} role="alert" className="mt-1 text-xs text-destructive">
+                    {t('invoiceEditor.lineItemsTable.errors.description')}
+                  </p>
+                )}
               </TableCell>
               <TableCell>
                 <Input
@@ -75,7 +85,14 @@ export function InvoiceLineItemsTable({
                   min="0"
                   value={item.quantity}
                   onChange={(e) => onUpdateItem(index, { quantity: parseFloat(e.target.value) || 0 })}
+                  aria-invalid={errors.quantity || undefined}
+                  aria-describedby={errors.quantity ? `line-${index}-quantity-error` : undefined}
                 />
+                {errors.quantity && (
+                  <p id={`line-${index}-quantity-error`} role="alert" className="mt-1 text-xs text-destructive">
+                    {t('invoiceEditor.lineItemsTable.errors.quantity')}
+                  </p>
+                )}
               </TableCell>
               <TableCell>
                 <Input
@@ -104,9 +121,16 @@ export function InvoiceLineItemsTable({
                 </Button>
               </TableCell>
             </TableRow>
-          ))}
+            )
+          })}
         </TableBody>
       </Table>
+
+      {invoiceTotalIsNegative(items) && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {t('invoiceEditor.lineItemsTable.errors.totalNegative')}
+        </p>
+      )}
 
       <Button variant="outline" className="mt-4" onClick={onAddItem}>
         <Plus className="mr-2 h-4 w-4" /> {t('invoiceEditor.lineItemsTable.addLine')}

@@ -5,6 +5,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import type { TyreSet } from '@/api/tyre-storage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
+  canCreateTyreSet,
   canPrintTyreSetTag,
   canRecordTyreMeasurement,
   canWriteTyreSet,
@@ -147,7 +148,7 @@ export function createTyreStorageListActions(
       kind: 'dialog',
       label: t('actions.tyreSet'),
       icon: Plus,
-      isAllowed: () => true,
+      isAllowed: canCreateTyreSet,
       isEnabled: () => true,
       run: (_record, context) => {
         context.openCreate()

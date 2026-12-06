@@ -26,6 +26,7 @@ import {
   getUnstagedQuantity,
   loadAndLockPickContext,
   loadSourceStocksAndLocations,
+  resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
 import type {
   PickLine,
@@ -911,6 +912,69 @@ describe('workshop-pick-allocation.helpers', () => {
           referenceId: 'TG-1:line-1:2',
         },
       ]);
+    });
+  });
+
+  describe('resolveMissingToTotals', () => {
+    const request = (lineId: string, quantity: number) =>
+      [
+        lineId,
+        {
+          workshopTaskLineItemId: lineId,
+          quantity: new Decimal(quantity),
+        },
+      ] as const;
+
+    it('turns an absolute total into the missing quantity after staged and consumed', async () => {
+      resetWorkshopMocks();
+      mockPrisma.partsReservation.findMany.mockResolvedValue([
+        {
+          workshop_task_line_item_id: 'line-1',
+          quantity_staged: new Decimal(1),
+          quantity_consumed: new Decimal(0),
+        },
+        {
+          workshop_task_line_item_id: 'line-1',
+          quantity_staged: new Decimal(1),
+          quantity_consumed: new Decimal(1),
+        },
+      ]);
+
+      const missing = await resolveMissingToTotals(
+        mockTx,
+        'tenant-1',
+        new Map([request('line-1', 5)]),
+      );
+
+      expect(missing.get('line-1')?.quantity.toString()).toBe('2');
+      expect(mockPrisma.partsReservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            status: { not: PartsReservationStatus.CANCELLED },
+          }),
+        }),
+      );
+    });
+
+    it('drops a line that is already at or above its total and counts a line without reservations as zero', async () => {
+      resetWorkshopMocks();
+      mockPrisma.partsReservation.findMany.mockResolvedValue([
+        {
+          workshop_task_line_item_id: 'line-1',
+          quantity_staged: new Decimal(4),
+          quantity_consumed: new Decimal(0),
+        },
+      ]);
+
+      const missing = await resolveMissingToTotals(
+        mockTx,
+        'tenant-1',
+        new Map([request('line-1', 3), request('line-2', 2)]),
+      );
+
+      expect([...missing.keys()]).toEqual(['line-2']);
+      expect(missing.get('line-2')?.quantity.toString()).toBe('2');
     });
   });
 });

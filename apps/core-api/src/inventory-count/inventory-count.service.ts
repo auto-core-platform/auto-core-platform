@@ -22,6 +22,10 @@ import type {
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
 import type { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import {
+  markCounterFinished,
+  recordCountEntry,
+} from './inventory-count-entry.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
@@ -77,8 +81,37 @@ export class InventoryCountService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 200,
     });
+    const ids = counts.map((count) => count.id);
+    const [totals, counted] = await Promise.all([
+      this.prisma.inventoryCountLine.groupBy({
+        by: ['count_id'],
+        where: { tenant_id: tenantId, count_id: { in: ids } },
+        _count: { _all: true },
+      }),
+      this.prisma.inventoryCountLine.groupBy({
+        by: ['count_id'],
+        where: {
+          tenant_id: tenantId,
+          count_id: { in: ids },
+          counted_qty: { not: null },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const totalById = new Map(
+      totals.map((row) => [row.count_id, row._count._all]),
+    );
+    const countedById = new Map(
+      counted.map((row) => [row.count_id, row._count._all]),
+    );
     return counts.map((count) =>
-      serializeInventoryCount({ ...count, lines: [] }),
+      serializeInventoryCount(
+        { ...count, lines: [] },
+        {
+          lineCount: totalById.get(count.id) ?? 0,
+          countedLineCount: countedById.get(count.id) ?? 0,
+        },
+      ),
     );
   }
 
@@ -213,24 +246,11 @@ export class InventoryCountService {
       if (count.status === OPEN) {
         await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
       }
-      const ledgerHead = await tx.inventoryTransaction.aggregate({
-        _max: { seq: true },
-        where: { tenant_id: access.tenantId, site_id: access.siteId },
-      });
-      const quantity = new Decimal(dto.quantity);
-      await tx.inventoryCountEntry.create({
-        data: {
-          tenant_id: access.tenantId,
-          line_id: line.id,
-          quantity,
-          counted_by_user_id: userId,
-          installation_id: dto.installationId ?? null,
-          ledger_seq_at_count: ledgerHead._max.seq ?? 0n,
-        },
-      });
-      await tx.inventoryCountLine.update({
-        where: { id: line.id },
-        data: { counted_qty: quantity },
+      await recordCountEntry(tx, access, {
+        lineId: line.id,
+        quantity: new Decimal(dto.quantity),
+        userId,
+        installationId: dto.installationId ?? null,
       });
     });
     return this.load(this.prisma, access, id);
@@ -245,12 +265,7 @@ export class InventoryCountService {
     }
     await this.prisma.$transaction(async (tx) => {
       const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
-      if (!count.finished_counter_ids.includes(userId)) {
-        await tx.inventoryCount.update({
-          where: { id },
-          data: { finished_counter_ids: { push: userId } },
-        });
-      }
+      await markCounterFinished(tx, count, userId);
     });
     return this.load(this.prisma, access, id);
   }

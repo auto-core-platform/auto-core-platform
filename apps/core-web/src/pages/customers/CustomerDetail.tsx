@@ -105,7 +105,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                 />
               ) : null}
               {newSalesOrder}
-              <CustomerStartService customerId={customer.id} vehicles={customer.vehicles ?? []} />
+              <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
             </div>
           </div>
         }

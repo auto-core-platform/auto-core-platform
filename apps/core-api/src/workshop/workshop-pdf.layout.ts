@@ -14,6 +14,8 @@ import {
   buildPdfFooterTemplate,
   type EscapeHtml,
 } from '../common/pdf/pdf-layout.js';
+import { code128Svg } from '../common/pdf/code128.js';
+import { workshopContractNumber } from '../integrations/autoscan/orders/order-number.js';
 import {
   getWorkshopPdfCopy,
   type WorkshopPdfCopy,
@@ -32,6 +34,9 @@ export const buildWorkshopDocumentStyles = (): string => `
 
   .header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; border-bottom: 2px solid #e5e7eb; padding-bottom: 16px; }
   .badge-jobcard { background: #1e40af; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .scanner-barcode { margin-top: 10px; }
+  .scanner-barcode-text { font-family: monospace; font-size: 11px; margin-top: 2px; }
 
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
 
@@ -57,14 +62,33 @@ export const buildWorkshopDocumentStyles = (): string => `
   .footer-notes { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #6b7280; }
 `;
 
+/** Code 128 of the contract number (`W:` + order number, ADR-0044 section 10) with its text below; empty when the number has characters Code 128 B cannot hold. */
+export const buildWorkshopBarcode = (
+  orderNumber: string,
+  escape: EscapeHtml,
+): string => {
+  const number = workshopContractNumber(orderNumber);
+  try {
+    return `
+    <div class="scanner-barcode" data-testid="workshop-order-barcode">
+      ${code128Svg(number, { height: 40, moduleWidth: 1.6 })}
+      <div class="scanner-barcode-text">${escape(number)}</div>
+    </div>`;
+  } catch {
+    return '';
+  }
+};
+
 export const buildWorkshopHeader = (
   safeOrderNumber: string,
   copy: WorkshopPdfCopy,
+  barcode = '',
 ): string => `
   <div class="header">
     <div>
       <h1>${copy.jobCardTitle}</h1>
       <div style="color: #6b7280; margin-top: 4px;">${copy.orderLabel}: ${safeOrderNumber}</div>
+      ${barcode}
     </div>
     <div>
       <span class="badge-jobcard">${copy.internalDocumentBadge}</span>
@@ -329,7 +353,7 @@ export const buildWorkshopHtmlDocument = (
       </style>
     </head>
     <body>
-      ${buildWorkshopHeader(safeOrderNumber, copy)}
+      ${buildWorkshopHeader(safeOrderNumber, copy, buildWorkshopBarcode(orderNumber, escape))}
 
       <div class="info-grid">
         ${buildWorkshopCustomerSection(order.customer, escape, copy)}

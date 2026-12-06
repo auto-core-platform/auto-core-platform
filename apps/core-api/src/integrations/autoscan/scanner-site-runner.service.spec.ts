@@ -35,6 +35,7 @@ function setup() {
     installationRowId: 'inst-1',
     userLinkId: 'link-1',
     tenantUserId: 'user-1',
+    access: null,
   };
   mapping.mockResolvedValue({
     site_id: 'site-b',

@@ -1,8 +1,24 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createArticleHandlers } from './articles/article-handlers.js';
+import { createTransferHandlers } from './articles/transfer-handlers.js';
+import { ScannerWriteService } from './scanner-write.service.js';
+import { ScannerDuplicateWritesService } from './admin/scanner-duplicate-writes.service.js';
+import { ScannerTransferService } from './articles/scanner-transfer.service.js';
+import { InventoryModule } from '../../inventory/inventory.module.js';
 import { createDepotHandlers } from './depot/depot-handlers.js';
 import { ScannerDepotReadService } from './depot/depot-read.service.js';
 import { ScannerDepotWriteService } from './depot/depot-write.service.js';
+import { createInventoryHandlers } from './inventory/inventory-handlers.js';
+import { ScannerInventoryReadService } from './inventory/inventory-read.service.js';
+import { ScannerInventoryWriteService } from './inventory/inventory-write.service.js';
+import { createOrderHandlers } from './orders/order-handlers.js';
+import { ScannerOrderReadService } from './orders/order-read.service.js';
+import { ScannerOrderWriteService } from './orders/order-write.service.js';
+import { PurchaseModule } from '../../purchase/purchase.module.js';
+import { WorkshopModule } from '../../workshop/workshop.module.js';
+import { createAcceptingHandlers } from './accepting/accepting-handlers.js';
+import { ScannerAcceptingReadService } from './accepting/accepting-read.service.js';
+import { ScannerAcceptingWriteService } from './accepting/accepting-write.service.js';
 import { TyreStorageModule } from '../../tyre-storage/tyre-storage.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
@@ -31,32 +47,74 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) is `soap/`.
  */
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, TyreStorageModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    AuditModule,
+    InventoryModule,
+    TyreStorageModule,
+    WorkshopModule,
+    PurchaseModule,
+  ],
   controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
     ScannerIntegrationService,
     AutoscanSoapService,
     ScannerLocaleService,
     ScannerArticleReadService,
+    ScannerTransferService,
+    ScannerWriteService,
+    ScannerDuplicateWritesService,
     ScannerDepotReadService,
     ScannerDepotWriteService,
+    ScannerOrderReadService,
+    ScannerOrderWriteService,
+    ScannerInventoryReadService,
+    ScannerInventoryWriteService,
+    ScannerAcceptingReadService,
+    ScannerAcceptingWriteService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
       useFactory: (
         runner: ScannerSiteRunner,
         reader: ScannerArticleReadService,
+        transfers: ScannerTransferService,
         depotReader: ScannerDepotReadService,
         depotWriter: ScannerDepotWriteService,
+        orderReader: ScannerOrderReadService,
+        orderWriter: ScannerOrderWriteService,
+        inventoryReader: ScannerInventoryReadService,
+        inventoryWriter: ScannerInventoryWriteService,
+        acceptingReader: ScannerAcceptingReadService,
+        acceptingWriter: ScannerAcceptingWriteService,
+        locales: ScannerLocaleService,
       ): ScannerOperationHandler[] => [
         ...createArticleHandlers(runner, reader),
+        ...createTransferHandlers(runner, reader, transfers),
         ...createDepotHandlers(runner, depotReader, depotWriter),
+        ...createOrderHandlers(runner, orderReader, orderWriter, locales),
+        ...createInventoryHandlers(runner, inventoryReader, inventoryWriter),
+        ...createAcceptingHandlers(
+          runner,
+          acceptingReader,
+          acceptingWriter,
+          locales,
+        ),
       ],
       inject: [
         ScannerSiteRunner,
         ScannerArticleReadService,
+        ScannerTransferService,
         ScannerDepotReadService,
         ScannerDepotWriteService,
+        ScannerOrderReadService,
+        ScannerOrderWriteService,
+        ScannerInventoryReadService,
+        ScannerInventoryWriteService,
+        ScannerAcceptingReadService,
+        ScannerAcceptingWriteService,
+        ScannerLocaleService,
       ],
     },
     ScannerLookupService,

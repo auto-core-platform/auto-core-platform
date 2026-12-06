@@ -289,7 +289,7 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, grant, revoke } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -323,6 +323,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       ...createCustomerRowActions(input.translations.customers),
       salesOrder,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
+      addVehicle,
       grant,
       revoke,
       actions.create,
@@ -460,7 +461,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!purchaseOrder || !runContext) return []
   const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,

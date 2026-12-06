@@ -209,6 +209,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(400);
 
+      expect(res.body.code).toBe('LEAVE_SPANS_TWO_YEARS');
       expect(res.body.message).toContain('cannot span two calendar years');
     });
 
@@ -222,6 +223,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(400);
 
+      expect(res.body.code).toBe('LEAVE_END_BEFORE_START');
       expect(res.body.message).toContain('on or after startOn');
     });
 
@@ -235,6 +237,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(400);
 
+      expect(res.body.code).toBe('LEAVE_NO_WORKDAYS');
       expect(res.body.message).toContain('zero chargeable minutes');
     });
 
@@ -281,6 +284,9 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(409);
 
+      expect(res.body.code).toBe('LEAVE_OVERLAP');
+      expect(res.body.startOn).toBe(bookingStart);
+      expect(res.body.endOn).toBe(addDays(bookingStart, 4));
       expect(res.body.message).toContain('overlaps');
     });
 
@@ -294,6 +300,9 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(409);
 
+      expect(res.body.code).toBe('LEAVE_INSUFFICIENT_BALANCE');
+      expect(res.body.requestedHours).toEqual(expect.any(String));
+      expect(res.body.remainingHours).toBe('167.1');
       expect(res.body.message).toContain('Not enough remaining leave time');
     });
 
@@ -334,6 +343,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
   describe('Manager Leave Management & Team Queries', () => {
     let deskBookingId: string;
+    let deskBookingStart: string;
+    let deskBookingEnd: string;
 
     it('seeds a seven-day schedule and default minute allowance on employee create', async () => {
       const response = await request(app.getHttpServer())
@@ -419,6 +430,68 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       expect(res.body.minutesCharged).toBe(HR_TEST_THREE_DAY_LEAVE_MINUTES);
       expect(res.body.note).toBe('Shortened trip');
+      deskBookingStart = res.body.startOn;
+      deskBookingEnd = res.body.endOn;
+    });
+
+    it('OWNER gets LEAVE_OVERLAP with the booked period from POST /api/hr/leave', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: addDays(deskBookingStart, 1),
+          endOn: addDays(deskBookingStart, 3),
+        })
+        .expect(409);
+
+      expect(res.body.code).toBe('LEAVE_OVERLAP');
+      expect(res.body.startOn).toBe(deskBookingStart);
+      expect(res.body.endOn).toBe(deskBookingEnd);
+    });
+
+    it('OWNER gets LEAVE_END_BEFORE_START from POST /api/hr/leave', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: addDays(deskBookingStart, 10),
+          endOn: addDays(deskBookingStart, 8),
+        })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_END_BEFORE_START');
+    });
+
+    it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {
+      const other = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: addDays(deskBookingStart, 35),
+          endOn: addDays(deskBookingStart, 35),
+        })
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/hr/leave/${deskBookingId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          startOn: addDays(deskBookingStart, 35),
+          endOn: addDays(deskBookingStart, 35),
+        })
+        .expect(409);
+
+      expect(res.body.code).toBe('LEAVE_OVERLAP');
+      expect(res.body.startOn).toBe(addDays(deskBookingStart, 35));
+      expect(res.body.endOn).toBe(addDays(deskBookingStart, 35));
+
+      await request(app.getHttpServer())
+        .post(`/api/hr/leave/${other.body.id}/cancel`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
     });
 
     it('OWNER can patch leave balance and sync current year allowance to employee', async () => {

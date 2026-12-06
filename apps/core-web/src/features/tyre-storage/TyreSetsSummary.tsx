@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import { canCreateTyreSet } from '@/features/actions/action-role-predicates'
 import {
   useTyreSetsByCustomer,
   useTyreSetsByVehicle,
@@ -13,6 +15,7 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from './TyreSetFormDialog'
 
 type Props = {
@@ -59,12 +62,37 @@ function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: bo
   )
 }
 
+type DialogsProps = {
+  createOpen: boolean
+  setCreateOpen: (open: boolean) => void
+  editSet: TyreSet | null
+  setEditSet: (set: TyreSet | null) => void
+  /** Only set when the member may create: the Einlagern flow is not mounted otherwise. */
+  customerId: string | undefined
+  vehicleId?: string
+  readOnly: boolean
+}
+
+function SummaryDialogs({ createOpen, setCreateOpen, editSet, setEditSet, customerId, vehicleId, readOnly }: DialogsProps) {
+  return (
+    <>
+      {customerId ? (
+        <TyreSetEinlagernFlow open={createOpen} onOpenChange={setCreateOpen} customerId={customerId} vehicleId={vehicleId ?? null} />
+      ) : null}
+      {readOnly ? null : (
+        <TyreSetFormDialog open={Boolean(editSet)} onOpenChange={(open) => { if (!open) setEditSet(null) }} existing={editSet} />
+      )}
+    </>
+  )
+}
+
 export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3' }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
 
+  const canCreate = canCreateTyreSet(useAccess())
   const byVehicle = useTyreSetsByVehicle(vehicleId)
   const byCustomer = useTyreSetsByCustomer(customerId)
   const { data, isLoading } = vehicleId ? byVehicle : byCustomer
@@ -83,13 +111,13 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
     <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
         <Heading className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</Heading>
-        {resolvedCustomerId && !readOnly ? (
+        {resolvedCustomerId && !readOnly && canCreate ? (
           <Button
             type="button"
             variant="outline"
             size="sm"
             data-action-id="tyreSet.create"
-            className="min-h-9"
+            className="min-h-11 sm:min-h-9"
             onClick={() => setCreateOpen(true)}
           >
             <Plus className="mr-1 h-3.5 w-3.5" />
@@ -106,25 +134,8 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
             ))}
         </div>
       ) : null}
-      {resolvedCustomerId && !readOnly ? (
-        <>
-          <TyreSetFormDialog
-            open={createOpen}
-            onOpenChange={setCreateOpen}
-            customerId={resolvedCustomerId}
-            vehicleId={vehicleId ?? null}
-          />
-          <TyreSetFormDialog
-            open={Boolean(editSet)}
-            onOpenChange={(open) => {
-              if (!open) setEditSet(null)
-            }}
-            customerId={resolvedCustomerId}
-            vehicleId={editSet?.vehicleId ?? vehicleId ?? null}
-            existing={editSet}
-          />
-        </>
-      ) : null}
+      <SummaryDialogs createOpen={createOpen} setCreateOpen={setCreateOpen} editSet={editSet} setEditSet={setEditSet}
+        customerId={canCreate && !readOnly ? resolvedCustomerId : undefined} vehicleId={vehicleId} readOnly={readOnly} />
     </div>
   )
 }

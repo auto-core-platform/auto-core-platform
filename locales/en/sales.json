@@ -171,8 +171,14 @@
         "description": "Description",
         "qty": "Qty",
         "price": "Price",
+        "picked": "Picked",
         "total": "Total"
       },
+      "releasePicks": "Reset picking",
+      "releasePicksTitle": "Reset picking?",
+      "releasePicksConfirm": "The parts go back to their bins.",
+      "releaseLinePicks": "Reset line",
+      "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
       "orderTotal": "Order Total",
       "totalAmount": "Total Amount:"
@@ -218,6 +224,11 @@
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
+      "errors": {
+        "description": "Description required",
+        "quantity": "Quantity must be > 0",
+        "totalNegative": "Total below 0. Use a credit note."
+      },
       "addLine": "Add line item"
     },
     "finalizeDialog": {
