@@ -11025,6 +11025,7 @@ export interface components {
             model: string;
             year: number;
             customerId?: string;
+            createNewCustomer?: boolean;
             firstName?: string;
             lastName?: string;
             email?: string;

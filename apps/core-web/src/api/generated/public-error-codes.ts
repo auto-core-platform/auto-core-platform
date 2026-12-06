@@ -561,6 +561,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "WEBHOOKS_NOT_CONFIGURED",
   "WEBHOOK_ENDPOINT_REVOKED",
   "WEBHOOK_URL_NOT_ALLOWED",
+  "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH",
   "WORKSHOP_ORDER_NOT_ESTIMATABLE",
   "WORKSHOP_ROLE_FORBIDDEN"
 ] as const
@@ -587,4 +588,5 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   VEHICLE_HAS_ACTIVE_ORDER: ["orderId","orderNumber"],
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: ["currentYear","newYear","currentMake","newMake","currentModel","newModel"],
   VENDOR_HAS_LINKED_RECORDS: ["purchaseOrders","purchaseInvoices","vehiclePurchases","vendorArticles"],
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: ["candidateCustomerId","candidateName","candidatePhone"],
 }
