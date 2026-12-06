@@ -50,6 +50,8 @@ type OrderSpec = {
   slot: { day: number; hour: number };
   bay?: number;
   assignMechanic?: boolean;
+  /** Assigns this mechanic instead of the tablet mechanic (`assignMechanic`). */
+  mechanicId?: string;
   odometer: number;
   reportedIssue: string;
   tasks: TaskSpec[];
@@ -58,7 +60,11 @@ type OrderSpec = {
   invoice?: 'ISSUED' | 'PAID';
 };
 
-const labor = (description: string, hours: number, rate = 128): Line => ({
+export const labor = (
+  description: string,
+  hours: number,
+  rate = 128,
+): Line => ({
   type: WorkshopLineItemType.LABOR,
   itemNo: 'AW',
   description,
@@ -306,9 +312,10 @@ export async function seedUiAuditWorkshop(
       continue;
     }
     const siteId = ctx.sites[spec.site];
-    orderIds[spec.key] = await runAs(ctx, siteId, () =>
+    const order = await runAs(ctx, siteId, () =>
       createOrder(ctx, master, spec),
     );
+    orderIds[spec.key] = order.orderId;
     created += 1;
   }
   ctx.log(
@@ -317,11 +324,12 @@ export async function seedUiAuditWorkshop(
   return { orderIds };
 }
 
-async function createOrder(
+/** Creates the order through the services; call it inside `runAs` for the order's site. */
+export async function createOrder(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
   spec: OrderSpec,
-): Promise<string> {
+): Promise<{ orderId: string; taskIds: string[]; invoiceId?: string }> {
   const vehicle = master.vehicles[spec.vehicle];
   const bays = master.bays[spec.site];
   const order = await retry(() =>
@@ -330,7 +338,9 @@ async function createOrder(
       customerId: vehicle.customerId,
       status: WorkshopOrderStatus[spec.status],
       bayId: spec.bay === undefined ? undefined : bays[spec.bay],
-      mechanicId: spec.assignMechanic ? master.mechanicEmployeeId : undefined,
+      mechanicId:
+        spec.mechanicId ??
+        (spec.assignMechanic ? master.mechanicEmployeeId : undefined),
       scheduledStartAt: viennaDateTime(
         spec.slot.day,
         spec.slot.hour,
@@ -382,8 +392,9 @@ async function createOrder(
       WorkshopInvoiceService,
     ).createInvoiceFromOrder(order.id);
     await service(ctx, InvoicesService).issueInvoice(draft.id);
+    return { orderId: order.id, taskIds, invoiceId: draft.id };
   }
-  return order.id;
+  return { orderId: order.id, taskIds };
 }
 
 /**

@@ -128,6 +128,11 @@ npm run db:seed:ui-audit --workspace=core-api
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
+- Workshop KPIs (`/workshop/reports/kpis`, dashboard card): every active mechanic (Vienna, and
+  Stefan Wallner in Graz) gets invoiced `UIA-KPI-` orders from the first day of the previous month
+  up to today, with labor entries over and under the standard time. Their invoices are moved back to
+  the last worked day of each job. Nothing lies after the seed time, so early on a Monday (before
+  the first task of the day is finished, work starts at 08:00) the current week has no work yet.
 - The admin `testauto@auto.core.at` gets its own employee record (Thomas Brunner, workshop manager,
   booked as service advisor) with a leave entitlement for the current year and a few clock times,
   so "Mein Urlaub" in `/hr/leave` and the own clock in `/hr/clock` work for the admin.
@@ -135,7 +140,7 @@ npm run db:seed:ui-audit --workspace=core-api
 | Route | Why it can look empty |
 | --- | --- |
 | `/finance/legacy-open-items` | Filled only by a legacy migration import. |
-| `/finance/accounting-export-readiness` | The default filter is the previous month. Choose the current month. |
+| `/finance/accounting-export-readiness` | The default filter is the previous month, which holds only the `UIA-KPI-` workshop invoices. Choose the current month for the rest. |
 | `/workshop/intake` | A search form. It lists results after a search. |
 | Articles below minimum stock | Not possible. The schema has no minimum stock field. |
 

@@ -110,6 +110,7 @@ async function seedClockTimes(
 export async function ensureWorkSchedules(
   ctx: UiAuditSeedContext,
   employees: { id: string }[],
+  siteId = ctx.sites.main,
 ) {
   const schedules = service(ctx, HrWorkScheduleService);
   for (const employee of employees) {
@@ -118,7 +119,7 @@ export async function ensureWorkSchedules(
     });
     if (existing > 0) continue;
     await schedules.createForEmployee(employee.id, {
-      siteId: ctx.sites.main,
+      siteId,
       effectiveFrom: viennaDate(-90),
       days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
         weekday,

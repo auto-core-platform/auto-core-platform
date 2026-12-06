@@ -12,8 +12,8 @@
  * List routes that can look empty (see the README section "UI audit demo seed"):
  * - /finance/legacy-open-items: filled only by a legacy data migration import (ImportJob), which
  *   the demo tenant never ran.
- * - /finance/accounting-export-readiness: defaults to the previous calendar month, and all seed
- *   documents are dated around today. Pick the current month in the filter to see them.
+ * - /finance/accounting-export-readiness: defaults to the previous calendar month, which holds only
+ *   the backdated `UIA-KPI-` workshop invoices. Pick the current month to see the other documents.
  * - /workshop/intake: a search form, not a list; it lists results only after a search.
  * Not seeded at all: articles below minimum stock. The schema has no minimum stock field.
  */
