@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { parseNumber } from '../bill-utils'
+import { parseNumber, purchaseCostOf } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
@@ -103,7 +103,13 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                                 <div className="truncate text-xs text-muted-foreground">{item.name}</div>
                               </div>
                               <div className="shrink-0 text-right text-xs text-muted-foreground">
-                                <div>{formatCurrency(item.price)}</div>
+                                <div>
+                                  {purchaseCostOf(item) > 0
+                                    ? t('purchaseBills.form.suggestionCost', {
+                                        amount: formatCurrency(purchaseCostOf(item)),
+                                      })
+                                    : t('purchaseBills.form.suggestionCostUnknown')}
+                                </div>
                                 <div>{t('shared.stock', { count: item.quantity_available })}</div>
                               </div>
                             </div>
@@ -190,7 +196,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <TableCell>
                     <Input
                       type="number"
-                      value={line.unitCost}
+                      value={line.unitCost > 0 || line.source !== 'manual' ? line.unitCost : ''}
+                      required={line.source === 'manual'}
+                      aria-invalid={line.source === 'manual' && !(line.unitCost > 0)}
+                      aria-label={t('columns.unitCost')}
                       onChange={(event) =>
                         form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
                       }

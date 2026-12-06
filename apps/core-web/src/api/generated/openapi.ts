@@ -7999,6 +7999,7 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
+            cost_price?: number | null;
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
@@ -8006,7 +8007,6 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
-            cost_price: number;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
@@ -8070,6 +8070,7 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
+            cost_price?: number | null;
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;

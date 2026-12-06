@@ -5,6 +5,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
 import { PurchaseBillForm } from './PurchaseBillForm'
+import { validatePurchaseBillForm } from './hooks/usePurchaseBillForm'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as vendorApi from '@/api/vendors'
@@ -105,5 +106,68 @@ describe('PurchaseBillForm Characterization', () => {
     expect(within(itemsCard as HTMLElement).getByText(formattedCurrencyPattern(100))).toBeInTheDocument()
     expect(within(taxCard as HTMLElement).getByText(formattedCurrencyPattern(20))).toBeInTheDocument()
     expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(120))).toBeInTheDocument()
+  })
+
+  describe('manual line from the suggestion list (AUT-1523)', () => {
+    const oilFilter = (overrides: Record<string, unknown> = {}) => ({
+      id: 'cat-oil',
+      sku: 'OF-1007-MAH',
+      name: 'Oil Filter',
+      brand: 'Mahle',
+      price: 67,
+      cost_price: 17,
+      quantity_available: 3,
+      ...overrides,
+    })
+
+    const renderDraft = (item: Record<string, unknown>) => {
+      asMock(vendorApi.useVendor).mockReturnValue({
+        data: { id: 'vendor-1', name: 'Mahle', supportedBrands: [{ name: 'Mahle' }] },
+        isLoading: false,
+      })
+      asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [item] }, isLoading: false })
+      renderComponent()
+    }
+
+    const addItem = async () => {
+      const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+      fireEvent.change(search, { target: { value: 'OF-1007' } })
+      fireEvent.focus(search)
+      const row = await screen.findByText('OF-1007-MAH', {}, { timeout: 2000 })
+      fireEvent.click(row)
+      fireEvent.click(screen.getByRole('button', { name: deFinance.purchaseOrders.detail.addButton }))
+    }
+
+    it('shows EK in the suggestion list and pre-fills the purchase cost, not the retail price', async () => {
+      renderDraft(oilFilter())
+      const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+      fireEvent.change(search, { target: { value: 'OF-1007' } })
+      fireEvent.focus(search)
+      expect(await screen.findByText(/^EK\s/, {}, { timeout: 2000 })).toBeInTheDocument()
+      expect(screen.queryByText(formattedCurrencyPattern(67))).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('OF-1007-MAH'))
+      fireEvent.click(screen.getByRole('button', { name: deFinance.purchaseOrders.detail.addButton }))
+      const costInputs = screen.getAllByLabelText(deFinance.columns.unitCost)
+      expect(costInputs[costInputs.length - 1]).toHaveValue(17)
+    })
+
+    it('blocks saving while a manual line has no purchase cost', () => {
+      expect(validatePurchaseBillForm('vendor-1', 'INV-1', 1, true)).toEqual({
+        valid: false,
+        errorKey: 'purchaseBills.form.unitCostRequired',
+      })
+      expect(validatePurchaseBillForm('vendor-1', 'INV-1', 1, false)).toEqual({ valid: true })
+    })
+
+    it('leaves the cost empty and required when the purchase cost is unknown', async () => {
+      renderDraft(oilFilter({ cost_price: null }))
+      await addItem()
+      const costInputs = screen.getAllByLabelText(deFinance.columns.unitCost)
+      const input = costInputs[costInputs.length - 1]
+      expect(input).toHaveValue(null)
+      expect(input).toBeRequired()
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+    })
   })
 })

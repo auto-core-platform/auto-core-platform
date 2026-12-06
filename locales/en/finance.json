@@ -344,6 +344,9 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "suggestionCost": "Cost {{amount}}",
+      "suggestionCostUnknown": "Cost unknown",
+      "unitCostRequired": "Enter the purchase cost for manually added lines",
       "importedFrom": "Imported from {{number}}",
       "toast": {
         "billCreated": "Bill created",
