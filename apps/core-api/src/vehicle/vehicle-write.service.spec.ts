@@ -36,7 +36,7 @@ describe('VehicleWriteService', () => {
 
   describe('loadExistingIdentity', () => {
     it('returns the identity snapshot of a tenant vehicle', async () => {
-      const identity = { id: vehicleId, vin: 'VIN-1', plate: 'PLATE-1' };
+      const identity = { id: vehicleId, vin: 'WVWZZZ1KZ8W000001', plate: 'PLATE-1' };
       persistence.findIdentityForUpdate.mockResolvedValue(identity);
 
       await expect(service.loadExistingIdentity(vehicleId, tenantId)).resolves.toBe(
@@ -85,14 +85,14 @@ describe('VehicleWriteService', () => {
           make: 'Ford',
           model: 'Focus',
           year: 2021,
-          vin: ' vin-1 ',
+          vin: ' wvwzzz1kz8w000001 ',
           nova_class: ' standard ',
         },
         tenantId,
       );
 
       expect(payload).toMatchObject({
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         nova_class: 'STANDARD',
         tenant_id: tenantId,
       });
@@ -109,7 +109,7 @@ describe('VehicleWriteService', () => {
   });
 
   describe('prepareUpdate', () => {
-    const existingVehicle = { id: vehicleId, vin: 'VIN-1', plate: 'PLATE-1' };
+    const existingVehicle = { id: vehicleId, vin: 'WVWZZZ1KZ8W000001', plate: 'PLATE-1' };
 
     it('checks a referenced customer before building the update payload', async () => {
       persistence.customerExists.mockResolvedValue(true);
@@ -132,7 +132,7 @@ describe('VehicleWriteService', () => {
   });
 
   describe('applyUpdate', () => {
-    const existingVehicle = { id: vehicleId, vin: 'VIN-1', plate: 'PLATE-1' };
+    const existingVehicle = { id: vehicleId, vin: 'WVWZZZ1KZ8W000001', plate: 'PLATE-1' };
     const data = { plate: 'PLATE-2' };
 
     it('returns the refetched vehicle after a guarded update', async () => {

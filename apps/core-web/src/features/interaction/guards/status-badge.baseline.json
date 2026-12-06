@@ -39,7 +39,6 @@
     "pages/agent/components/TraceAuditDetailDialog.tsx::tinted-tone",
     "pages/mechanic/MechanicQueueStatus.tsx::tinted-tone",
     "pages/platform/PlatformTenantsPage.tsx::tinted-tone",
-    "pages/purchase-bills/PurchaseBillDetailPage.tsx::tinted-tone",
     "pages/purchase-orders/PurchaseOrderLineItems.tsx::tinted-tone",
     "pages/settings-finance-tab.tsx::tinted-tone",
     "pages/settings-page-content.tsx::tinted-tone",
