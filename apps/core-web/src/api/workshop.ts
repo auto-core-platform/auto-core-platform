@@ -82,6 +82,7 @@ export const workshopKeys = {
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
       : ([...workshopKeys.all, 'planner'] as const),
   capacity: (weekStart?: string) => [...workshopKeys.all, 'capacity', weekStart ?? 'current'] as const,
+  freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
     [...workshopKeys.all, 'holidays', from ?? 'year', to ?? 'year'] as const,
