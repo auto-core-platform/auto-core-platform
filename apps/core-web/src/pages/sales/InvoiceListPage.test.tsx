@@ -403,36 +403,24 @@ describe('InvoiceListPage', () => {
     expect(statuses.every((status) => status === null)).toBe(true)
   })
 
-  it('WHEN the unpaged list has filter_status=OVERDUE THEN only issued invoices past their due date remain', () => {
+  it.each([
+    ['OVERDUE', ['RE-2026-0001'], ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0004']],
+    ['DRAFT', ['RE-D-1042'], ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003']],
+  ])('WHEN the unpaged list has filter_status=%s THEN only matching invoices remain', (status, shown, hidden) => {
     asMock(salesApi.useInvoices).mockReturnValue({
       data: [
         makeInvoice({ id: 'inv-late', invoice_number: 'RE-2026-0001', status: 'ISSUED', due_date: '2020-01-01T00:00:00.000Z' }),
         makeInvoice({ id: 'inv-future', invoice_number: 'RE-2026-0002', status: 'ISSUED', due_date: '2999-01-01T00:00:00.000Z' }),
         makeInvoice({ id: 'inv-paid', invoice_number: 'RE-2026-0003', status: 'PAID', due_date: '2020-01-01T00:00:00.000Z' }),
+        makeInvoice({ id: 'inv-draft', invoice_number: undefined, draft_number: 'RE-D-1042', status: 'DRAFT', due_date: '2999-01-01T00:00:00.000Z' }),
       ],
       isLoading: false,
     })
 
-    renderPage('/sales/invoices?sortField=customer&sortDirection=asc&filter_status=OVERDUE')
+    renderPage(`/sales/invoices?sortField=customer&sortDirection=asc&filter_status=${status}`)
 
-    expect(screen.getByText('RE-2026-0001')).toBeInTheDocument()
-    expect(screen.queryByText('RE-2026-0002')).not.toBeInTheDocument()
-    expect(screen.queryByText('RE-2026-0003')).not.toBeInTheDocument()
-  })
-
-  it('WHEN the unpaged list has filter_status=DRAFT THEN only drafts remain', () => {
-    asMock(salesApi.useInvoices).mockReturnValue({
-      data: [
-        makeInvoice({ id: 'inv-draft', status: 'DRAFT', invoice_number: undefined, draft_number: 'RE-D-1042' }),
-        makeInvoice({ id: 'inv-final', invoice_number: 'RE-2026-0002' }),
-      ],
-      isLoading: false,
-    })
-
-    renderPage('/sales/invoices?sortField=customer&sortDirection=asc&filter_status=DRAFT')
-
-    expect(screen.getByText('RE-D-1042')).toBeInTheDocument()
-    expect(screen.queryByText('RE-2026-0002')).not.toBeInTheDocument()
+    for (const number of shown) expect(screen.getByText(number)).toBeInTheDocument()
+    for (const number of hidden) expect(screen.queryByText(number)).not.toBeInTheDocument()
   })
 
   it('finds a draft by its product number in the unpaged list', () => {

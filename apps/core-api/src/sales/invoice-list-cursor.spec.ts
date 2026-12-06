@@ -125,12 +125,15 @@ describe('invoice list cursor helpers', () => {
   });
 
   it('WHEN the status is DRAFT,ISSUED THEN both statuses match', () => {
-    const where = buildInvoiceListWhere(
-      'tenant-1',
-      { status: 'DRAFT, ISSUED' },
-      NOW,
-    );
-    expect(JSON.stringify(where)).toContain('"in":["DRAFT","ISSUED"]');
+    expect(
+      buildInvoiceListWhere('tenant-1', { status: 'DRAFT, ISSUED' }, NOW),
+    ).toEqual({
+      tenant_id: 'tenant-1',
+      AND: [
+        { tenant_id: 'tenant-1' },
+        { OR: [{ status: { in: ['DRAFT', 'ISSUED'] } }] },
+      ],
+    });
   });
 
   it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date match', () => {
@@ -139,7 +142,7 @@ describe('invoice list cursor helpers', () => {
       OR: [
         {
           status: { in: ['FINALIZED', 'ISSUED'] },
-          due_date: { lt: NOW },
+          due_date: { lt: new Date('2030-06-15T00:00:00.000Z') },
         },
       ],
     });
@@ -151,8 +154,16 @@ describe('invoice list cursor helpers', () => {
       { status: 'PAID', search: 'RE-2026' },
       NOW,
     );
-    expect(where.AND).toHaveLength(2);
-    expect((where.AND as { OR?: unknown[] }[])[0].OR).toHaveLength(3);
+    expect(where.AND).toEqual([
+      expect.objectContaining({
+        OR: [
+          { invoice_number: { contains: 'RE-2026', mode: 'insensitive' } },
+          expect.objectContaining({ customer: expect.anything() }),
+          { draft_number: { contains: 'RE-2026', mode: 'insensitive' } },
+        ],
+      }),
+      { OR: [{ status: { in: ['PAID'] } }] },
+    ]);
   });
 
   it('WHEN there is no status THEN nothing is filtered and the context has no status', () => {

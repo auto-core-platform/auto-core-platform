@@ -23,6 +23,11 @@ export function splitInvoiceStatusFilter(filters: { field: string; value: string
   }
 }
 
+/** Same cut-off as the API: due today is not overdue yet. */
+function startOfUtcDay(timestamp: number) {
+  return new Date(timestamp).setUTCHours(0, 0, 0, 0)
+}
+
 function matchesStatus(invoice: Invoice, statuses: string[], now: number) {
   if (statuses.includes(invoice.status)) return true
   return statuses.includes('OVERDUE') && OVERDUE_BASE_STATUSES.has(invoice.status) && new Date(invoice.due_date).getTime() < now
@@ -54,7 +59,7 @@ function useUnpagedInvoiceList(queryParams: DataTableQueryParams, enabled: boole
   const invoices = useMemo(() => (scope.hidden ? [] : (query.data ?? [])), [scope.hidden, query.data])
   const { dataUpdatedAt } = query
   // Read once per mount: the overdue cut-off of the browser filter does not need to move while the list is open.
-  const [now] = useState(() => Date.now())
+  const [now] = useState(() => startOfUtcDay(Date.now()))
   return useMemo(() => {
     const needle = search?.trim().toLowerCase()
     let rows = needle ? invoices.filter((invoice) => matchesSearch(invoice, needle)) : [...invoices]

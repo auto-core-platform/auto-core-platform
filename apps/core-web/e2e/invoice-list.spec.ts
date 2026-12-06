@@ -404,19 +404,51 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
   });
 
   test.describe('AUT-1585: filter_status from the URL', () => {
-    const draftRows = [
+    const statusRows = [
       { ...invoiceRows[0], id: 'draft-1', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-1' },
       { ...invoiceRows[0], id: 'draft-2', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-2' },
+      { ...invoiceRows[0], id: 'issued-1', status: 'ISSUED', invoice_number: 'RE-2026-0101', draft_number: 'RE-D-101' },
+      { ...invoiceRows[0], id: 'issued-2', status: 'ISSUED', invoice_number: 'RE-2026-0102', draft_number: 'RE-D-102' },
     ];
-    const cursorStatuses = (requests: { list: URL[]; count: URL[] }) =>
+    // Answers like the API: only the requested statuses come back.
+    const filterRows = (rows: typeof statusRows, params: URLSearchParams) => {
+      const wanted = (params.get('status') ?? '').split(',').filter(Boolean);
+      return wanted.length > 0 ? rows.filter((row) => wanted.includes(row.status)) : rows;
+    };
+    const mockStatusList = async (page: Page) => {
+      // Shell calls the list page makes besides the invoices; unmocked they would answer 502 without a backend.
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      return mockCursorList(page, { path: '/api/sales/invoices', rows: statusRows, unpaged: 'array', filterRows });
+    };
+    const cursorStatuses = (requests: { list: URL[] }) =>
       requests.list.filter((url) => url.searchParams.get('pagination') === 'cursor').map((url) => url.searchParams.get('status'));
 
+    /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+    const watchForErrors = (page: Page) => {
+      const problems: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+      });
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+      page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+      page.on('response', (response) => {
+        if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+      });
+      return problems;
+    };
+
     test('WHEN ?filter_status=DRAFT is opened THEN the list and count request the status and only drafts show (desktop and 375px)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
       await page.setViewportSize({ width: 1280, height: 800 });
-      const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: draftRows, unpaged: 'array' });
+      const requests = await mockStatusList(page);
       await openList(page, '?filter_status=DRAFT');
 
       await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByText('RE-2026-0101')).toHaveCount(0);
       await expect(page.getByTestId('status-filter-chip-DRAFT')).toBeVisible();
       await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
       expect(cursorStatuses(requests)).toContain('DRAFT');
@@ -427,27 +459,38 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach('aut-1585-status-filter-draft-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
     });
 
     test('WHEN ?filter_status=DRAFT,ISSUED is opened and a chip is removed THEN the remaining status stays and the removed one leaves the request', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
       await page.setViewportSize({ width: 1280, height: 800 });
-      const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: draftRows, unpaged: 'array' });
+      const requests = await mockStatusList(page);
       await openList(page, '?filter_status=DRAFT,ISSUED');
 
       await expect(page.getByTestId('status-filter-chip-DRAFT')).toBeVisible();
       await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByText('RE-2026-0101')).toBeVisible();
+      await expect(page.getByTestId('data-table-count')).toHaveText('4 Treffer');
       expect(cursorStatuses(requests)).toContain('DRAFT,ISSUED');
+      await testInfo.attach('aut-1585-status-filter-two-chips-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
       await page.getByTestId('status-filter-chip-DRAFT').click();
       await expect(page.getByTestId('status-filter-chip-DRAFT')).toHaveCount(0);
       await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
+      await expect(page.getByText('RE-2026-0101')).toBeVisible();
+      await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
+      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
       await expect.poll(() => cursorStatuses(requests).at(-1)).toBe('ISSUED');
       await testInfo.attach('aut-1585-status-filter-chip-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
     });
 
     test('WHEN ?filter_status has an unknown value THEN there is no chip, no status request and a visible hint', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
       await page.setViewportSize({ width: 1280, height: 800 });
-      const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: draftRows, unpaged: 'array' });
+      const requests = await mockStatusList(page);
       await openList(page, '?filter_status=BOGUS');
 
       await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
@@ -455,6 +498,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       await expect(page.getByTestId('invoice-unknown-status-filter')).toHaveText('Unbekannter Statusfilter ignoriert: BOGUS');
       expect(cursorStatuses(requests).every((status) => status === null)).toBe(true);
       await testInfo.attach('aut-1585-status-filter-unknown-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
     });
   });
 

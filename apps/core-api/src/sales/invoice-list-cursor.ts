@@ -139,17 +139,28 @@ export function invoiceListFilterContext(query: InvoiceListQuery) {
   };
 }
 
+/** Start of the current UTC day, the same cut-off the legacy open items use: due today is not overdue yet. */
+function startOfUtcDay(now: Date): Date {
+  return new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+}
+
 function statusWhere(
   filter: InvoiceStatusFilter,
   now: Date,
 ): Prisma.InvoiceWhereInput {
+  const overdueBefore = startOfUtcDay(now);
   return {
     OR: [
       ...(filter.statuses.length > 0
         ? [{ status: { in: filter.statuses } }]
         : []),
       ...(filter.overdue
-        ? [{ status: { in: OVERDUE_BASE_STATUSES }, due_date: { lt: now } }]
+        ? [
+            {
+              status: { in: OVERDUE_BASE_STATUSES },
+              due_date: { lt: overdueBefore },
+            },
+          ]
         : []),
     ],
   };
