@@ -966,6 +966,8 @@ describe('workshop-task.helpers', () => {
           quantity_consumed: true,
           quantity_returned: true,
           quantity_staged: true,
+          quantity_received: true,
+          kind: true,
           status: true,
         },
       });

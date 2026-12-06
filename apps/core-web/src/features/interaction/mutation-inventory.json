@@ -589,6 +589,13 @@
       "serverConfirmedReason": "Marking a reservation as no-show only succeeds while the booking is still reserved, sets NO_SHOW and frees the loaner vehicle on the server."
     },
     {
+      "operationId": "tenant-member.resendInvite",
+      "owningHook": "useResendTenantMemberInvite",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",

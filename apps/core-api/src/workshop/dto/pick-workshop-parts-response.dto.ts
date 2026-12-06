@@ -39,3 +39,23 @@ export class PickWorkshopPartsResponseDto {
   })
   movedLines!: PickWorkshopPartMovedLineResponseDto[];
 }
+
+export class WorkshopPickAvailabilityLineDto {
+  @ApiProperty({ format: 'uuid' })
+  workshopTaskLineItemId!: string;
+
+  @ApiProperty({ example: '2', description: 'Quantity still to be picked.' })
+  remaining!: string;
+
+  @ApiProperty({
+    example: '1',
+    description:
+      'Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered.',
+  })
+  shortage!: string;
+}
+
+export class WorkshopPickAvailabilityResponseDto {
+  @ApiProperty({ type: () => [WorkshopPickAvailabilityLineDto] })
+  lines!: WorkshopPickAvailabilityLineDto[];
+}

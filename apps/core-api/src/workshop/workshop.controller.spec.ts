@@ -46,6 +46,7 @@ describe('WorkshopOrdersController', () => {
         { provide: WorkshopInvoiceService, useValue: {} },
         { provide: EffectiveCapabilitiesService, useValue: {} },
         { provide: WorkshopOrderListService, useValue: {} },
+        { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();
 

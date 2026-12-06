@@ -1,3 +1,6 @@
+import { AtpService } from '../inventory/atp.service.js';
+import { lockReservationRows } from './workshop-task.helpers.js';
+import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
@@ -71,6 +74,7 @@ export class WorkshopCatalogLineService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly atp: AtpService,
   ) {}
 
   async addLineFromCatalog(
@@ -103,6 +107,7 @@ export class WorkshopCatalogLineService {
     dto: AddWorkshopTaskLineFromCatalogDto,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
     const claims = this.verifyToken(dto.hitToken);
 
     this.assertUrlBinding({ claims, tenantId, orderId, taskId });
@@ -171,6 +176,15 @@ export class WorkshopCatalogLineService {
             const line = await tx.workshopTaskLineItem.create({
               data: lineData,
             });
+            // A part line holds an OPEN ON_HAND reservation from the start when the site has the stock (AUT-2038).
+            await reserveNewPartLines(
+              tx,
+              this.atp,
+              lockReservationRows,
+              tenantId,
+              siteId,
+              [line],
+            );
             const versionUpdate = await tx.workshopTask.updateMany({
               where: { id: taskId, tenant_id: tenantId },
               data: { line_items_version: { increment: 1 } },
