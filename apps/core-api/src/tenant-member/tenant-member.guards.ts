@@ -9,6 +9,7 @@ export const TENANT_MEMBER_ERROR_CODES = {
 } as const;
 
 export interface MembershipTarget {
+  /** Firebase UID of the member: the same identity as `TenantMemberCaller.userId`. */
   userId: string;
   role: TenantMemberRole;
   isActive: boolean;
@@ -22,6 +23,7 @@ export interface MembershipChangeRequest {
 }
 
 export interface TenantMemberCaller {
+  /** Firebase UID (`AuthenticatedUser.userId`), not the database user id. */
   userId: string;
   role: string;
 }

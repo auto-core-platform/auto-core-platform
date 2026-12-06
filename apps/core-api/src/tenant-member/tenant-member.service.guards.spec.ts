@@ -20,7 +20,12 @@ function membership(over: {
     user_id: over.userId ?? 'target-user',
     role: over.role ?? TenantMemberRole.TECH,
     is_active: over.active ?? true,
-    user: { id: over.userId ?? 'target-user', email: 't@x.de' },
+    // The database user id and the Firebase UID differ, as in production.
+    user: {
+      id: over.userId ?? 'target-user',
+      firebaseUid: `fb-${over.userId ?? 'target-user'}`,
+      email: 't@x.de',
+    },
   };
 }
 
@@ -29,15 +34,29 @@ function setup(
   target: unknown,
   others = 1,
 ) {
-  const systemPrisma = {
+  const calls: string[] = [];
+  const tx = {
+    tenant: {
+      updateMany: jest.fn(() => {
+        calls.push('lock');
+        return Promise.resolve({ count: 1 });
+      }),
+    },
     tenantMember: {
       findFirst: jest.fn().mockResolvedValue(target),
-      count: jest.fn().mockResolvedValue(others),
+      findFirstOrThrow: jest.fn().mockResolvedValue(target),
+      count: jest.fn(() => {
+        calls.push('count');
+        return Promise.resolve(others);
+      }),
       update: jest.fn(),
+      upsert: jest.fn(),
+      delete: jest.fn(),
     },
-    $transaction: jest.fn(),
   };
-  const prisma = { $transaction: jest.fn() };
+  const runTx = jest.fn((cb: (client: typeof tx) => unknown) => cb(tx));
+  const systemPrisma = { tenantMember: tx.tenantMember, $transaction: runTx };
+  const prisma = { $transaction: runTx };
   const tenantContext = {
     getRequiredTenantId: jest.fn().mockReturnValue('tenant-a'),
     getAuthenticatedUser: jest.fn().mockReturnValue({
@@ -52,11 +71,12 @@ function setup(
     {} as DashboardRealtimeService,
     prisma as unknown as PrismaService,
   );
-  return { service, systemPrisma, prisma };
+  return { service, systemPrisma, prisma, tx, calls };
 }
 
-const ADMIN = { userId: 'admin-user', role: 'ADMIN' };
-const OWNER = { userId: 'owner-user', role: 'OWNER' };
+// `AuthenticatedUser.userId` is the Firebase UID.
+const ADMIN = { userId: 'fb-admin-user', role: 'ADMIN' };
+const OWNER = { userId: 'fb-owner-user', role: 'OWNER' };
 
 function rejectsWith(promise: Promise<unknown>, code: string) {
   return expect(promise).rejects.toMatchObject({
@@ -66,7 +86,7 @@ function rejectsWith(promise: Promise<unknown>, code: string) {
 
 describe('TenantMemberService membership guards', () => {
   it('rejects an admin changing their own role (nothing written)', async () => {
-    const { service, systemPrisma } = setup(
+    const { service, tx } = setup(
       ADMIN,
       membership({ userId: 'admin-user', role: TenantMemberRole.ADMIN }),
     );
@@ -74,7 +94,7 @@ describe('TenantMemberService membership guards', () => {
       service.update('m-target', { role: TenantMemberRole.TECH }),
       TENANT_MEMBER_ERROR_CODES.SELF_CHANGE_FORBIDDEN,
     );
-    expect(systemPrisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.tenantMember.update).not.toHaveBeenCalled();
   });
 
   it('rejects self-deactivation and self-removal', async () => {
@@ -92,7 +112,7 @@ describe('TenantMemberService membership guards', () => {
       b.service.remove('m-target'),
       TENANT_MEMBER_ERROR_CODES.SELF_CHANGE_FORBIDDEN,
     );
-    expect(b.prisma.$transaction).not.toHaveBeenCalled();
+    expect(b.tx.tenantMember.delete).not.toHaveBeenCalled();
   });
 
   it('rejects demoting, deactivating and removing the last active admin', async () => {
@@ -103,15 +123,20 @@ describe('TenantMemberService membership guards', () => {
       (s: TenantMemberService) => s.update('m-target', { isActive: false }),
       (s: TenantMemberService) => s.remove('m-target'),
     ]) {
-      const { service, systemPrisma, prisma } = setup(OWNER, lastAdmin, 0);
+      const { service, tx, calls } = setup(OWNER, lastAdmin, 0);
       await rejectsWith(run(service), TENANT_MEMBER_ERROR_CODES.LAST_ADMIN);
-      expect(systemPrisma.tenantMember.count).toHaveBeenCalledWith(
+      expect(tx.tenantMember.count).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ tenant_id: 'tenant-a' }),
         }),
       );
-      expect(systemPrisma.$transaction).not.toHaveBeenCalled();
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      // The count runs under the tenant lock, in the transaction of the write.
+      expect(tx.tenant.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'tenant-a' } }),
+      );
+      expect(calls.indexOf('lock')).toBeLessThan(calls.indexOf('count'));
+      expect(tx.tenantMember.update).not.toHaveBeenCalled();
+      expect(tx.tenantMember.delete).not.toHaveBeenCalled();
     }
   });
 
@@ -164,5 +189,18 @@ describe('TenantMemberService membership guards', () => {
       service.invite({ email: 't@x.de', role: TenantMemberRole.TECH }),
       TENANT_MEMBER_ERROR_CODES.LAST_ADMIN,
     );
+  });
+
+  it('lets an admin change another member whose database id equals the caller UID', async () => {
+    // Identity is compared by Firebase UID: a database id that happens to equal the caller's UID is someone else.
+    const { service, tx } = setup(
+      ADMIN,
+      membership({ userId: 'fb-admin-user', role: TenantMemberRole.TECH }),
+    );
+    tx.tenantMember.update.mockResolvedValue({ id: 'm-target', user_id: 'x' });
+    await service
+      .update('m-target', { role: TenantMemberRole.SALES })
+      .catch(() => undefined);
+    expect(tx.tenantMember.update).toHaveBeenCalled();
   });
 });
