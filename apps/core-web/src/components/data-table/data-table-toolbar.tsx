@@ -250,6 +250,7 @@ function DataTableCsvExport<TData extends object>({
       csvFileName={csvFileName}
       saveViewTitle={saveViewTitle}
       isLoading={Boolean(isLoading)}
+      enableMobileCsvExport={buttonProps.enableMobileCsvExport}
     />
   )
 }

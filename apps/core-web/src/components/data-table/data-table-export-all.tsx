@@ -1,13 +1,14 @@
 import { getCoreRowModel, useLegacyTable as useReactTable } from '@tanstack/react-table/legacy'
 import type { LegacyReactTable as Table } from '@tanstack/react-table/legacy'
 import { Download, Loader2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
+import { getDataTableExportColumns } from './data-table-csv'
 import { flushHiddenCsvExport, HiddenCsvExportTable } from './data-table-csv-render'
 import type { DataTableExportAll } from './data-table-props'
 
@@ -59,12 +60,14 @@ export function AllPagesCsvButton<TData extends object>({
   csvFileName,
   saveViewTitle,
   isLoading,
+  enableMobileCsvExport,
 }: {
   table: Table<TData>
   exportAllRows: DataTableExportAll<TData>
   csvFileName: string | undefined
   saveViewTitle: string | undefined
   isLoading: boolean
+  enableMobileCsvExport?: boolean
 }) {
   const { t } = useTranslation('common')
   const [isExporting, setIsExporting] = useState(false)
@@ -72,12 +75,24 @@ export function AllPagesCsvButton<TData extends object>({
   const maxLabel = formatNumber(INFINITE_LIST_ROW_CAP)
   const Icon = isExporting ? Loader2 : Download
 
+  // A result that arrives after the button left or the filters changed belongs to a list the user no longer sees.
+  const session = useRef(0)
+  const exportKey = JSON.stringify([table.getState().columnFilters, table.getState().globalFilter, table.getState().sorting, exportAllRows])
+  useEffect(() => {
+    const current = session
+    return () => {
+      current.current += 1
+    }
+  }, [exportKey])
+
   const start = () => {
+    const mine = ++session.current
+    const isCurrent = () => session.current === mine
     setIsExporting(true)
     exportAllRows(INFINITE_LIST_ROW_CAP)
-      .then(setExported)
-      .catch(() => toast.error(t('dataTable.exportCsvFailed')))
-      .finally(() => setIsExporting(false))
+      .then((result) => isCurrent() && setExported(result))
+      .catch(() => isCurrent() && toast.error(t('dataTable.exportCsvFailed')))
+      .finally(() => isCurrent() && setIsExporting(false))
   }
 
   return (
@@ -85,9 +100,9 @@ export function AllPagesCsvButton<TData extends object>({
       <Button
         variant="outline"
         size="sm"
-        className="h-8 max-md:hidden"
+        className={enableMobileCsvExport ? 'h-11 md:h-8' : 'h-8 max-md:hidden'}
         title={t('dataTable.exportCsvTitleInfinite', { max: maxLabel })}
-        disabled={isLoading || isExporting}
+        disabled={isLoading || isExporting || getDataTableExportColumns(table).length === 0}
         onClick={start}
       >
         <Icon className={isExporting ? 'mr-2 h-4 w-4 animate-spin' : 'mr-2 h-4 w-4'} />
