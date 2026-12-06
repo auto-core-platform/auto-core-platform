@@ -171,8 +171,14 @@
         "description": "Description",
         "qty": "Qty",
         "price": "Price",
+        "picked": "Picked",
         "total": "Total"
       },
+      "releasePicks": "Reset picking",
+      "releasePicksTitle": "Reset picking?",
+      "releasePicksConfirm": "The parts go back to their bins.",
+      "releaseLinePicks": "Reset line",
+      "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
       "orderTotal": "Order Total",
       "totalAmount": "Total Amount:"

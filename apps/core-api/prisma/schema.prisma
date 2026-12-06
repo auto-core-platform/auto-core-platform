@@ -249,6 +249,7 @@ model Tenant {
   savedViewImports                 SavedViewImport[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
+  salesOrderItemPicks              SalesOrderItemPick[]
 
   @@map("tenants")
 }
@@ -395,6 +396,7 @@ model User {
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
+  salesOrderItemPicks               SalesOrderItemPick[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -1436,7 +1438,8 @@ model CatalogItem {
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
 
-  laborPackageItems LaborPackageItem[]
+  laborPackageItems   LaborPackageItem[]
+  salesOrderItemPicks SalesOrderItemPick[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -1483,6 +1486,8 @@ model StorageLocation {
   stagingWorkshopOrders    WorkshopOrder[]              @relation("WorkshopOrderStagingLocation")
   parkedVehicles           Vehicle[]                    @relation("VehicleLot")
   partsReservations        PartsReservation[]
+  salesPicksFromHere       SalesOrderItemPick[]         @relation("SalesPickSourceLocation")
+  salesPicksOnHere         SalesOrderItemPick[]         @relation("SalesPickPickLocation")
   tyreSets                 TyreSet[]
   tyreSetEventsFrom        TyreSetEvent[]               @relation("TyreSetEventFromLocation")
   tyreSetEventsTo          TyreSetEvent[]               @relation("TyreSetEventToLocation")
@@ -3864,11 +3869,43 @@ model SalesOrderItem {
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
 
+  picks SalesOrderItemPick[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("sales_order_items")
+}
+
+/// Stock picked for a sales order line (ADR-0044 section 10). The part sits on the site's `KOM` pick location,
+/// where `InventoryStock.quantity_reserved` holds `quantity - released_quantity - consumed_quantity`.
+model SalesOrderItemPick {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  sales_order_item_id String
+  sales_order_item    SalesOrderItem  @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id     String
+  catalog_item        CatalogItem     @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  source_location_id  String
+  source_location     StorageLocation @relation("SalesPickSourceLocation", fields: [tenant_id, site_id, source_location_id], references: [tenant_id, site_id, id])
+  pick_location_id    String
+  pick_location       StorageLocation @relation("SalesPickPickLocation", fields: [tenant_id, site_id, pick_location_id], references: [tenant_id, site_id, id])
+  quantity            Decimal         @db.Decimal(10, 3)
+  released_quantity   Decimal         @default(0) @db.Decimal(10, 3)
+  consumed_quantity   Decimal         @default(0) @db.Decimal(10, 3)
+  user_id             String?
+  user                User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([tenant_id])
+  @@index([sales_order_item_id])
+  @@index([tenant_id, pick_location_id, catalog_item_id])
+  @@map("sales_order_item_picks")
 }
 
 enum InvoiceStatus {

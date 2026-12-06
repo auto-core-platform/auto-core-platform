@@ -133,6 +133,28 @@ describe('Legal invoicing credit notes (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  /** Fakes only the wall clock (Date) so finalize sees `instant` as "now"; timers stay real. */
+  async function withClock<T>(instant: Date, run: () => Promise<T>): Promise<T> {
+    jest.useFakeTimers({
+      now: instant,
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'hrtime',
+        'performance',
+      ],
+    });
+    try {
+      return await run();
+    } finally {
+      jest.useRealTimers();
+    }
+  }
+
   /** Stable invoice date so credit-note tests can use fixed calendar dates on any CI day. */
   const fixtureInvoiceDate = new Date('2026-09-21T12:00:00.000Z');
 
@@ -515,6 +537,30 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
     const succeeded = firstResult.status === 201 ? firstResult : secondResult;
     expect(Number(succeeded.body.totalGross)).toBeLessThanOrEqual(originalGross);
+  });
+
+  it('AUT-1336: rejects finalizing a credit note dated after today without assigning a number', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const future = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const draft = await createDraftCredit(invoice.id, {
+      date: future,
+      reason: 'Future date attempt',
+      mode: 'FULL',
+    }).expect(201);
+
+    const rejected = await finalizeCredit(draft.body.id, 'future-date').expect(
+      422,
+    );
+    expect(rejected.body.code).toBe('CREDIT_DATE_IN_FUTURE');
+
+    const stored = await tenantPrisma.creditNote.findFirstOrThrow({
+      where: { id: draft.body.id },
+    });
+    expect(stored.status).toBe('DRAFT');
+    expect(stored.credit_number).toBeNull();
   });
 
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
@@ -1189,10 +1235,9 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
     expect(draft.body.date).toBe('2027-01-01');
 
-    const finalized = await finalizeCredit(
-      draft.body.id,
-      'aut-1068-midnight-1',
-    ).expect(201);
+    const finalized = await withClock(viennaNewYearInstant, () =>
+      finalizeCredit(draft.body.id, 'aut-1068-midnight-1').expect(201),
+    );
 
     expect(finalized.body.creditNumber).toMatch(/^CN-2027-\d{4}$/);
     expect(finalized.body.date).toBe('2027-01-01');
@@ -1236,9 +1281,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
       drafts.push(draft.body.id as string);
     }
 
-    const results = await Promise.all(
-      drafts.map((id, index) =>
-        finalizeCredit(id, `aut-1068-parallel-${index}`).expect(201),
+    const results = await withClock(viennaNewYearInstant, () =>
+      Promise.all(
+        drafts.map((id, index) =>
+          finalizeCredit(id, `aut-1068-parallel-${index}`).expect(201),
+        ),
       ),
     );
 

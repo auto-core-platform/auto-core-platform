@@ -41,6 +41,19 @@ export class SalesOrderItemResponseDto {
 
   @ApiProperty()
   tax_rate!: number;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '0.000',
+    description: 'Picked quantity still reserved on the pick location.',
+  })
+  picked_quantity?: string;
+}
+
+export class ReleaseSalesOrderPicksResponseDto {
+  @ApiProperty({ type: String, example: '3.000' })
+  released_quantity!: string;
 }
 
 export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
