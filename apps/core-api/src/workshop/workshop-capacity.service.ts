@@ -70,7 +70,10 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, index),
     );
     const from = localMidnightUtc(timezone, weekStart);
-    const to = localMidnightUtc(timezone, addIsoDays(weekStart, 7));
+    const to = localMidnightUtc(
+      timezone,
+      addIsoDays(weekStart, CAPACITY_DAY_COUNT),
+    );
 
     const [bays, holidays, orders] = await Promise.all([
       this.prisma.bay.findMany({

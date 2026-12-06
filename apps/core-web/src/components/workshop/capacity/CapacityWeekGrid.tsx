@@ -17,7 +17,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <Table fixed className="min-w-[860px] border-separate border-spacing-0">
+      <Table fixed className="min-w-[980px] border-separate border-spacing-0">
         <TableCaption className="sr-only">{t('capacity.weekGrid.caption')}</TableCaption>
         <TableHeader>
           <TableRow className="border-0 hover:bg-transparent">

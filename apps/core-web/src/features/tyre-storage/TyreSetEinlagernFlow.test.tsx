@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   action: vi.fn(),
   vehicleSets: { data: [] as unknown[] },
+  locations: [] as Array<{ id: string; code: string; name?: string; type: string }>,
   customer: {
     id: 'cust-1', type: 'PRIVATE', first_name: 'Anna', last_name: 'Berger',
     vehicles: [{ id: 'veh-1', make: 'VW', model: 'Golf', year: 2019, plate: 'W-1130R' }],
@@ -37,11 +38,7 @@ vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
 }))
 vi.mock('@/api/locations', () => ({
-  useLocations: () => ({ data: [
-    { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
-    { id: 'rack-2', code: 'R2', type: 'customer_storage' },
-    { id: 'wh-1', code: 'WH', type: 'warehouse' },
-  ] }),
+  useLocations: () => ({ data: mocks.locations }),
 }))
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
@@ -93,6 +90,11 @@ beforeEach(() => {
   mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
   mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
   mocks.vehicleSets = { data: [] }
+  mocks.locations = [
+    { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
+    { id: 'rack-2', code: 'R2', type: 'customer_storage' },
+    { id: 'wh-1', code: 'WH', type: 'warehouse' },
+  ]
   vi.mocked(toast.success).mockClear()
   vi.mocked(toast.error).mockClear()
   window.localStorage.clear()
@@ -100,6 +102,17 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('TyreSetEinlagernFlow', () => {
+  it.each([
+    ['no customer_storage location', [{ id: 'wh-1', code: 'WH', type: 'warehouse' }], true],
+    ['one customer_storage location', [{ id: 'rack-1', code: 'R1', type: 'customer_storage' }], false],
+  ])('rack hint with %s: shown=%s', async (_name, locations, shown) => {
+    mocks.locations = locations
+    renderFlow({ customerId: 'cust-1' })
+    await screen.findByRole('combobox', { name: e.rack })
+    expect(Boolean(screen.queryByTestId('no-rack-hint'))).toBe(shown)
+    if (shown) expect(screen.getByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink })).toHaveAttribute('href', '/settings/locations')
+  })
+
   it('creates, measures and stores the set with one request and opens the detail', async () => {
     const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
     await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
