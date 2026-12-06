@@ -525,7 +525,8 @@ test.describe('Credit notes UI', () => {
       await page.getByLabel(DE_FINANCE.columns.reason).fill('Partial correction');
       await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
       await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-      await expect(page.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent);
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent);
       expect(problems).toEqual([]);
       await testInfo.attach(`credit-note-partial-create-${typed.replace(/[,.]/g, (c) => (c === ',' ? 'comma' : 'dot'))}`, {
         body: await page.screenshot(),
