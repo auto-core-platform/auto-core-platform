@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label'
 type TenantStatusActionProps = {
   tenant: PlatformTenant
   isPending: boolean
-  onConfirm: (nextIsActive: boolean) => Promise<void>
+  onConfirm: (nextIsActive: boolean) => Promise<boolean>
 }
 
 /** Own action for (de)activating a tenant; deactivation needs a confirmation (name typed when members exist). */
@@ -36,8 +36,7 @@ export function TenantStatusAction({ tenant, isPending, onConfirm }: TenantStatu
   }
 
   const handleConfirm = async () => {
-    await onConfirm(!tenant.isActive)
-    close(false)
+    if (await onConfirm(!tenant.isActive)) close(false)
   }
 
   const count = tenant.memberCount

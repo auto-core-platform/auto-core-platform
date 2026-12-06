@@ -159,7 +159,7 @@ function TenantStatusRow({
 }: {
   tenant: PlatformTenant
   isPending: boolean
-  onConfirm: (nextIsActive: boolean) => Promise<void>
+  onConfirm: (nextIsActive: boolean) => Promise<boolean>
 }) {
   const { t } = useTranslation('platform')
   return (
@@ -290,7 +290,7 @@ export default function PlatformTenantsPage() {
     data: { name?: string; slug?: string; isActive?: boolean },
     successMessage: string,
   ) => {
-    if (!selectedTenant) return
+    if (!selectedTenant) return false
 
     try {
       const updatedTenant = await updateMutation.mutateAsync({ id: selectedTenant.id, data })
@@ -298,8 +298,10 @@ export default function PlatformTenantsPage() {
       toast.success(successMessage)
       setSelectedTenant(updatedTenant)
       setEditFormState(toEditFormState(updatedTenant))
+      return true
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('tenants.toast.updateFailed')))
+      return false
     }
   }
 
@@ -458,7 +460,7 @@ export default function PlatformTenantsPage() {
 
           {selectedTenant ? (
             <TenantStatusRow
-              tenant={selectedTenant}
+              tenant={detailTenant ?? selectedTenant}
               isPending={updateMutation.isPending}
               onConfirm={handleStatusChange}
             />

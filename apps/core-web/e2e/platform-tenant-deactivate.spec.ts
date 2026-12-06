@@ -9,6 +9,20 @@ const T = dePlatform.tenants;
 
 type MockTenant = { id: string; name: string; slug: string; isActive: boolean; memberCount: number };
 
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  page.on("requestfailed", (request) => problems.push(`requestfailed: ${request.url()}`));
+  page.on("response", (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
+
 async function mockTenants(page: Page, tenant: MockTenant) {
   const patches: Record<string, unknown>[] = [];
 
@@ -50,6 +64,7 @@ for (const viewport of [
 
     test("saving name/slug never sends isActive; cancel keeps the tenant active", async ({ page }, testInfo) => {
       const tenant: MockTenant = { id: "t1", name: "Default Workshop", slug: "default-workshop", isActive: true, memberCount: 5 };
+      const problems = watchForErrors(page);
       const { patches } = await mockTenants(page, tenant);
 
       const sheet = await openDetail(page, tenant.name);
@@ -69,10 +84,12 @@ for (const viewport of [
       expect(patches).toHaveLength(1);
       await expect(sheet.getByText(`${T.form.status}: ${T.form.statusActive}`)).toBeVisible();
       await shot(page, testInfo, `tenant-deactivate-cancelled-still-active-de-${viewport.label}`);
+      expect(problems).toEqual([]);
     });
 
     test("typing the tenant name enables deactivation, then reactivation is possible", async ({ page }, testInfo) => {
       const tenant: MockTenant = { id: "t1", name: "Default Workshop", slug: "default-workshop", isActive: true, memberCount: 5 };
+      const problems = watchForErrors(page);
       const { patches } = await mockTenants(page, tenant);
 
       const sheet = await openDetail(page, tenant.name);
@@ -89,6 +106,7 @@ for (const viewport of [
       await page.getByRole("dialog", { name: /aktivieren\?/ }).getByRole("button", { name: T.activate.confirm }).click();
       await expect.poll(() => patches.length).toBe(2);
       expect(patches[1]).toEqual({ isActive: true });
+      expect(problems).toEqual([]);
     });
 
     test("tenant without members needs no typed name", async ({ page }) => {
