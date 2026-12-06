@@ -14,7 +14,7 @@ const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
 const TASK_PATCH = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1(\\?.*)?$`)
 const DRAFT_INVOICE = /\/api\/invoices\/drafts(\?.*)?$/
 
-function draftEstimate() {
+function estimateWith(status: 'DRAFT' | 'SENT') {
   return {
     id: 'est-aut-2023',
     workshop_order_id: ORDER_ID,
@@ -25,8 +25,8 @@ function draftEstimate() {
       {
         id: 'v1',
         version: 1,
-        status: 'DRAFT',
-        sent_at: null,
+        status,
+        sent_at: status === 'SENT' ? '2026-10-10T08:05:00.000Z' : null,
         valid_from: null,
         valid_until: null,
         total_net: '206.10',
@@ -55,7 +55,11 @@ const NOT_APPROVED_REFUSAL = {
   estimateStatus: 'DRAFT',
 }
 
-async function mockOrder(page: Page, status: 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED' = 'IN_PROGRESS') {
+async function mockOrder(
+  page: Page,
+  status: 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED' = 'IN_PROGRESS',
+  estimateStatus: 'DRAFT' | 'SENT' = 'DRAFT',
+) {
   const customer = createMockCustomer()
   const order = createMockWorkshopOrder({
     id: ORDER_ID,
@@ -76,7 +80,7 @@ async function mockOrder(page: Page, status: 'IN_PROGRESS' | 'COMPLETED' | 'INVO
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [draftEstimate()] }) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimateWith(estimateStatus)] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) })
@@ -85,7 +89,7 @@ async function mockOrder(page: Page, status: 'IN_PROGRESS' | 'COMPLETED' | 'INVO
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/v1'), async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...draftEstimate().versions[0], estimate_id: 'est-aut-2023' }) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...estimateWith(estimateStatus).versions[0], estimate_id: 'est-aut-2023' }) })
   })
 }
 
@@ -105,6 +109,25 @@ async function mockTaskPatch(page: Page) {
   return bodies
 }
 
+/**
+ * Failed responses of the flow's own endpoints (tasks, invoice drafts, estimates) and the console errors they cause, to
+ * prove the gate adds no network error: the server's 409 stays a backstop. Unmocked side endpoints of the page answer
+ * 502 in this mocked setup and are not part of the flow.
+ */
+function watchErrors(page: Page) {
+  const problems: string[] = []
+  const flowUrl = /\/api\/(workshop\/orders\/[^/]+\/(tasks|estimates)|invoices\/drafts|workshop\/estimates)/
+  page.on('response', (response) => {
+    if (flowUrl.test(response.url()) && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
+  })
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /\b4\d\d\b/.test(message.text()) && !message.text().includes('502')) {
+      problems.push(`console: ${message.text()}`)
+    }
+  })
+  return problems
+}
+
 async function openAndCompleteLastTask(page: Page) {
   const corePage = new AutoCorePage(page, 'Order')
   await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
@@ -112,27 +135,54 @@ async function openAndCompleteLastTask(page: Page) {
 }
 
 test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
-  test('completing the last task warns with three options and names the estimate', async ({ page }, testInfo) => {
+  test('completing the last task warns before anything is sent, with every option fully visible', async ({ page }, testInfo) => {
     await mockOrder(page)
     const bodies = await mockTaskPatch(page)
+    const problems = watchErrors(page)
 
     await openAndCompleteLastTask(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht freigegeben' })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Freigabe erfassen' })).toBeVisible()
+    await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Entwurf – noch nicht gesendet')
     await expect(dialog.getByRole('button', { name: 'Ohne Freigabe fortfahren' })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Abbrechen' })).toBeVisible()
-    expect(bodies).toHaveLength(1)
+    // A draft cannot be approved yet, so the option is not offered.
+    await expect(dialog.getByRole('button', { name: 'Freigabe erfassen' })).toHaveCount(0)
+    const box = (await dialog.boundingBox())!
+    for (const button of await dialog.getByRole('button').all()) {
+      const rect = (await button.boundingBox())!
+      expect(rect.x).toBeGreaterThanOrEqual(box.x)
+      expect(rect.x + rect.width).toBeLessThanOrEqual(box.x + box.width)
+    }
+    expect(bodies).toHaveLength(0)
+    expect(problems).toEqual([])
     await testInfo.attach('aut-2023-estimate-gate-dialog-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
 
+  test('a sent estimate offers "Freigabe erfassen", which opens "Bestätigung erfassen"', async ({ page }, testInfo) => {
+    await mockOrder(page, 'IN_PROGRESS', 'SENT')
+    await mockTaskPatch(page)
+
+    await openAndCompleteLastTask(page)
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Gesendet – Kunde ausstehend')
+    await testInfo.attach('aut-2023-estimate-gate-dialog-sent-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
+
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+  })
+
   test('proceeding without approval needs a reason and sends it with the repeat', async ({ page }, testInfo) => {
     await mockOrder(page)
     const bodies = await mockTaskPatch(page)
+    const problems = watchErrors(page)
 
     await openAndCompleteLastTask(page)
     const dialog = page.getByRole('dialog')
@@ -146,8 +196,9 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await dialog.getByRole('button', { name: 'Fortfahren' }).click()
 
     await expect(dialog).toBeHidden()
-    expect(bodies).toHaveLength(2)
-    expect(bodies[1]).toMatchObject({ status: 'DONE', estimateOverrideReason: 'Kunde telefonisch einverstanden' })
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).toMatchObject({ status: 'DONE', estimateOverrideReason: 'Kunde telefonisch einverstanden' })
+    expect(problems).toEqual([])
   })
 
   test('cancelling leaves the task open and sends nothing more', async ({ page }) => {
@@ -158,18 +209,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
 
     await expect(page.getByRole('dialog')).toBeHidden()
-    expect(bodies).toHaveLength(1)
-  })
-
-  test('record approval closes the warning and brings the estimate card into view', async ({ page }) => {
-    await mockOrder(page)
-    await mockTaskPatch(page)
-
-    await openAndCompleteLastTask(page)
-    await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
-
-    await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.locator('#workshop-estimate-card')).toBeInViewport()
+    expect(bodies).toHaveLength(0)
   })
 
   test('the warning shows in English too', async ({ page }) => {
@@ -185,7 +225,6 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'Estimate KV-2026-0004 not approved' })).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Record approval' })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Continue without approval' })).toBeVisible()
   })
 
@@ -213,7 +252,8 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await dialog.getByRole('button', { name: 'Fortfahren' }).click()
 
     await expect(dialog).toBeHidden()
-    expect(draftBodies[1]).toMatchObject({ workshopOrderId: ORDER_ID, estimateOverrideReason: 'Kunde mündlich einverstanden' })
+    expect(draftBodies).toHaveLength(1)
+    expect(draftBodies[0]).toMatchObject({ workshopOrderId: ORDER_ID, estimateOverrideReason: 'Kunde mündlich einverstanden' })
   })
 
   test('the warning is usable at 375px with 44px targets', async ({ page }, testInfo) => {

@@ -178,7 +178,15 @@ describe('WorkshopTaskService', () => {
           }),
         }),
       });
-      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalled();
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'wo-1',
+          tenant_id: '00000000-0000-0000-0000-000000000001',
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          site_id: 'site-1',
+        },
+        data: { status: WorkshopOrderStatus.COMPLETED },
+      });
     });
 
     it('does not ask while other tasks are still open', async () => {

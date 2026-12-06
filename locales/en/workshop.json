@@ -1976,6 +1976,12 @@
     "confirmProceed": "Continue",
     "cancel": "Cancel",
     "reasonLabel": "Reason",
-    "reasonPlaceholder": "Why without approval?"
+    "reasonPlaceholder": "Why without approval?",
+    "status": {
+      "DRAFT": "Draft – not sent yet",
+      "SENT": "Sent – awaiting customer",
+      "DECLINED": "Declined by the customer",
+      "EXPIRED": "Expired"
+    }
   }
 }

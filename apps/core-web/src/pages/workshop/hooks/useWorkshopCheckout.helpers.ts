@@ -68,14 +68,16 @@ export function createWorkshopCheckoutEventHandlers(params: {
   const createDraft = async (reason?: string): Promise<void> => {
     if (!params.canCreateDraftInCheckout || !params.orderId) return
     const gate = params.estimateGate
+    const orderId = params.orderId
+    const resume = (text?: string) => createDraft(text ?? '')
+    // Ask before sending, so the refusal of the server stays a backstop.
+    if (reason === undefined && gate && (await gate.intercept(orderId, resume))) return
     const id = await executeCreateDraftInvoice(
-      params.orderId,
+      orderId,
       params.createDraftInvoice,
       gate && {
-        reason,
-        // Ask once whether to record the approval or continue with a reason, then repeat with it.
-        onNotApproved: (estimateNumber) =>
-          gate.request({ estimateNumber, resume: (text) => createDraft(text) }),
+        reason: reason || undefined,
+        onNotApproved: (estimateNumber) => void gate.request({ orderId, estimateNumber, resume }),
       },
     )
     if (id) params.setCheckoutInvoiceIdOverride(id)

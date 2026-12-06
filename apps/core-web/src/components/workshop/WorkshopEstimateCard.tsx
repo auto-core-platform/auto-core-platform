@@ -1,4 +1,3 @@
-import { ESTIMATE_CARD_ELEMENT_ID } from '@/features/workshop/estimate-not-approved'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
@@ -614,6 +613,11 @@ interface EstimateVersionsProps {
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }
 
+/** A completed or invoiced order can no longer send its estimate. Other states keep their usual send rules. */
+function isOrderClosedForEstimate(canEdit: boolean, orderStatus: string): boolean {
+  return !canEdit && (orderStatus === 'COMPLETED' || orderStatus === 'INVOICED')
+}
+
 /** AUT-2023: an open estimate of a completed or invoiced order stays unsent; the card says why. */
 function EstimateOrderClosedNote({
   latest,
@@ -675,7 +679,7 @@ function EstimateVersions({
 }: EstimateVersionsProps) {
   const newestFirst = [...versions].reverse()
   const latestIsDraft = latest?.status === 'DRAFT'
-  const orderClosed = !canEdit
+  const orderClosed = isOrderClosedForEstimate(canEdit, orderStatus)
 
   return (
     <>
@@ -1014,7 +1018,7 @@ export function WorkshopEstimateCard({
   })
 
   return (
-    <Card id={ESTIMATE_CARD_ELEMENT_ID} className='min-w-0 max-w-full'>
+    <Card className='min-w-0 max-w-full'>
       <EstimateHeader
         estimate={estimate}
         latest={latest}

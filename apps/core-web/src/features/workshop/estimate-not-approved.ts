@@ -8,10 +8,3 @@ export function estimateNotApprovedNumber(error: unknown): string | null {
   if (normalized?.code !== ESTIMATE_NOT_APPROVED_CODE) return null
   return normalized.params.estimateNumber ?? ''
 }
-
-/** Scrolls the estimate card into view so the advisor can record the customer's approval there. */
-export function scrollToEstimateCard(): void {
-  document.getElementById(ESTIMATE_CARD_ELEMENT_ID)?.scrollIntoView?.({ block: 'center' })
-}
-
-export const ESTIMATE_CARD_ELEMENT_ID = 'workshop-estimate-card'

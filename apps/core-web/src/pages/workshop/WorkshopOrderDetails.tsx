@@ -1,4 +1,3 @@
-import { EstimateApprovalProvider } from "./components/EstimateNotApprovedDialog";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -55,11 +54,7 @@ export function WorkshopOrderDetails() {
 
   if (isLoading) return <OrderLoading />;
   if (!order) return <OrderNotFound />;
-  return (
-    <EstimateApprovalProvider>
-      <WorkshopOrderView order={order} />
-    </EstimateApprovalProvider>
-  );
+  return <WorkshopOrderView order={order} />;
 }
 
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {

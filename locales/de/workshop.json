@@ -1976,6 +1976,12 @@
     "confirmProceed": "Fortfahren",
     "cancel": "Abbrechen",
     "reasonLabel": "Grund",
-    "reasonPlaceholder": "Warum ohne Freigabe?"
+    "reasonPlaceholder": "Warum ohne Freigabe?",
+    "status": {
+      "DRAFT": "Entwurf – noch nicht gesendet",
+      "SENT": "Gesendet – Kunde ausstehend",
+      "DECLINED": "Vom Kunden abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    }
   }
 }

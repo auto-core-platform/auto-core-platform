@@ -313,7 +313,7 @@ describe('work order row actions', () => {
     })
     expect(saved).toBe(false)
     expect(onNotApproved).not.toHaveBeenCalled()
-    expect(errorSpy).toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledWith('orderDetail.toast.taskStatusUpdateFailed')
   })
 
   // AUT-949 Scenario 6: task status change shows a success toast with Undo that restores the previous status.

@@ -1,3 +1,4 @@
+import { EstimateApprovalProvider } from '@/pages/workshop/components/EstimateNotApprovedDialog'
 import {
   BrowserRouter as Router,
   matchPath,
@@ -173,6 +174,7 @@ function AppShell({
 
   return (
     <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenant?.id ?? null}>
+      <EstimateApprovalProvider>
       <DashboardWidgetsProvider userKey={effectiveUserKey}>
         <RealtimeDashboardSyncProvider>
           <>
@@ -215,6 +217,7 @@ function AppShell({
           </>
         </RealtimeDashboardSyncProvider>
       </DashboardWidgetsProvider>
+      </EstimateApprovalProvider>
     </SavedViewsProvider>
   )
 }
