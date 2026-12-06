@@ -256,7 +256,7 @@ test.describe('Credit notes UI', () => {
     test(`WHEN quantity ${typed} is typed in the draft THEN autosave PATCHes ${sent} and shows no error`, async ({
       page,
     }, testInfo) => {
-        await mockShellApis(page);
+      await mockShellApis(page);
       const problems = watchForErrors(page);
       const patchBodies: Array<{ lines?: Array<{ originalItemId: string; quantity: string }> }> = [];
       const draftCredit = createMockCreditNote({
