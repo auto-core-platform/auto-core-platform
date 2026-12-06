@@ -64,11 +64,19 @@ export const SCANNER_OPERATION_TABLE = {
     'ARTICLE_ACCEPTING',
     'purchase.order.read',
   ),
+  GetArticleAcceptingContainerSummaries: read(
+    'ARTICLE_ACCEPTING',
+    'purchase.order.read',
+  ),
   InitArticleAcceptingContainer: write(
     'ARTICLE_ACCEPTING',
     'purchase.order.receive',
   ),
   UpdateAcceptedArticleQuantity: write(
+    'ARTICLE_ACCEPTING',
+    'purchase.order.receive',
+  ),
+  UpdateAcceptedArticleQuantityForLineItem: write(
     'ARTICLE_ACCEPTING',
     'purchase.order.receive',
   ),
