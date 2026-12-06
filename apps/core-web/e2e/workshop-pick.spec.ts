@@ -116,6 +116,16 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123') {
     }),
   ];
 
+  await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/pick-availability(\\?.*)?$`), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        lines: [{ workshopTaskLineItemId: 'line-1', remaining: '2', shortage: '0' }],
+      }),
+    });
+  });
+
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     await route.fulfill({
       status: 200,
@@ -384,6 +394,36 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(toast).toHaveCSS('opacity', '1');
     await expect(page.getByText('Die Anfrage konnte nicht verarbeitet werden.')).toHaveCount(0);
     await testInfo.attach('pick-drawer-shortage-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('marks a line without stock as Fehlmenge before picking', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    // Registered last, so it wins over the base mock (no shortage).
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            lines: [{ workshopTaskLineItemId: 'line-1', remaining: '2', shortage: '1' }],
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const marker = page.getByTestId('pick-line-shortage');
+    await expect(marker).toBeVisible();
+    await expect(marker).toHaveText(PICK.drawer.shortage.replace('{{qty}}', '1'));
+    await testInfo.attach('pick-drawer-line-shortage-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

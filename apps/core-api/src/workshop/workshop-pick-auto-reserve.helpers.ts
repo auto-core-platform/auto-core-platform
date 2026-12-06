@@ -1,6 +1,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import {
   LocationType,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
   PartsReservationKind,
   PartsReservationStatus,
   Prisma,
@@ -201,4 +203,89 @@ export async function reserveMissingPickQuantities(
     );
     reservationsByLine.set(line.id, [...existing, ...created]);
   }
+}
+
+export type PickAvailabilityLine = {
+  workshopTaskLineItemId: string;
+  remaining: string;
+  shortage: string;
+};
+
+/**
+ * Read-only Fehlmenge per catalog part line still waiting to be picked: what neither an open reservation nor free
+ * stock at the active site's bins covers. Mirrors what `reserveMissingPickQuantities` would do at pick time.
+ */
+export async function calculatePickAvailability(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  orderId: string,
+): Promise<PickAvailabilityLine[]> {
+  const lines = await tx.workshopTaskLineItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      type: WorkshopLineItemType.PART,
+      catalog_item_id: { not: null },
+      part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      workshop_task: { tenant_id: tenantId, workshop_order_id: orderId },
+    },
+    select: {
+      id: true,
+      catalog_item_id: true,
+      quantity: true,
+      parts_reservations: {
+        where: {
+          tenant_id: tenantId,
+          kind: PartsReservationKind.ON_HAND,
+          status: {
+            in: [PartsReservationStatus.OPEN, PartsReservationStatus.STAGED],
+          },
+        },
+        select: { quantity: true, quantity_received: true, status: true },
+      },
+    },
+    orderBy: { id: 'asc' },
+  });
+  const freeByItem = new Map<string, Decimal>();
+  const result: PickAvailabilityLine[] = [];
+  for (const line of lines) {
+    const catalogItemId = line.catalog_item_id as string;
+    if (!freeByItem.has(catalogItemId)) {
+      const stocks = await findReservableStocks(
+        tx,
+        tenantId,
+        siteId,
+        catalogItemId,
+      );
+      freeByItem.set(
+        catalogItemId,
+        stocks.reduce((sum, stock) => sum.add(stock.available), new Decimal(0)),
+      );
+    }
+    const received = line.parts_reservations.reduce(
+      (sum, reservation) => sum.add(reservation.quantity_received),
+      new Decimal(0),
+    );
+    const remaining = Decimal.max(line.quantity.sub(received), new Decimal(0));
+    const covered = line.parts_reservations
+      .filter(
+        (reservation) => reservation.status === PartsReservationStatus.OPEN,
+      )
+      .reduce(
+        (sum, reservation) =>
+          sum.add(reservation.quantity.sub(reservation.quantity_received)),
+        new Decimal(0),
+      );
+    const free = freeByItem.get(catalogItemId) as Decimal;
+    // Free stock is shared by every line of the same article on the order.
+    const fromStock = Decimal.min(Decimal.max(remaining.sub(covered), 0), free);
+    freeByItem.set(catalogItemId, free.sub(fromStock));
+    const shortage = Decimal.max(remaining.sub(covered).sub(fromStock), 0);
+    result.push({
+      workshopTaskLineItemId: line.id,
+      remaining: remaining.toString(),
+      shortage: shortage.toString(),
+    });
+  }
+  return result;
 }

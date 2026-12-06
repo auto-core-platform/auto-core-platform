@@ -505,6 +505,7 @@
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
+      "shortage": "Fehlmenge {{qty}}",
       "pickAll": "Alles kommissionieren",
       "colPart": "Teil",
       "colTask": "Aufgabe",

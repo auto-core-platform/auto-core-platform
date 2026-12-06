@@ -635,6 +635,62 @@ describe('WorkshopPickPartsService', () => {
     expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
     expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['no stock', 2, [], 0, '2', '2'],
+    ['partial stock', 5, [], 2, '5', '3'],
+    ['enough free stock', 2, [], 9, '2', '0'],
+    [
+      'an open reservation covers the rest',
+      3,
+      [reservationRow({ quantity: new Prisma.Decimal(2) })],
+      1,
+      '3',
+      '0',
+    ],
+  ])(
+    'reports the Fehlmenge of a pending line without reserving: %s',
+    async (
+      _name,
+      lineQuantity,
+      reservations,
+      freeStock,
+      remaining,
+      shortage,
+    ) => {
+      arrangeShortagePick({ lineQuantity, reservations, freeStock });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(lineQuantity),
+          parts_reservations: reservations,
+        },
+      ]);
+
+      const result = await service.getPickAvailability('wo-1');
+
+      expect(result.lines).toEqual([
+        { workshopTaskLineItemId: 'line-1', remaining, shortage },
+      ]);
+      const stockQuery = mockPrisma.inventoryStock.findMany.mock.calls[0][0];
+      expect(stockQuery.where).toMatchObject({
+        tenant_id: '00000000-0000-0000-0000-000000000001',
+        site_id: 'site-1',
+      });
+      expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
+      expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('answers 404 for an order outside the active site', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
+
+    await expect(service.getPickAvailability('wo-x')).rejects.toThrow(
+      'Workshop order wo-x not found',
+    );
+  });
+
   it('rejects source reservations outside the active site before ledger writes', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-1',
