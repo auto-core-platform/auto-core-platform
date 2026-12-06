@@ -1,9 +1,19 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { CreditNoteStatus, PaymentStatus, Prisma } from '@prisma/client';
+import {
+  CreditNoteStatus,
+  InvoiceStatus,
+  PaymentStatus,
+  Prisma,
+  type Invoice,
+} from '@prisma/client';
 import { bankOutstanding } from '../bank-reconciliation/bank-outstanding.js';
 import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
-import { resolveSettlementAmount } from './settlement-snapshot.validation.js';
+import {
+  assertSettlementInvoiceSlice,
+  resolveSettlementAmount,
+} from './settlement-snapshot.validation.js';
+import { buildSettlementSnapshot } from './settlement.test-fixtures.js';
 
 type Fixture = {
   gross: string;
@@ -133,6 +143,45 @@ describe('resolveSettlementAmount (AUT-1069 cash-desk amount)', () => {
       );
       expect(computeInvoiceBalance(toInput(fixture)).outstanding.toFixed(2)).toBe(
         bank.toFixed(2),
+      );
+    }
+  });
+});
+
+function makeInvoice(overrides: Partial<Invoice>): Invoice {
+  return {
+    id: 'inv-1',
+    status: InvoiceStatus.ISSUED,
+    workshop_order_id: null,
+    sales_order_id: null,
+    vehicle_sale_id: null,
+    tax_mode: 'STANDARD',
+    currency: 'EUR',
+    total_gross: new Prisma.Decimal('120.00'),
+    snapshot: buildSettlementSnapshot(),
+    ...overrides,
+  } as unknown as Invoice;
+}
+
+describe('assertSettlementInvoiceSlice (AUT-1600 any invoice source)', () => {
+  it('accepts an ISSUED invoice from a workshop order and from a sales order (counter sale)', () => {
+    for (const overrides of [
+      { workshop_order_id: 'wo-1' },
+      { sales_order_id: 'so-1' },
+    ]) {
+      const invoice = makeInvoice(overrides);
+      expect(assertSettlementInvoiceSlice(invoice)).toBe(invoice.snapshot);
+    }
+  });
+
+  it('still rejects DRAFT and PAID invoices with SETTLEMENT_NOT_IN_SLICE', () => {
+    for (const status of [InvoiceStatus.DRAFT, InvoiceStatus.PAID]) {
+      expect(() => assertSettlementInvoiceSlice(makeInvoice({ status }))).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
+          }),
+        }),
       );
     }
   });
