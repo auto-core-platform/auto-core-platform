@@ -2488,7 +2488,7 @@
       "params": []
     },
     "STAGING_TOTE_OCCUPIED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "STALE_CATALOG": {
