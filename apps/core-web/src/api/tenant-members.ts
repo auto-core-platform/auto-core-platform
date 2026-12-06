@@ -21,9 +21,10 @@ export const tenantMemberKeys = {
   detail: (id: string) => [...tenantMemberKeys.all, 'detail', id] as const,
 }
 
-export function useTenantMembers(options?: ListTenantMembersOptions) {
+export function useTenantMembers(options?: ListTenantMembersOptions, queryOptions?: { enabled?: boolean }) {
   return useQuery<TenantMembersListResponse>({
     queryKey: tenantMemberKeys.list(options),
+    enabled: queryOptions?.enabled ?? true,
     queryFn: async () => {
       const params = new URLSearchParams()
 

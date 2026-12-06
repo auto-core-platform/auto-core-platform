@@ -42,7 +42,10 @@ export function PartsSection({ partItems, isDone, onRequestPart }: PartsSectionP
                     {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}
                   </span>
                   {lineItem.partExecutionStatus && (
-                    <StatusBadge status={lineItem.partExecutionStatus} />
+                    <StatusBadge
+                      status={lineItem.partExecutionStatus}
+                      label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus}`)}
+                    />
                   )}
                 </div>
               </li>

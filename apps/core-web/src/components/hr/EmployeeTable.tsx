@@ -16,6 +16,8 @@ import {
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
+import { useEmployeeAccounts } from '@/components/hr/employee-account'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -84,7 +86,12 @@ function getLanguageLabel(code: string | null | undefined, t: TFunction<'hr'>) {
   return formatSourceLanguage(code)
 }
 
-function matchesEmployeeSearch(employee: Employee, term: string, t: TFunction<'hr'>) {
+function matchesEmployeeSearch(
+  employee: Employee,
+  term: string,
+  t: TFunction<'hr'>,
+  accountLabels: Map<string, string>,
+) {
   if (!term) return true
 
   const haystack = [
@@ -98,8 +105,7 @@ function matchesEmployeeSearch(employee: Employee, term: string, t: TFunction<'h
     employee.hiredOn ?? t('employees.notSet'),
     String(employee.annualLeaveMinutes),
     String(employee.remainingLeaveMinutes),
-    employee.userId ?? '',
-    employee.userId ? t('employees.columns.login') : t('employees.notLinked'),
+    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -386,12 +392,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   }, [sheetScheduleQuery.data])
 
   const hasHrEditAccess = canEditHr
+  const accounts = useEmployeeAccounts(canEditHr)
+  const accountLabels = accounts.labels
   const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
-    return employees.filter((employee) => matchesEmployeeSearch(employee, term, t))
-  }, [employees, queryParams.search, t])
+    return employees.filter((employee) => matchesEmployeeSearch(employee, term, t, accountLabels))
+  }, [accountLabels, employees, queryParams.search, t])
 
   const sortedEmployees = React.useMemo(
     () => sortEmployees(filteredEmployees, queryParams.sortField, queryParams.sortDirection),
@@ -420,6 +428,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleDelete,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    handleAccountChange,
+    accountError,
   } = useEmployeeTableActions({
     createMutation,
     updateMutation,
@@ -642,11 +652,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         accessorKey: 'userId',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.login')} />,
         cell: ({ row }) => (
-          <span className='font-mono text-xs'>{row.original.userId ?? t('employees.notLinked')}</span>
+          <EmployeeAccountCell
+            employee={row.original}
+            accountLabels={accountLabels}
+          />
         ),
       },
     ],
-    [hasHrEditAccess, openDetails, runUpdate, t],
+    [accountLabels, hasHrEditAccess, openDetails, runUpdate, t],
   )
 
   return (
@@ -837,10 +850,17 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                     />
                   </p>
                 </div>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.login')}</Label>
-                  <p className='break-all font-mono text-xs'>{selectedEmployee.userId ?? t('employees.notLinked')}</p>
-                </div>
+                <EmployeeAccountField
+                  employee={selectedEmployee}
+                  members={accounts.members}
+                  membersLoading={accounts.isLoading}
+                  membersFailed={accounts.isError}
+                  accountLabels={accountLabels}
+                  canEdit={hasHrEditAccess}
+                  disabled={updateMutation.isPending}
+                  error={accountError}
+                  onChange={handleAccountChange}
+                />
               </div>
 
               <WorkScheduleEditor

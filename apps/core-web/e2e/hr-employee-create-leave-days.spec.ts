@@ -52,6 +52,9 @@ for (const width of [1280, 375]) {
       if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
     })
 
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
+    )
     let postedBody: Record<string, unknown> | null = null
     let employees: unknown[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), async (route) => {

@@ -1,8 +1,10 @@
 import { renderHook, act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 
 import type { Employee, useCreateEmployee, useDeleteEmployee, useUpdateEmployee } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
+import deErrors from '../../../../../locales/de/errors.json'
 import deHr from '../../../../../locales/de/hr.json'
 import {
   applyCarryoverBalanceUpdate,
@@ -209,5 +211,81 @@ describe('useEmployeeTableActions hook', () => {
     })
 
     expect(mutateAsync).toHaveBeenCalledWith('emp-1')
+  })
+
+  function renderAccountHook(updateMutateAsync: ReturnType<typeof vi.fn>, setSelectedEmployee = vi.fn()) {
+    return renderHook(() =>
+      useEmployeeTableActions({
+        createMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useCreateEmployee>,
+        updateMutation: { mutateAsync: updateMutateAsync, isPending: false } as unknown as ReturnType<
+          typeof useUpdateEmployee
+        >,
+        deleteMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useDeleteEmployee>,
+        patchLeaveBalanceMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<
+          typeof usePatchLeaveBalance
+        >,
+        hasHrEditAccess: true,
+        selectedEmployee: { ...dummyEmployee, userId: null },
+        setSelectedEmployee,
+        formState: {
+          name: '',
+          role: 'MECHANIC',
+          sortOrder: '0',
+          motherLanguageCode: '',
+          hiredOn: '',
+          annualLeaveDays: '',
+        },
+        setFormState: vi.fn(),
+        onCreateOpenChange: vi.fn(),
+        sheetAllowanceDays: '',
+        sheetAvgMinutes: 480,
+        carryoverMinutes: '0',
+        setCarryoverMinutes: vi.fn(),
+      }),
+    )
+  }
+
+  it('links the account and reports success', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const setSelectedEmployee = vi.fn()
+    const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleAccountChange('user-1')
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { userId: 'user-1' } })
+    expect(successSpy).toHaveBeenCalledWith(deHr.employees.toast.accountLinked)
+    const updater = setSelectedEmployee.mock.calls[0][0] as (current: Employee | null) => Employee | null
+    expect(updater({ ...dummyEmployee, userId: null })?.userId).toBe('user-1')
+  })
+
+  it('shows the translated domain error when the account is already linked (409)', async () => {
+    const mutateAsync = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('conflict'), { status: 409, data: { code: 'EMPLOYEE_USER_ALREADY_LINKED' } }))
+    const setSelectedEmployee = vi.fn()
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleAccountChange('user-1')
+    })
+
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED))
+    expect(setSelectedEmployee).not.toHaveBeenCalled()
+    expect(result.current.accountError).toContain(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED)
+  })
+
+  it('does nothing when the account did not change', async () => {
+    const mutateAsync = vi.fn()
+    const { result } = renderAccountHook(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleAccountChange(null)
+    })
+
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 })

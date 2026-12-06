@@ -277,7 +277,7 @@ describe('InventoryService', () => {
     });
 
     it('should filter by location', async () => {
-      const location = 'Tire Hotel';
+      const location = '11111111-1111-4111-8111-111111111111';
       await service.findAll({ page: 1, limit: 10, location });
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
@@ -291,7 +291,17 @@ describe('InventoryService', () => {
                   tenant_id: 'tenant-1',
                   site_id: 'site-1',
                   type: { notIn: ['staging_tote', 'in_transit'] },
-                  name: { contains: location, mode: 'insensitive' },
+                  OR: [
+                    { id: location },
+                    { parent: { id: location } },
+                    { parent: { parent: { id: location } } },
+                    { parent: { parent: { parent: { id: location } } } },
+                    {
+                      parent: {
+                        parent: { parent: { parent: { id: location } } },
+                      },
+                    },
+                  ],
                 },
               },
             },
