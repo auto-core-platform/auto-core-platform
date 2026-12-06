@@ -8,6 +8,7 @@ import { PurchaseReceiptService } from '../../../purchase/purchase-receipt.servi
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { ScannerWriteService } from '../scanner-write.service.js';
 import { ScannerReceiptReversalService } from './scanner-receipt-reversal.service.js';
+import { addReceived, receivingBinFor } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
   ScannerAcceptingReadService,
@@ -85,6 +86,7 @@ export class ScannerAcceptingWriteService {
         const locationId = await this.receiptLocation(
           tx,
           tenantId,
+          line.id,
           line.catalog_item_id,
           target,
         );
@@ -103,6 +105,17 @@ export class ScannerAcceptingWriteService {
         const posted = rows.find((row) => row.poItemId === line.id);
         if (!posted) {
           throw new NotFoundError('Receipt row not found');
+        }
+        // Free stock that landed in the receiving bin is still to be put away; a reserved line went to its tote.
+        if (target.receivingBinId && posted.locationId === locationId) {
+          await addReceived(tx, {
+            tenantId,
+            siteId: target.siteId,
+            purchaseOrderItemId: line.id,
+            catalogItemId: line.catalog_item_id,
+            receivingBinId: locationId,
+            quantity: request.difference,
+          });
         }
         await tx.scannerReceipt.create({
           data: {
@@ -192,15 +205,20 @@ export class ScannerAcceptingWriteService {
   }
 
   /**
-   * The bin free stock lands in: the article's default bin in the request's warehouse, else the site-wide one,
-   * else the General Bin of the order's site. The receipt ignores it for a line reserved for a workshop order.
+   * The bin free stock lands in: the site's receiving bin when it has one (put-away follows), else the article's
+   * default bin in the request's warehouse, the site-wide one, or the General Bin of the order's site. The
+   * receipt ignores it for a line reserved for a workshop order.
    */
   private async receiptLocation(
     tx: Prisma.TransactionClient,
     tenantId: string,
+    lineId: string,
     itemId: string,
     target: ScannerSiteTarget,
   ): Promise<string> {
+    if (target.receivingBinId) {
+      return receivingBinFor(tx, tenantId, lineId, target.receivingBinId);
+    }
     const defaultBin = await this.defaultLocations.lookup(
       { tenantId, siteId: target.siteId, itemId },
       target.warehouseLocationId,

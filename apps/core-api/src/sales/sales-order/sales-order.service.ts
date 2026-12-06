@@ -43,10 +43,20 @@ import {
   resolveSalesOrderTaxPolicy,
   reconcileSalesOrderItems,
   sumSalesOrderItemTotals,
+  assertSalesOrderContentEditable,
+  touchesSalesOrderContent,
 } from '../helpers/sales-order-update.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
+
+function orderAlreadyHasInvoice(invoiceId?: string) {
+  return new BadRequestException({
+    code: 'SALES_ORDER_HAS_INVOICE',
+    message: 'Order already has an invoice',
+    ...(invoiceId ? { invoiceId } : {}),
+  });
+}
 
 @Injectable()
 export class SalesOrderService {
@@ -259,6 +269,8 @@ export class SalesOrderService {
     order: Awaited<ReturnType<SalesOrderService['findOne']>>,
     updateDto: UpdateSalesOrderDto,
   ): Promise<boolean> {
+    assertSalesOrderContentEditable(order, updateDto);
+
     if (
       updateDto.expectedSiteId !== undefined &&
       order.site_id &&
@@ -373,6 +385,7 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
+        touchesContent: touchesSalesOrderContent(order, updateDto),
       });
 
       if (replacement) {
@@ -415,6 +428,10 @@ export class SalesOrderService {
       throw new BadRequestException('Order is already invoiced');
     }
 
+    if (order.invoice) {
+      throw orderAlreadyHasInvoice(order.invoice.id);
+    }
+
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
     const invoiceItemsData = order.items.map((item) => ({
       tenant_id: tenantId,
@@ -439,8 +456,8 @@ export class SalesOrderService {
     );
 
     // 2. Create Invoice in Transaction
-    const invoice = await this.prisma.$transaction(async (tx) => {
-      try {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
         const orderSiteId = assertPersistedSiteId(
           order.site_id,
           'Sales order site ownership is required',
@@ -477,18 +494,22 @@ export class SalesOrderService {
         });
 
         return invoice;
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        ) {
-          throw new BadRequestException('Order already has an invoice');
-        }
-        throw error;
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        // A concurrent request created the invoice first: name it so the client opens it.
+        // Read after the transaction, which the unique violation has aborted.
+        const existing = await this.prisma.invoice.findFirst({
+          where: { tenant_id: tenantId, sales_order_id: order.id },
+          select: { id: true },
+        });
+        throw orderAlreadyHasInvoice(existing?.id);
       }
-    });
-
-    return invoice;
+      throw error;
+    }
   }
 
   async remove(id: string) {

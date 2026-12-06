@@ -126,6 +126,10 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
     enabled: enabled && Boolean(resolvedUserKey),
     queryFn: async ({ signal }) => {
       if (isE2EAuthBypassEnabled() && !isE2ETestTokenAuthEnabled()) {
+        if (window.localStorage.getItem('e2e-no-membership') === 'true') {
+          // Mirrors GET /api/auth/me for a user whose tenant memberships are all inactive.
+          throw Object.assign(new Error('No tenant membership found for authenticated user.'), { status: 401 })
+        }
         return getE2EAuthSession()
       }
 

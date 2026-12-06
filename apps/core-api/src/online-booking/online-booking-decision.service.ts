@@ -20,6 +20,7 @@ import { DomainEventStoreService } from '../domain-event-store/domain-event-stor
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   partyWriteContext,
   setOwnerInTx,
@@ -45,6 +46,7 @@ import {
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
+  ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
 
 type HeldRequest = WorkshopBookingRequest & {
@@ -71,6 +73,14 @@ function slotTaken(): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_SLOT_TAKEN_CODE,
     message: 'The slot is no longer free.',
+  });
+}
+
+function vehicleOwnerMismatch(vehicleId: string): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
+    message: 'A vehicle with this plate belongs to another customer.',
+    vehicleId,
   });
 }
 
@@ -357,7 +367,7 @@ export class OnlineBookingDecisionService {
     if (dto.vehicleId) {
       return dto.vehicleId;
     }
-    const existing = await tx.vehicle.findFirst({
+    const own = await tx.vehicle.findFirst({
       where: {
         tenant_id: tenantId,
         plate_normalized: request.plate_normalized,
@@ -365,15 +375,30 @@ export class OnlineBookingDecisionService {
       },
       select: { id: true },
     });
-    if (existing) {
-      return existing.id;
+    if (own) {
+      return own.id;
+    }
+    // Never duplicate a plate held by another customer: staff must decide explicitly.
+    const foreign = await tx.vehicle.findFirst({
+      where: {
+        tenant_id: tenantId,
+        plate_normalized: request.plate_normalized,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    if (foreign) {
+      throw vehicleOwnerMismatch(foreign.id);
     }
     const created = await tx.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: request.vehicle_label ?? 'Unknown',
-        model: request.vehicle_label ?? 'Unknown',
-        year: request.scheduled_start_at.getUTCFullYear(),
+        // AUT-1882: the customer's free text is not a make/model/year. Leave
+        // them empty (year 0) so the vehicle reads as "incomplete" until the
+        // Serviceberater completes it; never invent placeholder data.
+        make: '',
+        model: '',
+        year: UNKNOWN_VEHICLE_YEAR,
         plate: request.plate,
         plate_normalized: normalizePlate(request.plate),
       },

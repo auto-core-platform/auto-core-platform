@@ -74,4 +74,21 @@ describe('receipt reversal plan', () => {
       reversalCap({ ...base, receipts: [receipt('r', 'A', 2)] }).toString(),
     ).toBe('0');
   });
+
+  it('is limited by what is not yet put away from the receiving bin', () => {
+    const input = {
+      receipts: [receipt('r', 'WE', 4)],
+      freeByBin: free({ WE: 4 }),
+      notInvoiced: new Decimal(4),
+      staged: null,
+    };
+
+    expect(reversalCap({ ...input, notStored: new Decimal(1) }).toString()).toBe(
+      '1',
+    );
+    expect(reversalCap({ ...input, notStored: new Decimal(0) }).toString()).toBe(
+      '0',
+    );
+    expect(reversalCap({ ...input, notStored: null }).toString()).toBe('4');
+  });
 });

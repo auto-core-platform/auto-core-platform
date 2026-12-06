@@ -44,7 +44,7 @@ export class VendorService {
         name: data.name,
         email: data.email,
         account_number: data.accountNumber,
-        supportedBrands: data.brandIds
+        supportedBrands: data.brandIds?.length
           ? {
               connect: data.brandIds.map((id) => ({ id })),
             }
@@ -177,7 +177,6 @@ export class VendorService {
 
   async remove(id: string): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
     });
@@ -185,20 +184,23 @@ export class VendorService {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
 
+    // Vendors are tenant-wide: links are counted across all sites.
     const [
       purchaseOrdersCount,
       purchaseInvoicesCount,
       vehiclePurchasesCount,
       vendorArticlesCount,
     ] = await Promise.all([
+      // site-scope-exempt: vendors are tenant-wide, so delete checks span all sites
       this.prisma.purchaseOrder.count({
-        where: { tenant_id: tenantId, site_id: siteId, vendor_id: id },
+        where: { tenant_id: tenantId, vendor_id: id },
       }),
       this.prisma.purchaseInvoice.count({
         where: { tenant_id: tenantId, vendor_id: id },
       }),
+      // site-scope-exempt: vendors are tenant-wide, so delete checks span all sites
       this.prisma.vehiclePurchase.count({
-        where: { tenant_id: tenantId, site_id: siteId, vendor_id: id },
+        where: { tenant_id: tenantId, vendor_id: id },
       }),
       this.prisma.vendorArticle.count({
         where: { tenant_id: tenantId, vendor_id: id },
@@ -211,9 +213,14 @@ export class VendorService {
       vehiclePurchasesCount > 0 ||
       vendorArticlesCount > 0
     ) {
-      throw new BadRequestException(
-        'Vendor cannot be deleted because purchase orders, purchase invoices, vehicle purchases, or vendor article mappings are linked.',
-      );
+      throw new BadRequestException({
+        code: 'VENDOR_HAS_LINKED_RECORDS',
+        message: 'Vendor cannot be deleted because linked records exist.',
+        purchaseOrders: String(purchaseOrdersCount),
+        purchaseInvoices: String(purchaseInvoicesCount),
+        vehiclePurchases: String(vehiclePurchasesCount),
+        vendorArticles: String(vendorArticlesCount),
+      });
     }
 
     const deleteResult = await this.prisma.vendor.deleteMany({

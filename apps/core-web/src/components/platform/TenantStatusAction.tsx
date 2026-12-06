@@ -17,11 +17,13 @@ import { Label } from '@/components/ui/label'
 type TenantStatusActionProps = {
   tenant: PlatformTenant
   isPending: boolean
+  /** The tenant the signed-in super admin works in: deactivating it would lock them out. */
+  isOwnTenant?: boolean
   onConfirm: (nextIsActive: boolean) => Promise<boolean>
 }
 
 /** Own action for (de)activating a tenant; deactivation needs a confirmation (name typed when members exist). */
-export function TenantStatusAction({ tenant, isPending, onConfirm }: TenantStatusActionProps) {
+export function TenantStatusAction({ tenant, isPending, isOwnTenant = false, onConfirm }: TenantStatusActionProps) {
   const { t } = useTranslation('platform')
   const [open, setOpen] = React.useState(false)
   const [confirmName, setConfirmName] = React.useState('')
@@ -50,6 +52,7 @@ export function TenantStatusAction({ tenant, isPending, onConfirm }: TenantStatu
         type='button'
         variant={deactivating ? 'destructive' : 'outline'}
         className='min-h-11 sm:min-h-9'
+        disabled={deactivating && isOwnTenant}
         onClick={() => setOpen(true)}
       >
         {deactivating ? t('tenants.deactivate.button') : t('tenants.activate.button')}

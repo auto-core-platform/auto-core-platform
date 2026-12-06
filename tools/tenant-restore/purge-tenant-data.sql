@@ -153,6 +153,7 @@ VALUES
   ('loaner_vehicles'),
   ('pickerl_contact_logs'),
   ('purchase_invoice_lines'),
+  ('putaway_lines'),
   ('sales_orders'),
   ('scanner_receipts'),
   ('tyre_sets'),
@@ -572,6 +573,10 @@ VALUES
   ('push_devices', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('push_preferences', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('putaway_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('putaway_lines', 'purchase_order_items', 'tenant_id,purchase_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('putaway_lines', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('putaway_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('registration_document_intakes', 'customers', 'applied_customer_id', 'id', 'SET NULL', 'CASCADE'),
   ('registration_document_intakes', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('registration_document_intakes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1162,6 +1167,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_orders"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."putaway_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

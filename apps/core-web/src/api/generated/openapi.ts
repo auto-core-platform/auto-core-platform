@@ -6081,6 +6081,22 @@ export interface paths {
         patch: operations["PlatformAdminController_update"];
         trace?: never;
     };
+    "/api/platform/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformSessionController_getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/log-level": {
         parameters: {
             query?: never;
@@ -9174,6 +9190,24 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @enum {string} */
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "INTERVAL_FROM_INSPECTION";
+        PickerlNextSuggestionDto: {
+            /**
+             * @description Inspection date (UTC)
+             * @example 2026-12-06
+             */
+            inspected_on: string;
+            /** @example 2027 */
+            year: number;
+            /** @example 8 */
+            month: number;
+            reason: components["schemas"]["PickerlSuggestionReason"];
+            /** @example 1 */
+            interval_years: number;
+            /** @example 5 */
+            annual_from_age_years: number | null;
+        };
         PickerlDueDto: {
             /**
              * @description Next due month as YYYY-MM
@@ -9188,6 +9222,8 @@ export interface components {
              * @example 2024-05-12
              */
             last_inspected_on: string | null;
+            /** @description Suggested plaque month for an inspection today (rule set, vehicle age, tolerance) */
+            next_suggestion?: components["schemas"]["PickerlNextSuggestionDto"] | null;
         };
         /** @enum {string} */
         VehiclePartyRole: "OWNER" | "DRIVER" | "USER" | "BILL_TO" | "LEASING" | "INSURANCE" | "WARRANTY_PROVIDER" | "SERVICE_CONTRACT" | "PREVIOUS_OWNER";
@@ -10882,6 +10918,11 @@ export interface components {
             plannedLaborHours: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /**
+             * Format: date
+             * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
+             */
+            carriedOverFrom: string | null;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
@@ -11162,6 +11203,10 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             tasks: components["schemas"]["BoardTaskDto"][];
+            /** Format: date-time */
+            scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -12403,6 +12448,10 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -13935,9 +13984,9 @@ export interface components {
             make: string;
             model: string;
             year: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -14026,9 +14075,9 @@ export interface components {
             make?: string;
             model?: string;
             year?: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -15008,6 +15057,10 @@ export interface components {
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
+            /** @example OF-1043-VOL */
+            sku: string | null;
+            /** @example Oil Filter */
+            name: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */
@@ -15241,6 +15294,12 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+        };
+        PlatformSessionResponseDto: {
+            userId: string;
+            email: string;
+            /** @example SUPER_ADMIN */
+            platformRole: string;
         };
         LogLevelOverrideDto: {
             /**
@@ -16645,6 +16704,8 @@ export interface components {
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
+            /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
+            openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
@@ -24538,7 +24599,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -27076,6 +27141,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
@@ -27100,6 +27167,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
@@ -27636,6 +27705,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OpenVehicleNoticesResponseDto"];
                 };
+            };
+            /** @description Role may not plan open campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -29568,6 +29644,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformSessionController_getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSessionResponseDto"];
                 };
             };
         };

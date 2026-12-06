@@ -166,7 +166,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.workshopBoard',
         to: '/workshop/board',
         icon: LayoutGrid,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'workshop.board.read'),
         isActive: prefixMatch('/workshop/board'),
       },
       {
@@ -182,7 +182,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.workshopCapacity',
         to: '/workshop/capacity',
         icon: CalendarRange,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'workshop.capacity.read'),
         isActive: prefixMatch('/workshop/capacity'),
       },
       {
@@ -242,7 +242,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.pickerlDue',
         to: APP_ROUTE_PATHS.vehiclePickerlDue,
         icon: BadgeCheck,
-        isVisible: (context) => context.capabilities?.pickerl57a === true,
+        isVisible: (context) =>
+          context.capabilities?.pickerl57a === true && hasPermission(context, 'vehicle.pickerl.read'),
         isActive: prefixMatch('/vehicles/pickerl-due'),
       },
       {

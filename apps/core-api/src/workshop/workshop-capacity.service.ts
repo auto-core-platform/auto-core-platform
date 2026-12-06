@@ -69,7 +69,16 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, index),
     );
     const from = localMidnightUtc(timezone, weekStart);
-    const to = localMidnightUtc(timezone, addIsoDays(weekStart, 7));
+    const to = localMidnightUtc(
+      timezone,
+      addIsoDays(weekStart, CAPACITY_DAY_COUNT),
+    );
+
+    // Earlier starts are only needed when the week shows today: toCapacityOrderRow
+    // carries them over to it; other weeks keep the lower bound.
+    const plannedStartFilter = dates.includes(today)
+      ? { lt: to }
+      : { gte: from, lt: to };
 
     const [bays, holidays, orders] = await Promise.all([
       this.prisma.bay.findMany({
@@ -87,7 +96,7 @@ export class WorkshopCapacityService {
           status: { in: ACTIVE_STATUSES },
           bay_id: { not: null },
           OR: [
-            { scheduled_start_at: { gte: from, lt: to } },
+            { scheduled_start_at: plannedStartFilter },
             { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
           ],
         },

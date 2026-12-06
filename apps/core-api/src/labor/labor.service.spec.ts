@@ -454,6 +454,18 @@ describe('LaborService', () => {
       );
     });
 
+    it('finds operations regardless of fitments (fitment only overrides the time)', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({ vehicle });
+      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+      mockPrisma.laborOperation.count.mockResolvedValue(0);
+
+      await service.search('BRK-001', 'wo-1');
+
+      const where = mockPrisma.laborOperation.findMany.mock.calls[0][0].where;
+      expect(where.tenant_id).toBeDefined();
+      expect(where).not.toHaveProperty('fitments');
+    });
+
     it('limits to the given make and make-less operations (makeBrandId)', async () => {
       mockPrisma.workshopOrder.findFirst.mockResolvedValue({
         vehicle: { ...vehicle, make_brand_id: 7 },

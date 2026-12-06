@@ -176,6 +176,11 @@
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
+    "reassign": {
+      "title": "Neu zuweisen",
+      "hintAria": "Hinweis zu „Neu zuweisen“",
+      "info": "Mechaniker oder Hebebühne inaktiv oder unbekannt."
+    },
     "emptyColumn": "Keine Aufträge",
     "emptyResources": {
       "mechanics": "Mechaniker",
@@ -414,7 +419,12 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
-    "dealerStock": "Händlerbestand"
+    "dealerStock": "Händlerbestand",
+    "scheduleOverdueMinutes": "Überfällig seit {{count}} Min.",
+    "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
+    "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
+    "scheduleStartMissed": "Start verpasst",
+    "scheduleWindowAria": "Termin {{window}}"
   },
   "planner": {
     "viewMode": {
@@ -868,6 +878,8 @@
     },
     "cell": {
       "closed": "Geschlossen",
+      "closedWithOrdersOne": "Geschlossen, {{count}} Auftrag eingeplant",
+      "closedWithOrdersMany": "Geschlossen, {{count}} Aufträge eingeplant",
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
@@ -877,7 +889,9 @@
     "chip": {
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
-      "noPlate": "Kein Kennzeichen"
+      "noPlate": "Kein Kennzeichen",
+      "overdueSince": "Überfällig seit {{date}}",
+      "occupiedSince": "Belegt seit {{date}}"
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -1697,7 +1711,6 @@
     "vin": "FIN {{vin}}",
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
-    "gross": "(brutto)",
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",

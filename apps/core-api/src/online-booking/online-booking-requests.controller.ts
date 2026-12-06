@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
@@ -20,7 +21,7 @@ import { OnlineBookingDecisionService } from './online-booking-decision.service.
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 
 @ApiTags('online-booking')
-@UseGuards(OnlineBookingEnabledGuard)
+@UseGuards(PermissionGuard, OnlineBookingEnabledGuard)
 @Controller('online-booking/requests')
 export class OnlineBookingRequestsController {
   constructor(private readonly decisions: OnlineBookingDecisionService) {}

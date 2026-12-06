@@ -1,8 +1,10 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
+import { z, type ZodType } from 'zod'
 import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
@@ -23,6 +25,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
 
 type VehicleInfoCardProps = {
@@ -37,6 +40,7 @@ type EditableFieldConfig = {
   ariaLabel: string
   emptyText?: string
   wide?: boolean
+  schema?: ZodType<string>
 }
 
 function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
@@ -76,12 +80,13 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
   const updateVehicle = useUpdateVehicle()
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
   const firstRegistrationDate = getFirstRegistrationDate(vehicle)
+  const requiredText = z.string().trim().min(1, t('detail.requiredText'))
 
   const editableFields: EditableFieldConfig[] = [
     {
       field: 'year',
       label: t('detail.year'),
-      value: String(vehicle.year),
+      value: vehicle.year > 0 ? String(vehicle.year) : '',
       placeholder: t('detail.placeholders.year'),
       ariaLabel: t('detail.aria.year'),
     },
@@ -99,6 +104,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
       value: vehicle.make,
       placeholder: t('detail.placeholders.make'),
       ariaLabel: t('detail.aria.make'),
+      schema: requiredText,
     },
     {
       field: 'model',
@@ -106,6 +112,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
       value: vehicle.model,
       placeholder: t('detail.placeholders.model'),
       ariaLabel: t('detail.aria.model'),
+      schema: requiredText,
     },
     {
       field: 'vin',
@@ -133,11 +140,12 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
         <CardTitle className='text-base font-semibold'>{t('detail.vehicleInfo')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-3 text-sm'>
+        <VehicleIncompleteNotice vehicle={vehicle} linkToVehicle={false} />
         <FieldSaveFailures
           failures={failures}
           message={(field) =>
             t('detail.fieldSaveFailed', {
-              record: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+              record: `${formatVehicleLabel(vehicle)}`,
               field: t(`detail.fieldLabels.${field}`),
             })
           }
@@ -154,7 +162,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           </LazyNamespaceContentGate>
         ) : null}
         <div className='grid grid-cols-2 gap-3'>
-          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide }) => (
+          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema }) => (
             <div key={field} className={wide ? 'col-span-2' : undefined}>
               <div className='text-muted-foreground'>{label}</div>
               <InlineEdit
@@ -163,6 +171,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
                 placeholder={placeholder}
                 emptyText={emptyText}
                 ariaLabel={ariaLabel}
+                schema={schema}
               />
             </div>
           ))}

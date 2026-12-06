@@ -84,6 +84,7 @@
     "OK": "Ok",
     "DUE_SOON": "Due Soon",
     "OVERDUE": "Overdue",
+    "START_MISSED": "Start missed",
     "UNKNOWN": "Unknown",
     "NEW": "New",
     "IN_STORAGE": "In Storage",

@@ -177,6 +177,48 @@ describe('WorkshopBoard', () => {
     cleanup()
   })
 
+  it('shows orders on an inactive mechanic in the Neu zuweisen column with a quick-assign path', () => {
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        data: [
+          {
+            id: 'order-9',
+            orderNumber: 'WO-2026-0009',
+            status: 'INTAKE',
+            customer: null,
+            vehicle: { id: 'v', make: 'Skoda', model: 'Octavia', year: 2020, plate: null },
+            mechanicId: 'mech-inactive',
+            bayId: null,
+            stagingLocationId: null,
+            partsStatus: 'NO_PARTS',
+            tasks: [],
+            createdAt: '2026-04-27T00:00:00.000Z',
+            updatedAt: '2026-04-27T00:00:00.000Z',
+          },
+        ],
+      },
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopBoard />
+      </QueryClientProvider>,
+    )
+
+    const column = screen.getByTestId('board-column-reassign')
+    expect(within(column).getByText(deWorkshop.board.reassign.title)).toBeInTheDocument()
+    expect(within(column).getByText('WO-2026-0009')).toBeInTheDocument()
+    expect(within(screen.getByTestId('board-column-unassigned')).queryByText('WO-2026-0009')).toBeNull()
+
+    openAssignMenu(
+      within(column).getByRole('button', {
+        name: orderCard.assignAria.replace('{{orderNumber}}', 'WO-2026-0009'),
+      }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Demo Mechanic A' }))
+    expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
+  })
+
   it('opens a visible Assign menu for the order and sends the chosen mechanic id', () => {
     const queryClient = createQueryClient()
 
