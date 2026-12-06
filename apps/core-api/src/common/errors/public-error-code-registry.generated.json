@@ -807,6 +807,10 @@
       "public": true,
       "params": []
     },
+    "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_PATH_DISABLED": {
       "public": true,
       "params": []

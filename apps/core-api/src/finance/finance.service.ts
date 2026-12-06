@@ -17,6 +17,7 @@ import {
   assertTenantOwner,
 } from '../site/site.authorization.js';
 import {
+  calendarDateInTimeZone,
   calendarYearInTimeZone,
   DEFAULT_INVOICE_PREFIX,
   DEFAULT_INVOICE_TIME_ZONE,
@@ -99,6 +100,26 @@ async function advanceInvoiceSequence(
     throw new ConflictException(
       `next_invoice_number (${nextInvoiceNumber}) must be greater than the highest issued invoice number for ${sequenceYear}.`,
     );
+  }
+}
+
+/** A lock date must lie strictly before today (site time zone); it cannot be undone. */
+function assertLockDateBeforeToday(
+  nextLockDate: string | null,
+  timeZone: string,
+  now: Date = new Date(),
+): void {
+  if (nextLockDate === null) {
+    return;
+  }
+  const nextDay = new Date(nextLockDate).toISOString().slice(0, 10);
+  const today = calendarDateInTimeZone(now, timeZone);
+  if (nextDay >= today) {
+    throw new UnprocessableEntityException({
+      code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+      message: 'Fiscal lock date must be before today.',
+      today,
+    });
   }
 }
 
@@ -210,7 +231,7 @@ export class FinanceService {
     }
 
     const activeSite =
-      data.next_invoice_number !== undefined
+      data.next_invoice_number !== undefined || lock_date
         ? ((await this.siteContext.tryGetSite?.()) ?? null)
         : null;
     return this.prisma.$transaction(async (tx) => {
@@ -222,6 +243,10 @@ export class FinanceService {
       });
 
       if (lock_date !== undefined) {
+        assertLockDateBeforeToday(
+          lock_date,
+          await resolveSiteTimeZone(tx, tenantId, activeSite?.id ?? null),
+        );
         assertValidLockDateTransition(
           currentSettings?.lock_date ?? null,
           lock_date,

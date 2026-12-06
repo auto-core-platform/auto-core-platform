@@ -25,6 +25,7 @@ import {
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { formatLockDate, isLockDateNotPast, latestLockDate, previousMonthEnd } from './settings-finance-lock-date'
 
 // Finance form state lives in the page (not in the tab) so unsaved edits survive a tab switch.
 export function useFinanceSettingsForm() {
@@ -51,8 +52,13 @@ export function useFinanceSettingsForm() {
         }
     }, [settings])
 
+    const lockDateNotPast = isLockDateNotPast(formState.lock_date)
+
     const handleSaveRequest = (e: React.FormEvent) => {
         e.preventDefault()
+        if (lockDateNotPast) {
+            return
+        }
         if (initialLockDate && (!formState.lock_date || formState.lock_date < initialLockDate)) {
             toast.error(t('finance.fiscal.lockDateCannotRewind'))
             return
@@ -84,6 +90,7 @@ export function useFinanceSettingsForm() {
     return {
         isLoading,
         initialLockDate,
+        lockDateNotPast,
         formState,
         setFormState,
         isPending: updateMutation.isPending,
@@ -99,6 +106,7 @@ type FinanceSettingsForm = ReturnType<typeof useFinanceSettingsForm>
 function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canEdit: boolean }) {
     const { t } = useTranslation(['settings', 'common'])
     const { formState, setFormState } = form
+    const quickPick = previousMonthEnd()
 
     if (form.isLoading) {
         return (
@@ -118,9 +126,23 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             aria-label={t('finance.fiscal.lockDate')}
                             value={formState.lock_date}
                             minDate={form.initialLockDate || undefined}
+                            maxDate={latestLockDate()}
                             disabled={!canEdit}
                             onChange={(lockDate) => setFormState(prev => ({ ...prev, lock_date: lockDate }))}
                         />
+                        {form.lockDateNotPast ? (
+                            <p role="alert" className="text-sm text-destructive">{t('finance.fiscal.lockDateNotPast')}</p>
+                        ) : null}
+                        {canEdit && quickPick >= form.initialLockDate ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="min-h-11 w-fit"
+                                onClick={() => setFormState(prev => ({ ...prev, lock_date: quickPick }))}
+                            >
+                                {t('finance.fiscal.previousMonthEnd')}
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
 
@@ -212,6 +234,9 @@ export function LockDateAlertDialog({ form }: { form: FinanceSettingsForm }) {
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         {t('finance.lockDialog.description')}
+                    </AlertDialogDescription>
+                    <AlertDialogDescription className="font-medium text-foreground">
+                        {t('finance.lockDialog.lockedUntil', { date: formatLockDate(form.formState.lock_date) })}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

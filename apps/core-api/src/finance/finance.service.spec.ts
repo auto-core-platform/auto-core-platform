@@ -436,6 +436,59 @@ describe('FinanceService.updateSettings', () => {
     expect(tx.financeSettings.update).not.toHaveBeenCalled();
   });
 
+  describe('lock_date must be before today (AUT-1639)', () => {
+    // 2026-12-06 23:30 UTC is already 2026-12-07 in Europe/Vienna.
+    const NOW = new Date('2026-12-06T23:30:00.000Z');
+
+    function buildService() {
+      const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([{ id: 'fs-1' }]),
+        financeSettings: {
+          findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+          update: jest.fn().mockResolvedValue({ id: 'fs-1' }),
+        },
+      };
+      const prisma = {
+        $transaction: jest.fn(
+          async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
+        ),
+      } as unknown as PrismaService;
+      const tenantContext = {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+      } as unknown as TenantContextService;
+      const siteContext = {} as unknown as SiteContextService;
+      return { tx, service: new FinanceService(prisma, tenantContext, siteContext) };
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: NOW });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each([
+      { label: 'a future date', next: '2026-12-31' },
+      { label: 'today in the site time zone', next: '2026-12-07' },
+    ])('rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST', async ({ next }) => {
+      const { tx, service } = buildService();
+      await expect(service.updateSettings({ lock_date: next })).rejects.toMatchObject({
+        status: 422,
+        response: expect.objectContaining({
+          code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+        }),
+      });
+      expect(tx.financeSettings.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts yesterday in the site time zone', async () => {
+      const { tx, service } = buildService();
+      await service.updateSettings({ lock_date: '2026-12-06' });
+      expect(tx.financeSettings.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each([
     { label: 'first set', current: null, next: '2026-10-31' },
     { label: 'forward move', current: new Date('2026-10-31T00:00:00.000Z'), next: '2026-11-30' },
