@@ -451,7 +451,7 @@ type ManagerPunchControlsProps = {
 
 function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps) {
   return (
-    <div className='flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch max-lg:w-full max-lg:[&_button]:min-h-11' data-testid='hr-clock-manager-actions'>
+    <div className='flex flex-wrap items-end gap-3 max-sm:flex-col max-sm:items-stretch max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11' data-testid='hr-clock-manager-actions'>
       <div className='space-y-1'>
         <label htmlFor='attendance-employee' className='text-sm font-medium'>{t('clock.employee')}</label>
         <select
@@ -459,7 +459,7 @@ function ManagerPunchControls({ t, selection, punch }: ManagerPunchControlsProps
           value={selection.selectedEmployeeId}
           disabled={selection.isEmployeesLoading}
           onChange={(event) => selection.setSelectedEmployeeId(event.target.value)}
-          className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
+          className='flex h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base max-lg:min-h-11 pointer-coarse:min-h-11 sm:w-auto sm:min-w-48 md:text-sm'
         >
           {selection.employeeOptions.map((employee) => (
             <option key={employee.id} value={employee.id}>{employee.name}</option>
@@ -491,7 +491,7 @@ function ClockHeaderActions({ t, view, canManageAttendance, ownClock, selection,
   if (canManageAttendance) return <ManagerPunchControls t={t} selection={selection} punch={punch} />
 
   return ownClock ? (
-    <div className='max-lg:w-full max-lg:[&_button]:min-h-11'>
+    <div className='max-lg:w-full max-lg:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11'>
       <AttendancePunchBar
         state={ownClock.state}
         pending={punch.isSelfPunchPending}
