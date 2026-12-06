@@ -14,6 +14,7 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
     orderBy: { sequence: 'asc' },
     select: {
       id: true,
+      cost_bearer: true,
       line_items: {
         orderBy: { createdAt: 'asc' },
         select: {
@@ -26,6 +27,8 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
           part_execution_status: true,
           fitment_notes: true,
           package_version_id: true,
+          cost_bearer: true,
+          customer_share_pct: true,
         },
       },
     },

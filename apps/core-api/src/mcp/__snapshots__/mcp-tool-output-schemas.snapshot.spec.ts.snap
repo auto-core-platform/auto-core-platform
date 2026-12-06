@@ -2174,6 +2174,42 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "additionalProperties": false
         }
       },
+      "by_cost_bearer": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "cost_bearer": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "WARRANTY",
+                "GOODWILL",
+                "INTERNAL"
+              ]
+            },
+            "net": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "vat": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "gross": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            }
+          },
+          "required": [
+            "cost_bearer",
+            "net",
+            "vat",
+            "gross"
+          ],
+          "additionalProperties": false
+        }
+      },
       "invoice_count": {
         "type": "integer",
         "minimum": 0,
@@ -2298,6 +2334,42 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "additionalProperties": false
             }
           },
+          "by_cost_bearer": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cost_bearer": {
+                  "type": "string",
+                  "enum": [
+                    "CUSTOMER",
+                    "WARRANTY",
+                    "GOODWILL",
+                    "INTERNAL"
+                  ]
+                },
+                "net": {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                "vat": {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                "gross": {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                }
+              },
+              "required": [
+                "cost_bearer",
+                "net",
+                "vat",
+                "gross"
+              ],
+              "additionalProperties": false
+            }
+          },
           "invoice_count": {
             "type": "integer",
             "minimum": 0,
@@ -2310,6 +2382,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "totals",
           "by_source",
           "by_revenue_group",
+          "by_cost_bearer",
           "invoice_count"
         ],
         "additionalProperties": false
@@ -12214,6 +12287,42 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "additionalProperties": false
         }
       },
+      "by_cost_bearer": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "cost_bearer": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "WARRANTY",
+                "GOODWILL",
+                "INTERNAL"
+              ]
+            },
+            "net": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "vat": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "gross": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            }
+          },
+          "required": [
+            "cost_bearer",
+            "net",
+            "vat",
+            "gross"
+          ],
+          "additionalProperties": false
+        }
+      },
       "invoice_count": {
         "type": "integer",
         "minimum": 0,
@@ -12338,6 +12447,42 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "additionalProperties": false
             }
           },
+          "by_cost_bearer": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cost_bearer": {
+                  "type": "string",
+                  "enum": [
+                    "CUSTOMER",
+                    "WARRANTY",
+                    "GOODWILL",
+                    "INTERNAL"
+                  ]
+                },
+                "net": {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                "vat": {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                },
+                "gross": {
+                  "type": "string",
+                  "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+                }
+              },
+              "required": [
+                "cost_bearer",
+                "net",
+                "vat",
+                "gross"
+              ],
+              "additionalProperties": false
+            }
+          },
           "invoice_count": {
             "type": "integer",
             "minimum": 0,
@@ -12350,6 +12495,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "totals",
           "by_source",
           "by_revenue_group",
+          "by_cost_bearer",
           "invoice_count"
         ],
         "additionalProperties": false

@@ -18,12 +18,12 @@ import {
   buildInvoiceCustomerAddressSnapshot,
   buildInvoiceDueDate,
   calculateInvoiceTotals,
-  executeCreateDraftInvoice,
   loadAndLockWorkshopOrderForInvoice,
   persistDraftInvoice,
   validateCustomerAddress,
   DEFAULT_VAT_RATE,
 } from './invoice-creation.helpers.js';
+import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
 
 describe('invoice-creation.helpers', () => {
   describe('validateCustomerAddress', () => {
@@ -438,7 +438,7 @@ describe('invoice-creation.helpers', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
-          invoice: { id: 'inv-1', invoice_number: 'RE-2026-0001' },
+          invoices: [{ id: 'inv-1' }],
           customer_id: 'cust-1',
           site_id: 'site-1',
         }),
@@ -449,7 +449,7 @@ describe('invoice-creation.helpers', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.IN_PROGRESS,
-          invoice: null,
+          invoices: [],
           customer_id: 'cust-1',
           site_id: 'site-1',
         }),
@@ -460,7 +460,7 @@ describe('invoice-creation.helpers', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
-          invoice: null,
+          invoices: [],
           customer_id: 'cust-1',
           site_id: 'site-1',
           tasks: [
@@ -491,7 +491,7 @@ describe('invoice-creation.helpers', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
-          invoice: null,
+          invoices: [],
           customer_id: 'cust-1',
           site_id: 'site-1',
           tasks: [
@@ -514,7 +514,7 @@ describe('invoice-creation.helpers', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
-          invoice: null,
+          invoices: [],
           customer_id: null,
           site_id: 'site-1',
         }),
@@ -525,7 +525,7 @@ describe('invoice-creation.helpers', () => {
       expect(() =>
         assertOrderInvoiceable({
           status: WorkshopOrderStatus.COMPLETED,
-          invoice: null,
+          invoices: [],
           customer_id: 'cust-1',
           site_id: null,
         }),
@@ -535,7 +535,7 @@ describe('invoice-creation.helpers', () => {
     it('returns orderSiteId when order is valid and invoiceable', () => {
       const siteId = assertOrderInvoiceable({
         status: WorkshopOrderStatus.COMPLETED,
-        invoice: null,
+        invoices: [],
         customer_id: 'cust-1',
         site_id: 'site-1',
         tasks: [],
@@ -705,6 +705,9 @@ describe('invoice-creation.helpers', () => {
       invoice: {
         create: jest.fn(),
       },
+      financeSettings: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       $queryRaw: jest.fn().mockResolvedValue([]),
     };
 
@@ -731,7 +734,7 @@ describe('invoice-creation.helpers', () => {
     it('throws BadRequestException when workshop order is already invoiced', async () => {
       mockTx.workshopOrder.findFirst.mockResolvedValue({
         id: 'wo-1',
-        invoice: { id: 'inv-1', invoice_number: 'RE-2026-0001' },
+        invoices: [{ id: 'inv-1', invoice_number: 'RE-2026-0001' }],
       });
 
       await expect(
@@ -745,7 +748,7 @@ describe('invoice-creation.helpers', () => {
       mockTx.workshopOrder.findFirst.mockResolvedValue({
         id: 'wo-1',
         status: WorkshopOrderStatus.IN_PROGRESS,
-        invoice: null,
+        invoices: [],
       });
 
       await expect(
@@ -759,7 +762,7 @@ describe('invoice-creation.helpers', () => {
       mockTx.workshopOrder.findFirst.mockResolvedValue({
         id: 'wo-1',
         status: WorkshopOrderStatus.COMPLETED,
-        invoice: null,
+        invoices: [],
         tasks: [
           {
             id: 'task-1',
@@ -794,7 +797,7 @@ describe('invoice-creation.helpers', () => {
       mockTx.workshopOrder.findFirst.mockResolvedValue({
         id: 'wo-1',
         status: WorkshopOrderStatus.COMPLETED,
-        invoice: null,
+        invoices: [],
         customer_id: null,
         site_id: 'site-1',
         tasks: [
@@ -824,7 +827,7 @@ describe('invoice-creation.helpers', () => {
       const order = {
         id: 'wo-1',
         status: WorkshopOrderStatus.COMPLETED,
-        invoice: null,
+        invoices: [],
         customer_id: 'cust-1',
         vehicle_id: 'veh-1',
         site_id: 'site-1',

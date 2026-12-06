@@ -313,6 +313,47 @@ describe('FinanceService.updateSettings', () => {
     expect(prisma.financeSettings.update).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects ADMIN when split_invoicing_enabled is present (OWNER only)', async () => {
+    const prisma = {
+      financeSettings: { update: jest.fn() },
+    } as unknown as PrismaService;
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
+    } as unknown as TenantContextService;
+    const service = new FinanceService(
+      prisma,
+      tenantContext,
+      {} as unknown as SiteContextService,
+    );
+    await expect(
+      service.updateSettings({ split_invoicing_enabled: true }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.financeSettings.update).not.toHaveBeenCalled();
+  });
+
+  it('allows OWNER to switch split_invoicing_enabled', async () => {
+    const prisma = {
+      financeSettings: {
+        update: jest.fn().mockResolvedValue({ split_invoicing_enabled: true }),
+      },
+    } as unknown as PrismaService;
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+    } as unknown as TenantContextService;
+    const service = new FinanceService(
+      prisma,
+      tenantContext,
+      {} as unknown as SiteContextService,
+    );
+    await service.updateSettings({ split_invoicing_enabled: true });
+    expect(prisma.financeSettings.update).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT_ID },
+      data: { split_invoicing_enabled: true },
+    });
+  });
+
   it('allows OWNER to update bank_reconciliation_enabled', async () => {
     const prisma = {
       financeSettings: {
