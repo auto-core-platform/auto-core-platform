@@ -1,4 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import type { ReactElement } from 'react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StartServiceDialog } from './StartServiceDialog'
 import * as workshopApi from '@/api/workshop'
@@ -10,6 +13,28 @@ import * as initI18n from '@/lib/i18n/init-i18n'
 import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 
 const ss = deWorkshop.startService
+const oi = deWorkshop.orderIntake
+
+function LocationProbe() {
+  return <div data-testid="location">{useLocation().pathname}</div>
+}
+
+function render(ui: ReactElement) {
+  return rtlRender(<MemoryRouter>{ui}<LocationProbe /></MemoryRouter>)
+}
+
+function mockFailingCreate(error: unknown) {
+  const mutate = vi.fn((_data: unknown, opts: { onError: (e: unknown) => void }) => opts.onError(error))
+  ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+}
+
+async function submitWithOdometer() {
+  render(
+    <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />,
+  )
+  fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
+  fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+}
 
 vi.mock('@/api/workshop')
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
@@ -63,7 +88,7 @@ describe('StartServiceDialog', () => {
       />,
     )
 
-    fireEvent.change(screen.getByLabelText(ss.odometer), { target: { value: '12000' } })
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
     fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '150' } })
     fireEvent.click(screen.getByRole('button', { name: ss.submit }))
 
@@ -132,5 +157,24 @@ describe('StartServiceDialog', () => {
     expect(screen.queryByText(deCommon.shell.loading)).not.toBeInTheDocument()
     expect(screen.queryByText(deCommon.localeBundle.loadFailed)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('409 VEHICLE_HAS_ACTIVE_ORDER shows the order number and an open link', async () => {
+    mockFailingCreate({ status: 409, data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'o-9', orderNumber: 'WO-2026-0009' } })
+    await submitWithOdometer()
+
+    const link = await screen.findByRole('button', { name: oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0009') })
+    expect(screen.getByText(oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0009'))).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
+    fireEvent.click(link)
+    expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-9')
+  })
+
+  it('other errors toast the translated error message', async () => {
+    mockFailingCreate({ status: 500, message: 'Boom' })
+    await submitWithOdometer()
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /WO-/ })).not.toBeInTheDocument()
   })
 })
