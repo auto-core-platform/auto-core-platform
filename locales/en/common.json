@@ -520,6 +520,7 @@
         "saveDiagnosticsFailed": "Failed to save diagnostics",
         "submitFindingFailed": "Failed to submit finding to advisor",
         "requestPartFailed": "Failed to request part",
+        "receivePartFailed": "Failed to issue parts",
         "getUploadPolicyFailed": "Failed to get upload policy",
         "saveMediaFailed": "Failed to save media metadata",
         "uploadVoiceNoteFailed": "Failed to upload voice note"

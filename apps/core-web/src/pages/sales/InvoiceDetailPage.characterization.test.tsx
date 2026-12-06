@@ -371,16 +371,17 @@ describe('InvoiceDetailPage characterization: settlement', () => {
     expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '').outstanding).toBe(100)
   })
 
-  it('hides settlement on a finalized workshop invoice', () => {
-    renderPage(makeInvoice({ status: 'FINALIZED', workshop_order_id: 'wo-1' }))
+  it('hides settlement on a draft invoice', () => {
+    renderPage(makeInvoice({ status: 'DRAFT', workshop_order_id: 'wo-1' }))
     expect(screen.queryByTestId('settlement-actions')).not.toBeInTheDocument()
     expect(screen.queryByTestId('settlement-panel')).not.toBeInTheDocument()
   })
 
-  it('hides settlement on an issued invoice without a workshop order', () => {
-    renderPage(makeInvoice({ status: 'ISSUED' }))
-    expect(screen.queryByTestId('settlement-actions')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('settlement-panel')).not.toBeInTheDocument()
+  it('shows settlement actions on a finalized invoice without a workshop order (sales order, counter sale)', () => {
+    mockSettlement = { payment: null, rksvMode: 'ACTIVE', siteTimezone: 'Europe/Vienna' }
+    renderPage(makeInvoice({ status: 'FINALIZED', workshop_order_id: null, sales_order_id: 'so-1' }))
+    expect(screen.getByTestId('settlement-actions')).toBeInTheDocument()
+    expect(screen.getByTestId('settlement-panel')).toBeInTheDocument()
   })
 })
 

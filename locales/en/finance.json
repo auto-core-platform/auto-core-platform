@@ -209,6 +209,7 @@
     "qrAriaLabel": "RKSV QR code",
     "paymentBadge": "Payment {{status}}",
     "receiptBadge": "Receipt {{status}}",
+    "methodLabel": "Payment method",
     "methodCash": "Cash",
     "methodCard": "Card",
     "externalReceiptNo": "External receipt no.",

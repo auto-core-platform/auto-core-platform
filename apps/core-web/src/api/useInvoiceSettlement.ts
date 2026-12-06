@@ -159,7 +159,7 @@ export function useRecordSettlement(invoiceId: string) {
       return body
     },
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
+      void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       void queryClient.invalidateQueries({ queryKey: invoiceSettlementKeys.detail(invoiceId) })
       return result
     },
