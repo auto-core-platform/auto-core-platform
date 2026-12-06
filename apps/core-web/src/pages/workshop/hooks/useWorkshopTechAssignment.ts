@@ -30,6 +30,7 @@ export function useWorkshopTechAssignment(order: WorkshopOrder) {
       assignedTechId,
       assignBoard.mutateAsync,
       t,
+      { to: activeMechanics.find((mechanic) => mechanic.id === mechanicId)?.name ?? null },
     )
   }
 

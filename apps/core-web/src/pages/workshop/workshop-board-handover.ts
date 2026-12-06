@@ -16,11 +16,12 @@ export function findStartedTaskTitles(order: BoardOrder | undefined, payload: As
 export function findForeignTaskMechanicNames(
   order: BoardOrder,
   mechanicNameById: ReadonlyMap<string, string>,
+  unknownLabel: string,
 ): string[] {
   const names = new Set<string>()
   for (const task of order.tasks) {
     if (!task.mechanicId || task.mechanicId === order.mechanicId) continue
-    names.add(mechanicNameById.get(task.mechanicId) ?? task.mechanicId)
+    names.add(mechanicNameById.get(task.mechanicId) ?? unknownLabel)
   }
   return [...names]
 }

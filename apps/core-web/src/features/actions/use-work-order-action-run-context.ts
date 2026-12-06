@@ -48,9 +48,11 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
 
   const assignMechanic = useCallback(
     async (orderId: string, mechanicId: string | null, currentMechanicId: string | null) => {
-      await runAssignWorkshopOrderMechanic(orderId, mechanicId, currentMechanicId, assignBoard.mutateAsync, t)
+      await runAssignWorkshopOrderMechanic(orderId, mechanicId, currentMechanicId, assignBoard.mutateAsync, t, {
+        to: mechanics.find((mechanic) => mechanic.id === mechanicId)?.name ?? null,
+      })
     },
-    [assignBoard, t],
+    [assignBoard, mechanics, t],
   )
 
   const updateTaskStatus = useCallback(

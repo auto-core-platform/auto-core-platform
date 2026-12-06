@@ -202,8 +202,7 @@
     "handover": {
       "title": "Auftrag in Arbeit übergeben?",
       "description": "{{from}} arbeitet an „{{tasks}}“. An {{to}} übergeben?",
-      "descriptionNoTask": "{{from}} hat Arbeit begonnen. An {{to}} übergeben?",
-      "previousMechanic": "Der bisherige Mechaniker",
+      "descriptionNoTask": "Der Auftrag ist schon begonnen. An {{to}} übergeben?",
       "cancel": "Abbrechen",
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
@@ -421,7 +420,8 @@
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
     "dealerStock": "Händlerbestand",
-    "taskMechanics": "Aufgaben bei: {{names}}"
+    "taskMechanics": "Aufgaben bei: {{names}}",
+    "unknownMechanic": "Unbekannt"
   },
   "planner": {
     "viewMode": {

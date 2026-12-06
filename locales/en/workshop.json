@@ -202,8 +202,7 @@
     "handover": {
       "title": "Hand over order in progress?",
       "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
-      "descriptionNoTask": "{{from}} has started work. Hand over to {{to}}?",
-      "previousMechanic": "The previous mechanic",
+      "descriptionNoTask": "The order is already started. Hand over to {{to}}?",
       "cancel": "Cancel",
       "openOnly": "Open tasks only",
       "all": "Hand over all"
@@ -421,7 +420,8 @@
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
     "dealerStock": "Dealer stock",
-    "taskMechanics": "Tasks with: {{names}}"
+    "taskMechanics": "Tasks with: {{names}}",
+    "unknownMechanic": "Unknown"
   },
   "planner": {
     "viewMode": {

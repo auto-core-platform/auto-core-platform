@@ -262,13 +262,12 @@ export class WorkshopBoardService {
 
     const mechanicChanges =
       dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
-    const running = mechanicChanges
-      ? await findRunningBoardWork(this.prisma, tenantId, order.id)
-      : NO_RUNNING_BOARD_WORK;
-    assertHandoverConfirmed(running, dto.handover);
-
-    // Single-row update — last-write-wins (per ADR-0013)
+    // The running-work lookup and the update share one transaction, so labor time started in between is not missed.
     const updateResult = await this.prisma.$transaction(async (tx) => {
+      const running = mechanicChanges
+        ? await findRunningBoardWork(tx, tenantId, order.id)
+        : NO_RUNNING_BOARD_WORK;
+      assertHandoverConfirmed(running, dto.handover);
       if (dto.handover) {
         await applyBoardHandover(tx, {
           tenantId,
@@ -277,6 +276,7 @@ export class WorkshopBoardService {
           previousMechanicId: order.mechanic_id,
         });
       }
+      // Single-row update — last-write-wins (per ADR-0013)
       return tx.workshopOrder.updateMany({
         where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
         data: {

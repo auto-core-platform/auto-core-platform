@@ -835,6 +835,31 @@ test.describe('Blueprint: Workshop Board', () => {
 
   test.describe('Handover of an order with started work', () => {
     const SECOND_MECHANIC_ID = 'emp-mech-002'
+
+    // AC "no new console or network errors": every test of this block fails on any console error, page error or 4xx/5xx
+    // response, except the 409 the server-confirmation test provokes on purpose.
+    let problems: string[] = []
+    let allowedStatus: number | null = null
+
+    test.beforeEach(({ page }) => {
+      problems = []
+      allowedStatus = null
+      page.on('console', (message) => {
+        const isAllowedFailedLoad = allowedStatus !== null && message.text().includes(`status of ${allowedStatus}`)
+        if (message.type() === 'error' && !isAllowedFailedLoad) problems.push(`console: ${message.text()}`)
+      })
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+      page.on('response', (response) => {
+        if (response.status() >= 400 && response.status() !== allowedStatus) {
+          problems.push(`${response.status()} ${response.url()}`)
+        }
+      })
+    })
+
+    test.afterEach(() => {
+      expect(problems).toEqual([])
+    })
+
     const STARTED_ORDER_ID = 'ws-board-started'
     const startedOrder = {
       ...mockOrder,
@@ -852,6 +877,13 @@ test.describe('Blueprint: Workshop Board', () => {
       assignResponse: (body: Record<string, unknown>) => { status: number; body: Record<string, unknown> },
     ) {
       const assignBodies: Record<string, unknown>[] = []
+      let boardOrder = startedOrder
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ json: { data: [] } }),
+      )
       await page.addInitScript(() => window.localStorage.removeItem('workshop-board-view-mode'))
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
         route.fulfill({
@@ -867,12 +899,13 @@ test.describe('Blueprint: Workshop Board', () => {
         }),
       )
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [startedOrder] }) }),
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [boardOrder] }) }),
       )
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
         const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>
         assignBodies.push(body)
         const result = assignResponse(body)
+        if (result.status === 200) boardOrder = { ...boardOrder, mechanicId: String(body['mechanicId'] ?? '') || null }
         return route.fulfill({
           status: result.status,
           contentType: 'application/json',
@@ -924,6 +957,7 @@ test.describe('Blueprint: Workshop Board', () => {
 
       await expect.poll(() => bodies.length).toBe(1)
       expect(bodies[0]).toMatchObject({ orderId: STARTED_ORDER_ID, mechanicId: SECOND_MECHANIC_ID, handover: 'ALL' })
+      await expect(page.getByTestId(`board-column-${SECOND_MECHANIC_ID}`)).toContainText('WO-2026-0004')
       await testInfo.attach('board-handover-all-de-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -940,6 +974,7 @@ test.describe('Blueprint: Workshop Board', () => {
 
       await expect.poll(() => bodies.length).toBe(1)
       expect(bodies[0]).toMatchObject({ handover: 'OPEN_TASKS_ONLY', mechanicId: SECOND_MECHANIC_ID })
+      await expect(page.getByTestId(`board-column-${SECOND_MECHANIC_ID}`)).toContainText('WO-2026-0004')
       await testInfo.attach('board-handover-open-only-de-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -947,6 +982,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
 
     test('WHEN the server demands confirmation (open labor time) THEN the dialog opens and the retry carries the choice', async ({ page }, testInfo) => {
+      allowedStatus = 409
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       const bodies = await setupHandoverRoutes(page, (body) =>
         body['handover']

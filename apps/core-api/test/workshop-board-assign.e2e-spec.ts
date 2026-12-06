@@ -5,6 +5,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -23,6 +24,7 @@ describe('Workshop Board Assign (e2e)', () => {
   let mechanicId: string;
   let nonMechanicEmployeeId: string;
   let authToken: string;
+  let testTenantResult: Awaited<ReturnType<typeof createTestTenant>>;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -30,6 +32,7 @@ describe('Workshop Board Assign (e2e)', () => {
     const basePrisma = app.get<PrismaService>(PrismaService);
     const authService = app.get<AuthService>(AuthService);
     const testTenant = await createTestTenant(basePrisma, 'board-assign');
+    testTenantResult = testTenant;
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(authService, testTenant);
@@ -268,6 +271,36 @@ describe('Workshop Board Assign (e2e)', () => {
       expect(task.mechanic_id).toBe(mechanicId);
     });
 
+    it.each(['TECH', 'DEMO', 'ACCOUNTING'] as const)(
+      'rejects a %s token with 403 and changes nothing',
+      async (role: 'TECH' | 'DEMO' | 'ACCOUNTING') => {
+        const started = await createStartedOrder();
+        const bearer = await createMemberBearer(
+          app.get<PrismaService>(PrismaService),
+          app.get<AuthService>(AuthService),
+          testTenantResult,
+          role,
+        );
+
+        await request(app.getHttpServer())
+          .patch('/api/workshop/board/assign')
+          .set('Authorization', bearer)
+          .send({
+            orderId: started.orderId,
+            mechanicId: secondMechanicId,
+            handover: 'ALL',
+          })
+          .expect(403);
+
+        const { entry } = await loadEntryAndTask(started);
+        const order = await prisma.workshopOrder.findFirstOrThrow({
+          where: { id: started.orderId, tenant_id: tenantId },
+        });
+        expect(order.mechanic_id).toBe(mechanicId);
+        expect(entry.ended_at).toBeNull();
+      },
+    );
+
     it('needs no confirmation for a bay change', async () => {
       const started = await createStartedOrder();
 
@@ -318,11 +351,41 @@ describe('Workshop Board Assign (e2e)', () => {
           },
         });
 
+        const otherTask = await otherPrisma.workshopTask.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            workshop_order_id: otherOrder.id,
+            title: 'Foreign task',
+            status: 'IN_PROGRESS',
+          },
+        });
+        const otherEmployee = await otherPrisma.employee.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            name: 'Foreign Mechanic',
+            role: 'MECHANIC',
+            is_active: true,
+          },
+        });
+        const otherEntry = await otherPrisma.laborEntry.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            workshop_task_id: otherTask.id,
+            employee_id: otherEmployee.id,
+            started_at: new Date(Date.now() - 60 * 60 * 1000),
+          },
+        });
+
         await assign({
           orderId: otherOrder.id,
           mechanicId: secondMechanicId,
           handover: 'ALL',
         }).expect(404);
+
+        const untouched = await otherPrisma.laborEntry.findFirstOrThrow({
+          where: { id: otherEntry.id, tenant_id: otherTenant.tenantId },
+        });
+        expect(untouched.ended_at).toBeNull();
       } finally {
         await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId);
       }

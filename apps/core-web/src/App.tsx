@@ -1,3 +1,4 @@
+import { BoardHandoverHost } from '@/features/actions/BoardHandoverHost'
 import {
   BrowserRouter as Router,
   matchPath,
@@ -101,6 +102,7 @@ function AppMain() {
         </PageContainerWithBreadcrumbs>
       </PageBreadcrumbsProvider>
       <Toaster />
+      <BoardHandoverHost />
     </SidebarInset>
   )
 }

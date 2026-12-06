@@ -29,6 +29,7 @@ import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants";
 import { workshopScheduleDateOptions } from "./workshop-schedule-date";
 import errorsDe from "../../../../../locales/de/errors.json" with { type: "json" };
 import { fetchWithAuth } from "@/api/client";
+import { BoardHandoverHost } from "@/features/actions/BoardHandoverHost";
 import { changeUiLanguage } from "@/lib/i18n";
 import { registerGermanUiForTests } from "@/test/german-ui";
 
@@ -655,6 +656,81 @@ describe("WorkshopOrderDetails Characterization", () => {
         });
       });
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
+    });
+
+    it("asks before handing over a started order and retries with the chosen mode", async () => {
+      const conflict = Object.assign(new Error("confirm"), {
+        status: 409,
+        data: { code: "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED" },
+      });
+      const assignBoardMutateAsync = vi
+        .fn()
+        .mockRejectedValueOnce(conflict)
+        .mockResolvedValue({});
+      asMock(workshopApi.useAssignBoard).mockReturnValue(
+        createMutationMock({ mutateAsync: assignBoardMutateAsync }),
+      );
+      asMock(workshopApi.useWorkshopResources).mockReturnValue({
+        data: {
+          mechanics: [
+            { id: "mech-1", name: "Alex Tech", isActive: true, role: "MECHANIC", sortOrder: 1 },
+          ],
+          bays: [],
+        },
+        isLoading: false,
+      });
+
+      renderComponent();
+      render(<BoardHandoverHost />);
+
+      fireEvent.click(screen.getByTestId("assigned-tech-select"));
+      fireEvent.click(screen.getByRole("option", { name: "Alex Tech" }));
+
+      fireEvent.click(await screen.findByTestId("board-handover-all"));
+
+      await waitFor(() => {
+        expect(assignBoardMutateAsync).toHaveBeenLastCalledWith({
+          orderId: "order-1",
+          mechanicId: "mech-1",
+          handover: "ALL",
+        });
+      });
+      expect(assignBoardMutateAsync).toHaveBeenCalledTimes(2);
+      expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
+    });
+
+    it("keeps a started order with its mechanic when the handover dialog is cancelled", async () => {
+      const conflict = Object.assign(new Error("confirm"), {
+        status: 409,
+        data: { code: "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED" },
+      });
+      const assignBoardMutateAsync = vi.fn().mockRejectedValue(conflict);
+      asMock(workshopApi.useAssignBoard).mockReturnValue(
+        createMutationMock({ mutateAsync: assignBoardMutateAsync }),
+      );
+      asMock(workshopApi.useWorkshopResources).mockReturnValue({
+        data: {
+          mechanics: [
+            { id: "mech-1", name: "Alex Tech", isActive: true, role: "MECHANIC", sortOrder: 1 },
+          ],
+          bays: [],
+        },
+        isLoading: false,
+      });
+
+      renderComponent();
+      render(<BoardHandoverHost />);
+
+      fireEvent.click(screen.getByTestId("assigned-tech-select"));
+      fireEvent.click(screen.getByRole("option", { name: "Alex Tech" }));
+      fireEvent.click(await screen.findByTestId("board-handover-cancel"));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId("board-handover-dialog")).not.toBeInTheDocument();
+      });
+      expect(assignBoardMutateAsync).toHaveBeenCalledTimes(1);
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it("disables assigned tech select when the order is invoiced", () => {

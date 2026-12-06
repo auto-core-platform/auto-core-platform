@@ -57,7 +57,7 @@ export function WorkshopBoardColumn({
             isPlaceholder={order.id === activeId}
             isMoving={pendingMoves.has(order.id)}
             quickAssignTargets={quickAssignTargets}
-            taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById)}
+            taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}
           />
         ))}

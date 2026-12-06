@@ -35,8 +35,8 @@ export function BoardHandoverDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('board.handover.title')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t(tasks ? 'board.handover.description' : 'board.handover.descriptionNoTask', {
-              from: request?.fromName ?? t('board.handover.previousMechanic'),
+            {t(tasks && request?.fromName ? 'board.handover.description' : 'board.handover.descriptionNoTask', {
+              from: request?.fromName ?? '',
               to: request?.toName ?? '',
               tasks,
             })}
