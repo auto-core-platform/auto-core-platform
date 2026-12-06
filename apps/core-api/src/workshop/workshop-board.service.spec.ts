@@ -1,0 +1,68 @@
+import { WorkshopBoardService } from './workshop-board.service.js';
+
+describe('WorkshopBoardService.getBoardActive', () => {
+  const start = new Date('2026-12-07T07:00:00.000Z');
+  const end = new Date('2026-12-07T09:00:00.000Z');
+
+  function build(findMany: jest.Mock) {
+    const prisma = {
+      workshopOrder: { findMany },
+      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+    return { service, findMany };
+  }
+
+  const baseOrder = {
+    id: 'o1',
+    order_number: 'WO-2026-0003',
+    status: 'INTAKE',
+    customer: null,
+    vehicle: { id: 'v1', make: 'Skoda', model: 'Octavia', year: 2020, plate: null },
+    mechanic_id: null,
+    bay_id: null,
+    staging_location_id: null,
+    tasks: [],
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+  };
+
+  it('returns the scheduled window and keeps the tenant/site scope', async () => {
+    const { service, findMany } = build(
+      jest.fn().mockResolvedValue([
+        { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0]).toMatchObject({
+      scheduledStartAt: start,
+      scheduledEndAt: end,
+    });
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
+  });
+
+  it('returns null for unplanned orders', async () => {
+    const { service } = build(
+      jest.fn().mockResolvedValue([
+        { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0]).toMatchObject({
+      scheduledStartAt: null,
+      scheduledEndAt: null,
+    });
+  });
+});
