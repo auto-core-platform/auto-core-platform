@@ -47,6 +47,7 @@ function serviceForEmployeeSchedules(
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
     laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: { findMany: jest.fn().mockResolvedValue([]) },
+    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -183,6 +184,7 @@ describe('WorkshopKpiReportsService', () => {
           ],
         },
       ]) },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -350,6 +352,7 @@ type ReportFixture = {
   closedEntries?: unknown[];
   openEntries?: unknown[];
   invoices?: unknown[];
+  creditNotes?: unknown[];
 };
 
 function reportService(fixture: ReportFixture) {
@@ -383,6 +386,9 @@ function reportService(fixture: ReportFixture) {
         ),
     },
     invoice: { findMany: jest.fn().mockResolvedValue(fixture.invoices ?? []) },
+    creditNote: {
+      findMany: jest.fn().mockResolvedValue(fixture.creditNotes ?? []),
+    },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -913,5 +919,195 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
+  });
+});
+
+// AUT-1967: finalized credit notes reduce revenue, sold hours and orders by credit date.
+describe('WorkshopKpiReportsService.getReport credit notes', () => {
+  const schedule = {
+    employee_id: 'employee-1',
+    site_id: 'site-1',
+    effective_from: new Date('2026-01-01T00:00:00.000Z'),
+    days: fullWorkWeek,
+  };
+  const invoiceItems = [
+    {
+      id: 'item-labor',
+      ...invoiceItem('Service', '3.00', '100.00', '300.00', 'Labor'),
+    },
+    {
+      id: 'item-part',
+      ...invoiceItem('Oil filter', '1.00', '50.00', '50.00', null, 'part-1'),
+    },
+  ];
+  const order = {
+    id: 'order-1',
+    mechanic_id: 'employee-1',
+    tasks: [
+      {
+        mechanic_id: null,
+        line_items: [
+          line('LABOR', 'Service', '3.00'),
+          line('PART', 'Oil filter', '1.00', 'part-1'),
+        ],
+      },
+    ],
+  };
+  const invoice = {
+    id: 'invoice-1',
+    date: new Date('2026-01-03T10:00:00.000Z'),
+    total_net: new Prisma.Decimal('350.00'),
+    workshop_order: order,
+    items: invoiceItems,
+  };
+  const originalInvoice = {
+    id: 'invoice-1',
+    total_net: new Prisma.Decimal('350.00'),
+    workshop_order: order,
+    items: invoiceItems,
+  };
+  const creditItem = (itemId: string, quantity: string, net: string) => ({
+    original_invoice_item_id: itemId,
+    quantity: new Prisma.Decimal(quantity),
+    snapshot: { net },
+  });
+  const base = {
+    employees: [{ id: 'employee-1', name: 'Alex Mechanic' }],
+    schedules: [schedule],
+  };
+  const query = {
+    siteId: 'site-1',
+    from: '2026-01-01',
+    to: '2026-01-31',
+    groupBy: 'mechanic' as const,
+  };
+
+  it('nets a fully credited invoice to zero revenue, hours and orders', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('350.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '3.00', '300.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '0.00',
+      parts_net_revenue: '0.00',
+      sold_hours: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+    expect(report.data[0]).toMatchObject({
+      labor_net_revenue: '0.00',
+      parts_net_revenue: '0.00',
+      sold_hours: '0.00',
+      closed_orders: 0,
+    });
+  });
+
+  it('reduces only labor and sold hours for a partial labor credit', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: originalInvoice,
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '200.00',
+      parts_net_revenue: '50.00',
+      sold_hours: '2.00',
+      closed_orders: 1,
+      average_net_revenue_per_order: '250.00',
+    });
+    expect(report.data[0]).toMatchObject({
+      labor_net_revenue: '200.00',
+      parts_net_revenue: '50.00',
+      sold_hours: '2.00',
+      closed_orders: 1,
+      average_net_revenue_per_order: '250.00',
+    });
+  });
+
+  it('books a credit in the period of the credit date for week grouping', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-12T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: originalInvoice,
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+      ],
+    });
+
+    const report = await service.getReport({ ...query, groupBy: 'week' });
+
+    const withLabor = report.data.filter((row) => row.labor_net_revenue !== '0.00');
+    expect(withLabor.map((row) => row.labor_net_revenue)).toEqual(['300.00', '-100.00']);
+    expect(report.totals.labor_net_revenue).toBe('200.00');
+  });
+
+  it('queries only finalized credit notes of the site with tenant scope', async () => {
+    const { prisma, service } = reportService(base);
+
+    await service.getReport(query);
+
+    expect(prisma.creditNote.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          status: 'FINALIZED',
+          date: {
+            gte: new Date('2026-01-01T00:00:00.000Z'),
+            lte: new Date('2026-01-31T00:00:00.000Z'),
+          },
+          original_invoice: {
+            is: {
+              tenant_id: 'tenant-1',
+              site_id: 'site-1',
+              workshop_order_id: { not: null },
+              workshop_order: { is: { tenant_id: 'tenant-1', site_id: 'site-1' } },
+            },
+          },
+        },
+      }),
+    );
+  });
+
+  it('ignores draft and void credit notes (only FINALIZED is requested)', async () => {
+    const { prisma, service } = reportService({ ...base, invoices: [invoice] });
+
+    const report = await service.getReport(query);
+
+    const where = prisma.creditNote.findMany.mock.calls[0][0].where;
+    expect(where.status).toBe('FINALIZED');
+    expect(report.totals.labor_net_revenue).toBe('300.00');
+    expect(report.totals.closed_orders).toBe(1);
   });
 });
