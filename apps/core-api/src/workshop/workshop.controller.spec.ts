@@ -3,7 +3,6 @@ import { BadRequestException, RequestMethod, ValidationPipe } from '@nestjs/comm
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { parsePaginationParams } from './workshop-controller.http-helpers.js';
-import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { WorkshopController } from './workshop.controller.js';
 import { WorkshopOrderPdfController } from './workshop-order-pdf.controller.js';
 import { WorkshopOrderTasksController } from './workshop-order-tasks.controller.js';
