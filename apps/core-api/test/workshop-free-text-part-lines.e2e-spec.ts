@@ -429,7 +429,10 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
     const { orderId, taskId } = await createOrderWithTask();
     const otherTenant = await createTestTenant(basePrisma, 'aut2022-other');
     try {
-      const foreignItem = await basePrisma.catalogItem.create({
+      const foreignItem = await createTenantAwarePrisma(
+        basePrisma,
+        otherTenant.tenantId,
+      ).catalogItem.create({
         data: {
           tenant_id: otherTenant.tenantId,
           sku: `AUT2022-FOREIGN-${Date.now()}`,
