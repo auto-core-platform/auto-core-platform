@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SheetFooter } from '@/components/ui/sheet'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
-import { getDisplayName, getSelectableRoles, type TeamMemberAccess } from './team-member-access'
+import { getDisplayName, getSelectableRoles, type TeamMemberAccess } from '@/access/team-member-access'
 
 type TeamMemberSheetContentProps = {
   member: TenantMember

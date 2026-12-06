@@ -38,7 +38,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
-import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from './team-member-access'
+import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from '@/access/team-member-access'
 import { TeamMemberSheetContent } from './TeamMemberSheetContent'
 
 type InviteMemberFormState = {
