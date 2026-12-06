@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { openQuickRegisterDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
-
-const qr = deWorkshop.quickRegister
 
 const conflictBody = {
   statusCode: 409,
@@ -14,13 +13,10 @@ const conflictBody = {
   candidatePhone: '+43 664 1234567',
 }
 
-async function mockJson(page: Page, path: string, body: unknown) {
-  await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-  )
-}
+/** Only the one expected 409 of the register call (and the browser's console line for it) may appear. */
+const EXPECTED_409 = [/^409: .*\/api\/workshop\/register/, /^console: Failed to load resource.*409/]
 
-/** Registers every body; the first answer is the email-match 409, later ones succeed. */
+/** Records every body; the first answer is the email-match 409, later ones succeed. */
 async function mockRegister(page: Page, bodies: Record<string, unknown>[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
     bodies.push(route.request().postDataJSON() as Record<string, unknown>)
@@ -29,100 +25,82 @@ async function mockRegister(page: Page, bodies: Record<string, unknown>[]) {
   })
 }
 
-async function fillAndSubmit(page: Page, labels: typeof qr) {
-  await mockJson(page, '/api/me/sites', [])
-  await mockJson(page, '/api/saved-views', [])
-  await new AutoCorePage(page, '').navigate('/workshop/intake')
-  await page.getByRole('button', { name: deWorkshop.intakeDashboard.quickRegister }).click()
-  const dialog = page.getByRole('dialog')
-  const values: Record<string, string> = {
-    [labels.vin]: 'ZFA31200000999001',
-    [labels.plate]: 'W-NEU2',
-    [labels.make]: 'Fiat',
-    [labels.model]: 'Punto',
-    [labels.firstName]: 'Susanne',
-    [labels.lastName]: 'Andere',
-    [labels.email]: 'max@example.at',
-    [labels.phone]: '0699 1111111',
-  }
-  for (const [label, value] of Object.entries(values)) {
-    await dialog.getByLabel(label, { exact: true }).fill(value)
-  }
-  await dialog.getByRole('button', { name: labels.register }).click()
-  return dialog
+async function submitWithSharedEmail(page: Page, locale: 'de' | 'en') {
+  const copy = (locale === 'de' ? deWorkshop : enWorkshop).quickRegister
+  const open = (locale === 'de' ? deWorkshop : enWorkshop).intakeDashboard.quickRegister
+  const dialog = await openQuickRegisterDialog(page, open, shopFormValues(copy, true))
+  await dialog.getByRole('button', { name: copy.register }).click()
+  return { dialog, copy }
 }
 
 test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   test('asks before using the existing customer and keeps the input', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page, EXPECTED_409)
     const bodies: Record<string, unknown>[] = []
     await mockRegister(page, bodies)
-    const dialog = await fillAndSubmit(page, qr)
+    const { dialog, copy } = await submitWithSharedEmail(page, 'de')
 
     const match = dialog.getByTestId('customer-match')
+    await expect(match).toBeInViewport()
     await expect(match).toContainText('Max Mustermann, +43 664 1234567')
-    await expect(match.getByRole('button', { name: qr.match.useExisting })).toBeVisible()
+    await expect(match.getByRole('button', { name: copy.match.useExisting })).toBeInViewport()
+    await expect(match.getByRole('button', { name: copy.match.createNew })).toBeInViewport()
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('customerId')
-    await expect(dialog.getByLabel(qr.firstName, { exact: true })).toHaveValue('Susanne')
-    await expect(dialog.getByLabel(qr.phone, { exact: true })).toHaveValue('0699 1111111')
+    await expect(dialog.getByLabel(copy.firstName, { exact: true })).toHaveValue('Susanne')
+    await expect(dialog.getByLabel(copy.phone, { exact: true })).toHaveValue('0699 1111111')
+    expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
     await testInfo.attach('quick-register-email-match-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
 
-  test('use existing customer sends the explicit customerId', async ({ page }, testInfo) => {
+  test('use existing customer sends the explicit customerId', async ({ page }) => {
     const bodies: Record<string, unknown>[] = []
     await mockRegister(page, bodies)
-    const dialog = await fillAndSubmit(page, qr)
-    await dialog.getByRole('button', { name: qr.match.useExisting }).click()
+    const { dialog, copy } = await submitWithSharedEmail(page, 'de')
+    await dialog.getByRole('button', { name: copy.match.useExisting }).click()
 
-    await expect(page.getByText(qr.success)).toBeVisible()
+    await expect(page.getByText(copy.success)).toBeVisible()
     expect(bodies[1]).toMatchObject({ customerId: 'cust-max' })
-    await testInfo.attach('quick-register-email-match-use-existing-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
   })
 
-  test('create new anyway sends createNewCustomer', async ({ page }, testInfo) => {
+  test('create new anyway sends createNewCustomer', async ({ page }) => {
     const bodies: Record<string, unknown>[] = []
     await mockRegister(page, bodies)
-    const dialog = await fillAndSubmit(page, qr)
-    await dialog.getByRole('button', { name: qr.match.createNew }).click()
+    const { dialog, copy } = await submitWithSharedEmail(page, 'de')
+    await dialog.getByRole('button', { name: copy.match.createNew }).click()
 
-    await expect(page.getByText(qr.success)).toBeVisible()
+    await expect(page.getByText(copy.success)).toBeVisible()
     expect(bodies[1]).toMatchObject({ createNewCustomer: true, firstName: 'Susanne' })
     expect(bodies[1]).not.toHaveProperty('customerId')
-    await testInfo.attach('quick-register-email-match-create-new-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+  })
+
+  test('editing the form drops the prompt so stale values are never resent', async ({ page }) => {
+    await mockRegister(page, [])
+    const { dialog, copy } = await submitWithSharedEmail(page, 'de')
+    await expect(dialog.getByTestId('customer-match')).toBeVisible()
+    await dialog.getByLabel(copy.email, { exact: true }).fill('susanne@example.at')
+    await expect(dialog.getByTestId('customer-match')).toBeHidden()
   })
 })
 
 test.describe('AUT-1943: EN', () => {
   test.use({ viewport: { width: 375, height: 812 }, locale: 'en-US' })
 
-  test('shows the English match prompt', async ({ page }, testInfo) => {
-    await mockRegister(page, [])
-    const en = enWorkshop.quickRegister
+  test('shows the English match prompt in view', async ({ page }, testInfo) => {
     await page.addInitScript(() => localStorage.setItem('acp:ui-language', 'en'))
-    await mockJson(page, '/api/me/sites', [])
-    await mockJson(page, '/api/saved-views', [])
-    await new AutoCorePage(page, '').navigate('/workshop/intake')
-    await page.getByRole('button', { name: enWorkshop.intakeDashboard.quickRegister }).click()
-    const dialog = page.getByRole('dialog')
-    for (const [label, value] of Object.entries({
-      [en.vin]: 'ZFA31200000999001', [en.plate]: 'W-NEU2', [en.make]: 'Fiat', [en.model]: 'Punto',
-      [en.firstName]: 'Susanne', [en.lastName]: 'Andere', [en.email]: 'max@example.at',
-    })) {
-      await dialog.getByLabel(label, { exact: true }).fill(value)
-    }
-    await dialog.getByRole('button', { name: en.register }).click()
-    await expect(dialog.getByRole('button', { name: en.match.useExisting })).toBeVisible()
+    const problems = watchForErrors(page, EXPECTED_409)
+    await mockRegister(page, [])
+    const { dialog, copy } = await submitWithSharedEmail(page, 'en')
+
+    const match = dialog.getByTestId('customer-match')
+    await expect(match.getByRole('button', { name: copy.match.useExisting })).toBeInViewport()
+    await expect(match).toContainText(copy.match.title)
+    expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
     await testInfo.attach('quick-register-email-match-en-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

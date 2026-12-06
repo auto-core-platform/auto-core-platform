@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { UseFormWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useRegisterIntake } from '../../api/workshop'
@@ -25,35 +26,53 @@ export function customerMatchFromError(error: unknown): CustomerMatchCandidate |
     return { id, name, phone: typeof phone === 'string' ? phone : undefined }
 }
 
+export type CustomerMatchChoice = { customerId: string } | { createNewCustomer: true }
+
 interface QuickRegisterCustomerMatchProps {
-    match: CustomerMatch | null
+    candidate: CustomerMatchCandidate | null
     disabled: boolean
-    onSubmit: (payload: RegisterIntakePayload) => void
+    onChoose: (choice: CustomerMatchChoice) => void
 }
 
-export function QuickRegisterCustomerMatch({ match, disabled, onSubmit }: QuickRegisterCustomerMatchProps) {
+/** Asks whether to use the customer behind the email or create a new one; scrolls itself into view and takes focus. */
+export function QuickRegisterCustomerMatch({ candidate, disabled, onChoose }: QuickRegisterCustomerMatchProps) {
     const { t } = useTranslation('workshop')
-    if (!match) return null
-    const { candidate, payload } = match
+    const useExistingRef = useRef<HTMLButtonElement>(null)
+    useEffect(() => {
+        if (!candidate) return
+        useExistingRef.current?.scrollIntoView?.({ block: 'nearest' })
+        useExistingRef.current?.focus({ preventScroll: true })
+    }, [candidate])
+    if (!candidate) return null
     return (
         <div role="alert" data-testid="customer-match" className="space-y-2 rounded-md border border-warning/50 p-3 text-sm">
             <p className="font-medium">{t('quickRegister.match.title')}</p>
             <p>{candidate.phone ? `${candidate.name}, ${candidate.phone}` : candidate.name}</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-                <Button type="button" disabled={disabled} onClick={() => onSubmit({ ...payload, customerId: candidate.id })}>{t('quickRegister.match.useExisting')}</Button>
-                <Button type="button" variant="outline" disabled={disabled} onClick={() => onSubmit({ ...payload, createNewCustomer: true })}>{t('quickRegister.match.createNew')}</Button>
+                <Button ref={useExistingRef} type="button" disabled={disabled} onClick={() => onChoose({ customerId: candidate.id })}>{t('quickRegister.match.useExisting')}</Button>
+                <Button type="button" variant="outline" disabled={disabled} onClick={() => onChoose({ createNewCustomer: true })}>{t('quickRegister.match.createNew')}</Button>
             </div>
         </div>
     )
 }
 
-export type CustomerMatch = { candidate: CustomerMatchCandidate; payload: RegisterIntakePayload }
+type CustomerMatch = { candidate: CustomerMatchCandidate; payload: RegisterIntakePayload }
 
 /** Submits the quick registration and holds the email-match prompt that a 409 raises (AUT-1943). */
-export function useQuickRegisterSubmit(callbacks: { onRegistered: () => void; onOtherError: (error: unknown) => void }) {
+export function useQuickRegisterSubmit(callbacks: {
+    onRegistered: () => void
+    onOtherError: (error: unknown) => void
+    watch: UseFormWatch<RegisterIntakePayload>
+}) {
     const { t } = useTranslation('workshop')
     const mutation = useRegisterIntake()
     const [match, setMatch] = useState<CustomerMatch | null>(null)
+    const { watch } = callbacks
+    // Editing the form drops the prompt, so a retry never resends stale values.
+    useEffect(() => {
+        const subscription = watch(() => setMatch(null))
+        return () => subscription.unsubscribe()
+    }, [watch])
     const submit = (payload: RegisterIntakePayload) => {
         mutation.mutate(payload, {
             onSuccess: () => {
@@ -68,5 +87,8 @@ export function useQuickRegisterSubmit(callbacks: { onRegistered: () => void; on
             },
         })
     }
-    return { isPending: mutation.isPending, match, submit, clearMatch: () => setMatch(null) }
+    const choose = (choice: CustomerMatchChoice) => {
+        if (match) submit({ ...match.payload, ...choice })
+    }
+    return { isPending: mutation.isPending, candidate: match?.candidate ?? null, submit, choose, clearMatch: () => setMatch(null) }
 }
