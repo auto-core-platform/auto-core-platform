@@ -15,6 +15,9 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+const candidateIds = (body: { data: { invoiceId: string }[] }) =>
+  body.data.map(({ invoiceId }) => invoiceId);
+
 describe('Bank reconciliation matching (e2e)', () => {
   let app: INestApplication;
   let base: PrismaService;
@@ -56,6 +59,12 @@ describe('Bank reconciliation matching (e2e)', () => {
       .post(`${path(id)}/confirm`)
       .set('Authorization', admin)
       .send({ invoiceId, transactionVersion });
+
+  const invoiceState = (id: string) =>
+    prisma.invoice.findFirst({
+      where: { ...fixture.ownership, id },
+      select: { status: true, payments: { select: { status: true } } },
+    });
 
   const undo = (id: string, expectedVersion = 2, allocationId?: string) =>
     request(app.getHttpServer())
@@ -541,15 +550,22 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
     const transfer = await fixture.transfer('RE-FOREIGN-ENTITY');
     const suggestions = await listSuggestions(transfer.id).expect(200);
-    expect(
-      suggestions.body.data.map(
-        (candidate: { invoiceId: string }) => candidate.invoiceId,
-      ),
-    ).not.toContain(foreign.id);
+    expect(candidateIds(suggestions.body)).not.toContain(foreign.id);
     await confirm(transfer.id, foreign.id).expect(404);
   });
 
   describe('manual candidate search (AUT-1314)', () => {
+    const confirmManual = (id: string, invoiceId: string) =>
+      request(app.getHttpServer())
+        .post(`${path(id)}/confirm`)
+        .set('Authorization', admin)
+        .send({
+          transactionVersion: 1,
+          source: 'MANUAL',
+          allocations: [{ invoiceId, amount: '70.00' }],
+        })
+        .expect(200);
+
     const search = (id: string, q: string, header = admin) =>
       request(app.getHttpServer())
         .get(`${path(id)}/candidates`)
@@ -574,20 +590,158 @@ describe('Bank reconciliation matching (e2e)', () => {
       const invoice = await fixture.invoice('RE-CAND-AMOUNT');
       const transfer = await fixture.transfer('Sonstiges', 200);
       const response = await search(transfer.id, '120,00').expect(200);
-      expect(
-        response.body.data.map(
-          (candidate: { invoiceId: string }) => candidate.invoiceId,
-        ),
-      ).toContain(invoice.id);
-      await request(app.getHttpServer())
-        .post(`${path(transfer.id)}/confirm`)
-        .set('Authorization', admin)
-        .send({
-          transactionVersion: 1,
-          source: 'MANUAL',
-          allocations: [{ invoiceId: invoice.id, amount: '70.00' }],
-        })
-        .expect(200);
+      expect(candidateIds(response.body)).toContain(invoice.id);
+      await confirmManual(transfer.id, invoice.id);
+    });
+
+    it('finds an invoice by first and last name and by name plus number', async () => {
+      const invoice = await fixture.invoice('RE-CAND-NAME');
+      const transfer = await fixture.transfer('Sonstiges', 20);
+      for (const q of ['Max Muster', 'muster max', 'Max CAND-NAME']) {
+        const response = await search(transfer.id, q).expect(200);
+        expect(candidateIds(response.body)).toContain(invoice.id);
+      }
+      const miss = await search(transfer.id, 'Max Nobody').expect(200);
+      expect(miss.body.data).toEqual([]);
+    });
+
+    describe('excludes invoices that cannot be assigned', () => {
+      const exclusions: [
+        string,
+        (invoice: { id: string }) => Promise<unknown>,
+      ][] = [
+        [
+          'another legal entity',
+          async (invoice) => {
+            const entity = await prisma.legalEntity.create({
+              data: {
+                tenant_id: fixture.ownership.tenant_id,
+                name: 'Other Entity',
+                country_iso: 'AT',
+              },
+            });
+            const site = await prisma.site.create({
+              data: {
+                tenant_id: fixture.ownership.tenant_id,
+                legal_entity_id: entity.id,
+                name: 'Other',
+                code: 'OTHER-LE',
+              },
+            });
+            const member = await prisma.tenantMember.findFirstOrThrow({
+              where: {
+                tenant_id: fixture.ownership.tenant_id,
+                role: 'ADMIN',
+                is_active: true,
+              },
+            });
+            await prisma.siteMembership.create({
+              data: {
+                tenant_id: fixture.ownership.tenant_id,
+                user_id: member.user_id,
+                site_id: site.id,
+              },
+            });
+            return prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { legal_entity_id: entity.id, site_id: site.id },
+            });
+          },
+        ],
+        [
+          'a site the user does not belong to',
+          async (invoice) => {
+            const site = await prisma.site.create({
+              data: {
+                tenant_id: fixture.ownership.tenant_id,
+                legal_entity_id: fixture.ownership.legal_entity_id,
+                name: 'Foreign site',
+                code: 'OTHER-SITE',
+              },
+            });
+            return prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { site_id: site.id },
+            });
+          },
+        ],
+        [
+          'a non-EUR currency',
+          (invoice) =>
+            prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { currency: 'USD' },
+            }),
+        ],
+        [
+          'DRAFT status',
+          (invoice) =>
+            prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { status: 'DRAFT' },
+            }),
+        ],
+        [
+          'PAID status',
+          (invoice) =>
+            prisma.invoice.update({
+              where: { id: invoice.id },
+              data: { status: 'PAID' },
+            }),
+        ],
+        [
+          'an outstanding amount of zero',
+          async (invoice) => {
+            await confirm(
+              (await fixture.transfer('paid in full')).id,
+              invoice.id,
+            ).expect(200);
+          },
+        ],
+      ];
+
+      it.each(exclusions)('%s', async (label, mutate) => {
+        const number = `RE-EXCL-${label.replace(/\W+/g, '-').toUpperCase()}`;
+        const invoice = await fixture.invoice(number);
+        const control = await fixture.invoice(`${number}-OK`);
+        await mutate(invoice);
+        const transfer = await fixture.transfer('Sonstiges', 20);
+        const response = await search(transfer.id, number).expect(200);
+        expect(candidateIds(response.body)).toEqual([control.id]);
+      });
+
+      it('another tenant', async () => {
+        const other = await createTestTenant(base, 'bank-candidates-other');
+        const otherFixture = await bankFixture(
+          createTenantAwarePrisma(base, other.tenantId),
+          other.tenantId,
+        );
+        await otherFixture.invoice('RE-EXCL-TENANT');
+        const own = await fixture.invoice('RE-EXCL-TENANT-OWN');
+        const transfer = await fixture.transfer('Sonstiges', 20);
+        const response = await search(transfer.id, 'RE-EXCL-TENANT').expect(
+          200,
+        );
+        expect(candidateIds(response.body)).toEqual([own.id]);
+      });
+    });
+
+    it('undoes a manual confirmation so the invoice is open again', async () => {
+      const invoice = await fixture.invoice('RE-CAND-UNDO');
+      const transfer = await fixture.transfer('Sonstiges', 200);
+      const confirmed = await confirmManual(transfer.id, invoice.id);
+      const allocationId = (confirmed.body as { allocations: { id: string }[] })
+        .allocations[0].id;
+      await undo(transfer.id, confirmed.body.version, allocationId).expect(200);
+      expect(await invoiceState(invoice.id)).toEqual({
+        status: 'ISSUED',
+        payments: [{ status: 'REVERSED' }],
+      });
+      const again = await search(transfer.id, 'RE-CAND-UNDO').expect(200);
+      expect(again.body.data[0]).toMatchObject({
+        invoiceId: invoice.id,
+        outstandingAmount: '120.00',
+      });
     });
 
     it('returns an empty list for a blank query or an unknown number', async () => {

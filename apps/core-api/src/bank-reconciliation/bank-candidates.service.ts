@@ -31,21 +31,26 @@ export function candidateSearch(raw: string) {
         (invoice.invoice_number ?? '').includes(q),
     };
   }
-  const contains = { contains: q, mode: Prisma.QueryMode.insensitive };
+  const words = q.split(/\s+/).filter(Boolean);
   return {
     filter: {
-      OR: [
-        { invoice_number: contains },
-        {
-          customer: {
-            OR: [
-              { company_name: contains },
-              { first_name: contains },
-              { last_name: contains },
-            ],
-          },
-        },
-      ],
+      AND: words.map((word) => {
+        const contains = { contains: word, mode: Prisma.QueryMode.insensitive };
+        return {
+          OR: [
+            { invoice_number: contains },
+            {
+              customer: {
+                OR: [
+                  { company_name: contains },
+                  { first_name: contains },
+                  { last_name: contains },
+                ],
+              },
+            },
+          ],
+        };
+      }),
     } satisfies Prisma.InvoiceWhereInput,
     matches: () => true,
   };

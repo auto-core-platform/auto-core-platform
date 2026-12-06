@@ -50,7 +50,7 @@ export function useBankManualMatch(transactionId: string | null) {
 
   const choose = useCallback((candidate: BankCandidate) => {
     setPick(candidate)
-    setAmount(candidate.suggestedAmount)
+    setAmount(candidate.suggestedAmount.replace('.', ','))
   }, [])
   const clear = useCallback(() => setPick(null), [])
 

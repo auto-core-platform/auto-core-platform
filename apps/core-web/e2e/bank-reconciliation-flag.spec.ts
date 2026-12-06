@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -59,6 +59,60 @@ async function mockBankReconciliationApis(page: Page) {
       })
     },
   )
+  await mockManualMatchApis(page)
+}
+
+const manual = deFinance.bankReconciliation.manual
+const CANDIDATE = {
+  invoiceId: 'inv-0004',
+  invoiceNumber: 'RE-2026-0004',
+  customerName: 'Markus Gruber',
+  outstandingAmount: '300.00',
+  suggestedAmount: '300.00',
+}
+
+async function mockManualMatchApis(
+  page: Page,
+  candidates: { status: number; body: unknown } = { status: 200, body: { data: [CANDIDATE] } },
+) {
+  const base = '/api/bank-reconciliation/transactions/tx-flag-1'
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher(`${base}/candidates`), (route) =>
+    route.fulfill(json(candidates.body, candidates.status)),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`${base}/confirm`), (route) =>
+    route.fulfill(
+      json({
+        id: 'tx-flag-1',
+        status: 'MATCHED',
+        version: 2,
+        unallocatedAmount: '0.00',
+        allocations: [{ id: 'alloc-manual-1', invoiceId: 'inv-0004', amount: '120.50' }],
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`${base}/undo`), (route) =>
+    route.fulfill(json({ id: 'tx-flag-1', status: 'UNMATCHED', version: 3, unallocatedAmount: '1250.50', allocations: [] })),
+  )
+}
+
+async function attachShot(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+/** Console/page errors and failing bank API responses ("Failed to load resource" is noise from unmocked endpoints). */
+function trackBankErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/bank-reconciliation/') && response.status() >= 400) {
+      errors.push(`${response.status()} ${response.url()}`)
+    }
+  })
+  return errors
 }
 
 test.describe('Bank reconciliation feature flag (AUT-1004 Scenario 5)', () => {
@@ -886,4 +940,74 @@ test.describe('Bank reconciliation undo wording (AUT-1105)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+    })
+  })
+
+  test('picks another invoice despite an existing suggestion, confirms with Enter and undoes it', async ({ page }, testInfo) => {
+    const errors = trackBankErrors(page)
+    await mockBankReconciliationApis(page)
+    await page.goto('/finance/bank-reconciliation')
+    await expect(page.getByText('RE-2026-0042').first()).toBeVisible()
+
+    await page.keyboard.press('/')
+    const search = page.getByRole('searchbox', { name: manual.searchLabel })
+    await expect(search).toBeFocused()
+    await search.fill('0004')
+    await page.getByRole('button', { name: /RE-2026-0004/ }).click()
+    const amount = page.getByLabel(manual.amountLabel)
+    await expect(amount).toHaveValue('300,00')
+    await attachShot(page, testInfo, 'bank-manual-match-picked-with-suggestion-de-1280')
+
+    const confirmRequest = page.waitForRequest((request) => request.url().endsWith('/confirm'))
+    await amount.fill('120,50')
+    await amount.press('Enter')
+    expect((await confirmRequest).postDataJSON()).toEqual({
+      transactionVersion: 1,
+      allocations: [{ invoiceId: 'inv-0004', amount: '120.50' }],
+      source: 'MANUAL',
+    })
+
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'RE-2026-0004' })
+    await expect(toast).toBeVisible()
+    await attachShot(page, testInfo, 'bank-manual-match-confirmed-undo-toast-de-1280')
+    const undoRequest = page.waitForRequest((request) => request.url().endsWith('/undo'))
+    await toast.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }).click()
+    expect((await undoRequest).postDataJSON()).toEqual({ expectedVersion: 2, allocationId: 'alloc-manual-1' })
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: deFinance.bankReconciliation.toast.undone }),
+    ).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
+  test('blocks an amount above the open amount with plain text at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockBankReconciliationApis(page)
+    await page.goto('/finance/bank-reconciliation')
+    await page.getByRole('searchbox', { name: manual.searchLabel }).fill('Gruber')
+    await page.getByRole('button', { name: /RE-2026-0004/ }).click()
+    await page.getByLabel(manual.amountLabel).fill('300,01')
+    await expect(page.getByRole('alert')).toContainText('300,00')
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeDisabled()
+    await attachShot(page, testInfo, 'bank-manual-match-amount-too-high-de-375')
+  })
+
+  for (const [name, candidates, message] of [
+    ['no-results', { status: 200, body: { data: [] } }, manual.noResults],
+    ['search-error', { status: 500, body: { message: 'boom' } }, manual.searchFailed],
+  ] as const) {
+    test(`shows the ${name} state of the search`, async ({ page }, testInfo) => {
+      await mockBankReconciliationApis(page)
+      await mockManualMatchApis(page, candidates)
+      await page.goto('/finance/bank-reconciliation')
+      await page.getByRole('searchbox', { name: manual.searchLabel }).fill('zzz')
+      await expect(page.getByText(message)).toBeVisible()
+      await attachShot(page, testInfo, `bank-manual-match-${name}-de-1280`)
+    })
+  }
 })

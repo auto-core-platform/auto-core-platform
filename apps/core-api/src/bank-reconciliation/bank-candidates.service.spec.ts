@@ -19,6 +19,7 @@ describe('candidateSearch', () => {
     const { filter, matches } = candidateSearch(' Gruber ');
     expect(JSON.stringify(filter)).toContain('"contains":"Gruber"');
     expect(JSON.stringify(filter)).toContain('last_name');
+    expect(candidateSearch('Markus Gruber').filter?.AND).toHaveLength(2);
     expect(matches(invoice('RE-1', '10'))).toBe(true);
   });
 
