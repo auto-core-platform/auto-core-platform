@@ -968,7 +968,7 @@ function LegalEntitySellerForm({
         serverErrors: serverErrorsRef.current,
         send: (sendable) =>
           updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
-        onServerIssues: setServerErrors,
+        onServerIssues: (issues) => setServerErrors((current) => ({ ...current, ...issues })),
       })
       if (!outcome || signal.aborted) {
         return

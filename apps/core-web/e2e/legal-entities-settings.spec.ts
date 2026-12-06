@@ -390,14 +390,17 @@ test.describe('Legal entities seller settings', () => {
     test('WHEN IBAN has a wrong check digit and UID is too short THEN both fields show a hint and the valid fields still save', async ({
       page,
     }, testInfo) => {
-      // Only the mocked legal-entity list/detail requests are in scope; unrelated shell calls (sites, saved views,
-      // document branding) have no backend in the smoke run and answer 502 regardless of this flow.
-      const isFlowUrl = (url: string) => /^\/api\/legal-entities(\/[^/]+)?$/.test(new URL(url).pathname);
+      // Unrelated shell calls (sites, saved views, document branding) have no backend in the smoke run and answer 502
+      // regardless of this flow, so their browser-generated "Failed to load resource" messages are ignored. Every other
+      // console error, including those logged by the app's own scripts, fails the test.
+      const pathOf = (url: string) => new URL(url, 'http://localhost').pathname;
+      const isFlowUrl = (url: string) => /^\/api\/legal-entities(\/[^/]+)?$/.test(pathOf(url));
+      const isForeignApiUrl = (url: string) => pathOf(url).startsWith('/api/') && !isFlowUrl(url);
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
       const failedResponses: string[] = [];
       page.on('console', (message) => {
-        if (message.type() === 'error' && (!message.location().url || isFlowUrl(message.location().url))) {
+        if (message.type() === 'error' && !isForeignApiUrl(message.location().url)) {
           consoleErrors.push(message.text());
         }
       });
