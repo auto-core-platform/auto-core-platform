@@ -21,7 +21,12 @@ function buildPendingItem(localId: string, payload: CreateInventoryItemInput): I
 }
 
 /** The parts list create: a pending row until the server answers (ADR-0036 R1). */
-export function useInventoryPendingCreate(serverRows: InventoryItem[], dataUpdatedAt: number) {
+export function useInventoryPendingCreate(
+  serverRows: InventoryItem[],
+  dataUpdatedAt: number,
+  /** Reloads page one of the cursor list (its `staleTime: 'static'` never refetches after the create). */
+  refreshList: () => Promise<void>,
+) {
   const { t } = useTranslation('inventory')
   const createItem = useCreateInventoryItem()
   return useListPendingCreate<CreateInventoryItemInput, InventoryItem>({
@@ -34,6 +39,9 @@ export function useInventoryPendingCreate(serverRows: InventoryItem[], dataUpdat
         unconfirmed: t('addItemDialog.createUnconfirmed'),
         failed: t('addItemDialog.createFailed'),
       }),
-    onCreated: () => toast.success(t('addItemDialog.created')),
+    onCreated: () => {
+      toast.success(t('addItemDialog.created'))
+      void refreshList().catch(() => undefined)
+    },
   })
 }

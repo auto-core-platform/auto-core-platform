@@ -93,6 +93,17 @@ function toPriorCreditLine(item: CreditNoteItem): PriorCreditLine {
   };
 }
 
+function requireCreditNoteReason(reason: string | null | undefined): string {
+  const trimmed = reason?.trim() ?? '';
+  if (trimmed.length === 0) {
+    throw new BadRequestException({
+      code: 'CREDIT_NOTE_REASON_REQUIRED',
+      message: 'A credit note requires a reason.',
+    });
+  }
+  return trimmed;
+}
+
 @Injectable()
 export class CreditNotesService {
   constructor(
@@ -102,6 +113,7 @@ export class CreditNotesService {
   ) {}
 
   async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
+    const reason = requireCreditNoteReason(dto.reason);
     const tenantId = await this.tenantContext.getTenantId();
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
@@ -158,7 +170,7 @@ export class CreditNotesService {
           legal_entity_id: invoice.legal_entity_id!,
           status: CreditNoteStatus.DRAFT,
           date: creditDate,
-          reason: dto.reason.trim(),
+          reason,
           total_net: totals.net,
           total_tax: totals.tax,
           total_gross: totals.gross,
@@ -337,6 +349,10 @@ export class CreditNotesService {
   }
 
   async updateDraft(id: string, dto: UpdateCreditNoteDto) {
+    const nextReason =
+      dto.reason === undefined
+        ? undefined
+        : requireCreditNoteReason(dto.reason);
     const { tenantId, creditNote } = await this.loadWritableDraftCreditNote(
       id,
       'Only draft credit notes can be updated.',
@@ -416,7 +432,7 @@ export class CreditNotesService {
         },
         data: {
           date: nextDate,
-          reason: dto.reason?.trim() ?? creditNote.reason,
+          reason: nextReason ?? creditNote.reason,
           total_net: totals.net,
           total_tax: totals.tax,
           total_gross: totals.gross,
@@ -494,6 +510,7 @@ export class CreditNotesService {
     if (creditNote.status !== CreditNoteStatus.DRAFT) {
       throw new ConflictException('Only draft credit notes can be finalized.');
     }
+    requireCreditNoteReason(creditNote.reason);
     if (creditNote.version !== dto.expectedVersion) {
       throw new ConflictException('Credit note version is stale.');
     }
@@ -517,6 +534,7 @@ export class CreditNotesService {
           tenantId,
           creditNote.site_id,
         );
+        this.assertCreditDateNotInFuture(creditNote.date, siteTimeZone);
         await this.assertCreditDatesAllowed(
           tx,
           tenantId,
@@ -811,6 +829,16 @@ export class CreditNotesService {
       tenantId,
       new Date(`${creditDay}T00:00:00.000Z`),
     );
+  }
+
+  private assertCreditDateNotInFuture(creditDate: Date, timeZone: string) {
+    const today = calendarDateInTimeZone(new Date(), timeZone);
+    if (calendarDateInTimeZone(creditDate, timeZone) > today) {
+      throw new UnprocessableEntityException({
+        code: 'CREDIT_DATE_IN_FUTURE',
+        message: 'Credit date cannot be in the future.',
+      });
+    }
   }
 
   private assertCreditDateNotBeforeOriginal(

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
@@ -15,6 +16,7 @@ import {
   aggregatePoItemTotals,
   calculateLineAmounts,
   validatePoItemsAvailability,
+  normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
@@ -135,6 +137,77 @@ export class PurchaseInvoiceService {
     });
   }
 
+  /**
+   * The existing bill of this vendor with the same bill number (normalized: case and whitespace), or null.
+   * Tenant-scoped; the bill being edited is excluded. A purchase invoice has no cancelled state to exempt.
+   */
+  async findDuplicateVendorInvoice(
+    client: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const wanted = normalizeVendorInvoiceNumber(vendorInvoiceNumber);
+    if (!wanted) return null;
+    return client.purchaseInvoice.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        vendor_invoice_number_normalized: wanted,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true, vendor_invoice_number: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  private async assertVendorInvoiceNumberUnique(
+    client: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const duplicate = await this.findDuplicateVendorInvoice(
+      client,
+      tenantId,
+      vendorId,
+      vendorInvoiceNumber,
+      excludeId,
+    );
+    if (duplicate) {
+      throw new ConflictException({
+        code: 'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+        message:
+          'A bill with this vendor bill number already exists for this vendor.',
+      });
+    }
+  }
+
+  async checkDuplicate(
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const duplicate = await this.findDuplicateVendorInvoice(
+      this.prisma,
+      tenantId,
+      vendorId,
+      vendorInvoiceNumber,
+      excludeId,
+    );
+    return {
+      duplicate: duplicate
+        ? {
+            id: duplicate.id,
+            vendorInvoiceNumber: duplicate.vendor_invoice_number,
+          }
+        : null,
+    };
+  }
+
   async create(createDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
@@ -143,6 +216,12 @@ export class PurchaseInvoiceService {
     const poItemTotals = aggregatePoItemTotals(items);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
+      await this.assertVendorInvoiceNumberUnique(
+        tx,
+        tenantId,
+        data.vendorId,
+        data.vendorInvoiceNumber,
+      );
       await this.validateAndGetPoItems(
         tx,
         tenantId,
@@ -157,6 +236,9 @@ export class PurchaseInvoiceService {
           tenant_id: tenantId,
           vendor_id: data.vendorId,
           vendor_invoice_number: data.vendorInvoiceNumber,
+          vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
+            data.vendorInvoiceNumber,
+          ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           status: PurchaseInvoiceStatus.DRAFT,
@@ -217,6 +299,14 @@ export class PurchaseInvoiceService {
 
       if (!existingInvoice) throw new NotFoundException('Invoice not found');
 
+      await this.assertVendorInvoiceNumberUnique(
+        tx,
+        tenantId,
+        data.vendorId,
+        data.vendorInvoiceNumber,
+        id,
+      );
+
       // 1. Rollback old quantity_invoiced
       const rollbackItems: Array<[string, number]> = existingInvoice.lines
         .filter((l) => l.purchase_order_item_id)
@@ -249,6 +339,9 @@ export class PurchaseInvoiceService {
         data: {
           vendor_id: data.vendorId,
           vendor_invoice_number: data.vendorInvoiceNumber,
+          vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
+            data.vendorInvoiceNumber,
+          ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           total_amount: totalAmount,
@@ -367,6 +460,7 @@ export class PurchaseInvoiceService {
     pageSize: number = 25,
     sortBy: string = 'due_date',
     order: 'asc' | 'desc' = 'asc',
+    search?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const ALLOWED_SORT_BY = [
@@ -390,6 +484,7 @@ export class PurchaseInvoiceService {
     const where = buildPurchaseInvoiceListWhere(tenantId, {
       vendorId,
       status,
+      search,
     });
 
     const [data, total] = await Promise.all([

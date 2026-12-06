@@ -46,20 +46,33 @@ export function formatUtcDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Leave booking rule codes. The web app maps each to DE/EN copy in errors:codes. */
+export const LEAVE_ERROR_CODES = {
+  END_BEFORE_START: 'LEAVE_END_BEFORE_START',
+  SPANS_TWO_YEARS: 'LEAVE_SPANS_TWO_YEARS',
+  NO_WORKDAYS: 'LEAVE_NO_WORKDAYS',
+  OVERLAP: 'LEAVE_OVERLAP',
+  INSUFFICIENT_BALANCE: 'LEAVE_INSUFFICIENT_BALANCE',
+} as const;
+
 export function validateDateRange(
   startOnStr: string,
   endOnStr: string,
 ): ValidatedDateRange {
   if (endOnStr < startOnStr) {
-    throw new BadRequestException('endOn must be on or after startOn');
+    throw new BadRequestException({
+      code: LEAVE_ERROR_CODES.END_BEFORE_START,
+      message: 'endOn must be on or after startOn',
+    });
   }
 
   const startYear = startOnStr.slice(0, 4);
   const endYear = endOnStr.slice(0, 4);
   if (startYear !== endYear) {
-    throw new BadRequestException(
-      'Leave booking cannot span two calendar years',
-    );
+    throw new BadRequestException({
+      code: LEAVE_ERROR_CODES.SPANS_TWO_YEARS,
+      message: 'Leave booking cannot span two calendar years',
+    });
   }
 
   return {
@@ -112,4 +125,9 @@ export function toLeaveRequestDto(
     createdAt: booking.createdAt,
     updatedAt: booking.updatedAt,
   };
+}
+
+/** Minutes as hours with at most one decimal, for client-facing error params. */
+export function minutesToHours(minutes: number): string {
+  return String(Math.round((minutes / 60) * 10) / 10);
 }

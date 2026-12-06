@@ -474,6 +474,9 @@
       "calculateFailed": "NoVA calculation failed"
     },
     "purchaseInvoices": {
+      "createFailed": "Failed to create bill",
+      "updateFailed": "Failed to save bill",
+      "checkNumberFailed": "Failed to check bill number",
       "deleteFailed": "Failed to delete bill"
     },
     "purchaseOrders": {

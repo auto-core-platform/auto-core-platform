@@ -510,7 +510,7 @@ describe('Revalue legacy unvalued stock corrections (AUT-1050, e2e)', () => {
       );
     const mutations = app.get(InventoryItemMutationsService);
     const lookup = mutations.resolveAutomaticAdjustmentCost.bind(mutations);
-    let concurrentReceipt: Promise<void> | undefined;
+    let concurrentReceipt: Promise<unknown> | undefined;
     jest
       .spyOn(mutations, 'resolveAutomaticAdjustmentCost')
       .mockImplementationOnce(async (...args) => {

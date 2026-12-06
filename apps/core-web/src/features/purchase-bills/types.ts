@@ -24,7 +24,8 @@ export interface StagedBillItem {
   id: string
   sku: string
   name: string
-  price: number
+  /** Purchase cost (EK); 0 when unknown so the user must enter it. */
+  unitCost: number
 }
 
 export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error'

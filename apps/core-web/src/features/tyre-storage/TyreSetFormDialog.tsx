@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { components } from '@/api/generated/openapi'
-import { useLocations } from '@/api/locations'
-import { useCreateTyreSet, useUpdateTyreSet, type TyreSet } from '@/api/tyre-storage'
+import { useUpdateTyreSet, type TyreSet } from '@/api/tyre-storage'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -27,29 +26,19 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  customerId: string
-  vehicleId?: string | null
-  existing?: TyreSet | null
+  existing: TyreSet | null
 }
 
-export function TyreSetFormDialog({
-  open,
-  onOpenChange,
-  customerId,
-  vehicleId,
-  existing,
-}: Props) {
+/** Edits label, season, bin and dimension of a stored set. Creating and storing a set is the Einlagern flow. */
+export function TyreSetFormDialog({ open, onOpenChange, existing }: Props) {
   const { t } = useTranslation(['inventory', 'common'])
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const { data: locations } = useLocations()
-  const createTyreSet = useCreateTyreSet()
   const updateTyreSet = useUpdateTyreSet()
   const [label, setLabel] = useState('')
   const [season, setSeason] = useState<components['schemas']['TyreSeason']>('WINTER')
-  const [locationId, setLocationId] = useState<string>('')
   const [binLabel, setBinLabel] = useState('')
   const [dimension, setDimension] = useState('')
 
@@ -57,42 +46,24 @@ export function TyreSetFormDialog({
     if (!open) return
     setLabel(existing?.label ?? '')
     setSeason(existing?.season ?? 'WINTER')
-    setLocationId(existing?.locationId ?? '')
     setBinLabel(existing?.binLabel ?? '')
     setDimension(existing?.dimension ?? '')
   }, [open, existing])
 
-  const storageLocations = (locations ?? []).filter(
-    (loc) => loc.type === 'customer_storage',
-  )
-
   const submit = async () => {
-    const body: components['schemas']['CreateTyreSetDto'] = {
-      customerId,
-      vehicleId: vehicleId ?? undefined,
-      label,
-      season,
-      tyreCount: 4,
-      locationId: locationId || undefined,
-      binLabel: binLabel || undefined,
-      dimension: dimension || undefined,
-    }
     try {
-      if (existing) {
-        const body: Record<string, unknown> = { label, season }
-        if (binLabel !== (existing.binLabel ?? '')) {
-          body.binLabel = binLabel || null
-        }
-        if (dimension !== (existing.dimension ?? '')) {
-          body.dimension = dimension || null
-        }
-        await updateTyreSet.mutateAsync({
-          id: existing.id,
-          body: body as components['schemas']['UpdateTyreSetDto'],
-        })
-      } else {
-        await createTyreSet.mutateAsync(body)
+      if (!existing) return
+      const body: Record<string, unknown> = { label, season }
+      if (binLabel !== (existing.binLabel ?? '')) {
+        body.binLabel = binLabel || null
       }
+      if (dimension !== (existing.dimension ?? '')) {
+        body.dimension = dimension || null
+      }
+      await updateTyreSet.mutateAsync({
+        id: existing.id,
+        body: body as components['schemas']['UpdateTyreSetDto'],
+      })
       toast.success(t('inventory:tyreStorage.form.success'))
       onOpenChange(false)
     } catch (error: unknown) {
@@ -105,7 +76,7 @@ export function TyreSetFormDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {existing ? t('inventory:tyreStorage.form.editTitle') : t('inventory:tyreStorage.form.createTitle')}
+            {t('inventory:tyreStorage.form.editTitle')}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -126,23 +97,6 @@ export function TyreSetFormDialog({
               </SelectContent>
             </Select>
           </div>
-          {!existing ? (
-            <div className="space-y-2">
-              <Label>{t('inventory:tyreStorage.form.storageLocation')}</Label>
-              <Select value={locationId} onValueChange={setLocationId}>
-                <SelectTrigger className="min-h-11">
-                  <SelectValue placeholder={t('inventory:tyreStorage.form.optionalOnCreate')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {storageLocations.map((loc) => (
-                    <SelectItem key={loc.id} value={loc.id}>
-                      {t('inventory:shared.locationCodeName', { code: loc.code, name: loc.name })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : null}
           <div className="space-y-2">
             <Label>{t('inventory:tyreStorage.form.binLabel')}</Label>
             <Input className="min-h-11" value={binLabel} onChange={(e) => setBinLabel(e.target.value)} />

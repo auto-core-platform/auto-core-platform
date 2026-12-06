@@ -8,6 +8,7 @@ import {
   Put,
   Patch,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -18,6 +19,7 @@ import {
   ApiQuery,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SalesService } from './sales.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import {
@@ -32,7 +34,16 @@ import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorato
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
+const INVOICE_STATUS_QUERY = {
+  name: 'status',
+  required: false,
+  description:
+    'Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.',
+  schema: { type: 'string' },
+} as const;
+
 @Controller('sales')
+@UseGuards(PermissionGuard)
 export class SalesController {
   constructor(
     private readonly salesService: SalesService,
@@ -70,13 +81,15 @@ export class SalesController {
     summary: 'Bounded match count for the invoice list search (ADR-0035)',
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery(INVOICE_STATUS_QUERY)
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('search') search?: string,
+    @Query('status') status?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    return this.invoiceList.cappedListCount({ search }, scopeContext);
+    return this.invoiceList.cappedListCount({ search, status }, scopeContext);
   }
 
   @Get('invoices')
@@ -97,6 +110,7 @@ export class SalesController {
     schema: { type: 'integer', minimum: 1 },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery(INVOICE_STATUS_QUERY)
   @ApiQuery({
     name: 'sortField',
     required: false,
@@ -122,6 +136,7 @@ export class SalesController {
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
     @Query('search') search?: string,
+    @Query('status') status?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
@@ -130,6 +145,7 @@ export class SalesController {
       return this.invoiceList.findAllWithCursor(
         {
           search,
+          status,
           sortField,
           sortDirection: parseSortDirection(sortDirection),
           limit,

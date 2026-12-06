@@ -4,6 +4,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockLegalEntity, createMockListResponse } from './utils/mock-factories';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
+import { trackErrors } from './utils/track-errors';
 
 const TOTAL = 11;
 const CAP = 2000;
@@ -55,19 +56,6 @@ async function mockReadiness(page: Page, requestedLimits: number[], total = TOTA
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
   );
-}
-
-function trackErrors(page: Page) {
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`);
-  });
-  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
-  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`));
-  page.on('response', (response) => {
-    if (response.status() >= 400 && response.url().includes('/api/')) errors.push(`${response.status()}: ${response.url()}`);
-  });
-  return errors;
 }
 
 async function downloadCsvLines(page: Page) {

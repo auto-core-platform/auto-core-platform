@@ -136,7 +136,11 @@ describe('PurchaseController', () => {
       const result = await controller.receiveItems('po-1', dto);
 
       expect(result).toEqual(sampleOrder);
-      expect(service.receiveItems).toHaveBeenCalledWith('po-1', dto.items);
+      expect(service.receiveItems).toHaveBeenCalledWith(
+        'po-1',
+        dto.items,
+        undefined,
+      );
     });
   });
 

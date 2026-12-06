@@ -194,7 +194,7 @@ export function useUpdateWorkshopSettings() {
   })
 }
 
-export function useWorkshopHolidays(from?: string, to?: string) {
+export function useWorkshopHolidays(from?: string, to?: string, options?: { enabled?: boolean }) {
   const params = new URLSearchParams()
   if (from) params.set('from', from)
   if (to) params.set('to', to)
@@ -202,6 +202,7 @@ export function useWorkshopHolidays(from?: string, to?: string) {
 
   return useQuery<WorkshopHolidayListResponse>({
     queryKey: workshopKeys.holidays(from, to),
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/holidays${query ? `?${query}` : ''}`,
@@ -994,7 +995,7 @@ export const useRegisterIntake = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      if (!response.ok) throw new Error('Failed to register intake')
+      if (!response.ok) await throwHttpError(response, i18n.t('quickRegister.error', { ns: 'workshop' }))
       return response.json()
     },
     onSuccess: () => {

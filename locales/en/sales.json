@@ -16,6 +16,7 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "Search invoices...",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {
@@ -224,6 +225,11 @@
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
+      "errors": {
+        "description": "Description required",
+        "quantity": "Quantity must be > 0",
+        "totalNegative": "Total below 0. Use a credit note."
+      },
       "addLine": "Add line item"
     },
     "finalizeDialog": {

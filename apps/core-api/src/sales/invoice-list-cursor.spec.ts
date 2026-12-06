@@ -1,6 +1,7 @@
 import {
   buildInvoiceListWhere,
   invoiceListFilterContext,
+  parseInvoiceStatusFilter,
   resolveInvoiceCursorLimit,
   resolveInvoiceCursorSort,
 } from './invoice-list-cursor.js';
@@ -108,4 +109,82 @@ describe('invoice list cursor helpers', () => {
       invoiceListFilterContext({ search: 'RE' }),
     );
   });
+
+  const NOW = new Date('2030-06-15T12:00:00.000Z');
+
+  it('WHEN the status is DRAFT THEN the where clause keeps the tenant scope and only matches drafts', () => {
+    expect(
+      buildInvoiceListWhere('tenant-1', { status: 'DRAFT' }, NOW),
+    ).toEqual({
+      tenant_id: 'tenant-1',
+      AND: [
+        { tenant_id: 'tenant-1' },
+        { OR: [{ status: { in: ['DRAFT'] } }] },
+      ],
+    });
+  });
+
+  it('WHEN the status is DRAFT,ISSUED THEN both statuses match', () => {
+    expect(
+      buildInvoiceListWhere('tenant-1', { status: 'DRAFT, ISSUED' }, NOW),
+    ).toEqual({
+      tenant_id: 'tenant-1',
+      AND: [
+        { tenant_id: 'tenant-1' },
+        { OR: [{ status: { in: ['DRAFT', 'ISSUED'] } }] },
+      ],
+    });
+  });
+
+  it('WHEN the status is OVERDUE THEN issued or finalized invoices past their due date match', () => {
+    const where = buildInvoiceListWhere('tenant-1', { status: 'OVERDUE' }, NOW);
+    expect(where.AND).toContainEqual({
+      OR: [
+        {
+          status: { in: ['FINALIZED', 'ISSUED'] },
+          due_date: { lt: new Date('2030-06-15T00:00:00.000Z') },
+        },
+      ],
+    });
+  });
+
+  it('WHEN status and search are combined THEN both must match', () => {
+    const where = buildInvoiceListWhere(
+      'tenant-1',
+      { status: 'PAID', search: 'RE-2026' },
+      NOW,
+    );
+    expect(where.AND).toEqual([
+      expect.objectContaining({
+        OR: [
+          { invoice_number: { contains: 'RE-2026', mode: 'insensitive' } },
+          expect.objectContaining({ customer: expect.anything() }),
+          { draft_number: { contains: 'RE-2026', mode: 'insensitive' } },
+        ],
+      }),
+      { OR: [{ status: { in: ['PAID'] } }] },
+    ]);
+  });
+
+  it('WHEN there is no status THEN nothing is filtered and the context has no status', () => {
+    expect(parseInvoiceStatusFilter(' , ')).toBeUndefined();
+    expect(invoiceListFilterContext({})).toEqual({ search: '', status: [] });
+  });
+
+  it('WHEN the status order differs THEN the cursor filter context is equal', () => {
+    expect(invoiceListFilterContext({ status: 'ISSUED,OVERDUE' })).toEqual(
+      invoiceListFilterContext({ status: 'OVERDUE, ISSUED' }),
+    );
+  });
+
+  it.each(['BOGUS', 'DRAFT,BOGUS', 'draft'])(
+    'WHEN the status is %s THEN it is rejected with LIST_STATUS_INVALID',
+    (status) => {
+      expect(() => parseInvoiceStatusFilter(status)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({ code: 'LIST_STATUS_INVALID' }),
+        }),
+      );
+    },
+  );
 });

@@ -178,7 +178,7 @@ describe('InventoryList row actions', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
-  it('filters inventory by storage location name and hides non-warehouse locations', async () => {
+  it('filters inventory by storage location id and hides non-warehouse locations', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -202,11 +202,11 @@ describe('InventoryList row actions', () => {
     fireEvent.click(screen.getByRole('option', { name: 'A-1' }))
 
     expect(asMock(inventoryApi.useInventory)).toHaveBeenCalledWith(
-      expect.objectContaining({ location: 'A-1' }),
+      expect.objectContaining({ location: 'loc-1' }),
       expect.objectContaining({ enabled: false }),
     )
     expect(asMock(inventoryApi.useInventoryCursorList)).toHaveBeenCalledWith(
-      expect.objectContaining({ location: 'A-1' }),
+      expect.objectContaining({ location: 'loc-1' }),
       true,
     )
   })
@@ -230,6 +230,13 @@ describe('InventoryList row actions', () => {
 
     expect(screen.getByText(partsList.columns.storageLocation)).toBeInTheDocument()
     expect(screen.getByText('A-1')).toBeInTheDocument()
+  })
+
+  it('AUT-1439: WHEN the list renders THEN the "Verfügbar" column shows the quantity with unit and is not sortable', () => {
+    renderAt('/inventory')
+    expect(screen.getByText(partsList.columns.available)).toBeInTheDocument()
+    expect(screen.getByText('4 Stk.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: new RegExp(partsList.columns.available) })).not.toBeInTheDocument()
   })
 
   it('opens the part detail when a row is clicked', () => {

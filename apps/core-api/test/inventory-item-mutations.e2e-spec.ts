@@ -116,7 +116,15 @@ describe('Inventory item mutations (e2e)', () => {
         quantity: -5,
         reason: StockAdjustmentReason.INVENTORY_COUNT,
       })
-      .expect(400);
+      .expect(400)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+          locationName: 'Demo bin A1',
+          available: '0',
+        });
+        expect(JSON.stringify(res.body)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+      });
   });
 
   // AUT-886: the bulk price change on the parts list sends one PATCH per selected part and relies on this per-record 403.

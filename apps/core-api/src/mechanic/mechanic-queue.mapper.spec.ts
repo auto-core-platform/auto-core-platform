@@ -148,6 +148,7 @@ describe('mechanic-queue.mapper', () => {
       bay: null,
       sequence: 2,
       scheduledDate: null,
+      blockedByParts: false,
       lineItems: [
         {
           id: 'li-2',
@@ -156,10 +157,67 @@ describe('mechanic-queue.mapper', () => {
           description: 'Oil drain and fill',
           qty: 1,
           partExecutionStatus: null,
+          blocksCompletion: false,
         },
       ],
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
     });
+  });
+
+  it('flags open part lines and blockedByParts', () => {
+    const raw = {
+      id: 'task-1',
+      title: 'Oil service',
+      status: WorkshopTaskStatus.IN_PROGRESS,
+      mechanic_notes: null,
+      mechanic_id: null,
+      sequence: 1,
+      scheduled_date: null,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      updatedAt: new Date('2026-01-01T00:00:00Z'),
+      workshop_order: {
+        id: 'order-1',
+        order_number: 'WO-102',
+        reported_issue: null,
+        odometer: 1,
+        mechanic_id: null,
+        bay_id: null,
+        vehicle: {
+          id: 'v-2',
+          make: 'BMW',
+          model: '320d',
+          year: 2022,
+          vin: null,
+          plate: null,
+        },
+      },
+      bay: null,
+      line_items: [
+        {
+          id: 'li-open',
+          type: WorkshopLineItemType.PART,
+          item_no: 'OF-1',
+          description: 'Oil Filter',
+          quantity: 2,
+          part_execution_status: 'PENDING_PICK' as const,
+        },
+        {
+          id: 'li-done',
+          type: WorkshopLineItemType.PART,
+          item_no: 'OIL-1',
+          description: 'Engine oil',
+          quantity: 1,
+          part_execution_status: 'CONSUMED' as const,
+        },
+      ],
+    };
+
+    const mapped = mapToMechanicTaskDetail(raw, true, new Set(['li-open']));
+    expect(mapped.blockedByParts).toBe(true);
+    expect(mapped.lineItems.map((li) => li.blocksCompletion)).toEqual([
+      true,
+      false,
+    ]);
   });
 });

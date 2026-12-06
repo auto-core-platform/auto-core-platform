@@ -15,6 +15,10 @@ import {
 } from './helpers/sales-tenant-validation.helpers.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
 import { reconcileDraftInvoiceItems } from './helpers/invoice-draft-reconciliation.helpers.js';
+import {
+  assertInvoiceItemsValid,
+  assertInvoiceTotalNotNegative,
+} from './helpers/invoice-item-validation.helpers.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
@@ -70,12 +74,14 @@ export class SalesService {
       );
     }
 
+    assertInvoiceItemsValid(items);
     const { formattedItems, totalNet, totalTax, totalGross } =
       await buildFormattedInvoiceItems(this.prisma, tenantId, items, {
         existingItems: existing.items,
         globalDiscountType: existing.global_discount_type,
         globalDiscountValue: existing.global_discount_value,
       });
+    assertInvoiceTotalNotNegative(totalGross);
 
     return this.prisma.$transaction(async (tx) =>
       reconcileDraftInvoiceItems(tx, {
@@ -116,6 +122,14 @@ export class SalesService {
     if (invoice.status !== InvoiceStatus.DRAFT) {
       throw new BadRequestException('Only DRAFT invoices can be finalized');
     }
+
+    assertInvoiceItemsValid(
+      invoice.items.map((item) => ({
+        description: item.description,
+        quantity: item.quantity,
+      })),
+    );
+    assertInvoiceTotalNotNegative(invoice.total_gross);
 
     const finalized = await this.prisma.$transaction(async (tx) =>
       this.invoiceFinalization.finalizeInTransaction(tx, tenantId, invoice, {
