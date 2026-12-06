@@ -169,7 +169,6 @@ describe('mapInvoiceLinesToBillLines', () => {
     ])
 
     expect(mapped[0]?.taxRate).toBe(20)
-    expect(typeof mapped[0]?.taxRate).toBe('number')
   })
 
   it('marks lines without a purchase order item as manual', () => {
@@ -210,9 +209,7 @@ describe('buildInvoiceItems', () => {
       },
     ])
   })
-})
 
-describe('buildInvoiceItems numeric payload', () => {
   it('sends only numbers even if a string slipped into the line', () => {
     const [item] = buildInvoiceItems([
       {
@@ -224,7 +221,6 @@ describe('buildInvoiceItems numeric payload', () => {
     ])
 
     expect(item).toMatchObject({ quantity: 6, unitPrice: 18.5, taxRate: 20 })
-    expect(typeof item?.taxRate).toBe('number')
   })
 })
 
