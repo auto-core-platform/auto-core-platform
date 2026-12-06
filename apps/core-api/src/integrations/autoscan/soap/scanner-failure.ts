@@ -130,4 +130,5 @@ const SCANNER_ERROR_MESSAGES: Record<ScannerError['code'], string> = {
   SCANNER_PERMISSION_DENIED: 'User is not permitted.',
   SCANNER_STORAGE_UNKNOWN: 'Storage is not mapped.',
   SCANNER_SITE_NOT_ALLOWED: 'User has no access to the site.',
+  SCANNER_SITE_CHANGE_REFUSED: 'Site change requires a transfer order.',
 };

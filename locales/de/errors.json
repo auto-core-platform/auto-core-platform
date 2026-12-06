@@ -111,6 +111,7 @@
     "CUSTOMER_HAS_VEHICLE_PARTIES": "Dieser Kunde ist noch einem Fahrzeug zugeordnet. Beenden Sie zuerst die Zuordnung.",
     "CUSTOMER_IDENTITY_INCOMPLETE": "Die Kundenidentität ist für die Rechnungsstellung unvollständig.",
     "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
+    "CUSTOMER_NAME_REQUIRED": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
     "CUSTOMER_NO_CHANGES": "Die übermittelten Änderungen entsprechen den aktuellen Kundendaten.",
     "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
     "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
