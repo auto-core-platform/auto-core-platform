@@ -9,6 +9,7 @@ import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
@@ -31,6 +32,8 @@ import {
 } from './workshop.spec.support.js';
 
 describe('WorkshopTaskService', () => {
+  const mockAtp = { reserveOnHand: jest.fn(), releaseOnHand: jest.fn() };
+  const mockPartsRequisition = { releaseReservation: jest.fn() };
   let service: WorkshopTaskService;
   let orders: WorkshopIntakeService;
 
@@ -38,6 +41,7 @@ describe('WorkshopTaskService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkshopTaskService,
+        { provide: AtpService, useValue: mockAtp },
         WorkshopIntakeService,
         workshopPrismaProvider,
         workshopSiteProvider,
@@ -51,7 +55,7 @@ describe('WorkshopTaskService', () => {
         },
         {
           provide: PartsRequisitionService,
-          useValue: { releaseReservation: jest.fn() },
+          useValue: mockPartsRequisition,
         },
         {
           provide: DomainEventStoreService,
@@ -563,6 +567,99 @@ describe('WorkshopTaskService', () => {
     });
     expect(mockPrisma.workshopTaskLineItem.updateMany).toHaveBeenCalled();
     expect(mockPrisma.workshopTaskLineItem.createMany).toHaveBeenCalled();
+  });
+
+  describe('catalog part lines with an open reservation (AUT-2038)', () => {
+    const openReservation = {
+      id: 'reservation-1',
+      workshop_task_line_item_id: 'line-1',
+      quantity: new Prisma.Decimal('4'),
+      quantity_received: new Prisma.Decimal('0'),
+      quantity_consumed: new Prisma.Decimal('0'),
+      quantity_returned: new Prisma.Decimal('0'),
+      quantity_staged: new Prisma.Decimal('0'),
+      kind: 'ON_HAND',
+      status: 'OPEN',
+      location_id: 'bin-a',
+    };
+
+    function arrange() {
+      mockPrisma.workshopTask.findFirst.mockResolvedValue({
+        id: 't-1',
+        workshop_order_id: 'wo-1',
+        line_items_version: 3,
+        workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+      });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          quantity: new Prisma.Decimal('4'),
+          part_execution_status: 'PENDING_PICK',
+          catalog_item_id: 'cat-1',
+        },
+      ]);
+      mockPrisma.partsReservation.findMany.mockResolvedValue([openReservation]);
+      mockPrisma.partsReservation.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.inventoryStock.findFirst.mockResolvedValue({ id: 'stock-a' });
+      mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({
+        count: 1,
+      });
+      mockPrisma.workshopTaskLineItem.deleteMany.mockResolvedValue({
+        count: 1,
+      });
+      mockPrisma.laborOperation.count.mockResolvedValue(0);
+      mockAtp.releaseOnHand.mockResolvedValue(undefined);
+      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    }
+
+    it('gives stock back when the quantity of a reserved line is reduced', async () => {
+      arrange();
+
+      await service.replaceTaskLineItems('wo-1', 't-1', {
+        expectedLineItemsVersion: 3,
+        items: [
+          {
+            id: 'line-1',
+            type: WorkshopLineItemType.PART,
+            itemNo: 'P-1',
+            description: 'Pad',
+            qty: 3,
+            unitPrice: 10,
+          },
+        ],
+      });
+
+      expect(mockPrisma.partsReservation.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: 'reservation-1' }),
+        data: { quantity: new Prisma.Decimal('3') },
+      });
+      expect(mockAtp.releaseOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: new Prisma.Decimal('1') },
+        mockPrisma,
+      );
+    });
+
+    it('releases the open reservation when the reserved line is removed', async () => {
+      arrange();
+
+      await service.replaceTaskLineItems('wo-1', 't-1', {
+        expectedLineItemsVersion: 3,
+        items: [],
+      });
+
+      expect(mockPartsRequisition.releaseReservation).toHaveBeenCalledWith(
+        'reservation-1',
+        expect.any(Object),
+        mockPrisma,
+      );
+      // A line with reservation history is cancelled, not hard deleted.
+      expect(mockPrisma.workshopTaskLineItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { part_execution_status: 'CANCELLED' },
+        }),
+      );
+    });
   });
 
   it('rejects a quantity reduction below active allocated demand before any mutation', async () => {

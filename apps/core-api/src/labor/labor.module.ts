@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopPackageLineService } from '../workshop/workshop-package-line.service.js';
 import { WorkshopPackageLineController } from './workshop-package-line.controller.js';
@@ -10,7 +11,7 @@ import { LaborCategoryService } from './labor-category.service.js';
 import { LaborPriceGroupService } from './labor-price-group.service.js';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, InventoryModule],
   controllers: [
     LaborController,
     LaborPackageController,
