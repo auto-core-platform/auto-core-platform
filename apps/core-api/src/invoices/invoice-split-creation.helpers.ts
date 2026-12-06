@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { CostBearer, type Prisma } from '@prisma/client';
+import { CostBearer, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import {
@@ -20,6 +20,7 @@ import {
   resolveCostBearerPayer,
   splitLinesByCostBearer,
   type CostBearerLineGroup,
+  type CostBearerPayerResolution,
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
 import {
@@ -43,7 +44,10 @@ type SplitParams = {
 };
 
 /** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
-function planSplit(order: WorkshopOrderForDraftInvoice) {
+function planSplit(
+  order: WorkshopOrderForDraftInvoice,
+  goodwillLaborRate: Prisma.Decimal | null,
+) {
   const taggedLines = sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
     sortedBillableLinesOfTask(task).map((line) => ({
       ...line,
@@ -56,7 +60,7 @@ function planSplit(order: WorkshopOrderForDraftInvoice) {
       'Cannot create invoice because no billable workshop lines exist on tasks',
     );
   }
-  const split = splitLinesByCostBearer(taggedLines);
+  const split = splitLinesByCostBearer(taggedLines, { goodwillLaborRate });
   if (split.groups.length === 0) {
     throw new BadRequestException(
       'Workshop order has only internal work: no invoice is created',
@@ -82,6 +86,7 @@ async function createDraftForGroup(
   tx: Prisma.TransactionClient,
   params: SplitParams,
   group: CostBearerLineGroup,
+  goodwillPayer: CostBearerPayerResolution | null,
 ) {
   const { order, tenantId, orderSiteId, shopSupplies } = params;
   const payer =
@@ -90,16 +95,21 @@ async function createDraftForGroup(
           payerCustomerId: (order.bill_to_customer_id ?? order.customer_id)!,
           laborHourlyRate: null,
         }
-      : await resolveCostBearerPayer(
-          tx,
-          tenantId,
-          group.costBearer,
-          order.vehicle?.make_brand_id ?? null,
-        );
-  const lines = applyPayerLaborRate(
-    billableLinesOf(group, shopSupplies),
-    payer.laborHourlyRate,
-  );
+      : group.costBearer === CostBearer.GOODWILL && goodwillPayer
+        ? goodwillPayer
+        : await resolveCostBearerPayer(
+            tx,
+            tenantId,
+            group.costBearer,
+            order.vehicle?.make_brand_id ?? null,
+          );
+  // The goodwill payer rate was already applied to the goodwill share of each labor line when the
+  // lines were split; applying it again would overwrite that share.
+  const billable = billableLinesOf(group, shopSupplies);
+  const lines =
+    group.costBearer === CostBearer.GOODWILL
+      ? billable
+      : applyPayerLaborRate(billable, payer.laborHourlyRate);
   return persistDraftInvoice(tx, {
     order,
     itemsData: lines.map((line, index) =>
@@ -117,6 +127,34 @@ async function createDraftForGroup(
 }
 
 /**
+ * The goodwill payer is needed before the lines are split, because its labor rate prices the goodwill
+ * part of each hourly labor line. Only looked up when some goodwill line leaves a goodwill share.
+ */
+async function resolveGoodwillPayer(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+  invoicedBearers: ReadonlySet<CostBearer>,
+): Promise<CostBearerPayerResolution | null> {
+  const { order, tenantId } = params;
+  if (invoicedBearers.has(CostBearer.GOODWILL)) return null;
+  const hasGoodwillShare = (order.tasks ?? []).some((task) =>
+    (task.line_items ?? []).some(
+      (line) =>
+        effectiveLineCostBearer(task, line) === CostBearer.GOODWILL &&
+        !new Prisma.Decimal(line.customer_share_pct ?? 0).gte(100),
+    ),
+  );
+  return hasGoodwillShare
+    ? resolveCostBearerPayer(
+        tx,
+        tenantId,
+        CostBearer.GOODWILL,
+        order.vehicle?.make_brand_id ?? null,
+      )
+    : null;
+}
+
+/**
  * AUT-640: one draft invoice per (cost bearer, payer). INTERNAL lines get no invoice, only a
  * settlement summary. A cost bearer that already has an invoice (a cancelled one included: it is
  * corrected by a credit note, never recycled) is not invoiced again, even when bill-to or the payer
@@ -126,15 +164,19 @@ export async function createSplitDraftInvoices(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ): Promise<SplitDraftInvoicesResult> {
-  const { groups, internalLines } = planSplit(params.order);
   const invoicedBearers = new Set(
     (params.order.invoices ?? []).map((invoice) => invoice.cost_bearer),
+  );
+  const goodwillPayer = await resolveGoodwillPayer(tx, params, invoicedBearers);
+  const { groups, internalLines } = planSplit(
+    params.order,
+    goodwillPayer?.laborHourlyRate ?? null,
   );
 
   const created: NonNullable<DraftInvoice>[] = [];
   for (const group of groups) {
     if (invoicedBearers.has(group.costBearer)) continue;
-    const invoice = await createDraftForGroup(tx, params, group);
+    const invoice = await createDraftForGroup(tx, params, group, goodwillPayer);
     if (invoice) created.push(invoice);
   }
   if (created.length === 0) {

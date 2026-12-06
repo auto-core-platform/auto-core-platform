@@ -1,3 +1,4 @@
+import { CostBearer, Prisma } from '@prisma/client';
 import type { NovaCalculateResult } from '../vehicle/nova-calculation.service.js';
 import type { McpInvoiceCustomer } from './mcp-invoice-read.mapper.js';
 import type { VehicleStockReportsService } from '../vehicle-stock/vehicle-stock-reports.service.js';
@@ -10,6 +11,7 @@ import {
   toMcpNovaPreview,
   toMcpPageMeta,
   toMcpPickerlDueRow,
+  toMcpRevenueReport,
   toMcpStockAgeReport,
   toMcpStockMarginReport,
   toMcpWorkshopKpiReport,
@@ -461,5 +463,32 @@ describe('stock report shapes', () => {
     expect(margin.totals).toEqual(used);
     expect(margin.data[0]).not.toHaveProperty('inventory_role');
     expect(margin.meta.next_cursor).not.toBeNull();
+  });
+});
+
+describe('toMcpRevenueReport (AUT-640)', () => {
+  const amounts = (net: string) => ({
+    net: new Prisma.Decimal(net),
+    vat: new Prisma.Decimal('0'),
+    gross: new Prisma.Decimal(net),
+  });
+  const core = (bearerNet: string) => ({
+    period: { from: '2026-10-01', to: '2026-10-31', timezone: 'Europe/Vienna' },
+    site_id: null,
+    totals: amounts(bearerNet),
+    by_source: [],
+    by_revenue_group: [],
+    by_cost_bearer: [
+      { cost_bearer: CostBearer.WARRANTY, ...amounts(bearerNet) },
+    ],
+    invoice_count: 1,
+  });
+
+  it('shows revenue per cost bearer, also for the previous period', () => {
+    const result = toMcpRevenueReport({ ...core('60'), previous: core('40') });
+    expect(result.by_cost_bearer).toEqual([
+      { cost_bearer: 'WARRANTY', net: '60.00', vat: '0.00', gross: '60.00' },
+    ]);
+    expect(result.previous?.by_cost_bearer[0]).toMatchObject({ net: '40.00' });
   });
 });

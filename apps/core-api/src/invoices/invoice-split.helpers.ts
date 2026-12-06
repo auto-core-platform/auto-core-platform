@@ -60,22 +60,39 @@ function shareFraction(
   return pct.div(100);
 }
 
+/** Hourly labor the payer's price group re-prices (packages keep their price). */
+function isHourlyLabor(
+  line: Pick<DraftInvoiceLineItemInput, 'type' | 'package_group_id'>,
+) {
+  return line.type === 'LABOR' && !line.package_group_id;
+}
+
 /**
  * Splits a GOODWILL line into customer part and goodwill part by amount.
- * The customer amount is the line net times the share, rounded to cents; the goodwill part is the
- * remainder, so both parts always add up exactly to the original line net (no cent is lost to
- * per-invoice rounding). A part keeps the original quantity and a cent-exact unit price when
- * that is possible and is booked as quantity 1 at the part amount otherwise.
+ * The customer amount is the line net times the share, rounded to cents. The goodwill part is the
+ * remainder, so both parts add up exactly to the line net (no cent is lost to per-invoice rounding).
+ * With a payer labor rate, the goodwill part of an hourly labor line is the goodwill share of the hours at
+ * that rate; the customer part stays at the shop price. A part keeps the original quantity and a
+ * cent-exact unit price when that is possible and is booked as quantity 1 at the part amount otherwise.
  */
 export function splitGoodwillLine<T extends SplitSourceLine>(
   line: T,
+  options: { goodwillLaborRate?: Prisma.Decimal | null } = {},
 ): { customer: T | null; goodwill: T | null } {
   const fraction = shareFraction(line);
   const quantity = new Prisma.Decimal(line.quantity);
   const unitPrice = new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0);
   const net = quantity.mul(unitPrice).toDecimalPlaces(CENTS, ROUND);
   const customerNet = net.mul(fraction).toDecimalPlaces(CENTS, ROUND);
-  const goodwillNet = net.sub(customerNet);
+  const rate = options.goodwillLaborRate;
+  const goodwillNet =
+    rate && isHourlyLabor(line)
+      ? quantity
+          .mul(rate)
+          .toDecimalPlaces(CENTS, ROUND)
+          .mul(new Prisma.Decimal(1).sub(fraction))
+          .toDecimalPlaces(CENTS, ROUND)
+      : net.sub(customerNet);
   const part = (amount: Prisma.Decimal, bearer: CostBearer): T | null => {
     if (amount.lte(0)) return null;
     const price = quantity.gt(0)
@@ -106,6 +123,7 @@ export function splitLinesByCostBearer(
   lines: Array<
     DraftInvoiceLineItemInput & { _warrantyClaimId?: string | null }
   >,
+  options: { goodwillLaborRate?: Prisma.Decimal | null } = {},
 ): CostBearerSplit {
   const byBearer = new Map<CostBearer, CostBearerLineGroup>();
   const internalLines: DraftInvoiceLineItemInput[] = [];
@@ -134,6 +152,7 @@ export function splitLinesByCostBearer(
     if (bearer === CostBearer.GOODWILL) {
       const parts = splitGoodwillLine(
         line as SplitSourceLine & DraftInvoiceLineItemInput,
+        options,
       );
       if (parts.customer) push(CostBearer.CUSTOMER, parts.customer, claimId);
       if (parts.goodwill) push(CostBearer.GOODWILL, parts.goodwill, claimId);
@@ -152,7 +171,7 @@ export function splitLinesByCostBearer(
   };
 }
 
-interface CostBearerPayerResolution {
+export interface CostBearerPayerResolution {
   payerCustomerId: string;
   laborHourlyRate: Prisma.Decimal | null;
 }
@@ -226,7 +245,7 @@ export function applyPayerLaborRate(
 ): DraftInvoiceLineItemInput[] {
   if (!hourlyRate) return lines;
   return lines.map((line) =>
-    line.type === 'LABOR' && !line.package_group_id
+    isHourlyLabor(line)
       ? {
           ...line,
           unit_price: hourlyRate,

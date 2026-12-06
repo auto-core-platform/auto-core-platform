@@ -415,6 +415,51 @@ describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
     expect(reassigned.tx.invoice.create).not.toHaveBeenCalled();
   });
 
+  it.each([
+    // [hours, shop price, customer share %, expected customer net, expected goodwill net]
+    ['2', '100', '50', '100.00', '80.00'],
+    ['1.5', '99.99', '33.33', '49.99', '80.00'],
+  ])(
+    'flag ON: a goodwill labor line with a share is billed at the shop price to the customer and at the payer rate to the goodwill payer (%s h x %s at %s %%)',
+    async (hours, price, share, customerNet, goodwillNet) => {
+      const wo = order({
+        tasks: [
+          {
+            id: 't1',
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+            cost_bearer: CostBearer.GOODWILL,
+            warranty_claim_id: null,
+            line_items: [
+              lineItem('g1', {
+                quantity: D(hours),
+                unit_price: D(price),
+                customer_share_pct: D(share),
+              }),
+            ],
+          },
+        ],
+      });
+      const { tx, run } = setup({
+        splitEnabled: true,
+        order: wo,
+        payers: [
+          {
+            ...warrantyPayer,
+            labor_price_group: { hourly_rate: D(80), is_active: true },
+          },
+        ],
+      });
+      await run();
+      const calls = tx.invoice.create.mock.calls.map(([arg]) => arg.data);
+      expect(calls.map((c) => [c.cost_bearer, c.total_net.toFixed(2)])).toEqual(
+        [
+          [CostBearer.CUSTOMER, customerNet],
+          [CostBearer.GOODWILL, goodwillNet],
+        ],
+      );
+    },
+  );
+
   it('flag OFF: exactly one customer invoice as before, no cost bearer columns written', async () => {
     const { tx, run } = setup({ splitEnabled: false, order: order() });
     const result = await run();
