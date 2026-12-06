@@ -1,7 +1,10 @@
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget } from '@/api/workshop'
-import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
+import {
+  WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+  WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
+} from './workshop-board-announcements'
 
 export function createWorkshopBoardDragHandlers(
   viewMode: BoardViewMode,
@@ -24,6 +27,11 @@ export function createWorkshopBoardDragHandlers(
 
       const orderId = String(active.id)
       const targetColumnId = String(over.id)
+      if (targetColumnId === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) {
+        // The catch-all column is not a drop target; the card stays where it is.
+        setActiveId(null)
+        return
+      }
       if (targetColumnId === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) {
         performBoardAssign(orderId, null)
       } else {

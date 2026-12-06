@@ -1,6 +1,9 @@
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget, BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
-import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
+import {
+  WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+  WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
+} from './workshop-board-announcements'
 
 export type WorkshopBoardColumnModel = {
   id: string
@@ -24,25 +27,37 @@ export function buildQuickAssignTargets(
   return [...mechanicTargets, ...bayTargets]
 }
 
+/**
+ * One column per active resource, plus "Unassigned" (no resource) and, only when needed,
+ * "Reassign" for orders pointing at a resource that is not in the list (inactive, deleted or the
+ * resource list failed to load). Every order lands in exactly one column.
+ */
 export function buildWorkshopBoardColumns(
   viewMode: BoardViewMode,
   resourceList: Array<{ id: string; name: string }>,
   orders: BoardOrder[],
   unassignedLabel: string,
+  reassignLabel: string,
 ): WorkshopBoardColumnModel[] {
+  const resourceIdOf = (order: BoardOrder) =>
+    viewMode === 'mechanic' ? order.mechanicId : order.bayId
+  const knownIds = new Set(resourceList.map((resource) => resource.id))
+
   const resourceCols = resourceList.map((resource) => ({
     id: resource.id,
     label: resource.name,
-    orders: orders.filter((order) =>
-      viewMode === 'mechanic' ? order.mechanicId === resource.id : order.bayId === resource.id,
-    ),
+    orders: orders.filter((order) => resourceIdOf(order) === resource.id),
   }))
-
-  const unassignedOrders = orders.filter((order) =>
-    viewMode === 'mechanic' ? !order.mechanicId : !order.bayId,
-  )
+  const unassignedOrders = orders.filter((order) => !resourceIdOf(order))
+  const reassignOrders = orders.filter((order) => {
+    const id = resourceIdOf(order)
+    return Boolean(id) && !knownIds.has(id as string)
+  })
 
   return [
+    ...(reassignOrders.length > 0
+      ? [{ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: reassignLabel, orders: reassignOrders }]
+      : []),
     ...resourceCols,
     { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: unassignedOrders },
   ]

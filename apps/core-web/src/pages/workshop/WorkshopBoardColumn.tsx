@@ -3,9 +3,18 @@ import { useTranslation } from 'react-i18next'
 import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { Spinner } from '@/components/ui/spinner'
-import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
+import {
+  WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+  WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
+} from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
+
+function boardColumnTestId(id: string) {
+  if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
+  if (id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return 'reassign'
+  return id
+}
 
 export function WorkshopBoardColumn({
   id,
@@ -25,17 +34,25 @@ export function WorkshopBoardColumn({
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
 }) {
   const { t } = useTranslation('workshop')
-  const { isOver, setNodeRef } = useDroppable({ id })
+  const { isOver, setNodeRef } = useDroppable({
+    id,
+    disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+  })
 
   const isDragging = activeId !== null
+  const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
     <div
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
-      data-testid={`board-column-${id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID ? 'unassigned' : id}`}
+      data-testid={`board-column-${boardColumnTestId(id)}`}
       className={`${workshopBoardColumnClassName} ${
-        isOver ? 'border-muted-foreground/60 bg-muted' : 'border-border'
+        isReassign
+          ? 'border-warning/40 bg-warning/10'
+          : isOver
+            ? 'border-muted-foreground/60 bg-muted'
+            : 'border-border'
       }`}
     >
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
@@ -45,6 +62,10 @@ export function WorkshopBoardColumn({
           {orders.length}
         </span>
       </div>
+
+      {isReassign && (
+        <p className="px-3 pt-2 text-xs text-muted-foreground">{t('board.reassign.hint')}</p>
+      )}
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => (

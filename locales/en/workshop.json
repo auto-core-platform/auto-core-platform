@@ -173,6 +173,10 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "reassign": {
+      "title": "Reassign",
+      "hint": "Mechanic or bay inactive or unknown."
+    },
     "emptyColumn": "No orders",
     "emptyResources": {
       "mechanics": "Mechanics",
