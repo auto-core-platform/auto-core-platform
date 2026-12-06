@@ -182,7 +182,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       await delivery.deliver(message);
     });
 
-    const rows = await basePrisma.notificationOutbox.findMany({
+    const rows = await prisma.notificationOutbox.findMany({
       where: { source_entity_id: message.requestId },
     });
     expect(rows).toHaveLength(1);
@@ -209,7 +209,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       ),
     ).rejects.toThrow('site not found');
     expect(
-      await basePrisma.notificationOutbox.count({
+      await prisma.notificationOutbox.count({
         where: { source_entity_id: requestId },
       }),
     ).toBe(0);
