@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { CostBearer } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { assertTenantAdmin } from '../site/site.authorization.js';
 import { formatCustomerName } from '../agent-proposal/agent-proposal-order-summary.js';
 import type { UpsertCostBearerPayerDto } from './dto/cost-bearer-payer.dto.js';
 
@@ -52,6 +53,7 @@ export class CostBearerPayerService {
   }
 
   async upsert(dto: UpsertCostBearerPayerDto) {
+    assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const brandId = dto.brand_id ?? null;
     const laborPriceGroupId = dto.labor_price_group_id ?? null;
@@ -92,6 +94,7 @@ export class CostBearerPayerService {
   }
 
   async remove(id: string): Promise<void> {
+    assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const { count } = await this.prisma.costBearerPayer.deleteMany({
       where: { id, tenant_id: tenantId },

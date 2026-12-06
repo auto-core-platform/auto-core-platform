@@ -1,8 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CostBearer } from '@prisma/client';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 
-function build(overrides: Record<string, unknown> = {}) {
+function build(overrides: Record<string, unknown> = {}, role = 'ADMIN') {
   const prisma = {
     costBearerPayer: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -18,6 +18,7 @@ function build(overrides: Record<string, unknown> = {}) {
   };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
   };
   const service = new CostBearerPayerService(
     prisma as never,
@@ -123,4 +124,20 @@ describe('CostBearerPayerService', () => {
       NotFoundException,
     );
   });
+
+  it.each(['SALES', 'ACCOUNTING', 'TECH', 'DEMO'])(
+    'only an owner or admin may change payers (%s is refused)',
+    async (role) => {
+      const { prisma, service } = build({}, role);
+      await expect(
+        service.upsert({
+          cost_bearer: CostBearer.WARRANTY,
+          payer_customer_id: 'c1',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(service.remove('p1')).rejects.toThrow(ForbiddenException);
+      expect(prisma.costBearerPayer.create).not.toHaveBeenCalled();
+      expect(prisma.costBearerPayer.deleteMany).not.toHaveBeenCalled();
+    },
+  );
 });
