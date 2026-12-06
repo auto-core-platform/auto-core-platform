@@ -96,7 +96,20 @@
       "updateHireDateFailed": "Eintrittsdatum konnte nicht aktualisiert werden",
       "updateLeaveAllowanceFailed": "Urlaubsanspruch konnte nicht aktualisiert werden",
       "deleteFailed": "Mitarbeiter konnte nicht gelöscht werden",
-      "updateCarryoverFailed": "Urlaubsübertrag konnte nicht aktualisiert werden"
+      "updateCarryoverFailed": "Urlaubsübertrag konnte nicht aktualisiert werden",
+      "accountLinked": "Benutzerkonto verknüpft",
+      "accountUnlinked": "Benutzerkonto entfernt",
+      "accountUpdateFailed": "Benutzerkonto konnte nicht gespeichert werden"
+    },
+    "account": {
+      "label": "Benutzerkonto",
+      "placeholder": "Konto wählen",
+      "none": "Kein Konto",
+      "linked": "Verknüpft",
+      "loadFailed": "Konten konnten nicht geladen werden.",
+      "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
+      "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
+      "mechanicShort": "Ohne Konto: keine Warteschlange"
     }
   },
   "clock": {

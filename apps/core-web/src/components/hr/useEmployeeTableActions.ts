@@ -179,6 +179,7 @@ export function useEmployeeTableActions({
         motherLanguageCode?: string | null
         hiredOn?: string | null
         annualLeaveMinutes?: number
+        userId?: string | null
       },
       successMessage: string,
       fallbackMessage: string,
@@ -312,8 +313,27 @@ export function useEmployeeTableActions({
     setSelectedEmployee,
   ])
 
+  const handleAccountChange = React.useCallback(
+    async (userId: string | null) => {
+      if (!selectedEmployee || !hasHrEditAccess || (selectedEmployee.userId ?? null) === userId) return
+      try {
+        await runUpdate(
+          selectedEmployee.id,
+          { userId },
+          hrT(userId ? 'employees.toast.accountLinked' : 'employees.toast.accountUnlinked'),
+          hrT('employees.toast.accountUpdateFailed'),
+        )
+        setSelectedEmployee((current) => (current?.id === selectedEmployee.id ? { ...current, userId } : current))
+      } catch {
+        // runUpdate already toasted
+      }
+    },
+    [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
+  )
+
   return {
     runUpdate,
+    handleAccountChange,
     handleCreate,
     handleDelete,
     handleSaveAllowanceDays,

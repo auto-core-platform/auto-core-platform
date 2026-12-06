@@ -1,0 +1,105 @@
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+
+import type { Employee } from '@/api/employees'
+import type { TenantMember } from '@/api/tenant-members'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from '@/components/hr/employee-account'
+
+type EmployeeAccountFieldProps = {
+  employee: Employee
+  members: TenantMember[] | undefined
+  membersLoading: boolean
+  membersFailed: boolean
+  accountLabels: Map<string, string>
+  canEdit: boolean
+  disabled: boolean
+  onChange: (userId: string | null) => void
+}
+
+/** True for a mechanic without login: they cannot use the queue or clock in themselves. */
+export function isMechanicWithoutAccount(employee: Pick<Employee, 'role' | 'userId' | 'isActive'>): boolean {
+  return employee.role === 'MECHANIC' && employee.isActive && !employee.userId
+}
+
+function accountText(employee: Pick<Employee, 'userId'>, accountLabels: Map<string, string>, t: TFunction<'hr'>): string {
+  if (!employee.userId) return t('employees.notLinked')
+  return accountLabels.get(employee.userId) ?? t('employees.account.linked')
+}
+
+export function EmployeeAccountField({
+  employee,
+  members,
+  membersLoading,
+  membersFailed,
+  accountLabels,
+  canEdit,
+  disabled,
+  onChange,
+}: EmployeeAccountFieldProps) {
+  const { t } = useTranslation('hr')
+  const options = selectableMembers(members, employee.userId)
+  const currentText = accountText(employee, accountLabels, t)
+
+  return (
+    <div className='space-y-1 sm:col-span-2' data-testid='employee-account-field'>
+      <Label htmlFor='employee-account-select'>{t('employees.account.label')}</Label>
+      {canEdit && !membersFailed ? (
+        <Select
+          value={employee.userId ?? NO_ACCOUNT_VALUE}
+          onValueChange={(value) => onChange(value === NO_ACCOUNT_VALUE ? null : value)}
+          disabled={disabled || membersLoading}
+        >
+          <SelectTrigger id='employee-account-select' className='h-11 w-full' aria-label={t('employees.account.label')}>
+            <SelectValue placeholder={t('employees.account.placeholder')}>{currentText}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_ACCOUNT_VALUE} className='min-h-11'>
+              {t('employees.account.none')}
+            </SelectItem>
+            {options.map((member) => (
+              <SelectItem key={member.userId} value={member.userId} className='min-h-11'>
+                {memberLabel(member)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p className='break-words text-sm' data-testid='employee-account-readonly'>
+          {currentText}
+        </p>
+      )}
+      {canEdit && membersFailed ? (
+        <p className='text-xs text-destructive' role='alert'>
+          {t('employees.account.loadFailed')}
+        </p>
+      ) : null}
+      {canEdit && !membersFailed && !membersLoading && options.length === 0 ? (
+        <p className='text-xs text-muted-foreground'>{t('employees.account.empty')}</p>
+      ) : null}
+      {isMechanicWithoutAccount(employee) ? (
+        <p className='rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-xs font-medium text-warning' data-testid='employee-account-warning' role='status'>
+          {t('employees.account.mechanicWithoutAccount')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** Table cell: account name + e-mail (never the UUID) and the mechanic hint. */
+export function EmployeeAccountCell({ employee, accountLabels }: { employee: Employee; accountLabels: Map<string, string> }) {
+  const { t } = useTranslation('hr')
+  const text = accountText(employee, accountLabels, t)
+
+  return (
+    <div className='space-y-0.5 text-xs'>
+      <span>{text}</span>
+      {isMechanicWithoutAccount(employee) ? (
+        <p className='text-warning' data-testid='employee-account-row-warning'>
+          {t('employees.account.mechanicShort')}
+        </p>
+      ) : null}
+    </div>
+  )
+}

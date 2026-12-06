@@ -28,7 +28,11 @@ describe('employee.helpers', () => {
       );
       expect(() => handleEmployeeConflict(p2002)).toThrow(ConflictException);
       expect(() => handleEmployeeConflict(p2002)).toThrow(
-        'This user account is already linked to another employee in this tenant.',
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'EMPLOYEE_USER_ALREADY_LINKED',
+          }),
+        }),
       );
     });
 
