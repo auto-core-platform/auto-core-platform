@@ -539,6 +539,18 @@
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen"
+    },
+    "requests": {
+      "title": "Offene Anforderungen",
+      "empty": "Keine offenen Anforderungen.",
+      "assign": "Artikel zuordnen",
+      "assignTitle": "Artikel zuordnen",
+      "searchPlaceholder": "Artikel suchen…",
+      "noArticles": "Kein Artikel gefunden.",
+      "assigned": "Artikel zugeordnet.",
+      "assignFailed": "Zuordnen fehlgeschlagen.",
+      "loadFailed": "Anforderungen konnten nicht geladen werden.",
+      "unknownMechanic": "Unbekannt"
     }
   },
   "orders": {

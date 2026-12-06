@@ -15,6 +15,7 @@ import type {
   WorkshopOrder,
   WorkshopTask,
   WorkshopTaskLineItem,
+  WorkshopPartRequest,
   WorkshopPickPartsPayload,
   WorkshopPickPartsResponse,
   WorkshopSearchResponse,
@@ -69,6 +70,7 @@ export const workshopKeys = {
     [...workshopKeys.orderCursorLists(), params] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.all, 'orders-capped-count', filters] as const,
+  partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
@@ -985,6 +987,43 @@ export const usePickWorkshopParts = () => {
     onSuccess: (_result, { orderId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+    },
+  })
+}
+
+export function useWorkshopPartRequests(enabled = true) {
+  return useQuery<WorkshopPartRequest[]>({
+    queryKey: workshopKeys.partRequests(),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/part-requests`)
+      if (!response.ok) {
+        throw await parseErrorResponse(response, i18n.t('workshop:pick.requests.loadFailed'))
+      }
+      const json = (await response.json()) as { data: WorkshopPartRequest[] }
+      return json.data
+    },
+  })
+}
+
+export const useAssignWorkshopPartRequest = () => {
+  const queryClient = useQueryClient()
+  return useMutation<unknown, WorkshopApiError, { lineItemId: string; catalogItemId: string }>({
+    mutationFn: async ({ lineItemId, catalogItemId }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/part-requests/${lineItemId}/assign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ catalogItemId }),
+      })
+      if (!response.ok) {
+        throw await parseErrorResponse(response, i18n.t('workshop:pick.requests.assignFailed'))
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },
