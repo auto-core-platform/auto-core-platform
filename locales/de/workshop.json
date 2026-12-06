@@ -880,6 +880,8 @@
     },
     "cell": {
       "closed": "Geschlossen",
+      "closedWithOrdersOne": "Geschlossen, {{count}} Auftrag eingeplant",
+      "closedWithOrdersMany": "Geschlossen, {{count}} Aufträge eingeplant",
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
@@ -1709,7 +1711,6 @@
     "vin": "FIN {{vin}}",
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
-    "gross": "(brutto)",
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",

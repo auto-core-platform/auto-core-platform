@@ -159,6 +159,63 @@ describe("PickerlDueList", () => {
     });
   });
 
+  it("sends the search term to the API instead of filtering loaded rows (AUT-1804)", async () => {
+    renderList("/vehicles/pickerl-due?search=W-PK20");
+
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(
+        expect.objectContaining({ search: "W-PK20" }),
+      );
+    });
+    expect(
+      screen.getByPlaceholderText(deVehicles.pickerlDue.searchPlaceholder),
+    ).toHaveValue("W-PK20");
+  });
+
+  it("shows server rows even when the search text is not in the row text (AUT-1804)", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: {
+        data: [
+          {
+            id: "v-pk20",
+            make: "VW",
+            model: "Golf",
+            plate: "W-PK20",
+            customer: { first_name: "Max", last_name: "Mustermann", type: "PRIVATE" },
+            pickerl_due: { status: "OVERDUE", due_month: "2025-01", warnings: [] },
+          },
+        ],
+        meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+
+    renderList("/vehicles/pickerl-due?search=w%20pk%2020");
+
+    await waitFor(() => {
+      expect(screen.getAllByText("W-PK20").length).toBeGreaterThan(0);
+    });
+  });
+
+  it("passes the search term to the CSV export (AUT-1804)", async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue({
+      ok: true,
+      text: async () => "plate,vehicle\n",
+    } as Response);
+
+    renderList("/vehicles/pickerl-due?search=W-PK20");
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: deVehicles.pickerlDue.exportCsv })[0]!,
+    );
+
+    await waitFor(() => {
+      expect(fetchWithAuth).toHaveBeenCalledWith(
+        "/api/vehicles/pickerl-due/export?search=W-PK20",
+      );
+    });
+  });
+
   it("renders an overdue vehicle row", async () => {
     vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
       data: {

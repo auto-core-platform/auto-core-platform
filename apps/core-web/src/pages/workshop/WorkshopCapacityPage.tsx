@@ -102,7 +102,7 @@ export default function WorkshopCapacityPage() {
           {week ? (
             <p className="ml-2 text-sm font-medium text-foreground">
               {formatDateLabel(week.weekStart, week.timezone)} –{' '}
-              {formatDateLabel(addLocalDays(week.weekStart, 5), week.timezone)}
+              {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
             </p>
           ) : null}
         </div>

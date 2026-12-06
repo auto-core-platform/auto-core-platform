@@ -1,6 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { VehicleResponseDto } from './vehicle-response.dto.js';
 import type { PickerlDueStatus } from '../pickerl/compute-pickerl-due.js';
@@ -34,6 +41,17 @@ export class PickerlDueListQueryDto {
   @IsInt()
   @Min(1)
   contactedDays?: number;
+
+  @ApiProperty({
+    required: false,
+    maxLength: 100,
+    description:
+      'Searches all matches: plate (normalised), VIN, customer name, phone, email.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 
   @ApiProperty({ required: false, minimum: 1, type: Number })
   @IsOptional()
@@ -85,6 +103,17 @@ export class PickerlDueListExportQueryDto {
   @IsInt()
   @Min(1)
   contactedDays?: number;
+
+  @ApiProperty({
+    required: false,
+    maxLength: 100,
+    description:
+      'Searches all matches: plate (normalised), VIN, customer name, phone, email.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class PickerlDuePaginatedResponseDto {

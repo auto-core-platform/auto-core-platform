@@ -96,6 +96,7 @@ describe('VehicleStockQueryService', () => {
           stock_status: VehicleStockStatus.IN_STOCK,
           reserved_for_customer: null,
           location: null,
+          _count: { notices: 1 },
         },
       ]);
 
@@ -105,6 +106,8 @@ describe('VehicleStockQueryService', () => {
         'identity_resolution_generation',
       );
       expect(result.data[0]).not.toHaveProperty('identity_resolution_token');
+      expect(result.data[0]).not.toHaveProperty('_count');
+      expect(result.data[0]).toMatchObject({ open_notice_count: 1 });
     });
 
     it('includes draft purchases when no status or ON_ORDER is queried', async () => {
@@ -130,6 +133,7 @@ describe('VehicleStockQueryService', () => {
           model: 'A4',
           inventory_role: VehicleInventoryRole.USED,
           stock_status: VehicleStockStatus.IN_STOCK,
+          _count: { notices: 0 },
         },
       ]);
 
@@ -470,6 +474,7 @@ describe('VehicleStockQueryService', () => {
         mileage: 30000,
         location: null,
         reserved_for_customer: null,
+        open_notice_count: 0,
         updatedAt: purchase.updatedAt,
       });
     });
@@ -480,6 +485,7 @@ describe('VehicleStockQueryService', () => {
         make: 'VW',
         identity_resolution_generation: 'gen-1',
         identity_resolution_token: 'tok-1',
+        _count: { notices: 2 },
       };
 
       const mapped = mapStockVehicle(vehicle as any);
@@ -487,6 +493,7 @@ describe('VehicleStockQueryService', () => {
         id: 'v-1',
         make: 'VW',
         draft_purchase_id: null,
+        open_notice_count: 2,
       });
     });
 

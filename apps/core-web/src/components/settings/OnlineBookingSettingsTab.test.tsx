@@ -28,12 +28,12 @@ const type57a = {
 }
 
 function serve(
-  settings: { enabled: boolean; publicSlug: string | null; emailDeliveryAvailable?: boolean },
+  settings: { enabled: boolean; publicSlug: string | null; emailDeliveryAvailable?: boolean; openRequestCount?: number },
   types = [type57a],
 ) {
   mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
     if (url === '/api/online-booking/settings') {
-      return { emailDeliveryAvailable: true, ...settings, siteId: settings.enabled ? 'site-1' : null }
+      return { emailDeliveryAvailable: true, openRequestCount: 0, ...settings, siteId: settings.enabled ? 'site-1' : null }
     }
     if (url === '/api/online-booking/appointment-types' && init?.method === 'POST') {
       return { ...type57a, id: 'type-2' }
@@ -97,6 +97,47 @@ describe('OnlineBookingSettingsTab', () => {
       )
       expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ enabled: true })
     })
+  })
+
+  const patchCalls = () =>
+    mockFetchJsonWithAuth.mock.calls.filter((call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH')
+
+  it('asks with the number of open requests before switching off, and sends enabled=false only on confirm', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd', openRequestCount: 2 })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
+
+    const dialog = await screen.findByTestId('online-booking-disable-dialog')
+    expect(dialog).toHaveTextContent('2 offene Anfragen werden abgesagt')
+    expect(patchCalls()).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ausschalten und absagen' }))
+    await waitFor(() => {
+      expect(JSON.parse((patchCalls()[0][2] as { body: string }).body)).toEqual({ enabled: false })
+    })
+  })
+
+  it('keeps online booking on when the switch-off question is cancelled', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd', openRequestCount: 1 })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
+    expect(await screen.findByTestId('online-booking-disable-dialog')).toHaveTextContent('1 offene Anfrage wird abgesagt')
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(screen.queryByTestId('online-booking-disable-dialog')).not.toBeInTheDocument())
+    expect(patchCalls()).toHaveLength(0)
+    expect(screen.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeChecked()
+  })
+
+  it('switches off without a question when no request is open', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd', openRequestCount: 0 })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
+    await waitFor(() => expect(patchCalls()).toHaveLength(1))
+    expect(screen.queryByTestId('online-booking-disable-dialog')).not.toBeInTheDocument()
   })
 
   it('shows the booking link and the types when on', async () => {

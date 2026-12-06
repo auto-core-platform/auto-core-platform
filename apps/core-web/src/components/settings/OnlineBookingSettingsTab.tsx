@@ -13,6 +13,16 @@ import {
 } from '@/api/online-booking'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -193,13 +203,22 @@ function AppointmentTypesCard() {
 }
 
 export function OnlineBookingSettingsTab() {
-  const { t } = useTranslation(['settings'])
+  const { t } = useTranslation(['settings', 'common'])
   const access = useAccess()
   const canManage = can(access, 'online_booking.settings.manage')
   const { data: settings, isLoading, isError, refetch } = useOnlineBookingSettings()
   const updateMutation = useUpdateOnlineBookingSettings()
+  const [confirmOffOpen, setConfirmOffOpen] = React.useState(false)
 
   const handleToggle = async (enabled: boolean) => {
+    if (!enabled && (settings?.openRequestCount ?? 0) > 0) {
+      setConfirmOffOpen(true)
+      return
+    }
+    await saveEnabled(enabled)
+  }
+
+  const saveEnabled = async (enabled: boolean) => {
     try {
       await updateMutation.mutateAsync({ enabled })
     } catch (error: unknown) {
@@ -237,6 +256,22 @@ export function OnlineBookingSettingsTab() {
           </AlertDescription>
         </Alert>
       )}
+      <AlertDialog open={confirmOffOpen} onOpenChange={setConfirmOffOpen}>
+        <AlertDialogContent data-testid="online-booking-disable-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('settings:onlineBooking.disableTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('settings:onlineBooking.disableBody', { count: settings.openRequestCount })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction className="max-sm:min-h-11" onClick={() => void saveEnabled(false)}>
+              {t('settings:onlineBooking.disableConfirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {settings.enabled && (
         <>
           {(settings.publicSlug || canManage) && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}
