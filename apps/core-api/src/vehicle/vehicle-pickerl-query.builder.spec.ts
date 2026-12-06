@@ -22,7 +22,12 @@ describe('VehiclePickerlQueryBuilder', () => {
         today,
       );
       expect(where.tenant_id).toBe(tenantId);
-      expect(where.OR).toHaveLength(2);
+      const withoutSearch = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { window: 30 },
+        today,
+      ).where;
+      expect(where.OR).toEqual(withoutSearch.OR);
       expect(JSON.stringify(where.AND)).toContain(
         '"plate_normalized":{"contains":"WPK20"}',
       );
