@@ -147,11 +147,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               bayName={tech.assignedBayName}
               canAssignTech={tech.canAssignTech}
               isAssigningTech={tech.isAssigningTech}
-              onAssignedTechChange={
-                tech.mayAssignTech
-                  ? (mechanicId) => void tech.handleAssignedTechChange(mechanicId)
-                  : undefined
-              }
+              onAssignedTechChange={tech.onAssignedTechChange}
               schedule={schedule}
             />
             <OrderAdvisorPanels order={order} isLocked={isLocked} />
