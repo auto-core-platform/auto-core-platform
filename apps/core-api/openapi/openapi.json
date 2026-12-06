@@ -2672,7 +2672,7 @@
             }
           }
         },
-        "summary": "List legal entities (OWNER/ADMIN, includes inactive by default)",
+        "summary": "List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default)",
         "tags": [
           "legal-entities"
         ]
@@ -2803,7 +2803,7 @@
             }
           }
         },
-        "summary": "Get a legal entity (OWNER/ADMIN)",
+        "summary": "Get a legal entity (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "legal-entities"
         ]
@@ -6500,6 +6500,142 @@
         },
         "tags": [
           "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/dunning/customers/{customerId}/block": {
+      "put": {
+        "operationId": "DunningBlockController_setCustomerBlock",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDunningBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
+      "delete": {
+        "operationId": "DunningBlockController_clearCustomerBlock",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      }
+    },
+    "/api/dunning/invoices/{invoiceId}/block": {
+      "put": {
+        "operationId": "DunningBlockController_setInvoiceBlock",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDunningBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
+      "delete": {
+        "operationId": "DunningBlockController_clearInvoiceBlock",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
         ]
       }
     },
@@ -33021,6 +33157,57 @@
           "meta"
         ]
       },
+      "DunningBlockReason": {
+        "type": "string",
+        "enum": [
+          "COMPLAINT",
+          "INSTALMENT_AGREEMENT",
+          "OTHER"
+        ]
+      },
+      "SetDunningBlockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DunningBlockReason"
+              }
+            ]
+          },
+          "blockUntil": {
+            "type": "object",
+            "description": "Block ends after this calendar day (YYYY-MM-DD).",
+            "nullable": true
+          }
+        }
+      },
+      "DunningBlockStateDto": {
+        "type": "object",
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          },
+          "reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DunningBlockReason"
+              }
+            ]
+          },
+          "blockUntil": {
+            "type": "object",
+            "nullable": true,
+            "description": "YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "blocked",
+          "reason",
+          "blockUntil"
+        ]
+      },
       "CreateBrandDto": {
         "type": "object",
         "properties": {
@@ -48644,11 +48831,15 @@
             "type": "string"
           },
           "countedByUserId": {
-            "type": "object",
+            "type": "string",
+            "nullable": true
+          },
+          "countedByUserName": {
+            "type": "string",
             "nullable": true
           },
           "installationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "ledgerSeqAtCount": {
@@ -48684,15 +48875,20 @@
             "type": "string"
           },
           "expectedQtySnapshot": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "Hidden (null) while a blind count is in progress."
+          },
+          "unitCost": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog cost price; values the difference."
           },
           "addedOnScanner": {
             "type": "boolean"
           },
           "countedQty": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "entries": {
@@ -48726,7 +48922,7 @@
             "type": "string"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "scope": {
@@ -48739,7 +48935,7 @@
             ]
           },
           "rootLocationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "itemIds": {
@@ -48775,23 +48971,29 @@
             }
           },
           "openedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "completedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "postedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "cancelledAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "createdAt": {
             "type": "string"
+          },
+          "lineCount": {
+            "type": "number"
+          },
+          "countedLineCount": {
+            "type": "number"
           },
           "lines": {
             "type": "array",
@@ -48812,6 +49014,8 @@
           "version",
           "finishedCounterIds",
           "createdAt",
+          "lineCount",
+          "countedLineCount",
           "lines"
         ]
       },

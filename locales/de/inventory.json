@@ -230,6 +230,121 @@
       "failed": "Artikel konnte nicht aktualisiert werden"
     }
   },
+  "inventoryCounts": {
+    "list": {
+      "title": "Inventuren",
+      "newCount": "Inventur anlegen",
+      "saveViewTitle": "Inventuren",
+      "searchPlaceholder": "Inventuren suchen…",
+      "columns": {
+        "countNumber": "Inventur #",
+        "scope": "Umfang",
+        "status": "Status",
+        "effectiveDate": "Stichtag",
+        "progress": "Fortschritt"
+      }
+    },
+    "scope": {
+      "SITE": "Ganzer Standort",
+      "WAREHOUSE": "Lager",
+      "LOCATION_SUBTREE": "Lagerplatz-Bereich",
+      "ITEM_LIST": "Artikelliste"
+    },
+    "progress": "{{counted}} von {{total}} gezählt",
+    "create": {
+      "title": "Inventur anlegen",
+      "scope": "Umfang",
+      "location": "Lagerplatz",
+      "pickLocation": "Lagerplatz wählen",
+      "items": "Artikel",
+      "itemSearchPlaceholder": "Artikel suchen…",
+      "removeItem": "{{sku}} entfernen",
+      "pickItems": "Artikel wählen",
+      "pickDate": "Stichtag wählen",
+      "effectiveDate": "Stichtag",
+      "blindCount": "Blindzählung",
+      "submit": "Anlegen",
+      "warehouse": "Lager",
+      "pickWarehouse": "Lager wählen"
+    },
+    "actions": {
+      "open": "Öffnen",
+      "complete": "Abschließen",
+      "post": "Buchen",
+      "cancel": "Abbrechen",
+      "print": "Zählliste drucken"
+    },
+    "detail": {
+      "back": "Zurück zu Inventuren",
+      "loading": "Inventur wird geladen…",
+      "notFound": "Inventur nicht gefunden.",
+      "blind": "Blind",
+      "progress": "Fortschritt",
+      "blindHintLabel": "Hinweis zur Blindzählung",
+      "blindHint": "Bei Blindzählung sind Sollmengen bis zum Abschluss verborgen.",
+      "noCounters": "Noch keine Zähler.",
+      "counterFinished": "Fertig",
+      "unknownCounter": "Unbekannt",
+      "lines": "Positionen",
+      "linesHintLabel": "Hinweis zur Zählung",
+      "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
+      "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
+      "emptyLines": "Keine Positionen.",
+      "expected": "Soll",
+      "hidden": "Verborgen",
+      "counted": "Gezählt",
+      "difference": "Differenz",
+      "value": "Wert",
+      "enter": "Erfassen",
+      "countedAria": "Gezählte Menge {{sku}} in {{location}}",
+      "invalidQuantity": "Menge von 0 oder mehr eingeben.",
+      "showTrail": "Zählverlauf ({{count}})",
+      "trail": "Zählverlauf",
+      "sourceScanner": "Scanner",
+      "sourceWeb": "Web",
+      "counterLines_one": "{{count}} Position",
+      "counterLines_other": "{{count}} Positionen",
+      "counterEntries_one": "{{count}} Eintrag",
+      "counterEntries_other": "{{count}} Einträge",
+      "searchPlaceholder": "SKU, Artikel oder Lagerplatz suchen…",
+      "filter": "Filter",
+      "filters": {
+        "all": "Alle",
+        "differences": "Nur Differenzen",
+        "uncounted": "Nur ungezählt"
+      },
+      "noMatches": "Keine passenden Positionen.",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {{page}} von {{total}}"
+    },
+    "post": {
+      "title": "Differenzen buchen",
+      "blocked": "Nichts gebucht. Bestand fiele unter Reserviert:",
+      "summary_one": "{{count}} Position mit Differenz, Wert {{value}}.",
+      "summary_other": "{{count}} Positionen mit Differenz, Wert {{value}}."
+    },
+    "print": {
+      "title": "Zählliste {{number}}",
+      "location": "Lagerplatz",
+      "item": "Artikel"
+    },
+    "errors": {
+      "listLoadFailed": "Inventuren konnten nicht geladen werden.",
+      "detailLoadFailed": "Inventur konnte nicht geladen werden.",
+      "createFailed": "Inventur konnte nicht angelegt werden.",
+      "openFailed": "Inventur konnte nicht geöffnet werden.",
+      "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
+      "postFailed": "Inventur konnte nicht gebucht werden.",
+      "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
+      "entryFailed": "Zählung konnte nicht gespeichert werden."
+    },
+    "cancelConfirm": {
+      "title": "Inventur abbrechen?",
+      "description": "Nicht gebuchte Zählungen entfallen.",
+      "confirm": "Inventur abbrechen"
+    }
+  },
   "stockTransfers": {
     "list": {
       "title": "Umlagerungen",

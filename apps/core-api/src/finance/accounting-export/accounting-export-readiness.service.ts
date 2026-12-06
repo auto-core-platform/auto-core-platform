@@ -1,10 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  assertTenantAdmin,
-  requireActiveCurrentUser,
-} from '../../site/site.authorization.js';
+import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import {
   loadAccountingExportCandidates,
   loadTenantOwnershipBlockers,
@@ -63,7 +60,6 @@ export class AccountingExportReadinessService {
     query: AccountingExportReadinessQueryDto,
   ): Promise<AccountingExportReadinessResponse> {
     const tenantId = await this.tenantContext.getTenantId();
-    assertTenantAdmin(this.tenantContext);
     const currentUser = await requireActiveCurrentUser(
       this.prisma,
       this.tenantContext,

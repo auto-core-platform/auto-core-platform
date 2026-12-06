@@ -174,6 +174,8 @@ model Tenant {
   vehicleMakeAliases               VehicleMakeAlias[]
   auditLogs                        AuditLog[]
   customerNotes                    CustomerNote[]
+  invoiceDunningStates             InvoiceDunningState[]
+  customerDunningBlocks            CustomerDunningBlock[]
   agentActionLogs                  AgentActionLog[]
   decisionShadowLogs               DecisionShadowLog[]
   memberships                      TenantMember[]
@@ -1166,6 +1168,49 @@ model FinanceSettings {
   @@unique([tenant_id]) // tenant-scoped
   @@index([tenant_id])
   @@map("finance_settings")
+}
+
+enum DunningBlockReason {
+  COMPLAINT
+  INSTALMENT_AGREEMENT
+  OTHER
+}
+
+/// AUT-1080: dunning state/level and block per invoice, kept outside the Invoice row so bank undo's revision check
+/// (which includes Invoice.updatedAt) is never disturbed by dunning changes.
+model InvoiceDunningState {
+  id            String              @id @default(uuid())
+  tenant_id     String
+  tenant        Tenant              @relation(fields: [tenant_id], references: [id])
+  invoice_id    String
+  invoice       Invoice             @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  current_level Int                 @default(0)
+  blocked       Boolean             @default(false)
+  block_reason  DunningBlockReason?
+  block_until   DateTime?           @db.Date
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_id])
+  @@map("invoice_dunning_states")
+}
+
+/// AUT-1080: customer-level dunning block; a row exists only while the customer is blocked.
+model CustomerDunningBlock {
+  id          String             @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant             @relation(fields: [tenant_id], references: [id])
+  customer_id String
+  customer    Customer           @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  reason      DunningBlockReason
+  block_until DateTime?          @db.Date
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, customer_id])
+  @@map("customer_dunning_blocks")
 }
 
 // AUT-1079: dunning level 0 = payment reminder, 1..5 = reminders. Days are cumulative after the due date.
@@ -2268,6 +2313,7 @@ model Customer {
   vehicle_parties            VehicleParty[]
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
+  dunning_block              CustomerDunningBlock?
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())
@@ -3938,6 +3984,7 @@ model Invoice {
   credit_notes          CreditNote[]
   payments              Payment[]
   brand_asset_reference InvoiceBrandAssetReference?
+  dunning_state         InvoiceDunningState?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
