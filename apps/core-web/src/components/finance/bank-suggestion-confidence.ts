@@ -10,6 +10,10 @@ export type BankSuggestionAssessment = {
 
 const DOCUMENT_NUMBER_PATTERN = /([A-Z]{1,5})-\d{4}-\d{3,}/giu
 
+function hasReason(suggestion: BankSuggestion, code: string): boolean {
+  return suggestion.reasons.some((reason) => reason.code === code)
+}
+
 /**
  * A token only conflicts when it has the same number prefix as the suggested invoice
  * (e.g. RE-); other documents (work order, vehicle sale, ...) use their own prefixes.
