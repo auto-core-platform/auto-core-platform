@@ -24,9 +24,11 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'mechanic-shift-close': '59 23 * * *',
   'notification-outbox-recovery': '*/20 * * * *',
   'notification-outbox-body-purge': '17 3 * * *',
+  'online-booking-request-expiry': '*/5 * * * *',
   'push-device-cleanup': '37 3 * * *',
   'registration-intake-byte-purge': '*/20 * * * *',
   'registration-intake-expiry': '0 * * * *',
+  'webhook-delivery-runner': '* * * * *',
   'workshop-check-in-orphan-upload-cleanup': '*/20 * * * *',
   'workshop-command-session-purge': '0 * * * *',
 } as const satisfies Record<CoreApiCronJobName, string | null>;
@@ -41,6 +43,7 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
 export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
   'inventory-price-ops-job',
   'customer-note-retention-purge',
+  'online-booking-request-expiry',
 ] as const satisfies readonly CoreApiCronJobName[];
 
 export function findCronSchedulerDrift(

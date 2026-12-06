@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { cleanup, render, within } from '@testing-library/react'
+import { readBarcodes, setZXingModuleOverrides } from 'zxing-wasm/reader'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { TyreSet } from '@/api/tyre-storage'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
@@ -7,6 +10,31 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetPrintTag } from './TyreSetPrintTag'
 
 registerGermanUiForTests()
+
+const SCALE = 8
+
+/** Rasterises the rendered SVG modules and decodes them like a camera would. */
+async function decodeRenderedQr(svg: Element): Promise<string | undefined> {
+  const size = Number(svg.getAttribute('viewBox')?.split(' ')[2])
+  const width = size * SCALE
+  const rgba = new Uint8ClampedArray(width * width * 4).fill(255)
+  const path = svg.querySelector('path')?.getAttribute('d') ?? ''
+  for (const [, x, y] of path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)) {
+    for (let dy = 0; dy < SCALE; dy += 1) {
+      for (let dx = 0; dx < SCALE; dx += 1) {
+        const at = ((Number(y) * SCALE + dy) * width + Number(x) * SCALE + dx) * 4
+        rgba.set([0, 0, 0, 255], at)
+      }
+    }
+  }
+  const wasmPath = createRequire(import.meta.url).resolve('zxing-wasm/reader/zxing_reader.wasm')
+  setZXingModuleOverrides({ wasmBinary: readFileSync(wasmPath).buffer as ArrayBuffer })
+  const [result] = await readBarcodes(
+    { data: rgba, width, height: width, colorSpace: 'srgb' } as ImageData,
+    { formats: ['QRCode'] },
+  )
+  return result?.text
+}
 afterEach(cleanup)
 
 const baseSet: TyreSet = {
@@ -135,5 +163,31 @@ describe('TyreSetPrintTag (AUT-1121)', () => {
     expect(style?.textContent).toContain('@page')
     expect(style?.textContent).toContain('size: A6')
     expect(style?.textContent).toContain('margin: 0')
+  })
+})
+describe('TyreSetPrintTag QR (AUT-1136)', () => {
+  const SET_ID = '3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
+
+  function renderQrTag(qrEnabled: boolean) {
+    const { container } = render(<TyreSetPrintTag tyreSet={{ ...baseSet, id: SET_ID }} qrEnabled={qrEnabled} />)
+    return container
+  }
+
+  it('prints a QR that decodes to the set URL and the 8-character code, on an A6 page', async () => {
+    const container = renderQrTag(true)
+
+    const svg = container.querySelector('svg[data-qr-url]')
+    if (!svg) throw new Error('QR not rendered')
+    const decoded = await decodeRenderedQr(svg)
+    expect(decoded).toBe(`${window.location.origin}/workshop/tyre-storage/${SET_ID}`)
+    expect(within(container as HTMLElement).getByTestId('tyre-label-code')).toHaveTextContent('3F2A9C1E')
+    expect(container.querySelector('style')?.textContent).toMatch(/@page\s*\{\s*size:\s*A6/)
+  })
+
+  it('shows neither QR nor code with the flag off', () => {
+    const container = renderQrTag(false)
+
+    expect(container.querySelector('svg')).toBeNull()
+    expect(within(container as HTMLElement).queryByTestId('tyre-label-code')).not.toBeInTheDocument()
   })
 })

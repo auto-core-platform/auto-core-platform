@@ -20,12 +20,15 @@ import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
 import { AddBrandDialog } from "@/components/AddBrandDialog"
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
+import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
+import { LaborPackagesSection } from "@/components/labor/LaborPackagesSection"
 import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
 import { BaySettingsTab } from "@/components/settings/BaySettingsTab"
 import { WorkshopHoursSettingsPanel } from "@/components/settings/workshop-hours-settings-panel"
 import { TeamSettingsTab } from "@/components/settings/TeamSettingsTab"
 import { ApiKeysSettingsTab } from "@/components/settings/ApiKeysSettingsTab"
+import { WebhooksSettingsTab } from "@/components/settings/WebhooksSettingsTab"
 import { ScannerSettingsTab } from "@/components/settings/scanner/ScannerSettingsTab"
 import { VoiceTranslationSettingsTab } from "@/components/settings/VoiceTranslationSettingsTab"
 import { AuditLogsTab } from "@/components/settings/AuditLogsTab"
@@ -356,7 +359,13 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "employees": () => <EmployeeSettingsTab />,
     "bays": () => <BaySettingsTab />,
     "hours": () => <WorkshopHoursSettingsPanel />,
-    "labor": () => <LaborCategoriesTab />,
+    "labor": () => (
+      <div className="space-y-8">
+        <LaborCategoriesTab />
+        <LaborPriceGroupsSection />
+        <LaborPackagesSection />
+      </div>
+    ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
     "margin-rules": () => <MarginRulesTab />,
     "data-import": () => <DataImportSettingsTab />,
@@ -365,6 +374,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "tyre-storage": () => <TyreStorageSettingsTab />,
     "team": () => <TeamSettingsTab />,
     "api-keys": () => <ApiKeysSettingsTab />,
+    "webhooks": () => <WebhooksSettingsTab />,
     "scanner": () => <ScannerSettingsTab />,
     "audit-logs": () => (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">

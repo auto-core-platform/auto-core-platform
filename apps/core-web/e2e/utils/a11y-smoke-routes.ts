@@ -3,6 +3,7 @@ import { AutoCorePage } from '../pom/AutoCorePage';
 import { DE_SETTINGS } from '../helpers/de-settings';
 import { A11Y_SMOKE_IDS, A11Y_SMOKE_PATHS_BY_NAME } from './a11y-smoke-route-paths';
 import inventoryDe from '../../../../locales/de/inventory.json' with { type: 'json' };
+import workshopDe from '../../../../locales/de/workshop.json' with { type: 'json' };
 import financeDe from '../../../../locales/de/finance.json' with { type: 'json' };
 import {
   createMockBay,
@@ -10,6 +11,8 @@ import {
   createMockCustomerDetailResponse,
   createMockEmployee,
   createMockFinanceSettings,
+  createMockInventoryCount,
+  createMockInventoryCountLine,
   createMockInventoryItem,
   createMockLaborCategory,
   createMockLaborOperation,
@@ -116,6 +119,36 @@ const boardOrders = [
     updatedAt: new Date().toISOString(),
   },
 ];
+
+async function mockTyrePrepare(page: Page) {
+  await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-prepare-list-enabled', 'true'));
+  await mockShellApis(page);
+  await mockApi(page, '/api/tyre-sets/prepare', {
+    targetDate: '2026-12-07',
+    leadWorkingDays: 1,
+    state: 'OK',
+    items: [
+      {
+        workshopOrderId: 'ws-a11y-1',
+        orderNumber: 'WA-1',
+        scheduledStartAt: '2026-12-07T08:00:00.000Z',
+        bayName: 'Bay 1',
+        plate: 'W-123',
+        customerName: 'Muster GmbH',
+        tyreSetId: 'set-a11y-1',
+        setLabel: 'Winter',
+        season: 'WINTER',
+        locationCode: 'R1',
+        binLabel: 'F1',
+        worstStatus: 'URGENT',
+        dotWarning: false,
+        setSource: 'ORDER_LINK',
+        prepared: false,
+        preparedAt: null,
+      },
+    ],
+  });
+}
 
 export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
   {
@@ -342,6 +375,33 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: titleReady(),
   },
   {
+    name: 'inventory counts list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['inventory counts list'],
+    mock: async (page) => {
+      await mockApi(page, '/api/inventory-counts', [
+        createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 }),
+      ]);
+    },
+    ready: titleReady(inventoryDe.inventoryCounts.list.title),
+  },
+  {
+    name: 'inventory count detail',
+    path: A11Y_SMOKE_PATHS_BY_NAME['inventory count detail'],
+    mock: async (page) => {
+      await mockApi(
+        page,
+        `/api/inventory-counts/${A11Y_SMOKE_IDS.inventoryCount}`,
+        createMockInventoryCount({
+          id: A11Y_SMOKE_IDS.inventoryCount,
+          status: 'COUNTING',
+          lineCount: 1,
+          lines: [createMockInventoryCountLine()],
+        }),
+      );
+    },
+    ready: titleReady('IV-2026-0001'),
+  },
+  {
     name: 'open campaigns list',
     path: A11Y_SMOKE_PATHS_BY_NAME['open campaigns list'],
     mock: async (page) => {
@@ -405,6 +465,38 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'booking requests',
+    path: A11Y_SMOKE_PATHS_BY_NAME['booking requests'],
+    mock: async (page) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('e2e-online-booking-enabled', 'true');
+      });
+      await mockShellApis(page);
+      await mockApi(page, '/api/online-booking/requests', {
+        items: [
+          {
+            id: 'req-a11y-1',
+            customerName: 'Erika Muster',
+            email: 'erika@example.com',
+            plate: 'W 123 AB',
+            phone: null,
+            vehicleLabel: 'VW Golf',
+            message: null,
+            appointmentTypeName: 'Service',
+            bayName: 'Bay 1',
+            slotStartAt: '2026-12-10T09:00:00.000Z',
+            slotEndAt: '2026-12-10T10:00:00.000Z',
+            holdExpiresAt: '2026-12-09T09:00:00.000Z',
+          },
+        ],
+      });
+    },
+    ready: async (page) => {
+      await titleReady(workshopDe.bookingRequests.title)(page);
+      await expect(page.getByText('Erika Muster').first()).toBeVisible();
+    },
+  },
+  {
     name: 'legacy open items',
     path: A11Y_SMOKE_PATHS_BY_NAME['legacy open items'],
     mock: async (page) => {
@@ -441,6 +533,22 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.legacyOpenItems.title)(page);
       await expect(page.locator('[data-testid^="legacy-open-item-"]:visible').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'tyre prepare list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare list'],
+    mock: mockTyrePrepare,
+    ready: async (page) => {
+      await expect(page.getByTestId('prepare-row-ws-a11y-1:set-a11y-1')).toBeVisible();
+    },
+  },
+  {
+    name: 'tyre prepare print',
+    path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare print'],
+    mock: mockTyrePrepare,
+    ready: async (page) => {
+      await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
     },
   },
 ];

@@ -1,0 +1,101 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  CreateWebhookEndpointDto,
+  ListWebhookDeliveriesQueryDto,
+  ReplayWebhookDeliveriesDto,
+  WebhookDeliveryListResponseDto,
+  WebhookReplayResponseDto,
+  WebhookEndpointListResponseDto,
+  WebhookEndpointResponseDto,
+  WebhookEndpointWithSecretResponseDto,
+  WebhookTestPingResponseDto,
+} from './dto/webhook-endpoint.dto.js';
+import { WebhookEndpointService } from './webhook-endpoint.service.js';
+
+/**
+ * Webhook endpoint management for OWNER and ADMIN sessions (AUT-1156). Not mapped to a public scope, so an
+ * API key can never call these routes. Create, rotate and test ping need the `public_api_write` flag.
+ */
+@ApiTags('webhook-endpoints')
+@Controller('webhook-endpoints')
+export class WebhookEndpointController {
+  constructor(private readonly endpoints: WebhookEndpointService) {}
+
+  @Get()
+  @ApiOkResponse({ type: WebhookEndpointListResponseDto })
+  list(): Promise<WebhookEndpointListResponseDto> {
+    return this.endpoints.list();
+  }
+
+  @Post()
+  @ApiCreatedResponse({ type: WebhookEndpointWithSecretResponseDto })
+  create(
+    @Body() dto: CreateWebhookEndpointDto,
+  ): Promise<WebhookEndpointWithSecretResponseDto> {
+    return this.endpoints.create(dto);
+  }
+
+  @Post(':id/rotate')
+  @ApiCreatedResponse({ type: WebhookEndpointWithSecretResponseDto })
+  rotate(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<WebhookEndpointWithSecretResponseDto> {
+    return this.endpoints.rotate(id);
+  }
+
+  @Post(':id/test-ping')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebhookTestPingResponseDto })
+  testPing(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<WebhookTestPingResponseDto> {
+    return this.endpoints.testPing(id);
+  }
+
+  @Post(':id/enable')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebhookEndpointResponseDto })
+  enable(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<WebhookEndpointResponseDto> {
+    return this.endpoints.enable(id);
+  }
+
+  @Get(':id/deliveries')
+  @ApiOkResponse({ type: WebhookDeliveryListResponseDto })
+  listDeliveries(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListWebhookDeliveriesQueryDto,
+  ): Promise<WebhookDeliveryListResponseDto> {
+    return this.endpoints.listDeliveries(id, query);
+  }
+
+  @Post(':id/replay')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebhookReplayResponseDto })
+  replay(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReplayWebhookDeliveriesDto,
+  ): Promise<WebhookReplayResponseDto> {
+    return this.endpoints.replay(id, dto);
+  }
+
+  @Post(':id/revoke')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebhookEndpointResponseDto })
+  revoke(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<WebhookEndpointResponseDto> {
+    return this.endpoints.revoke(id);
+  }
+}

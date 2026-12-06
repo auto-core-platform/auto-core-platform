@@ -90,8 +90,12 @@
       "part": "Part",
       "description": "Description",
       "storageLocation": "Storage location",
-      "price": "Price"
+      "available": "Available",
+      "price": "Price",
+      "defaultLocation": "Default bin"
     },
+    "quantityPieces": "{{qty}} pcs",
+    "lowStock": "Low stock",
     "notAvailable": "N/A"
   },
   "bulk": {
@@ -155,6 +159,20 @@
       }
     }
   },
+  "moveStock": {
+    "action": "Move",
+    "paletteDescription": "Move stock",
+    "title": "Move stock",
+    "from": "From bin",
+    "to": "To bin",
+    "selectBin": "Select bin",
+    "quantity": "Quantity",
+    "setDefault": "Set as default bin",
+    "submit": "Move",
+    "validation": "Pick two different bins and a quantity above 0.",
+    "success": "Stock moved",
+    "failed": "Move failed"
+  },
   "addItemDialog": {
     "trigger": "Item",
     "title": "Add inventory item",
@@ -213,6 +231,121 @@
       "retailPrice": "Retail price (€)",
       "success": "Item updated",
       "failed": "Failed to update item"
+    }
+  },
+  "inventoryCounts": {
+    "list": {
+      "title": "Stocktakes",
+      "newCount": "New stocktake",
+      "saveViewTitle": "Stocktakes",
+      "searchPlaceholder": "Search stocktakes…",
+      "columns": {
+        "countNumber": "Stocktake #",
+        "scope": "Scope",
+        "status": "Status",
+        "effectiveDate": "Effective date",
+        "progress": "Progress"
+      }
+    },
+    "scope": {
+      "SITE": "Whole site",
+      "WAREHOUSE": "Warehouse",
+      "LOCATION_SUBTREE": "Location subtree",
+      "ITEM_LIST": "Item list"
+    },
+    "progress": "{{counted}} of {{total}} counted",
+    "create": {
+      "title": "New stocktake",
+      "scope": "Scope",
+      "location": "Location",
+      "pickLocation": "Pick a location",
+      "items": "Items",
+      "itemSearchPlaceholder": "Search items…",
+      "removeItem": "Remove {{sku}}",
+      "pickItems": "Pick items",
+      "pickDate": "Pick an effective date",
+      "effectiveDate": "Effective date",
+      "blindCount": "Blind count",
+      "submit": "Create",
+      "warehouse": "Warehouse",
+      "pickWarehouse": "Pick a warehouse"
+    },
+    "actions": {
+      "open": "Open",
+      "complete": "Complete",
+      "post": "Post",
+      "cancel": "Cancel",
+      "print": "Print count sheet"
+    },
+    "detail": {
+      "back": "Back to stocktakes",
+      "loading": "Loading stocktake…",
+      "notFound": "Stocktake not found.",
+      "blind": "Blind",
+      "progress": "Progress",
+      "blindHintLabel": "Blind count hint",
+      "blindHint": "On a blind count, expected quantities stay hidden until completion.",
+      "noCounters": "No counters yet.",
+      "counterFinished": "Finished",
+      "unknownCounter": "Unknown",
+      "lines": "Lines",
+      "linesHintLabel": "Counting hint",
+      "linesHint": "A recount adds an entry; earlier entries stay.",
+      "emptyDraft": "Lines appear once the stocktake is open.",
+      "emptyLines": "No lines.",
+      "expected": "Expected",
+      "hidden": "Hidden",
+      "counted": "Counted",
+      "difference": "Difference",
+      "value": "Value",
+      "enter": "Enter",
+      "countedAria": "Counted quantity {{sku}} in {{location}}",
+      "invalidQuantity": "Enter a quantity of 0 or more.",
+      "showTrail": "Count trail ({{count}})",
+      "trail": "Count trail",
+      "sourceScanner": "Scanner",
+      "sourceWeb": "Web",
+      "counterLines_one": "{{count}} line",
+      "counterLines_other": "{{count}} lines",
+      "counterEntries_one": "{{count}} entry",
+      "counterEntries_other": "{{count}} entries",
+      "searchPlaceholder": "Search SKU, item or location…",
+      "filter": "Filter",
+      "filters": {
+        "all": "All",
+        "differences": "Differences only",
+        "uncounted": "Uncounted only"
+      },
+      "noMatches": "No matching lines.",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{total}}"
+    },
+    "post": {
+      "title": "Post differences",
+      "blocked": "Nothing posted. Stock would fall below reserved:",
+      "summary_one": "{{count}} line with a difference, value {{value}}.",
+      "summary_other": "{{count}} lines with a difference, value {{value}}."
+    },
+    "print": {
+      "title": "Count sheet {{number}}",
+      "location": "Location",
+      "item": "Item"
+    },
+    "errors": {
+      "listLoadFailed": "Could not load stocktakes.",
+      "detailLoadFailed": "Could not load the stocktake.",
+      "createFailed": "Could not create the stocktake.",
+      "openFailed": "Could not open the stocktake.",
+      "completeFailed": "Could not complete the stocktake.",
+      "postFailed": "Could not post the stocktake.",
+      "cancelFailed": "Could not cancel the stocktake.",
+      "entryFailed": "Could not save the count."
+    },
+    "cancelConfirm": {
+      "title": "Cancel stocktake?",
+      "description": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake"
     }
   },
   "stockTransfers": {
@@ -326,7 +459,6 @@
     "list": {
       "title": "Tyre storage",
       "description": "Customer tyre sets, storage locations, and seasonal swap planning (manual outreach only).",
-      "selectCustomerToCreate": "Select a customer in filters to create a set from this page",
       "filters": {
         "plateVin": "Plate / VIN",
         "searchPlateVin": "Plate, VIN, TS no.",
@@ -400,15 +532,13 @@
         "GOOD": "Good",
         "RECOMMENDED": "Borderline",
         "URGENT": "Urgent"
-      }
+      },
+      "qrAlt": "QR code for tyre set"
     },
     "form": {
       "editTitle": "Edit tyre set",
-      "createTitle": "+ Tyre set",
       "label": "Label",
       "season": "Season",
-      "storageLocation": "Storage location",
-      "optionalOnCreate": "Optional on create",
       "binLabel": "Bin label",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
@@ -432,9 +562,108 @@
       "title": "Tyre storage",
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
-      "addSet": "Add set",
+      "addSet": "Store tyre set",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
+    },
+    "prepare": {
+      "title": "Prepare tyres",
+      "loading": "Loading…",
+      "lead_one": "Lead {{count}} working day",
+      "lead_other": "Lead {{count}} working days",
+      "datePicker": "Date",
+      "sort": "Sort",
+      "sortBin": "Rack · Bin",
+      "sortTime": "Time",
+      "print": "Print",
+      "openCount": "{{open}} of {{total}} open",
+      "empty": "No tyre jobs.",
+      "tooMany": "Too many jobs. Change the date.",
+      "noWorkingDay": "No working day found.",
+      "loadFailed": "List could not be loaded.",
+      "prepared": "Prepared",
+      "notPrepared": "Open",
+      "ticked": "Prepared",
+      "unticked": "Preparation undone",
+      "undo": "Undo",
+      "conflict": "Changed. List refreshed.",
+      "failed": "Saving failed.",
+      "dotWarning": "Check DOT",
+      "multipleSets": "Several sets",
+      "widgetTitle": "Prepare tyres",
+      "openOfTotal": "{{open}} / {{total}} open",
+      "urgentCount": "{{count}} urgent",
+      "cmdMark": "Mark as prepared",
+      "cmdUnmark": "Undo preparation",
+      "columns": {
+        "time": "Time",
+        "bay": "Bay",
+        "order": "Order",
+        "plate": "Plate",
+        "customer": "Customer",
+        "set": "Set",
+        "bin": "Rack · Bin",
+        "condition": "Condition",
+        "done": "Done"
+      }
+    },
+    "scan": {
+      "action": "Scan tyre label",
+      "title": "Scan label",
+      "cameraLabel": "Camera",
+      "torch": "Light",
+      "cameraDenied": "No camera access. Enter the code.",
+      "cameraUnavailable": "No camera. Enter the code.",
+      "codeLabel": "Code",
+      "codePlaceholder": "Code or link",
+      "open": "Open",
+      "close": "Close",
+      "resolving": "Looking up…",
+      "error": {
+        "notFound": "No tyre set found",
+        "ambiguous": "Code not unique",
+        "failed": "Lookup failed"
+      },
+      "resolveFailed": "Lookup failed",
+      "switchSite": {
+        "title": "Switch site?",
+        "confirm": "Switch",
+        "cancel": "Cancel"
+      }
+    },
+    "einlagern": {
+      "title": "Store tyre set",
+      "titleExisting": "Check in",
+      "stepsAria": "Steps",
+      "steps": {
+        "set": "Set",
+        "measurement": "Measurement",
+        "storage": "Storage"
+      },
+      "next": "Next",
+      "customer": "Customer",
+      "vehicle": "Vehicle",
+      "vehiclePlaceholder": "Select vehicle",
+      "noVehicle": "No vehicles",
+      "label": "Name",
+      "season": "Season",
+      "seasonPlaceholder": "Select season",
+      "plannedSwapOn": "Planned swap",
+      "rack": "Rack",
+      "bin": "Bin",
+      "odometer": "Odometer",
+      "order": "Workshop order",
+      "submit": "Check in",
+      "success": "Tyre set stored",
+      "discard": {
+        "title": "Discard entries?",
+        "body": "Unsaved entries will be lost.",
+        "keep": "Cancel",
+        "confirm": "Discard"
+      },
+      "lastMeasurement": "Last measurement: {{date}}",
+      "noMeasurement": "No measurement yet",
+      "required": "Required"
     }
   }
 }

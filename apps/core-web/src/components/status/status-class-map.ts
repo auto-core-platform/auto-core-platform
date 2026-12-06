@@ -10,6 +10,8 @@ const DESTRUCTIVE = 'border-destructive/30 bg-destructive/10 text-destructive'
 
 export const statusClassMap: Record<string, string> = {
   DRAFT: NEUTRAL,
+  OPEN: INFO,
+  COUNTING: WARNING,
   SUBMITTED_EXTERNALLY: INFO,
   CLOSED: NEUTRAL,
   CLOCKED_IN: SUCCESS,
@@ -74,6 +76,9 @@ export const statusClassMap: Record<string, string> = {
   WAITING: WARNING,
   NO_PARTS: NEUTRAL,
   REQUESTED: INFO,
+  PENDING_PICK: INFO,
+  STAGED: SUCCESS,
+  CONSUMED: SUCCESS,
   APPROVED: INFO,
   SHIPPED: WARNING,
   REJECTED: DESTRUCTIVE,

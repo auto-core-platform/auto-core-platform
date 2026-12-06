@@ -1,0 +1,79 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import type { InventoryCount } from '@/api/inventory-counts'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
+import { formatCurrency } from '@/lib/format'
+import { differingLineCount, parseBlockedLines, totalDifferenceValue } from './inventory-count-logic'
+
+type PostDialogProps = {
+  count: InventoryCount
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onPost: () => Promise<unknown>
+}
+
+/** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
+export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: PostDialogProps) {
+  const { t } = useTranslation(['inventory', 'common'])
+  const [blocked, setBlocked] = useState<string[]>([])
+  const [pending, setPending] = useState(false)
+
+  const close = (next: boolean) => {
+    if (!next) setBlocked([])
+    onOpenChange(next)
+  }
+
+  const post = async () => {
+    setPending(true)
+    try {
+      await onPost()
+      close(false)
+    } catch (error: unknown) {
+      const lines = getErrorCode(error) === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' ? parseBlockedLines(getErrorBody(error)?.blockedLines) : []
+      if (lines.length > 0) setBlocked(lines)
+      else toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.postFailed')))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent fullScreenOnPhone className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t('inventory:inventoryCounts.post.title')}</DialogTitle>
+        </DialogHeader>
+        {blocked.length > 0 ? (
+          <div role="alert" className="space-y-2" data-testid="inventory-count-blocked">
+            <p className="text-sm font-medium text-destructive">{t('inventory:inventoryCounts.post.blocked')}</p>
+            <ul className="list-disc space-y-1 pl-5 text-sm">
+              {blocked.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="text-sm">
+            {t('inventory:inventoryCounts.post.summary', {
+              count: differingLineCount(count.lines),
+              value: formatCurrency(totalDifferenceValue(count.lines)),
+            })}
+          </p>
+        )}
+        <DialogFooter className="max-sm:gap-2">
+          <Button variant="outline" className="max-sm:min-h-11" onClick={() => close(false)}>
+            {blocked.length > 0 ? t('common:actions.close') : t('common:actions.cancel')}
+          </Button>
+          {blocked.length === 0 ? (
+            <Button className="max-sm:min-h-11" disabled={pending} onClick={() => void post()}>
+              {t('inventory:inventoryCounts.actions.post')}
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

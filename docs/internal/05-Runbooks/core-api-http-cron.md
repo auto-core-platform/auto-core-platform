@@ -27,7 +27,9 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-notification-outbox-body-purge` | `17 3 * * *` | Europe/Vienna |
 | `cron-push-device-cleanup` | `37 3 * * *` | Europe/Vienna |
 | `cron-registration-intake-byte-purge` | `*/20 * * * *` | Europe/Vienna |
+| `cron-online-booking-request-expiry` | `*/5 * * * *` | Europe/Vienna |
 | `cron-registration-intake-expiry` | `0 * * * *` | Europe/Vienna |
+| `cron-webhook-delivery-runner` | `* * * * *` | Europe/Vienna |
 | `cron-workshop-check-in-orphan-upload-cleanup` | `*/20 * * * *` | Europe/Vienna |
 | `cron-workshop-command-session-purge` | `0 * * * *` | Europe/Vienna |
 

@@ -1,4 +1,5 @@
 import type { QueryKey } from '@tanstack/react-query'
+import * as Sentry from '@sentry/react'
 
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
@@ -33,6 +34,8 @@ type ScopeContextClientState = {
   protectedGeneration: number
   episodeCounter: number
   continuityDigest: string | null
+  /** The handshake failed after its retries; with no validated scope yet, lists show an error with retry. */
+  handshakeFailed: boolean
 }
 
 function createStore(initial: ScopeContextClientState) {
@@ -60,6 +63,7 @@ const store = createStore({
   protectedGeneration: 0,
   episodeCounter: 0,
   continuityDigest: null,
+  handshakeFailed: false,
 })
 
 /** Every digest this client has held; only a key ending in one of these is a scope-scoped cursor-list key. */
@@ -109,6 +113,7 @@ export function resetScopeContextClientForTests() {
     protectedGeneration: 0,
     episodeCounter: 0,
     continuityDigest: null,
+    handshakeFailed: false,
   })
   issuedScopeDigests.clear()
 }
@@ -149,6 +154,12 @@ export function isScopeContextQuarantined(): boolean {
 
 export function isScopeExplicitRefreshRequired(): boolean {
   return store.getState().explicitRefreshRequired
+}
+
+/** True while no scope was ever validated and the handshake gave up: lists cannot load and must say so. */
+export function isScopeHandshakeBlocking(): boolean {
+  const { context, handshakeFailed } = store.getState()
+  return context === null && handshakeFailed
 }
 
 export function scopeContextReadyForCursorList(): boolean {
@@ -257,12 +268,47 @@ function broadcastSessionLineageToOtherTabs(): void {
   }
 }
 
+class HandshakeHttpError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super(`scope-context handshake failed (${status})`)
+    this.status = status
+  }
+}
+
 async function postHandshake(): Promise<components['schemas']['ScopeContextHandshakeResponseDto']> {
   const response = await fetchWithAuth(SCOPE_CONTEXT_HANDSHAKE_PATH, { method: 'POST' })
-  if (!response.ok) {
-    throw new Error(`scope-context handshake failed (${response.status})`)
-  }
+  if (!response.ok) throw new HandshakeHttpError(response.status)
   return response.json() as Promise<components['schemas']['ScopeContextHandshakeResponseDto']>
+}
+
+/** Three attempts with backoff (about 2 s in total) before a handshake counts as failed. */
+export const HANDSHAKE_RETRY_DELAYS_MS = [500, 1500] as const
+
+/** 4xx answers (401, 403) do not recover by repeating the request. */
+function isRetryableHandshakeError(error: unknown): boolean {
+  return !(error instanceof HandshakeHttpError) || error.status >= 500
+}
+
+async function postHandshakeWithRetry(epochAtStart: number) {
+  for (const delay of HANDSHAKE_RETRY_DELAYS_MS) {
+    try {
+      return await postHandshake()
+    } catch (error) {
+      if (!isRetryableHandshakeError(error)) throw error
+      await new Promise((resolve) => setTimeout(resolve, delay))
+      // A newer handshake owns the outcome: stop without another request.
+      if (epochAtStart !== handshakeEpoch) throw error
+    }
+  }
+  return postHandshake()
+}
+
+/** Starts the handshake again after the user tapped "Erneut versuchen" on a list that could not get its scope. */
+export async function retryScopeHandshake(): Promise<void> {
+  store.setState({ handshakeFailed: false })
+  // The retry is the user's explicit refresh: success lifts the quarantine the failed handshake latched.
+  await handshakeBeforeExplicitListRefresh()
 }
 
 type HandshakeOutcome = Exclude<HandshakeResult, { kind: 'failed' } | { kind: 'superseded' }>
@@ -274,7 +320,7 @@ function applyHandshakeOutcome(
   quarantinedAtStart: boolean,
 ) {
   const state = store.getState()
-  const base = { continuityDigest, context: outcome.context }
+  const base = { continuityDigest, context: outcome.context, handshakeFailed: false }
 
   if (outcome.kind === 'session') {
     const pending = state.pendingExternalScopeAck
@@ -333,15 +379,20 @@ export async function handshakeScopeContext(options?: { force?: boolean }): Prom
     const previousContinuity = store.getState().continuityDigest
     let body: components['schemas']['ScopeContextHandshakeResponseDto']
     try {
-      body = await postHandshake()
-    } catch {
+      body = await postHandshakeWithRetry(epochAtStart)
+    } catch (error) {
       // A newer handshake owns the outcome; a late failure of this one must not latch an error over its scope.
       if (epochAtStart !== handshakeEpoch) return { kind: 'superseded' }
+      // Without any validated scope a later background success must load the lists on its own (no pending ack).
+      const hadScope = store.getState().context !== null
       applyHandshakeState(epochAtStart, {
         quarantined: true,
         explicitRefreshRequired: true,
-        pendingExternalScopeAck: true,
+        pendingExternalScopeAck: hadScope,
+        handshakeFailed: true,
       })
+      // Only the failure that leaves lists without a scope is reported; lifecycle failures with a scope are not.
+      if (!hadScope) Sentry.captureException(error)
       return { kind: 'failed' }
     }
 
@@ -390,6 +441,7 @@ export async function logoutScopeContextLineage(): Promise<void> {
 export function applyUserSessionLifecycle() {
   abandonInFlightHandshake()
   store.setState({
+    handshakeFailed: false,
     context: null,
     continuityDigest: null,
     explicitRefreshRequired: false,

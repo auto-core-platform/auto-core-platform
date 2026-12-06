@@ -4,7 +4,7 @@ import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
@@ -49,8 +49,30 @@ export function InventoryLocationCell({ item }: { item: InventoryItem }) {
   return <span className="text-muted-foreground">{item.warehouse_location ?? t('partsList.notAvailable')}</span>
 }
 
+export function InventoryDefaultLocationCell({ item }: { item: InventoryItem }) {
+  const { t } = useTranslation('inventory')
+  if (isDataTablePendingRow(item)) return null
+  return <span className="text-muted-foreground">{item.default_location ?? t('partsList.notAvailable')}</span>
+}
+
 /** Pending rows show no price. */
 export function InventoryPriceCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || !Number.isFinite(item.price)) return null
   return <div className="font-medium">{formatCurrency(item.price)}</div>
+}
+
+/** Stock at or below this quantity is highlighted. */
+const LOW_STOCK_MAX = 2
+
+/** Available quantity with unit; low stock is highlighted and labelled for screen readers. Pending rows show nothing. */
+export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
+  const { t } = useTranslation('inventory')
+  if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
+  const low = item.quantity_available <= LOW_STOCK_MAX
+  return (
+    <span data-low-stock={low} className={low ? 'font-semibold text-destructive' : 'font-medium'}>
+      {t('partsList.quantityPieces', { qty: formatNumber(item.quantity_available) })}
+      {low ? <span className="sr-only"> ({t('partsList.lowStock')})</span> : null}
+    </span>
+  )
 }

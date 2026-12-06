@@ -10,8 +10,12 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actio
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
+import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
+import { createWorkshopScanLabelAction } from '@/features/actions/workshop-command-actions'
+import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
+import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { listVehicleStockReportsActions, vehicleStockReportsBucketActionId } from '@/features/actions/vehicle-stock-reports-actions'
 import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
@@ -37,6 +41,8 @@ type PageActionsCtx = {
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
   dueCount: number
   reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
+  /** Global (any page) palette actions, listed before the page's own. */
+  scanItems: PaletteContextAction[]
 }
 
 type PaletteItems = PaletteContextAction[]
@@ -124,6 +130,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     const action = createVendorListActions(c.translations.finance).create
     return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
   },
+  [APP_ROUTE_PATHS.inventoryCounts]: (c) => {
+    const action = createInventoryCountCreateAction(c.inventoryT)
+    return mapRegistryActionsToPalette([action], c.access, { id: '' }, { openCreate: () => openDialog(c, action.id) }, () => '')
+  },
   [APP_ROUTE_PATHS.stockTransfers]: (c) => {
     const action = createStockTransferCreateAction(c.inventoryT)
     return mapRegistryActionsToPalette([action], c.access, { id: '' }, { openCreate: () => openDialog(c, action.id) }, () => '')
@@ -136,7 +146,7 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
 }
 
 function listPageActions(ctx: PageActionsCtx): PaletteItems {
-  return PAGE_ACTION_BUILDERS[ctx.location.pathname]?.(ctx) ?? []
+  return [...ctx.scanItems, ...(PAGE_ACTION_BUILDERS[ctx.location.pathname]?.(ctx) ?? [])]
 }
 
 function usePaletteRecordRef(open: boolean, pathname: string) {
@@ -180,6 +190,36 @@ function usePaletteRecordActions(
   return { recordData, recordSection }
 }
 
+/** "Scan tyre label" palette action; only with the tenant flag on. */
+function useTyreLabelScanPaletteItems(
+  access: Access,
+  inventoryT: PageActionsCtx['inventoryT'],
+): PaletteItems {
+  const enabled = useTyreQrScanEnabled()
+  return useMemo(
+    () =>
+      enabled
+        ? mapRegistryActionsToPalette(
+            [createWorkshopScanLabelAction(inventoryT)],
+            access,
+            {},
+            { openScanner: () => openTyreLabelScanner() },
+            () => '',
+          )
+        : [],
+    [access, enabled, inventoryT],
+  )
+}
+
+function usePalettePageItems(
+  enabled: boolean,
+  query: string,
+  base: Omit<PageActionsCtx, 'scanItems'>,
+): PaletteItems {
+  const scanItems = useTyreLabelScanPaletteItems(base.access, base.inventoryT)
+  return enabled ? filterPaletteContextActions(listPageActions({ ...base, scanItems }), query) : []
+}
+
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
   const { t: inventoryT } = useTranslation('inventory')
@@ -202,12 +242,15 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
     translations,
     selectEffectiveCapabilities(session)?.pickerl57a === true,
   )
-  const pageItems = contextEnabled
-    ? filterPaletteContextActions(
-        listPageActions({ location, navigate, access, translations, inventoryT, dueCount, reportsRecord }),
-        query,
-      )
-    : []
+  const pageItems = usePalettePageItems(contextEnabled, query, {
+    location,
+    navigate,
+    access,
+    translations,
+    inventoryT,
+    dueCount,
+    reportsRecord,
+  })
   const contextSection = combinePageAndRecordActions(
     translations.nav('globalSearch.contextActions.heading'),
     pageItems,

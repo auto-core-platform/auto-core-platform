@@ -13,7 +13,18 @@ import { useAuthSession } from '@/api/auth-session'
 import { AccessLoadFailed } from '@/access/AccessLoadFailed'
 import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
+import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+
+/** The prepare list exists only while the site setting is on and the member may read tyre sets. */
+function TyrePrepareGate({ children }: { children: React.ReactNode }) {
+  const sessionQuery = useAuthSession()
+  const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
+  if (sessionQuery.isPending || !access.ready) return <PageLoader />
+  const allowed = sessionQuery.data?.tyrePrepareListEnabled === true && canOpenTyrePrepareList(access)
+  return allowed ? <>{children}</> : <Lazy.NotFoundPage />
+}
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
@@ -22,6 +33,15 @@ function BankReconciliationGate({ fallback, children }: { fallback: React.ReactN
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const session = sessionQuery.data
   const allowed = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')
+  return allowed ? <>{children}</> : <>{fallback}</>
+}
+
+function OnlineBookingRequestsGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
+  const sessionQuery = useAuthSession()
+  const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
+  if (sessionQuery.isPending || !access.ready) return <PageLoader />
+  const allowed = sessionQuery.data?.onlineBookingEnabled === true && can(access, 'online_booking.request.read')
   return allowed ? <>{children}</> : <>{fallback}</>
 }
 
@@ -50,9 +70,16 @@ export function AppRoutes() {
                   element={<Navigate to={{ pathname: 'ledger', search, hash }} replace />}
                 />
                 <Route path={APP_ROUTE_PATHS.inventoryLedger} element={<Lazy.InventoryLedgerPage />} />
+                <Route path={APP_ROUTE_PATHS.inventoryCounts} element={<Lazy.InventoryCountList />} />
+                <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
                 <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />
                 <Route path={APP_ROUTE_PATHS.stockTransferDetail} element={<Lazy.StockTransferDetail />} />
                 <Route path={APP_ROUTE_PATHS.tyreStorage} element={<Lazy.TyreStorageListPage />} />
+                <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
+                <Route
+                  path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
+                  element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}
+                />
                 <Route path={APP_ROUTE_PATHS.tyreStorageDetail} element={<Lazy.TyreSetDetailPage />} />
               </Route>
               <Route path={APP_ROUTE_PATHS.dashboard} element={<Lazy.DashboardPage />} />
@@ -180,6 +207,14 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<Lazy.WorkshopBoard />} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
                 <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<Lazy.WorkshopCapacityPage />} />
+                <Route
+                  path={APP_ROUTE_PATHS.workshopBookingRequests}
+                  element={
+                    <OnlineBookingRequestsGate fallback={<Lazy.NotFoundPage />}>
+                      <Lazy.BookingRequestsPage />
+                    </OnlineBookingRequestsGate>
+                  }
+                />
                 <Route path={APP_ROUTE_PATHS.workshopLoanerVehicles} element={<Lazy.LoanerVehiclesPage />} />
                 <Route path={APP_ROUTE_PATHS.workshopLoanerBookingPrint} element={<LightDocumentRoute><Lazy.LoanerBookingPrintPage /></LightDocumentRoute>} />
                 <Route
@@ -198,6 +233,13 @@ export function AppRoutes() {
 export function MechanicRoutes() {
   return (
     <AnimatedRouteTreeShell layoutGroupId="mechanic-routes">
+              <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
+                <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
+                <Route
+                  path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
+                  element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}
+                />
+              </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={MECHANIC_ROUTE_PATHS.queue} element={<Lazy.MechanicQueuePage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.taskDetail} element={<Lazy.MechanicTaskDetailPage />} />

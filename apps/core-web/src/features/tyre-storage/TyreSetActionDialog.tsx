@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import { useLocations, type StorageLocation } from '@/api/locations'
@@ -14,7 +15,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { TyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
+import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import {
   Select,
@@ -26,6 +28,7 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { formatDate } from '@/lib/format'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
@@ -38,6 +41,10 @@ type Props = {
   vehicleId?: string | null
   customerId?: string | null
   initialMeasurement?: components['schemas']['TyreMeasurementResponseDto']
+  /** Season of the tyre set, inherited by every measured wheel. */
+  season?: components['schemas']['TyreSeason']
+  /** Auslagern offers the measurement as an option and shows when the set was last measured. */
+  lastMeasuredAt?: string | null
 }
 
 type ActionTitleKey =
@@ -73,6 +80,10 @@ type HotelEventFieldsProps = {
   disabled: boolean
 }
 
+function locationLabel(loc: StorageLocation): string {
+  return loc.name && loc.name !== loc.code ? `${loc.name} · ${loc.code}` : loc.code
+}
+
 function HotelEventFields({
   fields,
   onChange,
@@ -97,7 +108,7 @@ function HotelEventFields({
             <SelectContent>
               {storageLocations.map((loc) => (
                 <SelectItem key={loc.id} value={loc.id}>
-                  {loc.code}
+                  {locationLabel(loc)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -106,7 +117,7 @@ function HotelEventFields({
       ) : null}
       <div className="space-y-2">
         <Label htmlFor="tyre-action-odometer">{t('tyreStorage.actionDialog.odometer')}</Label>
-        <Input id="tyre-action-odometer" className="min-h-11" disabled={disabled} value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value })} />
+        <Input id="tyre-action-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="next" disabled={disabled} value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value })} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="tyre-action-note">{t('tyreStorage.actionDialog.note')}</Label>
@@ -129,49 +140,141 @@ function HotelEventFields({
   )
 }
 
-type TyreSetMeasurementContentProps = Pick<Props, 'action' | 'vehicleId' | 'initialMeasurement'> & {
-  children: ReactNode
-  isPending: boolean
-  disabled: boolean
-  onSave: (measurement?: components['schemas']['CreateTyreMeasurementDto']) => Promise<void>
-  onSubmit: () => Promise<void>
+function ActionEventSection({ fields, onChange, requiresLocation, storageLocations, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement, lastMeasuredAt }: {
+  fields: HotelEventFields
+  onChange: (fields: HotelEventFields) => void
+  requiresLocation: boolean
+  storageLocations: StorageLocation[]
+  vehicleId?: string | null
+  customerId?: string | null
+  action: ActionKind
+  pending: boolean
+  supportsMeasurement: boolean
+  includeMeasurement: boolean
+  onIncludeMeasurement: (include: boolean) => void
+  lastMeasuredAt?: string | null
+}) {
+  return (
+    <div className="space-y-3">
+      <HotelEventFields fields={fields} onChange={onChange} requiresLocation={requiresLocation}
+        storageLocations={storageLocations} vehicleId={vehicleId} customerId={customerId}
+        preselectToday={action === 'check-in' || action === 'check-out'} disabled={pending} />
+      {supportsMeasurement && <MeasurementToggle checked={includeMeasurement} disabled={pending} onChange={onIncludeMeasurement}
+        lastMeasuredAt={action === 'check-out' ? (lastMeasuredAt ?? null) : undefined} />}
+    </div>
+  )
 }
 
-function TyreSetMeasurementContent({
-  action, vehicleId, initialMeasurement, children, isPending, disabled, onSave, onSubmit,
-}: TyreSetMeasurementContentProps) {
-  const { t } = useTranslation(['workshop', 'common'])
-  const [includeMeasurement, setIncludeMeasurement] = useState(false)
-  const supportsMeasurement = Boolean(vehicleId) &&
-    (action === 'check-in' || action === 'check-out' || action === 'inspect')
-  const showMeasurement = supportsMeasurement && includeMeasurement
-
-  return (
-    <>
-      <div className="space-y-3">
-        {children}
-        {supportsMeasurement ? (
-          <div className="flex min-h-11 items-center gap-2">
-            <Checkbox id="tyre-action-measurement" checked={includeMeasurement}
-              disabled={isPending} onCheckedChange={(checked) => setIncludeMeasurement(checked === true)} />
-            <Label htmlFor="tyre-action-measurement">{t('tyreReport.record')}</Label>
-          </div>
-        ) : null}
-      </div>
-      {showMeasurement ? (
-        <>
-          <p className="text-sm text-muted-foreground">{t('tyreReport.noHotelPhotos')}</p>
-          <TyreMeasurementForm onSave={onSave} initial={initialMeasurement} disabled={disabled} />
-        </>
-      ) : (
-        <DialogFooter>
-          <Button className="min-h-11" onClick={() => void onSubmit()} disabled={disabled}>
-            {t('common:actions.confirm')}
-          </Button>
-        </DialogFooter>
-      )}
-    </>
+function useStorageLocations(action: ActionKind, currentLocationId?: string | null) {
+  const requiresLocation = action === 'check-in' || action === 'move'
+  const { data: locations } = useLocations({ enabled: requiresLocation })
+  const storageLocations = (locations ?? []).filter(
+    (loc) => loc.type === 'customer_storage' && loc.id !== currentLocationId,
   )
+  return { requiresLocation, storageLocations }
+}
+
+function MeasurementToggle({ checked, disabled, onChange, lastMeasuredAt }: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+  /** `undefined`: no date line (not an Auslagern); `null`: never measured. */
+  lastMeasuredAt?: string | null
+}) {
+  const { t } = useTranslation(['workshop', 'inventory'])
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="tyre-action-measurement" className="flex min-h-11 items-center gap-2">
+        <Checkbox id="tyre-action-measurement" checked={checked} disabled={disabled}
+          onCheckedChange={(next) => onChange(next === true)} />
+        {t('workshop:tyreReport.record')}
+      </Label>
+      {lastMeasuredAt !== undefined && (
+        <p className="text-sm text-muted-foreground">
+          {lastMeasuredAt
+            ? t('inventory:tyreStorage.einlagern.lastMeasurement', { date: formatDate(lastMeasuredAt) })
+            : t('inventory:tyreStorage.einlagern.noMeasurement')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction }: {
+  tyreSetId: string
+  action: ActionKind
+  eventFields: HotelEventFields
+  onOpenChange: (open: boolean) => void
+  disabled: boolean
+  runAction: ReturnType<typeof useTyreSetAction>
+}) {
+  const { t } = useTranslation(['inventory'])
+  const { locationId, odometer, note, workshopOrderId } = eventFields
+  const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
+    if (disabled) return
+    const body: components['schemas']['TyreSetLocationActionDto'] = {
+      locationId: action === 'check-in' || action === 'move' ? locationId : undefined,
+      odometer: odometer ? Number(odometer) : undefined,
+      note: note || undefined,
+      workshopOrderId: workshopOrderId || undefined,
+      ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
+    }
+    await runAction.mutateAsync({ id: tyreSetId, action, body })
+    toast.success(t('inventory:tyreStorage.actionDialog.success'))
+    onOpenChange(false)
+  }
+  const submit = async () => {
+    try {
+      await save()
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('inventory:tyreStorage.actionDialog.failed')))
+    }
+  }
+  return { save, submit }
+}
+
+function useInventoryNamespace() {
+  useEffect(() => {
+    void ensureNamespaceLoaded('inventory')
+  }, [])
+}
+
+function useActionDialogState(action: ActionKind, currentLocationId?: string | null, vehicleId?: string | null) {
+  const { requiresLocation, storageLocations } = useStorageLocations(action, currentLocationId)
+  const runAction = useTyreSetAction()
+  const [eventFields, setEventFields] = useState<HotelEventFields>({
+    locationId: '', odometer: '', note: '', workshopOrderId: '',
+  })
+  const [includeMeasurement, setIncludeMeasurement] = useState(false)
+  const disabled = runAction.isPending || (requiresLocation && !eventFields.locationId)
+  const supportsMeasurement = supportsMeasurementFor(action, vehicleId)
+  return { requiresLocation, storageLocations, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement }
+}
+
+function supportsMeasurementFor(action: ActionKind, vehicleId?: string | null): boolean {
+  return Boolean(vehicleId) && (action === 'check-in' || action === 'check-out' || action === 'inspect')
+}
+
+function confirmSubmit(event: FormEvent<HTMLFormElement>, submit: () => Promise<void>) {
+  event.preventDefault()
+  void submit()
+}
+
+/** DialogFooter elements must stay direct children of the form for the dialog to pin them. */
+function confirmFooter(disabled: boolean, t: TFunction<['inventory', 'common', 'workshop']>) {
+  return (
+    <DialogFooter>
+      <Button type="submit" className="min-h-11" disabled={disabled}>{t('common:actions.confirm')}</Button>
+    </DialogFooter>
+  )
+}
+
+function measurementParts(form: ReturnType<typeof useTyreMeasurementForm>, t: TFunction<['inventory', 'common', 'workshop']>) {
+  return [
+    <p key="note" className="text-sm text-muted-foreground">{t('workshop:tyreReport.noHotelPhotos')}</p>,
+    form.body,
+    form.footer,
+  ]
 }
 
 export function TyreSetActionDialog({
@@ -183,73 +286,38 @@ export function TyreSetActionDialog({
   vehicleId,
   customerId,
   initialMeasurement,
+  season,
+  lastMeasuredAt,
 }: Props) {
   const { t } = useTranslation(['inventory', 'common', 'workshop'])
-  useEffect(() => {
-    void ensureNamespaceLoaded('inventory')
-  }, [])
+  useInventoryNamespace()
+  useKeyboardInset(open)
 
-  const requiresLocation = action === 'check-in' || action === 'move'
-  const { data: locations } = useLocations({ enabled: requiresLocation })
-  const runAction = useTyreSetAction()
-  const [eventFields, setEventFields] = useState<HotelEventFields>({
-    locationId: '', odometer: '', note: '', workshopOrderId: '',
-  })
-  const { locationId, odometer, note, workshopOrderId } = eventFields
-  const disabled = runAction.isPending || (requiresLocation && !locationId)
-
-  const storageLocations = (locations ?? []).filter(
-    (loc) => loc.type === 'customer_storage' && loc.id !== currentLocationId,
-  )
-
-  const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
-    if (disabled) return
-    const body: components['schemas']['TyreSetLocationActionDto'] = {
-      locationId: requiresLocation ? locationId : undefined,
-      odometer: odometer ? Number(odometer) : undefined,
-      note: note || undefined,
-      workshopOrderId: workshopOrderId || undefined,
-      ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
-    }
-    await runAction.mutateAsync({ id: tyreSetId, action, body })
-    toast.success(t('inventory:tyreStorage.actionDialog.success'))
-    onOpenChange(false)
-  }
-
-  const submit = async () => {
-    try {
-      await save()
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('inventory:tyreStorage.actionDialog.failed')))
-    }
-  }
+  const { requiresLocation, storageLocations, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
+    useActionDialogState(action, currentLocationId, vehicleId)
+  const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction })
+  const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled })
+  const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
+  const showMeasurement = supportsMeasurement && includeMeasurement
+  const onSubmit = showMeasurement ? onMeasurementSubmit : (event: FormEvent<HTMLFormElement>) => confirmSubmit(event, submit)
+  const tail = showMeasurement ? measurementParts(measurementForm, t) : confirmFooter(disabled, t)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t(titleKeyByAction[action])}</DialogTitle>
-        </DialogHeader>
-        <TyreSetMeasurementContent
-          action={action}
-          vehicleId={vehicleId}
-          initialMeasurement={initialMeasurement}
-          isPending={runAction.isPending}
-          disabled={disabled}
-          onSave={save}
-          onSubmit={submit}
-        >
-          <HotelEventFields
-            fields={eventFields}
-            onChange={setEventFields}
-            requiresLocation={requiresLocation}
-            storageLocations={storageLocations}
-            vehicleId={vehicleId}
-            customerId={customerId}
-            preselectToday={action === 'check-in' || action === 'check-out'}
-            disabled={runAction.isPending}
-          />
-        </TyreSetMeasurementContent>
+      {/* The form is the direct child so DialogContent pins the footer; --kb-inset lifts it above the iOS keyboard. */}
+      <DialogContent fullScreenOnPhone
+        className="max-h-[90dvh] sm:max-w-3xl max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px)+var(--kb-inset,0px))]">
+        <form {...formProps} onSubmit={onSubmit}>
+          <DialogHeader>
+            <DialogTitle>{t(titleKeyByAction[action])}</DialogTitle>
+          </DialogHeader>
+          <ActionEventSection fields={eventFields} onChange={setEventFields} requiresLocation={requiresLocation}
+            storageLocations={storageLocations} vehicleId={vehicleId} customerId={customerId} action={action}
+            pending={runAction.isPending} supportsMeasurement={supportsMeasurement}
+            includeMeasurement={includeMeasurement} onIncludeMeasurement={setIncludeMeasurement}
+            lastMeasuredAt={lastMeasuredAt} />
+          {tail}
+        </form>
       </DialogContent>
     </Dialog>
   )

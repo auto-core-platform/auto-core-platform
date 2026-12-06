@@ -1,7 +1,9 @@
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
+import type { BookingRequestItem } from '@/api/online-booking'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
 import {
   createLoanerBookingActions,
   createLoanerBookingPrintAction,
@@ -91,6 +93,7 @@ type PaletteRecords = {
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
+  bookingRequests?: BookingRequestItem[]
   loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
@@ -254,6 +257,22 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   return [...fleetItems, ...bookingItems]
 }
 
+/** The booking request list: accept and reject offer one entry per open request (the page opens its dialog). */
+function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const requests = (input.records.bookingRequests ?? []).map((request) => ({
+    id: request.id,
+    label: `${request.customerName} · ${request.plate}`,
+  }))
+  const workshop = input.translations.workshop
+  return mapRegistryActionsToPalette(
+    createBookingRequestActions(workshop),
+    input.access,
+    { id: 'booking-requests', requests },
+    input.runContexts.workshop,
+    () => workshop('bookingRequests.title'),
+  )
+}
+
 /** The loaner booking protocol page: prints the protocol with the same role gate as the page button. */
 function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] {
   const booking = input.records.loanerBooking
@@ -270,7 +289,7 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
-  const { salesOrder, startService, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const { salesOrder, startService, addVehicle, grant, revoke } = createCustomerPageActions(input.translations.customers)
   const context = input.runContexts.customer
   const actions = createCustomerNoteActions(input.translations.customers, customer.id)
   const notes = input.records.customerNotes ?? []
@@ -304,6 +323,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       ...createCustomerRowActions(input.translations.customers),
       salesOrder,
       { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
+      addVehicle,
       grant,
       revoke,
       actions.create,
@@ -441,7 +461,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!purchaseOrder || !runContext) return []
   const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,
@@ -481,6 +501,7 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
   loaner_booking: loanerBookingItems,
+  booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,

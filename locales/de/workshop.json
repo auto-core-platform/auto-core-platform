@@ -88,7 +88,6 @@
     "capture": "Reifenfoto aufnehmen",
     "pendingPhoto": "Bitte warten Sie, bis die Reifenfotos hochgeladen sind.",
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
-    "copy": "Marke, Modell und Größe auf alle Räder kopieren",
     "includeSpare": "Reserverad erfassen",
     "invalidField": "Bitte prüfen Sie diesen Wert.",
     "treadMin": "Profiltiefe min. 0 mm",
@@ -147,7 +146,22 @@
     "reasonInfoAria": "Hinweis zur Winterreifenpflicht in AT",
     "reasonDetails": {
       "AT_WINTER_RULE_NOTICE": "Höhere Mindestwerte je nach Gewicht und Bauart."
-    }
+    },
+    "axles": {
+      "front": "Vorderachse",
+      "rear": "Hinterachse"
+    },
+    "singleWheel": "Rad einzeln",
+    "rearDiffers": "Abweichend von vorne",
+    "treadLabel": "Geringste Profiltiefe (mm)",
+    "treadHint": "Tiefste Stelle der Hauptrillen, mittlerer Laufflächenbereich, gesamter Umfang",
+    "treadHintAria": "Hinweis zur Profiltiefe",
+    "threePoints": "3 Punkte",
+    "onePoint": "1 Wert",
+    "treadHigh": "Über 12 mm: bitte prüfen",
+    "unevenWear": "Ungleichmäßiger Verschleiß",
+    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
+    "changeDetails": "ändern"
   },
   "board": {
     "title": "Werkstattboard",
@@ -212,7 +226,8 @@
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
-      "scheduled": "Geplant: {{date}}"
+      "scheduled": "Geplant: {{date}}",
+      "scanLabel": "Etikett scannen"
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",
@@ -246,7 +261,8 @@
         "switchHere": "Hier weitermachen",
         "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
-        "complete": "Abschließen"
+        "complete": "Abschließen",
+        "completeBlocked": "Erst Teile ausgeben lassen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -261,7 +277,17 @@
         "title": "Teile",
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
-        "qty": "Menge {{qty}}"
+        "qty": "Menge {{qty}}",
+        "open": "Offen",
+        "blockedHintLabel": "Hinweis zu offenen Teilen",
+        "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
+        "status": {
+          "REQUESTED": "Angefordert",
+          "PENDING_PICK": "Angefordert",
+          "STAGED": "Bereitgelegt",
+          "CONSUMED": "Verbaut",
+          "CANCELLED": "Storniert"
+        }
       },
       "media": {
         "title": "Medien",
@@ -361,6 +387,11 @@
         "uploaded": "Medien erfolgreich hochgeladen",
         "uploadFailed": "Hochladen fehlgeschlagen",
         "storageFailed": "Die Datei konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+      },
+      "complete": {
+        "title": "Aufgabe abschließen?",
+        "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
+        "confirm": "Ja, abschließen"
       }
     }
   },
@@ -736,6 +767,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "required": "Pflichtfeld",
+    "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
     "yearInvalid": "Gültiges Baujahr erforderlich",
     "registering": "Wird registriert…",
     "register": "Registrieren",
@@ -1751,7 +1783,10 @@
     "loanerCancelConfirmDescription": "Die Buchung für {{customer}} wird storniert. Das Ersatzfahrzeug ist danach wieder frei.",
     "loanerCancelConfirm": "Buchung stornieren",
     "loanerCancelKeep": "Buchung behalten",
-    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
+    "bookingRequestAccept": "Buchungsanfrage annehmen",
+    "bookingRequestReject": "Buchungsanfrage ablehnen",
+    "bookingRequestOption": "{{request}}"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -1775,5 +1810,113 @@
     "plannedElsewhere": "In anderem Auftrag geplant",
     "taskAddedToast": "Aufgabe hinzugefügt.",
     "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
+  },
+  "publicBooking": {
+    "pageTitle": "Termin buchen",
+    "title": "Termin buchen",
+    "loading": "Lädt …",
+    "notFoundTitle": "Seite nicht verfügbar",
+    "notFound": "Diese Buchungsseite gibt es nicht.",
+    "loadFailed": "Laden fehlgeschlagen. Bitte später erneut versuchen.",
+    "retry": "Erneut versuchen",
+    "step": {
+      "type": "1. Terminart",
+      "slot": "2. Termin",
+      "contact": "3. Ihre Daten"
+    },
+    "typeGroup": "Terminart",
+    "duration": "{{minutes}} Min.",
+    "pickTypeFirst": "Zuerst Terminart wählen.",
+    "slotsLoading": "Termine werden geladen …",
+    "slotsFailed": "Termine konnten nicht geladen werden.",
+    "noSlots": "Keine freien Termine in diesem Zeitraum.",
+    "earlier": "Früher",
+    "later": "Später",
+    "slotsAria": "Freie Zeiten am {{day}}",
+    "chosen": "Gewählt: {{slot}}",
+    "fields": {
+      "name": "Name",
+      "email": "E-Mail",
+      "plate": "Kennzeichen",
+      "phone": "Telefon (optional)",
+      "vehicle": "Fahrzeug (optional)",
+      "message": "Nachricht (optional)",
+      "code": "Code aus der E-Mail"
+    },
+    "privacy": {
+      "title": "Datenschutz",
+      "controller": "Verantwortlich: {{name}}{{address}}.",
+      "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
+      "retention": "Speicherung: unbestätigt 7 Tage, sonst bis 90 Tage nach Abschluss.",
+      "noMarketing": "Kein Marketing."
+    },
+    "validation": {
+      "type": "Bitte Terminart wählen.",
+      "slot": "Bitte einen Termin wählen.",
+      "name": "Bitte Namen angeben.",
+      "email": "Bitte gültige E-Mail angeben.",
+      "plate": "Bitte Kennzeichen angeben.",
+      "code": "Bitte 6-stelligen Code eingeben."
+    },
+    "submit": "Weiter",
+    "submitting": "Wird geprüft …",
+    "verify": "Termin reservieren",
+    "verifying": "Wird reserviert …",
+    "codeTitle": "E-Mail bestätigen",
+    "codeSent": "Code gesendet an {{email}}.",
+    "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
+    "nextSlots": "Nächste freie Termine",
+    "errors": {
+      "400": "Eingaben prüfen und erneut versuchen.",
+      "404": "Diese Buchungsseite gibt es nicht.",
+      "409": "Das hat nicht geklappt. Bitte erneut versuchen.",
+      "410": "Anfrage abgelaufen. Bitte neu starten.",
+      "429": "Zu viele Versuche. Bitte später erneut.",
+      "0": "Keine Verbindung. Bitte erneut versuchen.",
+      "default": "Das hat nicht geklappt. Bitte erneut versuchen."
+    },
+    "done": {
+      "title": "Termin reserviert",
+      "slot": "{{slot}} · {{type}}",
+      "pending": "Die Werkstatt bestätigt per E-Mail.",
+      "holdUntil": "Reserviert bis {{date}}."
+    }
+  },
+  "taskPackage": {
+    "add": "Paket hinzufügen",
+    "search": "Paket suchen",
+    "loading": "Lädt …",
+    "empty": "Kein passendes Paket",
+    "added": "Paket hinzugefügt",
+    "addFailed": "Paket konnte nicht hinzugefügt werden",
+    "more": "Weitere Pakete über die Suche eingrenzen"
+  },
+  "bookingRequests": {
+    "title": "Buchungsanfragen",
+    "hintLabel": "Info zu Buchungsanfragen",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "type": "Terminart",
+    "slot": "Termin",
+    "holdUntil": "Reserviert bis",
+    "accept": "Annehmen",
+    "reject": "Ablehnen",
+    "cancel": "Abbrechen",
+    "acceptTitle": "Anfrage annehmen?",
+    "acceptConfirm": "Annehmen",
+    "accepted": "Anfrage angenommen",
+    "rejectTitle": "Anfrage ablehnen?",
+    "rejectConfirm": "Ablehnen",
+    "rejected": "Anfrage abgelehnt",
+    "reason": "Grund",
+    "reasons": {
+      "NO_CAPACITY": "Keine Kapazität",
+      "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
+      "CONTACT_US": "Bitte anrufen",
+      "OTHER": "Sonstiges"
+    },
+    "empty": "Keine offenen Anfragen",
+    "loadFailed": "Anfragen konnten nicht geladen werden",
+    "acceptFailed": "Annehmen fehlgeschlagen",
+    "rejectFailed": "Ablehnen fehlgeschlagen"
   }
 }

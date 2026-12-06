@@ -47,6 +47,7 @@ import {
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
 import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
+import { parseCreditQuantity } from './credit-note-quantity.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
@@ -92,6 +93,17 @@ function toPriorCreditLine(item: CreditNoteItem): PriorCreditLine {
   };
 }
 
+function requireCreditNoteReason(reason: string | null | undefined): string {
+  const trimmed = reason?.trim() ?? '';
+  if (trimmed.length === 0) {
+    throw new BadRequestException({
+      code: 'CREDIT_NOTE_REASON_REQUIRED',
+      message: 'A credit note requires a reason.',
+    });
+  }
+  return trimmed;
+}
+
 @Injectable()
 export class CreditNotesService {
   constructor(
@@ -101,6 +113,7 @@ export class CreditNotesService {
   ) {}
 
   async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
+    const reason = requireCreditNoteReason(dto.reason);
     const tenantId = await this.tenantContext.getTenantId();
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
@@ -157,7 +170,7 @@ export class CreditNotesService {
           legal_entity_id: invoice.legal_entity_id!,
           status: CreditNoteStatus.DRAFT,
           date: creditDate,
-          reason: dto.reason.trim(),
+          reason,
           total_net: totals.net,
           total_tax: totals.tax,
           total_gross: totals.gross,
@@ -336,6 +349,10 @@ export class CreditNotesService {
   }
 
   async updateDraft(id: string, dto: UpdateCreditNoteDto) {
+    const nextReason =
+      dto.reason === undefined
+        ? undefined
+        : requireCreditNoteReason(dto.reason);
     const { tenantId, creditNote } = await this.loadWritableDraftCreditNote(
       id,
       'Only draft credit notes can be updated.',
@@ -349,6 +366,7 @@ export class CreditNotesService {
       creditNote.original_invoice_id,
     );
     const originalSnapshot = this.requireV2Snapshot(invoice);
+    this.assertNoNegativeOriginalLines(originalSnapshot);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const remaining = computeRemainingLineBalances(originalLines, priorCredits);
@@ -414,7 +432,7 @@ export class CreditNotesService {
         },
         data: {
           date: nextDate,
-          reason: dto.reason?.trim() ?? creditNote.reason,
+          reason: nextReason ?? creditNote.reason,
           total_net: totals.net,
           total_tax: totals.tax,
           total_gross: totals.gross,
@@ -492,6 +510,7 @@ export class CreditNotesService {
     if (creditNote.status !== CreditNoteStatus.DRAFT) {
       throw new ConflictException('Only draft credit notes can be finalized.');
     }
+    requireCreditNoteReason(creditNote.reason);
     if (creditNote.version !== dto.expectedVersion) {
       throw new ConflictException('Credit note version is stale.');
     }
@@ -508,12 +527,14 @@ export class CreditNotesService {
           where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
         });
         const originalSnapshot = this.requireV2Snapshot(invoice);
+        this.assertNoNegativeOriginalLines(originalSnapshot);
         await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
         const siteTimeZone = await resolveSiteTimeZone(
           tx,
           tenantId,
           creditNote.site_id,
         );
+        this.assertCreditDateNotInFuture(creditNote.date, siteTimeZone);
         await this.assertCreditDatesAllowed(
           tx,
           tenantId,
@@ -766,16 +787,22 @@ export class CreditNotesService {
         message: 'Invoice ownership or numbering evidence is incomplete.',
       });
     }
-    // The credit engine only reverses positive lines. On a vehicle sale the trade-in credit is a negative
-    // line; dropping it from a full credit would silently over-refund the buyer, so the sale is refused.
-    if (
-      invoice.vehicle_sale_id &&
-      originalSnapshot.items.some((item) => new Prisma.Decimal(item.net).lt(0))
-    ) {
+    this.assertNoNegativeOriginalLines(originalSnapshot);
+  }
+
+  // The credit engine only reverses positive lines. A negative line (discount line, trade-in credit) would be
+  // dropped from a full credit and over-refund the customer, so every such invoice is refused fail-closed.
+  private assertNoNegativeOriginalLines(originalSnapshot: InvoiceSnapshotV2) {
+    const hasNegativeLine = originalSnapshot.items.some(
+      (item) =>
+        new Prisma.Decimal(item.net).lt(0) ||
+        new Prisma.Decimal(item.quantity).lt(0),
+    );
+    if (hasNegativeLine) {
       throw new UnprocessableEntityException({
         code: 'NEGATIVE_LINE_CREDIT_UNSUPPORTED',
         message:
-          'Vehicle sale invoices with a negative line, such as a trade-in credit, cannot be credited yet.',
+          'Invoices with a negative line, such as a discount line or trade-in credit, cannot be credited yet.',
       });
     }
   }
@@ -802,6 +829,16 @@ export class CreditNotesService {
       tenantId,
       new Date(`${creditDay}T00:00:00.000Z`),
     );
+  }
+
+  private assertCreditDateNotInFuture(creditDate: Date, timeZone: string) {
+    const today = calendarDateInTimeZone(new Date(), timeZone);
+    if (calendarDateInTimeZone(creditDate, timeZone) > today) {
+      throw new UnprocessableEntityException({
+        code: 'CREDIT_DATE_IN_FUTURE',
+        message: 'Credit date cannot be in the future.',
+      });
+    }
   }
 
   private assertCreditDateNotBeforeOriginal(
@@ -883,7 +920,7 @@ export class CreditNotesService {
       }
       seen.add(line.originalItemId);
 
-      const quantity = new Prisma.Decimal(line.quantity);
+      const quantity = parseCreditQuantity(line.quantity);
       if (quantity.lte(0)) {
         throw new BadRequestException(
           'Credit quantity must be greater than zero.',

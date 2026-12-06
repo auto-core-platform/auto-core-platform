@@ -16,7 +16,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { SiteService } from '../site/site.service.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -44,6 +43,7 @@ describe('PurchaseReceiptService', () => {
     },
     storageLocation: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       create: jest.fn(),
     },
   };
@@ -58,10 +58,6 @@ describe('PurchaseReceiptService', () => {
 
   const mockSiteContextService = {
     getSiteId: jest.fn().mockResolvedValue('site-1'),
-  };
-
-  const mockSiteService = {
-    resolveDefaultSiteId: jest.fn().mockResolvedValue('site-1'),
   };
 
   const warehouse = {
@@ -85,7 +81,6 @@ describe('PurchaseReceiptService', () => {
         { provide: LedgerService, useValue: mockLedgerService },
         { provide: TenantContextService, useValue: mockTenantContextService },
         { provide: SiteContextService, useValue: mockSiteContextService },
-        { provide: SiteService, useValue: mockSiteService },
       ],
     }).compile();
 
@@ -102,8 +97,10 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.partsReservation.updateMany.mockReset();
     mockPrismaService.workshopTask.updateMany.mockReset();
     mockPrismaService.storageLocation.findFirst.mockReset();
+    mockPrismaService.storageLocation.findMany.mockReset();
     mockPrismaService.storageLocation.create.mockReset();
     mockLedgerService.recordTransactions.mockReset();
+    mockLedgerService.recordTransactions.mockResolvedValue([]);
   });
 
   it('should be defined', () => {
@@ -182,28 +179,41 @@ describe('PurchaseReceiptService', () => {
   }
 
   describe('resolveWarehouseAndGeneralBin', () => {
-    it('returns existing warehouse and general bin if both exist', async () => {
-      mockPrismaService.storageLocation.findFirst
-        .mockResolvedValueOnce(warehouse)
-        .mockResolvedValueOnce(generalBin);
+    const siteScope = {
+      tenant_id: 'tenant-1',
+      site_id: 'site-b',
+      type: 'warehouse',
+      deletedAt: null,
+    };
+
+    it('returns the only warehouse of the site and its general bin', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        warehouse,
+      ]);
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(
+        generalBin,
+      );
 
       const result = await service.resolveWarehouseAndGeneralBin(
         mockPrismaService as any,
         'tenant-1',
+        'site-b',
       );
 
       expect(result).toEqual({ warehouse, generalBin });
+      expect(mockPrismaService.storageLocation.findMany).toHaveBeenCalledWith({
+        where: siteScope,
+        orderBy: [{ code: 'asc' }, { id: 'asc' }],
+        take: 2,
+      });
       expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
     });
 
-    it('creates warehouse and general bin if neither exists', async () => {
+    it('creates warehouse and general bin if the site has none', async () => {
       const createdWarehouse = { ...warehouse, id: 'wh-created' };
       const createdBin = { ...generalBin, id: 'bin-created' };
-
-      mockPrismaService.storageLocation.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null);
-
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([]);
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(null);
       mockPrismaService.storageLocation.create
         .mockResolvedValueOnce(createdWarehouse)
         .mockResolvedValueOnce(createdBin);
@@ -211,24 +221,80 @@ describe('PurchaseReceiptService', () => {
       const result = await service.resolveWarehouseAndGeneralBin(
         mockPrismaService as any,
         'tenant-1',
+        'site-b',
       );
 
       expect(result).toEqual({
         warehouse: createdWarehouse,
         generalBin: createdBin,
       });
-      expect(mockSiteService.resolveDefaultSiteId).toHaveBeenCalledWith(
-        'tenant-1',
-      );
       expect(mockPrismaService.storageLocation.create).toHaveBeenCalledTimes(2);
+      expect(
+        mockPrismaService.storageLocation.create.mock.calls[0][0].data.site_id,
+      ).toBe('site-b');
+    });
+
+    it('rejects two warehouses at one site without a choice and never guesses', async () => {
+      mockPrismaService.storageLocation.findMany.mockResolvedValueOnce([
+        { ...warehouse, id: 'wh-parts', code: 'WH-VIE-01' },
+        { ...warehouse, id: 'wh-tire', code: 'WH-TIRE-01' },
+      ]);
+
+      await expect(
+        service.resolveWarehouseAndGeneralBin(
+          mockPrismaService as any,
+          'tenant-1',
+          'site-b',
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'RECEIPT_WAREHOUSE_REQUIRED' },
+        status: 422,
+      });
+      expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
+    });
+
+    it('uses the chosen warehouse of a two-warehouse site, scoped by tenant and site', async () => {
+      const parts = { ...warehouse, id: 'wh-parts', code: 'WH-VIE-01' };
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(parts)
+        .mockResolvedValueOnce(generalBin);
+
+      const result = await service.resolveWarehouseAndGeneralBin(
+        mockPrismaService as any,
+        'tenant-1',
+        'site-b',
+        'wh-parts',
+      );
+
+      expect(result.warehouse).toBe(parts);
+      expect(mockPrismaService.storageLocation.findMany).not.toHaveBeenCalled();
+      expect(
+        mockPrismaService.storageLocation.findFirst,
+      ).toHaveBeenNthCalledWith(1, {
+        where: { ...siteScope, id: 'wh-parts' },
+      });
+    });
+
+    it('throws when the given warehouse root is not in the site', async () => {
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.resolveWarehouseAndGeneralBin(
+          mockPrismaService as any,
+          'tenant-1',
+          'site-b',
+          'wh-x',
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
     });
   });
 
   describe('receiveItems', () => {
     beforeEach(() => {
-      mockPrismaService.storageLocation.findFirst
-        .mockResolvedValueOnce(warehouse)
-        .mockResolvedValueOnce(generalBin);
+      mockPrismaService.storageLocation.findMany.mockResolvedValue([warehouse]);
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(
+        generalBin,
+      );
       mockPrismaService.purchaseOrderItem.updateMany.mockResolvedValue({
         count: 1,
       });
@@ -300,6 +366,24 @@ describe('PurchaseReceiptService', () => {
       ).not.toHaveBeenCalled();
       expect(mockPrismaService.workshopTask.updateMany).not.toHaveBeenCalled();
       expect(result.status).toBe(PurchaseOrderStatus.COMPLETED);
+    });
+
+    it('receiveItemsInTransaction joins the caller transaction and returns the ledger row per PO item', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+      mockLedgerService.recordTransactions.mockResolvedValue(['ledger-1']);
+      mockPrismaService.$transaction.mockClear();
+
+      const result = await service.receiveItemsInTransaction(
+        mockPrismaService as never,
+        'order-1',
+        [{ itemId: 'poi-1', quantity: 4 }],
+      );
+
+      expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
+      expect(result.rows).toEqual([
+        { poItemId: 'poi-1', locationId: 'bin-1', ledgerRowId: 'ledger-1' },
+      ]);
+      expect(result.order.status).toBe(PurchaseOrderStatus.COMPLETED);
     });
 
     it('receives an allocated item into the job tote and stages the reservation', async () => {

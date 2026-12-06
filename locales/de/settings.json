@@ -39,7 +39,8 @@
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
     "onlineBooking": "Online-Termine für Kunden.",
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
-    "scanner": "Scanner-Integration mit autoscan einrichten."
+    "scanner": "Scanner-Integration mit autoscan einrichten.",
+    "webhooks": "Webhook-Endpunkte für Ereignisse verwalten."
   },
   "tabs": {
     "finance": "Finanzen",
@@ -63,7 +64,8 @@
     "customFields": "Eigene Felder",
     "onlineBooking": "Online-Buchung",
     "tyreStorage": "Reifenlager",
-    "scanner": "Scanner (autoscan)"
+    "scanner": "Scanner (autoscan)",
+    "webhooks": "Webhooks"
   },
   "employees": {
     "createButton": "+ Mitarbeiter"
@@ -474,7 +476,20 @@
         "FAILED": "Fehlgeschlagen"
       }
     },
-    "heading": "Integrationen"
+    "heading": "Integrationen",
+    "duplicates": {
+      "heading": "Mögliche Doppelbuchungen",
+      "infoLabel": "Hinweise zu Doppelbuchungen",
+      "info": "Nur zur Prüfung. Korrigieren Sie über eine normale Stornierung oder Umlagern.",
+      "empty": "Keine Doppelbuchungen.",
+      "loadFailed": "Doppelbuchungen konnten nicht geladen werden",
+      "booked": "Gebucht",
+      "earlier": "Vorher",
+      "ledger": "Lagerbuch",
+      "operations": {
+        "TransferArticle": "Umlagern"
+      }
+    }
   },
   "auditLogs": {
     "filters": {
@@ -766,6 +781,82 @@
         "yearRange": "{{label}} muss zwischen {{min}} und {{max}} liegen",
         "yearToBeforeFrom": "Baujahr bis muss größer oder gleich Baujahr von sein"
       }
+    },
+    "priceGroups": {
+      "title": "Preisgruppen",
+      "add": "Hinzufügen",
+      "addTitle": "Preisgruppe anlegen",
+      "editTitle": "Preisgruppe bearbeiten",
+      "code": "Code",
+      "name": "Name",
+      "rate": "Stundensatz (€)",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "empty": "Keine Preisgruppen",
+      "editAria": "Preisgruppe {{code}} bearbeiten",
+      "errors": {
+        "code": "Code angeben",
+        "name": "Name angeben",
+        "rate": "Stundensatz ab 0 angeben",
+        "duplicate": "Code bereits vergeben"
+      },
+      "toast": {
+        "saved": "Preisgruppe gespeichert",
+        "saveFailed": "Preisgruppe nicht gespeichert",
+        "loadFailed": "Preisgruppen nicht geladen"
+      }
+    },
+    "packages": {
+      "title": "Arbeitspakete",
+      "create": "Paket anlegen",
+      "loading": "Lädt …",
+      "empty": "Noch keine Arbeitspakete",
+      "versionSummary": "Version {{version}}",
+      "inactive": "inaktiv",
+      "newVersion": "Neue Version",
+      "newVersionFor": "Neue Version für {{code}}",
+      "activate": "Aktivieren",
+      "deactivate": "Deaktivieren",
+      "code": "Code",
+      "name": "Name",
+      "validFrom": "Gültig ab",
+      "validTo": "Gültig bis",
+      "fixedPrice": "Festpreis netto (€)",
+      "fitMake": "Marke",
+      "fitModel": "Modell",
+      "fitYearFrom": "Baujahr ab",
+      "fitYearTo": "Baujahr bis",
+      "items": "Positionen",
+      "itemType": "Art",
+      "types": {
+        "LABOR": "Arbeit",
+        "PART": "Teil",
+        "TEXT": "Text"
+      },
+      "partSku": "Teilenummer",
+      "operationCode": "Arbeitscode",
+      "textLabel": "Text",
+      "quantity": "Menge",
+      "unitPrice": "Preis",
+      "addItem": "Position hinzufügen",
+      "removeItem": "Entfernen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saved": "Paket gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "errors": {
+        "header": "Code und Name angeben",
+        "validFrom": "Gültig-ab angeben",
+        "range": "Gültig-bis liegt vor Gültig-ab",
+        "price": "Festpreis ungültig",
+        "years": "Baujahr bis liegt vor Baujahr ab",
+        "items": "Mindestens eine Position",
+        "quantity": "Menge muss größer 0 sein",
+        "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
+      },
+      "loadMore": "Mehr laden"
     }
   },
   "voiceTranslation": {
@@ -1037,6 +1128,33 @@
         "manualBu": "Manueller BU"
       },
       "version": "Profilversion: {{version}}"
+    },
+    "shopSupplies": {
+      "title": "Kleinmaterial-Pauschale",
+      "infoLabel": "Hinweis zur Kleinmaterial-Pauschale",
+      "info": "Wird beim Erstellen des Rechnungsentwurfs automatisch als Position ergänzt und kann vor dem Abschluss bearbeitet oder entfernt werden.",
+      "enabled": "Automatisch berechnen",
+      "percent": "Prozentsatz (%)",
+      "base": "Berechnungsbasis",
+      "bases": {
+        "BOTH": "Arbeit und Teile",
+        "LABOR": "Nur Arbeit",
+        "PARTS": "Nur Teile"
+      },
+      "cap": "Obergrenze netto (€)",
+      "revenueGroup": "Erlösgruppe",
+      "save": "Speichern",
+      "saved": "Kleinmaterial-Einstellungen gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "errors": {
+        "percent": {
+          "required": "Prozentsatz angeben",
+          "range": "Wert zwischen 0 und 100"
+        },
+        "capNet": {
+          "range": "Wert ab 0 angeben"
+        }
+      }
     }
   },
   "accountingExport": {
@@ -1632,6 +1750,9 @@
       },
       "WORKSHOP_TASK_WAITING_CUSTOMER": {
         "label": "Wartet auf den Kunden"
+      },
+      "WORKSHOP_PART_REQUESTED": {
+        "label": "Teil angefordert"
       }
     },
     "quietHours": {
@@ -1769,5 +1890,74 @@
     "summerMonth": "Sommer: Monat",
     "winterDay": "Winter: Tag",
     "winterMonth": "Winter: Monat"
+  },
+  "webhooks": {
+    "createButton": "+ Webhook",
+    "loadFailed": "Webhooks konnten nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "emptyState": "Noch keine Webhooks.",
+    "unknownCreator": "Unbekannter Ersteller",
+    "allEvents": "Alle Ereignisse",
+    "infoLabel": "Hinweise zu Webhooks",
+    "info": "Wir senden signierte HTTPS-Anfragen (Port 443) an Ihre URL. Private und lokale Ziele sind nicht erlaubt. Das Secret sehen Sie nur einmal.",
+    "state": {
+      "enabled": "Aktiv",
+      "disabled": "Pausiert",
+      "revoked": "Widerrufen"
+    },
+    "rotationActive": "Altes Secret gültig",
+    "actions": {
+      "rotate": "Secret erneuern",
+      "revoke": "Widerrufen",
+      "testPing": "Testping",
+      "enable": "Aktivieren"
+    },
+    "createDialog": {
+      "title": "Neuer Webhook",
+      "name": "Name",
+      "namePlaceholder": "ERP-Anbindung",
+      "url": "URL",
+      "urlPlaceholder": "https://partner.example.com/hooks",
+      "events": "Ereignisse (optional)",
+      "eventsPlaceholder": "appointment.created, …",
+      "creating": "Wird angelegt…",
+      "submit": "Webhook anlegen",
+      "nameRequired": "Name eingeben.",
+      "urlRequired": "URL eingeben."
+    },
+    "secretDialog": {
+      "createdTitle": "Neues Webhook-Secret",
+      "rotatedTitle": "Secret erneuert",
+      "label": "Secret",
+      "copy": "Kopieren",
+      "done": "Fertig"
+    },
+    "revokeDialog": {
+      "title": "Webhook widerrufen?",
+      "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Widerrufen"
+    },
+    "rotateDialog": {
+      "title": "Secret erneuern?",
+      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "confirm": "Erneuern"
+    },
+    "toast": {
+      "createFailed": "Webhook konnte nicht angelegt werden",
+      "rotateFailed": "Secret konnte nicht erneuert werden",
+      "revoked": "Webhook widerrufen",
+      "revokeFailed": "Webhook konnte nicht widerrufen werden",
+      "copied": "Secret kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "pingDelivered": "Testping zugestellt",
+      "pingFailed": "Testping fehlgeschlagen",
+      "enabled": "Webhook aktiviert",
+      "enableFailed": "Webhook konnte nicht aktiviert werden"
+    },
+    "disabledReason": {
+      "AUTH_FAILURES": "Pausiert: Endpunkt lehnt die Signatur ab",
+      "ENDPOINT_GONE": "Pausiert: Endpunkt existiert nicht mehr",
+      "REPEATED_FAILURES": "Pausiert: wiederholte Zustellfehler"
+    }
   }
 }

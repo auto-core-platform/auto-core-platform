@@ -130,19 +130,30 @@ export function useDueTyreSets(enabled = true) {
 export function useCreateTyreSet() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (body: components['schemas']['CreateTyreSetDto']) => {
+    mutationFn: async (input: {
+      body: components['schemas']['CreateTyreSetDto']
+      /** One key per opened create flow: a repeated request returns the stored set. */
+      idempotencyKey?: string
+    }) => {
       const response = await fetchWithAuth('/api/tyre-sets', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : {}),
+        },
+        body: JSON.stringify(input.body),
       })
       if (!response.ok) {
         await throwHttpError(response, 'Failed to create tyre set')
       }
       return response.json() as Promise<TyreSet>
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
+      if (variables.body.wheels?.length) {
+        queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
+        queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+      }
     },
   })
 }
@@ -254,4 +265,14 @@ export function useUpdateTyreStorageSettings() {
       void queryClient.invalidateQueries({ queryKey: authSessionKeys.all })
     },
   })
+}
+
+export type TyreSetResolveResult = components['schemas']['TyreSetResolveResponseDto']
+
+/** Resolves a scanned label URL, set id or 8-character code. The text is only a query value. */
+export function resolveTyreSetCode(code: string): Promise<TyreSetResolveResult> {
+  return fetchJsonWithAuth<TyreSetResolveResult>(
+    `/api/tyre-sets/resolve?${new URLSearchParams({ code })}`,
+    i18n.t('inventory:tyreStorage.scan.resolveFailed'),
+  )
 }

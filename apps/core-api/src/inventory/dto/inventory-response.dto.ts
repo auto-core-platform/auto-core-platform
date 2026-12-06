@@ -53,6 +53,9 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   price!: number;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  cost_price?: number | null;
+
   @ApiProperty({ enum: ['IN_STOCK', 'OUT_OF_STOCK', 'SUPERSEDED'] })
   status!: 'IN_STOCK' | 'OUT_OF_STOCK' | 'SUPERSEDED';
 
@@ -62,14 +65,15 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   warehouse_location!: string;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  default_location?: string | null;
+
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
 }
 
-export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
-  @ApiProperty()
-  cost_price!: number;
-}
+/** Detail always carries `cost_price` (0 when unset); the list returns null when unset. */
+export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {}
 
 export class InventoryTransactionItemDto {
   @ApiProperty()

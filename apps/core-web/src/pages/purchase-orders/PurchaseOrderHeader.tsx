@@ -39,6 +39,7 @@ export function PurchaseOrderHeader({
       onMarkAsSent,
       onReceive,
       onQuickAdd: () => {},
+      onEdit: () => {},
       onDeleteOrder: () => {},
       onDeleteItem: () => {},
     }),

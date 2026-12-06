@@ -11,6 +11,8 @@ export const SCANNER_ERRORS = {
   SCANNER_PERMISSION_DENIED: 'A30904',
   SCANNER_STORAGE_UNKNOWN: 'A30905',
   SCANNER_SITE_NOT_ALLOWED: 'A30906',
+  /** A scan moves stock inside one site only; another site goes through a transfer order (ADR-0044 section 6). */
+  SCANNER_SITE_CHANGE_REFUSED: 'A20103',
 } as const;
 
 export type ScannerErrorCode = keyof typeof SCANNER_ERRORS;
@@ -22,5 +24,20 @@ export class ScannerError extends Error {
     super(code);
     this.name = 'ScannerError';
     this.soapStatusCode = SCANNER_ERRORS[code];
+  }
+}
+
+/**
+ * A business refusal with its own `A<T><CC><II>` code and `DisplayMessage` key (ADR-0044 section 1), for the
+ * cases where the scanner user needs more than the generic text of the failure type. The code is stable; the
+ * technical message is English and carries no request data.
+ */
+export class ScannerBusinessError extends Error {
+  constructor(
+    readonly soapStatusCode: string,
+    readonly technicalMessage: string,
+  ) {
+    super(soapStatusCode);
+    this.name = 'ScannerBusinessError';
   }
 }

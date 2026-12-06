@@ -25,8 +25,10 @@ import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
+import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
+import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
@@ -291,6 +293,10 @@ function TyreSetActionDialogHost({
   const isAllowed = action === 'inspect' ? canInspect : canWrite
   if (!isAllowed) return null
 
+  if (action === 'check-in' && tyreSet.vehicleId) {
+    return <TyreSetEinlagernFlow open onOpenChange={(open) => { if (!open) onClose() }} existing={tyreSet} />
+  }
+
   const dialog = (
     <TyreSetActionDialog
       key={action}
@@ -304,6 +310,8 @@ function TyreSetActionDialogHost({
       vehicleId={tyreSet.vehicleId}
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
+      season={tyreSet.season}
+      lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
     />
   )
 
@@ -380,6 +388,7 @@ function TyreSetDetailView({
   navigate,
   currentSearch,
 }: TyreSetDetailViewProps) {
+  const qrEnabled = useTyreQrScanEnabled()
   return (
     <div className="space-y-6 tyre-set-detail">
       <TyreSetHeader
@@ -397,7 +406,7 @@ function TyreSetDetailView({
         <TyreSetStorageDetails tyreSet={tyreSet} />
       </div>
 
-      <TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} />
+      <TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} qrEnabled={qrEnabled} />
 
       <TyreSetActionDialogHost
         action={activeAction}
@@ -411,8 +420,6 @@ function TyreSetDetailView({
         <TyreSetFormDialog
           open={editOpen}
           onOpenChange={setEditOpen}
-          customerId={tyreSet.customerId}
-          vehicleId={tyreSet.vehicleId}
           existing={tyreSet}
         />
       ) : null}

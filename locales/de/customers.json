@@ -93,7 +93,8 @@
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
-    "noVehicleForService": "Kein Fahrzeug vorhanden. Legen Sie zuerst ein Fahrzeug an, um einen Werkstattauftrag zu erstellen.",
+    "addVehicle": "Fahrzeug",
+    "noVehicleForService": "Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.",
     "tabs": {
       "activity": "Verlauf",
       "overview": "Übersicht",
@@ -237,7 +238,9 @@
     "checkFields": "Bitte die markierten Felder prüfen.",
     "errors": {
       "email": "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.",
-      "invalid": "Bitte diese Angabe prüfen."
+      "invalid": "Bitte diese Angabe prüfen.",
+      "nameRequired": "Bitte Nachnamen oder Vornamen eingeben.",
+      "companyNameRequired": "Bitte Firmennamen eingeben."
     },
     "type": "Typ",
     "selectType": "Typ wählen",
@@ -272,6 +275,11 @@
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
       "save": "Speichern"
+    },
+    "priceGroup": {
+      "label": "Preisgruppe",
+      "none": "Keine",
+      "inactiveSuffix": "inaktiv"
     }
   },
   "activity": {

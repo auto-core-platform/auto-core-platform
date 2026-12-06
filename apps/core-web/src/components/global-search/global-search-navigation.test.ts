@@ -50,7 +50,11 @@ describe('global search navigation targets', () => {
 
     expect(admin).toContain('/settings/team')
     expect(admin).toContain('/settings/sites')
+    expect(admin).toContain('/settings/labor#price-groups')
+    expect(sales).not.toContain('/settings/labor#price-groups')
     expect(admin).toContain('/settings/scanner')
+    expect(admin).toContain('/settings/scanner#duplicate-writes')
+    expect(sales).not.toContain('/settings/scanner#duplicate-writes')
     expect(sales).toContain('/settings/brands')
     expect(sales).not.toContain('/settings/team')
     expect(sales).not.toContain('/settings/api-keys')
@@ -121,6 +125,17 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(sectionItems).not.toContain('/workshop/planner?action=create')
   })
 
+  it('offers Reifensatz einlagern to OWNER, ADMIN and SALES but not to TECH, DEMO or ACCOUNTING (AUT-1130)', () => {
+    const href = '/workshop/tyre-storage?action=tyreSet.create'
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(createHrefs(role)).toContain(href)
+    }
+    for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
+      const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+      expect(items).not.toContain(href)
+    }
+  })
+
   it('keeps the intake prefill for the work order entry', () => {
     const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
     const items = getGlobalSearchQuickActionSections({ customerId }, accessForRole('ADMIN')).flatMap((section) => hrefs(section))
@@ -142,5 +157,25 @@ describe('permission parity with the former role rules', () => {
     const offered = ROLES.filter((role) => getPaletteSections(context(role), '').length > 0)
     expect(offered).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])
     expect(getPaletteSections({ access: accessForRole(null), platformRole: null }, '')).toEqual([])
+  })
+})
+
+describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
+  const prepareHrefs = (role: NonNullable<Role>, enabled: boolean) =>
+    getPaletteSections(context(role), '', null, [], false, false, enabled).flatMap((section) => hrefs(section))
+
+  it('WHEN the flag is off THEN no Cmd+K entry exists', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(prepareHrefs(role, false)).not.toContain('/workshop/tyre-storage/prepare')
+    }
+  })
+
+  it('WHEN the flag is on THEN roles that read tyre sets get the entry and others do not', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(prepareHrefs(role, true)).toContain('/workshop/tyre-storage/prepare')
+    }
+    for (const role of ['DEMO', 'ACCOUNTING'] as const) {
+      expect(prepareHrefs(role, true)).not.toContain('/workshop/tyre-storage/prepare')
+    }
   })
 })

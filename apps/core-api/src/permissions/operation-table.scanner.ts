@@ -36,6 +36,16 @@ const write = (
 ) => entry(module, 'write', op(permission, legacy, 'site'));
 
 /**
+ * Customer order writes: the permission depends on the order's type (workshop or sales), which only the body
+ * tells, so any of the two passes here and the handler checks the one of the order it found.
+ */
+const customerOrderWrite = () =>
+  entry('CUSTOMER_ORDER', 'write', {
+    ...op(['workshop.parts.pick', 'sales.order.update'], BACK_OFFICE, 'site'),
+    selectedByInput: true,
+  });
+
+/**
  * Scanner operations and the permission of the web operation each stands for (ADR-0044 section 2, table
  * "Scanner operations to permission"). It is not an HTTP route table: the SOAP endpoint is one route and the
  * operation comes from the body. The roles granted here count towards the role-permission mapping.
@@ -54,11 +64,19 @@ export const SCANNER_OPERATION_TABLE = {
     'ARTICLE_ACCEPTING',
     'purchase.order.read',
   ),
+  GetArticleAcceptingContainerSummaries: read(
+    'ARTICLE_ACCEPTING',
+    'purchase.order.read',
+  ),
   InitArticleAcceptingContainer: write(
     'ARTICLE_ACCEPTING',
     'purchase.order.receive',
   ),
   UpdateAcceptedArticleQuantity: write(
+    'ARTICLE_ACCEPTING',
+    'purchase.order.receive',
+  ),
+  UpdateAcceptedArticleQuantityForLineItem: write(
     'ARTICLE_ACCEPTING',
     'purchase.order.receive',
   ),
@@ -70,7 +88,9 @@ export const SCANNER_OPERATION_TABLE = {
   PutArticleIntoStorageForLineItem: write('ARTICLE_STORING', 'stock.move'),
   PutArticlesIntoStorages: write('ARTICLE_STORING', 'stock.move'),
   GetInventoryAcquisition: read('INVENTORY', 'stock.count'),
+  GetInventoryAcquisitionSummaries: read('INVENTORY', 'stock.count'),
   InitInventoryAcquisition: write('INVENTORY', 'stock.count'),
+  AddInventoryAcquisitionLineItem: write('INVENTORY', 'stock.count'),
   UpdateInventoryAcquisitionLineItem: write('INVENTORY', 'stock.count'),
   FinishInventoryAcquisition: write('INVENTORY', 'stock.count'),
   GetDepotOrders: read('DEPOT_ORDER', 'tyre.set.read'),
@@ -89,14 +109,19 @@ export const SCANNER_OPERATION_TABLE = {
     'DEPOT_ORDER',
     'tyre.set.update',
   ),
+  GetCustomerOrderSummaries: entry('CUSTOMER_ORDER', 'read', {
+    ...op(['workshop.order.read', 'sales.order.read'], BACK_OFFICE, 'site'),
+    selectedByInput: true,
+  }),
   GetCustomerOrder: entry('CUSTOMER_ORDER', 'read', {
     ...op(['workshop.order.read', 'sales.order.read'], BACK_OFFICE, 'site'),
     selectedByInput: true,
   }),
-  UpdateCustomerOrderLineItem: entry('CUSTOMER_ORDER', 'write', {
-    ...op(['workshop.parts.pick', 'sales.order.update'], BACK_OFFICE, 'site'),
-    selectedByInput: true,
-  }),
+  InitCustomerOrder: customerOrderWrite(),
+  UpdateCustomerOrderLineItem: customerOrderWrite(),
+  DeliverAllCustomerOrderLineItems: customerOrderWrite(),
+  FinishCustomerOrder: customerOrderWrite(),
+  AddCustomerOrderArticleLineItem: customerOrderWrite(),
 } as const satisfies Record<string, ScannerOperationEntry>;
 
 export type ScannerOperation = keyof typeof SCANNER_OPERATION_TABLE;

@@ -15,9 +15,11 @@ export const CORE_API_CRON_JOB_NAMES = [
   'mechanic-shift-close',
   'notification-outbox-recovery',
   'notification-outbox-body-purge',
+  'online-booking-request-expiry',
   'push-device-cleanup',
   'registration-intake-byte-purge',
   'registration-intake-expiry',
+  'webhook-delivery-runner',
   'workshop-check-in-orphan-upload-cleanup',
   'workshop-command-session-purge',
 ] as const;

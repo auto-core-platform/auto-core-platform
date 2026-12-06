@@ -1,6 +1,7 @@
 import type {
   Prisma,
   TyreMeasurement,
+  TyreMeasurementSource,
   TyreVehicleWeightClass,
   TyreWheelReading,
 } from '@prisma/client';
@@ -23,6 +24,10 @@ export type TyreMeasurementRowInput = {
   weightClass?: TyreVehicleWeightClass;
   actorId?: string | null;
   authorName?: string;
+  /** Defaults to `CAPTURE`. */
+  source?: TyreMeasurementSource;
+  /** Unique per tenant; the scanner uses it to recognise a repeated reading. */
+  sourceRef?: string | null;
 };
 
 export type TyreMeasurementRow = TyreMeasurement & {
@@ -54,6 +59,8 @@ export async function createTyreMeasurementRow(
       country: evaluationContext.country,
       weight_class: evaluationContext.weightClass,
       weight_class_source: input.weightClass ? 'CAPTURE' : 'DEFAULT',
+      ...(input.source ? { source: input.source } : {}),
+      source_ref: input.sourceRef ?? null,
       wheels: {
         create: input.wheels.map((wheel) =>
           captureTyreWheel(wheel, evaluationContext),

@@ -6,10 +6,15 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
 import { AuditLogAction } from '@prisma/client';
+
+const DATE_FILTER_PATTERN = /^\d{4}-\d{2}-\d{2}(T.+)?$/;
+const DATE_FILTER_MESSAGE =
+  '$property must be YYYY-MM-DD or a full ISO-8601 timestamp';
 
 export class QueryAuditLogsDto {
   @ApiPropertyOptional({ default: 1, minimum: 1, description: 'Page number' })
@@ -64,13 +69,19 @@ export class QueryAuditLogsDto {
   @IsString()
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Start date filter (ISO string)' })
+  @ApiPropertyOptional({
+    description: 'Start date filter: YYYY-MM-DD or full ISO-8601 timestamp',
+  })
   @IsOptional()
-  @IsISO8601()
+  @IsISO8601({ strict: true }, { message: DATE_FILTER_MESSAGE })
+  @Matches(DATE_FILTER_PATTERN, { message: DATE_FILTER_MESSAGE })
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'End date filter (ISO string)' })
+  @ApiPropertyOptional({
+    description: 'End date filter: YYYY-MM-DD or full ISO-8601 timestamp',
+  })
   @IsOptional()
-  @IsISO8601()
+  @IsISO8601({ strict: true }, { message: DATE_FILTER_MESSAGE })
+  @Matches(DATE_FILTER_PATTERN, { message: DATE_FILTER_MESSAGE })
   endDate?: string;
 }

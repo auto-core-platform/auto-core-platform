@@ -36,7 +36,8 @@
     "createTitle": "Neu anlegen",
     "punchTitle": "Zeiterfassung",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
-    "punchLoading": "Zeiterfassung wird geladen …"
+    "punchLoading": "Zeiterfassung wird geladen …",
+    "tyrePrepare": "Reifen"
   },
   "install": {
     "installApp": "App installieren",
@@ -69,6 +70,7 @@
     "tyreStorage": "Reifenlager",
     "hr": "Personal",
     "inventory": "Lager",
+    "inventoryCounts": "Inventuren",
     "stockTransfers": "Umlagerungen",
     "vendors": "Lieferanten",
     "purchaseOrders": "Bestellungen",
@@ -79,7 +81,8 @@
     "finance": "Finanzeinstellungen",
     "settings": "Einstellungen",
     "openCampaigns": "Offene Aktionen",
-    "legacyOpenItems": "Offene Posten Vorsystem"
+    "legacyOpenItems": "Offene Posten Vorsystem",
+    "workshopBookingRequests": "Buchungsanfragen"
   },
   "search": {
     "label": "Suche",
@@ -195,6 +198,15 @@
       "createPurchaseBill": {
         "label": "Eingangsrechnung anlegen",
         "description": "Lieferantenrechnung mit Wareneingängen abgleichen."
+      },
+      "createTyreSet": {
+        "label": "Reifensatz einlagern",
+        "description": "Satz, Messung und Lager in einem Schritt"
+      },
+      "tyrePrepare": {
+        "heading": "Reifen",
+        "label": "Reifen vorbereiten öffnen",
+        "description": "Reifenjobs des Zieltags."
       }
     }
   },
@@ -221,6 +233,7 @@
     "mechanicQueue": "Meine Warteschlange",
     "mechanicTask": "Aufgabe",
     "login": "Anmelden",
-    "notFound": "Seite nicht gefunden"
+    "notFound": "Seite nicht gefunden",
+    "tyrePrepare": "Reifen vorbereiten"
   }
 }

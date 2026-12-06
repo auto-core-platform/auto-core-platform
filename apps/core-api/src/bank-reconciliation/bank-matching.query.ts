@@ -70,7 +70,13 @@ export async function loadBankTransaction(
 export function loadBankInvoices(
   db: Database,
   scope: { access: Access; transfer: BankTransaction },
-  lookup: { ids: string[] } | { afterId: string | undefined; pageSize: number },
+  lookup:
+    | { ids: string[] }
+    | {
+        afterId: string | undefined;
+        pageSize: number;
+        filter?: Prisma.InvoiceWhereInput;
+      },
 ) {
   const { access, transfer } = scope;
   const ownership = {
@@ -86,6 +92,7 @@ export function loadBankInvoices(
           status: { in: BANK_OPEN_INVOICE_STATUSES },
           total_gross: { gt: 0 },
           payments: { none: { ...ownership, status: { in: PENDING } } },
+          AND: lookup.filter ? [lookup.filter] : undefined,
         };
   return db.invoice.findMany({
     orderBy: { id: 'asc' },

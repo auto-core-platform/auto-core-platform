@@ -8,8 +8,12 @@ import {
   AttendanceEvent,
   AttendanceEventSource,
   AttendanceEventType,
+  LaborPauseReason,
+  Prisma,
+  WorkshopTaskStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -28,6 +32,17 @@ import {
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+
+const STOPS_LABOR_TIME: AttendanceEventType[] = [
+  AttendanceEventType.CLOCK_OUT,
+  AttendanceEventType.PAUSE,
+  AttendanceEventType.DOCTOR,
+];
+
+/** Tolerance for clock skew between the client and the server. */
+const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
+
+const ATTENDANCE_OCCURRED_AT_IN_FUTURE = 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE';
 
 export const ALLOWED_NEXT: Record<AttendanceState, AttendanceEventType[]> = {
   CLOCKED_OUT: [AttendanceEventType.CLOCK_IN],
@@ -78,6 +93,7 @@ export class HrAttendanceService {
     private readonly prisma: PrismaService,
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   private async getTenantTimezone(tenantId: string): Promise<string> {
@@ -137,6 +153,40 @@ export class HrAttendanceService {
     };
   }
 
+  /**
+   * AUT-1478: attendance and order time must not diverge. Leaving, pausing or
+   * going to the doctor closes the employee's open labor entries at the punch
+   * time; the task becomes PAUSED and stays resumable. `OTHER` is used as the
+   * pause reason (no dedicated enum value, to avoid a migration); unlike the
+   * manual pause mapping, the task is deliberately set to PAUSED here.
+   */
+  private async closeOpenLaborEntries(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    employeeId: string,
+    endedAt: Date,
+  ): Promise<string[]> {
+    const openEntries = await tx.laborEntry.findMany({
+      where: { tenant_id: tenantId, employee_id: employeeId, ended_at: null },
+      select: { id: true, workshop_task_id: true },
+    });
+    for (const entry of openEntries) {
+      await tx.laborEntry.updateMany({
+        where: { id: entry.id, tenant_id: tenantId, ended_at: null },
+        data: { ended_at: endedAt, pause_reason: LaborPauseReason.OTHER },
+      });
+      await tx.workshopTask.updateMany({
+        where: {
+          id: entry.workshop_task_id,
+          tenant_id: tenantId,
+          status: WorkshopTaskStatus.IN_PROGRESS,
+        },
+        data: { status: WorkshopTaskStatus.PAUSED },
+      });
+    }
+    return openEntries.map((entry) => entry.workshop_task_id);
+  }
+
   async punchMe(
     type: AttendanceEventType,
     note?: string,
@@ -144,8 +194,10 @@ export class HrAttendanceService {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
 
+    let stoppedTaskIds: string[] = [];
     const event = await this.prisma.$transaction(
       async (tx) => {
+        stoppedTaskIds = [];
         const lastEvent = await tx.attendanceEvent.findFirst({
           where: {
             tenant_id: tenantId,
@@ -156,10 +208,21 @@ export class HrAttendanceService {
 
         const currentState = deriveAttendanceState(lastEvent?.type);
         const allowed = ALLOWED_NEXT[currentState];
+        const now = new Date();
+        assertNotBeforeLastEvent(lastEvent, now);
 
         if (!allowed.includes(type)) {
           throw new ConflictException(
             `Cannot punch ${type} while in state ${currentState}`,
+          );
+        }
+
+        if (STOPS_LABOR_TIME.includes(type)) {
+          stoppedTaskIds = await this.closeOpenLaborEntries(
+            tx,
+            tenantId,
+            me.id,
+            now,
           );
         }
 
@@ -169,13 +232,21 @@ export class HrAttendanceService {
             employee_id: me.id,
             type,
             source: AttendanceEventSource.SELF,
-            occurred_at: new Date(),
+            occurred_at: now,
             note: note ?? null,
           },
         });
       },
       { isolationLevel: 'Serializable' },
     );
+
+    for (const taskId of stoppedTaskIds) {
+      this.realtime.emitEntityUpdated(tenantId, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: taskId,
+      });
+    }
 
     const newState = deriveAttendanceState(type);
 
@@ -348,6 +419,10 @@ export class HrAttendanceService {
           orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
         });
 
+        if (!dto.occurredAt) {
+          assertNotBeforeLastEvent(lastEvent, new Date());
+        }
+
         const currentState = deriveAttendanceState(lastEvent?.type);
         const allowed = ALLOWED_NEXT[currentState];
 
@@ -362,6 +437,12 @@ export class HrAttendanceService {
           const parsed = new Date(dto.occurredAt);
           if (isNaN(parsed.getTime())) {
             throw new BadRequestException('Invalid occurredAt timestamp');
+          }
+          if (parsed.getTime() > Date.now() + ATTENDANCE_FUTURE_TOLERANCE_MS) {
+            throw new BadRequestException({
+              code: ATTENDANCE_OCCURRED_AT_IN_FUTURE,
+              message: 'occurredAt must not be in the future',
+            });
           }
           if (lastEvent && parsed <= lastEvent.occurred_at) {
             throw new ConflictException(
@@ -391,5 +472,14 @@ export class HrAttendanceService {
       state: newState,
       event: mapAttendanceEvent(event),
     };
+  }
+}
+
+function assertNotBeforeLastEvent(
+  lastEvent: { occurred_at: Date } | null,
+  occurredAt: Date,
+): void {
+  if (lastEvent && occurredAt <= lastEvent.occurred_at) {
+    throw new ConflictException({ code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' });
   }
 }

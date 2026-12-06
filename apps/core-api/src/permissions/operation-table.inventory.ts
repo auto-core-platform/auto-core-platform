@@ -57,6 +57,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   'InventoryController.receiveStock': op('stock.receive', ADMINS, 'site', [
     'fiscal_lock',
   ]),
+  'InventoryController.moveStock': op('stock.move', BACK_OFFICE, 'site'),
+  'InventoryController.clearDefaultLocation': op(
+    'stock.move',
+    BACK_OFFICE,
+    'site',
+  ),
   'InventoryController.getAdjustmentValuation': op(
     'stock.adjust',
     ADMINS,
@@ -173,6 +179,33 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'LaborPackageController.list': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborPackageController.applicable': op(
+    'labor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'LaborPackageController.get': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborPackageController.create': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.update': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.addVersion': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.updateVersion': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'LaborController.getCategories': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
   'LaborController.createCategory': op(
     'labor.category.manage',
@@ -187,6 +220,21 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   'LaborController.removeCategory': op(
     'labor.category.manage',
     BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborController.listPriceGroups': op(
+    'labor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'LaborController.createPriceGroup': op(
+    'labor.price_group.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'LaborController.updatePriceGroup': op(
+    'labor.price_group.manage',
+    ADMINS,
     'tenant',
   ),
   'StockTransferController.list': op(
@@ -243,6 +291,22 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'InventoryCountController.list': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.detail': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.create': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.open': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.addLines': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.writeEntry': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.finishCounter': op(
+    'stock.count',
+    BACK_OFFICE,
+    'site',
+  ),
+  'InventoryCountController.cancel': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.complete': op('stock.adjust', ADMINS, 'site'),
+  'InventoryCountController.post': op('stock.adjust', ADMINS, 'site', [
+    'fiscal_lock',
+  ]),
   'BayController.findAll': op('bay.read', BACK_OFFICE_DEMO, 'site'),
   'BayController.findOne': op('bay.read', BACK_OFFICE_DEMO, 'site'),
   'BayController.create': op('bay.create', BACK_OFFICE_DEMO, 'site'),

@@ -31,6 +31,27 @@ describe('scanner operation permissions (ADR-0044 section 2)', () => {
     }
   });
 
+  it('accepting uses purchase.order.read and purchase.order.receive, never stock.receive', () => {
+    const accepting = Object.entries(SCANNER_OPERATION_TABLE).filter(
+      ([, entry]) => entry.module === 'ARTICLE_ACCEPTING',
+    );
+    expect(accepting.map(([name]) => name).sort()).toEqual([
+      'FinishArticleAcceptingContainer',
+      'GetArticleAcceptingContainerSummaries',
+      'GetArticleAcceptingContainers',
+      'InitArticleAcceptingContainer',
+      'UpdateAcceptedArticleQuantity',
+      'UpdateAcceptedArticleQuantityForLineItem',
+    ]);
+    for (const [name, entry] of accepting) {
+      const expected =
+        entry.access === 'read'
+          ? 'purchase.order.read'
+          : 'purchase.order.receive';
+      expect([name, entry.operation.permissions]).toEqual([name, [expected]]);
+    }
+  });
+
   it('grants stock.move and stock.count to BACK_OFFICE only', () => {
     const holders = (permission: string) =>
       ROLES.filter((role) =>
@@ -76,9 +97,26 @@ describe('scanner operation permissions (ADR-0044 section 2)', () => {
     ['UpdateInventoryAcquisitionLineItem', 'TECH', false],
     ['UpdateAcceptedArticleQuantity', 'SALES', true],
     ['UpdateAcceptedArticleQuantity', 'TECH', false],
+    ['UpdateAcceptedArticleQuantityForLineItem', 'SALES', true],
+    ['UpdateAcceptedArticleQuantityForLineItem', 'TECH', false],
+    ['UpdateAcceptedArticleQuantityForLineItem', 'DEMO', false],
+    ['GetArticleAcceptingContainerSummaries', 'SALES', true],
+    ['GetArticleAcceptingContainerSummaries', 'TECH', false],
+    ['FinishArticleAcceptingContainer', 'ADMIN', true],
+    ['FinishArticleAcceptingContainer', 'ACCOUNTING', false],
     ['RecordTireConditionsForDepotOrder', 'TECH', true],
     ['RecordTireConditionsForDepotOrder', 'SALES', true],
     ['RecordTireConditionsForDepotOrder', 'DEMO', false],
+    ['GetDepotOrders', 'SALES', true],
+    ['GetDepotOrderStorageInfo', 'ADMIN', true],
+    ['GetDepotOrders', 'TECH', false],
+    ['AssignStorageToDepotOrder', 'SALES', true],
+    ['AssignStorageToDepotOrder', 'TECH', false],
+    ['RemoveDepotOrderFromStorage', 'SALES', true],
+    ['RemoveDepotOrderFromStorage', 'TECH', false],
+    ['RemoveDepotOrderFromStorage', 'DEMO', false],
+    ['RecordWheelSetSpecificationForDepotOrder', 'SALES', true],
+    ['RecordWheelSetSpecificationForDepotOrder', 'TECH', false],
   ];
   it.each(matrix)('%s for %s -> %s', (operation, role, allowed) => {
     expect(isScannerOperationAllowed(operation, legacyAccess(role))).toBe(

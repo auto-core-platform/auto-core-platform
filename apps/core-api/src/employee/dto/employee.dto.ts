@@ -4,6 +4,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNumber,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -94,6 +95,17 @@ export class CreateEmployeeDto {
   @IsInt()
   @Min(0)
   annualLeaveMinutes?: number;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description:
+      'Annual leave in working days; converted server-side with the average workday of the newly created work schedule. Ignored when annualLeaveMinutes is set.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(366)
+  annualLeaveDays?: number;
 }
 
 export class UpdateEmployeeDto {

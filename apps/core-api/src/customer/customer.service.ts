@@ -27,10 +27,15 @@ import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
+  assertCustomerNameOnUpdate,
+  assertCustomerNamePresent,
+} from './customer-name.validation.js';
+import {
   assertCustomerVatIdFormat,
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
 import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
+import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import {
   assertCanEditCustomerBlock,
@@ -117,14 +122,8 @@ async function getCustomerReferenceCounts(
   prisma: PrismaService,
   tenantId: string,
   customerId: string,
-  authorizedSiteIds: string[],
   now: Date,
 ) {
-  const siteScoped = {
-    tenant_id: tenantId,
-    customer_id: customerId,
-    site_id: { in: authorizedSiteIds },
-  };
   const tenantScoped = { tenant_id: tenantId, customer_id: customerId };
 
   const [
@@ -139,13 +138,20 @@ async function getCustomerReferenceCounts(
     vehicleParties,
     retainedNotes,
     billToOrders,
+    loanerBookings,
+    tyreSets,
+    legacyDocuments,
   ] = await Promise.all([
-    prisma.salesOrder.count({ where: siteScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.salesOrder.count({ where: tenantScoped }),
     prisma.invoice.count({ where: tenantScoped }),
-    prisma.workshopOrder.count({ where: siteScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.workshopOrder.count({ where: tenantScoped }),
     prisma.vehicle.count({ where: tenantScoped }),
-    prisma.vehiclePurchase.count({ where: siteScoped }),
-    prisma.vehicleSale.count({ where: siteScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.vehiclePurchase.count({ where: tenantScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.vehicleSale.count({ where: tenantScoped }),
     prisma.customerContactPoint.count({ where: tenantScoped }),
     prisma.customerConsent.count({ where: tenantScoped }),
     prisma.vehicleParty.count({ where: tenantScoped }),
@@ -156,11 +162,19 @@ async function getCustomerReferenceCounts(
         retain_until: { gte: now },
       },
     }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.workshopOrder.count({
       where: {
         tenant_id: tenantId,
         bill_to_customer_id: customerId,
-        site_id: { in: authorizedSiteIds },
+      },
+    }),
+    prisma.loanerBooking.count({ where: tenantScoped }),
+    prisma.tyreSet.count({ where: tenantScoped }),
+    prisma.legacyDocument.count({
+      where: {
+        tenant_id: tenantId,
+        OR: [{ customer_id: customerId }, { bill_to_customer_id: customerId }],
       },
     }),
   ]);
@@ -176,6 +190,9 @@ async function getCustomerReferenceCounts(
     vehicleParties,
     retainedNotes,
     billToOrders,
+    loanerBookings,
+    tyreSets,
+    legacyDocuments,
   };
 }
 
@@ -228,6 +245,7 @@ export class CustomerService {
         this.tenantContext.getAuthenticatedUser()?.role,
       );
     }
+    assertCustomerNamePresent(createCustomerDto);
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -238,6 +256,11 @@ export class CustomerService {
       tenantId,
       undefined,
       createCustomerDto.default_bill_to_customer_id,
+    );
+    await assertCustomerPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      createCustomerDto.labor_price_group_id,
     );
     const validatedCustomFields =
       createCustomerDto.custom_fields !== undefined && this.customFields
@@ -363,6 +386,8 @@ export class CustomerService {
       throw new NotFoundException(`Customer with ID ${id} not found`);
     }
 
+    assertCustomerNameOnUpdate(existing, updateCustomerDto);
+
     const mergedCountry =
       updateCustomerDto.address_country ?? existing.address_country;
     const mergedVatId =
@@ -382,6 +407,12 @@ export class CustomerService {
       id,
       updateCustomerDto.default_bill_to_customer_id,
       existing.default_bill_to_customer_id,
+    );
+    await assertCustomerPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      updateCustomerDto.labor_price_group_id,
+      existing.labor_price_group_id,
     );
 
     const blockUpdate = resolveCustomerBlockUpdate(
@@ -452,7 +483,6 @@ export class CustomerService {
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     await this.ensureCustomerExists(id);
 
     const now = new Date();
@@ -460,7 +490,6 @@ export class CustomerService {
       this.prisma,
       tenantId,
       id,
-      authorizedSiteIds,
       now,
     );
 
@@ -470,6 +499,9 @@ export class CustomerService {
       counts.workshopOrders,
       counts.vehiclePurchases,
       counts.vehicleSales,
+      counts.loanerBookings,
+      counts.tyreSets,
+      counts.legacyDocuments,
     ].some((count) => count > 0);
 
     if (hasActiveReferences) {

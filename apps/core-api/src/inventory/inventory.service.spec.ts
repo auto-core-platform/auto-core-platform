@@ -127,6 +127,7 @@ describe('InventoryService', () => {
         sku: 'PART-TOTE',
         name: 'Brake Pad',
         brand: { name: 'Bosch' },
+        defaultLocations: [],
         stocks: [
           {
             quantity_on_hand: new Prisma.Decimal('2.5'),
@@ -160,6 +161,8 @@ describe('InventoryService', () => {
           brand: { name: 'Brand 1' },
           brand_id: 1,
           retail_price: 100,
+          cost_price: 40,
+          defaultLocations: [],
           stocks: [
             {
               quantity_on_hand: 10,
@@ -177,6 +180,7 @@ describe('InventoryService', () => {
           brand: { name: 'Brand 2' },
           brand_id: 2,
           retail_price: 200,
+          defaultLocations: [],
           stocks: [],
           superseded_by: { id: '3' },
           revision: BigInt(20),
@@ -196,10 +200,12 @@ describe('InventoryService', () => {
             brand: 'Brand 1',
             brand_id: 1,
             price: 100,
+            cost_price: 40,
             status: 'IN_STOCK',
             quantity_available: 8,
             warehouse_location: 'Loc 1',
             revision: 10,
+            default_location: null,
           },
           {
             id: '2',
@@ -208,10 +214,12 @@ describe('InventoryService', () => {
             brand: 'Brand 2',
             brand_id: 2,
             price: 200,
+            cost_price: null,
             status: 'SUPERSEDED',
             quantity_available: 0,
             warehouse_location: 'N/A',
             revision: 20,
+            default_location: null,
           },
         ],
         meta: {
@@ -272,7 +280,7 @@ describe('InventoryService', () => {
     });
 
     it('should filter by location', async () => {
-      const location = 'Tire Hotel';
+      const location = '11111111-1111-4111-8111-111111111111';
       await service.findAll({ page: 1, limit: 10, location });
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
@@ -286,7 +294,17 @@ describe('InventoryService', () => {
                   tenant_id: 'tenant-1',
                   site_id: 'site-1',
                   type: { notIn: ['staging_tote', 'in_transit'] },
-                  name: { contains: location, mode: 'insensitive' },
+                  OR: [
+                    { id: location },
+                    { parent: { id: location } },
+                    { parent: { parent: { id: location } } },
+                    { parent: { parent: { parent: { id: location } } } },
+                    {
+                      parent: {
+                        parent: { parent: { parent: { id: location } } },
+                      },
+                    },
+                  ],
                 },
               },
             },

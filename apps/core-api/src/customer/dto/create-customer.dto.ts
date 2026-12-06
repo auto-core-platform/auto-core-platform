@@ -207,6 +207,16 @@ export class CreateCustomerDto {
   default_bill_to_customer_id?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Labor price group (hourly rate); null clears it.',
+  })
+  @IsUUID()
+  @IsOptional()
+  labor_price_group_id?: string | null;
+
+  @ApiPropertyOptional({
     type: Object,
     additionalProperties: true,
     description: 'Tenant-defined custom field values keyed by definition key.',

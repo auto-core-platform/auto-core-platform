@@ -66,6 +66,9 @@
     "WAITING": "Waiting",
     "NO_PARTS": "No Parts",
     "REQUESTED": "Requested",
+    "PENDING_PICK": "To pick",
+    "STAGED": "Staged",
+    "CONSUMED": "Fitted",
     "APPROVED": "Approved",
     "SHIPPED": "Shipped",
     "REJECTED": "Rejected",
@@ -127,7 +130,9 @@
     "OUTCOME_UNAVAILABLE": "Outcome unknown",
     "FORBIDDEN": "Not permitted",
     "NOT_FOUND": "Not found",
-    "INVALID": "Invalid"
+    "INVALID": "Invalid",
+    "OPEN": "Open",
+    "COUNTING": "Counting"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"
@@ -189,6 +194,7 @@
     "VENDOR": "Vendor",
     "PART": "Parts",
     "LABOR_STANDARD_TIME": "Labor standard times",
+    "LABOR_PACKAGE": "Labor packages",
     "LABOR_PRICE_GROUP": "Labor price groups",
     "LEGACY_INVOICE": "Legacy invoices",
     "LEGACY_SERVICE_ORDER": "Legacy service orders",

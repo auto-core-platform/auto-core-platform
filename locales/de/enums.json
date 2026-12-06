@@ -66,6 +66,9 @@
     "WAITING": "Wartend",
     "NO_PARTS": "Keine Teile",
     "REQUESTED": "Angefragt",
+    "PENDING_PICK": "Zu kommissionieren",
+    "STAGED": "Bereitgelegt",
+    "CONSUMED": "Verbaut",
     "APPROVED": "Freigegeben",
     "SHIPPED": "Versendet",
     "REJECTED": "Abgelehnt",
@@ -127,7 +130,9 @@
     "OUTCOME_UNAVAILABLE": "Ergebnis unbekannt",
     "FORBIDDEN": "Keine Berechtigung",
     "NOT_FOUND": "Nicht gefunden",
-    "INVALID": "Ungültig"
+    "INVALID": "Ungültig",
+    "OPEN": "Offen",
+    "COUNTING": "In Zählung"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"
@@ -189,6 +194,7 @@
     "VENDOR": "Lieferant",
     "PART": "Teile",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
+    "LABOR_PACKAGE": "Arbeitspakete",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
     "LEGACY_INVOICE": "Altbelege Rechnungen",
     "LEGACY_SERVICE_ORDER": "Altbelege Aufträge",

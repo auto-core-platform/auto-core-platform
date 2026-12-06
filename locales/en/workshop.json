@@ -88,7 +88,6 @@
     "capture": "Take tyre photo",
     "pendingPhoto": "Please wait until the tyre photos have uploaded.",
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
-    "copy": "Copy brand, model and size to all wheels",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
     "treadMin": "Tread depth min. 0 mm",
@@ -147,7 +146,22 @@
     "reasonInfoAria": "Austria winter tyre rule details",
     "reasonDetails": {
       "AT_WINTER_RULE_NOTICE": "Higher minimums apply by vehicle weight and tyre type."
-    }
+    },
+    "axles": {
+      "front": "Front axle",
+      "rear": "Rear axle"
+    },
+    "singleWheel": "Per wheel",
+    "rearDiffers": "Differs from front",
+    "treadLabel": "Lowest tread depth (mm)",
+    "treadHint": "Deepest point of the main grooves, central tread area, full circumference",
+    "treadHintAria": "Tread depth hint",
+    "threePoints": "3 points",
+    "onePoint": "1 value",
+    "treadHigh": "Over 12 mm: please check",
+    "unevenWear": "Uneven wear",
+    "footnote": "Rated by the lowest measured tread depth per wheel.",
+    "changeDetails": "change"
   },
   "board": {
     "title": "Workshop Board",
@@ -212,7 +226,8 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}"
+      "scheduled": "Scheduled: {{date}}",
+      "scanLabel": "Scan label"
     },
     "taskDetail": {
       "loading": "Loading task…",
@@ -246,7 +261,8 @@
         "switchHere": "Switch Here",
         "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
-        "complete": "Complete"
+        "complete": "Complete",
+        "completeBlocked": "Parts must be issued first"
       },
       "vehicle": {
         "title": "Vehicle",
@@ -261,7 +277,17 @@
         "title": "Parts",
         "request": "Request Part",
         "empty": "No parts requested yet.",
-        "qty": "qty {{qty}}"
+        "qty": "qty {{qty}}",
+        "open": "Open",
+        "blockedHintLabel": "Note on open parts",
+        "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
+        "status": {
+          "REQUESTED": "Requested",
+          "PENDING_PICK": "Requested",
+          "STAGED": "Staged",
+          "CONSUMED": "Fitted",
+          "CANCELLED": "Cancelled"
+        }
       },
       "media": {
         "title": "Media",
@@ -361,6 +387,11 @@
         "uploaded": "Media uploaded successfully",
         "uploadFailed": "Upload failed",
         "storageFailed": "Upload to storage failed. Please retry."
+      },
+      "complete": {
+        "title": "Complete task?",
+        "message": "The task will be marked done and cannot be reopened.",
+        "confirm": "Yes, complete"
       }
     }
   },
@@ -736,6 +767,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "emailInvalid": "Valid email address required",
     "yearInvalid": "Valid year required",
     "registering": "Registering...",
     "register": "Register",
@@ -1751,7 +1783,10 @@
     "loanerCancelConfirmDescription": "The booking for {{customer}} is cancelled. The loaner vehicle is free again afterwards.",
     "loanerCancelConfirm": "Cancel booking",
     "loanerCancelKeep": "Keep booking",
-    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
+    "bookingRequestAccept": "Accept booking request",
+    "bookingRequestReject": "Reject booking request",
+    "bookingRequestOption": "{{request}}"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -1775,5 +1810,113 @@
     "plannedElsewhere": "Planned on another order",
     "taskAddedToast": "Task added.",
     "taskFailed": "The task could not be added."
+  },
+  "publicBooking": {
+    "pageTitle": "Book appointment",
+    "title": "Book an appointment",
+    "loading": "Loading …",
+    "notFoundTitle": "Page not available",
+    "notFound": "This booking page does not exist.",
+    "loadFailed": "Loading failed. Please try again later.",
+    "retry": "Try again",
+    "step": {
+      "type": "1. Appointment type",
+      "slot": "2. Time",
+      "contact": "3. Your details"
+    },
+    "typeGroup": "Appointment type",
+    "duration": "{{minutes}} min",
+    "pickTypeFirst": "Choose a type first.",
+    "slotsLoading": "Loading times …",
+    "slotsFailed": "Times could not be loaded.",
+    "noSlots": "No free times in this period.",
+    "earlier": "Earlier",
+    "later": "Later",
+    "slotsAria": "Free times on {{day}}",
+    "chosen": "Chosen: {{slot}}",
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "plate": "Licence plate",
+      "phone": "Phone (optional)",
+      "vehicle": "Vehicle (optional)",
+      "message": "Message (optional)",
+      "code": "Code from the email"
+    },
+    "privacy": {
+      "title": "Privacy",
+      "controller": "Controller: {{name}}{{address}}.",
+      "purpose": "Purpose: handle your appointment request. Legal basis: Art. 6(1)(b) GDPR.",
+      "retention": "Retention: unverified 7 days, otherwise up to 90 days after completion.",
+      "noMarketing": "No marketing."
+    },
+    "validation": {
+      "type": "Please choose a type.",
+      "slot": "Please choose a time.",
+      "name": "Please enter your name.",
+      "email": "Please enter a valid email.",
+      "plate": "Please enter the plate.",
+      "code": "Please enter the 6-digit code."
+    },
+    "submit": "Continue",
+    "submitting": "Checking …",
+    "verify": "Reserve appointment",
+    "verifying": "Reserving …",
+    "codeTitle": "Confirm email",
+    "codeSent": "Code sent to {{email}}.",
+    "slotTaken": "This time is no longer free. Please choose again:",
+    "nextSlots": "Next free times",
+    "errors": {
+      "400": "Check your input and try again.",
+      "404": "This booking page does not exist.",
+      "409": "That did not work. Please try again.",
+      "410": "Request expired. Please start again.",
+      "429": "Too many attempts. Please try later.",
+      "0": "No connection. Please try again.",
+      "default": "That did not work. Please try again."
+    },
+    "done": {
+      "title": "Appointment reserved",
+      "slot": "{{slot}} · {{type}}",
+      "pending": "The workshop confirms by email.",
+      "holdUntil": "Held until {{date}}."
+    }
+  },
+  "taskPackage": {
+    "add": "Add package",
+    "search": "Search package",
+    "loading": "Loading…",
+    "empty": "No matching package",
+    "added": "Package added",
+    "addFailed": "Package could not be added",
+    "more": "Narrow further packages with the search"
+  },
+  "bookingRequests": {
+    "title": "Booking requests",
+    "hintLabel": "About booking requests",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "type": "Type",
+    "slot": "Slot",
+    "holdUntil": "Held until",
+    "accept": "Accept",
+    "reject": "Reject",
+    "cancel": "Cancel",
+    "acceptTitle": "Accept request?",
+    "acceptConfirm": "Accept",
+    "accepted": "Request accepted",
+    "rejectTitle": "Reject request?",
+    "rejectConfirm": "Reject",
+    "rejected": "Request rejected",
+    "reason": "Reason",
+    "reasons": {
+      "NO_CAPACITY": "No capacity",
+      "SERVICE_NOT_OFFERED": "Service not offered",
+      "CONTACT_US": "Please call us",
+      "OTHER": "Other"
+    },
+    "empty": "No open requests",
+    "loadFailed": "Could not load requests",
+    "acceptFailed": "Accept failed",
+    "rejectFailed": "Reject failed"
   }
 }

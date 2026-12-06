@@ -20,12 +20,15 @@ import {
 } from './bank-reconciliation.dto.js';
 import { BankAllocationService } from './bank-allocation.service.js';
 import {
+  BankCandidatesDto,
+  BankCandidatesQueryDto,
   BankSuggestionsDto,
   BankTransactionActionDto,
   ConfirmBankTransactionDto,
   IgnoreBankTransactionDto,
   UndoBankTransactionDto,
 } from './bank-matching.dto.js';
+import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
@@ -40,12 +43,22 @@ export class BankReconciliationController {
     private readonly bankReconciliation: BankReconciliationService,
     private readonly suggestions: BankSuggestionsService,
     private readonly allocations: BankAllocationService,
+    private readonly candidates: BankCandidatesService,
   ) {}
 
   @Get('transactions/:id/suggestions')
   @ApiOkResponse({ type: BankSuggestionsDto })
   listSuggestions(@Param('id') id: string): Promise<BankSuggestionsDto> {
     return this.suggestions.list(id);
+  }
+
+  @Get('transactions/:id/candidates')
+  @ApiOkResponse({ type: BankCandidatesDto })
+  searchCandidates(
+    @Param('id') id: string,
+    @Query() query: BankCandidatesQueryDto,
+  ): Promise<BankCandidatesDto> {
+    return this.candidates.search(id, query.q ?? '');
   }
 
   @Post('transactions/:id/confirm')

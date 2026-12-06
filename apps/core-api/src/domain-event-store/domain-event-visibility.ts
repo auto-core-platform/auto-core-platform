@@ -23,14 +23,16 @@ export type VisibleDomainEventsQuery = {
   | { siteIds?: never; eventType?: never; serviceJobPolicy: ServiceJobPolicy }
 );
 
-const SERVICE_JOB_EVENT: Record<ServiceJobPolicy, string> = {
+/** Event type a job may read; `undefined` means every type of its own tenant (webhook fan-out). */
+const SERVICE_JOB_EVENT: Record<ServiceJobPolicy, string | undefined> = {
   'workshop-estimate-decided': DOMAIN_EVENT_TYPES.workshopEstimateDecidedV1,
+  'webhook-fanout': undefined,
 };
 
 function authorizeServiceQuery(
   tenantId: string,
   policy: ServiceJobPolicy,
-): string {
+): string | undefined {
   const user = TenantContextStorage.getUser();
   if (
     user?.tenantId !== tenantId ||

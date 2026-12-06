@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test, TestingModule } from '@nestjs/testing';
 import { AttendanceEventSource, AttendanceEventType } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -28,6 +29,8 @@ describe('HrAttendanceService', () => {
     leaveRequest: {
       aggregate: jest.Mock;
     };
+    laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
+    workshopTask: { updateMany: jest.Mock };
   };
   let identity: {
     resolveMe: jest.Mock;
@@ -36,6 +39,7 @@ describe('HrAttendanceService', () => {
   let tenantContext: {
     getTenantId: jest.Mock;
   };
+  let realtime: { emitEntityUpdated: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -58,6 +62,11 @@ describe('HrAttendanceService', () => {
       leaveRequest: {
         aggregate: jest.fn(),
       },
+      laborEntry: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     identity = {
       resolveMe: jest.fn().mockResolvedValue({
@@ -73,16 +82,101 @@ describe('HrAttendanceService', () => {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
     };
 
+    realtime = { emitEntityUpdated: jest.fn() };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HrAttendanceService,
         { provide: PrismaService, useValue: prisma },
         { provide: HrIdentityService, useValue: identity },
         { provide: TenantContextService, useValue: tenantContext },
+        { provide: DashboardRealtimeService, useValue: realtime },
       ],
     }).compile();
 
     service = module.get<HrAttendanceService>(HrAttendanceService);
+  });
+
+  describe('punchMe closes open labor time (AUT-1478)', () => {
+    const created = (type: AttendanceEventType) => ({
+      id: 'evt-x',
+      tenant_id: 'tenant-1',
+      employee_id: 'emp-1',
+      type,
+      source: AttendanceEventSource.SELF,
+      occurred_at: new Date(),
+      note: null,
+      createdAt: new Date(),
+    });
+
+    it.each([
+      AttendanceEventType.CLOCK_OUT,
+      AttendanceEventType.PAUSE,
+      AttendanceEventType.DOCTOR,
+    ])('%s closes the open labor entry tenant-scoped and pauses the task', async (type) => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(created(type));
+      prisma.laborEntry.findMany.mockResolvedValue([
+        { id: 'le-1', workshop_task_id: 'task-1' },
+      ]);
+
+      await service.punchMe(type);
+
+      expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-1', ended_at: null },
+        }),
+      );
+      const update = prisma.laborEntry.updateMany.mock.calls[0][0];
+      expect(update.where).toEqual({
+        id: 'le-1',
+        tenant_id: 'tenant-1',
+        ended_at: null,
+      });
+      expect(update.data.ended_at).toEqual(
+        prisma.attendanceEvent.create.mock.calls[0][0].data.occurred_at,
+      );
+      expect(prisma.workshopTask.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-1', id: 'task-1' }),
+          data: { status: 'PAUSED' },
+        }),
+      );
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'task-1',
+      });
+    });
+
+    it('CLOCK_OUT without open labor entry writes no labor updates', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        created(AttendanceEventType.CLOCK_OUT),
+      );
+
+      await service.punchMe(AttendanceEventType.CLOCK_OUT);
+
+      expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+      expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
+      expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
+    });
+
+    it('CLOCK_IN never touches labor entries', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.attendanceEvent.create.mockResolvedValue(
+        created(AttendanceEventType.CLOCK_IN),
+      );
+
+      await service.punchMe(AttendanceEventType.CLOCK_IN);
+
+      expect(prisma.laborEntry.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('punchMe & State Transitions', () => {
@@ -112,6 +206,25 @@ describe('HrAttendanceService', () => {
           source: AttendanceEventSource.SELF,
         }),
       });
+    });
+
+    it('rejects a self punch when a later event exists (AUT-1375) and stores nothing', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const attempt = service.punchMe(AttendanceEventType.PAUSE);
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+      });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-1' },
+        }),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
     });
 
     it('PAUSE while CLOCKED_OUT returns 409 Conflict', async () => {
@@ -254,6 +367,29 @@ describe('HrAttendanceService', () => {
       });
     });
 
+    it('rejects a manager punch without occurredAt when a later event exists (AUT-1375)', async () => {
+      prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const attempt = service.punchEmployee({
+        employeeId: 'emp-2',
+        type: AttendanceEventType.PAUSE,
+      });
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+      });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-2' },
+        }),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException if target employee is not found', async () => {
       prisma.employee.findFirst.mockResolvedValue(null);
 
@@ -279,6 +415,104 @@ describe('HrAttendanceService', () => {
           occurredAt: '2026-08-22T07:59:59Z',
         }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    describe('future occurredAt', () => {
+      const lastEvent = {
+        type: AttendanceEventType.CLOCK_OUT,
+        occurred_at: new Date('2020-01-01T00:00:00Z'),
+      };
+
+      beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
+        prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+        prisma.attendanceEvent.findFirst.mockResolvedValue(lastEvent);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('rejects occurredAt beyond the tolerance with a coded 400 and stores nothing', async () => {
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt: '2026-08-22T10:02:01Z',
+        });
+        await expect(call).rejects.toBeInstanceOf(BadRequestException);
+        await expect(call).rejects.toMatchObject({
+          response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+        });
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['2026-08-22T12:02:00+02:00', true],
+        ['2026-08-22T12:02:01+02:00', false],
+        ['2026-08-22T09:02:01-01:00', false],
+      ])('compares offset timestamp %s as an instant (accepted: %s)', async (occurredAt, accepted) => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date(occurredAt),
+          note: null,
+        });
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt,
+        });
+        if (accepted) {
+          await expect(call).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+        } else {
+          await expect(call).rejects.toMatchObject({
+            response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+          });
+          expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+        }
+      });
+
+      it('scopes the employee and last-event lookups to the tenant', async () => {
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+            occurredAt: '2026-08-23T10:00:00Z',
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+        expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+      });
+
+      it('accepts occurredAt exactly at the tolerance boundary', async () => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date('2026-08-22T10:02:00Z'),
+          note: null,
+        });
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+            occurredAt: '2026-08-22T10:02:00Z',
+          }),
+        ).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+        expect(prisma.attendanceEvent.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              occurred_at: new Date('2026-08-22T10:02:00Z'),
+            }),
+          }),
+        );
+      });
     });
   });
 

@@ -33,6 +33,7 @@ import { CustomerConsentModule } from './customer-consent/customer-consent.modul
 import { FinanceModule } from './finance/finance.module.js';
 import { LegacyOpenItemModule } from './legacy-document/legacy-open-item.module.js';
 import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliation.module.js';
+import { DunningModule } from './dunning/dunning.module.js';
 import { BrandModule } from './brand/brand.module.js';
 import { SalesOrderModule } from './sales/sales-order/sales-order.module.js';
 import { WorkshopModule } from './workshop/workshop.module.js';
@@ -65,6 +66,7 @@ import { HrModule } from './hr/hr.module.js';
 import { PartsRequisitionModule } from './parts-requisition/parts-requisition.module.js';
 import { HealthController } from './health.controller.js';
 import { StockTransferModule } from './stock-transfer/stock-transfer.module.js';
+import { InventoryCountModule } from './inventory-count/inventory-count.module.js';
 import { DocumentBrandingModule } from './document-branding/document-branding.module.js';
 import { AppObservabilityModule } from './common/observability/observability.module.js';
 import { LoanerVehiclesModule } from './loaner-vehicles/loaner-vehicles.module.js';
@@ -114,6 +116,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     FinanceModule,
     LegacyOpenItemModule,
     BankReconciliationModule,
+    DunningModule,
     BrandModule,
     SalesOrderModule,
     WorkshopModule,
@@ -136,6 +139,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SiteModule,
     MePermissionsModule,
     StockTransferModule,
+    InventoryCountModule,
     AuthModule,
     ScopeEpochModule,
     PlatformAdminModule,

@@ -99,6 +99,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',
   ),
+  'PlatformAdminController.inviteAdmin': classified(
+    'platform_admin',
+    'Platform super-admin only. Invites the first tenant admin into an explicit tenant.',
+  ),
   'PlatformAdminController.update': classified(
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',
@@ -126,6 +130,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'PublicEstimateApprovalController.readTyrePhoto': classified(
     'public',
     'Customer estimate tyre photo by signed token. Throttled.',
+  ),
+  'PublicOnlineBookingController.getProfile': classified(
+    'public',
+    'Site profile and bookable types by public slug. Per-IP throttle, generic 404, no customer data.',
   ),
   'PublicOnlineBookingController.listSlots': classified(
     'public',

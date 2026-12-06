@@ -1,0 +1,71 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { InventoryCountScope, InventoryCountStatus } from '@prisma/client';
+
+export class InventoryCountEntryResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() quantity!: string;
+  @ApiProperty() countedAt!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) countedByUserId!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) countedByUserName!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) installationId!:
+    string | null;
+  @ApiProperty() ledgerSeqAtCount!: string;
+}
+
+export class InventoryCountLineResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() catalogItemId!: string;
+  @ApiProperty() sku!: string;
+  @ApiProperty() itemName!: string;
+  @ApiProperty() locationId!: string;
+  @ApiProperty() locationCode!: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Hidden (null) while a blind count is in progress.',
+  })
+  expectedQtySnapshot!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Catalog cost price; values the difference.',
+  })
+  unitCost!: string | null;
+  @ApiProperty() addedOnScanner!: boolean;
+  @ApiPropertyOptional({ type: String, nullable: true }) countedQty!:
+    string | null;
+  @ApiProperty({ type: [InventoryCountEntryResponseDto] })
+  entries!: InventoryCountEntryResponseDto[];
+}
+
+export class InventoryCountResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() countNumber!: string;
+  @ApiProperty() siteId!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) description!:
+    string | null;
+  @ApiProperty({ enum: InventoryCountScope }) scope!: InventoryCountScope;
+  @ApiPropertyOptional({ type: String, nullable: true }) rootLocationId!:
+    string | null;
+  @ApiProperty({ type: [String] }) itemIds!: string[];
+  @ApiProperty() effectiveDate!: string;
+  @ApiProperty() blindCount!: boolean;
+  @ApiProperty({ enum: InventoryCountStatus }) status!: InventoryCountStatus;
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: [String] }) finishedCounterIds!: string[];
+  @ApiPropertyOptional({ type: String, nullable: true }) openedAt!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) completedAt!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) postedAt!:
+    string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) cancelledAt!:
+    string | null;
+  @ApiProperty() createdAt!: string;
+  @ApiProperty() lineCount!: number;
+  @ApiProperty() countedLineCount!: number;
+  @ApiProperty({ type: [InventoryCountLineResponseDto] })
+  lines!: InventoryCountLineResponseDto[];
+}

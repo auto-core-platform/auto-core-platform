@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
@@ -101,7 +102,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.listLegalEntities': op(
     'legal_entity.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.getAccountingProfile': op(
@@ -117,7 +118,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.getLegalEntity': op(
     'legal_entity.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.createLegalEntity': op(
@@ -278,8 +279,25 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'TenantApiKeyController.list': op('api_key.read', ADMINS, 'tenant'),
   'TenantApiKeyController.create': op('api_key.create', ADMINS, 'tenant'),
   'TenantApiKeyController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
+  'WebhookEndpointController.list': op('api_key.read', ADMINS, 'tenant'),
+  'WebhookEndpointController.create': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.rotate': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.testPing': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.enable': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.listDeliveries': op(
+    'api_key.read',
+    ADMINS,
+    'tenant',
+  ),
+  'WebhookEndpointController.replay': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'ScannerIntegrationController.list': op('api_key.read', ADMINS, 'tenant'),
   'ScannerIntegrationController.options': op('api_key.read', ADMINS, 'tenant'),
+  'ScannerIntegrationController.listDuplicateWrites': op(
+    'api_key.read',
+    ADMINS,
+    'tenant',
+  ),
   'ScannerIntegrationController.listRequests': op(
     'api_key.read',
     ADMINS,
@@ -441,6 +459,23 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'online_booking.appointment_type.manage',
     BACK_OFFICE,
     'tenant',
+  ),
+  'OnlineBookingRequestsController.list': op(
+    'online_booking.request.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRequestsController.accept': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'OnlineBookingRequestsController.reject': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
   ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
   'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),

@@ -131,6 +131,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopPackageLineController.addTaskPackage': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.addTaskLineFromCatalog': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,
@@ -606,6 +612,23 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'tyre.set.inspect',
     BACK_OFFICE_TECH,
     'site',
+  ),
+  'TyreReceiptController.generate': op(
+    'tyre.set.check_in',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreReceiptController.download': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
+  'TyreReceiptController.addSignature': op(
+    'tyre.set.check_in',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
   ),
   'TyreMeasurementController.createForOrder': op(
     'tyre.measurement.create',

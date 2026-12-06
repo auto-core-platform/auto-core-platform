@@ -50,6 +50,10 @@ export function serializeResult(
 
 export const serializeField = element;
 
+/** A complex element: `children` are already serialized fields, so nothing is escaped twice. */
+export const serializeGroup = (name: string, children: readonly string[]) =>
+  `<${name}>${children.join('')}</${name}>`;
+
 export type HealthState = 'Healthy' | 'Degraded' | 'Unhealthy';
 
 export type HealthFields = {

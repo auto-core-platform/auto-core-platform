@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { useEffect, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { setPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
@@ -34,6 +35,10 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => mockNavigate }
 })
 
+vi.mock('@/features/tyre-qr/tyre-label-scan-store', async (original) => ({
+  ...(await original<typeof import('@/features/tyre-qr/tyre-label-scan-store')>()),
+  openTyreLabelScanner: vi.fn(),
+}))
 vi.mock('@/hooks/useGlobalSearch')
 vi.mock('@/api/auth-session', async (original) => ({ ...await original<typeof import('@/api/auth-session')>(), useAuthSession: vi.fn() }))
 const accessState = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
@@ -135,7 +140,7 @@ const workshopOrder = {
   vehicle: { id: 'veh-1', year: 2020, make: 'VW', model: 'Golf' },
 }
 
-function mockSession(role: FixtureRole = 'ADMIN') {
+function mockSession(role: FixtureRole = 'ADMIN', tyreQrScanEnabled = false) {
   accessState.role = role
   vi.mocked(authSession.useAuthSession).mockReturnValue({
     data: {
@@ -144,6 +149,7 @@ function mockSession(role: FixtureRole = 'ADMIN') {
       activeRole: role,
       activeSiteId: 'site-1',
       platformRole: undefined,
+      tyreQrScanEnabled,
     },
   } as unknown as ReturnType<typeof authSession.useAuthSession>)
 }
@@ -794,5 +800,53 @@ describe('GlobalSearch context actions', () => {
     expect(screen.getByRole('option', { name: /Due for swap \(2\)/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('option', { name: /^Tyre set/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/tyre-storage?action=tyreSet.create', { replace: true })
+  })
+
+  describe('tyre label scan (AUT-1136)', () => {
+    const SET_ID = '3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
+
+    beforeEach(() => {
+      vi.mocked(openTyreLabelScanner).mockClear()
+    })
+
+    it('offers "Scan tyre label" on any page with the flag on and opens the sheet', () => {
+      mockSession('ADMIN', true)
+      renderOnRoute('/workshop/tyre-storage')
+
+      fireEvent.click(screen.getByRole('option', { name: /Scan tyre label/ }))
+
+      expect(openTyreLabelScanner).toHaveBeenCalledWith()
+    })
+
+    it('offers no scan action with the flag off', () => {
+      mockSession('ADMIN', false)
+      renderOnRoute('/workshop/tyre-storage')
+
+      expect(screen.queryByRole('option', { name: /Scan tyre label/ })).not.toBeInTheDocument()
+    })
+
+    it('opens the set when a label URL is pasted into the palette input', () => {
+      mockSession('ADMIN', true)
+      renderOnRoute('/workshop/tyre-storage')
+      const url = `https://app.example/workshop/tyre-storage/${SET_ID}`
+
+      fireEvent.paste(screen.getByRole('combobox'), { clipboardData: { getData: () => url } })
+
+      expect(openTyreLabelScanner).toHaveBeenCalledWith(url)
+    })
+
+    it('opens the set when a wedge scanner types a code and presses Enter, but not for ordinary text', () => {
+      mockSession('ADMIN', true)
+      renderOnRoute('/workshop/tyre-storage')
+      const input = screen.getByRole('combobox')
+
+      fireEvent.change(input, { target: { value: 'Muster' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(openTyreLabelScanner).not.toHaveBeenCalled()
+
+      fireEvent.change(input, { target: { value: '3F2A9C1E' } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(openTyreLabelScanner).toHaveBeenCalledWith('3F2A9C1E')
+    })
   })
 })

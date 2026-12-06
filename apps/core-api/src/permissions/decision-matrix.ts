@@ -229,7 +229,10 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
         useValue: {
           financeSettings: {
             findFirst: () =>
-              Promise.resolve({ bank_reconciliation_enabled: true }),
+              Promise.resolve({
+                bank_reconciliation_enabled: true,
+                dunning_enabled: true,
+              }),
           },
           tenant: {
             findFirst: () =>

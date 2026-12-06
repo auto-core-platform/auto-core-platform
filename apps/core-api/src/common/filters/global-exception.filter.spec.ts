@@ -1,4 +1,8 @@
 import {
+  assertCustomerNameOnUpdate,
+  assertCustomerNamePresent,
+} from '../../customer/customer-name.validation.js';
+import {
   ArgumentsHost,
   BadRequestException,
   ConflictException,
@@ -370,6 +374,38 @@ describe('GlobalExceptionFilter', () => {
       expect(mockJson.mock.calls[0][0]).not.toHaveProperty('matchedKeywords');
     },
   );
+
+  it('sends CUSTOMER_NAME_REQUIRED on the wire for a nameless customer (POST and PATCH share the helper)', () => {
+    const thrown = (run: () => void): unknown => {
+      try {
+        run();
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    };
+    const create = thrown(() =>
+      assertCustomerNamePresent({ first_name: '', last_name: ' ' }),
+    );
+    const patch = thrown(() =>
+      assertCustomerNameOnUpdate(
+        { type: 'PRIVATE', first_name: '', last_name: 'Muster' },
+        { last_name: '   ' },
+      ),
+    );
+
+    for (const exception of [create, patch]) {
+      mockJson.mockClear();
+      filter.catch(exception, mockHost);
+      expect(mockStatus).toHaveBeenLastCalledWith(HttpStatus.BAD_REQUEST);
+      expect(mockJson).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: 400,
+          code: 'CUSTOMER_NAME_REQUIRED',
+        }),
+      );
+    }
+  });
 
   it('uses an HTTP status fallback code for non-allowlisted HttpException responses', () => {
     const exception = new UnprocessableEntityException({

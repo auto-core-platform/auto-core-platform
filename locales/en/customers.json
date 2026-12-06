@@ -93,7 +93,8 @@
     "liftRestrictionFailed": "Could not lift restriction",
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
-    "noVehicleForService": "No vehicle found. Add a vehicle first to create a workshop order.",
+    "addVehicle": "Vehicle",
+    "noVehicleForService": "No vehicle yet. Your role can't add vehicles.",
     "tabs": {
       "activity": "Activity",
       "overview": "Overview",
@@ -237,7 +238,9 @@
     "checkFields": "Please check the marked fields.",
     "errors": {
       "email": "Please enter a valid e-mail address or leave the field empty.",
-      "invalid": "Please check this entry."
+      "invalid": "Please check this entry.",
+      "nameRequired": "Please enter a last or first name.",
+      "companyNameRequired": "Please enter a company name."
     },
     "type": "Type",
     "selectType": "Select type",
@@ -272,6 +275,11 @@
         "range": "Enter 0 to {{max}} days."
       },
       "save": "Save"
+    },
+    "priceGroup": {
+      "label": "Price group",
+      "none": "None",
+      "inactiveSuffix": "inactive"
     }
   },
   "activity": {

@@ -5,7 +5,7 @@
  */
 
 import type { SalesOrder } from '@/api/types'
-import { can, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
+import { can, canAny, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
 export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {
@@ -74,9 +74,29 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
+export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.update')
+}
+
+/** True while at least one line still holds picked stock on the pick location. */
+export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
+  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+}
+
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
 export function canEditInventoryItems(access: Access | null | undefined): boolean {
   return can(access, 'stock.item.update')
+}
+
+/** Mirrors the backend `stock.move` permission (OWNER, ADMIN, SALES; the server still decides per request). */
+export function canMoveStock(access: Access | null | undefined): boolean {
+  return can(access, 'stock.move')
+}
+
+/** Mirrors the backend `vehicle.create` permission (the server still decides per request). */
+export function canCreateVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.create')
 }
 
 export function canOpenVehicle(access: Access | null | undefined): boolean {
@@ -198,8 +218,18 @@ export function canWriteTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.update')
 }
 
+/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
+export function canCreateTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
+}
+
 /** Printing a tyre-set tag is available to any viewer with an active session role. */
 export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
+}
+
+/** Scanning a tyre label needs the same sign-in as reading tyre sets; the API (resolve) enforces the rest. */
+export function canScanTyreLabel(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
 }
 
@@ -211,4 +241,14 @@ export function canCreateStockTransfer(access: Access | null | undefined): boole
 /** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */
 export function canApproveOrRejectStockTransferRole(access: Access | null | undefined): boolean {
   return can(access, 'stock.transfer.approve')
+}
+
+/** Tick and untick in "Reifen vorbereiten" reuse the backend permission `tyre.set.inspect`. */
+export function canPrepareTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.inspect')
+}
+
+/** The backend lets TECH (inspect, no tyre.set.read) read the prepare list, so either permission opens it. */
+export function canOpenTyrePrepareList(access: Access | null | undefined): boolean {
+  return canAny(access, ['tyre.set.read', 'tyre.set.inspect'])
 }

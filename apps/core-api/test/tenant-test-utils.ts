@@ -491,7 +491,10 @@ export async function purgeTestInventoryTransactions(
     await prisma.$transaction(async (tx) => {
       await enableLegacyMigrationPurgeFlag(tx);
       await tx.inventoryTransaction.deleteMany({
-        where: { tenant_id: tenantId, reversal_of_transaction_id: { not: null } },
+        where: {
+          tenant_id: tenantId,
+          reversal_of_transaction_id: { not: null },
+        },
       });
       await tx.inventoryTransaction.deleteMany({
         where: { tenant_id: tenantId },
@@ -506,6 +509,24 @@ export async function cleanupTestTenantGraph(
 ): Promise<void> {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
+  await tenantPrisma.webhookDelivery.deleteMany({});
+  await runWithTenantContext(tenantId, async () => {
+    await prisma.$transaction(async (tx) => {
+      await enableLegacyMigrationPurgeFlag(tx);
+      await tx.inventoryCountEntry.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+      await tx.inventoryCountLine.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+      await tx.inventoryCount.deleteMany({ where: { tenant_id: tenantId } });
+      await tx.inventoryCountSequence.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    });
+  });
+  await tenantPrisma.scannerReceipt.deleteMany({});
+  await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
   await tenantPrisma.scannerStorageMapping.deleteMany({});
   await tenantPrisma.scannerUserLink.deleteMany({});
@@ -516,6 +537,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleParty.deleteMany({});
   await tenantPrisma.vehicleNotice.deleteMany({});
   await tenantPrisma.pickerlContactLog.deleteMany({});
+  await tenantPrisma.customerDunningBlock.deleteMany({});
+  await tenantPrisma.invoiceDunningState.deleteMany({});
   await tenantPrisma.customerNote.deleteMany({});
   await tenantPrisma.vehicleInspectionRecord.deleteMany({});
   await tenantPrisma.inspectionExchangeEvent.deleteMany({});
@@ -555,6 +578,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.partsReservation.deleteMany({});
   await tenantPrisma.partsRequisitionLine.deleteMany({});
   await tenantPrisma.partsRequisition.deleteMany({});
+  await tenantPrisma.catalogItemDefaultLocation.deleteMany({});
   await tenantPrisma.inventoryStock.deleteMany({});
   await tenantPrisma.inventoryValuation.deleteMany({});
   await tenantPrisma.purchaseOrderItem.deleteMany({});
@@ -722,6 +746,10 @@ export async function cleanupTestTenantGraph(
   }
   await prisma.$executeRawUnsafe(
     `DELETE FROM import_sources WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM domain_event_consumer_progress WHERE tenant_id = $1`,
     tenantId,
   );
   await prisma.tenant.deleteMany({ where: { id: tenantId } });

@@ -1,7 +1,8 @@
 import { can } from '@/access/access'
-import { Bookmark, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { Bookmark, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { canManageSharedSavedViews } from '@/features/actions/action-role-predicates'
+import { canManageSharedSavedViews, canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { canEditSavedView } from '@/features/actions/saved-view-actions'
 import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViewsProvider'
 import type { PaletteContextActionSection } from './global-search-context-actions'
@@ -35,6 +36,7 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings
   'tyre-storage': 'tabs.tyreStorage',
   team: 'tabs.team',
   'api-keys': 'tabs.apiKeys',
+  webhooks: 'tabs.webhooks',
   'scanner': 'tabs.scanner',
   'audit-logs': 'tabs.auditLogs',
   notifications: 'tabs.notifications',
@@ -61,6 +63,7 @@ export function getSettingsSection(
   navigation: QuickActionSection,
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
+  publicApiWriteEnabled = false,
 ): QuickActionSection {
   // Same rule as the settings page: only members who manage the team see the admin-only tabs.
   const canManage = can(context.access, 'member.read')
@@ -68,14 +71,31 @@ export function getSettingsSection(
 
   return {
     heading: i18n.t('nav:modules.settings'),
-    items: getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access))
-      .map((tab) => ({
+    items: [
+      ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled).map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
         label: i18n.t(`settings:${SETTINGS_TAB_LABEL_KEYS[tab]}`),
         description: i18n.t('nav:modules.settings'),
-      }))
-      .filter((item) => !linked.has(item.href)),
+      })),
+      // Section inside the labor tab; owners and admins maintain price groups.
+      ...(canManage
+        ? [
+            {
+              href: `${getSettingsSectionPath('labor')}#price-groups`,
+              icon: Settings,
+              label: i18n.t('settings:labor.priceGroups.title'),
+              description: i18n.t('nav:modules.settings'),
+            },
+            {
+              href: `${getSettingsSectionPath('scanner')}#duplicate-writes`,
+              icon: Settings,
+              label: i18n.t('settings:scanner.duplicates.heading'),
+              description: i18n.t('nav:modules.settings'),
+            },
+          ]
+        : []),
+    ].filter((item) => !linked.has(item.href)),
   }
 }
 
@@ -182,6 +202,24 @@ export function getSavedViewManageSection(
   return items.length > 0 ? { heading: i18n.t('nav:globalSearch.savedViews.manageHeading'), items } : null
 }
 
+/** Cmd+K entry "Reifen vorbereiten öffnen": only while the site setting is on and the member may read tyre sets. */
+function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): QuickActionSection[] {
+  if (!enabled || !canOpenTyrePrepareList(context.access)) return []
+  return [
+    {
+      heading: i18n.t('nav:globalSearch.quickActions.tyrePrepare.heading'),
+      items: [
+        {
+          href: APP_ROUTE_PATHS.tyreStoragePrepare,
+          icon: PackageCheck,
+          label: i18n.t('nav:globalSearch.quickActions.tyrePrepare.label'),
+          description: i18n.t('nav:globalSearch.quickActions.tyrePrepare.description'),
+        },
+      ],
+    },
+  ]
+}
+
 /** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
   return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
@@ -198,15 +236,17 @@ export function getPaletteSections(
   savedViews: readonly SavedView[] = [],
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
+  tyrePrepareListEnabled = false,
+  publicApiWriteEnabled = false,
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
   const navigation = getNavigationSection(context)
-  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled)] : []
+  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled, publicApiWriteEnabled)] : []
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

@@ -9,6 +9,7 @@
  * the relevant factory here so that mock data never drifts from the real API shape.
  */
 
+import type { InventoryCount, InventoryCountLine } from '../../src/api/inventory-counts';
 import type { StockTransfer } from '../../src/api/stock-transfers';
 
 // ---------------------------------------------------------------------------
@@ -371,6 +372,7 @@ type MockSalesOrder = {
   customer: MockCustomer;
   vehicle: MockVehicle | null;
   invoice: null;
+  items: unknown[];
   total_amount: string;
   createdAt: string;
   updatedAt: string;
@@ -385,6 +387,7 @@ export const createMockSalesOrder = (
   customer: createMockCustomer(),
   vehicle: createMockVehicle(),
   invoice: null,
+  items: [],
   total_amount: '0.00',
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
@@ -709,6 +712,11 @@ type MockLegalEntity = {
   representatives: string | null;
   payment_terms_days: number | null;
   payment_terms_text: string | null;
+  shop_supplies_enabled: boolean;
+  shop_supplies_percent: string | null;
+  shop_supplies_base: 'LABOR' | 'PARTS' | 'BOTH';
+  shop_supplies_cap_net: string | null;
+  shop_supplies_revenue_group: string | null;
   seller_readiness: {
     is_ready: boolean;
     missing_fields: string[];
@@ -846,6 +854,11 @@ export const createMockLegalEntity = (
   representatives: null,
   payment_terms_days: 14,
   payment_terms_text: null,
+  shop_supplies_enabled: false,
+  shop_supplies_percent: null,
+  shop_supplies_base: 'BOTH',
+  shop_supplies_cap_net: null,
+  shop_supplies_revenue_group: null,
   seller_readiness: {
     is_ready: false,
     missing_fields: ['vat_id', 'payment_terms'],
@@ -1060,5 +1073,49 @@ export const createMockAgentProposal = (overrides: Record<string, unknown> = {})
   expires_at: '2030-10-11T12:00:00.000Z',
   created_at: '2030-10-04T12:00:00.000Z',
   updated_at: '2030-10-04T12:00:00.000Z',
+  ...overrides,
+});
+
+// Typed against the hosted contract, so the mocks cannot drift from the real stocktake response.
+export const createMockInventoryCountLine = (
+  overrides: Partial<InventoryCountLine> = {},
+): InventoryCountLine => ({
+  id: 'count-line-1',
+  catalogItemId: 'catalog-1',
+  sku: 'FILTER-01',
+  itemName: 'Oil Filter',
+  locationId: 'bin-1',
+  locationCode: 'BIN-A1',
+  expectedQtySnapshot: '10',
+  unitCost: '5.00',
+  addedOnScanner: false,
+  countedQty: null,
+  entries: [],
+  ...overrides,
+});
+
+export const createMockInventoryCount = (
+  overrides: Partial<InventoryCount> = {},
+): InventoryCount => ({
+  id: 'count-1',
+  countNumber: 'IV-2026-0001',
+  siteId: 'site-1',
+  description: null,
+  scope: 'SITE',
+  rootLocationId: null,
+  itemIds: [],
+  effectiveDate: '2026-12-05',
+  blindCount: false,
+  status: 'DRAFT',
+  version: 1,
+  finishedCounterIds: [],
+  openedAt: null,
+  completedAt: null,
+  postedAt: null,
+  cancelledAt: null,
+  createdAt: '2026-12-05T08:00:00.000Z',
+  lineCount: 0,
+  countedLineCount: 0,
+  lines: [],
   ...overrides,
 });

@@ -1,53 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
-import { useForm, useFieldArray, type FieldPath, type UseFormReturn } from 'react-hook-form'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useForm, useFieldArray, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Loader2 } from 'lucide-react'
-import type { components } from '@/api/generated/openapi'
-import { getBadRequestFields, normalizeApiError, translateApiError } from '@/api/api-error'
+import { translateApiError } from '@/api/api-error'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
-import { TyreWheelFields } from './TyreWheelFields'
+import { TyreAxleFields, copyFrontDetailsToRear } from './TyreAxleFields'
+import { FRONT, REAR, SPARE_INDEX, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
+import { applyServerErrors, getInitialFormValues, hasCompleteTreads, newWheel, toPayload, type Payload } from './tyre-measurement-payload'
+import type { components } from '@/api/generated/openapi'
 
-type Payload = components['schemas']['CreateTyreMeasurementDto']
-type Wheel = components['schemas']['CreateTyreWheelDto']
 type Measurement = components['schemas']['TyreMeasurementResponseDto']
-type TreadField = 'treadInnerMm' | 'treadMiddleMm' | 'treadOuterMm'
-export type TyreMeasurementValues = Omit<Payload, 'wheels'> & {
-  wheels: (Omit<Wheel, TreadField> & Partial<Pick<Wheel, TreadField>>)[]
-}
-const POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const
-
-function newWheel(position: Wheel['position'], initial?: Measurement): TyreMeasurementValues['wheels'][number] {
-  const base: TyreMeasurementValues['wheels'][number] = {
-    position,
-    treadInnerMm: undefined,
-    treadMiddleMm: undefined,
-    treadOuterMm: undefined,
-    season: 'SUMMER',
-    construction: 'RADIAL',
-    winterMarking: 'NONE',
-    brand: '',
-    model: '',
-    size: '',
-    dot: '',
-  }
-  const previous = initial?.wheels.find((wheel) => wheel.position === position)
-  if (!previous) return base
-  return {
-    ...base,
-    season: previous.season,
-    construction: previous.construction,
-    winterMarking: previous.winterMarking,
-    brand: previous.brand,
-    model: previous.model,
-    size: previous.size,
-    dot: previous.dot,
-  }
-}
+type Form = UseFormReturn<TyreMeasurementValues>
 
 export type TyreMeasurementFormState = { isDirty: boolean; isSubmitting: boolean }
 
@@ -55,6 +24,14 @@ type Props = {
   onStateChange?: (state: TyreMeasurementFormState) => void
   onSave: (body: Payload) => Promise<unknown>
   initial?: Measurement
+  /** Season of the tyre set: inherited by all wheels. Without it the form asks for the season once. */
+  season?: Season
+  /** The caller asks for the season elsewhere and syncs it with `form.setValue('season', …)`. */
+  seasonAskedElsewhere?: boolean
+  /** Prefilled axle details show as a summary with a change button. */
+  collapseDetails?: boolean
+  /** The caller has its own discard guard; a form reset would drop caller-synced values (season, prefill). */
+  hideDiscard?: boolean
   disabled?: boolean
   submitLabel?: string
   onPhoto?: (file: File) => Promise<string>
@@ -62,27 +39,23 @@ type Props = {
   mediaUrls?: Record<string, string>
 }
 
-function getServerFieldPath(path: string, body: Payload): FieldPath<Payload> | null {
-  if (path === 'weightClass') return path
-  const match = /^wheels\.(\d+)\.(treadInnerMm|treadMiddleMm|treadOuterMm|dot|season|construction|winterMarking|brand|model|size)$/.exec(path)
-  if (!match || !body.wheels[Number(match[1])]) return null
-  const field = match[2] as keyof Omit<Wheel, 'position' | 'mediaId'>
-  return `wheels.${Number(match[1])}.${field}`
+const ENTER_FIELDS = 'input:not([type=checkbox]):not([type=file]):not([type=hidden]), select'
+
+/** Enter moves to the next field and never submits. Tread fields chain among themselves (FL → FR → RL → RR → Reserve). */
+function handleEnterKey(event: KeyboardEvent<HTMLFormElement>) {
+  const target = event.target
+  if (event.key !== 'Enter' || !(target instanceof HTMLInputElement) || !event.currentTarget.contains(target)) return
+  if (target.type === 'checkbox' || target.type === 'file') return
+  event.preventDefault()
+  const group = target.hasAttribute('data-tread') ? '[data-tread]' : ENTER_FIELDS
+  const fields = [...event.currentTarget.querySelectorAll<HTMLElement>(group)]
+    .filter((field) => !(field as HTMLInputElement).disabled)
+  const next = fields[fields.indexOf(target) + 1]
+  if (next) next.focus()
+  else target.blur()
 }
 
-function getServerFieldErrors(error: unknown, body: Payload, invalidMessage: string) {
-  const normalized = normalizeApiError(error)
-  const dotIndex = body.wheels.findIndex((wheel) => wheel.position === normalized?.params.position)
-  if (normalized?.code?.startsWith('TYRE_DOT_') && dotIndex >= 0) {
-    return [{ path: `wheels.${dotIndex}.dot` as const, message: translateApiError(error) }]
-  }
-  return getBadRequestFields(error)
-    .map((path) => getServerFieldPath(path, body))
-    .filter((path): path is FieldPath<Payload> => path !== null)
-    .map((path) => ({ path, message: invalidMessage }))
-}
-
-function WeightClassField({ form }: { form: UseFormReturn<TyreMeasurementValues> }) {
+function WeightClassField({ form }: { form: Form }) {
   const { t } = useTranslation('workshop')
   const error = form.formState.errors.weightClass
   return (
@@ -94,6 +67,23 @@ function WeightClassField({ form }: { form: UseFormReturn<TyreMeasurementValues>
         {(['UP_TO_3500_KG', 'OVER_3500_KG'] as const).map((weight) => <option key={weight} value={weight}>{t(`tyreReport.weights.${weight}`)}</option>)}
       </select>
       {error && <p id="tyre-weight-class-error" className="text-sm text-destructive">{error.message}</p>}
+    </div>
+  )
+}
+
+function SeasonField({ form }: { form: Form }) {
+  const { t } = useTranslation('workshop')
+  const error = form.formState.errors.season
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="tyre-season">{t('tyreReport.fields.season')}</Label>
+      <select id="tyre-season" className={`${mobileNativeSelectClass} min-h-11`}
+        aria-invalid={Boolean(error)} aria-describedby={error ? 'tyre-season-error' : undefined}
+        {...form.register('season', { required: t('tyreReport.invalidField') })}>
+        <option value="" disabled>—</option>
+        {(['SUMMER', 'WINTER', 'ALL_SEASON'] as const).map((season) => <option key={season} value={season}>{t(`tyreReport.seasons.${season}`)}</option>)}
+      </select>
+      {error && <p id="tyre-season-error" className="text-sm text-destructive">{error.message}</p>}
     </div>
   )
 }
@@ -118,78 +108,41 @@ function FormStatusMessages({ pending, error, pendingText }: { pending: boolean;
   return (
     <>
       {pending && <p role="status" className="text-sm text-muted-foreground">{pendingText}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" tabIndex={-1} data-form-error="" className="text-sm text-destructive">{error}</p>}
     </>
   )
 }
 
-function MeasurementSaveControls({ form, pending, disabled, submitLabel }: {
-  form: UseFormReturn<TyreMeasurementValues>
+/** Returned as an element (not a component) so a surrounding `DialogContent` finds the footer as a direct child and pins it. */
+function renderSaveFooter({ form, pending, disabled, submitLabel, hideDiscard, t }: {
+  form: Form
   pending: boolean
   disabled: boolean
   submitLabel?: string
+  hideDiscard?: boolean
+  t: TFunction<'workshop'>
 }) {
-  const { t } = useTranslation(['workshop', 'common'])
   const saving = form.formState.isSubmitting
-  const error = form.formState.errors.root
   const isLocked = disabled || saving
-  const canSave = !isLocked && !pending
   const defaultLabel = saving ? t('tyreReport.saving') : t('tyreReport.save')
-  const buttonLabel = submitLabel ?? defaultLabel
-
   return (
-    <>
-      <FormStatusMessages pending={pending} error={error?.message} pendingText={t('tyreReport.pendingPhoto')} />
-      <DialogFooter>
-        {form.formState.isDirty && (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button type="button" variant="outline" disabled={isLocked} className="min-h-11">
-                {t('tyreReport.discard')}
-              </Button>
-            </AlertDialogTrigger>
-            <DiscardDialogContent onConfirm={() => form.reset()} />
-          </AlertDialog>
-        )}
-        <Button type="submit" disabled={!canSave} className="min-h-11">
-          {saving && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
-          {buttonLabel}
-        </Button>
-      </DialogFooter>
-    </>
+    <DialogFooter className="sticky bottom-0 z-10 gap-2 bg-background pt-2">
+      {form.formState.isDirty && !hideDiscard && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" variant="outline" disabled={isLocked} className="min-h-11">
+              {t('tyreReport.discard')}
+            </Button>
+          </AlertDialogTrigger>
+          <DiscardDialogContent onConfirm={() => form.reset()} />
+        </AlertDialog>
+      )}
+      <Button type="submit" disabled={isLocked || pending} className="min-h-11">
+        {saving && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
+        {submitLabel ?? defaultLabel}
+      </Button>
+    </DialogFooter>
   )
-}
-
-function isTreadValue(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
-
-function hasCompleteTreads(wheels: TyreMeasurementValues['wheels']): wheels is Wheel[] {
-  return wheels.every((wheel) => {
-    if (!isTreadValue(wheel.treadMiddleMm)) return false
-    return isTreadValue(wheel.treadInnerMm) === isTreadValue(wheel.treadOuterMm)
-  })
-}
-
-function toCaptureWheel(wheel: TyreMeasurementValues['wheels'][number]): Wheel {
-  const captured: Wheel = { ...wheel, treadMiddleMm: wheel.treadMiddleMm as number }
-  if (!isTreadValue(captured.treadInnerMm)) delete captured.treadInnerMm
-  if (!isTreadValue(captured.treadOuterMm)) delete captured.treadOuterMm
-  return captured
-}
-
-function applyServerErrors(
-  error: unknown,
-  payload: Payload,
-  form: UseFormReturn<TyreMeasurementValues>,
-  invalidMessage: string,
-): FieldPath<Payload> | null {
-  const fieldErrors = getServerFieldErrors(error, payload, invalidMessage)
-  for (const { path, message } of fieldErrors) form.setError(path, { message })
-  const first = fieldErrors[0]
-  if (first) return first.path
-  form.setError('root', { message: translateApiError(error) })
-  return null
 }
 
 async function uploadWheelPhoto({
@@ -222,18 +175,19 @@ function useFormStateSync(
   }, [onStateChange])
 }
 
-function usePendingFieldFocus(
-  saving: boolean,
-  form: UseFormReturn<TyreMeasurementValues>,
-) {
-  const pendingFocus = useRef<FieldPath<Payload> | null>(null)
+type FocusKind = 'field' | 'root'
+
+/** After a failed save the first invalid field (or the form error) gets focus once the form is editable again. */
+function useErrorFocus(formRef: RefObject<HTMLFormElement | null>, saving: boolean) {
+  const pendingFocus = useRef<FocusKind | null>(null)
   useEffect(() => {
-    if (!saving && pendingFocus.current) {
-      form.setFocus(pendingFocus.current)
-      pendingFocus.current = null
-    }
-  }, [saving, form])
-  return pendingFocus
+    const kind = pendingFocus.current
+    if (saving || !kind) return
+    pendingFocus.current = null
+    const selector = kind === 'root' ? '[data-form-error]' : '[aria-invalid="true"]'
+    formRef.current?.querySelector<HTMLElement>(selector)?.focus()
+  }, [saving, formRef])
+  return (kind: FocusKind | null) => { pendingFocus.current = kind }
 }
 
 function SpareWheelToggle({
@@ -255,40 +209,48 @@ function SpareWheelToggle({
   )
 }
 
-function getInitialFormValues(initial?: Measurement): TyreMeasurementValues {
-  return {
-    weightClass: initial?.weightClass ?? 'UP_TO_3500_KG',
-    wheels: POSITIONS.map((position) => newWheel(position, initial)),
-  }
+type AxlesProps = {
+  form: Form
+  hasSpare: boolean
+  modes: ReturnType<typeof deriveAxleModes>
+  onPhoto?: (file: File, index: number) => Promise<void>
+  mediaUrls: Record<string, string>
+  collapseDetails?: boolean
 }
 
-export function TyreMeasurementForm({ onSave, onStateChange, initial, disabled = false, submitLabel, onPhoto, pendingMediaIds = [], mediaUrls = {} }: Props) {
-  const { t } = useTranslation('workshop')
+function MeasurementAxles({ form, hasSpare, modes, onPhoto, mediaUrls, collapseDetails }: AxlesProps) {
+  const [rearSeparate, setRearSeparate] = useState(modes.rearSeparate)
+  const lastIndex = hasSpare ? SPARE_INDEX : REAR[1]
+  const shared = { form, lastIndex, onPhoto, mediaUrls, collapseDetails }
+  const changeRear = (separate: boolean) => {
+    if (!separate) copyFrontDetailsToRear(form)
+    setRearSeparate(separate)
+  }
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+      <TyreAxleFields {...shared} axle="front" indices={[...FRONT]} rearFollowsFront={!rearSeparate} initialPerWheel={modes.frontPerWheel} />
+      <TyreAxleFields {...shared} axle="rear" indices={[...REAR]} rearFollowsFront={false} initialPerWheel={modes.rearPerWheel}
+        separate={rearSeparate} onSeparateChange={changeRear} />
+      {hasSpare && <TyreAxleFields {...shared} axle="spare" indices={[SPARE_INDEX]} rearFollowsFront={false} initialPerWheel />}
+    </div>
+  )
+}
+
+function withDefaults({ disabled, pendingMediaIds, mediaUrls }: Props) {
+  return { disabled: disabled ?? false, pendingMediaIds: pendingMediaIds ?? [], mediaUrls: mediaUrls ?? {} }
+}
+
+function hasPendingPhoto(form: Form, pendingMediaIds: string[]) {
+  return form.watch('wheels').some((wheel) => wheel.mediaId && pendingMediaIds.includes(wheel.mediaId))
+}
+
+function toggleSpare(checked: boolean, append: (wheel: WheelValues) => void, remove: (index: number) => void, initial?: Measurement) {
+  if (checked) append(newWheel('SPARE', initial))
+  else remove(SPARE_INDEX)
+}
+
+function usePhotoCapture(form: Form, onPhoto: Props['onPhoto']) {
   const [uploading, setUploading] = useState(false)
-  const form = useForm<TyreMeasurementValues>({ defaultValues: getInitialFormValues(initial) })
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })
-  const wheels = form.watch('wheels')
-  const pending = wheels.some((wheel) => wheel.mediaId && pendingMediaIds.includes(wheel.mediaId))
-  const saving = form.formState.isSubmitting
-  const dirty = form.formState.isDirty
-
-  useFormStateSync(onStateChange, dirty, saving || uploading)
-  const pendingFocus = usePendingFieldFocus(saving, form)
-
-  const isBusy = disabled || uploading || pending
-  const save = form.handleSubmit(async (body) => {
-    if (isBusy || !hasCompleteTreads(body.wheels)) return
-    const payload: Payload = { ...body, wheels: body.wheels.map(toCaptureWheel) }
-    form.clearErrors()
-    pendingFocus.current = null
-    try {
-      await onSave(payload)
-      form.reset(body)
-    } catch (error) {
-      pendingFocus.current = applyServerErrors(error, payload, form, t('tyreReport.invalidField'))
-    }
-  })
-
   const capturePhoto = async (file: File, index: number) => {
     if (!onPhoto) return
     setUploading(true)
@@ -300,23 +262,85 @@ export function TyreMeasurementForm({ onSave, onStateChange, initial, disabled =
     if (mediaId) form.setValue(`wheels.${index}.mediaId`, mediaId, { shouldDirty: true })
     setUploading(false)
   }
+  return { uploading, capturePhoto: onPhoto ? capturePhoto : undefined }
+}
 
-  const toggleSpare = (checked: boolean) => {
-    if (checked) append(newWheel('SPARE', initial))
-    else remove(4)
-  }
+function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
+  form: Form
+  busy: boolean
+  onSave: Props['onSave']
+  requestFocus: (kind: FocusKind | null) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return form.handleSubmit(async (body) => {
+    if (busy || !hasCompleteTreads(body.wheels)) return
+    const payload = toPayload(body)
+    form.clearErrors()
+    requestFocus(null)
+    try {
+      await onSave(payload)
+      form.reset(body)
+    } catch (error) {
+      requestFocus(applyServerErrors(error, payload, form, t('tyreReport.invalidField')))
+    }
+  })
+}
 
+function MeasurementBody({ form, hasSpare, onToggleSpare, modes, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
+  onToggleSpare: (checked: boolean) => void
+  needsSeason: boolean
+  locked: boolean
+  pending: boolean
+}) {
+  const { t } = useTranslation('workshop')
   return (
-    <form noValidate onSubmit={save} className="min-w-0 space-y-4">
-      <fieldset disabled={disabled || saving || uploading} className="min-w-0 space-y-4">
+    <>
+      <fieldset disabled={locked} className="min-w-0 space-y-4">
         <WeightClassField form={form} />
-        <SpareWheelToggle hasSpare={fields.length === 5} onToggle={toggleSpare} />
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-          {fields.map((wheel, index) => <TyreWheelFields key={wheel.id} form={form} index={index} position={wheel.position}
-            onPhoto={onPhoto ? capturePhoto : undefined} mediaUrls={mediaUrls} />)}
-        </div>
+        {needsSeason && <SeasonField form={form} />}
+        <SpareWheelToggle hasSpare={hasSpare} onToggle={onToggleSpare} />
+        <MeasurementAxles form={form} hasSpare={hasSpare} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
       </fieldset>
-      <MeasurementSaveControls form={form} pending={pending} disabled={disabled || uploading} submitLabel={submitLabel} />
-    </form>
+      <FormStatusMessages pending={pending} error={form.formState.errors.root?.message} pendingText={t('tyreReport.pendingPhoto')} />
+    </>
   )
+}
+
+/**
+ * The form as parts, so a dialog can render the literal `<form>` itself: `DialogContent` pins the footer only when
+ * the form is its direct child and the `DialogFooter` a direct child of that form.
+ */
+export function useTyreMeasurementForm(props: Props) {
+  const { onSave, onStateChange, initial, season, submitLabel, onPhoto } = props
+  const { disabled, pendingMediaIds, mediaUrls } = withDefaults(props)
+  const { t } = useTranslation('workshop')
+  const formRef = useRef<HTMLFormElement>(null)
+  const [defaults] = useState(() => getInitialFormValues(initial, season))
+  const [modes] = useState(() => deriveAxleModes(defaults.wheels))
+  const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })
+  const { uploading, capturePhoto } = usePhotoCapture(form, onPhoto)
+  const pending = hasPendingPhoto(form, pendingMediaIds)
+  const saving = form.formState.isSubmitting
+
+  useFormStateSync(onStateChange, form.formState.isDirty, saving || uploading)
+  const requestFocus = useErrorFocus(formRef, saving)
+  const save = useMeasurementSubmit({ form, busy: disabled || uploading || pending, onSave, requestFocus })
+
+  const body = (
+    <MeasurementBody form={form} hasSpare={fields.length === 5} modes={modes} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
+      locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
+      onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
+  )
+  const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, hideDiscard: props.hideDiscard, t })
+  const formProps = {
+    ref: formRef, noValidate: true, onSubmit: save, onKeyDown: handleEnterKey,
+    className: 'min-w-0 space-y-4 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24',
+  }
+  return { formProps, body, footer, form }
+}
+
+export function TyreMeasurementForm({ header, children, ...props }: Props & { header?: ReactNode; children?: ReactNode }) {
+  const { formProps, body, footer } = useTyreMeasurementForm(props)
+  return <form {...formProps}>{header}{children}{body}{footer}</form>
 }

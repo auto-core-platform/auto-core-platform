@@ -1,0 +1,194 @@
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { describe, expect, it, jest } from '@jest/globals';
+import { ApiRootModule } from '../api-root.module.js';
+import { InvoicesController } from '../invoices/invoices.controller.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { listRegisteredRoutes } from '../permissions/route-inventory.js';
+import { SalesOrderController } from './sales-order/sales-order.controller.js';
+import { SalesController } from './sales.controller.js';
+
+type Handler = (...args: never[]) => unknown;
+type Route = {
+  controller: new (...args: never[]) => object;
+  handler: string;
+  method: string;
+  path: string;
+};
+
+const WRITES: Route[] = [
+  {
+    controller: SalesController,
+    handler: 'createDraft',
+    method: 'POST',
+    path: '/api/sales/invoices',
+  },
+  {
+    controller: SalesController,
+    handler: 'updateDraft',
+    method: 'PATCH',
+    path: '/api/sales/invoices/i1',
+  },
+  {
+    controller: SalesController,
+    handler: 'finalize',
+    method: 'PUT',
+    path: '/api/sales/invoices/i1/finalize',
+  },
+  {
+    controller: InvoicesController,
+    handler: 'createDraft',
+    method: 'POST',
+    path: '/api/invoices/drafts',
+  },
+  {
+    controller: InvoicesController,
+    handler: 'updateDiscounts',
+    method: 'PATCH',
+    path: '/api/invoices/i1/discounts',
+  },
+  {
+    controller: InvoicesController,
+    handler: 'issue',
+    method: 'PATCH',
+    path: '/api/invoices/i1/issue',
+  },
+  {
+    controller: InvoicesController,
+    handler: 'generatePdf',
+    method: 'POST',
+    path: '/api/invoices/i1/pdf',
+  },
+  {
+    controller: SalesOrderController,
+    handler: 'createInvoice',
+    method: 'POST',
+    path: '/api/sales-orders/o1/create-invoice',
+  },
+];
+
+const READS: Route[] = [
+  {
+    controller: SalesController,
+    handler: 'findAll',
+    method: 'GET',
+    path: '/api/sales/invoices',
+  },
+  {
+    controller: SalesController,
+    handler: 'findOne',
+    method: 'GET',
+    path: '/api/sales/invoices/i1',
+  },
+  {
+    controller: InvoicesController,
+    handler: 'getPdf',
+    method: 'GET',
+    path: '/api/invoices/i1/pdf',
+  },
+];
+
+function canActivate(role: string, route: Route): Promise<boolean> {
+  const resolver = new PermissionResolver({
+    tenantMember: {
+      findFirst: jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue({ role, demo_access_expires_at: null }),
+    },
+  } as never);
+  const request = {
+    user: { userId: 'uid-1', tenantId: 'tenant-1', role },
+    method: route.method,
+    path: route.path,
+  };
+  const context = {
+    getClass: () => route.controller,
+    getHandler: () =>
+      (route.controller.prototype as Record<string, Handler>)[route.handler],
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext;
+  return new PermissionGuard(resolver).canActivate(context);
+}
+
+const label = (r: Route) => `${r.controller.name}.${r.handler}`;
+
+describe('Sales invoicing permissions (AUT-1582)', () => {
+  it('registers the PermissionGuard on every sales, invoice and sales-order route', () => {
+    const routes = listRegisteredRoutes(ApiRootModule).filter((route) =>
+      /^(SalesController|InvoicesController|SalesOrderController)\./.test(
+        route.id,
+      ),
+    );
+
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) {
+      expect([route.id, route.guardTypes]).toEqual([
+        route.id,
+        expect.arrayContaining([PermissionGuard]),
+      ]);
+    }
+  });
+
+  it.each(WRITES.map((r) => [label(r), r] as const))(
+    'denies ACCOUNTING on %s with 403',
+    async (_name, route) => {
+      await expect(canActivate('ACCOUNTING', route)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(READS.map((r) => [label(r), r] as const))(
+    'keeps ACCOUNTING read access on %s',
+    async (_name, route) => {
+      await expect(canActivate('ACCOUNTING', route)).resolves.toBe(true);
+    },
+  );
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'still allows %s on every write and read route',
+    async (role) => {
+      for (const route of [...WRITES, ...READS]) {
+        await expect(canActivate(role, route)).resolves.toBe(true);
+      }
+    },
+  );
+
+  it('lets DEMO read but not write', async () => {
+    for (const route of READS) {
+      await expect(canActivate('DEMO', route)).resolves.toBe(true);
+    }
+    for (const route of WRITES) {
+      await expect(canActivate('DEMO', route)).rejects.toThrow(
+        ForbiddenException,
+      );
+    }
+  });
+
+  it('rejects a caller without an active membership', async () => {
+    const resolver = new PermissionResolver({
+      tenantMember: {
+        findFirst: jest
+          .fn<(args: object) => Promise<object | null>>()
+          .mockResolvedValue(null),
+      },
+    } as never);
+    const route = WRITES[0];
+    const context = {
+      getClass: () => route.controller,
+      getHandler: () =>
+        (route.controller.prototype as Record<string, Handler>)[route.handler],
+      switchToHttp: () => ({
+        getRequest: () => ({
+          user: { userId: 'uid-1', tenantId: 'tenant-1', role: 'SALES' },
+          method: route.method,
+          path: route.path,
+        }),
+      }),
+    } as unknown as ExecutionContext;
+
+    await expect(
+      new PermissionGuard(resolver).canActivate(context),
+    ).rejects.toThrow(ForbiddenException);
+  });
+});

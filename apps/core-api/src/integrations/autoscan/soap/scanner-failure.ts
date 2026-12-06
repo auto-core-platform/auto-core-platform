@@ -6,7 +6,7 @@ import {
   ValidationError,
 } from '../../../common/errors/application-errors.js';
 import type { ScannerModule } from '../../../permissions/operation-table.scanner.js';
-import { ScannerError } from '../scanner-errors.js';
+import { ScannerBusinessError, ScannerError } from '../scanner-errors.js';
 
 /** A domain failure as the contract reports it: `StatusCode`, technical `Message` and the key of `DisplayMessage`. */
 export type ScannerFailure = {
@@ -108,6 +108,13 @@ export function mapScannerFailure(
       displayKey: `scanner.errors.${error.soapStatusCode}`,
     };
   }
+  if (error instanceof ScannerBusinessError) {
+    return {
+      statusCode: error.soapStatusCode,
+      message: error.technicalMessage,
+      displayKey: `scanner.errors.${error.soapStatusCode}`,
+    };
+  }
   const context = module ? MODULE_CONTEXT[module] : AUTH_CONFIG_CONTEXT;
   const type =
     error instanceof HttpException
@@ -123,4 +130,5 @@ const SCANNER_ERROR_MESSAGES: Record<ScannerError['code'], string> = {
   SCANNER_PERMISSION_DENIED: 'User is not permitted.',
   SCANNER_STORAGE_UNKNOWN: 'Storage is not mapped.',
   SCANNER_SITE_NOT_ALLOWED: 'User has no access to the site.',
+  SCANNER_SITE_CHANGE_REFUSED: 'Site change requires a transfer order.',
 };

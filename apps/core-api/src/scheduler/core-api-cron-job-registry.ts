@@ -11,9 +11,11 @@ import { ImportRetentionService } from '../import/import-retention.service.js';
 import { ImportUploadRetentionService } from '../import/import-upload-retention.service.js';
 import { GuardedPriceOpsJobService } from '../inventory/guarded-price/guarded-price-ops-job.service.js';
 import { LandingDemoAccessCleanupService } from '../landing-demo-access/landing-demo-access.cleanup.service.js';
+import { WebhookDeliveryRunnerService } from '../public-api/webhooks/webhook-delivery-runner.service.js';
 import { MechanicSchedulerService } from '../mechanic/mechanic-scheduler.service.js';
 import { NotificationOutboxRecoveryService } from '../notifications/notification-outbox-recovery.service.js';
 import { NotificationOutboxRetentionService } from '../notifications/notification-outbox-retention.service.js';
+import { OnlineBookingRequestExpiryService } from '../online-booking/online-booking-request-expiry.service.js';
 import { PushDeviceCleanupService } from '../push/push-device-cleanup.service.js';
 import { RegistrationIntakeBytePurgeService } from '../registration-intake/registration-intake-byte-purge.service.js';
 import { RegistrationIntakeExpiryService } from '../registration-intake/registration-intake-expiry.service.js';
@@ -40,9 +42,11 @@ export const CORE_API_CRON_JOB_RUNNER_TYPES = {
   'mechanic-shift-close': MechanicSchedulerService,
   'notification-outbox-recovery': NotificationOutboxRecoveryService,
   'notification-outbox-body-purge': NotificationOutboxRetentionService,
+  'online-booking-request-expiry': OnlineBookingRequestExpiryService,
   'push-device-cleanup': PushDeviceCleanupService,
   'registration-intake-byte-purge': RegistrationIntakeBytePurgeService,
   'registration-intake-expiry': RegistrationIntakeExpiryService,
+  'webhook-delivery-runner': WebhookDeliveryRunnerService,
   'workshop-check-in-orphan-upload-cleanup':
     WorkshopCheckInOrphanUploadCleanupService,
   'workshop-command-session-purge': WorkshopCommandSessionRetentionService,

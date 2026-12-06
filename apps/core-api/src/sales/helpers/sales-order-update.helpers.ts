@@ -114,7 +114,7 @@ export type SalesOrderLineReduction = {
   nextQuantity: Prisma.Decimal;
 };
 
-/** Hook for AS-5c (pick release). No-op until picks exist. */
+/** Releases the picks a lowered, swapped or deleted line no longer covers (AS-5c). */
 export type SalesOrderLineReleaseCallback = (
   tx: Prisma.TransactionClient,
   reductions: SalesOrderLineReduction[],
@@ -217,13 +217,15 @@ export async function reconcileSalesOrderItems(
         nextQuantity: new Prisma.Decimal(0),
       })),
     ...toUpdate.flatMap((item) => {
-      const previous = existingById.get(item.id as string)!.quantity;
-      return item.quantity.lt(previous)
+      const stored = existingById.get(item.id as string)!;
+      // Picks belong to the stored article, so swapping the article releases them all.
+      const swapped = stored.catalog_item_id !== item.catalog_item_id;
+      return swapped || item.quantity.lt(stored.quantity)
         ? [
             {
               id: item.id as string,
-              previousQuantity: previous,
-              nextQuantity: item.quantity,
+              previousQuantity: stored.quantity,
+              nextQuantity: swapped ? new Prisma.Decimal(0) : item.quantity,
             },
           ]
         : [];

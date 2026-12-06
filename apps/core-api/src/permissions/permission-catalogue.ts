@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 12;
+export const PERMISSION_CATALOGUE_VERSION = 13;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -173,6 +173,15 @@ const DEFINITIONS = [
   ['employee.delete', 'Mitarbeiter löschen', 'Delete employee'],
   ['employee.read', 'Mitarbeiter ansehen', 'View employees'],
   ['employee.update', 'Mitarbeiter ändern', 'Edit employee'],
+  ['finance.dunning.approve', 'Mahnlauf freigeben', 'Approve dunning run'],
+  ['finance.dunning.block.update', 'Mahnsperre ändern', 'Edit dunning block'],
+  ['finance.dunning.read', 'Mahnwesen ansehen', 'View dunning'],
+  ['finance.dunning.run', 'Mahnlauf starten', 'Start dunning run'],
+  [
+    'finance.dunning.settings.update',
+    'Mahneinstellungen ändern',
+    'Edit dunning settings',
+  ],
   [
     'finance.revenue_analytics.read',
     'Erlösanalyse ansehen',
@@ -334,6 +343,7 @@ const DEFINITIONS = [
     'Arbeitspositionen verwalten',
     'Manage labor operations',
   ],
+  ['labor.price_group.manage', 'Preisgruppen verwalten', 'Manage price groups'],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
     'legacy_document.hold.manage',
@@ -454,6 +464,16 @@ const DEFINITIONS = [
     'online_booking.appointment_type.read',
     'Terminarten ansehen',
     'View appointment types',
+  ],
+  [
+    'online_booking.request.decide',
+    'Buchungsanfragen annehmen oder ablehnen',
+    'Accept or reject booking requests',
+  ],
+  [
+    'online_booking.request.read',
+    'Buchungsanfragen ansehen',
+    'View booking requests',
   ],
   [
     'online_booking.settings.manage',

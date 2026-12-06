@@ -8,12 +8,17 @@ import {
   HelpCircle,
   Mic,
   Pencil,
+  Printer,
   RotateCcw,
+  ScanLine,
 } from 'lucide-react'
 
 import {
   canApplyWorkshopCommand,
+  canOpenTyrePrepareList,
   canOpenWorkshopOrder,
+  canPrepareTyreSet,
+  canScanTyreLabel,
   canUseWorkshopCommand,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -141,4 +146,75 @@ export function createWorkshopCommandActions<
       },
     },
   ]
+}
+
+export type TyrePrepareActionRecord = {
+  prepared: boolean
+}
+
+export type TyrePrepareActionContext = {
+  toggle?: () => void | Promise<void>
+  print?: () => void
+}
+
+/** "Reifen vorbereiten" (Morgen vorbereiten): tick or untick the selected row. Same mutation and undo as the row button. */
+export function createTyrePrepareActions(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyrePrepareActionRecord, TyrePrepareActionContext>[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePrepareMark,
+      kind: 'run',
+      label: t('tyreStorage.prepare.cmdMark'),
+      icon: Check,
+      isAllowed: canPrepareTyreSet,
+      isEnabled: (record) => !record.prepared,
+      run: (_record, context) => {
+        void context.toggle?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePrepareUnmark,
+      kind: 'run',
+      label: t('tyreStorage.prepare.cmdUnmark'),
+      icon: RotateCcw,
+      isAllowed: canPrepareTyreSet,
+      isEnabled: (record) => record.prepared,
+      run: (_record, context) => {
+        void context.toggle?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePreparePrint,
+      kind: 'run',
+      label: t('tyreStorage.prepare.print'),
+      icon: Printer,
+      isAllowed: canOpenTyrePrepareList,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.print?.()
+      },
+    },
+  ]
+}
+
+export type WorkshopScanLabelContext = {
+  openScanner: () => void
+}
+
+/** Cmd+K and page button: opens the tyre label scanner sheet (only offered when `tyreQrScanEnabled`). */
+export function createWorkshopScanLabelAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<object, WorkshopScanLabelContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopScanTyreLabel,
+    kind: 'dialog',
+    label: t('tyreStorage.scan.action'),
+    icon: ScanLine,
+    isAllowed: canScanTyreLabel,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      context.openScanner()
+    },
+  }
 }

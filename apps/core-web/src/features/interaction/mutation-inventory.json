@@ -30,6 +30,13 @@
       "serverConfirmedReason": "Receiving stock writes a ledger entry. On-hand quantity is derived, so the client must not show a new quantity before the server confirms it."
     },
     {
+      "operationId": "inventory.item.move",
+      "owningHook": "useMoveInventoryStock",
+      "sourceFile": "api/inventory.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A stock move writes a ledger posting group. On-hand quantity per bin is derived and the server refuses reserved stock, so the client must not show new quantities before the server confirms it."
+    },
+    {
       "operationId": "inventory.item.adjust",
       "owningHook": "useAdjustInventoryStock",
       "sourceFile": "api/inventory.ts",
@@ -56,6 +63,27 @@
       "sourceFile": "api/inventory.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Item creation assigns the server identity and has no deduplication contract. The list shows a pending row without article number, price or actions until the server answers."
+    },
+    {
+      "operationId": "inventory-count.create",
+      "owningHook": "useCreateInventoryCount",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating a stocktake allocates the IV number on the server and has no deduplication contract. The dialog stays open until the server answers."
+    },
+    {
+      "operationId": "inventory-count.action",
+      "owningHook": "useInventoryCountAction",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Open snapshots expected quantities, complete and post are guarded status moves, and post books stock adjustments. The server decides the result, including a refusal for stock below reserved."
+    },
+    {
+      "operationId": "inventory-count.entry",
+      "owningHook": "useWriteInventoryCountEntry",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A count entry is append-only and records the ledger position at count time. The line shows the entry only after the server has written it."
     },
     {
       "operationId": "stock-transfer.create",
@@ -175,6 +203,13 @@
       "sourceFile": "api/vendors.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Deletion is refused while purchase orders, purchase invoices, vehicle purchases or vendor articles are linked. The server decides."
+    },
+    {
+      "operationId": "labor.price-group.save",
+      "owningHook": "useSaveLaborPriceGroup",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
     },
     {
       "operationId": "customer.create",
@@ -423,6 +458,13 @@
       "serverConfirmedReason": "The server copies prices and assigns the draft identity from the sales order. There is no deduplication contract. The list shows a pending row without a number or a price."
     },
     {
+      "operationId": "sales.order.releasePicks",
+      "owningHook": "useReleaseSalesOrderPicks",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Releasing picks moves stock back to its source bins; the server decides what is still reserved, so the client cannot predict the result."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",
@@ -561,6 +603,27 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "agentProposal.batchApply",
+      "owningHook": "useBatchApplyAgentProposals",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
+    },
+    {
+      "operationId": "onlineBooking.acceptRequest",
+      "owningHook": "useAcceptBookingRequest",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Accepting re-checks the bay and the hold on the server, creates the order and returns 409 when the hold expired or the slot was taken."
+    },
+    {
+      "operationId": "onlineBooking.rejectRequest",
+      "owningHook": "useRejectBookingRequest",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Rejecting releases the hold only while it is still open; the server returns 409 once the request was decided or expired."
+    },
+    {
       "operationId": "onlineBooking.createAppointmentType",
       "owningHook": "useCreateAppointmentType",
       "sourceFile": "api/online-booking.ts",
@@ -610,11 +673,67 @@
       "serverConfirmedReason": "Undoing a bank reconciliation confirmation or ignore reverses the settlement allocation under version lock and restores invoice and transaction state on the server."
     },
     {
+      "operationId": "labor.package.save",
+      "owningHook": "usePackageMutation",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Package and version writes are checked against validity overlaps and tenant references on the server; the list refreshes from the stored result."
+    },
+    {
+      "operationId": "workshop.task.addPackage",
+      "owningHook": "useAddTaskPackage",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
+    },
+    {
       "operationId": "scanner.integration.admin",
       "owningHook": "useScannerMutation",
       "sourceFile": "api/scanner-integrations.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
+    },
+    {
+      "operationId": "webhook-endpoint.create",
+      "owningHook": "useCreateWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating an endpoint enforces OWNER/ADMIN role and the public_api_write flag, validates the target URL against the SSRF policy, and returns the signing secret exactly once."
+    },
+    {
+      "operationId": "webhook-endpoint.rotate",
+      "owningHook": "useRotateWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Rotating generates and returns a new signing secret once and keeps the old one valid for an overlap window; only the server can confirm it."
+    },
+    {
+      "operationId": "webhook-endpoint.revoke",
+      "owningHook": "useRevokeWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Revoking is final and enforced by the server, which stops all deliveries and records an audit entry."
+    },
+    {
+      "operationId": "webhook-endpoint.enable",
+      "owningHook": "useEnableWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Re-enabling resumes queued deliveries; only the server knows whether the endpoint may be switched on again."
+    },
+    {
+      "operationId": "webhook-endpoint.testPing",
+      "owningHook": "useTestPingWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
+    },
+    {
+      "operationId": "platform-tenant.inviteAdmin",
+      "owningHook": "useInvitePlatformTenantAdmin",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
     }
   ]
 }

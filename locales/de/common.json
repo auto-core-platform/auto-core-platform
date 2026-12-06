@@ -87,6 +87,7 @@
       "retry": "Erneut laden",
       "dismiss": "Schließen",
       "loadFailed": "Die Tabelle konnte nicht geladen werden.",
+      "scopeFailed": "Zugriffsbereich konnte nicht geladen werden",
       "noPermission": "Keine Berechtigung",
       "pendingRow": "Eintrag wird angelegt…"
     },
@@ -138,6 +139,8 @@
     "removeWidgetAria": "Widget {{name}} entfernen",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
+    "cardLoadFailed": "Konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
@@ -471,6 +474,9 @@
       "calculateFailed": "NoVA-Berechnung fehlgeschlagen"
     },
     "purchaseInvoices": {
+      "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
+      "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
+      "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
     },
     "purchaseOrders": {

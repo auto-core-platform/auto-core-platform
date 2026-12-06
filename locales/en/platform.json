@@ -15,7 +15,8 @@
       "title": "Create tenant",
       "description": "This creates the tenant foundation and its default finance settings.",
       "slugPlaceholder": "north-branch",
-      "submit": "Create tenant"
+      "submit": "Create tenant",
+      "adminEmail": "First admin (email, optional)"
     },
     "editSheet": {
       "title": "Tenant details",
@@ -34,7 +35,19 @@
       "created": "Tenant created",
       "updated": "Tenant updated",
       "createFailed": "Failed to create tenant.",
-      "updateFailed": "Failed to update tenant."
+      "updateFailed": "Failed to update tenant.",
+      "invited": "Admin invited",
+      "inviteFailed": "Could not invite admin.",
+      "createdInviteFailed": "Tenant created, invitation failed."
+    },
+    "invite": {
+      "title": "Invite admin",
+      "emptyHint": "Next step: invite the first admin.",
+      "email": "Email",
+      "role": "Role",
+      "roleAdmin": "Admin",
+      "roleOwner": "Owner",
+      "submit": "Invite"
     }
   }
 }

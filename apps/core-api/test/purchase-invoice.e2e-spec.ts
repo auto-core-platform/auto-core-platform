@@ -9,7 +9,9 @@ import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
+  createMemberBearer,
   createTestTenant,
+  type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -19,6 +21,7 @@ describe('PurchaseInvoice (e2e)', () => {
   let basePrisma: PrismaService;
   let prisma: PrismaService;
   let tenantId: string;
+  let testTenantResult: TestTenantResult;
   let vendorId: string;
   let catalogItemId: string;
   let purchaseOrderId: string;
@@ -35,6 +38,7 @@ describe('PurchaseInvoice (e2e)', () => {
     basePrisma = app.get<PrismaService>(PrismaService);
 
     const testTenant = await createTestTenant(basePrisma);
+    testTenantResult = testTenant;
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -108,7 +112,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .get(`/vendors/${vendorId}/unbilled-receipts`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     expect(response.body).toHaveLength(1);
@@ -140,7 +144,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
@@ -163,7 +167,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .get(`/vendors/${vendorId}/unbilled-receipts`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     expect(response.body[0].quantityPending).toBe(5); // 10 received - 5 invoiced
@@ -193,9 +197,42 @@ describe('PurchaseInvoice (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(400);
+  });
+
+  it('/purchase-invoices (POST) - Rejects negative quantity and keeps quantity_invoiced', async () => {
+    await prisma.purchaseOrderItem.updateMany({
+      where: { id: purchaseOrderItemId },
+      data: { quantity_invoiced: 5 },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vendorId: vendorId,
+        vendorInvoiceNumber: 'INV-NEG',
+        invoiceDate: new Date().toISOString(),
+        dueDate: new Date().toISOString(),
+        items: [
+          {
+            purchaseOrderItemId: purchaseOrderItemId,
+            description: 'Negative Item',
+            quantity: -2,
+            unitPrice: 10,
+          },
+        ],
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
+
+    const poItem = await prisma.purchaseOrderItem.findFirst({
+      where: { id: purchaseOrderItemId },
+    });
+    expect(Number(poItem?.quantity_invoiced)).toBe(5);
   });
 
   it('Post Invoice', async () => {
@@ -223,13 +260,13 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
     const response = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/post`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     expect(response.body.status).toBe('POSTED');
@@ -246,13 +283,13 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
     await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/post`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(400);
   });
 
@@ -281,18 +318,18 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
     await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/post`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     const response = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/pay`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     expect(response.body.status).toBe('PAID');
@@ -329,7 +366,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
@@ -341,7 +378,7 @@ describe('PurchaseInvoice (e2e)', () => {
     // 3. Delete the Draft invoice (decrements quantity_invoiced)
     await request(app.getHttpServer())
       .delete(`/purchase-invoices/${draft.body.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     const poItemAfterDelete = await prisma.purchaseOrderItem.findFirst({
@@ -374,18 +411,18 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
     await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}/post`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     await request(app.getHttpServer())
       .delete(`/purchase-invoices/${draft.body.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(400);
   });
 
@@ -420,7 +457,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
@@ -440,7 +477,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const response = await request(app.getHttpServer())
       .patch(`/purchase-invoices/${draft.body.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(updateDto)
       .expect(200);
 
@@ -488,7 +525,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     const draft = await request(app.getHttpServer())
       .post('/purchase-invoices')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(createDto)
       .expect(201);
 
@@ -500,13 +537,13 @@ describe('PurchaseInvoice (e2e)', () => {
     // 2. Delete one line
     await request(app.getHttpServer())
       .delete(`/purchase-invoices/${draft.body.id}/lines/${lineToDelete.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     // 3. Verify remaining state
     const updated = await request(app.getHttpServer())
       .get(`/purchase-invoices/${draft.body.id}`)
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
     expect(updated.body.lines).toHaveLength(1);
@@ -517,5 +554,68 @@ describe('PurchaseInvoice (e2e)', () => {
       where: { id: purchaseOrderItemId },
     });
     expect(Number(poItem?.quantity_invoiced)).toBe(0);
+  });
+
+  it('rejects a duplicate vendor bill number with 409, allows it for another vendor (AUT-1524)', async () => {
+    const otherVendor = await prisma.vendor.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Other Invoice Vendor',
+        email: `invoice-vendor-other-${Date.now()}@example.com`,
+        account_number: 'INV124',
+      },
+    });
+    const dto = {
+      vendorId,
+      vendorInvoiceNumber: 'UIA-ER-03',
+      invoiceDate: new Date().toISOString(),
+      dueDate: new Date().toISOString(),
+      items: [],
+    };
+    await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(dto)
+      .expect(201);
+
+    const dup = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ ...dto, vendorInvoiceNumber: ' uia-er-03 ' })
+      .expect(409);
+    expect(dup.body.code).toBe('PURCHASE_INVOICE_DUPLICATE_NUMBER');
+
+    await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ ...dto, vendorId: otherVendor.id })
+      .expect(201);
+
+    const check = await request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query({ vendorId, vendorInvoiceNumber: 'uia-er-03' })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(check.body.duplicate.vendorInvoiceNumber).toBe('UIA-ER-03');
+  });
+
+  it('duplicate-check role matrix: TECH gets 403, back office gets 200 (AUT-1524)', async () => {
+    const techBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      testTenantResult,
+      'TECH',
+    );
+    const query = { vendorId, vendorInvoiceNumber: 'UIA-ER-03' };
+    await request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query(query)
+      .set('Authorization', techBearer)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query(query)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
   });
 });

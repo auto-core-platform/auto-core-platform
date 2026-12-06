@@ -75,12 +75,25 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     window.localStorage.getItem('e2e-public-api-write-enabled') === 'true'
   const bankReconciliationEnabled =
     window.localStorage.getItem('e2e-bank-reconciliation-enabled') === 'true'
+  const tyrePrepareListEnabled =
+    window.localStorage.getItem('e2e-tyre-prepare-list-enabled') === 'true'
+
+  const tyreQrScanEnabled =
+    window.localStorage.getItem('e2e-tyre-qr-scan-enabled') === 'true'
+
+  const platformRole =
+    window.localStorage.getItem('e2e-platform-role') === 'SUPER_ADMIN'
+      ? ('SUPER_ADMIN' as const)
+      : undefined
 
   return {
     ...e2eAuthSession,
     activeRole,
+    platformRole,
     activeSiteId,
+    tyreQrScanEnabled,
     bankReconciliationEnabled,
+    tyrePrepareListEnabled,
     customFieldsEnabled,
     onlineBookingEnabled,
     publicApiWriteEnabled,

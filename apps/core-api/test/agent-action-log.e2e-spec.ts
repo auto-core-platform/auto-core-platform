@@ -148,6 +148,17 @@ describe('Agent action log (e2e)', () => {
     expect(detail.body.logs[0].traceId).toBe(traceId);
     expect(detail.body.auditEntries).toHaveLength(1);
     expect(detail.body.auditEntries[0].entityId).toBe(customer.id);
+    expect(detail.body.logsTruncated).toBe(false);
+    expect(detail.body.auditEntriesTruncated).toBe(false);
+
+    const upperDetail = await request(app.getHttpServer())
+      .get(`/agent-actions/${traceId.toUpperCase()}`)
+      .set('Authorization', adminHeaderA)
+      .expect(200);
+
+    expect(upperDetail.body.logs).toHaveLength(1);
+    expect(upperDetail.body.auditEntries).toHaveLength(1);
+    expect(upperDetail.body.auditEntries[0].entityId).toBe(customer.id);
   });
 
   it('denies non-admin tenant users', async () => {

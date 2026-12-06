@@ -19,14 +19,17 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
+import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
+    InventoryDefaultLocationCell,
     InventoryDescriptionCell,
     InventoryLocationCell,
     InventoryPartCell,
     InventoryPriceCell,
+    InventoryQuantityCell,
     InventoryStatusCell,
 } from './inventory-list-cells'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
@@ -48,7 +51,9 @@ export default function InventoryList() {
         search: queryParams.search ?? searchFromNameFilter,
         location: locationFilter,
     })
-    const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt)
+    const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
+    const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
+    const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
     const { data: locations } = useLocations()
 
     const warehouseLocations = React.useMemo(
@@ -77,6 +82,14 @@ export default function InventoryList() {
             cell: ({ row }) => <InventoryStatusCell item={row.original} />,
         },
         {
+            // Derived stock sum: not a cursor/server sort field, so sorting is deliberately off.
+            accessorKey: 'quantity_available',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
+            cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
+        },
+        {
             accessorKey: 'sku',
             meta: { label: t('partsList.columns.part'), mobile: 'title' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.part')} />,
@@ -94,6 +107,13 @@ export default function InventoryList() {
             meta: { label: t('partsList.columns.storageLocation') },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.storageLocation')} />,
             cell: ({ row }) => <InventoryLocationCell item={row.original} />,
+        },
+        {
+            accessorKey: 'default_location',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.defaultLocation') },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.defaultLocation')} />,
+            cell: ({ row }) => <InventoryDefaultLocationCell item={row.original} />,
         },
         {
             accessorKey: 'price',
@@ -144,7 +164,7 @@ export default function InventoryList() {
                     <SelectContent>
                         <SelectItem value="_all">{t('partsList.allLocations')}</SelectItem>
                         {warehouseLocations.map((location) => (
-                            <SelectItem key={location.id} value={location.name}>
+                            <SelectItem key={location.id} value={location.id}>
                                 {location.name}
                             </SelectItem>
                         ))}

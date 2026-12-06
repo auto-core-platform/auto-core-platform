@@ -261,6 +261,7 @@ describe('Inventory Valuation (e2e)', () => {
               revenue_group_name: null,
               accounting_snapshot: null,
               workshop_task_line_item_id: null,
+              is_shop_supplies: false,
               createdAt: new Date(),
               updatedAt: new Date(),
             },
@@ -983,7 +984,7 @@ describe('Inventory Valuation (e2e)', () => {
       },
     });
 
-    let concurrentReceiptPromise: Promise<void> | null = null;
+    let concurrentReceiptPromise: Promise<unknown> | null = null;
     await runInTenantContext(() =>
       basePrisma.$transaction(async (backfillTx) => {
         const originalFindMany = backfillTx.inventoryTransaction.findMany.bind(

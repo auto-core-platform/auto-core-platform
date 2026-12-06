@@ -11,8 +11,11 @@ import {
   useAgentProposals,
   useAgentProposalsByIds,
   useApproveAgentProposal,
+  useBatchApplyAgentProposals,
   useRejectAgentProposal,
 } from '@/api/agent-proposals'
+import { accessForRole } from '@/access/test-access'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useAgentSupervisionTriage } from '@/api/agent-supervision-triage'
 import { useAgentActions, useAgentActionTraceDetail } from '@/api/agent-actions'
 import { useDecisionShadowLogs } from '@/api/decision-shadow-logs'
@@ -38,7 +41,12 @@ vi.mock('@/api/decision-shadow-logs', () => ({
   useDecisionShadowLogs: vi.fn(),
 }))
 
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: vi.fn(),
+}))
+
 vi.mock('@/api/agent-proposals', () => ({
+  useBatchApplyAgentProposals: vi.fn(),
   useAgentProposals: vi.fn(),
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
@@ -234,6 +242,8 @@ const mockTraceDetail = {
       occurredAt: '2026-10-04T12:05:01.000Z',
     },
   ],
+  logsTruncated: false,
+  auditEntriesTruncated: false,
 }
 
 function triageItemsFromProposals(
@@ -301,6 +311,12 @@ describe('AgentSupervisionPage', () => {
       mutateAsync: mockMutateReject,
       isPending: false,
     } as unknown as ReturnType<typeof useRejectAgentProposal>)
+
+    vi.mocked(useActionAccess).mockReturnValue(accessForRole('OWNER'))
+    vi.mocked(useBatchApplyAgentProposals).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useBatchApplyAgentProposals>)
 
     vi.mocked(useAgentActions).mockReturnValue({
       data: { pages: [{ data: mockLogs, nextCursor: null }] },
@@ -373,9 +389,10 @@ describe('AgentSupervisionPage', () => {
   it('renders proposal cards with details and amounts in Approvals tab', () => {
     renderSupervisionPage()
 
-    expect(screen.getByText('sales_order.apply_discount')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
     expect(screen.getByText('sales-agent')).toBeInTheDocument()
-    expect(screen.getByText('payment.refund_customer')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.actionTypes.payment_refund_customer.label)).toBeInTheDocument()
+    expect(screen.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
     expect(screen.getByText('billing-agent')).toBeInTheDocument()
   })
 
@@ -426,7 +443,8 @@ describe('AgentSupervisionPage', () => {
 
     renderSupervisionPage()
 
-    expect(screen.getByText('Customer (customer)')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.changePreview.entities.Customer)).toBeInTheDocument()
+    expect(screen.queryByText(/Customer \(/)).not.toBeInTheDocument()
     expect(screen.queryByText(/WorkshopOrder \(/)).not.toBeInTheDocument()
     expect(screen.getByText(deAgent.approvals.orderNumberMissing)).toBeInTheDocument()
     expect(screen.getByText(formattedCurrencyPattern(125))).toBeInTheDocument()
@@ -575,7 +593,8 @@ describe('AgentSupervisionPage', () => {
 
     expect(screen.getByTestId('activity-tab')).toBeInTheDocument()
     expect(screen.getByTestId('activity-row-log-1')).toBeInTheDocument()
-    expect(screen.getByText('sales_order.apply_discount')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
+    expect(screen.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
 
     // Click trace button
     const traceBtn = screen.getByTestId('activity-trace-btn-log-1')
@@ -771,6 +790,8 @@ describe('AgentSupervisionPage', () => {
 
   describe('workshop order approval cards', () => {
     const ORDER_UUID = '6fd17060-0000-4000-8000-000000000001'
+    const CUSTOMER_UUID = '6fd17060-0000-4000-8000-000000000002'
+    const VEHICLE_UUID = '6fd17060-0000-4000-8000-000000000003'
 
     const workshopOrderProposal = (overrides: Record<string, unknown> = {}) => ({
       id: 'wo-prop-1',
@@ -800,7 +821,9 @@ describe('AgentSupervisionPage', () => {
       workshop_order_summary: {
         id: ORDER_UUID,
         order_number: 'WO-2026-0001',
+        customer_id: CUSTOMER_UUID,
         customer_name: 'Maria Demo',
+        vehicle_id: VEHICLE_UUID,
         vehicle_registration: 'W-DEMO 101',
         vehicle_description: '2019 Volkswagen Golf',
       },
@@ -853,13 +876,89 @@ describe('AgentSupervisionPage', () => {
       expect(card.queryByText(new RegExp(ORDER_UUID))).not.toBeInTheDocument()
     })
 
+    it('links order number, customer and vehicle to their records in a new tab', () => {
+      renderWithProposals([workshopOrderProposal()])
+
+      const card = within(screen.getByTestId('proposal-card-wo-prop-1'))
+      const expected: Array<[string, string]> = [
+        [`order-link-${ORDER_UUID}`, `/workshop/orders/${ORDER_UUID}`],
+        [`customer-link-${ORDER_UUID}`, `/customers/${CUSTOMER_UUID}`],
+        [`vehicle-link-${ORDER_UUID}`, `/vehicles/${VEHICLE_UUID}`],
+      ]
+      for (const [testId, href] of expected) {
+        const link = card.getByTestId(testId)
+        expect(link).toHaveAttribute('href', href)
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noopener')
+        expect(link.className).toContain('min-h-11')
+      }
+    })
+
+    it('keeps values without an id as plain text instead of a dead link', () => {
+      renderWithProposals([
+        workshopOrderProposal({
+          workshop_order_summary: {
+            id: ORDER_UUID,
+            order_number: 'WO-2026-0001',
+            customer_id: null,
+            customer_name: 'Maria Demo',
+            vehicle_id: null,
+            vehicle_registration: 'W-DEMO 101',
+            vehicle_description: null,
+          },
+        }),
+      ])
+
+      const card = within(screen.getByTestId('proposal-card-wo-prop-1'))
+      expect(card.getByTestId(`order-link-${ORDER_UUID}`)).toBeInTheDocument()
+      expect(card.queryByTestId(`customer-link-${ORDER_UUID}`)).not.toBeInTheDocument()
+      expect(card.queryByTestId(`vehicle-link-${ORDER_UUID}`)).not.toBeInTheDocument()
+      expect(card.getByText('Maria Demo')).toBeInTheDocument()
+      expect(card.getByText('W-DEMO 101')).toBeInTheDocument()
+    })
+
+    it('links the target of a proposal without order to a known record route only', () => {
+      renderWithProposals([
+        workshopOrderProposal({
+          id: 'cust-prop',
+          action_type: 'customer.update',
+          workshop_order_summary: null,
+          effective_summary: {
+            target_type: 'Customer',
+            target_id: CUSTOMER_UUID,
+            amount_eur: null,
+          },
+        }),
+        workshopOrderProposal({
+          id: 'sales-prop',
+          action_type: 'sales_order.apply_discount',
+          workshop_order_summary: null,
+          effective_summary: {
+            target_type: 'SalesOrder',
+            target_id: 'so-123',
+            amount_eur: null,
+          },
+        }),
+      ])
+
+      expect(screen.getByTestId('target-link-cust-prop')).toHaveAttribute(
+        'href',
+        `/customers/${CUSTOMER_UUID}`,
+      )
+      expect(screen.queryByTestId('target-link-sales-prop')).not.toBeInTheDocument()
+      expect(screen.getByText(deAgent.changePreview.entities.SalesOrder)).toBeInTheDocument()
+      expect(screen.queryByText(/so-123/)).not.toBeInTheDocument()
+    })
+
     it('shows plain fallbacks when an order field is missing', () => {
       renderWithProposals([
         workshopOrderProposal({
           workshop_order_summary: {
             id: ORDER_UUID,
             order_number: null,
+            customer_id: null,
             customer_name: 'Maria Demo',
+            vehicle_id: null,
             vehicle_registration: null,
             vehicle_description: '2019 Volkswagen Golf',
           },
@@ -922,10 +1021,12 @@ describe('AgentSupervisionPage', () => {
       ).toBeInTheDocument()
     })
 
-    it('shows the proposal ID on the approval card', () => {
+    it('shows the proposal ID only under the details', () => {
       renderWithProposals([workshopOrderProposal({ id: 'wo-prop-9a1b2c3d' })])
 
       const card = within(screen.getByTestId('proposal-card-wo-prop-9a1b2c3d'))
+      expect(card.queryByTestId('proposal-id-wo-prop-9a1b2c3d')).not.toBeInTheDocument()
+      fireEvent.click(card.getByTestId('toggle-preview-wo-prop-9a1b2c3d'))
       expect(card.getByTestId('proposal-id-wo-prop-9a1b2c3d')).toHaveTextContent(
         'wo-prop-9a1b2c3d',
       )
@@ -1117,7 +1218,8 @@ describe('AgentSupervisionPage', () => {
       ])
 
       const card = within(screen.getByTestId('proposal-card-wo-prop-1'))
-      expect(card.getByText('WorkshopOrder (6fd17060)')).toBeInTheDocument()
+      expect(card.getByText(deAgent.changePreview.entities.WorkshopOrder)).toBeInTheDocument()
+      expect(card.queryByText(/6fd17060/)).not.toBeInTheDocument()
       expect(card.queryByText(deAgent.approvals.orderNumberMissing)).not.toBeInTheDocument()
       expect(
         screen.queryByTestId('proposed-lines-wo-prop-1'),

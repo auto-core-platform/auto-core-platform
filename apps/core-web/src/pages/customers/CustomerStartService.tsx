@@ -1,19 +1,22 @@
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions, customerServiceVehicleActionId } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useAccess } from '@/access/use-access'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
-import type { Vehicle } from '@/api/types'
+import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
+import { customerKeys } from '@/api/customers'
+import type { Customer, Vehicle } from '@/api/types'
 
 type CustomerStartServiceProps = {
-  customerId: string
+  customer: Customer
   vehicles: Vehicle[]
 }
 
@@ -23,19 +26,28 @@ const getVehicleDescription = (vehicle: Vehicle) => {
 }
 
 /** "Start service" button plus the vehicle picker and the service dialog it opens. */
-export function CustomerStartService({ customerId, vehicles }: CustomerStartServiceProps) {
+export function CustomerStartService({ customer, vehicles }: CustomerStartServiceProps) {
+  const customerId = customer.id
+  const queryClient = useQueryClient()
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
   const actionNavigation = useRecordActionNavigation()
   const navigate = useNavigate()
   const [vehiclePickerOpen, setVehiclePickerOpen] = useState(false)
+  const [vehicleDialogOpen, setVehicleDialogOpen] = useState(false)
+  const startServiceAfterCreate = useRef(false)
   const [selectedWorkshopVehicle, setSelectedWorkshopVehicle] = useState<Vehicle | null>(null)
   const access = useAccess()
   const notAvailable = t('detail.notAvailable')
 
   const handleCreateWorkshopOrder = () => {
     if (vehicles.length === 0) {
-      toast.error(t('detail.noVehicleForService'))
+      if (!actions.addVehicle.isAllowed(access)) {
+        toast.error(t('detail.noVehicleForService'))
+        return
+      }
+      startServiceAfterCreate.current = true
+      setVehicleDialogOpen(true)
       return
     }
 
@@ -45,6 +57,17 @@ export function CustomerStartService({ customerId, vehicles }: CustomerStartServ
     }
 
     setVehiclePickerOpen(true)
+  }
+
+  useActionParamOpen(ENTITY_ACTION_IDS.customerAddVehicle, () => {
+    if (!actions.addVehicle.isAllowed(access)) return
+    startServiceAfterCreate.current = false
+    setVehicleDialogOpen(true)
+  })
+
+  const handleVehicleSaved = (vehicle: Vehicle) => {
+    void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
+    if (startServiceAfterCreate.current) setSelectedWorkshopVehicle(vehicle)
   }
 
   const vehicleActions = vehicles.map((vehicle) => customerServiceVehicleActionId(vehicle.id))
@@ -62,6 +85,13 @@ export function CustomerStartService({ customerId, vehicles }: CustomerStartServ
   return (
     <>
       <RegistryActionButton action={actions.startService} record={{ id: customerId }} runContext={actionNavigation} access={access} />
+
+      <VehicleDialog
+        open={vehicleDialogOpen}
+        onOpenChange={setVehicleDialogOpen}
+        defaultCustomer={customer}
+        onSaved={handleVehicleSaved}
+      />
 
       <Dialog open={vehiclePickerOpen} onOpenChange={setVehiclePickerOpen}>
         <DialogContent className='sm:max-w-lg'>

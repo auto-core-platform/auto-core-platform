@@ -1,0 +1,46 @@
+import type { TFunction } from 'i18next'
+import { describe, expect, it, vi } from 'vitest'
+
+import { accessForRole } from '@/access/test-access'
+import { bookingRequestActionId, createBookingRequestActions, type BookingRequestsActionRecord } from './booking-request-actions'
+import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from './entity-action'
+
+const t = ((key: string) => key) as unknown as TFunction<'workshop'>
+const actions = createBookingRequestActions(t)
+const record: BookingRequestsActionRecord = { id: 'list', requests: [{ id: 'req-1', label: 'Erika' }] }
+const empty: BookingRequestsActionRecord = { id: 'list', requests: [] }
+
+describe('booking request registry actions', () => {
+  it('offers accept and reject to advisors and owners only', () => {
+    for (const action of actions) {
+      expect(action.isAllowed(accessForRole('OWNER'))).toBe(true)
+      expect(action.isAllowed(accessForRole('SALES'))).toBe(true)
+      expect(action.isAllowed(accessForRole('TECH'))).toBe(false)
+    }
+  })
+
+  it('is enabled only while a request is open', () => {
+    expect(actions.every((action) => action.isEnabled(record))).toBe(true)
+    expect(actions.some((action) => action.isEnabled(empty))).toBe(false)
+  })
+
+  it.each([
+    [ENTITY_ACTION_IDS.bookingRequestAccept, 'accept'],
+    [ENTITY_ACTION_IDS.bookingRequestReject, 'reject'],
+  ] as const)('%s runs the page handler when on the page', (parentId, handler) => {
+    const page = { accept: vi.fn(), reject: vi.fn() }
+    const context = { navigate: vi.fn(), page }
+    const child = findEntityActionById(actions, bookingRequestActionId(parentId, 'req-1'), record, context)
+    expect(child).not.toBeNull()
+    executeEntityAction(child!, record, context)
+    expect(page[handler]).toHaveBeenCalledWith('req-1')
+    expect(context.navigate).not.toHaveBeenCalled()
+  })
+
+  it('opens the request page with the action id from Cmd+K', () => {
+    const context = { navigate: vi.fn() }
+    const id = bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestAccept, 'req-1')
+    executeEntityAction(findEntityActionById(actions, id, record, context)!, record, context)
+    expect(context.navigate).toHaveBeenCalledWith(`/workshop/booking-requests?action=${id}`)
+  })
+})

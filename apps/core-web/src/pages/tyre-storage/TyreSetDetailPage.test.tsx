@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -17,6 +18,7 @@ const state = vi.hoisted(() => ({
   tyreSet: {} as TyreSet,
   isLoading: false,
   isError: false,
+  qrEnabled: false,
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
@@ -26,8 +28,12 @@ vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: state.isError || state.isLoading ? undefined : state.tyreSet, isLoading: state.isLoading, isError: state.isError, refetch }),
   useTyreSetAction: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTyreSetsByVehicle: () => ({ data: { data: [] } }),
+  useTyreStorageSettings: () => ({ data: undefined }),
+  tyreStorageKeys: { all: ['tyre-sets'] },
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => state.qrEnabled }))
 vi.mock('@/api/locations', () => ({ useLocations }))
 vi.mock('@/api/workshop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop')>()
@@ -41,6 +47,7 @@ beforeEach(() => {
   refetch.mockReset()
   state.isLoading = false
   state.isError = false
+  state.qrEnabled = false
   state.role = 'ADMIN'
   state.sites = [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]
   state.tyreSet = {
@@ -54,9 +61,9 @@ function UrlState() {
   return <output aria-label="Current URL">{location.search}</output>
 }
 function renderPage(search = '') {
-  return render(<MemoryRouter initialEntries={[`/workshop/tyre-storage/set-1${search}`]}>
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/workshop/tyre-storage/set-1${search}`]}>
     <Routes><Route path="/workshop/tyre-storage/:id" element={<><TyreSetDetailPage /><UrlState /></>} /></Routes>
-  </MemoryRouter>)
+  </MemoryRouter></QueryClientProvider>)
 }
 
 describe('TyreSetDetailPage', () => {
@@ -395,5 +402,20 @@ describe('TyreSetDetailPage', () => {
     const tag = printTag()
     expect(tag.queryByText(/^DOT:/)).not.toBeInTheDocument()
     expect(tag.queryByText(/^Profil:/)).not.toBeInTheDocument()
+  })
+})
+
+describe('TyreSetDetailPage label QR (AUT-1136)', () => {
+  it('prints the QR and the 8-character code only with the flag on', () => {
+    state.qrEnabled = true
+    const { container, unmount } = renderPage()
+    expect(container.querySelector('.tyre-set-print-tag svg[data-qr-url]')).not.toBeNull()
+    expect(screen.getByTestId('tyre-label-code')).toHaveTextContent('SET1')
+    unmount()
+
+    state.qrEnabled = false
+    const off = renderPage()
+    expect(off.container.querySelector('.tyre-set-print-tag svg')).toBeNull()
+    expect(screen.queryByTestId('tyre-label-code')).not.toBeInTheDocument()
   })
 })
