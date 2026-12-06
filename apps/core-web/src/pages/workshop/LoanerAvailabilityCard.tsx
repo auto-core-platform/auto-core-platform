@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/format'
 import {
@@ -7,10 +7,13 @@ import {
   useLoanerBookings,
 } from '@/api/loaner-vehicles'
 import { useAccess } from '@/access/use-access'
-import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { createLoanerFleetActions, type LoanerActionContext } from '@/features/actions/loaner-actions'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useNavigate } from 'react-router-dom'
 import type { LoanerAvailabilityResponse, LoanerBooking } from '@/api/loaner-vehicles'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -20,7 +23,6 @@ import {
   buildAvailabilityRows,
   loanerQuickRange,
   type AvailabilityPhase,
-  type LoanerQuickRange,
 } from './loaner-availability'
 
 type LoanerAvailabilityCardProps = {
@@ -47,26 +49,30 @@ function useAvailabilityStatusText() {
 function AvailabilityRow({
   item,
   blocker,
-  canBook,
   onBook,
 }: {
   item: AvailabilityItem
   blocker: LoanerBooking | undefined
-  canBook: boolean
   onBook: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
+  const access = useAccess()
+  const fleetActions = useMemo(() => createLoanerFleetActions(t), [t])
+  const runContext: LoanerActionContext = { navigate, page: { book: onBook } }
   const statusText = useAvailabilityStatusText()
   const action = item.available ? (
-    canBook ? (
-      <Button
-        type='button'
-        onClick={onBook}
-        aria-label={t('loaner.availability.bookAria', { name: item.vehicle.displayName })}
-      >
-        {t('loaner.availability.book')}
-      </Button>
-    ) : null
+    <RegistryActionByIdButton
+      definitions={fleetActions}
+      actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
+      record={{ vehicle: { id: item.vehicle.id } }}
+      runContext={runContext}
+      access={access}
+      variant='default'
+      showIcon={false}
+      label={t('loaner.availability.book')}
+      aria-label={t('loaner.availability.bookAria', { name: item.vehicle.displayName })}
+    />
   ) : (
     <Badge variant='secondary'>{t('loaner.availability.busyBadge')}</Badge>
   )
@@ -112,7 +118,6 @@ function AvailabilityList({
   onBook: LoanerAvailabilityCardProps['onBook']
 }) {
   const { t } = useTranslation('workshop')
-  const canBook = canOpenBackOfficeDetail(useAccess())
   const bookings = useLoanerBookings().data?.data ?? []
 
   const rows = buildAvailabilityRows(data, bookings, { from, to })
@@ -130,7 +135,6 @@ function AvailabilityList({
             key={item.vehicle.id}
             item={item}
             blocker={blocker}
-            canBook={canBook}
             onBook={() => onBook(item.vehicle.id, range)}
           />
         ))}
@@ -140,19 +144,25 @@ function AvailabilityList({
   return views[phase]
 }
 
-function QuickRangeButton({
-  kind,
-  label,
-  onPick,
-}: {
-  kind: LoanerQuickRange
-  label: string
-  onPick: (range: { from: string; to: string }) => void
-}) {
+function QuickRange({ onPick }: { onPick: (range: { from: string; to: string }) => void }) {
+  const { t } = useTranslation('workshop')
   return (
-    <Button type='button' variant='outline' onClick={() => onPick(loanerQuickRange(kind))}>
-      {label}
-    </Button>
+    <ToggleGroup
+      type='single'
+      variant='outline'
+      value=''
+      aria-label={t('loaner.availability.quickRange')}
+      onValueChange={(kind) => {
+        if (kind === 'today' || kind === 'tomorrow') onPick(loanerQuickRange(kind))
+      }}
+    >
+      <ToggleGroupItem value='today' className='max-sm:min-h-11'>
+        {t('loaner.availability.today')}
+      </ToggleGroupItem>
+      <ToggleGroupItem value='tomorrow' className='max-sm:min-h-11'>
+        {t('loaner.availability.tomorrow')}
+      </ToggleGroupItem>
+    </ToggleGroup>
   )
 }
 
@@ -193,10 +203,7 @@ export function LoanerAvailabilityCard({ onBook }: LoanerAvailabilityCardProps) 
               onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
             />
           </div>
-          <div className='flex gap-2'>
-            <QuickRangeButton kind='today' label={t('loaner.availability.today')} onPick={setRange} />
-            <QuickRangeButton kind='tomorrow' label={t('loaner.availability.tomorrow')} onPick={setRange} />
-          </div>
+          <QuickRange onPick={setRange} />
         </div>
       </CardHeader>
       <CardContent>

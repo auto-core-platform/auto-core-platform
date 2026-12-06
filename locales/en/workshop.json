@@ -1247,7 +1247,8 @@
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
-      "empty": "No loaner vehicles."
+      "empty": "No loaner vehicles.",
+      "quickRange": "Quick range"
     }
   },
   "taskList": {

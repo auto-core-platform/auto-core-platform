@@ -261,7 +261,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
       await page.goto('/workshop/loaner-vehicles')
 
-      await page.getByRole('button', { name: 'Morgen' }).click()
+      await page.getByRole('radio', { name: 'Morgen' }).click()
       const row = page.getByTestId('availability-row-loaner-1')
       await expect(row.getByText('Frei', { exact: true })).toBeVisible()
       await testInfo.attach(`loaner-availability-free-${viewport.name}`, {
