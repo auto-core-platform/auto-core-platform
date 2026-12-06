@@ -551,6 +551,14 @@
       "public": true,
       "params": []
     },
+    "EMPLOYEE_USER_ALREADY_LINKED": {
+      "public": true,
+      "params": []
+    },
+    "EMPLOYEE_USER_NOT_TENANT_MEMBER": {
+      "public": true,
+      "params": []
+    },
     "EQUIPMENT_PORTAL_MAP_UNSUPPORTED": {
       "public": false,
       "params": []

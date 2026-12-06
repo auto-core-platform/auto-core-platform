@@ -97,7 +97,20 @@
       "updateHireDateFailed": "Failed to update employee hire date",
       "updateLeaveAllowanceFailed": "Failed to update employee leave allowance",
       "deleteFailed": "Failed to delete employee",
-      "updateCarryoverFailed": "Failed to update leave carryover"
+      "updateCarryoverFailed": "Failed to update leave carryover",
+      "accountLinked": "User account linked",
+      "accountUnlinked": "User account removed",
+      "accountUpdateFailed": "Could not save the user account"
+    },
+    "account": {
+      "label": "User account",
+      "placeholder": "Select account",
+      "none": "No account",
+      "linked": "Linked",
+      "loadFailed": "Could not load accounts.",
+      "empty": "No active team members. Invite someone first.",
+      "mechanicWithoutAccount": "No account: no queue, no clocking in.",
+      "mechanicShort": "No account: no queue"
     }
   },
   "clock": {
