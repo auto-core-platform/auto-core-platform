@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -28,6 +29,7 @@ import {
   CustomFieldFilterParams,
   CustomFieldListQuery,
 } from '../custom-fields/custom-field-list-query.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
@@ -88,6 +90,7 @@ function findAllVehiclesOffset(
 }
 
 @Controller('vehicles')
+@UseGuards(PermissionGuard)
 export class VehicleController {
   constructor(
     private readonly vehicleService: VehicleService,
