@@ -17011,6 +17011,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Role may not plan open campaigns"
           }
         },
         "summary": "List open campaigns and recalls across vehicles for planning",
