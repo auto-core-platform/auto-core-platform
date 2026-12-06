@@ -154,10 +154,10 @@ describe('PlatformTenantsPage', () => {
       data: {
         name: 'North Branch Updated',
         slug: 'north-branch',
-        isActive: true,
       },
     })
     expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('plan')
+    expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('isActive')
   })
 
   it('opens the new tenant detail and invites the first admin after create', async () => {

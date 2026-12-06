@@ -38,7 +38,9 @@
       "updateFailed": "Mandant konnte nicht gespeichert werden.",
       "invited": "Admin eingeladen",
       "inviteFailed": "Admin konnte nicht eingeladen werden.",
-      "createdInviteFailed": "Mandant angelegt, Einladung fehlgeschlagen."
+      "createdInviteFailed": "Mandant angelegt, Einladung fehlgeschlagen.",
+      "activated": "Mandant aktiviert",
+      "deactivated": "Mandant deaktiviert"
     },
     "invite": {
       "title": "Admin einladen",
@@ -48,6 +50,25 @@
       "roleAdmin": "Admin",
       "roleOwner": "Inhaber",
       "submit": "Einladen"
+    },
+    "deactivate": {
+      "button": "Mandant deaktivieren…",
+      "title": "„{{name}}“ deaktivieren?",
+      "consequence_one": "1 Mitglied wird sofort abgemeldet und kann sich nicht mehr anmelden.",
+      "consequence_other": "Alle {{count}} Mitglieder werden sofort abgemeldet und können sich nicht mehr anmelden.",
+      "confirmLabel": "Zur Bestätigung „{{name}}“ eintippen",
+      "confirm": "Deaktivieren",
+      "consequenceNoMembers": "Der Mandant hat keine Mitglieder. Er wird gesperrt."
+    },
+    "activate": {
+      "button": "Mandant aktivieren",
+      "title": "„{{name}}“ aktivieren?",
+      "consequence": "Der Mandant ist danach wieder nutzbar.",
+      "confirm": "Aktivieren"
+    },
+    "statusDialog": {
+      "cancel": "Abbrechen",
+      "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
     }
   }
 }
