@@ -170,7 +170,7 @@ describe('Workshop capacity week (e2e)', () => {
       orderNumber: 'WO-CAP-7',
       bayId: null,
       status: WorkshopOrderStatus.INTAKE,
-      scheduledStartAt: '2026-10-12T07:00:00.000Z',
+      scheduledStartAt: `${WEEK_START}T07:00:00.000Z`,
       laborHours: ['0.4'],
     });
 
@@ -445,7 +445,7 @@ describe('Workshop capacity week (e2e)', () => {
 
     expect(week.unassigned).toHaveLength(6);
     expect(week.unassigned[0]).toMatchObject({
-      date: '2026-10-12',
+      date: WEEK_START,
       capacityHours: 0,
       bookedHours: 0.4,
       freeHours: 0,
