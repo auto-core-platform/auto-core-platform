@@ -89,6 +89,16 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
+function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }) {
+  const scope = isView ? 'view' : 'book'
+  return (
+    <div className='space-y-2'>
+      <SheetTitle>{t(`leave.bookingSheet.${scope}Title`)}</SheetTitle>
+      <SheetDescription>{t(`leave.bookingSheet.${scope}Description`)}</SheetDescription>
+    </div>
+  )
+}
+
 function LeaveSheetAction({
   booking,
   isPending,
@@ -219,12 +229,7 @@ export function LeaveBookingSheet({
         {...(booking ? { 'data-table-row': 'true', 'data-row-id': booking.id } : {})}
       >
         <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-          <div className='space-y-2'>
-            <SheetTitle>{booking ? t('leave.bookingSheet.viewTitle') : t('leave.bookingSheet.bookTitle')}</SheetTitle>
-            <SheetDescription>
-              {booking ? t('leave.bookingSheet.viewDescription') : t('leave.bookingSheet.bookDescription')}
-            </SheetDescription>
-          </div>
+          <LeaveSheetTitles isView={Boolean(booking)} t={t} />
           <LeaveSheetAction booking={booking} isPending={isPending} cancel={cancel} t={t} />
         </SheetHeader>
 
