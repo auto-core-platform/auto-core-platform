@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandItem,
   CommandList,
@@ -23,6 +22,8 @@ import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { parseNumber } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
+
+const QUICK_COSTS = ['freight', 'packaging', 'deposit'] as const
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
@@ -70,6 +71,17 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                 form.setShowSuggestions(true)
               }}
               onFocus={() => form.setShowSuggestions(true)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === 'Enter' &&
+                  !form.stagedItem &&
+                  form.searchQuery.trim() &&
+                  form.filteredInventory.length === 0
+                ) {
+                  event.preventDefault()
+                  form.addFreeTextLine(form.searchQuery)
+                }
+              }}
               placeholder={
                 form.vendorId
                   ? t('purchaseBills.form.searchPartsPlaceholder')
@@ -82,7 +94,19 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                 <Command shouldFilter={false}>
                   <CommandList className="max-h-64">
                     {form.filteredInventory.length === 0 && (
-                      <CommandEmpty>{t('purchaseBills.form.noMatchingItems')}</CommandEmpty>
+                      <>
+                        <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                          {t('purchaseBills.form.noMatchingItems')}
+                        </div>
+                        <CommandGroup>
+                          <CommandItem
+                            value="free-text-line"
+                            onSelect={() => form.addFreeTextLine(form.searchQuery)}
+                          >
+                            {t('purchaseBills.form.addFreeLine', { text: form.debouncedSearchQuery })}
+                          </CommandItem>
+                        </CommandGroup>
+                      </>
                     )}
                     {form.filteredInventory.length > 0 && (
                       <CommandGroup heading={t('purchaseOrders.detail.partsGroup')}>
@@ -139,6 +163,21 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
           >
             {t('purchaseOrders.detail.addButton')}
           </Button>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {QUICK_COSTS.map((key) => (
+            <Button
+              key={key}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs max-sm:min-h-11"
+              disabled={!form.vendorId}
+              onClick={() => form.addFreeTextLine(t(`purchaseBills.form.quickCost.${key}`))}
+            >
+              {t(`purchaseBills.form.quickCost.${key}`)}
+            </Button>
+          ))}
         </div>
       </div>
 

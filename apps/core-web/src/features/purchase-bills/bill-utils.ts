@@ -1,4 +1,5 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
+import { generateId } from '@/lib/id'
 import type { BillLine, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -94,4 +95,20 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
   if (nextLine.unitCost < 0) nextLine.unitCost = 0
   if (nextLine.taxRate < 0) nextLine.taxRate = 0
   return nextLine
+}
+
+export function appendFreeTextLine(currentLines: BillLine[], description: string): BillLine[] {
+  const trimmed = description.trim()
+  if (!trimmed) return currentLines
+  return [
+    ...currentLines,
+    {
+      tempId: generateId(),
+      source: 'manual',
+      description: trimmed,
+      quantity: 1,
+      unitCost: 0,
+      taxRate: DEFAULT_TAX_RATE,
+    },
+  ]
 }

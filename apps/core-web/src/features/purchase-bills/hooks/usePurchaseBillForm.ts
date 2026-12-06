@@ -15,6 +15,7 @@ import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import {
+  appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
   calculateBillTotals,
@@ -447,6 +448,18 @@ export function usePurchaseBillLines(params: {
     return true
   }
 
+  const addFreeTextLine = (description: string) => {
+    if (!description.trim()) return false
+    setLines((previous) => {
+      const next = appendFreeTextLine(previous, description)
+      onQueueSave({ lines: next }, true)
+      return next
+    })
+    toast.success(i18n.t('purchaseBills.form.toast.itemAdded', { ns: 'finance' }))
+    onClearQuickEntry()
+    return true
+  }
+
   const updateLine = (lineId: string, updates: Partial<BillLine>, immediate = false) => {
     setLines((previous) => {
       const next = previous.map((line) =>
@@ -484,6 +497,7 @@ export function usePurchaseBillLines(params: {
     selectedReceiptIds,
     toggleReceiptSelection,
     confirmAddItem,
+    addFreeTextLine,
     updateLine,
     removeLine,
   }
@@ -664,6 +678,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,
+    addFreeTextLine: linesManager.addFreeTextLine,
     updateLine: linesManager.updateLine,
     removeLine: linesManager.removeLine,
     handleCreateDraft,

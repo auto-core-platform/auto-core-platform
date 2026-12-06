@@ -106,4 +106,36 @@ describe('PurchaseBillForm Characterization', () => {
     expect(within(taxCard as HTMLElement).getByText(formattedCurrencyPattern(20))).toBeInTheDocument()
     expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(120))).toBeInTheDocument()
   })
+
+  it('adds a free line on Enter when no article matches and autosaves it', async () => {
+    const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
+    asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderComponent()
+
+    const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+    fireEvent.change(search, { target: { value: 'Fracht' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+
+    expect(await screen.findByDisplayValue('Fracht')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(updateMutation).toHaveBeenCalledWith(expect.objectContaining({
+        payload: expect.objectContaining({
+          items: expect.arrayContaining([
+            expect.objectContaining({ description: 'Fracht', quantity: 1, purchaseOrderItemId: undefined }),
+          ]),
+        }),
+      }))
+    }, { timeout: 2000 })
+  })
+
+  it('adds a free line via quick button and ignores Enter on empty text', async () => {
+    renderComponent()
+
+    const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(screen.queryByDisplayValue(deFinance.purchaseBills.form.quickCost.freight)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.purchaseBills.form.quickCost.freight }))
+    expect(await screen.findByDisplayValue(deFinance.purchaseBills.form.quickCost.freight)).toBeInTheDocument()
+  })
 })

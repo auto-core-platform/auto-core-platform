@@ -344,6 +344,8 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
+      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
