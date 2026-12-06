@@ -29,6 +29,8 @@
       "slug": "Slug",
       "status": "Status",
       "statusActive": "Aktiv",
+      "ownTenantHintLabel": "Eigener Mandant: nicht deaktivierbar",
+      "ownTenantHint": "Sie sind in diesem Mandanten angemeldet. Er kann nicht deaktiviert werden, sonst sperren Sie sich aus.",
       "statusInactive": "Inaktiv"
     },
     "toast": {
