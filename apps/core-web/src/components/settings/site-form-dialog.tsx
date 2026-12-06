@@ -58,7 +58,7 @@ export function SiteFormDialog({
         >
           <DialogHeader>
             <DialogTitle>{isEdit ? t('sites.dialog.editTitle') : t('sites.dialog.createTitle')}</DialogTitle>
-            <DialogDescription>{t('sites.dialog.description')}</DialogDescription>
+            <DialogDescription className="sr-only">{t('sites.dialog.srSummary')}</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-2">

@@ -949,7 +949,6 @@
     "dialog": {
       "createTitle": "Create site",
       "editTitle": "Edit site",
-      "description": "Then assign members.",
       "legalEntity": "Legal entity",
       "legalEntityPlaceholder": "Select legal entity",
       "code": "Code",
@@ -966,12 +965,13 @@
       "countryDe": "Germany",
       "cancel": "Cancel",
       "create": "Create",
-      "save": "Save"
+      "save": "Save",
+      "srSummary": "Then assign members."
     },
     "deactivateDialog": {
       "title": "Deactivate {{name}}?",
-      "description": "Open orders and stock stay as they are. Blocked while transfers, stock or vehicles remain.",
-      "confirm": "Deactivate"
+      "confirm": "Deactivate",
+      "consequence": "Open orders and stock stay as they are. Blocked while transfers, stock or vehicles remain."
     }
   },
   "bays": {

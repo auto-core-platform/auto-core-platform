@@ -56,7 +56,7 @@ export function DeactivateSiteDialog({ siteName, open, onOpenChange, onConfirm }
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('sites.deactivateDialog.title', { name: siteName })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('sites.deactivateDialog.description')}</AlertDialogDescription>
+          <AlertDialogDescription>{t('sites.deactivateDialog.consequence')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('sites.dialog.cancel')}</AlertDialogCancel>

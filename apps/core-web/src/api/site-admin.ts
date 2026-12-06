@@ -399,6 +399,7 @@ export function useCreateSite() {
   const invalidate = useInvalidateSites()
 
   return useMutation({
+    mutationKey: ['site-admin', 'create-site'],
     mutationFn: async (payload: CreateSitePayload) => {
       return fetchJsonWithAuth<AdminSiteRecord>('/api/sites', 'Failed to create site', {
         method: 'POST',
@@ -414,6 +415,7 @@ export function useUpdateSite() {
   const invalidate = useInvalidateSites()
 
   return useMutation({
+    mutationKey: ['site-admin', 'update-site'],
     mutationFn: async ({ id, ...body }: UpdateSitePayload) => {
       return fetchJsonWithAuth<AdminSiteRecord>(`/api/sites/${id}`, 'Failed to update site', {
         method: 'PATCH',

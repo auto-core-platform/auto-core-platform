@@ -949,7 +949,6 @@
     "dialog": {
       "createTitle": "Standort anlegen",
       "editTitle": "Standort bearbeiten",
-      "description": "Danach Mitglieder zuordnen.",
       "legalEntity": "Rechtsträger",
       "legalEntityPlaceholder": "Rechtsträger wählen",
       "code": "Code",
@@ -966,12 +965,13 @@
       "countryDe": "Deutschland",
       "cancel": "Abbrechen",
       "create": "Anlegen",
-      "save": "Speichern"
+      "save": "Speichern",
+      "srSummary": "Danach Mitglieder zuordnen."
     },
     "deactivateDialog": {
       "title": "{{name}} deaktivieren?",
-      "description": "Offene Aufträge und Bestand bleiben bestehen. Mit offenen Umlagerungen, Bestand oder Fahrzeugen ist es nicht möglich.",
-      "confirm": "Deaktivieren"
+      "confirm": "Deaktivieren",
+      "consequence": "Offene Aufträge und Bestand bleiben bestehen. Mit offenen Umlagerungen, Bestand oder Fahrzeugen ist es nicht möglich."
     }
   },
   "bays": {

@@ -188,7 +188,7 @@ test.describe('Sites settings (AUT-1641)', () => {
     const requests = await openSites(page)
     await page.getByRole('button', { name: deSettings.sites.deactivate }).click()
     const confirm = page.getByRole('alertdialog')
-    await expect(confirm).toContainText(deSettings.sites.deactivateDialog.description)
+    await expect(confirm).toContainText(deSettings.sites.deactivateDialog.consequence)
     expect(requests.patches).toHaveLength(0)
     await shot(page, testInfo, 'site-deactivate-confirm-de-1280')
     await confirm.getByRole('button', { name: deSettings.sites.deactivateDialog.confirm }).click()
