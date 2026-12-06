@@ -491,7 +491,7 @@
     "ONLINE_BOOKING_REQUEST_NOT_HELD": "Diese Buchungsanfrage ist nicht mehr offen.",
     "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
     "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
-    "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "Dieses Kennzeichen gehört einem anderen Kunden. Bitte Fahrzeug manuell wählen.",
+    "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.",
     "OPERATION_FENCED": "Der Vorgang wurde als nicht angewendet markiert.",
     "OPERATION_UNRESOLVED": "Der Vorgang ist noch nicht abgeschlossen.",
     "OUTCOME_UNAVAILABLE": "Das Ergebnis der Preisänderung ist nicht mehr verfügbar.",

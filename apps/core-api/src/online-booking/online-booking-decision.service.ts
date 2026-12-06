@@ -366,20 +366,28 @@ export class OnlineBookingDecisionService {
     if (dto.vehicleId) {
       return dto.vehicleId;
     }
-    const existing = await tx.vehicle.findFirst({
+    const own = await tx.vehicle.findFirst({
+      where: {
+        tenant_id: tenantId,
+        plate_normalized: request.plate_normalized,
+        OR: [{ customer_id: customerId }, { customer_id: null }],
+      },
+      select: { id: true },
+    });
+    if (own) {
+      return own.id;
+    }
+    // Never duplicate a plate held by another customer: staff must decide explicitly.
+    const foreign = await tx.vehicle.findFirst({
       where: {
         tenant_id: tenantId,
         plate_normalized: request.plate_normalized,
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, customer_id: true },
+      select: { id: true },
     });
-    if (existing) {
-      // Never duplicate a plate held by another customer: staff pick the vehicle explicitly.
-      if (existing.customer_id && existing.customer_id !== customerId) {
-        throw vehicleOwnerMismatch(existing.id);
-      }
-      return existing.id;
+    if (foreign) {
+      throw vehicleOwnerMismatch(foreign.id);
     }
     const created = await tx.vehicle.create({
       data: {

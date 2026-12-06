@@ -491,7 +491,7 @@
     "ONLINE_BOOKING_REQUEST_NOT_HELD": "Online booking request not held.",
     "ONLINE_BOOKING_SLOT_TAKEN": "This time is no longer free. Please choose another.",
     "ONLINE_BOOKING_SLUG_TAKEN": "This booking link is already in use.",
-    "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "This plate belongs to another customer. Please pick the vehicle manually.",
+    "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "This plate belongs to another customer. Check the holder in the vehicle record.",
     "OPERATION_FENCED": "Operation fenced.",
     "OPERATION_UNRESOLVED": "Operation unresolved.",
     "OUTCOME_UNAVAILABLE": "Outcome unavailable.",
