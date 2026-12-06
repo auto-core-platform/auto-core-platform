@@ -169,6 +169,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             <Button
               key={key}
               type="button"
+              data-action-id={`purchaseBill.quickCost.${key}`}
               variant="outline"
               size="sm"
               className="h-8 text-xs max-sm:min-h-11"
