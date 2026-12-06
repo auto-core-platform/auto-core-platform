@@ -27,6 +27,33 @@ function percentage(value: string | null | undefined) {
 
 type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
 
+function KpiMetric({
+  label,
+  value,
+  previous,
+  previousValue,
+}: {
+  label: string
+  value: string | null | undefined
+  previous: KpiQuery
+  previousValue: string | null | undefined
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div>
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-semibold">
+        {percentage(value)}{' '}
+        {previous.isError ? null : (
+          <span className="text-xs font-normal text-muted-foreground">
+            {t('kpi.previousMonth', { value: percentage(previousValue) })}
+          </span>
+        )}
+      </p>
+    </div>
+  )
+}
+
 function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: KpiQuery }) {
   const { t } = useTranslation('workshop')
   return (
@@ -46,28 +73,18 @@ function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: K
         />
       ) : current.data ? (
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <p className="text-muted-foreground">{t('kpi.utilisation')}</p>
-            <p className="font-semibold">
-              {percentage(current.data.totals.utilisation_percent)}{' '}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t('kpi.previousMonth', {
-                  value: percentage(previous.data?.totals.utilisation_percent),
-                })}
-              </span>
-            </p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">{t('kpi.productivity')}</p>
-            <p className="font-semibold">
-              {percentage(current.data.totals.productivity_percent)}{' '}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t('kpi.previousMonth', {
-                  value: percentage(previous.data?.totals.productivity_percent),
-                })}
-              </span>
-            </p>
-          </div>
+          <KpiMetric
+            label={t('kpi.utilisation')}
+            value={current.data.totals.utilisation_percent}
+            previous={previous}
+            previousValue={previous.data?.totals.utilisation_percent}
+          />
+          <KpiMetric
+            label={t('kpi.productivity')}
+            value={current.data.totals.productivity_percent}
+            previous={previous}
+            previousValue={previous.data?.totals.productivity_percent}
+          />
           {previous.isError ? (
             <div className="col-span-2">
               <DashboardCardError

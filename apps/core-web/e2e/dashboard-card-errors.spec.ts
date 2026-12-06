@@ -173,9 +173,13 @@ test.describe('AUT-1253: dashboard card error states', () => {
 
   test('workshop KPI card flags a failed previous month with its own retry', async ({ page }, testInfo) => {
     let previousFailing = true
+    const tracker = trackUnexpectedErrors(page)
     const totals = { utilisation_percent: '80', productivity_percent: '90' }
-    const now = new Date()
-    const currentFrom = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    // The browser's clock decides which month is "current", not the test runner's.
+    const currentFrom = await page.evaluate(() => {
+      const now = new Date()
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    })
     await page.route(STOCK_AGE, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
     )
@@ -193,9 +197,11 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await attach(page, testInfo, 'dashboard-workshop-kpi-previous-month-error-de-desktop')
 
     previousFailing = false
+    tracker.recovered()
     await card.getByRole('button', { name: DE_COMMON.dashboard.retry }).click()
     await expect(card.getByText(DE_WORKSHOP.kpi.previousMonthFailed)).toHaveCount(0)
     await attach(page, testInfo, 'dashboard-workshop-kpi-previous-month-recovered-de-desktop')
+    expect(tracker.errors).toEqual([])
   })
 
   test('custom widget whose request hangs shows error with retry, not "no data"', async ({ page }, testInfo) => {
@@ -212,6 +218,70 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await expect(grid.getByText(DE_COMMON.dashboard.loadWidgetFailed)).toBeVisible({ timeout: 25_000 })
     await expect(grid.getByRole('button', { name: DE_COMMON.dashboard.retry })).toBeVisible()
     await expect(page.getByText(DE_COMMON.dashboard.noWidgetData)).toHaveCount(0)
+    await grid.getByText(DE_COMMON.dashboard.loadWidgetFailed).scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-widget-timeout-error-de-desktop')
+  })
+
+  test('stock-age card: loading shows no cost basis, a hanging request ends in error with retry', async ({ page }, testInfo) => {
+    test.setTimeout(60_000)
+    let hanging = true
+    const tracker = trackUnexpectedErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+    )
+    await page.route(STOCK_AGE, (route) =>
+      hanging
+        ? new Promise<void>(() => {})
+        : route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ data: [], summary: { over_90_count: 4, over_90_cost_basis: '500.00' }, meta: { total: 4 } }),
+          }),
+    )
+
+    await page.goto('/dashboard')
+
+    const card = page.getByRole('link').filter({ hasText: 'Standzeit' })
+    await expect(card).toBeVisible()
+    await expect(card.getByText(/Kostenbasis/)).toHaveCount(0)
+    await expect(card.getByText(DE_COMMON.dashboard.cardLoadFailed)).toHaveCount(0)
+    await attach(page, testInfo, 'dashboard-stock-age-loading-de-desktop')
+
+    await expect(card.getByText(DE_COMMON.dashboard.cardLoadFailed)).toBeVisible({ timeout: 35_000 })
+    await expect(card.getByText('€ 0,00')).toHaveCount(0)
+    await attach(page, testInfo, 'dashboard-stock-age-timeout-error-de-desktop')
+
+    hanging = false
+    tracker.recovered()
+    await card.getByRole('button', { name: DE_COMMON.dashboard.retry }).click()
+    await expect(card.getByText('4', { exact: true })).toBeVisible()
+    expect(tracker.errors).toEqual([])
+  })
+
+  test('workshop KPI previous-month error keeps a 44px retry at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const totals = { utilisation_percent: '80', productivity_percent: '90' }
+    const currentFrom = await page.evaluate(() => {
+      const now = new Date()
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    })
+    await page.route(STOCK_AGE, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+      new URL(route.request().url()).searchParams.get('from') === currentFrom
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ totals, rows: [] }) })
+        : route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+    )
+
+    await page.goto('/dashboard')
+
+    const card = page.locator('div.rounded-xl').filter({ hasText: DE_WORKSHOP.kpi.title }).last()
+    await expect(card.getByText(DE_WORKSHOP.kpi.previousMonthFailed)).toBeVisible()
+    await expect(card.getByText(/Vormonat —/)).toHaveCount(0)
+    const retry = card.getByRole('button', { name: DE_COMMON.dashboard.retry })
+    expect((await retry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await card.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'dashboard-workshop-kpi-previous-month-error-de-375')
   })
 })

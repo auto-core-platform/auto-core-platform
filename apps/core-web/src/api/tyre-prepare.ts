@@ -1,3 +1,4 @@
+import { dashboardCardRequestSignal } from '@/api/card-request-timeout'
 import { useQuery } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
@@ -32,7 +33,7 @@ export function useTyrePrepareList(date: string | undefined, enabled = true) {
     enabled,
     queryFn: async () => {
       const query = date ? `?date=${encodeURIComponent(date)}` : ''
-      const response = await fetchWithAuth(`/api/tyre-sets/prepare${query}`)
+      const response = await fetchWithAuth(`/api/tyre-sets/prepare${query}`, { signal: dashboardCardRequestSignal() })
       if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.prepare.loadFailed'))
       return response.json()
     },

@@ -35,7 +35,7 @@ describe('AgedStockDashboardWidget', () => {
   })
 
   // Regression: the count was replaced by a rotating spinner while loading.
-  it('WHEN the aged stock count is loading THEN a Skeleton is shown instead of a spinner', () => {
+  it('WHEN the aged stock count is loading THEN a Skeleton is shown instead of a spinner or a € 0,00 cost basis', () => {
     vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -48,19 +48,6 @@ describe('AgedStockDashboardWidget', () => {
 
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
     expect(container.querySelector('.animate-spin')).toBeNull()
-  })
-
-  it('WHEN the aged stock report is loading THEN no cost basis of € 0,00 is shown', () => {
-    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter><AgedStockDashboardWidget /></MemoryRouter>
-      </QueryClientProvider>,
-    )
-
     expect(screen.queryByText(/Kostenbasis/)).not.toBeInTheDocument()
   })
 })

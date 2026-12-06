@@ -1,3 +1,4 @@
+import { dashboardCardRequestSignal } from '@/api/card-request-timeout'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
@@ -112,7 +113,9 @@ export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters =
     queryKey: vehicleStockKeys.stockAgeReport(filters),
     queryFn: async () => {
       const query = reportQuery(filters)
-      const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age${query ? `?${query}` : ''}`)
+      const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age${query ? `?${query}` : ''}`, {
+        signal: dashboardCardRequestSignal(),
+      })
       if (!response.ok) throw new Error('Failed to fetch stock age report')
       return response.json()
     },
