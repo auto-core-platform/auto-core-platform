@@ -25,7 +25,12 @@
     "no": "Nein",
     "minSuffix": "{{count}} Min.",
     "searchPlaceholder": "Mitarbeiter suchen…",
-    "delete": "Löschen",
+    "deactivate": "Deaktivieren",
+    "deletePermanently": "Endgültig löschen",
+    "deleteDialog": {
+      "title": "Mitarbeiter endgültig löschen?",
+      "description": "{{name}} wird unwiderruflich gelöscht."
+    },
     "columns": {
       "name": "Name",
       "role": "Rolle",
@@ -80,6 +85,7 @@
       "roleUpdated": "Rolle aktualisiert",
       "languageUpdated": "Sprache aktualisiert",
       "activated": "Mitarbeiter aktiviert",
+      "undo": "Rückgängig",
       "deactivated": "Mitarbeiter deaktiviert",
       "sortOrderUpdated": "Sortierreihenfolge aktualisiert",
       "hireDateUpdated": "Eintrittsdatum aktualisiert",

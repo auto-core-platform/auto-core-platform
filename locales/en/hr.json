@@ -25,7 +25,12 @@
     "no": "No",
     "minSuffix": "{{count}} min",
     "searchPlaceholder": "Search employees...",
-    "delete": "Delete",
+    "deactivate": "Deactivate",
+    "deletePermanently": "Delete permanently",
+    "deleteDialog": {
+      "title": "Delete employee permanently?",
+      "description": "{{name}} will be deleted permanently."
+    },
     "columns": {
       "name": "Name",
       "role": "Role",
@@ -80,6 +85,7 @@
       "roleUpdated": "Employee role updated",
       "languageUpdated": "Employee language updated",
       "activated": "Employee activated",
+      "undo": "Undo",
       "deactivated": "Employee deactivated",
       "sortOrderUpdated": "Employee sort order updated",
       "hireDateUpdated": "Employee hire date updated",

@@ -235,6 +235,31 @@ export function useEmployeeTableActions({
     [deleteMutation],
   )
 
+  const handleDeactivate = React.useCallback(
+    async (id: string) => {
+      try {
+        await updateMutation.mutateAsync({ id, data: { isActive: false } })
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
+        return
+      }
+      toast.success(hrT('employees.toast.deactivated'), {
+        action: {
+          label: hrT('employees.toast.undo'),
+          onClick: () => {
+            void runUpdate(
+              id,
+              { isActive: true },
+              hrT('employees.toast.activated'),
+              hrT('employees.toast.updateStatusFailed'),
+            ).catch(() => undefined)
+          },
+        },
+      })
+    },
+    [runUpdate, updateMutation],
+  )
+
   const handleSaveAllowanceDays = React.useCallback(async () => {
     if (!selectedEmployee || !hasHrEditAccess || !sheetAllowanceDays.trim()) return
 
@@ -316,6 +341,7 @@ export function useEmployeeTableActions({
     runUpdate,
     handleCreate,
     handleDelete,
+    handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
   }

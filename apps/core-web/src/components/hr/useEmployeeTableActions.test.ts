@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 
 import type { Employee, useCreateEmployee, useDeleteEmployee, useUpdateEmployee } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
@@ -12,6 +13,8 @@ import {
   useEmployeeTableActions,
   validateAndBuildCreatePayload,
 } from './useEmployeeTableActions'
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const dummyEmployee: Employee = {
   id: 'emp-1',
@@ -230,5 +233,76 @@ describe('useEmployeeTableActions hook', () => {
     })
 
     expect(mutateAsync).toHaveBeenCalledWith('emp-1')
+  })
+})
+
+describe('useEmployeeTableActions handleDeactivate', () => {
+  function setup(mutateAsync: ReturnType<typeof vi.fn>) {
+    return renderHook(() =>
+      useEmployeeTableActions({
+        createMutation: { mutateAsync: vi.fn() } as unknown as ReturnType<typeof useCreateEmployee>,
+        updateMutation: { mutateAsync } as unknown as ReturnType<typeof useUpdateEmployee>,
+        deleteMutation: { mutateAsync: vi.fn() } as unknown as ReturnType<typeof useDeleteEmployee>,
+        patchLeaveBalanceMutation: { mutateAsync: vi.fn() } as unknown as ReturnType<
+          typeof usePatchLeaveBalance
+        >,
+        hasHrEditAccess: true,
+        selectedEmployee: null,
+        setSelectedEmployee: vi.fn(),
+        formState: { ...dummyFormState },
+        setFormState: vi.fn(),
+        onCreateOpenChange: vi.fn(),
+        sheetAllowanceDays: '',
+        sheetAvgMinutes: 480,
+        carryoverMinutes: '0',
+        setCarryoverMinutes: vi.fn(),
+      }),
+    )
+  }
+
+  const dummyFormState = {
+    name: '',
+    role: 'MECHANIC' as const,
+    sortOrder: '0',
+    motherLanguageCode: '',
+    hiredOn: '',
+    annualLeaveMinutes: '',
+    annualLeaveDays: '',
+  }
+
+  it('deactivates and offers an undo that reactivates', async () => {
+    vi.mocked(toast.success).mockClear()
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1')
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { isActive: false } })
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ]
+    expect(message).toBe(deHr.employees.toast.deactivated)
+    expect(options.action.label).toBe(deHr.employees.toast.undo)
+
+    await act(async () => {
+      options.action.onClick()
+    })
+    expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
+  })
+
+  it('shows an error toast and no undo when deactivating fails', async () => {
+    vi.mocked(toast.success).mockClear()
+    vi.mocked(toast.error).mockClear()
+    const { result } = setup(vi.fn().mockRejectedValue(new Error('boom')))
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1')
+    })
+
+    expect(toast.error).toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })
