@@ -275,6 +275,13 @@
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
       "lineActionsHeader": "Aktionen für Position",
+      "editOrder": "Bestellung ändern",
+      "readOnlyCompleted": "Abgeschlossen – nur lesbar. Für Nachbestellungen eine neue Bestellung anlegen.",
+      "editOrderConfirm": {
+        "title": "Bestellung ändern?",
+        "description": "Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.",
+        "confirm": "Ändern"
+      },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
         "invalidQuantity": "Ungültige Menge",

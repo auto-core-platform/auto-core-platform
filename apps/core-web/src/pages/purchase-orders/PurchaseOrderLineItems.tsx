@@ -23,10 +23,12 @@ function QuantityCell({
   item,
   popped,
   editing,
+  editable,
 }: {
   item: PurchaseOrderItem;
   popped: boolean;
   editing: PurchaseOrderLineEditing;
+  editable: boolean;
 }) {
   const {
     editingItemId,
@@ -45,7 +47,9 @@ function QuantityCell({
       transition={{ duration: 0.24, ease: "easeOut" }}
       className="origin-center"
     >
-      {editingItemId === item.id ? (
+      {!editable ? (
+        <span>{item.quantity}</span>
+      ) : editingItemId === item.id ? (
         <Input
           ref={editingQtyInputRef}
           type="number"
@@ -75,17 +79,52 @@ function QuantityCell({
   );
 }
 
+function DeleteItemButton({
+  itemId,
+  label,
+  disabled,
+  isReceived,
+  onDelete,
+}: {
+  itemId: string;
+  label: string;
+  disabled: boolean;
+  isReceived: boolean;
+  onDelete: (itemId: string) => void;
+}) {
+  const { t } = useTranslation("finance");
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      data-action-id={ENTITY_ACTION_IDS.purchaseOrderDeleteItem}
+      aria-label={`${t("purchaseOrders.detail.deleteItem")} ${label}`}
+      onClick={() => onDelete(itemId)}
+      disabled={disabled}
+      title={
+        isReceived
+          ? t("purchaseOrders.detail.cannotDeleteReceived")
+          : t("purchaseOrders.detail.deleteItem")
+      }
+    >
+      <Trash2 className="h-4 w-4 text-destructive" />
+    </Button>
+  );
+}
+
 function LineItemRow({
   item,
   highlighted,
   popped,
   editing,
+  editable,
   onDelete,
 }: {
   item: PurchaseOrderItem;
   highlighted: boolean;
   popped: boolean;
   editing: PurchaseOrderLineEditing;
+  editable: boolean;
   onDelete: (itemId: string) => void;
 }) {
   const { t } = useTranslation("finance");
@@ -102,7 +141,12 @@ function LineItemRow({
       <TableCell>{sku}</TableCell>
       <TableCell>{name}</TableCell>
       <TableCell className="text-right">
-        <QuantityCell item={item} popped={popped} editing={editing} />
+        <QuantityCell
+          item={item}
+          popped={popped}
+          editing={editing}
+          editable={editable}
+        />
       </TableCell>
       <TableCell className="text-right text-success font-medium">
         {item.quantity_received}
@@ -117,21 +161,13 @@ function LineItemRow({
           : formatCurrency(item.unit_cost)}
       </TableCell>
       <TableCell className="text-right">
-        <Button
-          size="icon"
-          variant="ghost"
-          data-action-id={ENTITY_ACTION_IDS.purchaseOrderDeleteItem}
-          aria-label={`${t("purchaseOrders.detail.deleteItem")} ${sku} ${name}`}
-          onClick={() => onDelete(item.id)}
-          disabled={isReceived}
-          title={
-            isReceived
-              ? t("purchaseOrders.detail.cannotDeleteReceived")
-              : t("purchaseOrders.detail.deleteItem")
-          }
-        >
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
+        <DeleteItemButton
+          itemId={item.id}
+          label={`${sku} ${name}`}
+          disabled={isReceived || !editable}
+          isReceived={isReceived}
+          onDelete={onDelete}
+        />
       </TableCell>
     </TableRow>
   );
@@ -142,11 +178,13 @@ export function LineItemsTable({
   highlightedRowId,
   poppedQtyRowId,
   editing,
+  editable,
 }: {
   po: PurchaseOrder;
   highlightedRowId: string | null;
   poppedQtyRowId: string | null;
   editing: PurchaseOrderLineEditing;
+  editable: boolean;
 }) {
   const { t } = useTranslation("finance");
   const deleteItem = useDeletePOItem();
@@ -208,6 +246,7 @@ export function LineItemsTable({
               highlighted={highlightedRowId === item.id}
               popped={poppedQtyRowId === item.id}
               editing={editing}
+              editable={editable}
               onDelete={handleDeleteItem}
             />
           ))}

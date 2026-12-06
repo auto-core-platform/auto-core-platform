@@ -275,6 +275,13 @@
       "cannotDeleteReceived": "Cannot delete items that have been received",
       "deleteItem": "Delete item",
       "lineActionsHeader": "Line actions",
+      "editOrder": "Edit order",
+      "readOnlyCompleted": "Completed – read only. Create a new order to reorder.",
+      "editOrderConfirm": {
+        "title": "Edit order?",
+        "description": "The vendor already has this order. Tell them about any changes.",
+        "confirm": "Edit"
+      },
       "deleteItemConfirm": "Are you sure you want to delete this item?",
       "toast": {
         "invalidQuantity": "Invalid quantity",

@@ -54,6 +54,19 @@ describe('purchasing and vendor permission predicates', () => {
   })
 })
 
+describe('purchase order lock actions (AUT-1555)', () => {
+  const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+  const ids = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
+    filterEntityActions([detail.quickAdd, detail.edit], accessForRole('ADMIN'), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
+
+  it('offers quick add only on drafts and the edit action only on sent or partial orders', () => {
+    expect(ids('DRAFT')).toEqual(['purchaseOrder.quickAdd'])
+    expect(ids('SENT')).toEqual(['purchaseOrder.edit'])
+    expect(ids('PARTIAL')).toEqual(['purchaseOrder.edit'])
+    expect(ids('COMPLETED')).toEqual([])
+  })
+})
+
 describe('purchase order registry actions (Scenarios 1 & 3)', () => {
   it('registers all action IDs and exposes header/line actions with the same enabled state as the page', () => {
     const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
@@ -88,6 +101,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         onMarkAsSent: vi.fn(),
         onReceive: vi.fn(),
         onQuickAdd: vi.fn(),
+        onEdit: vi.fn(),
         onDeleteOrder: vi.fn(),
         onDeleteItem: vi.fn(),
       },
@@ -101,7 +115,6 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], accessForRole('ADMIN'), partialWithUnbilled).map((a) => a.id)).toEqual([
       'purchaseOrder.createBill',
       'purchaseOrder.receive',
-      'purchaseOrder.quickAdd',
     ])
 
     const completedWithUnbilled = poRecord({ status: 'COMPLETED', unbilledCount: 1 })
@@ -167,6 +180,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           onMarkAsSent: vi.fn(),
           onReceive: vi.fn(),
           onQuickAdd: vi.fn(),
+          onEdit: vi.fn(),
           onDeleteOrder: vi.fn(),
           onDeleteItem: vi.fn(),
         })
