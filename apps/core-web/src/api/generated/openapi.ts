@@ -11640,6 +11640,7 @@ export interface components {
             key: string;
             mechanic_id: string | null;
             mechanic_name: string | null;
+            mechanic_inactive: boolean;
             period: string;
             available_hours: string;
             clocked_hours: string;
