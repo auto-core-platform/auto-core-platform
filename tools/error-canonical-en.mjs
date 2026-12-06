@@ -41,6 +41,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
+  LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
@@ -400,6 +401,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  PICK_STOCK_SHORTAGE:
+    'Shortage {{missing}}, available {{available}}.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:
