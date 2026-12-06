@@ -56,6 +56,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
@@ -117,6 +118,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_TOTAL_NEGATIVE',
+  'SALES_ORDER_HAS_INVOICE',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -637,6 +639,17 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
+    'currentYear',
+    'newYear',
+    'currentMake',
+    'newMake',
+    'currentModel',
+    'newModel',
+  ],
+  // Lets the client open the invoice that already belongs to the sales order.
+  SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Counts of records that block deleting a vendor (tenant-wide).
   VENDOR_HAS_LINKED_RECORDS: [
     'purchaseOrders',

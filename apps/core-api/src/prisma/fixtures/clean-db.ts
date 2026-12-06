@@ -54,6 +54,7 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'scanner_receipt_reversals',
     clean: (p) => p.scannerReceiptReversal.deleteMany(),
   },
+  { table: 'putaway_lines', clean: (p) => p.putawayLine.deleteMany() },
   { table: 'scanner_receipts', clean: (p) => p.scannerReceipt.deleteMany() },
   {
     table: 'scanner_request_logs',

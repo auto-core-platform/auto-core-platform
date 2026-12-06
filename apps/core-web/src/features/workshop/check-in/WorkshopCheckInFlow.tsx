@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -180,11 +181,6 @@ function CheckInFlowMediaAlert({ show, error }: { show: boolean; error: unknown 
       {describeWorkshopCheckInError(error) || t('checkIn.media.loadError')}
     </p>
   )
-}
-
-function formatVehicleLabel(vehicle?: { year: number; make: string; model: string } | null): string {
-  if (!vehicle) return ''
-  return `${vehicle.year} ${vehicle.make} ${vehicle.model}`
 }
 
 function getSignaturePreviewUrl(media: WorkshopCheckInMedia[] | undefined, id: string | null): string | null {

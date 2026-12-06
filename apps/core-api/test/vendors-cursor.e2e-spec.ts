@@ -203,6 +203,26 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
     });
   });
 
+  // Regression (AUT-1823): empty brandIds produced an empty nested `connect` that tenant isolation rejected (500).
+  it('creates a vendor with empty brandIds as 201 in the caller tenant', async () => {
+    const res = await request(app.getHttpServer())
+      .post(VENDORS)
+      .set('Authorization', bearer)
+      .set(SCOPE_CONTEXT_HEADER, scopeContext)
+      .send({
+        name: 'Lackiererei ohne Marke',
+        email: 'no-brand@example.com',
+        accountNumber: 'NB-1',
+        brandIds: [],
+      })
+      .expect(201);
+    expect(res.body.supportedBrands).toEqual([]);
+    const row = await prisma.vendor.findFirst({
+      where: { account_number: 'NB-1' },
+    });
+    expect(row?.tenant_id).toBe(tenant.tenantId);
+  });
+
   // Regression: the new count route or cursor mode bypassing `vendor.read`.
   it('403 list and count', async () => {
     const techBearer = await createMemberBearer(

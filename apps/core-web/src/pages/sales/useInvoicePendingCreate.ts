@@ -6,6 +6,8 @@ import { useCreateInvoiceFromOrder } from '@/api/sales-orders'
 import type { Invoice, SalesOrder } from '@/api/types'
 import type { NavigateFunction } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { normalizeApiError } from '@/api/api-error'
+import { getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navigation'
 
@@ -61,6 +63,14 @@ function buildPendingInvoice(localId: string, payload: InvoiceDraftCreateRequest
   } as Invoice
 }
 
+const ORDER_HAS_INVOICE_CODE = 'SALES_ORDER_HAS_INVOICE'
+
+/** The invoice a refused create points to (the order already has one), if the server named it. */
+export function existingInvoiceIdFromError(error: unknown): string | null {
+  if (getErrorCode(error) !== ORDER_HAS_INVOICE_CODE) return null
+  return normalizeApiError(error)?.params.invoiceId ?? null
+}
+
 /** Sales-invoice draft creation stays server-confirmed behind a pending list row (ADR-0036 R1). */
 export function useInvoicePendingCreate(serverRows: Invoice[], dataUpdatedAt: number) {
   const { t } = useTranslation('sales')
@@ -71,10 +81,18 @@ export function useInvoicePendingCreate(serverRows: Invoice[], dataUpdatedAt: nu
     serverRows,
     dataUpdatedAt,
     describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('invoices.list.createUnconfirmed'),
-        failed: t('invoices.list.createFailed'),
-      }),
+      getErrorCode(error) === ORDER_HAS_INVOICE_CODE
+        ? getErrorMessage(error, t('invoices.list.createFailed'))
+        : describePendingCreateError(error, {
+            unconfirmed: t('invoices.list.createUnconfirmed'),
+            failed: t('invoices.list.createFailed'),
+          }),
+    onFailed: (error) => {
+      const invoiceId = existingInvoiceIdFromError(error)
+      if (!invoiceId) return
+      toast.info(getErrorMessage(error, t('invoices.list.createFailed')))
+      requestInvoiceDraftEditorNavigation(invoiceId)
+    },
     onCreated: (created) => {
       toast.success(t('orders.detail.invoiceDraftCreated'))
       requestInvoiceDraftEditorNavigation(created.id)

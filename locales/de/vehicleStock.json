@@ -29,7 +29,8 @@
       "color": "Farbe",
       "status": "Status",
       "rowIndicator": "Fahrzeug"
-    }
+    },
+    "openRecallBadge": "Rückruf offen"
   },
   "stockDetail": {
     "loading": "Bestandsfahrzeug wird geladen…",
@@ -80,7 +81,14 @@
     "receiveFailed": "Einbuchung fehlgeschlagen",
     "saveFailed": "Speichern fehlgeschlagen",
     "selectVendor": "Lieferant wählen…",
-    "receivedSuccess": "Fahrzeug in den Bestand eingebucht"
+    "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
+    "yearRequired": "Baujahr angeben",
+    "diff": {
+      "title": "Bekanntes Fahrzeug wird überschrieben",
+      "change": "{{current}} → {{incoming}}",
+      "confirm": "Überschreiben und einbuchen",
+      "cancel": "Abbrechen"
+    }
   },
   "sale": {
     "title": "Fahrzeugverkauf",
@@ -171,7 +179,8 @@
       "missingHandover": "Warnung: Übergabedatum fehlt.",
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
-      "confirmLabel": "Ausstellen bestätigen"
+      "confirmLabel": "Ausstellen bestätigen",
+      "openRecall": "Warnung: offener Rückruf."
     }
   },
   "reports": {

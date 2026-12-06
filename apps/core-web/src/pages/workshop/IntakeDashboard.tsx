@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
@@ -72,7 +73,7 @@ export function IntakeDashboard() {
                 <Card key={vehicle.id} className="hover:bg-muted/50 transition-colors">
                   <CardContent className="p-4 flex justify-between items-center">
                     <div>
-                      <div className="font-bold">{vehicle.year} {vehicle.make} {vehicle.model}</div>
+                      <div className="font-bold">{formatVehicleLabel(vehicle)}</div>
                       <div className="text-sm text-muted-foreground">
                         {t('intakeDashboard.vehicleMeta', { vin: vehicle.vin, plate: vehicle.plate })}
                       </div>
@@ -87,7 +88,7 @@ export function IntakeDashboard() {
                       size="sm"
                       onClick={() => vehicle.customer && setSelectedVehicle({
                         id: vehicle.id,
-                        description: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+                        description: `${formatVehicleLabel(vehicle)}`,
                         customerId: vehicle.customer.id
                       })}
                       disabled={!vehicle.customer}

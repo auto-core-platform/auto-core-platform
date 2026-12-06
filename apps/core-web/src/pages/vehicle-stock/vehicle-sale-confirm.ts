@@ -12,6 +12,8 @@ export type VehicleSaleConfirmInput = {
   buyerIsConsumer: boolean
   garantieMonths: number | null
   tradeIn: TradeInSummary | null
+  /** An open recall or campaign: the confirmation warns, it does not block. */
+  hasOpenRecall?: boolean
 }
 
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
@@ -43,6 +45,7 @@ export function buildVehicleSaleConfirmSummary(
   ]
   if (!input.handoverDate) lines.push(t('sale.confirm.missingHandover'))
   if (vehicle && !vehicle.first_registration_date) lines.push(t('sale.confirm.missingFirstRegistration'))
+  if (input.hasOpenRecall) lines.push(t('sale.confirm.openRecall'))
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')
 }

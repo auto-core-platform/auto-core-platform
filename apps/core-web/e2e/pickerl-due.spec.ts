@@ -1,10 +1,27 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { DE_STATUS } from './helpers/de-enums'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_COMMON } from './helpers/de-common'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 import { createMockListResponse } from './utils/mock-factories'
+
+/**
+ * Collects console errors, page errors and failed Pickerl list/export responses (status >= 400) of the search flow
+ * (AUT-1804). "Failed to load resource" console lines are covered by the response check, scoped to the Pickerl API,
+ * so unmocked shell calls (sites, saved views) do not count.
+ */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.url().includes('/api/vehicles/pickerl-due')) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
 
 test.describe('Pickerl due list and dashboard widgets', () => {
   test('list shows empty state when API returns no rows', async ({ page }) => {
@@ -59,6 +76,65 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
     await expect(page.getByText('W-MOCK-1')).toBeVisible()
     await expect(page.getByText(DE_STATUS.UNKNOWN)).toBeVisible()
+  })
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
+    test(`search is sent to the API and finds a row beyond page 1 (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const browserErrors = collectBrowserErrors(page)
+      const searches: Array<string | null> = []
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+        const url = new URL(route.request().url())
+        if (url.pathname.endsWith('/export')) return route.continue()
+        const search = url.searchParams.get('search')
+        searches.push(search)
+        const hit = search?.toLowerCase().replace(/[\s-]/g, '') === 'wpk20'
+        const item = {
+          id: hit ? 'v-pk20' : 'v-new',
+          make: 'VW',
+          model: 'Golf',
+          plate: hit ? 'W-PK20' : 'W-NEU-1',
+          customer: { first_name: 'Max', last_name: 'Mustermann', type: 'PRIVATE' },
+          pickerl_due: { status: 'OVERDUE', due_month: '2025-01', warnings: [] },
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [item],
+            meta: { total: hit ? 1 : 52, page: 1, pageSize: 25, pageCount: hit ? 1 : 3 },
+          }),
+        })
+      })
+
+      await page.goto('/vehicles/pickerl-due')
+      await page.waitForLoadState('networkidle')
+      await page.getByPlaceholder(DE_VEHICLES.pickerlDue.searchPlaceholder).fill('w pk 20')
+      await expect(page.getByText('W-PK20').first()).toBeVisible()
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toHaveCount(0)
+      expect(searches).toContain('w pk 20')
+      expect(browserErrors).toEqual([])
+      await testInfo.attach(`pickerl-due-search-page3-hit-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('search without a match shows the empty state', async ({ page }, testInfo) => {
+    const browserErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      if (route.request().url().includes('/export')) return route.continue()
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) })
+    })
+    await page.goto('/vehicles/pickerl-due?search=ZZZ-NOPE')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible()
+    expect(browserErrors).toEqual([])
+    await testInfo.attach('pickerl-due-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('opens the existing intake and posts a §57a task for a due vehicle', async ({ page }) => {

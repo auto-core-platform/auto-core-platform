@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
+import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useVehicleStockListState } from '@/api/vehicle-stock-list'
 import {
@@ -154,10 +155,18 @@ export default function VehicleStockList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockList.columns.status')} />
         ),
-        cell: ({ row }) =>
-          row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
-            <StatusBadge status={row.original.stock_status} />
-          ) : null,
+        cell: ({ row }) => (
+          <span className="flex flex-wrap items-center gap-1">
+            {row.original.stock_status && row.original.stock_status !== 'IN_STOCK' ? (
+              <StatusBadge status={row.original.stock_status} />
+            ) : null}
+            {(row.original.open_notice_count ?? 0) > 0 ? (
+              <Badge variant="destructive" data-testid="stock-open-recall-badge">
+                {t('stockList.openRecallBadge')}
+              </Badge>
+            ) : null}
+          </span>
+        ),
       },
     ],
     [emDash, na, t],
