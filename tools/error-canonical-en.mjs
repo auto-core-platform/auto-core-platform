@@ -6,6 +6,9 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SITE_CODE_TAKEN: "This site code is already in use.",
+  SITE_DEACTIVATION_BLOCKED:
+    "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:
@@ -40,6 +43,7 @@ export const CANONICAL_EN_MESSAGES = {
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
+  SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -101,6 +105,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
+  FISCAL_LOCK_DATE_MUST_BE_PAST:
+    'The fiscal lock date must be before today.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:

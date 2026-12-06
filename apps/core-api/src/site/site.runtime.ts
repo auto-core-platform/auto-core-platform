@@ -41,7 +41,11 @@ export class SiteServiceRuntime {
     @Optional() accountingProfileService?: AccountingProfileService,
   ) {
     this.directory = new SiteDirectoryService(prisma, tenantContext);
-    this.lifecycle = new SiteLifecycleService(prisma, tenantContext);
+    this.lifecycle = new SiteLifecycleService(
+      prisma,
+      tenantContext,
+      dashboardRealtime,
+    );
     this.defaults = new SiteDefaultsService(prisma);
     this.session = new SiteSessionService(
       prisma,

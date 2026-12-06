@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { normalizePlate } from './vehicle-plate.util.js';
 
 export interface VehiclePaginationParams {
   page: number;
@@ -22,9 +23,26 @@ export class VehicleQueryBuilder {
       return { tenant_id: tenantId };
     }
 
+    // Same normalisation as the global search (AUT-662): "W 12345AB" / "w12345ab" find "W-12345AB",
+    // and a VIN typed with spaces still matches.
+    const plateNormalized = normalizePlate(search);
+    const vinCompact = search.replace(/\s+/g, '');
+    const normalizedFilters: Prisma.VehicleWhereInput[] = [];
+    if (plateNormalized) {
+      normalizedFilters.push({
+        plate_normalized: { contains: plateNormalized },
+      });
+    }
+    if (vinCompact && vinCompact !== search) {
+      normalizedFilters.push({
+        vin: { contains: vinCompact, mode: 'insensitive' },
+      });
+    }
+
     return {
       tenant_id: tenantId,
       OR: [
+        ...normalizedFilters,
         { make: { contains: search, mode: 'insensitive' } },
         { model: { contains: search, mode: 'insensitive' } },
         { plate: { contains: search, mode: 'insensitive' } },

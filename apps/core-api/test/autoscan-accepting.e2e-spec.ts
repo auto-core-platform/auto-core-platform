@@ -7,6 +7,7 @@ import {
   seedAcceptingWorld,
   seedArticle,
   seedPurchaseOrder,
+  seedReservedLine,
   uniqueSuffix,
   type AcceptingWorld,
 } from './helpers/scanner-accepting-fixtures.js';
@@ -215,66 +216,15 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     const order = await seedPurchaseOrder(world, [
       { itemId: part.id, quantity: 2 },
     ]);
-    const tote = await world.tp().storageLocation.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        site_id: world.siteId,
-        code: `TOTE-${uniqueSuffix()}`,
-        name: 'Job tote',
-        type: 'staging_tote',
-      },
-    });
-    const vehicle = await world.tp().vehicle.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        make: 'Toyota',
-        model: 'Corolla',
-        year: 2020,
-      },
-    });
-    const workshopNumber = `WO-AS2A-${uniqueSuffix()}`;
-    const workshopOrder = await world.tp().workshopOrder.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        order_number: workshopNumber,
-        site_id: world.siteId,
-        vehicle_id: vehicle.id,
-        staging_location_id: tote.id,
-        status: 'IN_PROGRESS',
-        odometer: 1000,
-        fuel_level: 50,
-      },
-    });
-    const task = await world.tp().workshopTask.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        workshop_order_id: workshopOrder.id,
-        title: 'Brakes',
-      },
-    });
-    const taskLine = await world.tp().workshopTaskLineItem.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        workshop_task_id: task.id,
-        type: 'PART',
-        part_execution_status: 'PENDING_PICK',
-        item_no: part.sku,
-        description: 'Brake pad',
+    const { tote, reservation, workshopNumber } = await seedReservedLine(
+      world,
+      {
+        partId: part.id,
+        sku: part.sku,
+        orderItemId: order.itemIds[0],
         quantity: 2,
-        unit_price: 20,
-        catalog_item_id: part.id,
       },
-    });
-    const reservation = await world.tp().partsReservation.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        workshop_task_line_item_id: taskLine.id,
-        quantity: 2,
-        kind: 'REQUISITION',
-        status: 'ORDERED',
-        purchase_order_item_id: order.itemIds[0],
-      },
-    });
+    );
 
     const container = await world.call('InitArticleAcceptingContainer', {
       Id: order.id,
@@ -300,7 +250,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(receipt.target_location_id).toBe(tote.id);
   });
 
-  it('4: over-receipt, an unordered article and a negative difference are type-2 refusals that post nothing', async () => {
+  it('4: over-receipt, an unordered article and a negative difference on an untouched line are type-2 refusals that post nothing', async () => {
     const part = await seedArticle(world, { defaultBin: 'R-12' });
     const other = await seedArticle(world);
     const order = await seedPurchaseOrder(world, [
@@ -318,7 +268,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(unordered['StatusCode']).toBe('A20304');
 
     const negative = await accept(order, order.itemIds[0], '-1');
-    expect(negative['StatusCode']).toBe('A20303');
+    expect(negative['StatusCode']).toBe('A20305');
 
     const invalid = await accept(order, order.itemIds[0], 'abc');
     expect(invalid['StatusCode']).toBe('A10302');

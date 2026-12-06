@@ -60,6 +60,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_NOT_PERMITTED',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
+  'PURCHASE_PAYMENT_ALREADY_CANCELLED',
+  'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  'PURCHASE_PAYMENT_DATE_INVALID',
+  'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
+  'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
+  'PURCHASE_PAYMENT_NOT_FOUND',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -87,6 +93,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_502',
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
+  'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -170,6 +177,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
+  'SITE_CODE_TAKEN',
+  'SITE_DEACTIVATION_BLOCKED',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
@@ -260,6 +270,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_RECONCILIATION_CONFLICT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
+  'FISCAL_LOCK_DATE_MUST_BE_PAST',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
