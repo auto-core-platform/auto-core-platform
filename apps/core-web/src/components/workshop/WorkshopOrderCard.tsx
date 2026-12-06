@@ -1,4 +1,5 @@
 import { useDraggable } from '@dnd-kit/core'
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
 import type { SyntheticEvent } from 'react'
@@ -111,7 +112,7 @@ export function WorkshopOrderCardContent({
 
       {/* Vehicle */}
       <p className="text-xs text-muted-foreground break-words mt-0.5">
-        {order.vehicle.year} {order.vehicle.make} {order.vehicle.model}
+        {formatVehicleLabel(order.vehicle)}
         {order.vehicle.plate && (
           <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
         )}

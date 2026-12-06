@@ -289,7 +289,6 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       select: { vehicle: true },
     });
     expect(order.vehicle).toMatchObject({ make: '', model: '', year: 0 });
-    expect(order.vehicle.make).not.toBe('VW Golf');
   });
 
   it('Scenario 2: WHEN an advisor rejects a hold THEN no order is created and the slot is free again', async () => {
