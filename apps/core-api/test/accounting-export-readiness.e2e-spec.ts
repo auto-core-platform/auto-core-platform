@@ -558,6 +558,66 @@ describe('Accounting export readiness (e2e)', () => {
     expect(scopeRefusal.body.data).toBeUndefined();
   });
 
+  it('RD-05b: lets ACCOUNTING with site access read legal entities, readiness and preview; TECH stays refused', async () => {
+    const accounting = await seedAdminWithoutSiteAccess(
+      'aut1289-acc',
+      'ACCOUNTING',
+    );
+    const accountingUser = await prisma.user.findFirstOrThrow({
+      where: { firebaseUid: accounting.firebaseUid },
+      select: { id: true },
+    });
+    await tenantPrisma.siteMembership.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        user_id: accountingUser.id,
+        site_id: deSiteId,
+        is_active: true,
+      },
+    });
+    const token = createTestAuthToken(authService, accounting);
+
+    const entities = await request(app.getHttpServer())
+      .get('/api/legal-entities')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(entities.body.map((e: { id: string }) => e.id)).toContain(
+      deEntityId,
+    );
+
+    const readiness = await readinessRequest({}, token).expect(200);
+    expect(readiness.body.summary.documentCount).toBeGreaterThan(0);
+
+    await request(app.getHttpServer())
+      .post('/api/finance/accounting-exports/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        legalEntityId: deEntityId,
+        dateFrom: '2026-03-01',
+        dateTo: '2026-03-31',
+      })
+      .expect(200);
+
+    const noSite = await seedAdminWithoutSiteAccess(
+      'aut1289-acc-nosite',
+      'ACCOUNTING',
+    );
+    const refused = await readinessRequest(
+      {},
+      createTestAuthToken(authService, noSite),
+    ).expect(403);
+    expect(refused.body.code).toBe('EXPORT_SCOPE_INCOMPLETE');
+
+    const technician = await seedAdminWithoutSiteAccess('aut1289-tech', 'TECH');
+    await request(app.getHttpServer())
+      .get('/api/legal-entities')
+      .set(
+        'Authorization',
+        `Bearer ${createTestAuthToken(authService, technician)}`,
+      )
+      .expect(403);
+  });
+
   it('RD-06: isolates tenants, so another tenant never sees this entity or its documents', async () => {
     await readinessRequest({}, authTokenB).expect(404);
 

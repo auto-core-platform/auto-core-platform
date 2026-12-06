@@ -39,7 +39,8 @@ export class LegalEntityController {
 
   @Get()
   @ApiOperation({
-    summary: 'List legal entities (OWNER/ADMIN, includes inactive by default)',
+    summary:
+      'List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default)',
   })
   @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
   @ApiOkResponse({ type: [LegalEntityResponseDto] })
@@ -71,7 +72,7 @@ export class LegalEntityController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get a legal entity (OWNER/ADMIN)' })
+  @ApiOperation({ summary: 'Get a legal entity (OWNER/ADMIN/ACCOUNTING)' })
   @ApiOkResponse({ type: LegalEntityResponseDto })
   getLegalEntity(@Param('id') id: string) {
     return this.siteService.getLegalEntity(id);
