@@ -445,7 +445,7 @@
     "MISSING_OWNERSHIP_EVIDENCE": "Ownership evidence is missing.",
     "MISSING_PART_REFERENCE": "Part position requires a catalog item",
     "MOBILE_DE_REFERENCE_V1": "Mobile de reference v1.",
-    "NEGATIVE_LINE_CREDIT_UNSUPPORTED": "Vehicle sale invoices with a negative line, such as a trade-in credit, cannot be credited yet.",
+    "NEGATIVE_LINE_CREDIT_UNSUPPORTED": "Invoices with a negative line, such as a discount line or trade-in credit, cannot be credited yet.",
     "NOT_APPLICABLE": "Not applicable.",
     "NOT_A_CATALOG_LINE": "Not a catalog line.",
     "NOT_CONFIGURED": "The official catalogue is not enabled for this tenant yet.",
