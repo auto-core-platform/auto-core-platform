@@ -1,118 +1,217 @@
+import { readFileSync } from 'node:fs';
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
-import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import {
-  cleanupTestTenantGraph,
-  createMemberBearer,
-  createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-} from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import { GlobalExceptionFilter } from '../src/common/index.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
+import {
+  createVehicleStockSuite,
+  disposeVehicleStockSuite,
+  vin,
+} from './helpers/vehicle-stock-suite.js';
+import type { VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
+import { createMemberBearer } from './tenant-test-utils.js';
 
 const STOCK = '/api/vehicle-stock';
 const YEAR = new Date().getUTCFullYear();
 const MARGIN = `${STOCK}/reports/margin?from=${YEAR}-01-01&to=${YEAR}-12-31`;
-const VEHICLE_ID = '00000000-0000-4000-8000-000000000001';
+
+type Method = 'get' | 'post' | 'patch';
+type Role = 'ACCOUNTING' | 'TECH' | 'SALES' | 'ADMIN';
+
+const readJson = (
+  file: string,
+): { errors?: Record<string, string> } & Record<string, unknown> =>
+  JSON.parse(
+    readFileSync(new URL(`../../../locales/${file}`, import.meta.url), 'utf8'),
+  ) as never;
 
 /** AUT-1776: VehicleStockController enforces the operation table (PermissionGuard). */
 describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
+  let suite: VehicleStockSuite;
   let app: INestApplication;
-  let basePrisma: PrismaService;
-  let prisma: PrismaService;
-  let tenant: Awaited<ReturnType<typeof createTestTenant>>;
-  const bearers = {} as Record<'OWNER' | 'ACCOUNTING' | 'TECH', string>;
+  let vehicleId: string;
+  let moveTargets: Array<{ siteId: string; lotId: string }>;
+  const bearers = {} as Record<Role, string>;
 
-  const call = (
-    method: 'get' | 'post' | 'patch',
-    url: string,
-    auth: string,
-    payload?: Record<string, unknown>,
-  ) => {
+  const call = (method: Method, url: string, auth: string, body?: object) => {
     const req = request(app.getHttpServer())
       [method](url)
       .set('Authorization', auth);
-    return payload ? req.send(payload) : req;
+    return body ? req.send(body) : req;
   };
 
   beforeAll(async () => {
     stubFirebaseAdminAuthForCustomClaimsE2e();
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(createGlobalValidationPipe());
-    await app.init();
-    basePrisma = app.get(PrismaService);
-    const authService = app.get(AuthService);
-    tenant = await createTestTenant(basePrisma, 'aut1776');
-    prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
-    bearers.OWNER = `Bearer ${createTestAuthToken(authService, tenant)}`;
-    for (const role of ['ACCOUNTING', 'TECH'] as TenantMemberRole[]) {
-      bearers[role as 'ACCOUNTING' | 'TECH'] = await createMemberBearer(
+    // Same exception filter as production (configureCoreHttpApp), so the 403 body carries `code`.
+    suite = await createVehicleStockSuite({
+      configureApp: (instance) =>
+        instance.useGlobalFilters(new GlobalExceptionFilter()),
+    });
+    app = suite.app;
+    const { basePrisma, prisma, tenantId } = suite;
+    const owner = await basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-user-${tenantId}` },
+    });
+    const targets = [
+      await suite.createAdditionalLotSite({ code: 'PERM-A' }),
+      await suite.createAdditionalLotSite({ code: 'PERM-B' }),
+    ];
+    moveTargets = targets.map((t) => ({ siteId: t.site.id, lotId: t.lot.id }));
+    const tenant = {
+      tenantId,
+      firebaseUid: owner.firebaseUid ?? '',
+      email: owner.email,
+      role: TenantMemberRole.OWNER,
+    };
+    for (const role of ['ACCOUNTING', 'TECH', 'SALES', 'ADMIN'] as const) {
+      bearers[role] = await createMemberBearer(
         basePrisma,
-        authService,
+        app.get(AuthService),
         tenant,
         role,
       );
+      // Members work on the owner's site and may use the move target, so only the guard can say 403.
+      const member = await basePrisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
+      });
+      await basePrisma.user.update({
+        where: { id: member.id },
+        data: { active_site_id: owner.active_site_id },
+      });
+      for (const siteId of [
+        owner.active_site_id as string,
+        ...moveTargets.map((t) => t.siteId),
+      ]) {
+        await prisma.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: member.id,
+            site_id: siteId,
+            is_active: true,
+          },
+        });
+      }
     }
+    const { received } = await suite.createAndReceive({
+      vin: vin('PERM1'),
+      sellerType: 'VENDOR',
+    });
+    vehicleId = received.vehicle_id as string;
   });
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(prisma, tenant.tenantId);
-    await teardownTestApp(app);
+    await disposeVehicleStockSuite(suite);
   });
 
-  const denied: Array<{
+  type Route = {
     name: string;
-    method: 'get' | 'post' | 'patch';
-    url: string;
-    body?: Record<string, unknown>;
-  }> = [
-    { name: 'list', method: 'get', url: `${STOCK}?page=1` },
-    { name: 'capped count', method: 'get', url: `${STOCK}/capped-count` },
+    method: Method;
+    url: () => string;
+    body?: () => object | Promise<object>;
+    success: number;
+  };
+  const routes: Route[] = [
+    { name: 'list', method: 'get', url: () => `${STOCK}?page=1`, success: 200 },
+    {
+      name: 'capped count',
+      method: 'get',
+      url: () => `${STOCK}/capped-count`,
+      // Past the guard the route demands a scope-context header (428), which is not what is tested here.
+      success: 428,
+    },
     {
       name: 'stock age report',
       method: 'get',
-      url: `${STOCK}/reports/stock-age`,
+      url: () => `${STOCK}/reports/stock-age`,
+      success: 200,
     },
-    { name: 'margin report', method: 'get', url: MARGIN },
+    { name: 'margin report', method: 'get', url: () => MARGIN, success: 200 },
     {
       name: 'gewaehrleistung due',
       method: 'get',
-      url: `${STOCK}/gewaehrleistung-due`,
+      url: () => `${STOCK}/gewaehrleistung-due?endsWithinDays=30`,
+      success: 200,
     },
-    { name: 'detail', method: 'get', url: `${STOCK}/${VEHICLE_ID}` },
-    { name: 'patch', method: 'patch', url: `${STOCK}/${VEHICLE_ID}`, body: {} },
     {
-      name: 'move site',
-      method: 'post',
-      url: `${STOCK}/${VEHICLE_ID}/move-site`,
-      body: {},
+      name: 'detail',
+      method: 'get',
+      url: () => `${STOCK}/${vehicleId}`,
+      success: 200,
+    },
+    {
+      name: 'patch',
+      method: 'patch',
+      url: () => `${STOCK}/${vehicleId}`,
+      body: () => ({ mileage: 4321 }),
+      success: 200,
     },
   ];
+  const moveRoute: Route = {
+    name: 'move site',
+    method: 'post',
+    url: () => `${STOCK}/${vehicleId}/move-site`,
+    // Moves to whichever lot the vehicle is not in, so every role can move it in turn.
+    body: async () => {
+      const vehicle = await suite.prisma.vehicle.findFirstOrThrow({
+        where: { id: vehicleId },
+      });
+      const target =
+        moveTargets.find((t) => t.lotId !== vehicle.location_id) ??
+        moveTargets[0];
+      return {
+        toSiteId: target.siteId,
+        toLocationId: target.lotId,
+        expectedLocationId: vehicle.location_id,
+      };
+    },
+    success: 201,
+  };
+  const allRoutes = [...routes, moveRoute];
 
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it.each(denied)('refuses $name with 403', async ({ method, url, body }) => {
-      const res = await call(method, url, bearers[role], body).expect(403);
-      expect(res.body).toMatchObject({ statusCode: 403 });
+    it.each(allRoutes)('refuses $name with 403 and a code', async (route) => {
+      const res = await call(
+        route.method,
+        route.url(),
+        bearers[role],
+        await route.body?.(),
+      ).expect(403);
+      expect(res.body).toMatchObject({ statusCode: 403, code: 'HTTP_403' });
     });
   });
 
-  it('keeps access for OWNER per operation table', async () => {
-    await call('get', `${STOCK}?page=1`, bearers.OWNER).expect(200);
-    await call(
-      'get',
-      `${STOCK}/gewaehrleistung-due?endsWithinDays=30`,
-      bearers.OWNER,
-    ).expect(200);
-    await call('get', MARGIN, bearers.OWNER).expect(200);
+  // Moving changes the vehicle's site, so it runs after every role has read and patched it.
+  describe.each(['SALES', 'ADMIN'] as const)('role %s', (role) => {
+    it.each(routes)('keeps access to $name', async (route) => {
+      await call(
+        route.method,
+        route.url(),
+        bearers[role],
+        await route.body?.(),
+      ).expect(route.success);
+    });
+  });
+
+  describe.each(['SALES', 'ADMIN'] as const)('role %s moves', (role) => {
+    it('keeps access to move site', async () => {
+      await call(
+        moveRoute.method,
+        moveRoute.url(),
+        bearers[role],
+        await moveRoute.body?.(),
+      ).expect(moveRoute.success);
+    });
+  });
+
+  it('maps the 403 code to German and English texts', () => {
+    for (const file of ['de/errors.json', 'en/errors.json']) {
+      const texts = readJson(file) as Record<string, Record<string, string>>;
+      const text = Object.values(texts)
+        .map((section) => section?.HTTP_403)
+        .find((value) => typeof value === 'string');
+      expect(text).toEqual(expect.stringMatching(/\S/));
+    }
   });
 });

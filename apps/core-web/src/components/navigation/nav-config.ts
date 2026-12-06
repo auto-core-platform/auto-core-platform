@@ -251,7 +251,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.gewaehrleistungDue',
         to: APP_ROUTE_PATHS.vehicleGewaehrleistungDue,
         icon: ShieldCheck,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'vehicle_stock.gewaehrleistung.read'),
         isActive: prefixMatch('/vehicles/gewaehrleistung-due'),
       },
       {
@@ -267,7 +267,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.vehicleStock',
         to: APP_ROUTE_PATHS.vehicleStock,
         icon: Store,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'vehicle_stock.read'),
         isActive: (pathname) =>
           (pathname.startsWith('/vehicle-stock') && !pathname.startsWith('/vehicle-stock/reports')) ||
           pathname.startsWith('/vehicles/stock'),
@@ -277,7 +277,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.vehicleStockReports',
         to: APP_ROUTE_PATHS.vehicleStockReports,
         icon: ChartBar,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'vehicle_stock.report.read'),
         isActive: prefixMatch('/vehicle-stock/reports'),
       },
     ],
