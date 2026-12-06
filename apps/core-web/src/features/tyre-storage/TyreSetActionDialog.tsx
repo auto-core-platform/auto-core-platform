@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { NoRackHint } from './NoRackHint'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
@@ -113,6 +114,7 @@ function HotelEventFields({
               ))}
             </SelectContent>
           </Select>
+          <NoRackHint show={storageLocations.length === 0} />
         </div>
       ) : null}
       <div className="space-y-2">
