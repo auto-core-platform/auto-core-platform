@@ -6,6 +6,7 @@ import {
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
 import { PlatformAdminService } from './platform-admin.service.js';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import type { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 
 const mockSystemPrisma = {
@@ -66,6 +67,7 @@ describe('PlatformAdminService', () => {
 
   describe('inviteAdmin', () => {
     const dto = { email: 'chef@example.com', role: 'ADMIN' as const };
+    const caller = { userId: 'root' } as AuthenticatedUser;
 
     it('invites into the explicit target tenant', async () => {
       mockSystemPrisma.tenant.findFirst.mockResolvedValue({
@@ -76,18 +78,18 @@ describe('PlatformAdminService', () => {
         id: 'member-1',
       });
 
-      await expect(service.inviteAdmin('tenant-2', dto)).resolves.toEqual({
+      await expect(service.inviteAdmin('tenant-2', dto, caller)).resolves.toEqual({
         id: 'member-1',
       });
       expect(
         mockTenantMembers.inviteIntoTenantAsPlatformAdmin,
-      ).toHaveBeenCalledWith('tenant-2', dto);
+      ).toHaveBeenCalledWith('tenant-2', dto, caller);
     });
 
     it('rejects an unknown tenant with PLATFORM_TENANT_NOT_FOUND', async () => {
       mockSystemPrisma.tenant.findFirst.mockResolvedValue(null);
 
-      await expect(service.inviteAdmin('missing', dto)).rejects.toMatchObject({
+      await expect(service.inviteAdmin('missing', dto, caller)).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_NOT_FOUND' },
       });
       expect(
@@ -101,7 +103,7 @@ describe('PlatformAdminService', () => {
         is_active: false,
       });
 
-      await expect(service.inviteAdmin('tenant-2', dto)).rejects.toMatchObject({
+      await expect(service.inviteAdmin('tenant-2', dto, caller)).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_INACTIVE' },
       });
     });

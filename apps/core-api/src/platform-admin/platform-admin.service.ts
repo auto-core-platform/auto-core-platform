@@ -7,6 +7,7 @@ import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
 } from './platform-admin.constants.js';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 import { Prisma } from '@prisma/client';
 import type { Prisma as PrismaTypes } from '@prisma/client';
@@ -100,7 +101,11 @@ export class PlatformAdminService {
     }
   }
 
-  async inviteAdmin(id: string, dto: InvitePlatformTenantAdminDto) {
+  async inviteAdmin(
+    id: string,
+    dto: InvitePlatformTenantAdminDto,
+    actor: AuthenticatedUser,
+  ) {
     const tenant = await this.systemPrisma.tenant.findFirst({
       where: { id },
       select: { id: true, is_active: true },
@@ -117,7 +122,11 @@ export class PlatformAdminService {
         message: 'Tenant is inactive.',
       });
     }
-    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(tenant.id, dto);
+    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(
+      tenant.id,
+      dto,
+      actor,
+    );
   }
 
   async update(id: string, dto: UpdatePlatformTenantDto) {

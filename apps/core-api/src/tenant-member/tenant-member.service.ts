@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { setActiveTenant } from '../common/services/user-active-tenant.js';
@@ -102,11 +103,9 @@ export class TenantMemberService {
   async inviteIntoTenantAsPlatformAdmin(
     tenantId: string,
     dto: InviteTenantMemberDto,
+    caller: AuthenticatedUser,
   ) {
-    const actor = platformMembershipAuditActor(
-      this.tenantContext.getAuthenticatedUser(),
-      tenantId,
-    );
+    const actor = platformMembershipAuditActor(caller, tenantId);
     return this.inviteIntoTenant(tenantId, dto, actor);
   }
 
