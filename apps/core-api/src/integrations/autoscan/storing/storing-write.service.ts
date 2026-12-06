@@ -81,7 +81,10 @@ export class ScannerStoringWriteService {
     return resolved.map(({ line }) => line.id);
   }
 
-  /** Moves under the line's lock, after re-reading its totals, so parallel scans add up. */
+  /**
+   * Moves under the put-away line's lock (all scans of one line wait for each other), after re-reading its totals.
+   * Accepting locks the purchase order line instead; a clash with it ends in the guarded update below.
+   */
   private async store(
     tx: Prisma.TransactionClient,
     tenantId: string,

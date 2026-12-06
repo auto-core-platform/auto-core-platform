@@ -2,14 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, PutawayLineStatus } from '@prisma/client';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
-import { CatalogItemDefaultLocationService } from '../../../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { oemList } from '../articles/scanner-article-read.service.js';
 import { duplicateHintMinutes } from '../duplicate-hints.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
+import { pickDefaultBins } from './default-bins.js';
 import type { StoringLineView, StoringView } from './storing-view.js';
 
 const MAX_CONTAINERS = 200;
+const MAX_LINES = 2000;
 
 const lineSelect = {
   id: true,
@@ -52,7 +53,6 @@ export class ScannerStoringReadService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-    private readonly defaultLocations: CatalogItemDefaultLocationService,
   ) {}
 
   /** Orders with open lines of the site, oldest first, optionally narrowed by their number. */
@@ -77,7 +77,7 @@ export class ScannerStoringReadService {
       },
       select: lineSelect,
       orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-      take: MAX_CONTAINERS * 20,
+      take: MAX_LINES,
     });
     return this.group(rows, target);
   }
@@ -150,40 +150,38 @@ export class ScannerStoringReadService {
     return [...orders.values()].slice(0, MAX_CONTAINERS);
   }
 
-  /** The default bin of each article in the request's warehouse (else the site-wide one), with its name. */
+  /**
+   * The default bin of each article in the request's warehouse (else the site-wide one), with its name. Two
+   * queries however many articles there are: the default rows and the site's locations.
+   */
   private async defaultBins(
     tenantId: string,
     rows: readonly LineRow[],
     target: ScannerSiteTarget,
   ): Promise<Map<string, { code: string; name: string }>> {
     const itemIds = [...new Set(rows.map((row) => row.catalog_item_id))];
-    const locationOf = new Map<string, string>();
-    for (const itemId of itemIds) {
-      const locationId = await this.defaultLocations.lookup(
-        { tenantId, siteId: target.siteId, itemId },
-        target.warehouseLocationId,
-      );
-      if (locationId) {
-        locationOf.set(itemId, locationId);
-      }
+    if (itemIds.length === 0) {
+      return new Map();
     }
-    const locations = await this.prisma.storageLocation.findMany({
-      where: {
-        site_id: target.siteId,
-        id: { in: [...new Set(locationOf.values())] },
-        deletedAt: null,
-      },
-      select: { id: true, code: true, name: true },
-    });
-    const byId = new Map(locations.map((l) => [l.id, l]));
-    const result = new Map<string, { code: string; name: string }>();
-    for (const [itemId, locationId] of locationOf) {
-      const location = byId.get(locationId);
-      if (location) {
-        result.set(itemId, { code: location.code, name: location.name });
-      }
-    }
-    return result;
+    const [defaults, locations] = await Promise.all([
+      this.prisma.catalogItemDefaultLocation.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: target.siteId,
+          catalog_item_id: { in: itemIds },
+        },
+        select: {
+          catalog_item_id: true,
+          warehouse_root_id: true,
+          location_id: true,
+        },
+      }),
+      this.prisma.storageLocation.findMany({
+        where: { site_id: target.siteId, deletedAt: null },
+        select: { id: true, parent_id: true, code: true, name: true },
+      }),
+    ]);
+    return pickDefaultBins(defaults, locations, target.warehouseLocationId);
   }
 }
 

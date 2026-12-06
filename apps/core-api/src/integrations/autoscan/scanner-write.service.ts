@@ -137,8 +137,10 @@ function targetOf(input: ScannerWriteInput): string[] {
   ];
 }
 
+/** A put-away line is locked as a whole, whatever shelf it goes to, so parallel scans of it add up. */
 function lockKeyOf(tenantId: string, input: ScannerWriteInput): string {
-  return ['scanner_write', tenantId, ...targetOf(input)].join(':');
+  const target = input.putawayLineId ? [input.putawayLineId] : targetOf(input);
+  return ['scanner_write', tenantId, ...target].join(':');
 }
 
 function fingerprintOf(input: ScannerWriteInput): string {

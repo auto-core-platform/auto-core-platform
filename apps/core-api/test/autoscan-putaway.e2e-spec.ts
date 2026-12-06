@@ -22,6 +22,8 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+/** Type-4 not found (line or container). */
+const NOT_FOUND = 'A40401';
 const MODULES = ['ARTICLE_ACCEPTING', 'ARTICLE_STORING'];
 
 describe('autoscan opt-in receiving bin and put-away (e2e, AUT-1194)', () => {
@@ -131,11 +133,9 @@ describe('autoscan opt-in receiving bin and put-away (e2e, AUT-1194)', () => {
     });
     expect(line?.quantity_received.toString()).toBe('4');
     expect(line?.quantity_stored.toString()).toBe('0');
-    const receipt = await world
-      .tp()
-      .scannerReceipt.findFirstOrThrow({
-        where: { purchase_order_item_id: lineId },
-      });
+    const receipt = await world.tp().scannerReceipt.findFirstOrThrow({
+      where: { purchase_order_item_id: lineId },
+    });
     expect(receipt.target_location_id).toBe(world.bins['WE']);
 
     const container = (await containersOf()).find(
@@ -279,13 +279,11 @@ describe('autoscan opt-in receiving bin and put-away (e2e, AUT-1194)', () => {
     await runWithTenantContext(
       world.tenant.tenantId,
       () =>
-        app
-          .get(AtpService)
-          .reserveOnHand({
-            stockId: stock.id,
-            quantity: 1,
-            siteId: world.siteId,
-          }),
+        app.get(AtpService).reserveOnHand({
+          stockId: stock.id,
+          quantity: 1,
+          siteId: world.siteId,
+        }),
       {
         userId: world.tenant.firebaseUid,
         email: world.tenant.email,
@@ -364,12 +362,14 @@ describe('autoscan opt-in receiving bin and put-away (e2e, AUT-1194)', () => {
         Quantity: '1',
       });
       expect(write['StatusCode']).toBe('A30904');
+      const batch = await tech.call('PutArticlesIntoStorages', {});
+      expect(batch['StatusCode']).toBe('A30904');
     } finally {
       await cleanupTestTenantGraph(prisma, tech.tenant.tenantId);
     }
   });
 
-  it('9: a line of another site is not found', async () => {
+  it('9: an unknown line and a line named under the wrong container are not found', async () => {
     const { order, lineId } = await receivedFour();
     const line = await putawayLine(lineId);
 
@@ -381,7 +381,7 @@ describe('autoscan opt-in receiving bin and put-away (e2e, AUT-1194)', () => {
       '1',
     );
 
-    expect(missing['StatusCode']).toMatch(/^A40/);
-    expect(wrongOrder['StatusCode']).toMatch(/^A40/);
+    expect(missing['StatusCode']).toBe(NOT_FOUND);
+    expect(wrongOrder['StatusCode']).toBe(NOT_FOUND);
   });
 });

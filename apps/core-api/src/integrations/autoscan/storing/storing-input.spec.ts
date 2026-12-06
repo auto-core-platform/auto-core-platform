@@ -35,7 +35,11 @@ describe('storing input', () => {
             StorageCode: 'R-12',
             Quantity: '1',
           },
-          { ArticleStoringLineItemId: 'l3', StorageCode: 'R-13', Quantity: '4' },
+          {
+            ArticleStoringLineItemId: 'l3',
+            StorageCode: 'R-13',
+            Quantity: '4',
+          },
         ],
       },
     });
