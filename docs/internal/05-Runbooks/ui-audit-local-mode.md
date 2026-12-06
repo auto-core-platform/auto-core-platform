@@ -13,7 +13,7 @@ npm run ui-audit:down    # stop everything and free the ports
 2. Creates the database `acp_ui_audit` if it is missing, runs `prisma migrate deploy`, and seeds a new database with `prisma db seed` and, if the script exists, `db:seed:ui-audit`. An existing database is not seeded again.
 3. Builds core-api only when `apps/core-api/dist` is missing or older than `src`, then starts it with `NODE_ENV=test`, a new random `TEST_JWT_SECRET` and a `SCOPE_CONTEXT_HMAC_SECRET` that stays the same per checkout (without it, `POST /api/auth/scope-context` returns 503).
 4. Signs a test JWT for the chosen user. The `firebase_uid` is read from the database.
-5. Starts Vite with the token, the API proxy and every `_VITE_FEATURE_*` flag from the `substitutions` in `cloudbuild.yaml`.
+5. Starts Vite with the token, the API proxy and every `_VITE_FEATURE_*` flag from the `substitutions` in `cloudbuild.yaml`. core-api gets the production backend switches `INVOICE_BRANDING_WRITER_ENABLED`, `ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED` and `CUSTOMER_ESTIMATE_SEND_ENABLED` (read from the `--set-env-vars` of `cloudbuild.yaml`, only when `true`; with the estimate switch also `ESTIMATE_APPROVAL_BASE_URL=https://kva.local.test`). An env var you set yourself wins. The start output lists them under `Flags`.
 6. Waits until `/api/health` and the web page answer, then prints the web URL, API URL, role, token file and log files.
 
 A second run without `--reset` reuses the database and the build and is ready in about 10 seconds. `ui-audit:up` stops a previous ui-audit run first.

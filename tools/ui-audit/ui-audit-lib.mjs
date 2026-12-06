@@ -110,6 +110,54 @@ export function readCloudbuildViteFeatureFlags(yamlText) {
   return flags
 }
 
+/** Backend switches that are safe locally (no secrets, no cloud resources). */
+export const BACKEND_FLAG_ALLOWLIST = [
+  'INVOICE_BRANDING_WRITER_ENABLED',
+  'ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED',
+  'CUSTOMER_ESTIMATE_SEND_ENABLED',
+]
+
+/** core-api rejects a non-https value; the local mode never sends links to production. */
+export const LOCAL_ESTIMATE_APPROVAL_BASE_URL = 'https://kva.local.test'
+
+/**
+ * Reads the allowlisted `*_ENABLED=true` backend switches that `cloudbuild.yaml` passes to
+ * core-api via `--set-env-vars` (literal `true` or a `${_SUBSTITUTION}` that resolves to it).
+ * @param {string} yamlText content of `cloudbuild.yaml`
+ * @returns {Record<string, string>}
+ */
+export function readCloudbuildBackendFlags(yamlText) {
+  const text = yamlText.replace(/\r\n/g, '\n')
+  /** @type {Record<string, string>} */
+  const substitutions = {}
+  let inSubstitutions = false
+  for (const line of text.split('\n')) {
+    if (/^\S/.test(line)) {
+      inSubstitutions = /^substitutions:\s*$/.test(line)
+      continue
+    }
+    const match = inSubstitutions && line.match(/^ {2}(_[A-Z0-9_]+):\s*(.*)$/)
+    if (!match) continue
+    const raw = match[2].replace(/\s+#.*$/, '').trim()
+    substitutions[match[1]] = raw.replace(/^(["'])(.*)\1$/, '$2')
+  }
+  /** @type {Record<string, string>} */
+  const flags = {}
+  for (const [, list] of text.matchAll(/--set-env-vars\s+"([^"]*)"/g)) {
+    for (const entry of list.split(',')) {
+      const eq = entry.indexOf('=')
+      if (eq < 0) continue
+      const key = entry.slice(0, eq).trim()
+      if (!BACKEND_FLAG_ALLOWLIST.includes(key)) continue
+      const rawValue = entry.slice(eq + 1).trim()
+      const ref = rawValue.match(/^\$\{(_[A-Z0-9_]+)\}$/)
+      const value = ref ? substitutions[ref[1]] : rawValue
+      if (value === 'true') flags[key] = 'true'
+    }
+  }
+  return flags
+}
+
 /**
  * @param {Record<string, unknown>} payload
  * @param {string} secret at least 32 characters (same rule as TEST_JWT_SECRET)

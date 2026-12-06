@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import { describe, it } from 'node:test'
 
 import {
@@ -14,6 +15,7 @@ import {
   DEFAULT_WEB_PORT,
   isApiBuildStale,
   parseUpArgv,
+  readCloudbuildBackendFlags,
   readCloudbuildViteFeatureFlags,
   resolveDatabaseTarget,
   resolveRoleEmail,
@@ -128,6 +130,51 @@ describe('readCloudbuildViteFeatureFlags', () => {
 
   it('returns an empty object without a substitutions block', () => {
     assert.deepEqual(readCloudbuildViteFeatureFlags('steps: []\n'), {})
+  })
+})
+
+describe('readCloudbuildBackendFlags', () => {
+  const yaml = [
+    'substitutions:',
+    '  _CUSTOMER_ESTIMATE_SEND_ENABLED: "true"',
+    '  _OFF_FLAG: "false"',
+    'steps:',
+    '  - name: x',
+    '    args:',
+    '      - |',
+    '        gcloud run deploy a \\',
+    '          --set-env-vars "NODE_ENV=production,PUSH_ENABLED=true,INVOICE_BRANDING_WRITER_ENABLED=true,CUSTOMER_ESTIMATE_SEND_ENABLED=${_CUSTOMER_ESTIMATE_SEND_ENABLED},ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED=true,CLOUD_TASKS_ENABLED=true" \\',
+  ].join('\n')
+
+  for (const [lineEndings, eol] of [
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ]) {
+    it(`returns only allowlisted *_ENABLED=true switches (${lineEndings})`, () => {
+      assert.deepEqual(readCloudbuildBackendFlags(yaml.replace(/\n/g, eol)), {
+        INVOICE_BRANDING_WRITER_ENABLED: 'true',
+        CUSTOMER_ESTIMATE_SEND_ENABLED: 'true',
+        ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED: 'true',
+      })
+    })
+  }
+
+  it('skips switches whose substitution is not true', () => {
+    const off =
+      'substitutions:\n  _X: "false"\nsteps:\n  --set-env-vars "CUSTOMER_ESTIMATE_SEND_ENABLED=${_X}"\n'
+    assert.deepEqual(readCloudbuildBackendFlags(off), {})
+  })
+
+  it('returns an empty object without --set-env-vars', () => {
+    assert.deepEqual(readCloudbuildBackendFlags('steps: []\n'), {})
+  })
+
+  it('finds the invoice branding writer in the real cloudbuild.yaml', () => {
+    const real = readCloudbuildBackendFlags(
+      fs.readFileSync(new URL('../../cloudbuild.yaml', import.meta.url), 'utf8'),
+    )
+    assert.equal(real.INVOICE_BRANDING_WRITER_ENABLED, 'true')
+    assert.equal(real.CUSTOMER_ESTIMATE_SEND_ENABLED, 'true')
   })
 })
 
