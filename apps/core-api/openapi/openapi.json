@@ -26328,6 +26328,22 @@
           "location"
         ]
       },
+      "InventoryVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": "string"
+          },
+          "last_cost": {
+            "type": "number",
+            "description": "Latest supplier unit cost (net)"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "last_cost"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -26353,6 +26369,12 @@
           "cost_price": {
             "type": "number",
             "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
           },
           "status": {
             "type": "string",
@@ -26615,6 +26637,12 @@
           "cost_price": {
             "type": "number",
             "nullable": true
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
           },
           "status": {
             "type": "string",
