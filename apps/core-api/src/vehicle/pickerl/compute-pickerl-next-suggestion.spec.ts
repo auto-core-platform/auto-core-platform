@@ -74,6 +74,30 @@ describe('computePickerlNextSuggestion', () => {
       expected: { year: 2025, month: 3, interval_years: 2 },
     },
     {
+      name: '3-2-1 early first inspection outside the tolerance window',
+      reg: '2020-03-15',
+      records: [],
+      on: '2023-01-10',
+      expected: {
+        year: 2025,
+        month: 1,
+        reason: 'INTERVAL_FROM_INSPECTION',
+        interval_years: 2,
+      },
+    },
+    {
+      name: 'KFG 42 early first inspection outside the tolerance window',
+      reg: '2027-06-10',
+      records: [],
+      on: '2031-01-10',
+      expected: {
+        year: 2033,
+        month: 1,
+        reason: 'INTERVAL_FROM_INSPECTION',
+        interval_years: 2,
+      },
+    },
+    {
       name: '3-2-1 second inspection is followed by the annual interval',
       reg: '2020-03-15',
       records: [plaque(2025, 3)],

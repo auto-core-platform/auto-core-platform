@@ -66,9 +66,8 @@ function nextIntervalIndex(
     (boundary) =>
       boundary * 12 - ruleSet.tolerance.monthsBefore <= vehicleAgeMonths,
   ).length;
-  return recordCount > 0
-    ? Math.max(recordCount + 1, boundariesReached)
-    : boundariesReached;
+  // The inspection being recorded always completes at least one interval.
+  return Math.max(recordCount + 1, boundariesReached);
 }
 
 /**
