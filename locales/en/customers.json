@@ -226,7 +226,8 @@
       "title_suffix": "Title suffix",
       "letter_salutation": "Letter greeting"
     },
-    "legacyOpenItems": "Legacy open items: {{amount}}"
+    "legacyOpenItems": "Legacy open items: {{amount}}",
+    "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}"
   },
   "dialog": {
     "editTitle": "Edit Customer",

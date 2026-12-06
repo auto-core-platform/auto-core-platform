@@ -648,5 +648,65 @@
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
     "nextPage": "Nächste Seite"
+  },
+  "receivables": {
+    "title": "Offene Posten",
+    "asOf": "Stand {{date}}",
+    "tabs": {
+      "invoices": "Rechnungen",
+      "customers": "Kunden"
+    },
+    "export": "CSV exportieren",
+    "exportFailed": "Export fehlgeschlagen.",
+    "summaryFailed": "Summen konnten nicht geladen werden.",
+    "bankLink": "Im Bankabgleich zuordnen",
+    "empty": "Keine offenen Posten.",
+    "emptyFiltered": "Keine offenen Posten für diesen Filter.",
+    "saveViewTitle": "Ansicht Offene Posten speichern",
+    "summary": {
+      "total": "Offen",
+      "overdue": "Davon überfällig",
+      "nonEur": "{{count}} in Fremdwährung, nicht summiert",
+      "region": "Altersstruktur"
+    },
+    "buckets": {
+      "NOT_DUE": "Nicht fällig",
+      "DAYS_1_30": "1–30 Tage",
+      "DAYS_31_60": "31–60 Tage",
+      "DAYS_61_90": "61–90 Tage",
+      "DAYS_91_PLUS": "Über 90 Tage"
+    },
+    "filters": {
+      "overdueOnly": "Nur überfällig",
+      "minOutstanding": "Offen ab (€)",
+      "dueFrom": "Fällig ab",
+      "dueTo": "Fällig bis",
+      "customerType": "Kundenart",
+      "allTypes": "Alle",
+      "PRIVATE": "Privat",
+      "COMPANY": "Firma",
+      "reset": "Zurücksetzen",
+      "invalidAmount": "Gültigen Betrag eingeben.",
+      "region": "Filter",
+      "customerActive": "Kunde gewählt"
+    },
+    "columns": {
+      "invoiceNumber": "Rechnung",
+      "dueDate": "Fällig",
+      "customer": "Kunde",
+      "outstanding": "Offen",
+      "daysOverdue": "Tage überfällig",
+      "openTotal": "Offen gesamt",
+      "overdueTotal": "Überfällig",
+      "oldestDue": "Älteste Fälligkeit",
+      "invoiceCount": "Rechnungen",
+      "bucket": "Alter"
+    },
+    "flags": {
+      "underReview": "Zahlung in Prüfung",
+      "overpayment": "Überzahlung"
+    },
+    "days": "{{count}} Tage",
+    "draftNumber": "Ohne Nummer"
   }
 }

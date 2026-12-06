@@ -226,7 +226,8 @@
       "title_suffix": "Titel nachgestellt",
       "letter_salutation": "Briefanrede"
     },
-    "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}"
+    "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
+    "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}"
   },
   "dialog": {
     "editTitle": "Kunde bearbeiten",
