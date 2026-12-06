@@ -1,6 +1,22 @@
-import { Controller, Get, Patch, Post, Body } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { FinanceService } from './finance.service.js';
+import { CostBearerPayerService } from './cost-bearer-payer.service.js';
+import {
+  CostBearerPayerResponseDto,
+  UpsertCostBearerPayerDto,
+} from './dto/cost-bearer-payer.dto.js';
 import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
 import { CreateRevenueGroupDto } from './dto/create-revenue-group.dto.js';
 import {
@@ -11,7 +27,10 @@ import {
 
 @Controller('finance')
 export class FinanceController {
-  constructor(private readonly financeService: FinanceService) {}
+  constructor(
+    private readonly financeService: FinanceService,
+    private readonly costBearerPayers: CostBearerPayerService,
+  ) {}
 
   @Get('settings')
   @ApiOkResponse({ type: FinanceSettingsResponseDto })
@@ -23,6 +42,24 @@ export class FinanceController {
   @ApiOkResponse({ type: FinanceSettingsResponseDto })
   updateSettings(@Body() data: UpdateFinanceSettingsDto) {
     return this.financeService.updateSettings(data);
+  }
+
+  @Get('cost-bearer-payers')
+  @ApiOkResponse({ type: [CostBearerPayerResponseDto] })
+  listCostBearerPayers() {
+    return this.costBearerPayers.list();
+  }
+
+  @Put('cost-bearer-payers')
+  @ApiOkResponse({ type: CostBearerPayerResponseDto })
+  upsertCostBearerPayer(@Body() dto: UpsertCostBearerPayerDto) {
+    return this.costBearerPayers.upsert(dto);
+  }
+
+  @Delete('cost-bearer-payers/:id')
+  @HttpCode(204)
+  async deleteCostBearerPayer(@Param('id', ParseUUIDPipe) id: string) {
+    await this.costBearerPayers.remove(id);
   }
 
   @Get('revenue-groups')

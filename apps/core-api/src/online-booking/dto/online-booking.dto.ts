@@ -31,6 +31,12 @@ export class OnlineBookingSettingsResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   siteId!: string | null;
+
+  @ApiProperty({
+    description:
+      'False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code',
+  })
+  emailDeliveryAvailable!: boolean;
 }
 
 export class UpdateOnlineBookingSettingsDto {

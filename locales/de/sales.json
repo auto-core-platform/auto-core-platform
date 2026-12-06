@@ -16,6 +16,7 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
       "searchPlaceholder": "Rechnungen durchsuchen…",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
@@ -149,6 +150,7 @@
       "breadcrumbFallback": "Kundenauftrag",
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
+      "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",

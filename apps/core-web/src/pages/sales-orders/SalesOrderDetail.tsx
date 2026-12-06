@@ -18,6 +18,7 @@ import {
   SalesOrderCustomerCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
+  SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -190,6 +191,7 @@ export default function SalesOrderDetail() {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+          <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}
             readOnly={order.status === 'INVOICED'}

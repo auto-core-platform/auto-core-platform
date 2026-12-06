@@ -5,7 +5,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js';
-import { executeCreateDraftInvoice } from './invoice-creation.helpers.js';
+import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
 import { executeUpdateInvoiceDiscounts } from './invoice-discount.helpers.js';
 import { executeIssueInvoice } from './invoice-issue.helpers.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';

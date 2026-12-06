@@ -718,7 +718,9 @@
       "technicianUnassigned": "Technician unassigned",
       "technicianAssignFailed": "Failed to assign technician",
       "vehicleIdentityResolved": "Vehicle identity resolved",
-      "vehicleIdentityResolveFailed": "Failed to resolve vehicle identity"
+      "vehicleIdentityResolveFailed": "Failed to resolve vehicle identity",
+      "costBearerUpdateFailed": "Could not change the cost bearer",
+      "invoicesCreated": "{{count}} invoices created"
     }
   },
   "estimateSend": {
@@ -1251,7 +1253,9 @@
     "mechanicNotesPlaceholder": "Mechanic observations, measurements, and service notes...",
     "mechanicNotesEmpty": "Add mechanic notes",
     "mechanicNotesAria": "Mechanic notes",
-    "statusAria": "Task status"
+    "statusAria": "Task status",
+    "costBearer": "Cost bearer",
+    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer."
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -1871,6 +1875,10 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "emailUnavailable": {
+      "title": "Online booking unavailable",
+      "body": "Confirmation codes cannot be sent right now. Please call us."
+    },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {

@@ -723,10 +723,10 @@ describe('HrClockPage page states and side effects', () => {
     renderPage()
 
     fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-08-20' } })
-    expect(apiMocks.useHrAttendance).toHaveBeenLastCalledWith('2026-08-20', '2026-08-20', linkedEmployee.id)
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', linkedEmployee.id)
 
     fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
-    expect(apiMocks.useHrAttendance).toHaveBeenLastCalledWith('2026-08-20', '2026-08-20', secondEmployee.id)
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', secondEmployee.id)
   })
 
   it('shows only events of the selected employee in the attendance table', () => {

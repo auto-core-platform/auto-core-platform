@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { SalesOrderService } from './sales-order.service.js';
+import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
@@ -270,8 +271,9 @@ export class SalesOrderController {
 
   @Get(':id')
   @ApiOkResponse({ type: SalesOrderResponseDto })
-  findOne(@Param('id') id: string) {
-    return this.salesOrderService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const order = await this.salesOrderService.findOne(id);
+    return { ...order, ...salesOrderBarcode(order.order_number) };
   }
 
   @Patch(':id')

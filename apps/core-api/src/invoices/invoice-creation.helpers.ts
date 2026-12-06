@@ -18,12 +18,9 @@ import {
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
-import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
-import type { PrismaService } from '../prisma/prisma.service.js';
 import { defaultRevenueGroupNameForWorkshopLineType } from '../workshop/workshop-line-item-type.helpers.js';
 import { computeStandardInvoiceTotals } from './invoice-snapshot-v2.js';
 import {
-  loadShopSuppliesSettings,
   withShopSupplies,
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
@@ -269,7 +266,16 @@ export async function findWorkshopOrderForDraftInvoice(
           },
         },
       },
-      invoice: { select: { id: true, invoice_number: true } },
+      invoices: {
+        select: {
+          id: true,
+          invoice_number: true,
+          status: true,
+          cost_bearer: true,
+          customer_id: true,
+        },
+      },
+      vehicle: { select: { make_brand_id: true } },
       customer: true,
       bill_to_customer: true,
     },
@@ -351,20 +357,25 @@ function assertOrderNotBlockedByParts(
   }
 }
 
-export function assertOrderInvoiceable(order: {
-  invoice?: { id: string; invoice_number?: string | null } | null;
-  status: WorkshopOrderStatus;
-  tasks?: Array<{
-    line_items?: Array<{
-      parts_reservations?: Array<ReservationSliceState> | null;
-      part_execution_status?: WorkshopPartLineExecutionStatus | null;
-      catalog_item_id?: string | null;
+export function assertOrderInvoiceable(
+  order: {
+    invoices?: Array<{ id: string }> | null;
+    status: WorkshopOrderStatus;
+    tasks?: Array<{
+      line_items?: Array<{
+        parts_reservations?: Array<ReservationSliceState> | null;
+        part_execution_status?: WorkshopPartLineExecutionStatus | null;
+        catalog_item_id?: string | null;
+      }>;
     }>;
-  }>;
-  customer_id?: string | null;
-  site_id?: string | null;
-}): string {
-  if (order.invoice) {
+    customer_id?: string | null;
+    site_id?: string | null;
+  },
+  options: { splitInvoicing?: boolean } = {},
+): string {
+  // Flag OFF: one invoice per order, a cancelled one still blocks (today's behaviour).
+  // Flag ON: the planner skips the (bearer, payer) groups that already have an invoice.
+  if ((order.invoices ?? []).length > 0 && !options.splitInvoicing) {
     throw new BadRequestException('Workshop order is already invoiced');
   }
 
@@ -445,6 +456,27 @@ export function groupPackageLines<
   });
 }
 
+/** Billable (non-cancelled) lines of the tasks in invoice order, package lines kept together. */
+export function sortedBillableLinesOfTask<
+  L extends DraftInvoiceLineItemInput & { id: string },
+>(task: { line_items?: L[] }): L[] {
+  return groupPackageLines(
+    [...(task.line_items ?? [])]
+      .filter(
+        (line) =>
+          line.part_execution_status !==
+          WorkshopPartLineExecutionStatus.CANCELLED,
+      )
+      .sort(compareWorkshopLineItemsForInvoice),
+  );
+}
+
+export function sortTasksForInvoice<T extends { id: string; createdAt?: Date }>(
+  tasks: T[],
+): T[] {
+  return [...tasks].sort(compareWorkshopTasksForInvoice);
+}
+
 export function buildDraftInvoiceLinesFromOrder(
   order: {
     tasks?: Array<{
@@ -456,19 +488,8 @@ export function buildDraftInvoiceLinesFromOrder(
   tenantId: string,
   shopSupplies: ShopSuppliesSettings | null = null,
 ): DraftInvoiceLinesResult {
-  const sortedTasks = [...(order.tasks ?? [])].sort(
-    compareWorkshopTasksForInvoice,
-  );
-  const taskLines = sortedTasks.flatMap((task) =>
-    groupPackageLines(
-      [...(task.line_items ?? [])]
-        .filter(
-          (line) =>
-            line.part_execution_status !==
-            WorkshopPartLineExecutionStatus.CANCELLED,
-        )
-        .sort(compareWorkshopLineItemsForInvoice),
-    ),
+  const taskLines = sortTasksForInvoice(order.tasks ?? []).flatMap(
+    sortedBillableLinesOfTask,
   );
 
   if (taskLines.length === 0) {
@@ -524,13 +545,19 @@ export interface PersistDraftInvoiceParams {
   totals: InvoiceTotals;
   tenantId: string;
   orderSiteId: string;
+  /** AUT-640: split invoicing. Omitted = today's single customer invoice. */
+  split?: {
+    costBearer: CostBearer;
+    payerCustomerId: string;
+    warrantyClaimId: string | null;
+  };
 }
 
 export async function persistDraftInvoice(
   tx: Prisma.TransactionClient,
   params: PersistDraftInvoiceParams,
 ) {
-  const { order, itemsData, totals, tenantId, orderSiteId } = params;
+  const { order, itemsData, totals, tenantId, orderSiteId, split } = params;
 
   if (!order.customer_id) {
     throw new BadRequestException('Workshop order has no customer to invoice');
@@ -548,7 +575,16 @@ export async function persistDraftInvoice(
     const invoice = await tx.invoice.create({
       data: {
         tenant_id: tenantId,
-        customer_id: order.bill_to_customer_id ?? order.customer_id,
+        customer_id:
+          split?.payerCustomerId ??
+          order.bill_to_customer_id ??
+          order.customer_id,
+        ...(split
+          ? {
+              cost_bearer: split.costBearer,
+              warranty_claim_id: split.warrantyClaimId,
+            }
+          : {}),
         vehicle_id: order.vehicle_id,
         workshop_order_id: order.id,
         site_id: site.id,
@@ -580,43 +616,4 @@ export async function persistDraftInvoice(
   } catch (error) {
     handleInvoiceCreationError(error);
   }
-}
-
-export async function executeCreateDraftInvoice(
-  prisma: PrismaService | Prisma.TransactionClient,
-  tenantId: string,
-  siteId: string,
-  dto: CreateDraftInvoiceDto | { workshopOrderId: string },
-) {
-  const runner = async (tx: Prisma.TransactionClient) => {
-    const order = await loadAndLockWorkshopOrderForInvoice(
-      tx,
-      tenantId,
-      siteId,
-      dto.workshopOrderId,
-    );
-    const orderSiteId = assertOrderInvoiceable(order);
-    const shopSupplies = await loadShopSuppliesSettings(
-      tx,
-      tenantId,
-      orderSiteId,
-    );
-    const { itemsData, totals } = buildDraftInvoiceLinesFromOrder(
-      order,
-      tenantId,
-      shopSupplies,
-    );
-    return persistDraftInvoice(tx, {
-      order,
-      itemsData,
-      totals,
-      tenantId,
-      orderSiteId,
-    });
-  };
-
-  if ('$transaction' in prisma && typeof prisma.$transaction === 'function') {
-    return prisma.$transaction((tx) => runner(tx));
-  }
-  return runner(prisma);
 }

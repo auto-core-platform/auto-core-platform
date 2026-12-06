@@ -32,16 +32,7 @@ export type OnlineBookingOtpMessage = {
   locale: string;
 };
 
-/**
- * Hands the code to the customer. The email template and the outbox row belong to the mail ticket (N1-5), which
- * binds this port to the notification outbox. Until then the module binds a delivery that sends nothing.
- */
+/** Hands the code to the customer. Bound to the notification outbox in the module; tests substitute a capturing one. */
 export abstract class OnlineBookingOtpDelivery {
   abstract deliver(message: OnlineBookingOtpMessage): Promise<void>;
-}
-
-export class NoopOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
-  deliver(): Promise<void> {
-    return Promise.resolve();
-  }
 }
