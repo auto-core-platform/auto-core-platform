@@ -12,6 +12,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
+  runWithTenantContext,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -117,10 +118,11 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
   });
 
   it('WHEN a customer submits THEN one OTP outbox row exists, the code from its mail verifies and the request shows up for staff', async () => {
+    const altcha = await solveAltcha();
     const submitted = await request(app.getHttpServer())
       .post(api('/requests'))
       .send({
-        altcha: await solveAltcha(),
+        altcha,
         appointmentTypeId: typeId,
         customerName: 'Max Muster',
         email: 'kunde@example.com',
@@ -175,8 +177,10 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
       locale: 'de',
     };
     const delivery = app.get(OnlineBookingOtpDelivery);
-    await delivery.deliver(message);
-    await delivery.deliver(message);
+    await runWithTenantContext(tenantId, async () => {
+      await delivery.deliver(message);
+      await delivery.deliver(message);
+    });
 
     const rows = await basePrisma.notificationOutbox.findMany({
       where: { source_entity_id: message.requestId },
@@ -193,14 +197,16 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
   it('WHEN the site is unknown THEN no code mail is written', async () => {
     const requestId = randomUUID();
     await expect(
-      app.get(OnlineBookingOtpDelivery).deliver({
-        tenantId,
-        siteId: randomUUID(),
-        requestId,
-        email: 'nirgends@example.com',
-        code: '111111',
-        locale: 'de',
-      }),
+      runWithTenantContext(tenantId, () =>
+        app.get(OnlineBookingOtpDelivery).deliver({
+          tenantId,
+          siteId: randomUUID(),
+          requestId,
+          email: 'nirgends@example.com',
+          code: '111111',
+          locale: 'de',
+        }),
+      ),
     ).rejects.toThrow('site not found');
     expect(
       await basePrisma.notificationOutbox.count({
