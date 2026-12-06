@@ -1977,6 +1977,14 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []

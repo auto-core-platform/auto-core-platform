@@ -679,6 +679,8 @@
   "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Diese Buchungsanfrage wurde nicht gefunden.",
   "ONLINE_BOOKING_REQUEST_NOT_HELD": "Diese Buchungsanfrage ist nicht mehr offen.",
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
+  "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
+  "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
   "IMPORT_UNKNOWN_PACKAGE_VERSION": "Die Paketversion wurde nicht gefunden. Bitte importieren Sie zuerst die Paketversionen.",
