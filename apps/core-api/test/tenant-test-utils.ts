@@ -745,6 +745,10 @@ export async function cleanupTestTenantGraph(
     `DELETE FROM import_sources WHERE tenant_id = $1`,
     tenantId,
   );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM domain_event_consumer_progress WHERE tenant_id = $1`,
+    tenantId,
+  );
   await prisma.tenant.deleteMany({ where: { id: tenantId } });
 }
 
