@@ -803,6 +803,10 @@
       "public": true,
       "params": []
     },
+    "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "HTTP_400": {
       "public": true,
       "params": []

@@ -156,6 +156,8 @@ export class HrAttendanceService {
 
         const currentState = deriveAttendanceState(lastEvent?.type);
         const allowed = ALLOWED_NEXT[currentState];
+        const now = new Date();
+        assertNotBeforeLastEvent(lastEvent, now);
 
         if (!allowed.includes(type)) {
           throw new ConflictException(
@@ -169,7 +171,7 @@ export class HrAttendanceService {
             employee_id: me.id,
             type,
             source: AttendanceEventSource.SELF,
-            occurred_at: new Date(),
+            occurred_at: now,
             note: note ?? null,
           },
         });
@@ -358,7 +360,9 @@ export class HrAttendanceService {
         }
 
         let occurredAt = new Date();
-        if (dto.occurredAt) {
+        if (!dto.occurredAt) {
+          assertNotBeforeLastEvent(lastEvent, occurredAt);
+        } else {
           const parsed = new Date(dto.occurredAt);
           if (isNaN(parsed.getTime())) {
             throw new BadRequestException('Invalid occurredAt timestamp');
@@ -391,5 +395,14 @@ export class HrAttendanceService {
       state: newState,
       event: mapAttendanceEvent(event),
     };
+  }
+}
+
+function assertNotBeforeLastEvent(
+  lastEvent: { occurred_at: Date } | null,
+  occurredAt: Date,
+): void {
+  if (lastEvent && occurredAt <= lastEvent.occurred_at) {
+    throw new ConflictException({ code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' });
   }
 }

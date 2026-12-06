@@ -535,6 +535,22 @@ describe('HrClockPage page states and side effects', () => {
     expect(toast.error).toHaveBeenCalledWith(getErrorMessage(serverError, deHr.clock.toast.punchFailed))
   })
 
+  it('toasts the translated later-event conflict for a self punch', () => {
+    const { punchClock } = setupMocks('SALES')
+    const conflict = Object.assign(new Error('conflict'), {
+      status: 409,
+      data: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+    })
+    punchClock.mockImplementation((_payload, options) => options.onError(conflict))
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: punch.pause }))
+
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('spätere Stempelung'),
+    )
+  })
+
   it('toasts the employee punch failure with the employee punch fallback', () => {
     const { punchEmployeeClock } = setupMocks('ADMIN')
     punchEmployeeClock.mockImplementation((_payload, options) => options.onError(serverError))
