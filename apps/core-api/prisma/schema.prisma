@@ -3993,7 +3993,6 @@ model Invoice {
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id, id])
-  @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@unique([tenant_id, draft_number])
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
