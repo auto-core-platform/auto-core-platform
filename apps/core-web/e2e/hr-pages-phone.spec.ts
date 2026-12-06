@@ -262,3 +262,49 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     })
   })
 })
+
+test.describe('AUT-1375: later attendance event', () => {
+  const laterEvent = { error: 'Conflict', code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS', statusCode: 409 }
+  const clockedIn = { ...clock, state: 'CLOCKED_IN' }
+
+  for (const [kind, width] of [['self', 375], ['employee', 1280]] as const) {
+    test(`WHEN a later event exists and ${kind} Pause is clicked THEN the DE conflict toast shows and no other errors occur`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const problems: string[] = []
+      // Console "Failed to load resource" lines carry no URL, so failed responses are checked per URL:
+      // only the expected POST 409 may fail on the HR endpoints (unrelated shell calls are out of scope).
+      page.on('pageerror', (error) => problems.push(error.message))
+      page.on('requestfailed', (request) => problems.push(request.url()))
+      page.on('response', (response) => {
+        const request = response.request()
+        const expected = request.method() === 'POST' && response.status() === 409
+        if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
+          problems.push(`${response.status()} ${response.url()}`)
+        }
+      })
+      await mockHr(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(laterEvent) })
+          : route.fulfill(json(clockedIn)),
+      )
+      await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clockedIn)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(laterEvent) })
+          : route.fulfill(json([])),
+      )
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      if (kind === 'employee') await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(EMPLOYEE_ID)
+      await page.getByRole('button', { name: 'Pause' }).click()
+
+      await expect(page.getByText(/spätere Stempelung/)).toBeVisible()
+      await testInfo.attach(`hr-clock-later-event-toast-${kind}-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems, 'unexpected console/network errors').toEqual([])
+    })
+  }
+})

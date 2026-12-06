@@ -350,6 +350,10 @@ export class HrAttendanceService {
           orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
         });
 
+        if (!dto.occurredAt) {
+          assertNotBeforeLastEvent(lastEvent, new Date());
+        }
+
         const currentState = deriveAttendanceState(lastEvent?.type);
         const allowed = ALLOWED_NEXT[currentState];
 
@@ -360,9 +364,7 @@ export class HrAttendanceService {
         }
 
         let occurredAt = new Date();
-        if (!dto.occurredAt) {
-          assertNotBeforeLastEvent(lastEvent, occurredAt);
-        } else {
+        if (dto.occurredAt) {
           const parsed = new Date(dto.occurredAt);
           if (isNaN(parsed.getTime())) {
             throw new BadRequestException('Invalid occurredAt timestamp');

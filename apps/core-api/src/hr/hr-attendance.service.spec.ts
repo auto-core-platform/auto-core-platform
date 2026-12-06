@@ -120,11 +120,16 @@ describe('HrAttendanceService', () => {
         occurred_at: new Date(Date.now() + 60 * 60 * 1000),
       });
 
-      await expect(
-        service.punchMe(AttendanceEventType.PAUSE),
-      ).rejects.toMatchObject({
+      const attempt = service.punchMe(AttendanceEventType.PAUSE);
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
         response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
       });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-1' },
+        }),
+      );
       expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
     });
 
@@ -275,14 +280,19 @@ describe('HrAttendanceService', () => {
         occurred_at: new Date(Date.now() + 60 * 60 * 1000),
       });
 
-      await expect(
-        service.punchEmployee({
-          employeeId: 'emp-2',
-          type: AttendanceEventType.PAUSE,
-        }),
-      ).rejects.toMatchObject({
+      const attempt = service.punchEmployee({
+        employeeId: 'emp-2',
+        type: AttendanceEventType.PAUSE,
+      });
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
         response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
       });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-2' },
+        }),
+      );
       expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
     });
 
