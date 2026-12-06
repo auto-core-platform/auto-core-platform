@@ -10,6 +10,7 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
+import { SETTLEABLE_INVOICE_STATUSES } from './settlement.constants.js';
 import type { FiskalySignAtProviderResult } from './fiskaly-sign-at.types.js';
 
 export function isProviderTransportFailure(
@@ -106,7 +107,7 @@ export async function markFiscalReceiptSignedAndPaid(
   await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
     id: params.invoiceId,
     tenantId: params.tenantId,
-    from: InvoiceStatus.ISSUED,
+    from: { in: [...SETTLEABLE_INVOICE_STATUSES] },
     to: InvoiceStatus.PAID,
     conflictMessage: 'Invoice was already transitioned by another request',
   });
