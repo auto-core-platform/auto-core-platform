@@ -170,6 +170,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
+  'SITE_CODE_TAKEN',
+  'SITE_DEACTIVATION_BLOCKED',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.

@@ -587,6 +587,8 @@
     "SETTLEMENT_AMOUNT_MISMATCH": "Settlement amount mismatch.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Nothing is outstanding on this invoice.",
     "SETTLEMENT_NOT_IN_SLICE": "Settlement not in slice.",
+    "SITE_CODE_TAKEN": "This site code is already in use.",
+    "SITE_DEACTIVATION_BLOCKED": "Cannot deactivate: open stock transfers, stock or parked vehicles remain.",
     "SITE_MISMATCH": "The specified site is not the active site.",
     "SOURCE_CONFLICT": "Multiple catalogue versions overlap. Manual clarification required.",
     "SOURCE_DOCUMENT_REQUIRED": "Direct source-less invoice creation is not supported. Create invoices from an eligible sales order.",

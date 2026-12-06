@@ -16,9 +16,7 @@ import {
 
 describe('SiteService behavior', () => {
   let harness: ReturnType<typeof createSiteServiceTestHarness>;
-  let service: Awaited<
-    ReturnType<typeof compileSiteServiceModule>
-  >['service'];
+  let service: Awaited<ReturnType<typeof compileSiteServiceModule>>['service'];
 
   beforeEach(async () => {
     harness = createSiteServiceTestHarness();
@@ -271,6 +269,22 @@ describe('SiteService behavior', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('rejects a duplicate code with the SITE_CODE_TAKEN code', async () => {
+      harness.prisma.legalEntity.findFirst.mockResolvedValue({
+        id: 'le-1',
+        is_active: true,
+        country_iso: 'AT',
+      });
+      harness.prisma.site.findFirst.mockResolvedValue({ id: 'site-1' });
+      await expect(
+        service.createSite({
+          legalEntityId: 'le-1',
+          code: 'WIE',
+          name: 'Wien',
+        }),
+      ).rejects.toMatchObject({ response: { code: 'SITE_CODE_TAKEN' } });
+    });
+
     it('rejects an invalid opening window', async () => {
       harness.prisma.legalEntity.findFirst.mockResolvedValue({
         id: 'le-1',
@@ -341,7 +355,9 @@ describe('SiteService behavior', () => {
           }),
         }),
       );
-      expect(harness.prisma.workshopOpeningHour.createMany).toHaveBeenCalledWith(
+      expect(
+        harness.prisma.workshopOpeningHour.createMany,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.arrayContaining([expect.any(Object)]),
         }),
@@ -373,7 +389,9 @@ describe('SiteService behavior', () => {
       harness.prisma.workshopOpeningHour.createMany.mockResolvedValue({
         count: 7,
       });
-      harness.prisma.storageLocation.create.mockResolvedValue({ id: 'transit-1' });
+      harness.prisma.storageLocation.create.mockResolvedValue({
+        id: 'transit-1',
+      });
 
       await service.createSite({
         legalEntityId: 'le-1',
@@ -453,18 +471,84 @@ describe('SiteService behavior', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('rejects deactivation until the serialized guard lands (ruling 41)', async () => {
+    it('blocks deactivation while the site holds stock, transfers or parked vehicles', async () => {
       harness.prisma.site.findFirst.mockResolvedValue({
         id: 'site-1',
         tenant_id: TENANT_ID,
         legal_entity_id: 'le-1',
         is_active: true,
       });
+      harness.prisma.inventoryStock.count.mockResolvedValue(3);
+      harness.prisma.vehicle.count.mockResolvedValue(0);
+      harness.prisma.stockTransfer.count.mockResolvedValue(0);
 
       await expect(
         service.updateSite('site-1', { isActive: false }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toMatchObject({
+        response: { code: 'SITE_DEACTIVATION_BLOCKED' },
+      });
       expect(harness.prisma.site.update).not.toHaveBeenCalled();
+    });
+
+    it('deactivates a site once the guard passes', async () => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+        name: 'Graz',
+      });
+      harness.prisma.inventoryStock.count.mockResolvedValue(0);
+      harness.prisma.vehicle.count.mockResolvedValue(0);
+      harness.prisma.stockTransfer.count.mockResolvedValue(0);
+      harness.prisma.site.update.mockResolvedValue({
+        id: 'site-1',
+        is_active: false,
+      });
+
+      await service.updateSite('site-1', { isActive: false });
+
+      expect(harness.prisma.site.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ is_active: false }),
+        }),
+      );
+    });
+
+    it('updates time zone and holiday region', async () => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+        name: 'Graz',
+        timezone: 'Europe/Vienna',
+        holiday_country_iso: 'AT',
+        holiday_subdivision_code: null,
+      });
+      harness.prisma.site.update.mockResolvedValue({ id: 'site-1' });
+
+      await service.updateSite('site-1', {
+        timezone: 'Europe/Berlin',
+        holidayCountryIso: 'DE',
+        holidaySubdivisionCode: 'DE-BY',
+      });
+
+      expect(harness.prisma.site.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            timezone: 'Europe/Berlin',
+            holiday_country_iso: 'DE',
+            holiday_subdivision_code: 'DE-BY',
+          }),
+        }),
+      );
+    });
+
+    it('rejects an unknown time zone', async () => {
+      await expect(
+        service.updateSite('site-1', { timezone: 'Mars/Base' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('blocks reactivation when the parent legal entity is inactive', async () => {

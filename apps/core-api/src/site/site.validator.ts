@@ -86,7 +86,18 @@ export function validateSiteCreateInput(
   };
 }
 
+function assertValidTimezone(timezone: string): void {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+  } catch {
+    throw new BadRequestException('timezone must be a valid IANA time zone');
+  }
+}
+
 export function assertSiteUpdatePayloadValid(dto: UpdateSiteDto): void {
+  if (dto.timezone !== undefined) {
+    assertValidTimezone(dto.timezone);
+  }
   const attemptedLegalEntityChange = (dto as { legalEntityId?: unknown })
     .legalEntityId;
   if (attemptedLegalEntityChange !== undefined) {
@@ -110,12 +121,6 @@ export function validateSiteUpdateInput(
   ) {
     throw new UnprocessableEntityException(
       'Cannot reactivate a site whose legal entity is inactive. Reactivate the entity first.',
-    );
-  }
-
-  if (dto.isActive === false) {
-    throw new ConflictException(
-      'Site deactivation is not yet available: it requires the serialized deactivation guard (ruling 41) which ships with the SiteContext follow-up.',
     );
   }
 }

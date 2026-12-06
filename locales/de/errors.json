@@ -587,6 +587,8 @@
     "SETTLEMENT_AMOUNT_MISMATCH": "Abrechnungsbetrag stimmt nicht überein.",
     "SETTLEMENT_NOTHING_OUTSTANDING": "Bei dieser Rechnung ist nichts offen.",
     "SETTLEMENT_NOT_IN_SLICE": "Abrechnung liegt nicht im Slice.",
+    "SITE_CODE_TAKEN": "Dieser Standortcode ist bereits vergeben.",
+    "SITE_DEACTIVATION_BLOCKED": "Deaktivieren nicht möglich: offene Umlagerungen, Bestand oder Fahrzeuge vorhanden.",
     "SITE_MISMATCH": "Der genannte Standort ist nicht der aktive Standort.",
     "SOURCE_CONFLICT": "Mehrere Katalogversionen überschneiden sich. Manuelle Klärung erforderlich.",
     "SOURCE_DOCUMENT_REQUIRED": "Rechnungen ohne zugrunde liegenden Auftrag sind nicht möglich. Bitte legen Sie die Rechnung aus einem Kundenauftrag an.",

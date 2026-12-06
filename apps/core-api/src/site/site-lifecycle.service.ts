@@ -23,13 +23,18 @@ import {
   validateSiteCreateInput,
   validateSiteUpdateInput,
 } from './site.validator.js';
+import { SiteDeactivationGuardService } from './site-deactivation-guard.service.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 
 export class SiteLifecycleService {
+  private readonly deactivationGuard: SiteDeactivationGuardService;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-  ) {}
+  ) {
+    this.deactivationGuard = new SiteDeactivationGuardService(prisma);
+  }
 
   async createSite(dto: CreateSiteDto) {
     assertTenantAdmin(this.tenantContext);
@@ -53,9 +58,10 @@ export class SiteLifecycleService {
       select: { id: true },
     });
     if (existingCode) {
-      throw new ConflictException(
-        'A site with that code already exists in this tenant.',
-      );
+      throw new ConflictException({
+        code: 'SITE_CODE_TAKEN',
+        message: 'A site with that code already exists in this tenant.',
+      });
     }
 
     const { timezone, holidayCountry, slotMinutes, openingHours } =
@@ -113,6 +119,9 @@ export class SiteLifecycleService {
       tenantId,
     );
     validateSiteUpdateInput(dto, existing, parentLegalEntityActive);
+    if (dto.isActive === false && existing.is_active) {
+      await this.deactivationGuard.guardSiteDeactivation(tenantId, existing.id);
+    }
 
     const updateData = buildSiteUpdateData(dto, existing);
     const site = await this.prisma.$transaction(async (tx) => {

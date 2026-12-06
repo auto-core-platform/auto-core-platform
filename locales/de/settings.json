@@ -932,7 +932,46 @@
       "added": "Standortzuordnung hinzugefügt",
       "addFailed": "Standortzuordnung konnte nicht hinzugefügt werden",
       "removed": "Standortzuordnung entfernt",
-      "removeFailed": "Standortzuordnung konnte nicht entfernt werden"
+      "removeFailed": "Standortzuordnung konnte nicht entfernt werden",
+      "created": "Standort angelegt. Jetzt Mitglieder zuordnen.",
+      "createFailed": "Standort konnte nicht angelegt werden",
+      "updated": "Standort gespeichert",
+      "updateFailed": "Standort konnte nicht gespeichert werden",
+      "deactivated": "Standort deaktiviert",
+      "reactivated": "Standort aktiviert",
+      "deactivateFailed": "Status konnte nicht geändert werden",
+      "codeTaken": "Dieser Code ist bereits vergeben."
+    },
+    "createButton": "+ Standort",
+    "edit": "Bearbeiten",
+    "deactivate": "Deaktivieren",
+    "reactivate": "Aktivieren",
+    "dialog": {
+      "createTitle": "Standort anlegen",
+      "editTitle": "Standort bearbeiten",
+      "description": "Danach Mitglieder zuordnen.",
+      "legalEntity": "Rechtsträger",
+      "legalEntityPlaceholder": "Rechtsträger wählen",
+      "code": "Code",
+      "name": "Name",
+      "street": "Straße",
+      "zip": "PLZ",
+      "city": "Ort",
+      "region": "Bundesland (Feiertage)",
+      "regionNone": "Keines",
+      "more": "Weitere Angaben",
+      "timezone": "Zeitzone",
+      "holidayCountry": "Feiertagsland",
+      "countryAt": "Österreich",
+      "countryDe": "Deutschland",
+      "cancel": "Abbrechen",
+      "create": "Anlegen",
+      "save": "Speichern"
+    },
+    "deactivateDialog": {
+      "title": "{{name}} deaktivieren?",
+      "description": "Offene Aufträge und Bestand bleiben bestehen. Mit offenen Umlagerungen, Bestand oder Fahrzeugen ist es nicht möglich.",
+      "confirm": "Deaktivieren"
     }
   },
   "bays": {

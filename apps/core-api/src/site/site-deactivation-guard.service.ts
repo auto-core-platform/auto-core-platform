@@ -28,19 +28,25 @@ export class SiteDeactivationGuardService {
     ]);
 
     if (openTransfers > 0) {
-      throw new ConflictException(
-        'Cannot deactivate a site with open stock transfers. Complete, reject, or cancel them first.',
-      );
+      throw new ConflictException({
+        code: 'SITE_DEACTIVATION_BLOCKED',
+        message:
+          'Cannot deactivate a site with open stock transfers. Complete, reject, or cancel them first.',
+      });
     }
     if (stockQty > 0) {
-      throw new ConflictException(
-        'Cannot deactivate a site with on-hand or reserved stock at its locations.',
-      );
+      throw new ConflictException({
+        code: 'SITE_DEACTIVATION_BLOCKED',
+        message:
+          'Cannot deactivate a site with on-hand or reserved stock at its locations.',
+      });
     }
     if (parkedVehicles > 0) {
-      throw new ConflictException(
-        'Cannot deactivate a site with parked dealer vehicles on a lot at this site.',
-      );
+      throw new ConflictException({
+        code: 'SITE_DEACTIVATION_BLOCKED',
+        message:
+          'Cannot deactivate a site with parked dealer vehicles on a lot at this site.',
+      });
     }
   }
 }

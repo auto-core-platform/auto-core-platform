@@ -2355,6 +2355,14 @@
       "public": true,
       "params": []
     },
+    "SITE_CODE_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "SITE_DEACTIVATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "SITE_MISMATCH": {
       "public": true,
       "params": []

@@ -74,6 +74,12 @@ export type AdminSiteRecord = {
   legal_entity_id: string
   code: string
   name: string
+  address_street?: string | null
+  address_city?: string | null
+  address_zip?: string | null
+  timezone?: string
+  holiday_country_iso?: string
+  holiday_subdivision_code?: string | null
   is_active: boolean
   legal_entity?: {
     id: string
@@ -85,6 +91,30 @@ export type AdminSiteRecord = {
     bays: number
     storageLocations: number
   }
+}
+
+export type CreateSitePayload = {
+  legalEntityId: string
+  code: string
+  name: string
+  addressStreet?: string
+  addressZip?: string
+  addressCity?: string
+  timezone?: string
+  holidayCountryIso?: 'AT' | 'DE'
+  holidaySubdivisionCode?: string
+}
+
+export type UpdateSitePayload = {
+  id: string
+  name?: string
+  addressStreet?: string
+  addressZip?: string
+  addressCity?: string
+  timezone?: string
+  holidayCountryIso?: 'AT' | 'DE'
+  holidaySubdivisionCode?: string
+  isActive?: boolean
 }
 
 export type SiteMembershipRecord = {
@@ -355,4 +385,42 @@ export function useRemoveSiteMembership() {
       queryClient.invalidateQueries({ queryKey: siteKeys.me() })
     },
   });
+}
+
+function useInvalidateSites() {
+  const queryClient = useQueryClient()
+  return () => {
+    queryClient.invalidateQueries({ queryKey: siteAdminKeys.sites(true) })
+    queryClient.invalidateQueries({ queryKey: siteKeys.me() })
+  }
+}
+
+export function useCreateSite() {
+  const invalidate = useInvalidateSites()
+
+  return useMutation({
+    mutationFn: async (payload: CreateSitePayload) => {
+      return fetchJsonWithAuth<AdminSiteRecord>('/api/sites', 'Failed to create site', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+    },
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateSite() {
+  const invalidate = useInvalidateSites()
+
+  return useMutation({
+    mutationFn: async ({ id, ...body }: UpdateSitePayload) => {
+      return fetchJsonWithAuth<AdminSiteRecord>(`/api/sites/${id}`, 'Failed to update site', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    },
+    onSuccess: invalidate,
+  })
 }
