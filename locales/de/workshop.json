@@ -378,7 +378,7 @@
       },
       "complete": {
         "title": "Aufgabe abschließen?",
-        "description": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
+        "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
         "confirm": "Ja, abschließen"
       }
     }

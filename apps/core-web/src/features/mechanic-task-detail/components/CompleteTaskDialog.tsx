@@ -25,7 +25,7 @@ export function CompleteTaskDialog({ open, pending, onOpenChange, onConfirm }: C
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.complete.title')}</AlertDialogTitle>
-          <AlertDialogDescription className="sr-only">{t('mechanic.taskDetail.complete.description')}</AlertDialogDescription>
+          <AlertDialogDescription className="sr-only">{t('mechanic.taskDetail.complete.message')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-4">
           <AlertDialogCancel className="min-h-11">{t('actions.cancel')}</AlertDialogCancel>

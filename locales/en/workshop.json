@@ -378,7 +378,7 @@
       },
       "complete": {
         "title": "Complete task?",
-        "description": "The task will be marked done and cannot be reopened.",
+        "message": "The task will be marked done and cannot be reopened.",
         "confirm": "Yes, complete"
       }
     }
