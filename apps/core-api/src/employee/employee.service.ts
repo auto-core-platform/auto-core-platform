@@ -13,6 +13,7 @@ import {
   UpdateEmployeeDto,
 } from './dto/employee.dto.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
+import { assertUserLinkable } from './employee-user-link.js';
 import { EmployeeLeaveService } from './employee-leave.service.js';
 import {
   buildEmployeeUpdateData,
@@ -87,6 +88,7 @@ export class EmployeeService {
   async create(dto: CreateEmployeeDto) {
     const tenantId = await this.tenantContext.getTenantId();
     this.assertTenantAdminForHrFields(dto);
+    await assertUserLinkable(this.prisma, tenantId, dto.userId);
 
     try {
       const hiredOn = toDateOnly(dto.hiredOn);
@@ -117,6 +119,7 @@ export class EmployeeService {
             employee.id,
             effectiveFrom,
             dto.annualLeaveMinutes,
+            dto.annualLeaveDays,
           );
 
         const updated = await transaction.employee.updateMany({
@@ -150,6 +153,7 @@ export class EmployeeService {
       throw new NotFoundException(`Employee with ID ${id} not found`);
     }
     this.assertTenantAdminForHrFields(dto);
+    await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
 
     try {
       const updateData = buildEmployeeUpdateData(dto);
@@ -228,7 +232,9 @@ export class EmployeeService {
     dto: CreateEmployeeDto | UpdateEmployeeDto,
   ): void {
     const includesHrFields =
-      dto.hiredOn !== undefined || dto.annualLeaveMinutes !== undefined;
+      dto.hiredOn !== undefined ||
+      dto.annualLeaveMinutes !== undefined ||
+      ('annualLeaveDays' in dto && dto.annualLeaveDays !== undefined);
     if (!includesHrFields) {
       return;
     }

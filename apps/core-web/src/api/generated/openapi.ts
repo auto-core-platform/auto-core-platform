@@ -606,6 +606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Existing bill of the vendor with the same vendor bill number */
+        get: operations["PurchaseInvoiceController_duplicateCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/capped-count": {
         parameters: {
             query?: never;
@@ -806,7 +823,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List legal entities (OWNER/ADMIN, includes inactive by default) */
+        /** List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default) */
         get: operations["LegalEntityController_listLegalEntities"];
         put?: never;
         /** Create a legal entity (OWNER/ADMIN) */
@@ -842,7 +859,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a legal entity (OWNER/ADMIN) */
+        /** Get a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getLegalEntity"];
         put?: never;
         post?: never;
@@ -1907,6 +1924,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_searchCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/confirm": {
         parameters: {
             query?: never;
@@ -2098,6 +2131,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SalesOrderController_update"];
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/release-picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kommissionierung zurücksetzen (order or line) */
+        post: operations["SalesOrderController_releasePicks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sales-orders/{id}/create-invoice": {
@@ -5836,6 +5886,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformAdminController_inviteAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}": {
         parameters: {
             query?: never;
@@ -7652,6 +7718,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scanner-integrations/duplicate-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_listDuplicateWrites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scanner-integrations/{id}/requests": {
         parameters: {
             query?: never;
@@ -7982,6 +8064,7 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
+            cost_price?: number | null;
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
@@ -7989,7 +8072,6 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
-            cost_price: number;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
@@ -8053,6 +8135,7 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
+            cost_price?: number | null;
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
@@ -8230,6 +8313,11 @@ export interface components {
         };
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
+            /**
+             * Format: uuid
+             * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
+             */
+            warehouseRootId?: string;
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -9922,6 +10010,17 @@ export interface components {
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
         };
+        BankCandidateDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            customerName: string;
+            outstandingAmount: string;
+            suggestedAmount: string;
+        };
+        BankCandidatesDto: {
+            data: components["schemas"]["BankCandidateDto"][];
+        };
         ConfirmBankAllocationDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -10079,6 +10178,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Picked quantity still reserved on the pick location.
+             * @example 0.000
+             */
+            picked_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -10133,6 +10237,17 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+        };
+        ReleaseSalesOrderPicksDto: {
+            /**
+             * Format: uuid
+             * @description Line to reset; without it every line of the order is reset.
+             */
+            item_id?: string;
+        };
+        ReleaseSalesOrderPicksResponseDto: {
+            /** @example 3.000 */
+            released_quantity: string;
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -10585,7 +10700,7 @@ export interface components {
             quantity: number;
             unitPrice: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
         };
         BoardTaskDto: {
@@ -10697,7 +10812,7 @@ export interface components {
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;
             standardAw?: number | null;
             actualHours?: number | null;
@@ -10861,7 +10976,7 @@ export interface components {
             qty: number;
             unitPrice: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
             sourceSystem?: string | null;
             externalOperationCode?: string | null;
@@ -11743,7 +11858,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED";
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12218,7 +12333,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         MechanicQueueItemDto: {
             taskId: string;
@@ -12259,7 +12374,9 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line is not yet issued and blocks completing the task. */
+            blocksCompletion: boolean;
         };
         MechanicTaskDetailDto: {
             taskId: string;
@@ -12277,6 +12394,8 @@ export interface components {
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
+            blockedByParts: boolean;
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -12364,7 +12483,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         RequestMediaUploadDto: {
             /**
@@ -13992,6 +14111,8 @@ export interface components {
             /** Format: date */
             hiredOn?: string | null;
             annualLeaveMinutes?: number;
+            /** @description Annual leave in working days; converted server-side with the average workday of the newly created work schedule. Ignored when annualLeaveMinutes is set. */
+            annualLeaveDays?: number;
         };
         UpdateEmployeeDto: {
             name?: string;
@@ -14504,8 +14625,9 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
-            countedByUserId?: Record<string, never> | null;
-            installationId?: Record<string, never> | null;
+            countedByUserId?: string | null;
+            countedByUserName?: string | null;
+            installationId?: string | null;
             ledgerSeqAtCount: string;
         };
         InventoryCountLineResponseDto: {
@@ -14516,19 +14638,21 @@ export interface components {
             locationId: string;
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
-            expectedQtySnapshot?: Record<string, never> | null;
+            expectedQtySnapshot?: string | null;
+            /** @description Catalog cost price; values the difference. */
+            unitCost?: string | null;
             addedOnScanner: boolean;
-            countedQty?: Record<string, never> | null;
+            countedQty?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
             id: string;
             countNumber: string;
             siteId: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
-            rootLocationId?: Record<string, never> | null;
+            rootLocationId?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;
@@ -14536,11 +14660,13 @@ export interface components {
             status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
             version: number;
             finishedCounterIds: string[];
-            openedAt?: Record<string, never> | null;
-            completedAt?: Record<string, never> | null;
-            postedAt?: Record<string, never> | null;
-            cancelledAt?: Record<string, never> | null;
+            openedAt?: string | null;
+            completedAt?: string | null;
+            postedAt?: string | null;
+            cancelledAt?: string | null;
             createdAt: string;
+            lineCount: number;
+            countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
         };
         CreateInventoryCountDto: {
@@ -14603,6 +14729,29 @@ export interface components {
             /** @description Lowercase slug used for tenant routing and lookup */
             slug: string;
         };
+        /** @enum {string} */
+        PlatformInviteRole: "OWNER" | "ADMIN";
+        InvitePlatformTenantAdminDto: {
+            email: string;
+            role: components["schemas"]["PlatformInviteRole"];
+        };
+        TenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         UpdatePlatformTenantDto: {
             name?: string;
             slug?: string;
@@ -14648,23 +14797,6 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
-        };
-        TenantMemberResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            userId: string;
-            email: string;
-            firstName?: string | null;
-            lastName?: string | null;
-            role: components["schemas"]["TenantMemberRole"];
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -16951,6 +17083,29 @@ export interface components {
              */
             userId: string;
         };
+        ScannerDuplicateWriteEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            operation: string;
+            userEmail: string;
+            /** Format: uuid */
+            catalogItemId: string;
+            articleNumber: string;
+            articleName: string;
+            quantity: string;
+            /** Format: date-time */
+            committedAt: string;
+            /** Format: date-time */
+            earlierCommittedAt: string | null;
+            /** Format: uuid */
+            movementGroupId: string | null;
+        };
+        ScannerDuplicateWritePageResponseDto: {
+            data: components["schemas"]["ScannerDuplicateWriteEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
         ScannerRequestLogEntryResponseDto: {
             /** Format: uuid */
             id: string;
@@ -18187,6 +18342,8 @@ export interface operations {
                 pageSize: string;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Contains match (case-insensitive) on bill number, internal number and vendor name. */
+                search?: string;
                 sortBy: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
@@ -18236,9 +18393,38 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_duplicateCheck: {
+        parameters: {
+            query: {
+                excludeId?: string;
+                vendorId: string;
+                vendorInvoiceNumber: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        duplicate: {
+                            id: string;
+                            vendorInvoiceNumber: string;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                search?: string;
                 status?: string;
                 vendorId?: string;
             };
@@ -19111,6 +19297,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `invoice_number` or `date` (default). */
                 sortField?: "invoice_number" | "date";
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -19229,6 +19417,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -20697,6 +20887,29 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_searchCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCandidatesDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_confirm: {
         parameters: {
             query?: never;
@@ -21172,6 +21385,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_releasePicks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseSalesOrderPicksDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseSalesOrderPicksResponseDto"];
                 };
             };
         };
@@ -28507,6 +28745,31 @@ export interface operations {
             };
         };
     };
+    PlatformAdminController_inviteAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitePlatformTenantAdminDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                };
+            };
+        };
+    };
     PlatformAdminController_update: {
         parameters: {
             query?: never;
@@ -32026,6 +32289,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_listDuplicateWrites: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerDuplicateWritePageResponseDto"];
                 };
             };
         };

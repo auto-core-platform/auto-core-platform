@@ -108,7 +108,18 @@ async function createPurchaseOrder(
         ? Math.floor(Number(line.quantity) / 2)
         : Number(line.quantity),
   }));
-  await retry(() => purchases.receiveItems(order.id, received));
+  // MAIN has the parts warehouse and the tyre hotel: name the parts warehouse (AUT-1284).
+  const warehouse = await ctx.prisma.storageLocation.findFirst({
+    where: {
+      tenant_id: ctx.tenantId,
+      site_id: ctx.sites.main,
+      code: 'WH-VIE-01',
+      type: 'warehouse',
+    },
+    select: { id: true },
+  });
+  if (!warehouse) throw new Error('Parts warehouse WH-VIE-01 missing at MAIN');
+  await retry(() => purchases.receiveItems(order.id, received, warehouse.id));
 }
 
 /** Vendor bills in every status, against the receipts of the demo purchase orders. */

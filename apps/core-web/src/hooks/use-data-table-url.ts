@@ -16,11 +16,18 @@ export function useDataTableUrl() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const latest = useRef({ location, searchParams, setSearchParams })
+  // Browser path this list was committed on; a lazy route may already have moved on.
+  const listPath = useRef(window.location.pathname)
   useLayoutEffect(() => {
     latest.current = { location, searchParams, setSearchParams }
   }, [location, searchParams, setSearchParams])
+  useLayoutEffect(() => {
+    listPath.current = window.location.pathname
+  }, [location.pathname])
 
   const updateSearch = useCallback((update: SearchUpdate) => {
+    // A deferred URL write must never pull the user back after they navigated away.
+    if (window.location.pathname !== listPath.current) return
     const latestUrl = latest.current
     const current = writtenSearchParams.get(latestUrl.location) ?? latestUrl.searchParams
     const { next, replace } = update(current)

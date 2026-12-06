@@ -9,6 +9,7 @@ import {
   Param,
   Query,
   Delete,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -19,13 +20,16 @@ import {
   ApiQuery,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
+import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import {
   SalesOrderCursorPageResponseDto,
   SalesOrderPaginatedResponseDto,
+  ReleaseSalesOrderPicksResponseDto,
   SalesOrderResponseDto,
 } from './dto/sales-order-response.dto.js';
 import { InvoiceResponseDto } from '../dto/invoice-response.dto.js';
@@ -42,6 +46,7 @@ import { CappedListCountResponseDto } from '../../common/dto/list-cursor-respons
 import { SCOPE_CONTEXT_HEADER } from '../../auth/scope-context/scope-context.constants.js';
 
 @Controller('sales-orders')
+@UseGuards(PermissionGuard)
 export class SalesOrderController {
   constructor(
     private readonly salesOrderService: SalesOrderService,
@@ -278,6 +283,17 @@ export class SalesOrderController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.salesOrderService.remove(id);
+  }
+
+  @Post(':id/release-picks')
+  @ApiOperation({ summary: 'Kommissionierung zurücksetzen (order or line)' })
+  @ApiCreatedResponse({ type: ReleaseSalesOrderPicksResponseDto })
+  async releasePicks(
+    @Param('id') id: string,
+    @Body() dto: ReleaseSalesOrderPicksDto,
+  ): Promise<ReleaseSalesOrderPicksResponseDto> {
+    const result = await this.salesOrderService.releasePicks(id, dto.item_id);
+    return { released_quantity: result.releasedQuantity };
   }
 
   @Post(':id/create-invoice')

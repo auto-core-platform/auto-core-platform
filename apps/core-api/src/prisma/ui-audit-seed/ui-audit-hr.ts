@@ -3,7 +3,7 @@ import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
 import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
 import { service, type UiAuditSeedContext } from './ui-audit-context.js';
-import { viennaDate, viennaDateTime } from './ui-audit-dates.js';
+import { seedPunchInstant, viennaDate } from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
 
 type Punch = {
@@ -27,27 +27,7 @@ export async function seedUiAuditHr(
     where: { tenant_id: ctx.tenantId, note: { startsWith: 'UIA-' } },
   });
   if (marked === 0) {
-    const attendance = service(ctx, HrAttendanceService);
-    for (const [index, employee] of employees.entries()) {
-      const minute = (index * 10) % 60;
-      const punches: Punch[] = [
-        { type: AttendanceEventType.CLOCK_IN, day: -1, hour: 7, minute },
-        { type: AttendanceEventType.CLOCK_OUT, day: -1, hour: 16, minute },
-        { type: AttendanceEventType.CLOCK_IN, day: 0, hour: 7, minute },
-      ];
-      for (const punch of punches) {
-        await attendance.punchEmployee({
-          employeeId: employee.id,
-          type: punch.type,
-          occurredAt: viennaDateTime(
-            punch.day,
-            punch.hour,
-            punch.minute ?? 0,
-          ).toISOString(),
-          note: 'UIA-ZE · Demo-Stempelzeit',
-        });
-      }
-    }
+    await seedClockTimes(ctx, employees);
     ctx.log(`hr: clock times for ${employees.length} employees`);
   }
 
@@ -94,6 +74,36 @@ export async function seedUiAuditHr(
     created += 1;
   }
   ctx.log(`hr: ${created} leave bookings created`);
+}
+
+/** Yesterday complete, today clocked in; today's punch is shifted or omitted so it is never in the future. */
+async function seedClockTimes(
+  ctx: UiAuditSeedContext,
+  employees: { id: string }[],
+): Promise<void> {
+  const attendance = service(ctx, HrAttendanceService);
+  for (const [index, employee] of employees.entries()) {
+    const minute = (index * 10) % 60;
+    const punches: Punch[] = [
+      { type: AttendanceEventType.CLOCK_IN, day: -1, hour: 7, minute },
+      { type: AttendanceEventType.CLOCK_OUT, day: -1, hour: 16, minute },
+      { type: AttendanceEventType.CLOCK_IN, day: 0, hour: 7, minute },
+    ];
+    for (const punch of punches) {
+      const occurredAt = seedPunchInstant(
+        punch.day,
+        punch.hour,
+        punch.minute ?? 0,
+      );
+      if (!occurredAt) continue;
+      await attendance.punchEmployee({
+        employeeId: employee.id,
+        type: punch.type,
+        occurredAt: occurredAt.toISOString(),
+        note: 'UIA-ZE · Demo-Stempelzeit',
+      });
+    }
+  }
 }
 
 /** Leave is charged against the work schedule, so every employee gets a Mon–Fri schedule. */

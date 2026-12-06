@@ -1,0 +1,468 @@
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { LocationType, Prisma, SalesOrderStatus } from '@prisma/client';
+import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { AtpService } from '../../inventory/atp.service.js';
+import { CatalogItemDefaultLocationService } from '../../inventory/catalog-item-default-location.service.js';
+import { LedgerService } from '../../inventory/ledger.service.js';
+import { StockMoveService } from '../../inventory/stock-move.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { SiteContextService } from '../../site/site-context.service.js';
+import type { SalesOrderLineReduction } from '../helpers/sales-order-update.helpers.js';
+import {
+  openPickQuantity,
+  PICK_LOCATION_SHORT,
+  PICK_LOCATION_LABEL,
+  planPickAllocation,
+} from './sales-pick.helpers.js';
+
+import Decimal = Prisma.Decimal;
+
+export interface PickSalesOrderLineParams {
+  orderId: string;
+  itemId: string;
+  quantity: number | string | Prisma.Decimal;
+  /** Forces one source bin; without it the bins are chosen in the ADR-0044 order. */
+  sourceLocationId?: string;
+}
+
+export interface PickSalesOrderLineResult {
+  itemId: string;
+  pickedQuantity: string;
+  picks: Array<{ id: string; sourceLocationId: string; quantity: string }>;
+}
+
+export interface ReleaseSalesPicksResult {
+  releasedQuantity: string;
+}
+
+interface SiteScope {
+  tenantId: string;
+  siteId: string;
+}
+
+/**
+ * Sales picks (ADR-0044 section 10): the part moves from its bin to the site's `KOM` pick location,
+ * where `quantity_reserved` holds it for the order until it is invoiced (AS-5d) or released back.
+ */
+@Injectable()
+export class SalesPickService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(StockMoveService) private readonly stockMove: StockMoveService,
+    @Inject(LedgerService) private readonly ledger: LedgerService,
+    @Inject(AtpService) private readonly atp: AtpService,
+    @Inject(CatalogItemDefaultLocationService)
+    private readonly defaultLocations: CatalogItemDefaultLocationService,
+    @Inject(TenantContextService)
+    private readonly tenantContext: TenantContextService,
+    @Inject(SiteContextService)
+    private readonly siteContext: SiteContextService,
+  ) {}
+
+  async pick(
+    params: PickSalesOrderLineParams,
+  ): Promise<PickSalesOrderLineResult> {
+    const quantity = new Decimal(params.quantity.toString());
+    if (quantity.lte(0)) {
+      throw new UnprocessableEntityException({
+        code: 'SALES_PICK_INVALID_QUANTITY',
+        message: 'Pick quantity must be greater than zero.',
+      });
+    }
+    const scope = await this.getScope();
+    return this.prisma.$transaction(async (tx) => {
+      const order = await this.loadOpenOrder(tx, scope, params.orderId);
+      const item = await tx.salesOrderItem.findFirst({
+        where: {
+          id: params.itemId,
+          sales_order_id: order.id,
+          tenant_id: scope.tenantId,
+        },
+        select: { id: true, catalog_item_id: true, quantity: true },
+      });
+      if (!item) throw new NotFoundException('Sales order item not found');
+      if (!item.catalog_item_id) {
+        throw new UnprocessableEntityException({
+          code: 'SALES_PICK_LINE_NOT_PICKABLE',
+          message: 'Only lines with an article can be picked.',
+        });
+      }
+      await this.lockLines(tx, scope, [item.id]);
+      // An invoice finalized while this pick waited for the line lock closes the order.
+      await this.loadOpenOrder(tx, scope, order.id);
+
+      const pickedBefore = await this.openQuantityOfLine(tx, item.id);
+      if (pickedBefore.add(quantity).gt(item.quantity)) {
+        throw new UnprocessableEntityException({
+          code: 'SALES_PICK_EXCEEDS_LINE',
+          message: 'Pick quantity exceeds the ordered quantity.',
+        });
+      }
+
+      const allocations = await this.allocate(
+        tx,
+        scope,
+        item.catalog_item_id,
+        quantity,
+        params.sourceLocationId,
+      );
+      const pickLocationId = await this.ensurePickLocation(tx, scope);
+      const userId = await this.ledger.resolvePrincipalUserId(tx);
+      const picks: PickSalesOrderLineResult['picks'] = [];
+      for (const allocation of allocations) {
+        await this.stockMove.moveWithinSite(
+          {
+            itemId: item.catalog_item_id,
+            fromLocationId: allocation.locationId,
+            toLocationId: pickLocationId,
+            quantity: allocation.quantity,
+          },
+          tx,
+        );
+        const stockId = await this.findPickStockId(
+          tx,
+          scope.tenantId,
+          scope.siteId,
+          item.catalog_item_id,
+          pickLocationId,
+        );
+        await this.atp.reserveOnHand(
+          { stockId, quantity: allocation.quantity },
+          tx,
+        );
+        const created = await tx.salesOrderItemPick.create({
+          data: {
+            tenant_id: scope.tenantId,
+            site_id: scope.siteId,
+            sales_order_item_id: item.id,
+            catalog_item_id: item.catalog_item_id,
+            source_location_id: allocation.locationId,
+            pick_location_id: pickLocationId,
+            quantity: allocation.quantity,
+            user_id: userId,
+          },
+          select: { id: true },
+        });
+        picks.push({
+          id: created.id,
+          sourceLocationId: allocation.locationId,
+          quantity: allocation.quantity.toString(),
+        });
+        await this.atp.reconcileStock(stockId, tx);
+      }
+      return {
+        itemId: item.id,
+        pickedQuantity: pickedBefore.add(quantity).toString(),
+        picks,
+      };
+    });
+  }
+
+  /** "Kommissionierung zurücksetzen": one line, or every line of the order. */
+  async releasePicks(
+    orderId: string,
+    itemId?: string,
+  ): Promise<ReleaseSalesPicksResult> {
+    const scope = await this.getScope();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.salesOrder.findFirst({
+        where: {
+          id: orderId,
+          tenant_id: scope.tenantId,
+          site_id: { in: authorizedSiteIds },
+        },
+        select: { id: true },
+      });
+      if (!order) throw new NotFoundException('Sales order not found');
+      const lines = await tx.salesOrderItem.findMany({
+        where: {
+          sales_order_id: order.id,
+          tenant_id: scope.tenantId,
+          ...(itemId ? { id: itemId } : {}),
+        },
+        select: { id: true },
+      });
+      if (itemId && lines.length === 0) {
+        throw new NotFoundException('Sales order item not found');
+      }
+      const released = await this.releaseLines(
+        tx,
+        scope,
+        lines.map((line) => ({ id: line.id, keep: new Decimal(0) })),
+      );
+      return { releasedQuantity: released.toString() };
+    });
+  }
+
+  /** Hook of the diff-based order update: a lowered or deleted line releases what it no longer covers. */
+  async releaseForReductions(
+    tx: Prisma.TransactionClient,
+    reductions: SalesOrderLineReduction[],
+  ): Promise<void> {
+    const scope = await this.getScope();
+    await this.releaseLines(
+      tx,
+      scope,
+      reductions.map((reduction) => ({
+        id: reduction.id,
+        keep: reduction.nextQuantity,
+      })),
+    );
+  }
+
+  /** Releases every open pick of the order (order delete, site retarget). */
+  async releaseForOrder(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+  ): Promise<void> {
+    const scope = await this.getScope();
+    const lines = await tx.salesOrderItem.findMany({
+      where: { sales_order_id: orderId, tenant_id: scope.tenantId },
+      select: { id: true },
+    });
+    await this.releaseLines(
+      tx,
+      scope,
+      lines.map((line) => ({ id: line.id, keep: new Decimal(0) })),
+    );
+  }
+
+  private async getScope(): Promise<SiteScope> {
+    return {
+      tenantId: await this.tenantContext.getTenantId(),
+      siteId: await this.siteContext.getSiteId(),
+    };
+  }
+
+  private async loadOpenOrder(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    orderId: string,
+  ): Promise<{ id: string }> {
+    const order = await tx.salesOrder.findFirst({
+      where: {
+        id: orderId,
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+      },
+      select: { id: true, status: true, invoice: { select: { id: true } } },
+    });
+    if (!order) throw new NotFoundException('Sales order not found');
+    if (order.status === SalesOrderStatus.INVOICED || order.invoice) {
+      throw new UnprocessableEntityException({
+        code: 'SALES_PICK_ORDER_CLOSED',
+        message: 'An invoiced sales order cannot be picked.',
+      });
+    }
+    return order;
+  }
+
+  /** Row lock on the lines, so concurrent picks and releases of one line queue up. */
+  private async lockLines(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    lineIds: readonly string[],
+  ): Promise<void> {
+    for (const id of [...lineIds].sort()) {
+      await tx.salesOrderItem.updateMany({
+        where: { id, tenant_id: scope.tenantId },
+        data: { updatedAt: new Date() },
+      });
+    }
+  }
+
+  private async openQuantityOfLine(
+    tx: Prisma.TransactionClient,
+    itemId: string,
+  ): Promise<Prisma.Decimal> {
+    const picks = await tx.salesOrderItemPick.findMany({
+      where: { sales_order_item_id: itemId },
+      select: {
+        quantity: true,
+        released_quantity: true,
+        consumed_quantity: true,
+      },
+    });
+    return picks.reduce(
+      (sum, pick) => sum.add(openPickQuantity(pick)),
+      new Decimal(0),
+    );
+  }
+
+  private async allocate(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    catalogItemId: string,
+    quantity: Prisma.Decimal,
+    sourceLocationId: string | undefined,
+  ) {
+    const stocks = await tx.inventoryStock.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        catalog_item_id: catalogItemId,
+        quantity_on_hand: { gt: 0 },
+        ...(sourceLocationId ? { location_id: sourceLocationId } : {}),
+        location: {
+          type: LocationType.bin,
+          is_system: false,
+          deletedAt: null,
+        },
+      },
+      select: {
+        location_id: true,
+        quantity_on_hand: true,
+        quantity_reserved: true,
+        location: { select: { code: true } },
+      },
+    });
+    const defaultLocationId = await this.defaultLocations.lookup(
+      {
+        tenantId: scope.tenantId,
+        siteId: scope.siteId,
+        itemId: catalogItemId,
+      },
+      null,
+      tx,
+    );
+    const plan = planPickAllocation(
+      stocks.map((stock) => ({
+        locationId: stock.location_id,
+        code: stock.location.code,
+        free: new Decimal(stock.quantity_on_hand).sub(stock.quantity_reserved),
+      })),
+      quantity,
+      [sourceLocationId ?? null, defaultLocationId],
+    );
+    if (!plan) {
+      throw new UnprocessableEntityException({
+        code: 'SALES_PICK_INSUFFICIENT_AVAILABLE',
+        message: 'Not enough free stock to pick this quantity.',
+      });
+    }
+    return plan;
+  }
+
+  /** The site's system pick location, created on first use. */
+  private async ensurePickLocation(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+  ): Promise<string> {
+    const location = await tx.storageLocation.upsert({
+      where: {
+        tenant_id_site_id_code: {
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+          code: PICK_LOCATION_SHORT,
+        },
+      },
+      create: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        code: PICK_LOCATION_SHORT,
+        name: PICK_LOCATION_LABEL,
+        type: LocationType.bin,
+        is_system: true,
+      },
+      update: {},
+      select: { id: true },
+    });
+    return location.id;
+  }
+
+  private async findPickStockId(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    catalogItemId: string,
+    locationId: string,
+  ): Promise<string> {
+    const stock = await tx.inventoryStock.findFirst({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: catalogItemId,
+        location_id: locationId,
+      },
+      select: { id: true },
+    });
+    if (!stock) throw new NotFoundException('Pick location stock not found');
+    return stock.id;
+  }
+
+  /** Releases, per line, everything above `keep`, newest pick first. Returns the released total. */
+  private async releaseLines(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    lines: ReadonlyArray<{ id: string; keep: Prisma.Decimal }>,
+  ): Promise<Prisma.Decimal> {
+    await this.lockLines(
+      tx,
+      scope,
+      lines.map((line) => line.id),
+    );
+    let total = new Decimal(0);
+    for (const line of lines) {
+      total = total.add(await this.releaseLine(tx, scope, line.id, line.keep));
+    }
+    return total;
+  }
+
+  private async releaseLine(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    itemId: string,
+    keep: Prisma.Decimal,
+  ): Promise<Prisma.Decimal> {
+    const picks = await tx.salesOrderItemPick.findMany({
+      where: { sales_order_item_id: itemId, tenant_id: scope.tenantId },
+      orderBy: { createdAt: 'desc' },
+    });
+    const open = picks.filter((pick) => openPickQuantity(pick).gt(0));
+    const total = open.reduce(
+      (sum, pick) => sum.add(openPickQuantity(pick)),
+      new Decimal(0),
+    );
+    let remaining = total.sub(keep);
+    let released = new Decimal(0);
+    for (const pick of open) {
+      if (remaining.lte(0)) break;
+      const quantity = Decimal.min(openPickQuantity(pick), remaining);
+      // The pick's own site, not the active one: orders of any authorized site can be released.
+      const stockId = await this.findPickStockId(
+        tx,
+        scope.tenantId,
+        pick.site_id,
+        pick.catalog_item_id,
+        pick.pick_location_id,
+      );
+      await this.atp.releaseOnHand(
+        { stockId, quantity, siteId: pick.site_id },
+        tx,
+      );
+      await this.stockMove.moveWithinSite(
+        {
+          itemId: pick.catalog_item_id,
+          fromLocationId: pick.pick_location_id,
+          toLocationId: pick.source_location_id,
+          quantity,
+        },
+        tx,
+      );
+      await tx.salesOrderItemPick.updateMany({
+        where: { id: pick.id, tenant_id: scope.tenantId },
+        data: { released_quantity: { increment: quantity } },
+      });
+      await this.atp.reconcileStock(stockId, tx, pick.site_id);
+      remaining = remaining.sub(quantity);
+      released = released.add(quantity);
+    }
+    return released;
+  }
+}

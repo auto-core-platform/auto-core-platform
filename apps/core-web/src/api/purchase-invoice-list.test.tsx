@@ -90,4 +90,39 @@ describe('purchase invoice list state (AUT-960)', () => {
     expect(urls.every((url) => !url.searchParams.has('pagination') && !url.pathname.endsWith('capped-count'))).toBe(true)
     expect(Object.fromEntries(urls[0].searchParams)).toEqual({ page: '1', pageSize: '10' })
   })
+
+  it('WHEN the user searches THEN the cursor list and the capped count both carry the search', async () => {
+    const { result } = renderHook(() => usePurchaseInvoiceListState(query({ search: ' UIA-ER-02 ' })), { wrapper: wrapper() })
+
+    await waitFor(() => expect(result.current.bills).toEqual([{ id: 'pi-1' }]))
+    await waitFor(() =>
+      expect(vi.mocked(fetchWithAuth).mock.calls.map(urlOf).some((url) => url.pathname.endsWith('capped-count'))).toBe(true),
+    )
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
+    for (const url of urls) expect(url.searchParams.get('search')).toBe('UIA-ER-02')
+  })
+
+  it('WHEN the legacy bill number filter is set THEN it acts as the search', async () => {
+    renderHook(
+      () => usePurchaseInvoiceListState(query({ filters: [{ field: 'vendor_invoice_number', value: 'ER-7' }] })),
+      { wrapper: wrapper() },
+    )
+
+    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    expect(urlOf(vi.mocked(fetchWithAuth).mock.calls[0]).searchParams.get('search')).toBe('ER-7')
+  })
+
+  it('WHEN a status sort and a search are active THEN the offset list sends the search', async () => {
+    const { result } = renderHook(
+      () => usePurchaseInvoiceListState(query({ sortField: 'status', sortDirection: 'asc', search: 'Volkswagen' })),
+      { wrapper: wrapper() },
+    )
+
+    await waitFor(() => expect(result.current.bills).toEqual([{ id: 'pi-offset' }]))
+    expect(Object.fromEntries(urlOf(vi.mocked(fetchWithAuth).mock.calls[0]).searchParams)).toEqual({
+      page: '1',
+      pageSize: '10',
+      search: 'Volkswagen',
+    })
+  })
 })

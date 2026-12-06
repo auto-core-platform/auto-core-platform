@@ -11,6 +11,7 @@ export type BankTransactionItem = components['schemas']['BankTransactionItemDto'
 export type ListBankTransactionsResponse = components['schemas']['ListBankTransactionsResponseDto']
 export type BankSuggestion = components['schemas']['BankSuggestionDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
+export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
@@ -35,6 +36,8 @@ export const bankReconciliationKeys = {
     [...bankReconciliationKeys.all, 'transactions', status, scopeDigest ?? 'default'] as const,
   suggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
     [...bankReconciliationKeys.all, 'suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
+  candidates: (scopeDigest: string | undefined, transactionId: string | null, query: string) =>
+    [...bankReconciliationKeys.all, 'candidates', transactionId ?? 'none', query, scopeDigest ?? 'default'] as const,
 }
 
 function removeTransactionFromUnmatchedCache(
@@ -146,6 +149,27 @@ export function useBankTransactionSuggestions(transactionId: string | null) {
   })
 }
 
+export function useBankTransactionCandidates(transactionId: string | null, query: string) {
+  const scopeDigest = useScopeContextDigest()
+  const term = query.trim()
+
+  return useQuery({
+    queryKey: bankReconciliationKeys.candidates(scopeDigest, transactionId, term),
+    enabled: Boolean(transactionId) && term.length > 0,
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({ q: term })
+      const response = await fetchWithAuth(
+        `/api/bank-reconciliation/transactions/${transactionId}/candidates?${params.toString()}`,
+        { signal },
+      )
+      return parseJsonOrThrow<components['schemas']['BankCandidatesDto']>(
+        response,
+        i18n.t('finance:bankReconciliation.manual.searchFailed'),
+      )
+    },
+  })
+}
+
 export function useImportBankStatement() {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
@@ -180,6 +204,8 @@ export function useConfirmBankTransaction() {
       transactionId: string
       transactionVersion: number
       invoiceId: string
+      /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
+      amount?: string
     }) => {
       const response = await fetchWithAuth(
         `/api/bank-reconciliation/transactions/${input.transactionId}/confirm`,
@@ -188,7 +214,9 @@ export function useConfirmBankTransaction() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             transactionVersion: input.transactionVersion,
-            invoiceId: input.invoiceId,
+            ...(input.amount
+              ? { allocations: [{ invoiceId: input.invoiceId, amount: input.amount }] }
+              : { invoiceId: input.invoiceId }),
             source: 'MANUAL',
           }),
         },

@@ -53,6 +53,8 @@ describe('global search navigation targets', () => {
     expect(admin).toContain('/settings/labor#price-groups')
     expect(sales).not.toContain('/settings/labor#price-groups')
     expect(admin).toContain('/settings/scanner')
+    expect(admin).toContain('/settings/scanner#duplicate-writes')
+    expect(sales).not.toContain('/settings/scanner#duplicate-writes')
     expect(sales).toContain('/settings/brands')
     expect(sales).not.toContain('/settings/team')
     expect(sales).not.toContain('/settings/api-keys')
@@ -121,6 +123,17 @@ describe('palette create entries (shared with the phone Create button)', () => {
     const sectionItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
     expect(sectionItems).not.toContain('/workshop/intake')
     expect(sectionItems).not.toContain('/workshop/planner?action=create')
+  })
+
+  it('offers Reifensatz einlagern to OWNER, ADMIN and SALES but not to TECH, DEMO or ACCOUNTING (AUT-1130)', () => {
+    const href = '/workshop/tyre-storage?action=tyreSet.create'
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(createHrefs(role)).toContain(href)
+    }
+    for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
+      const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+      expect(items).not.toContain(href)
+    }
   })
 
   it('keeps the intake prefill for the work order entry', () => {

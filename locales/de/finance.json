@@ -172,6 +172,7 @@
       "title": "Gutschrift",
       "description": "Kaufmännische Korrektur für Rechnung {{invoiceNumber}} anlegen. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
+      "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
       "modeFull": "Volle Gutschrift (verbleibende Positionen)",
@@ -274,6 +275,13 @@
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
       "lineActionsHeader": "Aktionen für Position",
+      "editOrder": "Bestellung ändern",
+      "readOnlyCompleted": "Nur lesbar",
+      "editOrderConfirm": {
+        "title": "Bestellung ändern?",
+        "warning": "Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.",
+        "confirm": "Ändern"
+      },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
         "invalidQuantity": "Ungültige Menge",
@@ -293,7 +301,9 @@
       },
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
-        "receiveNow": "Jetzt empfangen"
+        "receiveNow": "Jetzt empfangen",
+        "warehouse": "Ziellager",
+        "warehousePlaceholder": "Lager wählen"
       }
     }
   },
@@ -327,6 +337,8 @@
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
       "vendorBillPlaceholder": "VND-2026-…",
+      "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
+      "duplicateBillOpen": "Rechnung öffnen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "vendorRequired": "Lieferant ist erforderlich",
@@ -341,6 +353,9 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "suggestionCost": "EK {{amount}}",
+      "suggestionCostUnknown": "EK unbekannt",
+      "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
@@ -497,7 +512,12 @@
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
-    "alternativeBadge": "Alternative {{index}}",
+    "confidence": {
+      "check": "Prüfen",
+      "weak": "Schwach"
+    },
+    "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
@@ -538,11 +558,25 @@
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
       "confirm": "Enter Bestätigen",
-      "ignore": "I Ignorieren"
+      "ignore": "I Ignorieren",
+      "search": "/ Rechnung suchen"
     },
     "aria": {
       "transactionsList": "Offene Bankumsätze",
       "uploadInput": "Kontoauszug-Datei auswählen"
+    },
+    "manual": {
+      "heading": "Andere Rechnung suchen",
+      "searchLabel": "Rechnung suchen",
+      "placeholder": "Nummer, Kunde oder Betrag",
+      "searching": "Suche läuft…",
+      "noResults": "Keine offene Rechnung gefunden.",
+      "searchFailed": "Suche fehlgeschlagen.",
+      "selected": "Gewählt: {{number}}",
+      "clear": "Auswahl aufheben",
+      "amountLabel": "Betrag (€)",
+      "amountInvalid": "Gültigen Betrag eingeben.",
+      "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
     }
   },
   "legacyOpenItems": {

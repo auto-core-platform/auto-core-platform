@@ -83,6 +83,12 @@ export const SALES_OPERATIONS: OperationTable = {
   'SalesOrderController.update': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'SalesOrderController.releasePicks': op(
+    'sales.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'SalesOrderController.remove': op('sales.order.delete', BACK_OFFICE, 'site', [
     'business_state',
   ]),
@@ -388,6 +394,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.listSuggestions': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
+  'BankReconciliationController.searchCandidates': op(
     'bank_reconciliation.read',
     ADMINS,
     'tenant',

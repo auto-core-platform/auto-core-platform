@@ -30,6 +30,8 @@ import {
   formatUtcDateOnly,
   toLeaveRequestDto,
   toUtcDateOnly,
+  LEAVE_ERROR_CODES,
+  minutesToHours,
   validateDateRange,
   validateLeaveTransition,
 } from './hr-leave.helpers.js';
@@ -434,9 +436,10 @@ export class HrLeaveService {
     );
 
     if (minutesCharged === 0) {
-      throw new BadRequestException(
-        'Leave range contains zero chargeable minutes',
-      );
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORKDAYS,
+        message: 'Leave range contains zero chargeable minutes',
+      });
     }
 
     return minutesCharged;
@@ -464,9 +467,12 @@ export class HrLeaveService {
       },
     });
     if (overlapping) {
-      throw new ConflictException(
-        'Leave booking overlaps with an existing booking',
-      );
+      throw new ConflictException({
+        code: LEAVE_ERROR_CODES.OVERLAP,
+        message: 'Leave booking overlaps with an existing booking',
+        startOn: formatUtcDateOnly(overlapping.start_on),
+        endOn: formatUtcDateOnly(overlapping.end_on),
+      });
     }
   }
 
@@ -502,7 +508,12 @@ export class HrLeaveService {
       balance.allowance_minutes + balance.carryover_minutes - alreadyBooked;
 
     if (minutesCharged > remaining) {
-      throw new ConflictException('Not enough remaining leave time');
+      throw new ConflictException({
+        code: LEAVE_ERROR_CODES.INSUFFICIENT_BALANCE,
+        message: 'Not enough remaining leave time',
+        requestedHours: minutesToHours(minutesCharged),
+        remainingHours: minutesToHours(Math.max(remaining, 0)),
+      });
     }
   }
 

@@ -240,6 +240,8 @@ model Tenant {
   scannerStorageMappings           ScannerStorageMapping[]
   catalogItemDefaultLocations      CatalogItemDefaultLocation[]
   scannerUserLinks                 ScannerUserLink[]
+  scannerWrites                    ScannerWrite[]
+  scannerReceipts                  ScannerReceipt[]
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
   pushPreferences                  PushPreference[]
@@ -249,6 +251,7 @@ model Tenant {
   savedViewImports                 SavedViewImport[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
+  salesOrderItemPicks              SalesOrderItemPick[]
 
   @@map("tenants")
 }
@@ -380,6 +383,8 @@ model User {
   createdWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointCreatedBy")
   revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
+  scannerWrites                     ScannerWrite[]
+  scannerReceipts                   ScannerReceipt[]
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -395,6 +400,7 @@ model User {
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
+  salesOrderItemPicks               SalesOrderItemPick[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -1439,7 +1445,9 @@ model CatalogItem {
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
 
-  laborPackageItems LaborPackageItem[]
+  laborPackageItems   LaborPackageItem[]
+  salesOrderItemPicks SalesOrderItemPick[]
+  scannerWrites       ScannerWrite[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -1486,6 +1494,8 @@ model StorageLocation {
   stagingWorkshopOrders    WorkshopOrder[]              @relation("WorkshopOrderStagingLocation")
   parkedVehicles           Vehicle[]                    @relation("VehicleLot")
   partsReservations        PartsReservation[]
+  salesPicksFromHere       SalesOrderItemPick[]         @relation("SalesPickSourceLocation")
+  salesPicksOnHere         SalesOrderItemPick[]         @relation("SalesPickPickLocation")
   tyreSets                 TyreSet[]
   tyreSetEventsFrom        TyreSetEvent[]               @relation("TyreSetEventFromLocation")
   tyreSetEventsTo          TyreSetEvent[]               @relation("TyreSetEventToLocation")
@@ -1982,6 +1992,7 @@ model ScannerInstallation {
   created_at       DateTime                @default(now())
   storage_mappings ScannerStorageMapping[]
   request_logs     ScannerRequestLog[]
+  writes           ScannerWrite[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, integration_id, installation_id])
@@ -2056,6 +2067,62 @@ model ScannerRequestLog {
   @@index([tenant_id, created_at])
   @@index([tenant_id, integration_id, created_at])
   @@map("scanner_request_logs")
+}
+
+/// One scanner delta write and the ledger rows it created (ADR-0044 section 7). Holds NO request body.
+model ScannerWrite {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  scanner_installation_id String
+  installation            ScannerInstallation @relation(fields: [tenant_id, scanner_installation_id], references: [tenant_id, id], onDelete: Cascade)
+  user_id                 String
+  user                    User                @relation(fields: [user_id], references: [id])
+  operation               String
+  catalog_item_id         String
+  catalog_item            CatalogItem         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  /// Signed: the quantity added to the target (a transfer books its positive quantity).
+  quantity                Decimal             @db.Decimal(10, 3)
+  source_location_id      String?
+  target_location_id      String?
+  purchase_order_item_id  String?
+  putaway_line_id         String?
+  movement_group_id       String?
+  /// SHA-256 over operation, target line or article, bins and quantity. Matches likely resubmissions.
+  fingerprint             String
+  committed_at            DateTime            @default(now())
+  flagged_duplicate       Boolean             @default(false)
+  /// The earlier write this one repeats, for the back-office list.
+  duplicate_of_id         String?
+
+  @@index([tenant_id, scanner_installation_id, user_id, fingerprint, committed_at])
+  @@index([tenant_id, flagged_duplicate, committed_at])
+  @@map("scanner_writes")
+}
+
+/// One scanner goods receipt on a purchase order line (ADR-0044 section 7). It is the data source for the cap of a
+/// later receipt reversal; the ledger row it refers to is the `PURCHASE_RECEIPT` the receipt posted.
+model ScannerReceipt {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  /// Plain id without a foreign key: receipts outlive the removal of the device (the reversal cap needs them).
+  scanner_installation_id String
+  user_id                 String
+  user                    User                @relation(fields: [user_id], references: [id])
+  purchase_order_item_id  String
+  purchase_order_item     PurchaseOrderItem   @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  quantity                Decimal             @db.Decimal(10, 3)
+  /// Where the stock went: the default bin, the General Bin or the job tote of a reserved line.
+  target_location_id      String
+  /// The line's `unit_cost` at receipt time, the value a reversal removes.
+  unit_cost               Decimal             @db.Decimal(10, 2)
+  ledger_transaction_id   String
+  created_at              DateTime            @default(now())
+
+  @@index([tenant_id, purchase_order_item_id])
+  @@index([tenant_id, scanner_installation_id])
+  @@map("scanner_receipts")
 }
 
 model DecisionShadowLog {
@@ -2167,6 +2234,7 @@ model PurchaseOrderItem {
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
+  scanner_receipts       ScannerReceipt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3867,11 +3935,43 @@ model SalesOrderItem {
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
 
+  picks SalesOrderItemPick[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("sales_order_items")
+}
+
+/// Stock picked for a sales order line (ADR-0044 section 10). The part sits on the site's `KOM` pick location,
+/// where `InventoryStock.quantity_reserved` holds `quantity - released_quantity - consumed_quantity`.
+model SalesOrderItemPick {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  sales_order_item_id String
+  sales_order_item    SalesOrderItem  @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id     String
+  catalog_item        CatalogItem     @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  source_location_id  String
+  source_location     StorageLocation @relation("SalesPickSourceLocation", fields: [tenant_id, site_id, source_location_id], references: [tenant_id, site_id, id])
+  pick_location_id    String
+  pick_location       StorageLocation @relation("SalesPickPickLocation", fields: [tenant_id, site_id, pick_location_id], references: [tenant_id, site_id, id])
+  quantity            Decimal         @db.Decimal(10, 3)
+  released_quantity   Decimal         @default(0) @db.Decimal(10, 3)
+  consumed_quantity   Decimal         @default(0) @db.Decimal(10, 3)
+  user_id             String?
+  user                User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([tenant_id])
+  @@index([sales_order_item_id])
+  @@index([tenant_id, pick_location_id, catalog_item_id])
+  @@map("sales_order_item_picks")
 }
 
 enum InvoiceStatus {
@@ -4126,6 +4226,8 @@ model PurchaseInvoice {
   vendor                Vendor                @relation(fields: [vendor_id], references: [id])
   invoice_number        String?
   vendor_invoice_number String
+  /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
+  vendor_invoice_number_normalized String?
   status                PurchaseInvoiceStatus @default(DRAFT)
   invoice_date          DateTime
   due_date              DateTime
@@ -4139,6 +4241,7 @@ model PurchaseInvoice {
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
+  @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")
@@ -4800,6 +4903,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_ACCEPTED
   /// AUT-1155 ADR-0041 §8: neutral notice that a request was rejected or its hold expired.
   ONLINE_BOOKING_REJECTED
+  /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
+  WORKSHOP_PART_REQUESTED
 }
 
 enum NotificationChannel {
@@ -5324,6 +5429,8 @@ enum WorkshopLineItemType {
 }
 
 enum WorkshopPartLineExecutionStatus {
+  /// AUT-1483: a mechanic asked for a part that matches no catalog article; parts staff resolve it.
+  REQUESTED
   PENDING_PICK
   STAGED
   CONSUMED

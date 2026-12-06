@@ -525,6 +525,7 @@ export async function cleanupTestTenantGraph(
       });
     });
   });
+  await tenantPrisma.scannerReceipt.deleteMany({});
   await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
   await tenantPrisma.scannerStorageMapping.deleteMany({});
@@ -745,6 +746,10 @@ export async function cleanupTestTenantGraph(
   }
   await prisma.$executeRawUnsafe(
     `DELETE FROM import_sources WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM domain_event_consumer_progress WHERE tenant_id = $1`,
     tenantId,
   );
   await prisma.tenant.deleteMany({ where: { id: tenantId } });

@@ -1,6 +1,6 @@
 import {
   EmployeeRole,
-  type NotificationEventType,
+  NotificationEventType,
   type Prisma,
 } from '@prisma/client';
 
@@ -15,7 +15,7 @@ export interface PushRecipientQuery {
 /**
  * The staff users who get a push for an order event (ADR-0033 §3), resolved when the event is written: the active
  * service advisors, plus any extra employees, who are active members of the tenant and of the order's site and who
- * switched this event on. The sender checks membership again at send time. Reads only, in the caller's transaction.
+ * switched this event on (for a part request also the parts clerks). The sender checks membership again at send time. Reads only, in the caller's transaction.
  */
 export async function resolvePushRecipients(
   tx: Prisma.TransactionClient,
@@ -35,7 +35,14 @@ export async function resolvePushRecipients(
       is_active: true,
       user_id: { in: optedIn.map((preference) => preference.user_id) },
       OR: [
-        { role: EmployeeRole.SERVICE_ADVISOR },
+        {
+          role: {
+            in:
+              eventType === NotificationEventType.WORKSHOP_PART_REQUESTED
+                ? [EmployeeRole.SERVICE_ADVISOR, EmployeeRole.PARTS_CLERK]
+                : [EmployeeRole.SERVICE_ADVISOR],
+          },
+        },
         { id: { in: query.extraEmployeeIds ?? [] } },
       ],
     },

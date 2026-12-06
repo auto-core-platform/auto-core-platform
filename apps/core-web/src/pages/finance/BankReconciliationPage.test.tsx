@@ -299,6 +299,57 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     expect(confirmCallsAfterIgnoreKeyDown).toHaveLength(1)
   })
 
+  it('AUT-1316: Enter does not confirm a weak suggestion until it is picked explicitly, and warns on conflicting invoice number', async () => {
+    const weakTx = {
+      ...TX_1,
+      reference_text: 'RE-2026-0009 Anzahlung',
+      remitter_name: 'Andrea Steiner',
+    }
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/bank-reconciliation/transactions?') || url === '/api/bank-reconciliation/transactions') {
+        return jsonResponse({ data: [weakTx], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse({
+          data: [
+            {
+              ...SUGGESTIONS_TX_1.data[2],
+              invoiceId: 'inv-10',
+              invoiceNumber: 'RE-2026-0010',
+              reasons: [{ code: 'NAME_SIMILAR', value: 'Andrea Steiner' }],
+            },
+          ],
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+        return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 2, unallocatedAmount: '0.00', allocations: [] })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+    const confirmCalls = () =>
+      mockFetchWithAuth.mock.calls.filter(
+        ([url, init]) => String(url).includes('/confirm') && (init as RequestInit | undefined)?.method === 'POST',
+      )
+
+    const infoSpy = vi.spyOn(toast, 'info')
+    renderPage()
+    expect(await screen.findByText('RE-2026-0010')).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.bankReconciliation.topSuggestionBadge)).not.toBeInTheDocument()
+    expect(screen.getByText(deFinance.bankReconciliation.confidence.weak)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('RE-2026-0009')
+
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(infoSpy).toHaveBeenCalledWith(
+      deFinance.bankReconciliation.weakNeedsSelection,
+      expect.objectContaining({ id: 'bank-weak-needs-selection' }),
+    )
+    expect(confirmCalls()).toHaveLength(0)
+
+    fireEvent.keyDown(document, { key: '1' })
+    fireEvent.keyDown(document, { key: 'Enter' })
+    await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+  })
+
   it('Anti-criterion: tenant switch session reset clears the transaction list and undo entry', async () => {
     const { queryClient } = renderPage()
 
@@ -325,6 +376,63 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       expect(getBankUndoEligibleEntry()).toBeNull()
       expect(screen.queryByText('Max Mustermann')).not.toBeInTheDocument()
       expect(screen.getByText(deFinance.bankReconciliation.emptyTitle)).toBeInTheDocument()
+    })
+  })
+
+  describe('manual invoice search (AUT-1314)', () => {
+    const manual = deFinance.bankReconciliation.manual
+    const CANDIDATE = {
+      invoiceId: 'inv-9',
+      invoiceNumber: 'RE-2026-0009',
+      customerName: 'Max Mustermann',
+      outstandingAmount: '300.00',
+      suggestedAmount: '300.00',
+    }
+
+    function mockCandidates() {
+      const base = mockFetchWithAuth.getMockImplementation()!
+      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) =>
+        url.includes('/candidates?') ? jsonResponse({ data: [CANDIDATE] }) : base(url, init),
+      )
+    }
+
+    it('focuses the search field with / and confirms the manual pick with Enter in the amount field', async () => {
+      mockCandidates()
+      renderPage()
+      expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+
+      const search = screen.getByRole('searchbox', { name: manual.searchLabel })
+      fireEvent.keyDown(document.body, { key: '/' })
+      expect(search).toHaveFocus()
+
+      fireEvent.change(search, { target: { value: '0009' } })
+      fireEvent.click(await screen.findByRole('button', { name: /RE-2026-0009/ }))
+      const amount = (await screen.findByLabelText(manual.amountLabel)) as HTMLInputElement
+      expect(amount.value).toBe('300,00')
+      fireEvent.keyDown(amount, { key: 'Enter' })
+
+      await waitFor(() => {
+        const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
+        expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
+          transactionVersion: 1,
+          allocations: [{ invoiceId: 'inv-9', amount: '300.00' }],
+          source: 'MANUAL',
+        })
+      })
+    })
+
+    it('returns to the selected suggestion when a suggestion is picked after a manual pick', async () => {
+      mockCandidates()
+      renderPage()
+      fireEvent.change(await screen.findByRole('searchbox', { name: manual.searchLabel }), { target: { value: '0009' } })
+      fireEvent.click(await screen.findByRole('button', { name: /RE-2026-0009/ }))
+      fireEvent.keyDown(document.body, { key: '2' })
+      await waitFor(() => expect(screen.queryByLabelText(manual.amountLabel)).not.toBeInTheDocument())
+      fireEvent.keyDown(document.body, { key: 'Enter' })
+      await waitFor(() => {
+        const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/confirm'))
+        expect(JSON.parse((call?.[1] as RequestInit).body as string)).toMatchObject({ invoiceId: 'inv-2' })
+      })
     })
   })
 })
@@ -1009,4 +1117,3 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
   })
 })
-

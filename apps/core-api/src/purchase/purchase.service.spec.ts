@@ -98,6 +98,7 @@ describe('PurchaseService', () => {
     },
     storageLocation: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     user: {
       findUnique: jest.fn(),
@@ -112,7 +113,7 @@ describe('PurchaseService', () => {
 
   const mockLedgerService = {
     recordTransaction: jest.fn(),
-    recordTransactions: jest.fn(),
+    recordTransactions: jest.fn().mockResolvedValue([]),
   };
 
   const mockTenantContextService = {
@@ -273,6 +274,9 @@ describe('PurchaseService', () => {
         ...mockPO,
         items: [{ ...mockPO.items[0], quantity_received: 5 }],
       });
+      mockPrismaService.storageLocation.findMany.mockResolvedValue([
+        { id: 'loc1', type: 'warehouse' },
+      ]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue({
         id: 'loc1',
         type: 'warehouse',
@@ -328,6 +332,9 @@ describe('PurchaseService', () => {
       };
 
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(mockPO);
+      mockPrismaService.storageLocation.findMany.mockResolvedValue([
+        { id: 'loc1', type: 'warehouse' },
+      ]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue({
         id: 'loc1',
         type: 'warehouse',
@@ -933,6 +940,57 @@ describe('PurchaseService', () => {
       ).toHaveBeenCalledWith({
         where: { id: 'item-1', tenant_id: 'tenant-1' },
       });
+    });
+  });
+
+  describe('completed purchase order is read-only', () => {
+    const completedPo = {
+      id: 'po-1',
+      status: PurchaseOrderStatus.COMPLETED,
+      vendor: { supportedBrands: [] },
+      items: [
+        {
+          id: 'item-1',
+          catalog_item_id: 'item-1',
+          quantity: 12,
+          quantity_received: 12,
+          parts_reservation: null,
+        },
+      ],
+    };
+    const readOnlyError = {
+      response: { code: 'PURCHASE_ORDER_COMPLETED_READ_ONLY' },
+    };
+
+    beforeEach(() => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(completedPo);
+    });
+
+    it('rejects adding items with the read-only error code', async () => {
+      await expect(
+        service.addItemsToPurchaseOrder('po-1', [
+          { catalogItemId: 'item-2', quantity: 2, unitCost: 10 },
+        ]),
+      ).rejects.toMatchObject(readOnlyError);
+      expect(mockPrismaService.purchaseOrderItem.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects changing an item quantity with the read-only error code', async () => {
+      await expect(
+        service.updatePurchaseOrderItem('po-1', 'item-1', { quantity: 122 }),
+      ).rejects.toMatchObject(readOnlyError);
+      expect(
+        mockPrismaService.purchaseOrderItem.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('rejects deleting an item with the read-only error code', async () => {
+      await expect(
+        service.deleteItemFromPurchaseOrder('po-1', 'item-1'),
+      ).rejects.toMatchObject(readOnlyError);
+      expect(
+        mockPrismaService.purchaseOrderItem.deleteMany,
+      ).not.toHaveBeenCalled();
     });
   });
 

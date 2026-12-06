@@ -114,4 +114,48 @@ describe('AdjustInventoryStockDialog', () => {
       note: 'Sonderfall',
     })
   })
+
+  it('shows the on-hand quantity at the quantity field when the correction goes below zero', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((input, init) => {
+      const url = String(input)
+      if (url.includes('/locations')) {
+        return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Regal A, Fach 02', code: 'F2', type: 'bin' }]))
+      }
+      if (url.includes('/adjustment-valuation')) {
+        return Promise.resolve(jsonResponse({ unitCost: '1.0000', valueSource: 'AVG', canOverrideValue: false }))
+      }
+      if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/adjust')) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              statusCode: 400,
+              code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+              message: 'Adjustment would take the bin below zero.',
+              locationName: 'Regal A, Fach 02',
+              available: '4',
+            },
+            400,
+          ),
+        )
+      }
+      return Promise.resolve(jsonResponse({}))
+    })
+    renderDialog()
+
+    fireEvent.click(screen.getAllByRole('combobox')[0])
+    fireEvent.click(await screen.findByRole('option', { name: 'Regal A, Fach 02' }))
+    const quantity = screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity)
+    fireEvent.change(quantity, { target: { value: '-100' } })
+    fireEvent.click(screen.getAllByRole('combobox')[1])
+    fireEvent.click(await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.SHRINKAGE }))
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Am Platz Regal A, Fach 02 liegen nur 4 Stk.')
+    expect(alert.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/)
+    expect(quantity).toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.change(quantity, { target: { value: '-2' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

@@ -28,6 +28,7 @@ function DataTableContent<TData extends object>({ props, url }: { props: DataTab
       enableCsvExport={props.enableCsvExport}
       csvFileName={props.csvFileName}
       enableMobileCsvExport={props.enableMobileCsvExport}
+      exportAllRows={props.exportAllRows}
       toolbarFilters={props.toolbarFilters}
       emptyState={props.emptyState}
       onRetry={props.onRetry}

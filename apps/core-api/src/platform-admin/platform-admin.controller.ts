@@ -3,16 +3,22 @@ import {
   Controller,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { SuperAdminGuard } from '../auth/super-admin.guard.js';
 import { AllowPlatformAdmin } from '../common/decorators/allow-platform-admin.decorator.js';
+import { TenantMemberResponseDto } from '../tenant-member/dto/tenant-member.dto.js';
 import {
   CreatePlatformTenantDto,
+  InvitePlatformTenantAdminDto,
   ListPlatformTenantsQueryDto,
   PlatformTenantListResponseDto,
   PlatformTenantResponseDto,
@@ -37,6 +43,16 @@ export class PlatformAdminController {
   @ApiCreatedResponse({ type: PlatformTenantResponseDto })
   create(@Body() dto: CreatePlatformTenantDto) {
     return this.platformAdminService.create(dto);
+  }
+
+  @Post(':id/members/invite')
+  @ApiCreatedResponse({ type: TenantMemberResponseDto })
+  inviteAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: InvitePlatformTenantAdminDto,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ) {
+    return this.platformAdminService.inviteAdmin(id, dto, request.user);
   }
 
   @Patch(':id')

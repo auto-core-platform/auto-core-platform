@@ -23,9 +23,16 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { ManualMatchSection } from './bank-manual-match'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import {
+  assessBankSuggestion,
+  findOtherInvoiceNumber,
+  type BankSuggestionConfidence,
+} from './bank-suggestion-confidence'
 
 const EMPTY_KEYS_BY_STATUS = {
   UNMATCHED: {
@@ -215,18 +222,34 @@ function PartialSummary({ tx, className }: { tx: BankTransactionItem; className?
   )
 }
 
+function ConfidenceBadge({ confidence }: { confidence: BankSuggestionConfidence }) {
+  const { t } = useTranslation('finance')
+  if (confidence === 'SURE') return <Badge variant="default">{t('bankReconciliation.topSuggestionBadge')}</Badge>
+  return (
+    <Badge variant={confidence === 'CHECK' ? 'secondary' : 'outline'}>
+      {t(`bankReconciliation.confidence.${confidence === 'CHECK' ? 'check' : 'weak'}`)}
+    </Badge>
+  )
+}
+
 function SuggestionCard({
   suggestion,
+  referenceText,
   index,
   isSelected,
   onSelect,
 }: {
   suggestion: BankSuggestion
+  referenceText: string | null | undefined
   index: number
   isSelected: boolean
   onSelect: () => void
 }) {
   const { t } = useTranslation('finance')
+  const assessment = assessBankSuggestion(suggestion, referenceText)
+  const otherInvoice = assessment.hasReferenceConflict
+    ? findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber)
+    : null
 
   return (
     <button
@@ -244,11 +267,7 @@ function SuggestionCard({
             {index + 1}
           </kbd>
           <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
-          <Badge variant={index === 0 ? 'default' : 'secondary'}>
-            {index === 0
-              ? t('bankReconciliation.topSuggestionBadge')
-              : t('bankReconciliation.alternativeBadge', { index: index + 1 })}
-          </Badge>
+          <ConfidenceBadge confidence={assessment.confidence} />
         </div>
         <div className="text-right text-sm tabular-nums">
           <span className="font-semibold text-foreground">
@@ -276,6 +295,11 @@ function SuggestionCard({
           })}
         </span>
       </div>
+      {otherInvoice ? (
+        <p className="mt-2 text-sm font-medium text-destructive" role="status" data-reference-conflict>
+          {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
+        </p>
+      ) : null}
 
       {suggestion.reasons.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
@@ -352,6 +376,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
 
 function SuggestionsSection({
   suggestions,
+  referenceText,
   isLoading,
   isError,
   onRetry,
@@ -359,6 +384,7 @@ function SuggestionsSection({
   onSelect,
 }: {
   suggestions: readonly BankSuggestion[]
+  referenceText: string | null | undefined
   isLoading: boolean
   isError: boolean
   onRetry: () => void
@@ -396,6 +422,7 @@ function SuggestionsSection({
             <SuggestionCard
               key={suggestion.invoiceId}
               suggestion={suggestion}
+              referenceText={referenceText}
               index={index}
               isSelected={index === selectedIndex}
               onSelect={() => onSelect(index)}
@@ -413,6 +440,7 @@ function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
     <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
       <span>{t('bankReconciliation.shortcuts.navigate')}</span>
       <span>{t('bankReconciliation.shortcuts.select')}</span>
+      <span>{t('bankReconciliation.shortcuts.search')}</span>
       <span>{t('bankReconciliation.shortcuts.confirm')}</span>
       {canIgnore ? <span>{t('bankReconciliation.shortcuts.ignore')}</span> : null}
     </div>
@@ -449,14 +477,14 @@ function IgnoreButton({
 
 function DetailActionFooter({
   canIgnore,
-  hasSelectedSuggestion,
+  canConfirm,
   isConfirming,
   isIgnoring,
   onConfirm,
   onIgnore,
 }: {
   canIgnore: boolean
-  hasSelectedSuggestion: boolean
+  canConfirm: boolean
   isConfirming: boolean
   isIgnoring: boolean
   onConfirm: () => void
@@ -475,7 +503,7 @@ function DetailActionFooter({
         <Button
           className="max-sm:min-h-11"
           data-action-id={ENTITY_ACTION_IDS.bankTransactionConfirm}
-          disabled={!hasSelectedSuggestion || isConfirming || isIgnoring}
+          disabled={!canConfirm || isConfirming || isIgnoring}
           onClick={onConfirm}
         >
           {isConfirming ? (
@@ -593,48 +621,6 @@ export function UndoBankTransactionDialog({
   )
 }
 
-function OpenTransactionActions({
-  transaction,
-  suggestions,
-  isLoadingSuggestions,
-  isSuggestionsError,
-  onRetrySuggestions,
-  selectedSuggestionIndex,
-  onSelectSuggestion,
-  onConfirm,
-  onIgnore,
-  onRequestUndo,
-  canUndoTransaction,
-  isConfirming,
-  isIgnoring,
-  isUndoing,
-}: DetailPaneProps & { transaction: BankTransactionItem }) {
-  const hasSelectedSuggestion = Boolean(suggestions[selectedSuggestionIndex] ?? suggestions[0])
-  return (
-    <>
-      <SuggestionsSection
-        suggestions={suggestions}
-        isLoading={isLoadingSuggestions}
-        isError={isSuggestionsError}
-        onRetry={onRetrySuggestions}
-        selectedIndex={selectedSuggestionIndex}
-        onSelect={onSelectSuggestion}
-      />
-      <DetailActionFooter
-        canIgnore={transaction.status === 'UNMATCHED'}
-        hasSelectedSuggestion={hasSelectedSuggestion}
-        isConfirming={isConfirming}
-        isIgnoring={isIgnoring}
-        onConfirm={onConfirm}
-        onIgnore={onIgnore}
-      />
-      {canUndoTransaction ? (
-        <PersistentUndoFooter isUndoing={isUndoing} onRequestUndo={onRequestUndo} />
-      ) : null}
-    </>
-  )
-}
-
 type DetailPaneProps = {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
@@ -643,6 +629,8 @@ type DetailPaneProps = {
   onRetrySuggestions: () => void
   selectedSuggestionIndex: number
   onSelectSuggestion: (index: number) => void
+  manual: BankManualMatch
+  canConfirm: boolean
   onConfirm: () => void
   onIgnore: () => void
   onRequestUndo: () => void
@@ -652,8 +640,54 @@ type DetailPaneProps = {
   isUndoing: boolean
 }
 
-export function TransactionDetailPane(props: DetailPaneProps) {
-  const { transaction, onRequestUndo, canUndoTransaction, isUndoing } = props
+function OpenTransactionPanel({
+  referenceText,
+  canIgnore,
+  suggestions,
+  isLoadingSuggestions,
+  isSuggestionsError,
+  onRetrySuggestions,
+  selectedSuggestionIndex,
+  onSelectSuggestion,
+  manual,
+  canConfirm,
+  onConfirm,
+  onIgnore,
+  onRequestUndo,
+  canUndoTransaction,
+  isConfirming,
+  isIgnoring,
+  isUndoing,
+}: Omit<DetailPaneProps, 'transaction'> & {
+  referenceText: string | null | undefined
+  canIgnore: boolean
+}) {
+  return (
+    <>
+      <SuggestionsSection
+        suggestions={suggestions}
+        referenceText={referenceText}
+        isLoading={isLoadingSuggestions}
+        isError={isSuggestionsError}
+        onRetry={onRetrySuggestions}
+        selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
+        onSelect={onSelectSuggestion}
+      />
+      <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
+      <DetailActionFooter
+        canIgnore={canIgnore}
+        canConfirm={canConfirm}
+        isConfirming={isConfirming}
+        isIgnoring={isIgnoring}
+        onConfirm={onConfirm}
+        onIgnore={onIgnore}
+      />
+      {canUndoTransaction ? <PersistentUndoFooter isUndoing={isUndoing} onRequestUndo={onRequestUndo} /> : null}
+    </>
+  )
+}
+
+export function TransactionDetailPane({ transaction, ...pane }: DetailPaneProps) {
   if (!transaction) return null
 
   return (
@@ -661,9 +695,13 @@ export function TransactionDetailPane(props: DetailPaneProps) {
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
         {isOpenBankTransaction(transaction) ? (
-          <OpenTransactionActions {...props} transaction={transaction} />
-        ) : canUndoTransaction ? (
-          <PersistentUndoFooter isUndoing={isUndoing} onRequestUndo={onRequestUndo} />
+          <OpenTransactionPanel
+            {...pane}
+            referenceText={transaction.reference_text}
+            canIgnore={transaction.status === 'UNMATCHED'}
+          />
+        ) : pane.canUndoTransaction ? (
+          <PersistentUndoFooter isUndoing={pane.isUndoing} onRequestUndo={pane.onRequestUndo} />
         ) : null}
       </CardContent>
     </Card>
