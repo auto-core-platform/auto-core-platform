@@ -491,12 +491,19 @@ describe('Workshop capacity week (e2e)', () => {
       expect(serialized).not.toContain('WO-CAP-6');
     });
 
-    it('does not carry orders over on a Sunday, which is not a grid column', async () => {
-      pinClock('2026-10-18T10:00:00.000Z'); // Sunday (AUT-1898)
+    it('carries an order over to a closed Sunday when that is today', async () => {
+      pinClock('2026-10-18T10:00:00.000Z'); // Sunday is a grid column (AUT-1898)
       const week = await getWeek();
 
       expect(week.today).toBe('2026-10-18');
-      expect(JSON.stringify(week)).not.toContain('WO-CAP-CARRY');
+      const sunday = cell(week, 'Bay 2', '2026-10-18');
+      expect(
+        sunday.orders.find((order) => order.orderNumber === 'WO-CAP-CARRY'),
+      ).toMatchObject({
+        plannedLaborHours: 2.5,
+        carriedOverFrom: '2026-10-09',
+      });
+      expect(sunday.isOverbooked).toBe(true);
     });
   });
 
