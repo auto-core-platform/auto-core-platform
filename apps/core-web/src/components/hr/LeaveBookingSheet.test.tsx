@@ -87,17 +87,7 @@ describe('LeaveBookingSheet', () => {
     setupMutations()
 
     session.role = 'SALES'
-    render(
-      <MemoryRouter>
-        <LeaveBookingSheet
-        open
-        onOpenChange={vi.fn()}
-        employee={employees[0]}
-        employees={employees}
-        timezone='Europe/Vienna'
-      />
-      </MemoryRouter>,
-    )
+    renderSheet({ initialStartOn: undefined, initialEndOn: undefined, timezone: 'Europe/Vienna' })
 
     expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveValue('2026-08-24')
     expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-08-24')
@@ -108,18 +98,7 @@ describe('LeaveBookingSheet', () => {
     const onOpenChange = vi.fn()
 
     session.role = 'SALES'
-    render(
-      <MemoryRouter>
-        <LeaveBookingSheet
-        open
-        onOpenChange={onOpenChange}
-        employee={employees[0]}
-        employees={employees}
-        initialStartOn='2026-08-24'
-        initialEndOn='2026-08-25'
-      />
-      </MemoryRouter>,
-    )
+    renderSheet({ onOpenChange, initialStartOn: '2026-08-24', initialEndOn: '2026-08-25' })
 
     fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.note), { target: { value: 'Summer trip' } })
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
@@ -138,19 +117,7 @@ describe('LeaveBookingSheet', () => {
     const { createEmployeeLeave } = setupMutations()
 
     session.role = 'ADMIN'
-    render(
-      <MemoryRouter>
-        <LeaveBookingSheet
-        open
-        onOpenChange={vi.fn()}
-        employee={employees[0]}
-        employees={employees}
-        initialEmployeeId='employee-2'
-        initialStartOn='2026-09-01'
-        initialEndOn='2026-09-01'
-      />
-      </MemoryRouter>,
-    )
+    renderSheet({ initialEmployeeId: 'employee-2', initialStartOn: '2026-09-01', initialEndOn: '2026-09-01' })
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
@@ -175,18 +142,7 @@ describe('LeaveBookingSheet', () => {
     const onOpenChange = vi.fn()
 
     session.role = 'SALES'
-    render(
-      <MemoryRouter>
-        <LeaveBookingSheet
-        open
-        onOpenChange={onOpenChange}
-        employee={employees[0]}
-        employees={employees}
-        initialStartOn='2026-08-24'
-        initialEndOn='2026-08-25'
-      />
-      </MemoryRouter>,
-    )
+    renderSheet({ onOpenChange, initialStartOn: '2026-08-24', initialEndOn: '2026-08-25' })
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
@@ -232,6 +188,19 @@ describe('LeaveBookingSheet', () => {
     session.role = 'ADMIN'
     renderSheet()
 
+    expect(screen.queryByTestId('leave-holidays-missing')).not.toBeInTheDocument()
+  })
+
+  it('sends no holiday request and shows no hint for roles without holiday read access', () => {
+    setupMutations()
+
+    session.role = 'TECH'
+    renderSheet()
+
+    expect(holidayMocks.useWorkshopHolidays).toHaveBeenCalled()
+    for (const call of holidayMocks.useWorkshopHolidays.mock.calls) {
+      expect(call[2]).toEqual({ enabled: false })
+    }
     expect(screen.queryByTestId('leave-holidays-missing')).not.toBeInTheDocument()
   })
 })
