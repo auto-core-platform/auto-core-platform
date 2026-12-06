@@ -36,6 +36,11 @@ export class PurchaseInvoicePaymentService {
         where: { id: invoiceId, tenant_id: tenantId },
         include: { payments: true },
       });
+      // A 0 € bill has nothing to pay: settle it without a payment row.
+      if (new Prisma.Decimal(invoice.total_amount).lte(0)) {
+        await this.markPaid(tx, tenantId, invoiceId);
+        return;
+      }
       const open = openAmount(invoice.total_amount, invoice.payments);
       const { amount, discount, paidAt } = resolvePaymentInput(dto, open, now);
 
@@ -55,15 +60,23 @@ export class PurchaseInvoicePaymentService {
         .plus(amount)
         .plus(discount);
       if (settled.gte(invoice.total_amount)) {
-        await tx.purchaseInvoice.updateMany({
-          where: {
-            id: invoiceId,
-            tenant_id: tenantId,
-            status: PurchaseInvoiceStatus.POSTED,
-          },
-          data: { status: PurchaseInvoiceStatus.PAID },
-        });
+        await this.markPaid(tx, tenantId, invoiceId);
       }
+    });
+  }
+
+  private async markPaid(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    invoiceId: string,
+  ): Promise<void> {
+    await tx.purchaseInvoice.updateMany({
+      where: {
+        id: invoiceId,
+        tenant_id: tenantId,
+        status: PurchaseInvoiceStatus.POSTED,
+      },
+      data: { status: PurchaseInvoiceStatus.PAID },
     });
   }
 

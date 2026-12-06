@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -38,11 +38,15 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
     )
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
-        if (!open) return
-        setValues(initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount))
-        setError(null)
-    }, [open, openAmount])
+    // Reset only when the dialog opens: a refetch of the open amount must not overwrite typed input.
+    const [wasOpen, setWasOpen] = useState(open)
+    if (open !== wasOpen) {
+        setWasOpen(open)
+        if (open) {
+            setValues(initialPaymentValues(format(new Date(), 'yyyy-MM-dd'), openAmount))
+            setError(null)
+        }
+    }
 
     const set = (key: keyof PaymentFormValues) => (value: string) => setValues((v) => ({ ...v, [key]: value }))
 

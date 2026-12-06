@@ -185,6 +185,7 @@ export function usePayPurchaseInvoice() {
         mutationFn: async ({ id, payload }: { id: string; payload: RecordPurchaseInvoicePaymentDto }) => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}/pay`, {
                 method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
             if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.recordFailed'))
@@ -204,6 +205,7 @@ export function useCancelPurchaseInvoicePayment() {
         mutationFn: async ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}/payments/${paymentId}/cancel`, {
                 method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ reason }),
             })
             if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.cancelFailed'))
