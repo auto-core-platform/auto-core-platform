@@ -27,6 +27,8 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  HR_ATTENDANCE_LATER_EVENT_EXISTS:
+    'A later time entry already exists. Please inform your supervisor.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",

@@ -815,6 +815,10 @@
       "public": true,
       "params": []
     },
+    "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": {
       "public": true,
       "params": []
@@ -1403,7 +1407,8 @@
       "public": true,
       "params": [
         "sku",
-        "locationCode"
+        "locationCode",
+        "blockedLines"
       ]
     },
     "INVENTORY_REVISION_CONFLICT": {
