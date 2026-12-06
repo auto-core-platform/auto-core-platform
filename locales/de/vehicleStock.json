@@ -173,7 +173,7 @@
       "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
-      "openRecall": "Offener Rückruf: nicht ausliefern. Zuerst Aufbereitung oder Werkstattauftrag anlegen."
+      "openRecall": "Warnung: offener Rückruf."
     }
   },
   "reports": {

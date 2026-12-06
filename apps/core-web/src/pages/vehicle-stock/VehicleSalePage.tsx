@@ -11,7 +11,7 @@ import {
 } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useVehicleNotices } from '@/api/vehicle-notices'
-import { selectIntakeNotices } from '@/pages/vehicles/vehicle-notice-model'
+import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
@@ -41,7 +41,7 @@ function useVehicleSaleRecord() {
   const { data: vehicle } = useVehicleStockDetail(vehicleId)
   // Same query as the banner (shared cache): open recalls make the invoice confirmation warn.
   const { data: notices } = useVehicleNotices(vehicleId, 'OPEN')
-  const hasOpenRecall = selectIntakeNotices(notices?.data ?? []).length > 0
+  const hasOpenRecall = selectOpenRecalls(notices?.data ?? []).length > 0
   return { id, existing, vehicleId, vehicle, hasOpenRecall }
 }
 

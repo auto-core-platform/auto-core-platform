@@ -1,5 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  createTestAuthToken,
+  seedTestTenantMember,
+} from './tenant-test-utils.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createVehicleStockSuite,
@@ -77,36 +82,107 @@ describe('Vehicle stock trading (e2e)', () => {
     expect(years).toEqual([2010, 2020]);
   });
 
-  it('flags stock vehicles with an open recall via open_notice_count', async () => {
-    const flagged = await createAndReceive({
-      vin: vin('NTC001'),
-      sellerType: 'VENDOR',
+  describe('open recalls on stock vehicles', () => {
+    let flaggedId: string;
+    let cleanId: string;
+    let warningOnlyId: string;
+
+    beforeAll(async () => {
+      const flagged = await createAndReceive({
+        vin: vin('NTC001'),
+        sellerType: 'VENDOR',
+      });
+      const clean = await createAndReceive({
+        vin: vin('NTC002'),
+        sellerType: 'VENDOR',
+      });
+      const warningOnly = await createAndReceive({
+        vin: vin('NTC003'),
+        sellerType: 'VENDOR',
+      });
+      flaggedId = flagged.received.vehicle_id;
+      cleanId = clean.received.vehicle_id;
+      warningOnlyId = warningOnly.received.vehicle_id;
+      await prisma.vehicleNotice.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: flaggedId,
+          type: 'RECALL',
+          title: 'Recall belt tensioner',
+          external_ref: 'LIST-RC-1',
+        },
+      });
+      await prisma.vehicleNotice.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: warningOnlyId,
+          type: 'WARNING',
+          title: 'Hand-written warning',
+        },
+      });
     });
-    const clean = await createAndReceive({
-      vin: vin('NTC002'),
-      sellerType: 'VENDOR',
-    });
-    await prisma.vehicleNotice.create({
-      data: {
-        tenant_id: tenantId,
-        vehicle_id: flagged.received.vehicle_id,
-        type: 'RECALL',
-        title: 'Recall belt tensioner',
-        external_ref: 'LIST-RC-1',
+
+    async function tokenFor(role: 'SALES' | 'ADMIN') {
+      if (role === 'ADMIN') return authToken;
+      const firebaseUid = `sales-notice-${tenantId}`;
+      const user = await basePrisma.user.upsert({
+        where: { firebaseUid },
+        update: {},
+        create: { firebaseUid, email: `${firebaseUid}@example.com` },
+      });
+      await seedTestTenantMember(basePrisma, {
+        tenantId,
+        userId: user.id,
+        role,
+      });
+      return createTestAuthToken(app.get(AuthService), {
+        tenantId,
+        firebaseUid,
+        email: user.email,
+        role,
+      });
+    }
+
+    it.each(['ADMIN', 'SALES'] as const)(
+      '%s: the list counts open recalls only and the notices are readable (200)',
+      async (role) => {
+        const token = await tokenFor(role);
+        const listRes = await request(app.getHttpServer())
+          .get('/api/vehicle-stock')
+          .query({ limit: '100' })
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        const count = (id: string) =>
+          listRes.body.data.find((item: { id: string }) => item.id === id)
+            .open_notice_count;
+        expect(count(flaggedId)).toBe(1);
+        expect(count(cleanId)).toBe(0);
+        expect(count(warningOnlyId)).toBe(0);
+
+        const noticesRes = await request(app.getHttpServer())
+          .get(`/api/vehicles/${flaggedId}/notices`)
+          .query({ status: 'OPEN' })
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(noticesRes.body.open_count).toBe(1);
+        expect(noticesRes.body.data[0].external_ref).toBe('LIST-RC-1');
       },
+    );
+
+    it('another tenant neither counts nor reads the notice', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/vehicles/${flaggedId}/notices`)
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .expect(404);
+      const listRes = await request(app.getHttpServer())
+        .get('/api/vehicle-stock')
+        .query({ limit: '100' })
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .expect(200);
+      expect(
+        listRes.body.data.some((item: { id: string }) => item.id === flaggedId),
+      ).toBe(false);
     });
-
-    const listRes = await request(app.getHttpServer())
-      .get('/api/vehicle-stock')
-      .query({ limit: '100' })
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-
-    const count = (id: string) =>
-      listRes.body.data.find((item: { id: string }) => item.id === id)
-        .open_notice_count;
-    expect(count(flagged.received.vehicle_id)).toBe(1);
-    expect(count(clean.received.vehicle_id)).toBe(0);
   });
 
   it('rejects an invalid stock_status filter with 400', async () => {

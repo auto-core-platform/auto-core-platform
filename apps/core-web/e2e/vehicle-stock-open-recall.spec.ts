@@ -93,7 +93,9 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
 
   test('WHEN the stock vehicle has no open notice THEN the detail shows no banner', async ({ page }, testInfo) => {
     await mockApi(page, [])
+    const noticesLoaded = page.waitForResponse((res) => res.url().includes(`/api/vehicles/${VEHICLE_ID}/notices`) && res.status() === 200)
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
+    await noticesLoaded
 
     await expect(page.getByRole('heading', { name: /Škoda Octavia/ })).toBeVisible()
     await expect(page.getByTestId('vehicle-notice-banner')).toHaveCount(0)
@@ -103,9 +105,15 @@ test.describe('Open recall on stock vehicles (AUT-1796)', () => {
   test('WHEN the notices cannot be loaded THEN the detail still renders without banner', async ({ page }, testInfo) => {
     await mockApi(page, [])
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) => json(route, { message: 'down' }, 500))
+    // The query retries once, so the 500 arrives twice before the error state settles.
+    const failures: unknown[] = []
+    page.on('response', (res) => {
+      if (res.url().includes(`/api/vehicles/${VEHICLE_ID}/notices`) && res.status() === 500) failures.push(res.url())
+    })
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
 
     await expect(page.getByRole('heading', { name: /Škoda Octavia/ })).toBeVisible()
+    await expect.poll(() => failures.length).toBeGreaterThanOrEqual(2)
     await expect(page.getByTestId('vehicle-notice-banner')).toHaveCount(0)
     await shot(page, testInfo, 'stock-detail-notices-error-de-375')
   })

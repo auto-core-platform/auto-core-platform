@@ -173,7 +173,7 @@
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
-      "openRecall": "Open recall: do not hand over. Create a prep or workshop order first."
+      "openRecall": "Warning: open recall."
     }
   },
   "reports": {
