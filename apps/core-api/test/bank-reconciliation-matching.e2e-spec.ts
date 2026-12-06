@@ -595,13 +595,24 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
 
     it('finds an invoice by first and last name and by name plus number', async () => {
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: fixture.ownership.tenant_id,
+          first_name: 'Zora',
+          last_name: 'Quellmalz',
+        },
+      });
       const invoice = await fixture.invoice('RE-CAND-NAME');
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { customer_id: customer.id },
+      });
       const transfer = await fixture.transfer('Sonstiges', 20);
-      for (const q of ['Max Muster', 'muster max', 'Max CAND-NAME']) {
+      for (const q of ['Zora Quellmalz', 'quellmalz zora', 'Zora CAND-NAME']) {
         const response = await search(transfer.id, q).expect(200);
-        expect(candidateIds(response.body)).toContain(invoice.id);
+        expect(candidateIds(response.body)).toEqual([invoice.id]);
       }
-      const miss = await search(transfer.id, 'Max Nobody').expect(200);
+      const miss = await search(transfer.id, 'Zora Nobody').expect(200);
       expect(miss.body.data).toEqual([]);
     });
 
