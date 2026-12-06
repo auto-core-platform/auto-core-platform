@@ -64,14 +64,14 @@ export function openItemCustomerName(row: LegacyOpenItemRow): string {
   );
 }
 
-/** An item is overdue when it still has a balance and its due date lies before today. A missing due date is never overdue. */
+/** An item is overdue when it is a receivable (positive balance) and its due date lies before today. Credits and payments (negative balance) and a missing due date are never overdue. */
 export function isOpenItemOverdue(
   dueDate: string | null,
   remaining: string,
   today: string,
 ): boolean {
   return (
-    dueDate !== null && dueDate < today && parseMoneyToCents(remaining) !== 0n
+    dueDate !== null && dueDate < today && parseMoneyToCents(remaining) > 0n
   );
 }
 
