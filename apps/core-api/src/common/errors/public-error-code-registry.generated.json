@@ -1395,7 +1395,8 @@
       "public": true,
       "params": [
         "sku",
-        "locationCode"
+        "locationCode",
+        "blockedLines"
       ]
     },
     "INVENTORY_REVISION_CONFLICT": {
@@ -2240,6 +2241,21 @@
     },
     "STATION_MISMATCH": {
       "public": false,
+      "params": []
+    },
+    "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
+    },
+    "STOCK_ADJUST_ZERO_QUANTITY": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_LOCATION_NOT_STOCKABLE": {
+      "public": true,
       "params": []
     },
     "STOCK_MOVE_CROSS_SITE": {

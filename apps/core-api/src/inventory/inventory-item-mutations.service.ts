@@ -148,7 +148,10 @@ export class InventoryItemMutationsService {
       );
     }
     if (dto.quantity === 0) {
-      throw new BadRequestException('Adjustment quantity must not be zero.');
+      throw new BadRequestException({
+        code: 'STOCK_ADJUST_ZERO_QUANTITY',
+        message: 'Adjustment quantity must not be zero.',
+      });
     }
     const trimmedNote = dto.note?.trim() || null;
     if (dto.reason === StockAdjustmentReason.OTHER && !trimmedNote) {
@@ -167,6 +170,12 @@ export class InventoryItemMutationsService {
         tenantId,
         dto.locationId,
         authorizedSiteIds,
+      );
+      await this.assertAdjustmentKeepsStockNonNegative(
+        tx,
+        tenantId,
+        itemId,
+        dto,
       );
       const auto = await this.resolveAutomaticAdjustmentCost(
         tx,
@@ -531,13 +540,10 @@ export class InventoryItemMutationsService {
       throw new BadRequestException(`Location ${locationId} not found`);
     }
     if (!STOCK_ENABLED_LOCATION_TYPES.has(location.type)) {
-      throw new BadRequestException(
-        `Stock can only be stored in ${[...STOCK_ENABLED_LOCATION_TYPES]
-          .map((type) => type.toUpperCase())
-          .join(' or ')} locations. Current type: ${location.type} (${
-          location.name
-        })`,
-      );
+      throw new BadRequestException({
+        code: 'STOCK_LOCATION_NOT_STOCKABLE',
+        message: 'Stock can only be stored in a storage bin.',
+      });
     }
     const site = await tx.site.findFirst({
       where: { tenant_id: tenantId, id: location.site_id },
@@ -549,6 +555,38 @@ export class InventoryItemMutationsService {
       );
     }
     return site.legal_entity_id;
+  }
+
+  /** A correction below zero names the bin and its on-hand quantity instead of a generic ledger error. */
+  private async assertAdjustmentKeepsStockNonNegative(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    dto: AdjustInventoryStockDto,
+  ): Promise<void> {
+    if (dto.quantity >= 0) return;
+    const stock = await tx.inventoryStock.findFirst({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: itemId,
+        location_id: dto.locationId,
+      },
+      select: { quantity_on_hand: true, location: { select: { name: true } } },
+    });
+    const onHand = new Decimal(stock?.quantity_on_hand ?? 0);
+    if (onHand.add(dto.quantity).gte(0)) return;
+    const location =
+      stock?.location ??
+      (await tx.storageLocation.findFirst({
+        where: { tenant_id: tenantId, id: dto.locationId },
+        select: { name: true },
+      }));
+    throw new BadRequestException({
+      code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+      message: 'Adjustment would take the bin below zero.',
+      locationName: location?.name ?? '',
+      available: onHand.toString(),
+    });
   }
 
   /** The caller's effective permissions (resolver, else legacy role). Shared with AUT-1050. */

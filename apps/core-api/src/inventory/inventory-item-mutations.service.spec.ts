@@ -37,6 +37,9 @@ describe('InventoryItemMutationsService', () => {
     site: {
       findFirst: jest.fn(),
     },
+    inventoryStock: {
+      findFirst: jest.fn(),
+    },
     inventoryValuation: {
       findFirst: jest.fn(),
     },
@@ -65,6 +68,10 @@ describe('InventoryItemMutationsService', () => {
       name: 'Bin 1',
     });
     tx.site.findFirst.mockResolvedValue({ legal_entity_id: 'le-1' });
+    tx.inventoryStock.findFirst.mockResolvedValue({
+      quantity_on_hand: '5',
+      location: { name: 'Bin 1' },
+    });
     tx.inventoryValuation.findFirst.mockResolvedValue({
       average_unit_cost: '10.0000',
     });
@@ -148,6 +155,66 @@ describe('InventoryItemMutationsService', () => {
       }),
       tx,
     );
+  });
+
+  it('rejects a correction below zero with the on-hand quantity and no ids', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+    tx.inventoryStock.findFirst.mockResolvedValue({
+      quantity_on_hand: '4',
+      location: { name: 'Regal A, Fach 02' },
+    });
+
+    const error = await service
+      .adjustStock('item-1', {
+        locationId: 'loc-1',
+        quantity: -100,
+        reason: StockAdjustmentReason.SHRINKAGE,
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+      message: 'Adjustment would take the bin below zero.',
+      locationName: 'Regal A, Fach 02',
+      available: '4',
+    });
+    expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('answers a non-bin location with STOCK_LOCATION_NOT_STOCKABLE', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
+    tx.storageLocation.findFirst.mockResolvedValue({
+      id: 'loc-1',
+      site_id: 'site-1',
+      type: LocationType.warehouse,
+      name: 'Hauptlager',
+    });
+
+    const error = await service
+      .adjustStock('item-1', {
+        locationId: 'loc-1',
+        quantity: 1,
+        reason: StockAdjustmentReason.FOUND,
+      })
+      .catch((e: unknown) => e);
+
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'STOCK_LOCATION_NOT_STOCKABLE',
+    });
+  });
+
+  it('rejects zero adjustment quantity with STOCK_ADJUST_ZERO_QUANTITY', async () => {
+    const error = await service
+      .adjustStock('item-1', {
+        locationId: 'loc-1',
+        quantity: 0,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      })
+      .catch((e: unknown) => e);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'STOCK_ADJUST_ZERO_QUANTITY',
+    });
   });
 
   it('rejects zero adjustment quantity', async () => {
