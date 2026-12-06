@@ -167,6 +167,59 @@ describe('inventory list row after a stock booking', () => {
     expect(vi.mocked(fetchWithAuth).mock.calls.some(([url]) => String(url).startsWith('/api/inventory?'))).toBe(false)
   })
 
+  function seedList(queryClient: QueryClient, params: Parameters<typeof inventoryKeys.cursorList>[0], rows: InventoryItem[]) {
+    const key = inventoryKeys.cursorList(params)
+    queryClient.setQueryData(key, {
+      pages: [{ data: rows, meta: { nextCursor: null, hasNextPage: false } }],
+      pageParams: [undefined],
+    })
+    return key
+  }
+
+  async function receive(wrapper: ReturnType<typeof setup>['wrapper']) {
+    const { result } = renderHook(() => useReceiveInventoryStock('item-1'), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync({ locationId: 'l1', quantity: 2 })
+    })
+  }
+
+  it('keeps a list that does not hold the row flagged outdated and untouched', async () => {
+    const { queryClient, wrapper } = setup()
+    const filteredKey = seedList(queryClient, { sortField: 'sku', sortDirection: 'asc', location: 'l2' }, [otherRow])
+    await receive(wrapper)
+    expect(queryClient.getQueryState(filteredKey)?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryData<{ pages: Array<{ data: InventoryItem[] }> }>(filteredKey)!.pages[0].data).toEqual([otherRow])
+  })
+
+  it('keeps a Lagerort-filtered list flagged outdated even when it holds the row', async () => {
+    const { queryClient, wrapper } = setup()
+    const filteredKey = seedList(queryClient, { sortField: 'sku', sortDirection: 'asc', location: 'l1' }, [staleRow])
+    await receive(wrapper)
+    const data = queryClient.getQueryData<{ pages: Array<{ data: InventoryItem[] }> }>(filteredKey)
+    expect(data!.pages[0].data[0].status).toBe('IN_STOCK')
+    expect(queryClient.getQueryState(filteredKey)?.isInvalidated).toBe(true)
+  })
+
+  it('clears the outdated flag of the unfiltered list that holds the row, and keeps one that was already outdated', async () => {
+    const { queryClient, cursorKey, wrapper } = setup()
+    await receive(wrapper)
+    expect(queryClient.getQueryState(cursorKey)?.isInvalidated).toBe(false)
+
+    const { queryClient: client2, cursorKey: key2, wrapper: wrapper2 } = setup()
+    await client2.invalidateQueries({ queryKey: key2, refetchType: 'none' })
+    await receive(wrapper2)
+    expect(client2.getQueryState(key2)?.isInvalidated).toBe(true)
+  })
+
+  it('keeps a sorted list flagged outdated after an item edit', async () => {
+    const { queryClient, cursorKey, wrapper } = setup()
+    const { result } = renderHook(() => useUpdateInventoryItem('item-1'), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync({ sku: 'AF-1018-MER', name: 'Luftfilter neu', cost_price: 4, retail_price: 10 })
+    })
+    expect(queryClient.getQueryState(cursorKey)?.isInvalidated).toBe(true)
+  })
+
   it('keeps the row and flags the list outdated when the item read fails', async () => {
     const { queryClient, cursorKey, wrapper } = setup()
     vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
