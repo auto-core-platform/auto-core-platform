@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
+import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -57,6 +58,40 @@ function BookingDetails({
   )
 }
 
+function overlayDragStyle(transform: Transform | null): React.CSSProperties | undefined {
+  return transform ? { transform: CSS.Translate.toString(transform) } : undefined
+}
+
+function blockClassName(opts: {
+  booking: PlannerBooking
+  isDragging: boolean
+  isDraggable: boolean
+  isActive: boolean
+  week: PlannerBookingBlockProps['week']
+}) {
+  const { booking, isDragging, isDraggable, isActive, week } = opts
+  const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
+  return cn(
+    'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
+    isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
+    isActive && 'touch-none',
+    !isDragging && isActive && 'opacity-40',
+    booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
+      ? 'border-warning/40 bg-warning/10 text-warning'
+      : 'border-border bg-card text-foreground',
+    isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+  )
+}
+
+function DragTargetLabel({ label }: { label?: string | null }) {
+  if (!label) return null
+  return (
+    <p data-testid="planner-drag-target" className="max-w-full truncate font-medium tabular-nums text-primary">
+      {label}
+    </p>
+  )
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
@@ -77,9 +112,8 @@ export function PlannerBookingBlock({
   })
 
   // The original card stays in place while dragging; only the DragOverlay moves.
-  const dragStyle = transform && isDragging ? { transform: CSS.Translate.toString(transform) } : undefined
+  const dragStyle = isDragging ? overlayDragStyle(transform) : undefined
 
-  const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
   const openOrder = () => navigate(`/workshop/orders/${booking.orderId}`)
 
   return (
@@ -89,26 +123,12 @@ export function PlannerBookingBlock({
       style={{ ...style, ...dragStyle }}
       data-testid={`planner-booking-${booking.orderId}`}
       aria-busy={isMoving || undefined}
-      className={cn(
-        'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
-        isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : gridPosition,
-        !isDragging && 'z-10',
-        transform && 'touch-none',
-        !isDragging && transform && 'opacity-40',
-        booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
-          ? 'border-warning/40 bg-warning/10 text-warning'
-          : 'border-border bg-card text-foreground',
-        isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-      )}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, week })}
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} isMoving={isMoving} week={week} />
-      {isDragging && targetLabel && (
-        <p data-testid="planner-drag-target" className="max-w-full truncate font-medium tabular-nums text-primary">
-          {targetLabel}
-        </p>
-      )}
+      <DragTargetLabel label={isDragging ? targetLabel : null} />
     </button>
   )
 }
