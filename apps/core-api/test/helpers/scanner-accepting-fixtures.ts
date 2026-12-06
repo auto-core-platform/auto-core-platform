@@ -45,7 +45,12 @@ export async function seedAcceptingWorld(
   app: INestApplication,
   prisma: PrismaService,
   label: string,
-  options: { role?: 'SALES' | 'TECH'; modules?: string[] } = {},
+  options: {
+    role?: 'SALES' | 'TECH';
+    modules?: string[];
+    /** Opt-in receiving bin `WE` (a system bin) on the mapping. */
+    receivingBin?: boolean;
+  } = {},
 ): Promise<AcceptingWorld> {
   const tenant = await createTestTenant(prisma, label);
   const tp = () => createTenantAwarePrisma(prisma, tenant.tenantId);
@@ -78,10 +83,26 @@ export async function seedAcceptingWorld(
     modules: options.modules ?? ['ARTICLE_ACCEPTING'],
     name: 'AS-2a',
   });
+  if (options.receivingBin) {
+    bins['WE'] = (
+      await tp().storageLocation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          code: 'WE',
+          name: 'Wareneingang',
+          type: 'bin',
+          is_system: true,
+          parent_id: warehouse.id,
+        },
+      })
+    ).id;
+  }
   await mapScannerStorage(prisma, tenant, scanner, {
     storageCode: 'PARTS',
     siteId,
     warehouseLocationId: warehouse.id,
+    receivingBinId: bins['WE'],
   });
   const userId = await linkScannerUser(prisma, tenant, scanner, {
     role: options.role ?? 'SALES',

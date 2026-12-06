@@ -29,6 +29,7 @@ import {
   UpdateWorkshopInspectionDto,
   UpdateWorkshopTaskDto,
   WorkshopInspectionResponseDto,
+  WorkshopPickAvailabilityResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
 import * as line from './workshop-catalog-line.service.js';
@@ -96,6 +97,18 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('addTaskLineFromCatalog');
     return this.catalogLineService.addLineFromCatalog(orderId, taskId, dto);
+  }
+
+  @Get('orders/:id/pick-availability')
+  @ApiOperation({ operationId: 'WorkshopController_getPickAvailability' })
+  @ApiOkResponse({
+    description:
+      'Shortage (Fehlmenge) per pickable part line at the active site.',
+    type: WorkshopPickAvailabilityResponseDto,
+  })
+  getPickAvailability(@Param('id') orderId: string) {
+    this.logAction('getPickAvailability');
+    return this.pickPartsService.getPickAvailability(orderId);
   }
 
   @Post('orders/:id/pick-parts')

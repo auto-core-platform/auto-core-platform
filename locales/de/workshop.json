@@ -416,7 +416,12 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
-    "dealerStock": "Händlerbestand"
+    "dealerStock": "Händlerbestand",
+    "scheduleOverdueMinutes": "Überfällig seit {{count}} Min.",
+    "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
+    "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
+    "scheduleStartMissed": "Start verpasst",
+    "scheduleWindowAria": "Termin {{window}}"
   },
   "planner": {
     "viewMode": {
@@ -517,6 +522,7 @@
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
+      "shortage": "Fehlmenge {{qty}}",
       "pickAll": "Alles kommissionieren",
       "colPart": "Teil",
       "colTask": "Aufgabe",
@@ -881,7 +887,9 @@
     "chip": {
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
-      "noPlate": "Kein Kennzeichen"
+      "noPlate": "Kein Kennzeichen",
+      "overdueSince": "Überfällig seit {{date}}",
+      "occupiedSince": "Belegt seit {{date}}"
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -896,6 +904,17 @@
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
       "openBaySettings": "Hebebühnen-Einstellungen öffnen"
+    },
+    "slots": {
+      "title": "Freien Termin suchen",
+      "hours": "Dauer (Stunden)",
+      "bay": "Bühne",
+      "anyBay": "Alle Bühnen",
+      "from": "Ab Datum",
+      "search": "Suchen",
+      "empty": "Kein freier Termin in den nächsten 8 Wochen.",
+      "error": "Suche fehlgeschlagen.",
+      "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
     }
   },
   "catalog": {

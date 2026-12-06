@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { formatDateShort } from '@/lib/format'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -17,7 +18,7 @@ export function VehicleInfoCard({ task }: { task: MechanicTaskDetail }) {
         <div>
           <p className="text-xs text-muted-foreground uppercase tracking-wide">{t('mechanic.taskDetail.vehicle.makeModel')}</p>
           <p className="font-medium">
-            {vehicle.year} {vehicle.make} {vehicle.model}
+            {formatVehicleLabel(vehicle)}
           </p>
         </div>
         {vehicle.plate && (

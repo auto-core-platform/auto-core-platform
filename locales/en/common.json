@@ -605,5 +605,9 @@
   "access": {
     "none": "No access",
     "loadFailed": "Access could not be loaded."
+  },
+  "vehicleIncomplete": {
+    "title": "Vehicle data incomplete",
+    "action": "Complete"
   }
 }

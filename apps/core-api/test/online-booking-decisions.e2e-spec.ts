@@ -280,6 +280,17 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(await orderCount()).toBe(before + 1);
   });
 
+  it('AUT-1882: WHEN a new vehicle is created from the request THEN make, model and year are not invented from the free text or the appointment date', async () => {
+    const { id } = await heldRequest();
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (res.body as { orderId: string }).orderId;
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { vehicle: true },
+    });
+    expect(order.vehicle).toMatchObject({ make: '', model: '', year: 0 });
+  });
+
   it('Scenario 2: WHEN an advisor rejects a hold THEN no order is created and the slot is free again', async () => {
     const { id, window } = await heldRequest();
     expect(await slotIsFree(window)).toBe(false);

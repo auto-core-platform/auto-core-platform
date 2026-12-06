@@ -104,4 +104,52 @@ describe('ScannerWriteService', () => {
     ).rejects.toThrow('stock');
     expect(tx.scannerWrite.create).not.toHaveBeenCalled();
   });
+
+  it('takes the locks of all targets first, then posts and stores each write of a batch', async () => {
+    const { service, tx } = setup(null);
+    const order: string[] = [];
+    tx.$executeRaw.mockImplementation(async () => order.push('lock'));
+    tx.scannerWrite.create.mockImplementation(async () => order.push('store'));
+    const other = { ...input, catalogItemId: 'item-2' };
+
+    const outcomes = await service.recordAll([
+      {
+        input,
+        write: async () => {
+          order.push('write-1');
+          return { movementGroupId: 'mg-1' };
+        },
+      },
+      {
+        input: other,
+        write: async () => {
+          order.push('write-2');
+          return { movementGroupId: 'mg-2' };
+        },
+      },
+    ]);
+
+    expect(order).toEqual([
+      'lock',
+      'lock',
+      'write-1',
+      'store',
+      'write-2',
+      'store',
+    ]);
+    expect(outcomes).toHaveLength(2);
+  });
+
+  it('stores none of a batch when one write fails', async () => {
+    const { service, tx } = setup(null);
+
+    await expect(
+      service.recordAll([
+        { input, write: async () => ({ movementGroupId: 'mg-1' }) },
+        { input, write: () => Promise.reject(new Error('over open')) },
+      ]),
+    ).rejects.toThrow('over open');
+    // The first row was written inside the transaction that now rolls back as a whole.
+    expect(tx.scannerWrite.create).toHaveBeenCalledTimes(1);
+  });
 });

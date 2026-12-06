@@ -65,7 +65,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'VehicleMediaController',
   'VehicleNovaController',
   'VehiclePartyController',
-  'VehiclePurchaseController',
   'VehicleSaleController',
   'VendorController',
   'WarrantyClaimController',
@@ -78,9 +77,7 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'WorkshopOrderPdfController',
   'WorkshopOrderReadyEmailController',
   'WorkshopOrderTasksController',
-  'WorkshopOrdersController',
   'WorkshopPackageLineController',
-  'WorkshopPlannerController',
   'WorkshopSettingsController',
   'WorkshopWaitingTasksController',
 ];

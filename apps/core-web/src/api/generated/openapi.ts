@@ -2402,6 +2402,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_listNextSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/capacity": {
         parameters: {
             query?: never;
@@ -2622,6 +2638,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_addTaskLineFromCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/pick-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPickAvailability"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10888,6 +10920,21 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
         };
+        PlannerFreeSlotDto: {
+            /** Format: uuid */
+            bayId: string;
+            bayName: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        PlannerSlotsResponseDto: {
+            timezone: string;
+            /** @description Searched length after rounding to the slot grid. */
+            durationMinutes: number;
+            slots: components["schemas"]["PlannerFreeSlotDto"][];
+        };
         WorkshopCapacityDayDto: {
             /**
              * Format: date
@@ -10918,6 +10965,11 @@ export interface components {
             plannedLaborHours: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /**
+             * Format: date
+             * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
+             */
+            carriedOverFrom: string | null;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
@@ -11198,6 +11250,10 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             tasks: components["schemas"]["BoardTaskDto"][];
+            /** Format: date-time */
+            scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -11482,6 +11538,23 @@ export interface components {
             line: components["schemas"]["WorkshopCatalogLineItemResponseDto"];
             lineItemsVersion: number;
         };
+        WorkshopPickAvailabilityLineDto: {
+            /** Format: uuid */
+            workshopTaskLineItemId: string;
+            /**
+             * @description Quantity still to be picked.
+             * @example 2
+             */
+            remaining: string;
+            /**
+             * @description Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered.
+             * @example 1
+             */
+            shortage: string;
+        };
+        WorkshopPickAvailabilityResponseDto: {
+            lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -11600,6 +11673,7 @@ export interface components {
             key: string;
             mechanic_id: string | null;
             mechanic_name: string | null;
+            mechanic_inactive: boolean;
             period: string;
             available_hours: string;
             clocked_hours: string;
@@ -12439,6 +12513,10 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -22521,6 +22599,32 @@ export interface operations {
             };
         };
     };
+    WorkshopPlannerController_listNextSlots: {
+        parameters: {
+            query: {
+                bayId?: string;
+                /** @description Wanted slot length. Rounded up to the site slot grid. */
+                durationMinutes: number;
+                /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
+                fromDate?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSlotsResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_getCapacityWeek: {
         parameters: {
             query?: {
@@ -22935,6 +23039,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getPickAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shortage (Fehlmenge) per pickable part line at the active site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
             };
         };
     };
@@ -24586,7 +24712,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
