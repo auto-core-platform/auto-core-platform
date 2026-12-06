@@ -251,6 +251,7 @@
     "engineCode": "Motorcode",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
+    "customer": "Kunde",
     "customerOptional": "Kunde (optional)",
     "create": "Fahrzeug anlegen",
     "saveChanges": "Änderungen speichern",

@@ -45,6 +45,23 @@ describe('customer and vehicle action parity', () => {
     },
   )
 
+  it('opens the vehicle tab and targets the add vehicle dialog', () => {
+    const navigate = vi.fn()
+    executeEntityAction(createCustomerPageActions(customerT).addVehicle, record, { navigate })
+    expect(navigate).toHaveBeenCalledWith('/customers/record-1?tab=vehicles&action=customer.addVehicle', { replace: false })
+  })
+
+  it.each([
+    ['OWNER', 1],
+    ['ADMIN', 1],
+    ['SALES', 1],
+    ['TECH', 0],
+    ['ACCOUNTING', 0],
+    ['DEMO', 1],
+  ] as const)('gates customer.addVehicle by vehicle.create for %s', (role, expected) => {
+    expect(filterEntityActions([createCustomerPageActions(customerT).addVehicle], accessForRole(role), record)).toHaveLength(expected)
+  })
+
   it('opens the service form for the vehicle chosen from the palette', () => {
     const navigate = vi.fn()
     const vehicles: Vehicle[] = [
