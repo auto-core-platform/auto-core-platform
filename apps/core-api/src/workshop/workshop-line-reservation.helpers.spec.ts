@@ -72,6 +72,7 @@ const partLine = (overrides: Row = {}) => ({
 });
 
 describe('workshop line reservations (AUT-2038)', () => {
+  const lockRows = jest.fn().mockResolvedValue(undefined);
   let atp: { reserveOnHand: jest.Mock; releaseOnHand: jest.Mock };
 
   beforeEach(() => {
@@ -85,7 +86,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('reserves the full line quantity from free stock at the site', async () => {
       const tx = buildTx({ freeStock: 10 });
 
-      await reserveNewPartLines(tx as never, atp as never, 't-1', 's-1', [
+      await reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
         partLine(),
       ]);
 
@@ -111,7 +112,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('books nothing when stock is short (no partial double booking)', async () => {
       const tx = buildTx({ freeStock: 3 });
 
-      await reserveNewPartLines(tx as never, atp as never, 't-1', 's-1', [
+      await reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
         partLine(),
       ]);
 
@@ -129,7 +130,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     ])('skips %s', async (_name, overrides) => {
       const tx = buildTx({ freeStock: 10 });
 
-      await reserveNewPartLines(tx as never, atp as never, 't-1', 's-1', [
+      await reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
         partLine(overrides),
       ]);
 
@@ -147,7 +148,7 @@ describe('workshop line reservations (AUT-2038)', () => {
         reservations: [openReservation()],
       });
 
-      await syncLineReservationQuantity(tx as never, atp as never, {
+      await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
         tenantId: 't-1',
         siteId: 's-1',
         line,
@@ -163,7 +164,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('keeps the existing reservation and books nothing when the delta is not in stock', async () => {
       const tx = buildTx({ freeStock: 1, reservations: [openReservation()] });
 
-      await syncLineReservationQuantity(tx as never, atp as never, {
+      await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
         tenantId: 't-1',
         siteId: 's-1',
         line,
@@ -177,7 +178,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('shrinks the open reservation and gives the stock back when the quantity drops', async () => {
       const tx = buildTx({ reservations: [openReservation()] });
 
-      await syncLineReservationQuantity(tx as never, atp as never, {
+      await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
         tenantId: 't-1',
         siteId: 's-1',
         line,
@@ -201,7 +202,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('cancels an open reservation that is no longer needed', async () => {
       const tx = buildTx({ reservations: [openReservation()] });
 
-      await syncLineReservationQuantity(tx as never, atp as never, {
+      await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
         tenantId: 't-1',
         siteId: 's-1',
         line,
@@ -223,7 +224,7 @@ describe('workshop line reservations (AUT-2038)', () => {
         reservations: [openReservation({ quantity_received: dec(3) })],
       });
 
-      await syncLineReservationQuantity(tx as never, atp as never, {
+      await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
         tenantId: 't-1',
         siteId: 's-1',
         line,
@@ -243,7 +244,7 @@ describe('workshop line reservations (AUT-2038)', () => {
     it('leaves a line without any reservation to the pick-time fallback', async () => {
       const tx = buildTx({ freeStock: 10, reservations: [] });
 
-      await syncLineReservationQuantity(tx as never, atp as never, {
+      await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
         tenantId: 't-1',
         siteId: 's-1',
         line,

@@ -14,6 +14,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { LockRowsFn } from './workshop-pick-allocation.helpers.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import { resolveWorkshopLineItemType } from './workshop-line-item-type.helpers.js';
 import { syncLineReservationQuantity } from './workshop-line-reservation.helpers.js';
@@ -353,7 +354,10 @@ export async function assertTaskNotBlockedByParts(
 export interface LockWorkshopRowsParams {
   tx: Prisma.TransactionClient;
   tableName:
-    'workshop_tasks' | 'workshop_task_line_items' | 'parts_reservations';
+    | 'workshop_tasks'
+    | 'workshop_task_line_items'
+    | 'parts_reservations'
+    | 'inventory_stocks';
   tenantId: string;
   ids: readonly string[];
   siteId?: string;
@@ -395,6 +399,10 @@ export async function lockWorkshopRows(
     FOR UPDATE
   `;
 }
+
+/** Row locker for stock reservations made while a line is created or edited (same lock order as line mutations). */
+export const lockReservationRows: LockRowsFn = (tx, tableName, tenantId, ids) =>
+  lockWorkshopRows({ tx, tableName, tenantId, ids });
 
 export interface ExecuteTaskDeletionParams {
   tx: Prisma.TransactionClient;
@@ -552,7 +560,7 @@ export async function executeLineItemReplacement(
       ) {
         continue;
       }
-      await syncLineReservationQuantity(tx, atp, {
+      await syncLineReservationQuantity(tx, atp, lockReservationRows, {
         tenantId,
         siteId,
         line: existing,

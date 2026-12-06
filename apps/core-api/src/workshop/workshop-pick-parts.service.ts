@@ -19,7 +19,6 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { lockEntityRows } from './workshop-row-locks.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
@@ -91,6 +90,34 @@ function aggregateQuantitiesByStock(
     }
   }
   return Array.from(quantitiesByStock.values());
+}
+
+async function lockEntityRows(
+  tx: Prisma.TransactionClient,
+  tableName:
+    | 'workshop_tasks'
+    | 'workshop_task_line_items'
+    | 'parts_reservations'
+    | 'inventory_stocks',
+  tenantId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(ids)).sort();
+  if (uniqueIds.length === 0) {
+    return;
+  }
+
+  const tableIdentifier = Prisma.raw(tableName);
+  const idList = Prisma.join(uniqueIds);
+  // eslint-disable-next-line no-restricted-syntax -- phase-3 lock hierarchy requires sorted tenant-qualified row locks.
+  await tx.$queryRaw`
+    SELECT id
+    FROM ${tableIdentifier}
+    WHERE tenant_id = ${tenantId}
+      AND id IN (${idList})
+    ORDER BY id
+    FOR UPDATE
+  `;
 }
 
 async function updateReservations(

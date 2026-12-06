@@ -1,4 +1,5 @@
 import { AtpService } from '../inventory/atp.service.js';
+import { lockReservationRows } from './workshop-task.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
@@ -176,7 +177,14 @@ export class WorkshopCatalogLineService {
               data: lineData,
             });
             // A part line holds an OPEN ON_HAND reservation from the start when the site has the stock (AUT-2038).
-            await reserveNewPartLines(tx, this.atp, tenantId, siteId, [line]);
+            await reserveNewPartLines(
+              tx,
+              this.atp,
+              lockReservationRows,
+              tenantId,
+              siteId,
+              [line],
+            );
             const versionUpdate = await tx.workshopTask.updateMany({
               where: { id: taskId, tenant_id: tenantId },
               data: { line_items_version: { increment: 1 } },

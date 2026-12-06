@@ -613,17 +613,23 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
   });
 
   describe('POST /api/workshop/orders/:id/pick-parts without a prior reservation (AUT-2038)', () => {
-    it('reserves free stock, stages it to the tote and marks the line STAGED', async () => {
-      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
-
-      await api()
+    const pickOne = (
+      fixture: { orderId: string; toteId: string; lineId: string },
+      status: number,
+    ) =>
+      api()
         .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
         .set('Authorization', `Bearer ${backOfficeTokens[0][1]()}`)
         .send({
           destinationLocationId: fixture.toteId,
           items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
         })
-        .expect(201);
+        .expect(status);
+
+    it('reserves free stock, stages it to the tote and marks the line STAGED', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+
+      await pickOne(fixture, 201);
 
       const reservations = await prisma.partsReservation.findMany({
         where: { tenant_id: tenantId, workshop_task_line_item_id: fixture.lineId },
@@ -660,14 +666,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     it('answers PICK_STOCK_SHORTAGE and reserves nothing when the site has no stock', async () => {
       const fixture = await createPickFixture({ reserve: false, onHand: 0 });
 
-      const res = await api()
-        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
-        .set('Authorization', `Bearer ${backOfficeTokens[0][1]()}`)
-        .send({
-          destinationLocationId: fixture.toteId,
-          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
-        })
-        .expect(422);
+      const res = await pickOne(fixture, 422);
 
       expect(res.body).toMatchObject({
         code: 'PICK_STOCK_SHORTAGE',

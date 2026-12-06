@@ -1,4 +1,5 @@
 import { AtpService } from '../inventory/atp.service.js';
+import { lockReservationRows } from './workshop-task.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import { randomUUID } from 'node:crypto';
@@ -168,7 +169,14 @@ export class WorkshopPackageLineService {
         }),
       );
     }
-    await reserveNewPartLines(tx, this.atp, tenantId, siteId, created);
+    await reserveNewPartLines(
+      tx,
+      this.atp,
+      lockReservationRows,
+      tenantId,
+      siteId,
+      created,
+    );
     const bumped = await tx.workshopTask.updateMany({
       where: { id: taskId, tenant_id: tenantId },
       data: { line_items_version: { increment: 1 } },
