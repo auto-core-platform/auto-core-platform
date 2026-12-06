@@ -38759,7 +38759,8 @@
           },
           "effective_to": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future."
           },
           "timezone": {
             "type": "string"

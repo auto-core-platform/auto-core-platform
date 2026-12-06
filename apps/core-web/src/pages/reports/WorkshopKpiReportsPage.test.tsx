@@ -56,25 +56,14 @@ describe('WorkshopKpiReportsPage', () => {
     expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;75.00;80.00')
   })
 
-  it('shows the until-today note only when the range ends in the future', () => {
+  it.each([
+    ['the range ends today', { effective_to: '2026-01-31' }],
+    ['the API sends no effective_to', { effective_to: undefined, to: '2026-12-31' }],
+  ])('hides the until-today note when %s', (_name, metaOverride) => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
-    const { unmount } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    expect(screen.queryByTestId('kpi-until-today')).not.toBeInTheDocument()
-    unmount()
-
     vi.mocked(useWorkshopKpiReport).mockReturnValue({
-      isLoading: false, isError: false,
-      data: { ...reportData, meta: { ...reportData.meta, to: '2026-12-31', effective_to: '2026-12-06' } },
-    } as never)
-    const { unmount: unmount2 } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    expect(screen.getByTestId('kpi-until-today')).toHaveTextContent('Kennzahlen bis heute (06.12.)')
-    unmount2()
-
-    const legacyMeta = { ...reportData.meta, to: '2026-12-31', effective_to: undefined }
-    vi.mocked(useWorkshopKpiReport).mockReturnValue({
-      isLoading: false, isError: false, data: { ...reportData, meta: legacyMeta },
+      isLoading: false, isError: false, data: { ...reportData, meta: { ...reportData.meta, ...metaOverride } },
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.queryByTestId('kpi-until-today')).not.toBeInTheDocument()

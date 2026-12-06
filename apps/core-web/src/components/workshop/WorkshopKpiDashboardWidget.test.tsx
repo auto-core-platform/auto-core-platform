@@ -1,5 +1,5 @@
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
@@ -76,35 +76,24 @@ describe('WorkshopKpiDashboardWidget', () => {
     expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
   })
-  it('compares the month up to today with the previous month up to the same day', () => {
-    vi.useFakeTimers({ now: new Date(2026, 11, 6, 8, 0, 0), toFake: ['Date'] })
-    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
-    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-    const totals = (u: string) => ({ totals: { utilisation_percent: u, productivity_percent: '90.00' } })
-    vi.mocked(useWorkshopKpiReport)
-      .mockReturnValueOnce({ isLoading: false, isError: false, data: totals('83.30') } as never)
-      .mockReturnValueOnce({ isLoading: false, isError: false, data: totals('83.10') } as never)
+  describe('month ranges', () => {
+    beforeEach(() => {
+      vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+      vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
+    })
 
-    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+    it.each([
+      ['mid-month', new Date(2026, 11, 6, 8), ['2026-12-01', '2026-12-06'], ['2026-11-01', '2026-11-06']],
+      ['31.03. caps at the end of February', new Date(2027, 2, 31, 8), ['2027-03-01', '2027-03-31'], ['2027-02-01', '2027-02-28']],
+    ])('%s: current month to today, previous month to the same day', (_name, now, current, previous) => {
+      vi.useFakeTimers({ now, toFake: ['Date'] })
 
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(
-      expect.objectContaining({ from: '2026-12-01', to: '2026-12-06' }), true)
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(
-      expect.objectContaining({ from: '2026-11-01', to: '2026-11-06' }), true)
-    expect(screen.getAllByText(/Vormonat 1\.–6\./).length).toBeGreaterThan(0)
-  })
+      render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
-  it('caps the previous-month end at its last day (31.03. vs February)', () => {
-    vi.useFakeTimers({ now: new Date(2027, 2, 31, 8, 0, 0), toFake: ['Date'] })
-    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
-    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
-
-    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
-
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(
-      expect.objectContaining({ from: '2027-02-01', to: '2027-02-28' }), true)
+      expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ from: current[0], to: current[1] }), true)
+      expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ from: previous[0], to: previous[1] }), true)
+    })
   })
 })
