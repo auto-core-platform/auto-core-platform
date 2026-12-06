@@ -10,10 +10,14 @@ describe('VendorService', () => {
 
   const mockPrisma = {
     vendor: {
+      create: jest.fn(),
       findUnique: jest.fn(),
       findFirst: jest.fn(),
       delete: jest.fn(),
       deleteMany: jest.fn(),
+    },
+    brand: {
+      count: jest.fn(),
     },
     vendorArticle: {
       findMany: jest.fn(),
@@ -48,6 +52,42 @@ describe('VendorService', () => {
 
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
+  });
+
+  describe('create', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('omits supportedBrands connect when brandIds is empty', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({ ...base, brandIds: [] });
+
+      expect(mockPrisma.brand.count).not.toHaveBeenCalled();
+      const arg = mockPrisma.vendor.create.mock.calls[0][0];
+      expect(arg.data.tenant_id).toBe('tenant-1');
+      expect(arg.data.supportedBrands).toBeUndefined();
+    });
+
+    it('connects brands when brandIds are given', async () => {
+      mockPrisma.brand.count.mockResolvedValue(2);
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({ ...base, brandIds: [1, 2] });
+
+      const arg = mockPrisma.vendor.create.mock.calls[0][0];
+      expect(arg.data.supportedBrands).toEqual({
+        connect: [{ id: 1 }, { id: 2 }],
+      });
+    });
+
+    it('rejects brands of another tenant with 400', async () => {
+      mockPrisma.brand.count.mockResolvedValue(1);
+
+      await expect(
+        service.create({ ...base, brandIds: [1, 2] }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
   });
 
   it('deletes vendor when unlinked', async () => {

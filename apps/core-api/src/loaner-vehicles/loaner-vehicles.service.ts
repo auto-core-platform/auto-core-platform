@@ -35,6 +35,7 @@ import {
   loanerOverlapException,
   loanerReturnBeforeHandoverException,
   loanerVehicleOnLoanException,
+  loanerVehicleOverdueException,
 } from './loaner.errors.js';
 import { mapLoanerBooking, mapLoanerVehicle } from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
@@ -299,6 +300,12 @@ export class LoanerVehiclesService {
       dto.loanerVehicleId,
     );
     this.assertFleetBookable(fleetVehicle);
+    await this.assertNotOverdueOnLoan(
+      this.prisma,
+      tenantId,
+      siteId,
+      dto.loanerVehicleId,
+    );
     await this.assertCustomerInTenant(tenantId, dto.customerId);
     if (dto.workshopOrderId) {
       await this.assertWorkshopOrderInSite(
@@ -364,6 +371,12 @@ export class LoanerVehiclesService {
       );
     }
     this.assertFleetBookable(fleetVehicle);
+    await this.assertNotOverdueOnLoan(
+      tx,
+      input.tenantId,
+      input.siteId,
+      input.loanerVehicleId,
+    );
 
     const customer = await tx.customer.findFirst({
       where: { tenant_id: input.tenantId, id: input.customerId },
@@ -412,6 +425,30 @@ export class LoanerVehiclesService {
     }
   }
 
+  /** Same "occupied" rule as getAvailability: an overdue handed-over loan blocks the vehicle until return. */
+  private async assertNotOverdueOnLoan(
+    client: Pick<Prisma.TransactionClient, 'loanerBooking'>,
+    tenantId: string,
+    siteId: string,
+    loanerVehicleId: string,
+    excludeBookingId?: string,
+  ): Promise<void> {
+    const overdue = await client.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle_id: loanerVehicleId,
+        loaner_vehicle: { site_id: siteId },
+        ...(excludeBookingId && { id: { not: excludeBookingId } }),
+        status: LoanerBookingStatus.HANDED_OVER,
+        planned_to: { lte: getLoanerNow() },
+      },
+      select: { id: true },
+    });
+    if (overdue) {
+      throw loanerVehicleOverdueException();
+    }
+  }
+
   async updateBooking(id: string, dto: UpdateLoanerBookingDto) {
     await this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
@@ -442,6 +479,15 @@ export class LoanerVehiclesService {
       );
     }
 
+    if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
+      await this.assertNotOverdueOnLoan(
+        this.prisma,
+        tenantId,
+        siteId,
+        existing.loaner_vehicle_id,
+        existing.id,
+      );
+    }
     if (dto.customerId) {
       await this.assertCustomerInTenant(tenantId, dto.customerId);
     }

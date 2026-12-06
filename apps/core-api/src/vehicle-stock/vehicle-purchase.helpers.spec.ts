@@ -26,6 +26,7 @@ import {
   prepareDraftUpdateData,
   resolveSellerValidationTarget,
   updateExistingStockVehicleHelper,
+  assertStockDataOverwriteConfirmed,
   validateRetargetingLot,
 } from './vehicle-purchase.helpers.js';
 
@@ -385,6 +386,9 @@ describe('vehicle-purchase.helpers', () => {
           tenantId: 't1',
           existing: {
             id: 'veh-1',
+            make: 'Toyota',
+            model: 'Corolla',
+            year: 2020,
             plate: 'AA-123',
             identity_resolution_generation: null,
             identity_resolution_token: null,
@@ -398,6 +402,94 @@ describe('vehicle-purchase.helpers', () => {
           vin: 'VIN123',
         }),
       ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('updateExistingStockVehicleHelper overwrite guard', () => {
+    const existing = {
+      id: 'veh-1',
+      make: 'Volkswagen',
+      model: 'Golf VII',
+      year: 2018,
+      plate: 'AA-123',
+      identity_resolution_generation: null,
+      identity_resolution_token: null,
+    };
+    const purchase = {
+      make: 'Volkswagen',
+      model: 'Golf VII',
+      year: 2026,
+      plate: 'AA-123',
+    } as any;
+
+    it('rejects a differing year without the explicit flag and writes nothing', async () => {
+      const tx = {
+        vehicle: { updateMany: jest.fn() },
+      } as any;
+
+      await expect(
+        updateExistingStockVehicleHelper({
+          tx,
+          tenantId: 't1',
+          existing,
+          purchase,
+          vin: 'VIN123',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+          currentYear: '2018',
+          newYear: '2026',
+        },
+      });
+      expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['year', { year: 2019 }],
+      ['make', { make: 'Audi' }],
+      ['model', { model: 'Passat' }],
+    ])('rejects a differing %s without the flag', (_field, change) => {
+      expect(() =>
+        assertStockDataOverwriteConfirmed(
+          existing,
+          { ...purchase, year: 2018, ...change },
+          false,
+        ),
+      ).toThrow(ConflictException);
+    });
+
+    it('accepts identical data (case-insensitive) without the flag', () => {
+      expect(() =>
+        assertStockDataOverwriteConfirmed(
+          existing,
+          { ...purchase, year: 2018, make: 'volkswagen ' },
+          undefined,
+        ),
+      ).not.toThrow();
+    });
+
+    it('overwrites with the flag, scoped by tenant_id', async () => {
+      const tx = {
+        vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      } as any;
+
+      await expect(
+        updateExistingStockVehicleHelper({
+          tx,
+          tenantId: 't1',
+          existing,
+          purchase,
+          vin: 'VIN123',
+          confirmStockDataOverwrite: true,
+        }),
+      ).rejects.toThrow('VIN is already in dealer stock');
+      expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 't1' }),
+          data: expect.objectContaining({ year: 2026 }),
+        }),
+      );
     });
   });
 

@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { TFunction } from 'i18next'
 
 import type { WorkshopOrder } from '@/api/types'
@@ -11,7 +12,7 @@ export function workshopOrderToListRow(order: WorkshopOrder): WorkshopOrderListR
     id: order.id,
     orderNo: order.order_number ?? order.id,
     customer: getWorkshopCustomerDisplayName(order),
-    vehicle: `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`,
+    vehicle: formatVehicleLabel(order.vehicle),
     openedAt: formatDate(order.createdAt),
     status: order.status,
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,

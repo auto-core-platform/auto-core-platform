@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect } from 'react'
 import { formatDateShort } from '@/lib/format'
 import {
@@ -17,7 +18,7 @@ interface MechanicQueueCardProps {
 }
 
 function formatVehicle(item: MechanicQueueItem) {
-  return `${item.vehicle.year} ${item.vehicle.make} ${item.vehicle.model}`
+  return formatVehicleLabel(item.vehicle)
 }
 
 export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) {
