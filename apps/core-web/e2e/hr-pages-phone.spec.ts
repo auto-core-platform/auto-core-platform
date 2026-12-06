@@ -8,6 +8,7 @@ import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
+const OTHER_EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
 const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }
 const workday = (weekday: number, isWorking: boolean) => ({
   weekday,
@@ -140,6 +141,38 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     expect(select.y, 'select in the title row').toBeLessThan(title.y + 80)
   })
 
+  for (const [width, height] of [[768, 1024], [1024, 768], [1440, 900]] as const) {
+    test(`AUT-1376: Zeiterfassung punch bar has no sideways scroll and shows all four buttons at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const problems: string[] = []
+      page.on('console', (message) => {
+        if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+      })
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+      page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+      await mockHr(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      await expect(page.getByRole('button', { name: 'Kommen' })).toBeVisible()
+      for (const name of ['Kommen', 'Pause', 'Arzt', 'Gehen']) {
+        const button = page.getByRole('button', { name, exact: true })
+        await expect(button).toBeVisible()
+        const box = (await button.boundingBox())!
+        expect(box.x, `${name} left edge`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${name} right edge`).toBeLessThanOrEqual(width)
+        if (width < 1024) expect(box.height, `${name} height`).toBeGreaterThanOrEqual(44)
+      }
+      await expectNoPageScroll(page)
+      expect(problems, 'console, page and request errors').toEqual([])
+      await testInfo.attach(`hr-clock-punch-bar-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('AUT-708: WHEN Cmd+K runs book leave on /hr/leave THEN the booking sheet opens at 1280px and 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockHr(page)
@@ -261,4 +294,77 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+test.describe('AUT-1375: later attendance event', () => {
+  const laterEvent = { error: 'Conflict', code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS', statusCode: 409 }
+  const clockedIn = { ...clock, state: 'CLOCKED_IN' }
+
+  for (const [kind, width] of [['self', 375], ['employee', 1280]] as const) {
+    test(`WHEN a later event exists and ${kind} Pause is clicked THEN the DE conflict toast shows and no other errors occur`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const problems: string[] = []
+      // Console "Failed to load resource" lines carry no URL, so failed responses are checked per URL:
+      // only the expected POST 409 may fail on the HR endpoints (unrelated shell calls are out of scope).
+      page.on('pageerror', (error) => problems.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
+      })
+      page.on('requestfailed', (request) => problems.push(request.url()))
+      page.on('response', (response) => {
+        const request = response.request()
+        const expected = request.method() === 'POST' && response.status() === 409
+        if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
+          problems.push(`${response.status()} ${response.url()}`)
+        }
+      })
+      await mockHr(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(laterEvent) })
+          : route.fulfill(json(clockedIn)),
+      )
+      await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clockedIn)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(laterEvent) })
+          : route.fulfill(json([])),
+      )
+      // A second employee, so the Werkstattleiter punches for someone else (not the self path).
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+        route.fulfill(
+          json({
+            data: [
+              { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
+              { id: OTHER_EMPLOYEE_ID, name: 'Lukas Hofer', role: 'MECHANIC', isActive: true },
+            ],
+            meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+          }),
+        ),
+      )
+      await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clockedIn)))
+      await page.route(new RegExp(`/api/hr/employees/${OTHER_EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      if (kind === 'employee') {
+        await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
+        await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled()
+      }
+      const punchUrl = page
+        .waitForResponse((r) => r.request().method() === 'POST' && r.status() === 409)
+        .then((r) => new URL(r.url()).pathname)
+      await page.getByRole('button', { name: 'Pause' }).click()
+
+      expect(await punchUrl).toBe(kind === 'self' ? '/api/hr/me/clock' : '/api/hr/attendance')
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: /spätere Stempelung/ })
+      await expect(toast).toBeVisible()
+      // Sonner fades the toast in; screenshot only once it is fully opaque.
+      await expect(toast).toHaveCSS('opacity', '1')
+      await testInfo.attach(`hr-clock-later-event-toast-${kind}-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems, 'unexpected console/network errors').toEqual([])
+    })
+  }
 })

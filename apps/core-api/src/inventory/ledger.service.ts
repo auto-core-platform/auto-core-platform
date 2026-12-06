@@ -194,7 +194,7 @@ export class LedgerService {
    * Internal user id of the request principal (ADR-0044 section 3). Every ledger
    * row records who caused it; callers without a user (worker, API key) get null.
    */
-  private async resolvePrincipalUserId(
+  async resolvePrincipalUserId(
     tx: Prisma.TransactionClient,
   ): Promise<string | null> {
     const firebaseUid = this.tenantContext.getAuthenticatedUser()?.userId;

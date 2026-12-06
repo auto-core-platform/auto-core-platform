@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
   parseCreditQuantity,
@@ -123,7 +124,10 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
+  const dateInFuture = isFutureDateInput(date)
+
   const handleCreate = async () => {
+    if (dateInFuture) return
     if (!reason.trim()) {
       toast.error(t('creditNotes.createDialog.toast.reasonRequired'))
       return
@@ -183,9 +187,17 @@ export function CreateCreditNoteDialog({
             <Input
               id="credit-date"
               type="date"
+              max={todayInputValue()}
               value={date}
+              aria-invalid={dateInFuture}
+              aria-describedby={dateInFuture ? 'credit-date-hint' : undefined}
               onChange={(event) => setDate(event.target.value)}
             />
+            {dateInFuture ? (
+              <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
+                {t('creditNotes.createDialog.futureDateHint')}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -234,7 +246,7 @@ export function CreateCreditNoteDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending}>
+          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInFuture}>
             {createMutation.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : null}

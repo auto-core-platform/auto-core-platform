@@ -305,6 +305,44 @@ describe('EmployeeService', () => {
     );
   });
 
+  it('converts annualLeaveDays with the average workday of the newly created schedule, scoped to the tenant', async () => {
+    const createdEmployee = {
+      ...baseEmployee,
+      id: 'emp-new',
+      hired_on: new Date('2026-02-03T00:00:00.000Z'),
+      annual_leave_minutes: 0,
+    };
+    mockPrisma.employee.create.mockResolvedValue(createdEmployee);
+    mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+      ...createdEmployee,
+      annual_leave_minutes: 25 * 570,
+    });
+    mockScheduleService.seedInitialSchedule.mockResolvedValue({
+      id: 'sched-1',
+      days: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        is_working: true,
+        start_time: '07:30',
+        end_time: '17:00',
+        break_minutes: 0,
+      })),
+    });
+
+    await service.create({
+      name: 'New Mechanic',
+      role: EmployeeRole.MECHANIC,
+      hiredOn: '2026-02-03',
+      annualLeaveDays: 25,
+    });
+
+    expect(mockPrisma.employee.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'emp-new', tenant_id: 'tenant-1' },
+        data: { annual_leave_minutes: 14250 },
+      }),
+    );
+  });
+
   it('seeds a schedule from the tenant-local current date when hire date is omitted', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-01-02T01:00:00.000Z'));
     try {
@@ -372,20 +410,19 @@ describe('EmployeeService', () => {
       role: 'SALES',
     });
 
-    await expect(
-      service.create({
-        name: 'New',
-        role: EmployeeRole.PARTS_CLERK,
-        annualLeaveMinutes: 15450,
-      }),
-    ).rejects.toThrow('Tenant admin access is required.');
-    await expect(
-      service.create({
-        name: 'New',
-        role: EmployeeRole.PARTS_CLERK,
-        hiredOn: '2026-05-01',
-      }),
-    ).rejects.toThrow('Tenant admin access is required.');
+    for (const hrFields of [
+      { annualLeaveMinutes: 15450 },
+      { hiredOn: '2026-05-01' },
+      { annualLeaveDays: 25 },
+    ]) {
+      await expect(
+        service.create({
+          name: 'New',
+          role: EmployeeRole.PARTS_CLERK,
+          ...hrFields,
+        }),
+      ).rejects.toThrow('Tenant admin access is required.');
+    }
   });
 
   it('allows SALES to update roster fields without tenant admin access', async () => {

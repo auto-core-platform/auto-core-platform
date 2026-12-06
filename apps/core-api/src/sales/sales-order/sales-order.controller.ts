@@ -22,10 +22,12 @@ import {
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
+import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
 import {
   SalesOrderCursorPageResponseDto,
   SalesOrderPaginatedResponseDto,
+  ReleaseSalesOrderPicksResponseDto,
   SalesOrderResponseDto,
 } from './dto/sales-order-response.dto.js';
 import { InvoiceResponseDto } from '../dto/invoice-response.dto.js';
@@ -278,6 +280,17 @@ export class SalesOrderController {
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.salesOrderService.remove(id);
+  }
+
+  @Post(':id/release-picks')
+  @ApiOperation({ summary: 'Kommissionierung zurücksetzen (order or line)' })
+  @ApiCreatedResponse({ type: ReleaseSalesOrderPicksResponseDto })
+  async releasePicks(
+    @Param('id') id: string,
+    @Body() dto: ReleaseSalesOrderPicksDto,
+  ): Promise<ReleaseSalesOrderPicksResponseDto> {
+    const result = await this.salesOrderService.releasePicks(id, dto.item_id);
+    return { released_quantity: result.releasedQuantity };
   }
 
   @Post(':id/create-invoice')

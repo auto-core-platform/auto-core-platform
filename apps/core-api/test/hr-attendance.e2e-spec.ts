@@ -248,6 +248,18 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect(403);
     });
 
+    it('TECH receives 403 on POST /api/hr/attendance', async () => {
+      await request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .send({
+          employeeId: otherEmployeeId,
+          type: 'CLOCK_IN',
+          occurredAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        })
+        .expect(403);
+    });
+
     it('OWNER can read the current clock state for an active employee', async () => {
       const res = await request(app.getHttpServer())
         .get(`/api/hr/attendance/${otherEmployeeId}/clock`)
@@ -292,6 +304,30 @@ describe('HR Attendance Clock & Management (e2e)', () => {
           occurredAt: '2020-01-01T00:00:00Z',
         })
         .expect(409);
+    });
+
+    it('rejects manager punch with occurredAt in the future with 400 and leaves the clock unchanged', async () => {
+      const before = await request(app.getHttpServer())
+        .get(`/api/hr/attendance/${otherEmployeeId}/clock`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: otherEmployeeId,
+          type: 'CLOCK_OUT',
+          occurredAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        })
+        .expect(400);
+      expect(res.body.code).toBe('HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE');
+
+      const after = await request(app.getHttpServer())
+        .get(`/api/hr/attendance/${otherEmployeeId}/clock`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(after.body).toEqual(before.body);
     });
 
     it('OWNER can query attendance within 31 days', async () => {
