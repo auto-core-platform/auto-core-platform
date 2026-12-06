@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { EmployeeRole, WorkshopOrderStatus } from '@prisma/client';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
@@ -228,6 +232,52 @@ describe('WorkshopScheduleService', () => {
 
     expect(mockPrisma.bay.updateMany).not.toHaveBeenCalled();
     expect(txBayUpdateMany).toHaveBeenCalled();
+  });
+
+  describe('closed days on reschedule (AUT-2061)', () => {
+    const existing = {
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      scheduled_start_at: new Date('2026-12-07T09:00:00.000Z'),
+      scheduled_end_at: new Date('2026-12-07T12:00:00.000Z'),
+      status: WorkshopOrderStatus.SCHEDULED,
+    };
+
+    it('rejects a window on a closed day with WORKSHOP_SCHEDULE_DAY_CLOSED', async () => {
+      plannerService.effectiveHours.mockReturnValueOnce({
+        isClosed: true,
+        openTime: null,
+        closeTime: null,
+      });
+      const error = await service
+        .rescheduleOrder('order-1', existing, {
+          scheduledStartAt: '2026-12-12T23:00:00.000Z',
+          scheduledEndAt: '2026-12-13T02:00:00.000Z',
+        })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_SCHEDULE_DAY_CLOSED',
+          date: '2026-12-13',
+        }),
+      );
+      expect(plannerService.effectiveHours).toHaveBeenCalledWith(
+        '2026-12-13',
+        [],
+        settings.openingHours,
+      );
+      expect(mockPrisma.workshopHoliday.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, site_id: expect.any(String) },
+      });
+    });
+
+    it('does not check the day when the window is unchanged', async () => {
+      plannerService.effectiveHours.mockClear();
+      await service.rescheduleOrder('order-1', existing, { bayId: 'bay-1' });
+      expect(plannerService.effectiveHours).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('online booking holds (ADR-0041 §6.1)', () => {

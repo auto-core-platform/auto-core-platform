@@ -307,6 +307,30 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2061: WHEN a week card is dropped on the closed Sunday THEN nothing moves and the closed-day hint shows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    let patchCount = 0
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') patchCount += 1
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await openLayout(page, 'week', overlapping.map((booking) => ({ ...booking })))
+    const card = page.getByTestId('planner-booking-0011')
+    const sunday = page.getByTestId(`planner-week-slot-${BAY_ID}__2026-08-23`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(sunday)])
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+
+    await expect(page.getByText(/Werkstatt am .* geschlossen/)).toBeVisible()
+    expect(patchCount).toBe(0)
+    await expect(sunday.getByTestId('planner-booking-0011')).toHaveCount(0)
+    await testInfo.attach('aut-2061-week-drop-closed-sunday-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('Planner renders header, toggle, and create action', async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page)

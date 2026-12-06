@@ -465,6 +465,7 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
   WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
+  WORKSHOP_SCHEDULE_DAY_CLOSED: 'The workshop is closed on this day.',
   PLATFORM_TENANT_INACTIVE: 'The tenant is inactive. Activate it first.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
 }

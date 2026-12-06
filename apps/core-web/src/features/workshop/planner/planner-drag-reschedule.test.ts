@@ -8,6 +8,7 @@ import {
   resolvePlannerDragReschedule,
   plannerBookingDurationMs,
   resolveWeekSlotStartIso,
+  plannerClosedWeekDropDate,
 } from './planner-drag-reschedule'
 
 const booking: PlannerBooking = {
@@ -49,8 +50,7 @@ describe('planner-drag-reschedule', () => {
   })
 
   it('preserves wall-clock when moving to another week day', () => {
-    const hours = { isClosed: false, openTime: '07:30', closeTime: '17:00' }
-    expect(resolveWeekSlotStartIso(booking, '2026-08-22', hours, 'Europe/Vienna')).toBe(
+    expect(resolveWeekSlotStartIso(booking, '2026-08-22', 'Europe/Vienna')).toBe(
       '2026-08-22T08:00:00.000Z',
     )
   })
@@ -84,7 +84,56 @@ describe('planner-drag-reschedule', () => {
       [],
       'Europe/Vienna',
     )
-    expect(request.startIso).toBe('2026-08-22T08:00:00.000Z')
-    expect(request.durationMs).toBe(3_600_000)
+    expect(request?.startIso).toBe('2026-08-22T08:00:00.000Z')
+    expect(request?.durationMs).toBe(3_600_000)
+  })
+
+  describe('closed days (AUT-2061)', () => {
+    // 2026-12-13 is a Sunday (ISO weekday 7): closed. 2026-12-08 is a holiday on a Tuesday.
+    const week: Parameters<typeof buildWeekSlotReschedule>[3] = [
+      { weekday: 2, isClosed: false, openTime: '07:30', closeTime: '17:00' },
+      { weekday: 7, isClosed: true, openTime: '07:30', closeTime: '17:00' },
+    ]
+    const holidays = [{ date: '2026-12-08', name: 'Mariä Empfängnis', isClosed: true }]
+    const mondayBooking = {
+      ...booking,
+      scheduledStartAt: '2026-12-07T09:00:00.000Z',
+      scheduledEndAt: '2026-12-07T12:00:00.000Z',
+    }
+
+    it('keeps the wall-clock time, never midnight, even for a closed weekday', () => {
+      expect(resolveWeekSlotStartIso(mondayBooking, '2026-12-13', 'Europe/Vienna')).toBe(
+        '2026-12-13T09:00:00.000Z',
+      )
+    })
+
+    it('rejects a drop on a closed weekday', () => {
+      expect(
+        buildWeekSlotReschedule(mondayBooking, 'bay-1', '2026-12-13', week, [], 'Europe/Vienna'),
+      ).toBeNull()
+      expect(
+        resolvePlannerDragReschedule(
+          mondayBooking,
+          'planner-week-slot-bay-1__2026-12-13',
+          week,
+          [],
+          'Europe/Vienna',
+        ),
+      ).toBeNull()
+    })
+
+    it('rejects a drop on a closed holiday', () => {
+      expect(
+        buildWeekSlotReschedule(mondayBooking, 'bay-1', '2026-12-08', week, holidays, 'Europe/Vienna'),
+      ).toBeNull()
+    })
+
+    it('names the closed date of a week drop target, null when open', () => {
+      expect(plannerClosedWeekDropDate('planner-week-slot-bay-1__2026-12-13', week, [])).toBe(
+        '2026-12-13',
+      )
+      expect(plannerClosedWeekDropDate('planner-week-slot-bay-1__2026-12-08', week, [])).toBeNull()
+      expect(plannerClosedWeekDropDate('planner-slot-bay-1__2026-12-13T08:00:00.000Z', week, [])).toBeNull()
+    })
   })
 })

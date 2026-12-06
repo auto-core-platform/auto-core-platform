@@ -741,6 +741,7 @@
     "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "Für dieses Fahrzeug ist heute keine Paketversion gültig.",
     "WORKSHOP_ROLE_FORBIDDEN": "Werkstattrolle nicht berechtigt.",
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": "Die Werkstatt ist an diesem Tag geschlossen.",
     "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
     "ZERO_UNIT_PRICE": "Stückpreis null."
   }

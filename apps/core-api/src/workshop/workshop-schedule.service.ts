@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { EmployeeRole, WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -18,6 +19,8 @@ import {
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+
+export const WORKSHOP_SCHEDULE_DAY_CLOSED_CODE = 'WORKSHOP_SCHEDULE_DAY_CLOSED';
 
 export type BookedWindow = {
   bayId: string;
@@ -314,6 +317,13 @@ export class WorkshopScheduleService {
     const mechanicId =
       dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
 
+    const windowChanged =
+      start.getTime() !== existing.scheduled_start_at?.getTime() ||
+      end.getTime() !== existing.scheduled_end_at?.getTime();
+    if (windowChanged) {
+      await this.assertDayOpen(start, tx);
+    }
+
     return this.assertCanBook(
       {
         status: WorkshopOrderStatus.SCHEDULED,
@@ -326,5 +336,35 @@ export class WorkshopScheduleService {
       orderId,
       tx,
     );
+  }
+
+  /** Rejects a new window whose local start day is closed (weekday or holiday) at the active site. */
+  private async assertDayOpen(
+    start: Date,
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const db = tx ?? this.prisma;
+    const settings = await this.settingsService.getSettingsForSite(
+      tenantId,
+      siteId,
+    );
+    const holidays = await db.workshopHoliday.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+    });
+    const date = formatLocalDate(start, settings.timezone);
+    const hours = this.plannerService.effectiveHours(
+      date,
+      holidays,
+      settings.openingHours,
+    );
+    if (hours.isClosed) {
+      throw new UnprocessableEntityException({
+        code: WORKSHOP_SCHEDULE_DAY_CLOSED_CODE,
+        message: `${WORKSHOP_SCHEDULE_DAY_CLOSED_CODE}: The workshop is closed on ${date}.`,
+        date,
+      });
+    }
   }
 }

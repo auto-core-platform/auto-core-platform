@@ -59,7 +59,11 @@ function WeekDayCell({
       ref={setNodeRef}
       data-testid={droppableId}
       className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${
-        isOver ? 'bg-muted' : hours.isClosed ? 'bg-muted/50' : 'bg-card hover:bg-muted/50'
+        hours.isClosed
+          ? `bg-muted/50 ${isOver ? 'cursor-not-allowed' : ''}`
+          : isOver
+            ? 'bg-muted'
+            : 'bg-card hover:bg-muted/50'
       }`}
     >
       {hours.isClosed && (
