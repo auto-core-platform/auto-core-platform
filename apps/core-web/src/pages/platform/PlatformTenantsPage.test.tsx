@@ -157,4 +157,51 @@ describe('PlatformTenantsPage', () => {
     })
     expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('plan')
   })
+  it('locks the inactive option and explains it for the tenant the user is signed in to', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: 'tenant-1' } },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByText('North Branch'))
+
+    expect(screen.getByRole('button', { name: dePlatform.tenants.form.ownTenantHintLabel })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('combobox', { name: dePlatform.tenants.form.status }))
+    expect(screen.getByRole('option', { name: dePlatform.tenants.form.statusInactive })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+  })
+
+  it('offers the inactive option for other tenants without a hint', () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: 'other-tenant' } },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByText('North Branch'))
+
+    expect(screen.queryByRole('button', { name: dePlatform.tenants.form.ownTenantHintLabel })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('combobox', { name: dePlatform.tenants.form.status }))
+    expect(screen.getByRole('option', { name: dePlatform.tenants.form.statusInactive })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+  })
 })

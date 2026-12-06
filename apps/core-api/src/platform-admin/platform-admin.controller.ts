@@ -6,9 +6,12 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { SuperAdminGuard } from '../auth/super-admin.guard.js';
 import { AllowPlatformAdmin } from '../common/decorators/allow-platform-admin.decorator.js';
 import {
@@ -41,7 +44,11 @@ export class PlatformAdminController {
 
   @Patch(':id')
   @ApiOkResponse({ type: PlatformTenantResponseDto })
-  update(@Param('id') id: string, @Body() dto: UpdatePlatformTenantDto) {
-    return this.platformAdminService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdatePlatformTenantDto,
+    @Req() request: Request & { user?: AuthenticatedUser },
+  ) {
+    return this.platformAdminService.update(id, dto, request.user?.tenantId);
   }
 }

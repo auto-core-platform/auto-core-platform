@@ -24,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -192,6 +193,9 @@ export default function PlatformTenantsPage() {
     return <Navigate to='/dashboard' replace />
   }
 
+  const isOwnTenant =
+    selectedTenant !== null && selectedTenant.id === sessionQuery.data?.activeTenant?.id
+
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
 
@@ -354,7 +358,14 @@ export default function PlatformTenantsPage() {
               </div>
 
               <div className='space-y-2'>
-                <Label htmlFor='tenant-edit-status'>{t('tenants.form.status')}</Label>
+                <div className='flex items-center gap-2'>
+                  <Label htmlFor='tenant-edit-status'>{t('tenants.form.status')}</Label>
+                  {isOwnTenant ? (
+                    <InfoHint label={t('tenants.form.ownTenantHintLabel')}>
+                      {t('tenants.form.ownTenantHint')}
+                    </InfoHint>
+                  ) : null}
+                </div>
                 <Select
                   value={editFormState.isActive}
                   onValueChange={(nextStatus) => setEditFormState((previous) => ({
@@ -367,7 +378,7 @@ export default function PlatformTenantsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value='ACTIVE'>{t('tenants.form.statusActive')}</SelectItem>
-                    <SelectItem value='INACTIVE'>{t('tenants.form.statusInactive')}</SelectItem>
+                    <SelectItem value='INACTIVE' disabled={isOwnTenant}>{t('tenants.form.statusInactive')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

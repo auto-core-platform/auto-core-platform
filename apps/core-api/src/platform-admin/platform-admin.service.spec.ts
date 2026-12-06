@@ -211,4 +211,37 @@ describe('PlatformAdminService', () => {
     });
     expect(result).not.toHaveProperty('plan');
   });
+
+  it('rejects deactivating the tenant the caller is signed in to', async () => {
+    await expect(
+      service.update('tenant-1', { isActive: false }, 'tenant-1'),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN' },
+    });
+    expect(mockSystemPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows deactivating another tenant and reactivating the own tenant', async () => {
+    mockSystemPrisma.tenant.update.mockResolvedValue({
+      id: 'tenant-1',
+      name: 'Default Workshop',
+      slug: 'default-workshop',
+      is_active: true,
+      custom_fields_enabled: false,
+      public_api_write_enabled: false,
+      created_at: new Date('2026-04-23T10:00:00.000Z'),
+      updated_at: new Date('2026-04-23T11:00:00.000Z'),
+      _count: { memberships: 3 },
+    });
+    const other = await service.update(
+      'tenant-1',
+      { isActive: false },
+      'tenant-2',
+    );
+    const own = await service.update('tenant-1', { isActive: true }, 'tenant-1');
+    expect(other.id).toBe('tenant-1');
+    expect(own.id).toBe('tenant-1');
+    expect(mockSystemPrisma.tenant.update).toHaveBeenCalledTimes(2);
+  });
 });
