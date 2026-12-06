@@ -49,4 +49,18 @@ describe('AgedStockDashboardWidget', () => {
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
     expect(container.querySelector('.animate-spin')).toBeNull()
   })
+
+  it('WHEN the aged stock report is loading THEN no cost basis of € 0,00 is shown', () => {
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter><AgedStockDashboardWidget /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByText(/Kostenbasis/)).not.toBeInTheDocument()
+  })
 })

@@ -68,6 +68,15 @@ function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: K
               </span>
             </p>
           </div>
+          {previous.isError ? (
+            <div className="col-span-2">
+              <DashboardCardError
+                showPlaceholder={false}
+                message={t('kpi.previousMonthFailed')}
+                onRetry={() => void previous.refetch()}
+              />
+            </div>
+          ) : null}
         </div>
       ) : (
         <Empty className="gap-2 p-2 md:p-2">

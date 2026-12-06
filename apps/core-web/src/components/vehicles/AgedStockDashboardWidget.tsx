@@ -33,9 +33,13 @@ function AgedStockDashboardWidgetContent() {
             <div className="text-3xl font-bold">
               {isLoading ? <Skeleton className="h-9 w-12" /> : data?.summary.over_90_count ?? 0}
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('dashboardWidgets.agedStockCostBasis', { amount: formatCurrency(data?.summary.over_90_cost_basis ?? '0.00') })}
-            </p>
+            {isLoading ? (
+              <Skeleton className="mt-2 h-4 w-32" />
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t('dashboardWidgets.agedStockCostBasis', { amount: formatCurrency(data?.summary.over_90_cost_basis ?? '0.00') })}
+              </p>
+            )}
           </>
         )}
       </CardContent>
