@@ -128,34 +128,40 @@ export const LOCAL_ESTIMATE_APPROVAL_BASE_URL = 'https://kva.local.test'
  */
 export function readCloudbuildBackendFlags(yamlText) {
   const text = yamlText.replace(/\r\n/g, '\n')
-  /** @type {Record<string, string>} */
-  const substitutions = {}
-  let inSubstitutions = false
-  for (const line of text.split('\n')) {
-    if (/^\S/.test(line)) {
-      inSubstitutions = /^substitutions:\s*$/.test(line)
-      continue
-    }
-    const match = inSubstitutions && line.match(/^ {2}(_[A-Z0-9_]+):\s*(.*)$/)
-    if (!match) continue
-    const raw = match[2].replace(/\s+#.*$/, '').trim()
-    substitutions[match[1]] = raw.replace(/^(["'])(.*)\1$/, '$2')
-  }
+  const substitutions = readSubstitutions(text)
   /** @type {Record<string, string>} */
   const flags = {}
   for (const [, list] of text.matchAll(/--set-env-vars\s+"([^"]*)"/g)) {
     for (const entry of list.split(',')) {
-      const eq = entry.indexOf('=')
-      if (eq < 0) continue
-      const key = entry.slice(0, eq).trim()
-      if (!BACKEND_FLAG_ALLOWLIST.includes(key)) continue
-      const rawValue = entry.slice(eq + 1).trim()
-      const ref = rawValue.match(/^\$\{(_[A-Z0-9_]+)\}$/)
-      const value = ref ? substitutions[ref[1]] : rawValue
-      if (value === 'true') flags[key] = 'true'
+      const [key, value] = resolveEnvEntry(entry, substitutions)
+      if (BACKEND_FLAG_ALLOWLIST.includes(key) && value === 'true') flags[key] = value
     }
   }
   return flags
+}
+
+/** @returns {Record<string, string>} all top-level `substitutions` (names keep the underscore) */
+function readSubstitutions(text) {
+  /** @type {Record<string, string>} */
+  const substitutions = {}
+  let inBlock = false
+  for (const line of text.split('\n')) {
+    if (/^\S/.test(line)) inBlock = /^substitutions:\s*$/.test(line)
+    const match = inBlock ? line.match(/^ {2}(_[A-Z0-9_]+):\s*(.*)$/) : null
+    if (match) {
+      substitutions[match[1]] = match[2].replace(/\s+#.*$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
+    }
+  }
+  return substitutions
+}
+
+/** @returns {[string, string]} key and value of `KEY=value`, a `${_SUB}` value resolved */
+function resolveEnvEntry(entry, substitutions) {
+  const eq = entry.indexOf('=')
+  if (eq < 0) return ['', '']
+  const rawValue = entry.slice(eq + 1).trim()
+  const ref = rawValue.match(/^\$\{(_[A-Z0-9_]+)\}$/)
+  return [entry.slice(0, eq).trim(), ref ? (substitutions[ref[1]] ?? '') : rawValue]
 }
 
 /**
