@@ -431,6 +431,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_NO_CHANGES": {
       "public": false,
       "params": []
@@ -517,6 +521,10 @@
     },
     "DRY_RUN_NOT_SUPPORTED": {
       "public": true,
+      "params": []
+    },
+    "DUNNING_BLOCK_REASON_REQUIRED": {
+      "public": false,
       "params": []
     },
     "DUPLICATE_CUSTOMER": {

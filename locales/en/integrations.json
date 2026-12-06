@@ -11,6 +11,7 @@
       "A30902": "The user is not linked.",
       "A30903": "This module is not enabled.",
       "A30904": "You do not have permission for this.",
+      "A20103": "Site change only via transfer order.",
       "A10602": "Enter a tread depth for every tyre.",
       "A10603": "The DOT code is not valid.",
       "A20602": "This storage location is already occupied.",
@@ -23,7 +24,8 @@
       "A20705": "Add parts in the workshop order.",
       "A20706": "No stock is reserved for this line.",
       "A20707": "No free workshop tote is available.",
-      "A20708": "Not all lines are fully available. Nothing was issued."
+      "A20708": "Not all lines are fully available. Nothing was issued.",
+      "A10502": "The count is not a valid number."
     },
     "orders": {
       "serviceOrder": "Workshop order",

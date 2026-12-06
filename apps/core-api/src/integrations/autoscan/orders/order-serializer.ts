@@ -59,8 +59,21 @@ const storageInfo = (s: OrderStorageView, unit: string) =>
     serializeField('Unit', unit),
   ]);
 
-/** `ArticleBase` of the line's article, then the bins it can be taken from (`LineItemArticleInfo`). */
-function articleInfo(line: OrderLineView): string {
+/** The article fields of a line item's `LineItemArticleInfo`. */
+export type LineArticle = {
+  sku: string;
+  externalArticleId: string | null;
+  name: string;
+  unit: string;
+  ean: string | null;
+  oemNumbers: string[];
+};
+
+/** `ArticleBase` of a line's article, then the bins it can be taken from (`LineItemArticleInfo`). */
+export function serializeLineArticle(
+  line: LineArticle,
+  actualStorages: readonly string[],
+): string {
   const codes = [line.ean, ...line.oemNumbers, line.sku].filter(
     (c): c is string => !!c,
   );
@@ -86,10 +99,7 @@ function articleInfo(line: OrderLineView): string {
       serializeField('ExpirationDateMode', 'None'),
     ]),
     serializeGroup('Images', []),
-    serializeGroup(
-      'ActualStorages',
-      line.storages.map((s) => storageInfo(s, line.unit)),
-    ),
+    serializeGroup('ActualStorages', actualStorages),
   ]);
 }
 
@@ -104,7 +114,10 @@ function articleLineItem(order: OrderView, line: OrderLineView): string {
       'StoragesToPickFrom',
       line.storages.map((s) => storageInfo(s, line.unit)),
     ),
-    articleInfo(line),
+    serializeLineArticle(
+      line,
+      line.storages.map((s) => storageInfo(s, line.unit)),
+    ),
   ]);
 }
 
