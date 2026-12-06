@@ -39,7 +39,7 @@ export function LoanerReturnDialog({ booking, onClose }: Props) {
 function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { t } = useTranslation('workshop')
   const returnLoaner = useReturnLoanerBooking()
-  const { data: preview } = useLoanerReturnCostPreview(booking?.id ?? null)
+  const { data: preview, isError: previewFailed } = useLoanerReturnCostPreview(booking?.id ?? null)
   const [odometer, setOdometer] = useState('')
   const [fuel, setFuel] = useState('')
   const [damageNotes, setDamageNotes] = useState('')
@@ -72,7 +72,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
     event.preventDefault()
     if (!booking || !validate()) return
     try {
-      await returnLoaner.mutateAsync({
+      const result = await returnLoaner.mutateAsync({
         id: booking.id,
         data: {
           odometerIn: Number(odometer),
@@ -81,7 +81,11 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
           ...(preview && costForm ? buildReturnCostPayload(costForm, preview) : {}),
         },
       })
-      toast.success(t('loaner.toast.returnSuccess'))
+      if (result?.feeOutcome === 'ORDER_INVOICED') {
+        toast.warning(t('loaner.toast.returnOrderInvoiced'))
+      } else {
+        toast.success(t('loaner.toast.returnSuccess'))
+      }
       onClose()
     } catch (error) {
       toast.error(getErrorMessage(error, t('loaner.toast.returnFailed')))
@@ -118,6 +122,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
           {preview && costForm ? (
             <LoanerReturnCostSection preview={preview} fuelIn={fuel} form={costForm} onChange={setCostForm} />
           ) : null}
+          {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}
           <div className='space-y-2'>
             <Label htmlFor='return-damage'>{t('loaner.damageIn')}</Label>
             <textarea
@@ -133,7 +138,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
                 {t('actions.cancel')}
               </Button>
             </DialogClose>
-            <Button type='submit' className='h-11 px-6 text-base' disabled={returnLoaner.isPending}>
+            <Button type='submit' className='h-11 px-6 text-base' disabled={returnLoaner.isPending || previewFailed}>
               {t('loaner.saveReturn')}
             </Button>
           </DialogFooter>

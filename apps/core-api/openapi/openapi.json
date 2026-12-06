@@ -41581,6 +41581,10 @@
           },
           "orderInvoiced": {
             "type": "boolean"
+          },
+          "splitInvoicingEnabled": {
+            "type": "boolean",
+            "description": "Only with split invoicing can goodwill/warranty be booked as cost bearer."
           }
         },
         "required": [
@@ -41591,7 +41595,8 @@
           "suggestedCents",
           "fuelOut",
           "workshopOrderId",
-          "orderInvoiced"
+          "orderInvoiced",
+          "splitInvoicingEnabled"
         ]
       },
       "ReturnLoanerBookingDto": {

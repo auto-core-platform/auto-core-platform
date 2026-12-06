@@ -16,6 +16,7 @@ const preview: LoanerReturnCostPreview = {
   fuelOut: 80,
   workshopOrderId: 'order-1',
   orderInvoiced: false,
+  splitInvoicingEnabled: true,
 }
 
 describe('loaner return cost', () => {
@@ -33,9 +34,14 @@ describe('loaner return cost', () => {
     expect(checkLoanerReturnCost(form, preview)).toBe('ok')
     expect(buildReturnCostPayload(form, preview)).toEqual({
       costBearer: 'CUSTOMER',
-      feeCents: 11700,
+      feeCents: undefined,
       feeReason: undefined,
     })
+  })
+
+  it('sends the amount when it differs from the proposal', () => {
+    const form = { ...initialReturnCostForm(preview), amount: '100', reason: 'Tank' }
+    expect(buildReturnCostPayload(form, preview).feeCents).toBe(10000)
   })
 
   it('needs a reason for 0, a changed amount or a non-customer bearer', () => {

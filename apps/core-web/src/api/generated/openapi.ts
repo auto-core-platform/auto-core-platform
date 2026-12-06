@@ -12367,6 +12367,8 @@ export interface components {
             fuelOut: number | null;
             workshopOrderId: string | null;
             orderInvoiced: boolean;
+            /** @description Only with split invoicing can goodwill/warranty be booked as cost bearer. */
+            splitInvoicingEnabled: boolean;
         };
         ReturnLoanerBookingDto: {
             odometerIn: number;

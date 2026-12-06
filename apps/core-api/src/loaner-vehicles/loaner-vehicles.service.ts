@@ -15,6 +15,7 @@ import {
   buildLoanerFeeLineItemData,
   LOANER_FEE_DESCRIPTION,
 } from '../workshop/workshop-loaner-fee.helpers.js';
+import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -692,6 +693,7 @@ export class LoanerVehiclesService {
     );
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await assertSplitInvoicingAllowedFor(tx, tenantId, [fee.costBearer]);
       const result = await tx.loanerBooking.updateMany({
         where: {
           tenant_id: tenantId,
@@ -826,8 +828,13 @@ export class LoanerVehiclesService {
           select: { status: true },
         })
       : null;
+    const settings = await this.prisma.financeSettings.findFirst({
+      where: { tenant_id: tenantId },
+      select: { split_invoicing_enabled: true },
+    });
     return {
       ...cost,
+      splitInvoicingEnabled: settings?.split_invoicing_enabled === true,
       fuelOut: booking.fuel_out,
       workshopOrderId: booking.workshop_order_id,
       orderInvoiced: order?.status === WorkshopOrderStatus.INVOICED,

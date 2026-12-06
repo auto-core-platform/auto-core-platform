@@ -46,9 +46,12 @@ export function buildReturnCostPayload(
   form: LoanerReturnCostForm,
   preview: LoanerReturnCostPreview,
 ): Pick<ReturnLoanerBookingPayload, 'costBearer' | 'feeCents' | 'feeReason'> {
+  const cents = parseEuroToCents(form.amount)
+  // The proposal can move between preview and save (day boundary): an untouched proposal is left to the server.
+  const keepsProposal = form.bearer === 'CUSTOMER' && cents === preview.suggestedCents
   return {
     costBearer: form.bearer,
-    feeCents: parseEuroToCents(form.amount) ?? preview.suggestedCents,
+    feeCents: keepsProposal || cents == null ? undefined : cents,
     feeReason: form.reason.trim() || undefined,
   }
 }

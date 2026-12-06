@@ -108,6 +108,7 @@ const returnCostPreview = {
   fuelOut: 80,
   workshopOrderId: 'order-1',
   orderInvoiced: false,
+  splitInvoicingEnabled: true,
 }
 
 describe('LoanerVehiclesPage', () => {
@@ -311,9 +312,10 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(returnMutate).toHaveBeenCalledWith({
         id: 'booking-handed',
-        data: expect.objectContaining({ costBearer: 'CUSTOMER', feeCents: 11700 }),
+        data: expect.objectContaining({ costBearer: 'CUSTOMER' }),
       })
     })
+    expect(returnMutate.mock.calls[0][0].data.feeCents).toBeUndefined()
   })
 
   it('WHEN the cost is set to 0 THEN a reason is required before saving', async () => {
@@ -333,6 +335,26 @@ describe('LoanerVehiclesPage', () => {
         data: expect.objectContaining({ feeCents: 0, feeReason: 'Kulanz' }),
       })
     })
+  })
+
+  it('WHEN split invoicing is off THEN goodwill and manufacturer are not offered', () => {
+    vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
+      data: { ...returnCostPreview, splitInvoicingEnabled: false },
+    } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
+    openReturnDialog()
+    fireEvent.click(screen.getByLabelText('Kostenträger'))
+    expect(screen.getByRole('option', { name: 'Kunde' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Kulanz/ })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the cost preview fails THEN saving is blocked with a message', () => {
+    vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
+      data: undefined,
+      isError: true,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
+    openReturnDialog()
+    expect(screen.getByText('Kosten konnten nicht berechnet werden.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Rückgabe speichern' })).toBeDisabled()
   })
 
   it('WHEN no order is linked THEN the dialog says the cost is not booked', () => {

@@ -1237,7 +1237,8 @@
       "cost": {
         "amountInvalid": "Ungültiger Kostenbetrag",
         "reasonRequired": "Grund für abweichende Kosten angeben"
-      }
+      },
+      "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
     },
     "cost": {
       "title": "Kosten",
@@ -1259,7 +1260,8 @@
         "CUSTOMER": "Kunde",
         "GOODWILL": "Kulanz (Haus)",
         "WARRANTY": "Hersteller"
-      }
+      },
+      "previewFailed": "Kosten konnten nicht berechnet werden."
     }
   },
   "taskList": {

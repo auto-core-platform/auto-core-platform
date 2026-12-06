@@ -102,6 +102,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     fuelOut: 80,
     workshopOrderId: 'order-1',
     orderInvoiced: false,
+    splitInvoicingEnabled: true,
   }
 
   async function setupReturnRoutes(
@@ -163,8 +164,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
-    await expect.poll(() => returnBody?.feeCents).toBe(11700)
-    expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', odometerIn: 15100, fuelIn: 20 })
+    await expect.poll(() => returnBody?.odometerIn).toBe(15100)
+    expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 20 })
+    expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
   })
 
@@ -211,7 +213,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     }))
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect(page.getByRole('heading', { name: 'Rückgabe protokollieren' })).toBeVisible()
-    await expect(page.getByText('Rückgabe fehlgeschlagen').or(page.getByText('A reason is required.')).first()).toBeVisible()
+    await expect(page.getByText('Rückgabe fehlgeschlagen', { exact: true })).toBeVisible()
     await testInfo.attach('loaner-return-cost-error-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',

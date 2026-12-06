@@ -1,4 +1,8 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { CostBearer, LoanerBookingStatus } from '@prisma/client';
 import { LOANER_FEE_REASON_REQUIRED } from './loaner.constants.js';
 import { setLoanerNowForTests } from './loaner-clock.js';
@@ -35,6 +39,7 @@ function setup(options: {
   orderId: string | null;
   orderStatus?: string;
   assertWriteAccess?: jest.Mock;
+  split?: boolean;
 }) {
   const lineCreate = jest.fn().mockResolvedValue({});
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -42,9 +47,17 @@ function setup(options: {
     loanerBooking: {
       updateMany,
       findFirstOrThrow: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
-      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
     },
-    loanerVehicle: { updateMany: jest.fn(), findFirst: jest.fn() },
+    loanerVehicle: {
+      findFirst: jest.fn().mockResolvedValue({ status: 'ON_LOAN' }),
+      update: jest.fn().mockResolvedValue({}),
+    },
+    financeSettings: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ split_invoicing_enabled: options.split ?? true }),
+    },
     workshopOrder: {
       findFirst: jest
         .fn()
@@ -62,6 +75,7 @@ function setup(options: {
       findFirst: jest.fn().mockResolvedValue({ daily_rate_cents: 3900 }),
     },
     workshopOrder: tx.workshopOrder,
+    financeSettings: tx.financeSettings,
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new LoanerVehiclesService(
@@ -70,10 +84,6 @@ function setup(options: {
     { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
     { assertWriteAccess: options.assertWriteAccess ?? jest.fn() } as never,
   );
-  const syncStub = service as unknown as {
-    syncLoanerVehicleStatus: jest.Mock;
-  };
-  syncStub.syncLoanerVehicleStatus = jest.fn().mockResolvedValue(undefined);
   return { service, lineCreate, updateMany, prisma };
 }
 
@@ -160,6 +170,36 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     }
   });
 
+  it('rejects goodwill/warranty when split invoicing is off and books nothing', async () => {
+    const { service, lineCreate, updateMany } = setup({
+      orderId: 'o-1',
+      split: false,
+    });
+    await expect(
+      service.returnBooking('b-1', {
+        ...dto,
+        costBearer: CostBearer.GOODWILL,
+        feeReason: 'Kulanz',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(lineCreate).not.toHaveBeenCalled();
+  });
+
+  it('still books a customer line when split invoicing is off', async () => {
+    const { service } = setup({ orderId: 'o-1', split: false });
+    expect((await service.returnBooking('b-1', dto)).feeOutcome).toBe('ATTACHED');
+  });
+
+  it('keeps an unchanged return valid when the day boundary passes after the preview', async () => {
+    const { service, lineCreate } = setup({ orderId: 'o-1' });
+    // preview at 08:59 on day 3 (3 days), save at 09:01 (4 days)
+    setLoanerNowForTests(new Date('2026-10-13T09:01:00.000Z'));
+    const result = await service.returnBooking('b-1', dto);
+    expect(result.feeOutcome).toBe('ATTACHED');
+    expect(Number(lineCreate.mock.calls[0][0].data.quantity)).toBe(4);
+  });
+
   it('previews the cost by actual duration', async () => {
     const { service } = setup({ orderId: 'o-1', orderStatus: 'INVOICED' });
     const preview = await service.getReturnCostPreview('b-1');
@@ -171,6 +211,7 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
       fuelOut: 80,
       workshopOrderId: 'o-1',
       orderInvoiced: true,
+      splitInvoicingEnabled: true,
     });
   });
 

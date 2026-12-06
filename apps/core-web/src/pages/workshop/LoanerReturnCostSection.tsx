@@ -67,7 +67,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, onChange }: Pro
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {BEARERS.map((bearer) => (
+              {BEARERS.filter((bearer) => bearer === 'CUSTOMER' || preview.splitInvoicingEnabled).map((bearer) => (
                 <SelectItem key={bearer} value={bearer}>
                   {t(`loaner.cost.bearers.${bearer}`)}
                 </SelectItem>

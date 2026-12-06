@@ -1237,7 +1237,8 @@
       "cost": {
         "amountInvalid": "Invalid cost amount",
         "reasonRequired": "Reason needed for changed cost"
-      }
+      },
+      "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
     },
     "cost": {
       "title": "Cost",
@@ -1259,7 +1260,8 @@
         "CUSTOMER": "Customer",
         "GOODWILL": "Goodwill (house)",
         "WARRANTY": "Manufacturer"
-      }
+      },
+      "previewFailed": "Cost could not be calculated."
     }
   },
   "taskList": {

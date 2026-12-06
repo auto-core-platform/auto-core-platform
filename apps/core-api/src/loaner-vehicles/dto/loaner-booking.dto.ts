@@ -176,6 +176,12 @@ export class LoanerReturnCostPreviewDto {
 
   @ApiProperty()
   orderInvoiced!: boolean;
+
+  @ApiProperty({
+    description:
+      'Only with split invoicing can goodwill/warranty be booked as cost bearer.',
+  })
+  splitInvoicingEnabled!: boolean;
 }
 
 export class LoanerOverdueQueryDto {
