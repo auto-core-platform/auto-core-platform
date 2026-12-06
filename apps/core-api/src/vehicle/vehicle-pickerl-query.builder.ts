@@ -3,6 +3,12 @@ import type {
   PickerlDueListExportQueryDto,
   PickerlDueListQueryDto,
 } from './dto/pickerl-due-list.dto.js';
+import { normalizePhone } from '../customer/customer-phone.util.js';
+import {
+  customerNameTermWhere,
+  splitSearchTerms,
+} from '../workshop/workshop-customer-name-search.helpers.js';
+import { normalizePlate } from './vehicle-plate.util.js';
 import {
   addMonths,
   compareUtcDates,
@@ -12,6 +18,8 @@ import {
   toYearMonthFromDate,
 } from './pickerl/pickerl-date.util.js';
 import { PICKERL_RULE_SETS } from './pickerl/pickerl-rule-sets.js';
+
+const MIN_PHONE_SEARCH_DIGITS = 5;
 
 export type VehiclePickerlQuery =
   PickerlDueListQueryDto | PickerlDueListExportQueryDto;
@@ -52,7 +60,57 @@ export class VehiclePickerlQueryBuilder {
       where.OR = this.buildWindowBranches(query, today, windowEndDate);
     }
 
+    const searchWhere = this.buildSearchWhere(query.search);
+    if (searchWhere) {
+      where.AND = [searchWhere];
+    }
+
     return { where, windowEndDate };
+  }
+
+  /**
+   * Server-side search over all candidates (AUT-1804): normalised plate ("w pk 20" finds W-PK20), VIN,
+   * customer name (every word must hit a name column, any order), make and model, phone digits and email.
+   */
+  static buildSearchWhere(
+    search: string | undefined,
+  ): Prisma.VehicleWhereInput | null {
+    const text = search?.trim();
+    if (!text) {
+      return null;
+    }
+    const or: Prisma.VehicleWhereInput[] = [];
+    const plateNormalized = normalizePlate(text);
+    if (plateNormalized) {
+      or.push({ plate_normalized: { contains: plateNormalized } });
+    }
+    or.push({ plate: { contains: text, mode: 'insensitive' } });
+    const vinCompact = text.replace(/\s+/g, '');
+    or.push({ vin: { contains: vinCompact, mode: 'insensitive' } });
+
+    const terms = splitSearchTerms(text);
+    // Every word must hit make or model, so "VW Golf" finds a Golf of make VW.
+    or.push({
+      AND: terms.map((term) => ({
+        OR: [
+          { make: { contains: term, mode: 'insensitive' } },
+          { model: { contains: term, mode: 'insensitive' } },
+        ],
+      })),
+    });
+    const customer: Prisma.CustomerWhereInput[] = [
+      { AND: terms.map(customerNameTermWhere) },
+      { email: { contains: text, mode: 'insensitive' } },
+    ];
+    if (/^[\d\s+/().-]+$/.test(text)) {
+      const digits = normalizePhone(text);
+      // Short digit runs are plate or year fragments, not phone numbers.
+      if (digits && digits.length >= MIN_PHONE_SEARCH_DIGITS) {
+        customer.push({ phone_digits: { contains: digits } });
+      }
+    }
+    or.push({ customer: { OR: customer } });
+    return { OR: or };
   }
 
   static isWithinWindow(

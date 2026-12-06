@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
+import { DE_VEHICLES } from './helpers/de-vehicles'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 
 /** AUT-754 & AUT-1051: settings grouped overview, search, section subpages, and phone layout. */
@@ -164,7 +165,7 @@ test.describe('Empty states and tables on a phone (AUT-754)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/vehicles/pickerl-due')
-    const search = page.getByPlaceholder(/Suche in geladenen Zeilen/)
+    const search = page.getByPlaceholder(DE_VEHICLES.pickerlDue.searchPlaceholder)
     await expect(search).toBeVisible()
     expect((await search.boundingBox())!.width).toBeGreaterThanOrEqual(320)
   })
