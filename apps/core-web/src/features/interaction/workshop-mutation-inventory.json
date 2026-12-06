@@ -229,6 +229,12 @@
       "serverConfirmedReason": "Part request reserves or shortages stock; contested allocation is server-authoritative."
     },
     {
+      "operationId": "mechanic.task.part.receive",
+      "owningHook": "useReceivePart",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Receiving books staged stock out of the job tote on the ledger; the server decides what was staged."
+    },
+    {
       "operationId": "mechanic.task.media.upload-policy",
       "owningHook": "useCreateMediaUploadPolicy",
       "classification": "server-confirmed",

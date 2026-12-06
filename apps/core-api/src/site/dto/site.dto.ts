@@ -435,6 +435,23 @@ export class UpdateSiteDto {
   @IsString()
   addressCountry?: string;
 
+  @ApiPropertyOptional({ example: 'Europe/Vienna' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  timezone?: string;
+
+  @ApiPropertyOptional({ example: 'AT' })
+  @IsOptional()
+  @IsIn(SUPPORTED_LEGAL_ENTITY_COUNTRIES)
+  holidayCountryIso?: SupportedLegalEntityCountry;
+
+  @ApiPropertyOptional({ description: 'Empty string clears the value.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  holidaySubdivisionCode?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

@@ -1,4 +1,8 @@
-import type { Prisma, WorkshopOrderStatus } from '@prisma/client';
+import type {
+  Prisma,
+  SalesOrderStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 
 export type OrderStorageView = {
   code: string;
@@ -34,9 +38,11 @@ export type OrderLineView = {
 export type OrderJobView = { id: string; sequence: number; title: string };
 
 export type OrderView = {
+  /** Which document the contract order is; a sales order has no jobs and no tote. */
+  kind: 'workshop' | 'sales';
   id: string;
   orderNumber: string;
-  status: WorkshopOrderStatus;
+  status: WorkshopOrderStatus | SalesOrderStatus;
   customerName: string;
   createdAt: Date;
   stagingLocationId: string | null;

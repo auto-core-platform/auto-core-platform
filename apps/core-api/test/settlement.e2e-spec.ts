@@ -163,6 +163,37 @@ describe('Settlement credit-note block (e2e)', () => {
     };
   }
 
+  async function createFinalizedSalesOrderInvoice() {
+    const orderRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            description: 'Spark plug',
+            quantity: 4,
+            unit_price: 10,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    await tenantPrisma.salesOrder.updateMany({
+      where: { id: orderRes.body.id },
+      data: { status: 'CONFIRMED' },
+    });
+    const draftRes = await request(app.getHttpServer())
+      .post(`/api/sales-orders/${orderRes.body.id}/create-invoice`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const finalizedRes = await request(app.getHttpServer())
+      .put(`/api/sales/invoices/${draftRes.body.id}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    return finalizedRes.body as { id: string; total_gross: string };
+  }
+
   async function createCreditNote(
     invoiceId: string,
     invoiceDate: string,
@@ -411,6 +442,34 @@ describe('Settlement credit-note block (e2e)', () => {
       Number(invoice.total_gross),
     );
   });
+
+  it.each(['CASH', 'CARD'] as const)(
+    'WHEN an invoice from a sales order (counter sale) is settled with %s THEN it is PAID and nothing is outstanding',
+    async (method) => {
+      const invoice = await createFinalizedSalesOrderInvoice();
+      const stored = await tenantPrisma.invoice.findFirstOrThrow({
+        where: { id: invoice.id },
+      });
+      expect(stored.status).toBe(InvoiceStatus.FINALIZED);
+      expect(stored.workshop_order_id).toBeNull();
+      expect(stored.sales_order_id).not.toBeNull();
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ idempotencyKey: randomUUID(), method })
+        .expect(201);
+
+      expect(res.body.payment?.status).toBe('SETTLED');
+      expect(res.body.invoiceStatus).toBe('PAID');
+
+      const read = await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(Number(read.body.outstanding)).toBe(0);
+    },
+  );
 
   it('WHEN a user without the settlement permission requests settlement THEN the API still returns 403', async () => {
     const invoice = await createIssuedWorkshopInvoice();

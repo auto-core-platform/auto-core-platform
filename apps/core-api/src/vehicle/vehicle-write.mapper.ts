@@ -4,7 +4,7 @@ import type { UpdateVehicleDto } from './dto/update-vehicle.dto.js';
 import {
   VEHICLE_IDENTITY_RESET,
   normalizeVehicleIdentityValue,
-  normalizeVehicleIdentityValueOrNull,
+  normalizeVehicleVin,
 } from './vehicle-identity.util.js';
 
 export interface ExistingVehicleIdentity {
@@ -23,9 +23,7 @@ export function buildVehicleCreatePayload(
 
   return {
     ...scalarData,
-    ...(vin !== undefined
-      ? { vin: normalizeVehicleIdentityValueOrNull(vin) }
-      : {}),
+    ...(vin !== undefined ? { vin: normalizeVehicleVin(vin) } : {}),
     ...(custom_fields !== undefined
       ? { custom_fields: custom_fields as Prisma.InputJsonValue }
       : {}),
@@ -46,9 +44,7 @@ export function buildVehicleUpdatePayload(
 
   return {
     ...scalarData,
-    ...(vin !== undefined
-      ? { vin: normalizeVehicleIdentityValueOrNull(vin) }
-      : {}),
+    ...(vin !== undefined ? { vin: normalizeVehicleVin(vin) } : {}),
     ...(custom_fields !== undefined
       ? { custom_fields: custom_fields as Prisma.InputJsonValue }
       : {}),
@@ -65,8 +61,8 @@ export function hasVehicleIdentityChanged(
 ): boolean {
   const vinChanged =
     updateVehicleDto.vin !== undefined &&
-    normalizeVehicleIdentityValue(existingVehicle.vin) !==
-      normalizeVehicleIdentityValue(updateVehicleDto.vin);
+    (normalizeVehicleVin(existingVehicle.vin) ?? '') !==
+      (normalizeVehicleVin(updateVehicleDto.vin) ?? '');
 
   const plateChanged =
     updateVehicleDto.plate !== undefined &&

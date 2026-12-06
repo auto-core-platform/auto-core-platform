@@ -209,6 +209,7 @@
     "qrAriaLabel": "RKSV QR code",
     "paymentBadge": "Payment {{status}}",
     "receiptBadge": "Receipt {{status}}",
+    "methodLabel": "Payment method",
     "methodCash": "Cash",
     "methodCard": "Card",
     "externalReceiptNo": "External receipt no.",
@@ -267,6 +268,8 @@
       "noVendorBrands": "No vendor brands configured.",
       "noPartsForBrands": "No parts found for this vendor's brands.",
       "partsGroup": "Parts",
+      "unitCostLabel": "Cost {{price}}",
+      "unitCostMissing": "No cost",
       "qtyPlaceholder": "Qty",
       "addButton": "+ Add",
       "quickAddLabel": "Add item",
@@ -290,6 +293,7 @@
         "updateItemFailed": "Failed to update item",
         "itemAdded": "Item added to PO",
         "addItemFailed": "Failed to add item",
+        "unitCostMissing": "No purchase cost on file",
         "cannotReduceBelowReceived": "Cannot reduce quantity below {{received}} already received",
         "itemDeleted": "Item deleted",
         "deleteItemFailed": "Failed to delete item",
@@ -316,14 +320,16 @@
       "deleteConfirm": "Are you sure you want to delete this bill?",
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
-      "statusUnpaid": "Unpaid"
+      "statusUnpaid": "Unpaid",
+      "statusPartiallyPaid": "Partially paid",
+      "openAmount": "Open {{amount}}"
     },
     "detail": {
       "loading": "Loading bill details…",
       "loadFailed": "Failed to load bill. It might have been deleted.",
-      "markedPaid": "Bill marked as paid",
-      "markPaidFailed": "Failed to mark as paid",
-      "lineItems": "Line items"
+      "lineItems": "Line items",
+      "paidAmount": "Paid",
+      "openAmount": "Open"
     },
     "form": {
       "logNewTitle": "Log new bill",
@@ -353,6 +359,8 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "addFreeLine": "Add “{{text}}” as free line (Enter)",
+      "quickCost": {"freight": "Freight", "packaging": "Packaging", "deposit": "Deposit"},
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
@@ -368,6 +376,32 @@
         "itemAdded": "Item added to bill",
         "lineRemoved": "Line removed",
         "lineRemoveFailed": "Failed to remove line"
+      }
+    },
+    "payment": {
+      "title": "Record payment",
+      "open": "Open: {{amount}}",
+      "date": "Payment date",
+      "amount": "Amount",
+      "discount": "Discount",
+      "note": "Note",
+      "save": "Save payment",
+      "recorded": "Payment recorded",
+      "recordFailed": "Could not record payment",
+      "history": "Payment history",
+      "cancel": "Cancel",
+      "cancelTitle": "Cancel payment",
+      "cancelReason": "Reason",
+      "cancelConfirm": "Cancel payment",
+      "cancelled": "Payment cancelled",
+      "cancelFailed": "Could not cancel payment",
+      "discountShort": "Discount {{amount}}",
+      "cancelledBy": "Cancelled by {{user}}: {{reason}}",
+      "errors": {
+        "dateRequired": "Choose a date.",
+        "amountInvalid": "Enter an amount above 0.",
+        "exceedsOpen": "At most {{open}} possible.",
+        "reasonRequired": "Enter a reason."
       }
     }
   },
@@ -507,6 +541,10 @@
     "noSuggestions": "No matching invoice suggestion found.",
     "outstandingLabel": "Open: {{amount}}",
     "suggestedLabel": "Suggested: {{amount}}",
+    "partialBadge": "Partial",
+    "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
+    "remainingInvoiceLabel": "Invoice left: {{amount}}",
+    "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
     "confidence": {
       "check": "Check",
@@ -532,6 +570,7 @@
       "title": "Undo allocation?",
       "ignoreTitle": "Restore ignored transaction?",
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
+      "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
       "confirm": "Undo"
     },
@@ -540,6 +579,7 @@
     },
     "toast": {
       "confirmed": "Matched invoice {{invoiceNumber}}.",
+      "confirmedPartial": "Matched invoice {{invoiceNumber}}. {{remaining}} left.",
       "confirmFailed": "Failed to confirm match.",
       "ignored": "Transaction ignored.",
       "ignoreFailed": "Failed to ignore transaction.",

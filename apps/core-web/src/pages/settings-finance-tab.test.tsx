@@ -59,6 +59,7 @@ function FinanceTabHarness({ canEdit }: { canEdit: boolean }) {
 
 describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 6, 10, 0, 0) })
     mockSettings.lock_date = '2025-12-31T00:00:00.000Z'
     mockMutateAsync.mockReset()
     mockMutateAsync.mockResolvedValue(mockSettings)
@@ -66,6 +67,7 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
 
   // AUT-1007 Scenario 5: non-admin (e.g. SALES) sees read-only fields
@@ -116,13 +118,10 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
     fireEvent.change(lockDateInput, { target: { value: '31.10.2026' } })
     fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
 
-    const dialog = await screen.findByRole('alertdialog')
+    await screen.findByRole('alertdialog')
     expect(mockMutateAsync).not.toHaveBeenCalled()
 
-    fireEvent.click(
-      dialog.querySelector('button:last-child') ??
-        screen.getByRole('button', { name: deSettings.finance.lockDialog.confirm }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.lockDialog.confirm }))
 
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -131,5 +130,69 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
         next_invoice_number: 1001,
       })
     })
+  })
+  // AUT-1639: a lock date today or later is rejected at the field and never sent
+  it.each([
+    { label: 'today', typed: '06.12.2026' },
+    { label: 'a future date', typed: '31.12.2026' },
+  ])('shows a field error and does not save when lock_date is $label', ({ typed }) => {
+    mockSettings.lock_date = null
+    render(<FinanceTabHarness canEdit={true} />)
+
+    fireEvent.change(screen.getByLabelText(deSettings.finance.fiscal.lockDate), { target: { value: typed } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deSettings.finance.fiscal.lockDateNotPast)
+    fireEvent.submit(screen.getByRole('button', { name: deSettings.finance.saveChanges }).closest('form')!)
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('names the chosen lock date in the confirmation dialog', async () => {
+    mockSettings.lock_date = null
+    render(<FinanceTabHarness canEdit={true} />)
+
+    fireEvent.change(screen.getByLabelText(deSettings.finance.fiscal.lockDate), { target: { value: '30.11.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Alle Buchungen bis einschließlich 30.11.2026 werden dauerhaft gesperrt.')
+  })
+
+  it('fills the end of last month with the quick pick and saves it after confirming', async () => {
+    mockSettings.lock_date = null
+    render(<FinanceTabHarness canEdit={true} />)
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.fiscal.previousMonthEnd }))
+    expect(screen.getByLabelText(deSettings.finance.fiscal.lockDate)).toHaveValue('30.11.2026')
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+
+    await screen.findByRole('alertdialog')
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.lockDialog.confirm }))
+
+    await waitFor(() => {
+      expect(mockMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lock_date: '2026-11-30' }))
+    })
+  })
+
+  it('keeps saving other settings when the stored lock_date is already today or later', async () => {
+    mockSettings.lock_date = '2026-12-31T00:00:00.000Z'
+    render(<FinanceTabHarness canEdit={true} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.prefix), { target: { value: 'RE-X-' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+
+    await waitFor(() => {
+      expect(mockMutateAsync).toHaveBeenCalledWith({ invoice_prefix: 'RE-X-', next_invoice_number: 1001 })
+    })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('hides the quick pick when it would move an existing lock date back', () => {
+    mockSettings.lock_date = '2026-12-01T00:00:00.000Z'
+    render(<FinanceTabHarness canEdit={true} />)
+
+    expect(screen.queryByRole('button', { name: deSettings.finance.fiscal.previousMonthEnd })).not.toBeInTheDocument()
   })
 })

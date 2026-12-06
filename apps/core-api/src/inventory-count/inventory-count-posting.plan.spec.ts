@@ -12,6 +12,7 @@ type LineOverrides = {
   onHandAtCount?: number;
   currentOnHand?: number;
   currentReserved?: number;
+  countPostedSinceEntry?: boolean;
 };
 
 function line(overrides: LineOverrides): CountPostingLineInput {
@@ -25,10 +26,29 @@ function line(overrides: LineOverrides): CountPostingLineInput {
     onHandAtCount: new Decimal(overrides.onHandAtCount ?? 10),
     currentOnHand: new Decimal(overrides.currentOnHand ?? 10),
     currentReserved: new Decimal(overrides.currentReserved ?? 0),
+    countPostedSinceEntry: overrides.countPostedSinceEntry,
   };
 }
 
 describe('planInventoryCountPosting', () => {
+  it('books the first of two overlapping counts, blocks the second', () => {
+    const first = planInventoryCountPosting([
+      line({ countedQty: 3, onHandAtCount: 2, currentOnHand: 2 }),
+    ]);
+    const second = planInventoryCountPosting([
+      line({
+        countedQty: 3,
+        onHandAtCount: 2,
+        currentOnHand: 3,
+        countPostedSinceEntry: true,
+      }),
+    ]);
+
+    expect(first.rows.map((row) => row.difference.toString())).toEqual(['1']);
+    expect(second.rows).toEqual([]);
+    expect(second.alreadyBooked).toHaveLength(1);
+  });
+
   it('posts counted minus on-hand at the entry position', () => {
     const plan = planInventoryCountPosting([line({})]);
 

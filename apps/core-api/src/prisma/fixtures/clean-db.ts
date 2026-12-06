@@ -50,6 +50,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.webhookEndpoint.deleteMany(),
   },
   { table: 'scanner_writes', clean: (p) => p.scannerWrite.deleteMany() },
+  {
+    table: 'scanner_receipt_reversals',
+    clean: (p) => p.scannerReceiptReversal.deleteMany(),
+  },
   { table: 'scanner_receipts', clean: (p) => p.scannerReceipt.deleteMany() },
   {
     table: 'scanner_request_logs',
@@ -96,6 +100,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'parts_requisitions',
     clean: (p) => p.partsRequisition.deleteMany(),
+  },
+  {
+    table: 'purchase_invoice_payments',
+    clean: (p) => p.purchaseInvoicePayment.deleteMany(),
   },
   {
     table: 'purchase_invoice_lines',
