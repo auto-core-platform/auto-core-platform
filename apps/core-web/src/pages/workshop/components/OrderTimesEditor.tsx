@@ -25,8 +25,9 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
 
   const valid = isValidTime(start) && isValidTime(end) && end > start && (!times.endOnly || end > times.end)
 
-  const submit = async () => {
-    if (await times.save(start, end)) setOpen(false)
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (valid && (await times.save(start, end))) setOpen(false)
   }
 
   return (
@@ -43,7 +44,8 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
           {t('orderHeader.times.edit')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72 space-y-3" data-testid="order-times-editor">
+      <PopoverContent className="w-72" data-testid="order-times-editor">
+        <form className="space-y-3" onSubmit={submit}>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label htmlFor="order-times-start">{t('orderHeader.times.start')}</Label>
@@ -58,9 +60,10 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
         {!valid && start !== '' && end !== '' && (
           <p className="text-xs text-destructive" role="alert">{t('orderHeader.times.invalid')}</p>
         )}
-        <Button type="button" className="min-h-11 w-full" disabled={!valid || times.pending} onClick={submit} data-testid="order-times-save">
+        <Button type="submit" className="min-h-11 w-full" disabled={!valid || times.pending} data-testid="order-times-save">
           {t('orderHeader.times.save')}
         </Button>
+        </form>
       </PopoverContent>
     </Popover>
   )
