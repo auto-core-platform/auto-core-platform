@@ -15,6 +15,7 @@ import {
 } from '../scanner-request-resolver.service.js';
 import type { ScannerPrincipal } from '../scanner-principal.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
+import { ScannerWriteService } from '../scanner-write.service.js';
 import { collectScopeIds } from './storage-scope.js';
 
 /** Parts modules accept stock-enabled location types only (ADR-0044 section 4). */
@@ -49,6 +50,7 @@ export class ScannerTransferService {
     private readonly tenantContext: TenantContextService,
     private readonly stockMoves: StockMoveService,
     private readonly defaultLocations: CatalogItemDefaultLocationService,
+    private readonly scannerWrites: ScannerWriteService,
   ) {}
 
   /** Moves stock bin to bin, or into another warehouse of the same site. Returns the moved article's id. */
@@ -68,13 +70,33 @@ export class ScannerTransferService {
     );
     const from = await this.requestBin(target, input.fromStorageCode);
     const to = await this.bin(target.siteId, input.toStorageCode, targetScope);
-    await this.stockMoves.moveWithinSite({
-      itemId,
-      fromLocationId: from.id,
-      toLocationId: to.id,
-      quantity,
-      setAsDefault: input.setAsDefault,
-    });
+    const userId = context.tenantUserId;
+    if (!userId) {
+      throw refuse(principal, 'SCANNER_USER_NOT_LINKED');
+    }
+    // No scanner hint: a transfer response has no line or container to carry it (ADR-0044 section 7).
+    await this.scannerWrites.record(
+      {
+        installationRowId: context.installationRowId,
+        userId,
+        operation: 'TransferArticle',
+        catalogItemId: itemId,
+        quantity,
+        sourceLocationId: from.id,
+        targetLocationId: to.id,
+      },
+      (tx) =>
+        this.stockMoves.moveWithinSite(
+          {
+            itemId,
+            fromLocationId: from.id,
+            toLocationId: to.id,
+            quantity,
+            setAsDefault: input.setAsDefault,
+          },
+          tx,
+        ),
+    );
     return itemId;
   }
 

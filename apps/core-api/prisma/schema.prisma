@@ -240,6 +240,7 @@ model Tenant {
   scannerStorageMappings           ScannerStorageMapping[]
   catalogItemDefaultLocations      CatalogItemDefaultLocation[]
   scannerUserLinks                 ScannerUserLink[]
+  scannerWrites                    ScannerWrite[]
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
   pushPreferences                  PushPreference[]
@@ -381,6 +382,7 @@ model User {
   createdWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointCreatedBy")
   revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
+  scannerWrites                     ScannerWrite[]
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -1440,6 +1442,7 @@ model CatalogItem {
 
   laborPackageItems   LaborPackageItem[]
   salesOrderItemPicks SalesOrderItemPick[]
+  scannerWrites       ScannerWrite[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -1984,6 +1987,7 @@ model ScannerInstallation {
   created_at       DateTime                @default(now())
   storage_mappings ScannerStorageMapping[]
   request_logs     ScannerRequestLog[]
+  writes           ScannerWrite[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, integration_id, installation_id])
@@ -2058,6 +2062,37 @@ model ScannerRequestLog {
   @@index([tenant_id, created_at])
   @@index([tenant_id, integration_id, created_at])
   @@map("scanner_request_logs")
+}
+
+/// One scanner delta write and the ledger rows it created (ADR-0044 section 7). Holds NO request body.
+model ScannerWrite {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  scanner_installation_id String
+  installation            ScannerInstallation @relation(fields: [tenant_id, scanner_installation_id], references: [tenant_id, id], onDelete: Cascade)
+  user_id                 String
+  user                    User                @relation(fields: [user_id], references: [id])
+  operation               String
+  catalog_item_id         String
+  catalog_item            CatalogItem         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  /// Signed: the quantity added to the target (a transfer books its positive quantity).
+  quantity                Decimal             @db.Decimal(10, 3)
+  source_location_id      String?
+  target_location_id      String?
+  purchase_order_item_id  String?
+  putaway_line_id         String?
+  movement_group_id       String?
+  /// SHA-256 over operation, target line or article, bins and quantity. Matches likely resubmissions.
+  fingerprint             String
+  committed_at            DateTime            @default(now())
+  flagged_duplicate       Boolean             @default(false)
+  /// The earlier write this one repeats, for the back-office list.
+  duplicate_of_id         String?
+
+  @@index([tenant_id, scanner_installation_id, user_id, fingerprint, committed_at])
+  @@index([tenant_id, flagged_duplicate, committed_at])
+  @@map("scanner_writes")
 }
 
 model DecisionShadowLog {

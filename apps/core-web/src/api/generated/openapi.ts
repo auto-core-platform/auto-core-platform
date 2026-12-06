@@ -7685,6 +7685,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scanner-integrations/duplicate-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_listDuplicateWrites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scanner-integrations/{id}/requests": {
         parameters: {
             query?: never;
@@ -17015,6 +17031,29 @@ export interface components {
              * @description Staff user the scan runs as.
              */
             userId: string;
+        };
+        ScannerDuplicateWriteEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            operation: string;
+            userEmail: string;
+            /** Format: uuid */
+            catalogItemId: string;
+            articleNumber: string;
+            articleName: string;
+            quantity: string;
+            /** Format: date-time */
+            committedAt: string;
+            /** Format: date-time */
+            earlierCommittedAt: string | null;
+            /** Format: uuid */
+            movementGroupId: string | null;
+        };
+        ScannerDuplicateWritePageResponseDto: {
+            data: components["schemas"]["ScannerDuplicateWriteEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         ScannerRequestLogEntryResponseDto: {
             /** Format: uuid */
@@ -32137,6 +32176,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_listDuplicateWrites: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerDuplicateWritePageResponseDto"];
                 };
             };
         };

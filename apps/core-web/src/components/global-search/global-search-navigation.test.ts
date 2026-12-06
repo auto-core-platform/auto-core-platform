@@ -53,6 +53,8 @@ describe('global search navigation targets', () => {
     expect(admin).toContain('/settings/labor#price-groups')
     expect(sales).not.toContain('/settings/labor#price-groups')
     expect(admin).toContain('/settings/scanner')
+    expect(admin).toContain('/settings/scanner#duplicate-writes')
+    expect(sales).not.toContain('/settings/scanner#duplicate-writes')
     expect(sales).toContain('/settings/brands')
     expect(sales).not.toContain('/settings/team')
     expect(sales).not.toContain('/settings/api-keys')

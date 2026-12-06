@@ -24750,6 +24750,49 @@
         ]
       }
     },
+    "/api/scanner-integrations/duplicate-writes": {
+      "get": {
+        "operationId": "ScannerIntegrationController_listDuplicateWrites",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerDuplicateWritePageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
     "/api/scanner-integrations/{id}/requests": {
       "get": {
         "operationId": "ScannerIntegrationController_listRequests",
@@ -56420,6 +56463,86 @@
         "required": [
           "scannerUserId",
           "userId"
+        ]
+      },
+      "ScannerDuplicateWriteEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "userEmail": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "articleNumber": {
+            "type": "string"
+          },
+          "articleName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "committedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "earlierCommittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "movementGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "operation",
+          "userEmail",
+          "catalogItemId",
+          "articleNumber",
+          "articleName",
+          "quantity",
+          "committedAt",
+          "earlierCommittedAt",
+          "movementGroupId"
+        ]
+      },
+      "ScannerDuplicateWritePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerDuplicateWriteEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "ScannerRequestLogEntryResponseDto": {
