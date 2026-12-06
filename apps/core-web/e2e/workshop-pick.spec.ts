@@ -219,6 +219,106 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(row.getByText('WO-2026-0099', { exact: true })).toBeVisible()
   })
 
+  test('hides fully picked orders and counts only open lines in the queue at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const part = (id: string, itemNo: string, status: string) => ({
+      id,
+      type: 'PART',
+      catalogItemId: `catalog-${id}`,
+      itemNo,
+      description: itemNo,
+      qty: 2,
+      unitPrice: 10,
+      partExecutionStatus: status,
+    });
+    const task = (lineItems: unknown[]) => [
+      { id: 'task-1', title: 'Service', done: false, status: 'NOT_STARTED', mechanicNotes: '', lineItems },
+    ];
+    const doneOrder = createMockWorkshopOrder({
+      id: 'ws-done',
+      order_number: 'WO-2026-0003',
+      status: 'IN_PROGRESS',
+      tasks: task([part('l-done', 'BP-1014-ZF', 'STAGED')]),
+    });
+    const openOrder = createMockWorkshopOrder({
+      id: 'ws-open',
+      order_number: 'WO-2026-0004',
+      status: 'IN_PROGRESS',
+      tasks: task([part('l-staged', 'STAGED-1', 'STAGED'), part('l-open', 'OPEN-1', 'PENDING_PICK')]),
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([doneOrder, openOrder])),
+      });
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    const rows = page.locator('[data-table-row="true"]');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().getByText('WO-2026-0004', { exact: true })).toBeVisible();
+    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
+    await testInfo.attach('pick-queue-only-open-orders-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows an empty queue when every order is fully picked at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const doneOrder = createMockWorkshopOrder({
+      id: 'ws-done',
+      order_number: 'WO-2026-0003',
+      status: 'IN_PROGRESS',
+      tasks: [
+        {
+          id: 'task-1',
+          title: 'Service',
+          done: false,
+          status: 'NOT_STARTED',
+          mechanicNotes: '',
+          lineItems: [
+            {
+              id: 'l-done',
+              type: 'PART',
+              catalogItemId: 'catalog-1',
+              itemNo: 'BP-1014-ZF',
+              description: 'Brake pads',
+              qty: 2,
+              unitPrice: 10,
+              partExecutionStatus: 'CONSUMED',
+            },
+          ],
+        },
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([doneOrder])),
+      });
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
+    await testInfo.attach('pick-queue-empty-all-picked-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('should prefill required quantities and restore defaults via Pick All', async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
