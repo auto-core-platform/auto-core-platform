@@ -35,8 +35,8 @@ describe('handlePickFailure', () => {
 
   it('closes the drawer when the order is gone', () => {
     const context = setup(apiError(404, { statusCode: 404 }))
-    expect(context.onClose).toHaveBeenCalled()
-    expect(toast.error).toHaveBeenCalled()
+    expect(context.onClose).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith('notFound')
   })
 
   it('marks the row instead of toasting when a line is short', () => {
