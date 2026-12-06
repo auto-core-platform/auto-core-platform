@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
+  PartsReservationKind,
   PartsReservationStatus,
   Prisma,
   WorkshopLineItemType,
@@ -44,6 +45,8 @@ export interface LineReservationSummary {
   quantity_consumed: Prisma.Decimal | number | string;
   quantity_returned?: Prisma.Decimal | number | string;
   quantity_staged?: Prisma.Decimal | number | string;
+  quantity_received?: Prisma.Decimal | number | string;
+  kind?: PartsReservationKind;
   status?: PartsReservationStatus;
 }
 
@@ -145,6 +148,7 @@ export async function validateSubmittedLineItemIds(
         quantity: true,
         unit_price: true,
         part_execution_status: true,
+        catalog_item_id: true,
       },
     })) ?? [];
 
@@ -244,9 +248,33 @@ export async function findLineReservationHistory(
       quantity_consumed: true,
       quantity_returned: true,
       quantity_staged: true,
+      quantity_received: true,
+      kind: true,
       status: true,
     },
   });
+}
+
+/**
+ * Quantity of OPEN ON_HAND reservations that is not staged yet: the stock only sits booked and is given back when the
+ * line shrinks or goes away, so it never blocks an edit (AUT-2038).
+ */
+function calculateReleasableOpenQuantity(
+  lineReservations: LineReservationSummary[],
+): Prisma.Decimal {
+  return lineReservations.reduce((sum, reservation) => {
+    if (
+      reservation.kind !== PartsReservationKind.ON_HAND ||
+      reservation.status !== PartsReservationStatus.OPEN ||
+      reservation.quantity === undefined
+    ) {
+      return sum;
+    }
+    const open = new Prisma.Decimal(reservation.quantity).sub(
+      new Prisma.Decimal(reservation.quantity_received ?? 0),
+    );
+    return open.gt(0) ? sum.add(open) : sum;
+  }, new Prisma.Decimal(0));
 }
 
 export function calculateLineActiveCommitment(
@@ -288,7 +316,13 @@ function assertSingleLineDemand(
     lineReservations,
     activeStatuses,
   );
-  const minimumQuantity = consumedQuantity.add(activeCommitment);
+  const releasable = Prisma.Decimal.min(
+    calculateReleasableOpenQuantity(lineReservations),
+    activeCommitment,
+  );
+  const minimumQuantity = consumedQuantity.add(
+    activeCommitment.sub(releasable),
+  );
 
   if (requestedQuantity.lessThan(minimumQuantity)) {
     throw new ConflictException(

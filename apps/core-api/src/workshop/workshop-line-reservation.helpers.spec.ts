@@ -1,0 +1,257 @@
+import {
+  PartsReservationKind,
+  PartsReservationStatus,
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
+import {
+  reserveNewPartLines,
+  syncLineReservationQuantity,
+} from './workshop-line-reservation.helpers.js';
+
+const dec = (value: number) => new Prisma.Decimal(value);
+
+type Row = Record<string, unknown>;
+
+function buildTx(params: {
+  freeStock?: number;
+  /** ON_HAND reservations of the line (active). */
+  reservations?: Row[];
+}) {
+  return {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    inventoryStock: {
+      findMany: jest.fn().mockResolvedValue(
+        params.freeStock
+          ? [
+              {
+                id: 'stock-a',
+                location_id: 'bin-a',
+                quantity_on_hand: dec(params.freeStock),
+                quantity_reserved: dec(0),
+              },
+            ]
+          : [],
+      ),
+      findFirst: jest.fn().mockResolvedValue({ id: 'stock-a' }),
+    },
+    catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
+    partsReservation: {
+      findMany: jest.fn().mockResolvedValue(params.reservations ?? []),
+      create: jest.fn(({ data }: { data: Row }) =>
+        Promise.resolve({ id: 'new-reservation', ...data }),
+      ),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+}
+
+function openReservation(overrides: Row = {}): Row {
+  return {
+    id: 'reservation-1',
+    quantity: dec(4),
+    quantity_received: dec(0),
+    quantity_consumed: dec(0),
+    quantity_returned: dec(0),
+    quantity_staged: dec(0),
+    status: PartsReservationStatus.OPEN,
+    kind: PartsReservationKind.ON_HAND,
+    location_id: 'bin-a',
+    ...overrides,
+  };
+}
+
+const partLine = (overrides: Row = {}) => ({
+  id: 'line-1',
+  type: WorkshopLineItemType.PART,
+  catalog_item_id: 'cat-1',
+  quantity: dec(4),
+  part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+  ...overrides,
+});
+
+describe('workshop line reservations (AUT-2038)', () => {
+  let atp: { reserveOnHand: jest.Mock; releaseOnHand: jest.Mock };
+
+  beforeEach(() => {
+    atp = {
+      reserveOnHand: jest.fn().mockResolvedValue(undefined),
+      releaseOnHand: jest.fn().mockResolvedValue(undefined),
+    };
+  });
+
+  describe('reserveNewPartLines', () => {
+    it('reserves the full line quantity from free stock at the site', async () => {
+      const tx = buildTx({ freeStock: 10 });
+
+      await reserveNewPartLines(tx as never, atp as never, 't-1', 's-1', [
+        partLine(),
+      ]);
+
+      expect(atp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(4) },
+        tx,
+      );
+      expect(tx.partsReservation.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: 't-1',
+          workshop_task_line_item_id: 'line-1',
+          kind: PartsReservationKind.ON_HAND,
+          status: PartsReservationStatus.OPEN,
+          location_id: 'bin-a',
+        }),
+      });
+      expect(tx.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 't-1',
+        site_id: 's-1',
+      });
+    });
+
+    it('books nothing when stock is short (no partial double booking)', async () => {
+      const tx = buildTx({ freeStock: 3 });
+
+      await reserveNewPartLines(tx as never, atp as never, 't-1', 's-1', [
+        partLine(),
+      ]);
+
+      expect(atp.reserveOnHand).not.toHaveBeenCalled();
+      expect(tx.partsReservation.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a labor line', { type: WorkshopLineItemType.LABOR }],
+      ['a free-text part line', { catalog_item_id: null }],
+      [
+        'a requested (not pending) line',
+        { part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED },
+      ],
+    ])('skips %s', async (_name, overrides) => {
+      const tx = buildTx({ freeStock: 10 });
+
+      await reserveNewPartLines(tx as never, atp as never, 't-1', 's-1', [
+        partLine(overrides),
+      ]);
+
+      expect(tx.inventoryStock.findMany).not.toHaveBeenCalled();
+      expect(atp.reserveOnHand).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('syncLineReservationQuantity', () => {
+    const line = { id: 'line-1', catalog_item_id: 'cat-1', quantity: dec(4) };
+
+    it('reserves only the delta when the quantity grows and stock exists', async () => {
+      const tx = buildTx({
+        freeStock: 10,
+        reservations: [openReservation()],
+      });
+
+      await syncLineReservationQuantity(tx as never, atp as never, {
+        tenantId: 't-1',
+        siteId: 's-1',
+        line,
+        newQuantity: dec(6),
+      });
+
+      expect(atp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(2) },
+        tx,
+      );
+    });
+
+    it('keeps the existing reservation and books nothing when the delta is not in stock', async () => {
+      const tx = buildTx({ freeStock: 1, reservations: [openReservation()] });
+
+      await syncLineReservationQuantity(tx as never, atp as never, {
+        tenantId: 't-1',
+        siteId: 's-1',
+        line,
+        newQuantity: dec(6),
+      });
+
+      expect(atp.reserveOnHand).not.toHaveBeenCalled();
+      expect(tx.partsReservation.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('shrinks the open reservation and gives the stock back when the quantity drops', async () => {
+      const tx = buildTx({ reservations: [openReservation()] });
+
+      await syncLineReservationQuantity(tx as never, atp as never, {
+        tenantId: 't-1',
+        siteId: 's-1',
+        line,
+        newQuantity: dec(3),
+      });
+
+      expect(tx.partsReservation.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          tenant_id: 't-1',
+          id: 'reservation-1',
+          status: PartsReservationStatus.OPEN,
+        }),
+        data: { quantity: dec(3) },
+      });
+      expect(atp.releaseOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(1) },
+        tx,
+      );
+    });
+
+    it('cancels an open reservation that is no longer needed', async () => {
+      const tx = buildTx({ reservations: [openReservation()] });
+
+      await syncLineReservationQuantity(tx as never, atp as never, {
+        tenantId: 't-1',
+        siteId: 's-1',
+        line,
+        newQuantity: dec(0),
+      });
+
+      expect(tx.partsReservation.updateMany).toHaveBeenCalledWith({
+        where: expect.any(Object),
+        data: { quantity: 0, status: PartsReservationStatus.CANCELLED },
+      });
+      expect(atp.releaseOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(4) },
+        tx,
+      );
+    });
+
+    it('never shrinks below the quantity that is already staged', async () => {
+      const tx = buildTx({
+        reservations: [openReservation({ quantity_received: dec(3) })],
+      });
+
+      await syncLineReservationQuantity(tx as never, atp as never, {
+        tenantId: 't-1',
+        siteId: 's-1',
+        line,
+        newQuantity: dec(1),
+      });
+
+      expect(tx.partsReservation.updateMany).toHaveBeenCalledWith({
+        where: expect.any(Object),
+        data: { quantity: dec(3), status: PartsReservationStatus.STAGED },
+      });
+      expect(atp.releaseOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(1) },
+        tx,
+      );
+    });
+
+    it('leaves a line without any reservation to the pick-time fallback', async () => {
+      const tx = buildTx({ freeStock: 10, reservations: [] });
+
+      await syncLineReservationQuantity(tx as never, atp as never, {
+        tenantId: 't-1',
+        siteId: 's-1',
+        line,
+        newQuantity: dec(6),
+      });
+
+      expect(atp.reserveOnHand).not.toHaveBeenCalled();
+      expect(tx.partsReservation.create).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -9,10 +9,14 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { AtpService } from '../inventory/atp.service.js';
+import { resolveWorkshopLineItemType } from './workshop-line-item-type.helpers.js';
+import { syncLineReservationQuantity } from './workshop-line-reservation.helpers.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -455,12 +459,14 @@ export interface ExecuteLineItemReplacementParams {
     options: { returnLocationId?: string },
     client: Prisma.TransactionClient,
   ) => Promise<unknown>;
+  /** Keeps the line's ON_HAND reservation in step with an edited quantity. */
+  atp?: AtpService;
 }
 
 export async function executeLineItemReplacement(
   params: ExecuteLineItemReplacementParams,
 ) {
-  const { tx, tenantId, siteId, taskId, dto, releaseReservation } = params;
+  const { tx, tenantId, siteId, taskId, dto, releaseReservation, atp } = params;
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_tasks',
@@ -534,6 +540,26 @@ export async function executeLineItemReplacement(
     dto.items,
     new Map(existingItems.map((item) => [item.id, item.unit_price])),
   );
+  if (atp) {
+    const existingById = new Map(existingItems.map((item) => [item.id, item]));
+    for (const item of dto.items) {
+      const existing = item.id ? existingById.get(item.id) : undefined;
+      const newQuantity = new Prisma.Decimal(item.qty);
+      if (
+        !existing?.catalog_item_id ||
+        resolveWorkshopLineItemType(item.type) !== WorkshopLineItemType.PART ||
+        existing.quantity.eq(newQuantity)
+      ) {
+        continue;
+      }
+      await syncLineReservationQuantity(tx, atp, {
+        tenantId,
+        siteId,
+        line: existing,
+        newQuantity,
+      });
+    }
+  }
 }
 
 export interface StockPrepCompletionContext {

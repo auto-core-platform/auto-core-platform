@@ -101,16 +101,14 @@ function shortageError(
   });
 }
 
-async function reserveForLine(
+/** Locks the article's free stock rows at the site, then reads the free quantity per bin (default bin first). */
+async function lockAndReadReservableStocks(
   tx: Prisma.TransactionClient,
-  atp: AtpService,
   lockRows: LockRowsFn,
   tenantId: string,
   siteId: string,
-  line: PickLine,
-  missing: Decimal,
-): Promise<ReservationSlice[]> {
-  const catalogItemId = line.catalog_item_id as string;
+  catalogItemId: string,
+) {
   // Lock first, then read: the free quantity must not change between the read and the guarded reserve.
   const candidates = await findReservableStocks(
     tx,
@@ -124,41 +122,107 @@ async function reserveForLine(
     tenantId,
     candidates.map((stock) => stock.id),
   );
-  const stocks = await findReservableStocks(
-    tx,
-    tenantId,
-    siteId,
-    catalogItemId,
-  );
+  const lockedIds = new Set(candidates.map((stock) => stock.id));
+  const stocks = (
+    await findReservableStocks(tx, tenantId, siteId, catalogItemId)
+  ).filter((stock) => lockedIds.has(stock.id));
   const totalAvailable = stocks.reduce(
     (sum, stock) => sum.add(stock.available),
     new Decimal(0),
   );
-  if (totalAvailable.lt(missing)) {
-    throw shortageError(line, missing.sub(totalAvailable), totalAvailable);
-  }
+  return { stocks, totalAvailable };
+}
+
+async function allocateReservations(
+  tx: Prisma.TransactionClient,
+  atp: AtpService,
+  tenantId: string,
+  lineId: string,
+  stocks: ReadonlyArray<StockCandidate & { available: Decimal }>,
+  quantity: Decimal,
+): Promise<ReservationSlice[]> {
   const created: ReservationSlice[] = [];
-  let remaining = missing;
+  let remaining = quantity;
   for (const stock of stocks) {
     if (remaining.lte(0)) {
       break;
     }
-    const quantity = Decimal.min(remaining, stock.available);
-    await atp.reserveOnHand({ stockId: stock.id, quantity }, tx);
+    const slice = Decimal.min(remaining, stock.available);
+    await atp.reserveOnHand({ stockId: stock.id, quantity: slice }, tx);
     const reservation = await tx.partsReservation.create({
       data: {
         tenant_id: tenantId,
-        workshop_task_line_item_id: line.id,
-        quantity,
+        workshop_task_line_item_id: lineId,
+        quantity: slice,
         kind: PartsReservationKind.ON_HAND,
         status: PartsReservationStatus.OPEN,
         location_id: stock.location_id,
       },
     });
     created.push(reservation);
-    remaining = remaining.sub(quantity);
+    remaining = remaining.sub(slice);
   }
   return created;
+}
+
+async function reserveForLine(
+  tx: Prisma.TransactionClient,
+  atp: AtpService,
+  lockRows: LockRowsFn,
+  tenantId: string,
+  siteId: string,
+  line: PickLine,
+  missing: Decimal,
+): Promise<ReservationSlice[]> {
+  const { stocks, totalAvailable } = await lockAndReadReservableStocks(
+    tx,
+    lockRows,
+    tenantId,
+    siteId,
+    line.catalog_item_id as string,
+  );
+  if (totalAvailable.lt(missing)) {
+    throw shortageError(line, missing.sub(totalAvailable), totalAvailable);
+  }
+  return allocateReservations(tx, atp, tenantId, line.id, stocks, missing);
+}
+
+/**
+ * Reserves `quantity` of a catalog line from free stock at the active site, all or nothing: with too little free
+ * stock nothing is booked and the line stays a Fehlmenge (no partial double booking). Never reserves past the line
+ * quantity. Returns the new reservations (empty when not reserved).
+ */
+export async function tryReserveLineQuantity(
+  tx: Prisma.TransactionClient,
+  atp: AtpService,
+  lockRows: LockRowsFn,
+  params: {
+    tenantId: string;
+    siteId: string;
+    line: Pick<PickLine, 'id' | 'catalog_item_id' | 'quantity'>;
+    quantity: Decimal;
+  },
+): Promise<ReservationSlice[]> {
+  const { tenantId, siteId, line, quantity } = params;
+  if (!line.catalog_item_id || quantity.lte(0)) {
+    return [];
+  }
+  assertLineAllocationFits(
+    line.quantity,
+    await findLineReservations(tx, tenantId, line.id),
+    quantity,
+  );
+  const { stocks, totalAvailable } = await lockAndReadReservableStocks(
+    tx,
+    lockRows,
+    tenantId,
+    siteId,
+    line.catalog_item_id,
+  );
+  if (totalAvailable.lt(quantity)) {
+    return [];
+  }
+  return allocateReservations(tx, atp, tenantId, line.id, stocks, quantity);
 }
 
 /**

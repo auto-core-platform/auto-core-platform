@@ -1,3 +1,5 @@
+import { AtpService } from '../inventory/atp.service.js';
+import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from '../workshop/workshop-estimate-overrun-sync.js';
 import {
@@ -72,6 +74,7 @@ export class MechanicExecutionService {
     private readonly readyEmail: WorkshopOrderReadyEmailService,
     private readonly wakeUps: NotificationCloudTasksService,
     private readonly pushNotifier: PushNotifierService,
+    private readonly atp: AtpService,
   ) {}
 
   /**
@@ -740,12 +743,24 @@ export class MechanicExecutionService {
         },
         select: {
           id: true,
+          type: true,
+          catalog_item_id: true,
           item_no: true,
           description: true,
           quantity: true,
           part_execution_status: true,
         },
       });
+      // A requested catalog part holds an OPEN ON_HAND reservation from the start when the site has the stock.
+      if (task.workshop_order.site_id) {
+        await reserveNewPartLines(
+          tx,
+          this.atp,
+          tenantId,
+          task.workshop_order.site_id,
+          [created],
+        );
+      }
       await this.notificationOutbox.enqueueInTx(
         tx,
         buildPartRequestedNotification({

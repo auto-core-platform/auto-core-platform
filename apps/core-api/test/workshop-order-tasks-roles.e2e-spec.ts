@@ -472,6 +472,156 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     );
   });
 
+  describe('reservation when a catalog part line is created and edited (AUT-2038)', () => {
+    async function arrangeCatalogStock(articleNumber: string, onHand: number) {
+      const stamp = `${Date.now()}-${randomUUID().slice(0, 8)}`;
+      const bin = await prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: `RES-BIN-${stamp}`,
+          name: 'Reservation check bin',
+          type: 'bin',
+        },
+      });
+      // The hit token resolves this article by (source_system, external_article_id).
+      const catalogItem = await prisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: `RES-SKU-${stamp}`,
+          name: 'Test brake pad',
+          cost_price: 10,
+          retail_price: 25,
+          source_system: 'test-catalog',
+          external_article_id: `ext-${articleNumber}`,
+        },
+      });
+      if (onHand > 0) {
+        await prisma.inventoryStock.create({
+          data: {
+            tenant_id: tenantId,
+            catalog_item_id: catalogItem.id,
+            site_id: siteId,
+            location_id: bin.id,
+            quantity_on_hand: onHand,
+            quantity_reserved: 0,
+          },
+        });
+      }
+      return { binId: bin.id, catalogItemId: catalogItem.id };
+    }
+
+    async function addCatalogLine(articleNumber: string) {
+      const { orderId, taskId, vehicleId } =
+        await createTestOrderAndTask('Reservation Task');
+      const res = await api()
+        .post(
+          `/api/workshop/orders/${orderId}/tasks/${taskId}/lines/from-catalog`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          hitToken: createPartHitToken({
+            orderId,
+            taskId,
+            vehicleId,
+            articleNumber,
+          }),
+        })
+        .expect(200);
+      return {
+        orderId,
+        taskId,
+        lineId: res.body.line.id as string,
+        version: res.body.lineItemsVersion as number,
+      };
+    }
+
+    const reservationsOf = (lineId: string) =>
+      prisma.partsReservation.findMany({
+        where: { tenant_id: tenantId, workshop_task_line_item_id: lineId },
+      });
+
+    const reservedAt = async (catalogItemId: string) =>
+      Number(
+        (
+          await prisma.inventoryStock.findFirst({
+            where: { tenant_id: tenantId, catalog_item_id: catalogItemId },
+          })
+        )?.quantity_reserved ?? 0,
+      );
+
+    it('books an OPEN ON_HAND reservation at the site bin when the line is created with stock', async () => {
+      const articleNumber = `RESA${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 3);
+
+      const line = await addCatalogLine(articleNumber);
+
+      const reservations = await reservationsOf(line.lineId);
+      expect(reservations).toHaveLength(1);
+      expect(reservations[0]).toMatchObject({
+        kind: 'ON_HAND',
+        status: 'OPEN',
+        location_id: stock.binId,
+      });
+      expect(Number(reservations[0]?.quantity)).toBe(1);
+      expect(await reservedAt(stock.catalogItemId)).toBe(1);
+    });
+
+    it('leaves the line a Fehlmenge without any reservation when the site has no stock', async () => {
+      const articleNumber = `RESB${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 0);
+
+      const line = await addCatalogLine(articleNumber);
+
+      expect(await reservationsOf(line.lineId)).toHaveLength(0);
+      expect(await reservedAt(stock.catalogItemId)).toBe(0);
+    });
+
+    it('follows a quantity edit and gives the stock back when the line is removed', async () => {
+      const articleNumber = `RESC${Date.now()}`;
+      const stock = await arrangeCatalogStock(articleNumber, 5);
+      const line = await addCatalogLine(articleNumber);
+      const lineItem = (quantity: number) => ({
+        id: line.lineId,
+        type: 'PART',
+        itemNo: 'RES',
+        description: 'Test brake pad',
+        qty: quantity,
+        unitPrice: 25,
+      });
+
+      await api()
+        .patch(
+          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ expectedLineItemsVersion: line.version, items: [lineItem(3)] })
+        .expect(200);
+      expect(await reservedAt(stock.catalogItemId)).toBe(3);
+
+      await api()
+        .patch(
+          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ expectedLineItemsVersion: line.version + 1, items: [lineItem(2)] })
+        .expect(200);
+      expect(await reservedAt(stock.catalogItemId)).toBe(2);
+
+      await api()
+        .patch(
+          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ expectedLineItemsVersion: line.version + 2, items: [] })
+        .expect(200);
+
+      expect(await reservedAt(stock.catalogItemId)).toBe(0);
+      const reservations = await reservationsOf(line.lineId);
+      expect(reservations.every((entry) => entry.status === 'CANCELLED')).toBe(true);
+    });
+  });
+
   describe('POST /api/workshop/orders/:id/pick-parts without a prior reservation (AUT-2038)', () => {
     it('reserves free stock, stages it to the tote and marks the line STAGED', async () => {
       const fixture = await createPickFixture({ reserve: false, onHand: 3 });
