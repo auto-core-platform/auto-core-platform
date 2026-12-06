@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { PauseReason, SwitchReason } from '../types'
 
@@ -74,6 +74,8 @@ export interface ExecuteTaskCompleteParams {
   onSuccess: () => void
   /** Reloads the task after a refused completion so the open parts show up. */
   refetch?: () => Promise<unknown>
+  /** Runs when the server refused because parts are open. */
+  onFailure?: () => void
 }
 
 export async function executeTaskComplete({
@@ -82,6 +84,7 @@ export async function executeTaskComplete({
   cancelPendingSave,
   onSuccess,
   refetch,
+  onFailure,
 }: ExecuteTaskCompleteParams): Promise<void> {
   cancelPendingSave()
   try {
@@ -95,6 +98,8 @@ export async function executeTaskComplete({
         i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleteFailed', { ns: 'workshop' }),
       ),
     )
+    // A retry cannot succeed while parts are open: close the dialog so the blocked state shows.
+    if (getErrorCode(error) === 'MECHANIC_TASK_PARTS_OPEN') onFailure?.()
     await refetch?.()
   }
 }
@@ -238,6 +243,7 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
       completeTask,
       cancelPendingSave,
       refetch,
+      onFailure: () => setCompleteDialogOpen(false),
       onSuccess: () => {
         setCompleteDialogOpen(false)
         onCompleted?.()

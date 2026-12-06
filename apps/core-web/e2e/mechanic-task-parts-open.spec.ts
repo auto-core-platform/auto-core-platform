@@ -148,6 +148,7 @@ test.describe('Mechanic task completion refused by the server (AUT-1479)', () =>
     await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
 
     await completeButton(page).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: taskDetailText.complete.confirm }).click()
 
     const expected = deErrors.codes.MECHANIC_TASK_PARTS_OPEN.replace('{{parts}}', 'Oil Filter – Continental ×2')
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: expected })

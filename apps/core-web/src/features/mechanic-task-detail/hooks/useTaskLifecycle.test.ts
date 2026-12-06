@@ -242,6 +242,24 @@ describe('useTaskLifecycle', () => {
 
       expect(mockRefetch).toHaveBeenCalledTimes(1)
     })
+
+    it('closes the confirm dialog when the server refuses because parts are open', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce({
+        response: { status: 409, data: { code: 'MECHANIC_TASK_PARTS_OPEN', parts: 'Oil Filter ×2' } },
+      })
+      const { result } = setupHook()
+
+      await act(async () => {
+        result.current.setCompleteDialogOpen(true)
+      })
+      expect(result.current.completeDialogOpen).toBe(true)
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+
+      expect(result.current.completeDialogOpen).toBe(false)
+    })
   })
 
   describe('handleSwitchConfirm', () => {
