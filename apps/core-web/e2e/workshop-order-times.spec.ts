@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+
+const ORDER_ID = 'wo-times-2073'
+
+function runningOrder() {
+  return {
+    ...createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: 'WO-2026-0004',
+      status: 'IN_PROGRESS',
+      customer: createMockCustomer({ first_name: 'Alex', last_name: 'Example' }),
+    }),
+    bayId: 'bay-1',
+    bay_id: 'bay-1',
+    scheduledStartAt: '2026-08-21T06:00:00.000Z',
+    scheduledEndAt: '2026-08-21T07:00:00.000Z',
+    scheduled_start_at: '2026-08-21T06:00:00.000Z',
+    scheduled_end_at: '2026-08-21T07:00:00.000Z',
+  }
+}
+
+test.describe('AUT-2073: order detail times', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  async function openOrder(page: import('@playwright/test').Page, patchStatus: number) {
+    let patchBody: Record<string, unknown> | null = null
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: patchStatus,
+          json: patchStatus === 200 ? runningOrder() : { statusCode: patchStatus, message: 'Bay is already occupied by WO-2026-0012' },
+        })
+        return
+      }
+      await route.fulfill({ status: 200, json: runningOrder() })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ json: { mechanics: [], bays: [createMockBay({ id: 'bay-1', name: 'Bay 01' })] } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    return () => patchBody
+  }
+
+  test('WHEN the end of a running order is extended THEN only the end is sent', async ({ page }, testInfo) => {
+    const body = await openOrder(page, 200)
+    await page.getByTestId('order-times-trigger').click()
+    await expect(page.getByLabel('Start')).toBeDisabled()
+    await page.getByLabel('Ende').fill('11:00')
+    await expect(page.getByTestId('order-times-editor')).toBeVisible()
+    await testInfo.attach('aut-2073-order-times-running-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByTestId('order-times-save').click()
+
+    await expect.poll(body).toMatchObject({
+      bayId: 'bay-1',
+      scheduledStartAt: '2026-08-21T06:00:00.000Z',
+      scheduledEndAt: '2026-08-21T09:00:00.000Z',
+    })
+  })
+
+  test('WHEN the server reports a conflicting following booking THEN the editor stays open with an error toast', async ({ page }, testInfo) => {
+    await openOrder(page, 409)
+    await page.getByTestId('order-times-trigger').click()
+    await page.getByLabel('Ende').fill('11:00')
+    await page.getByTestId('order-times-save').click()
+
+    await expect(page.getByText(/already occupied|konnte nicht/i).first()).toBeVisible()
+    await expect(page.getByTestId('order-times-editor')).toBeVisible()
+    await testInfo.attach('aut-2073-order-times-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

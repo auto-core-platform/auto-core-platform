@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
 import { PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
+import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
@@ -61,6 +62,7 @@ type WorkshopPlannerPageViewProps = {
   anchorDate: string
   shiftAnchor: (days: number) => void
   pendingMoves: ReadonlySet<string>
+  extendBooking?: PlannerExtendHandler
   isLoading: boolean
   bays: Array<{ id: string; name: string }>
   openings: WorkshopOpeningHour[]
@@ -96,6 +98,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     anchorDate,
     shiftAnchor,
     pendingMoves,
+    extendBooking,
     isLoading,
     bays,
     openings,
@@ -172,6 +175,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             viewMode={viewMode}
             anchorDate={anchorDate}
             pendingMoves={pendingMoves}
+            extendBooking={extendBooking}
             bays={bays}
             openings={openings}
             holidays={holidays}
@@ -211,6 +215,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'showDay'
   | 'anchorDate'
   | 'pendingMoves'
+  | 'extendBooking'
   | 'bays'
   | 'openings'
   | 'holidays'
@@ -228,6 +233,7 @@ function WorkshopPlannerBoard({
   showDay,
   anchorDate,
   pendingMoves,
+  extendBooking,
   bays,
   openings,
   holidays,
@@ -243,6 +249,7 @@ function WorkshopPlannerBoard({
 
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
+      <PlannerExtendContext.Provider value={extendBooking}>
       <DndContext
         sensors={drag.sensors}
         collisionDetection={pointerWithin}
@@ -275,6 +282,7 @@ function WorkshopPlannerBoard({
           )}
         </DragOverlay>
       </DndContext>
+      </PlannerExtendContext.Provider>
     </PlannerPendingMovesContext.Provider>
   )
 }

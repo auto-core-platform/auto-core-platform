@@ -477,6 +477,12 @@
     "tyre": {
       "urgent": "Urgent",
       "open": "Open tyre set {{label}}"
+    },
+    "extend": {
+      "trigger": "Change end of {{order}}",
+      "plus30": "+30 min",
+      "plus60": "+1 h",
+      "untilClose": "Until closing"
     }
   },
   "resumeWaitingTasks": {
@@ -680,7 +686,16 @@
     "vin": "VIN",
     "plate": "Plate",
     "mileage": "Mileage",
-    "fuel": "Fuel"
+    "fuel": "Fuel",
+    "times": {
+      "edit": "Change time",
+      "start": "Start",
+      "end": "End",
+      "save": "Save",
+      "invalid": "End must be after start",
+      "endOnly": "Running order: only the end can be extended",
+      "extendFailed": "Appointment could not be changed"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",

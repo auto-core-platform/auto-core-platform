@@ -32,6 +32,63 @@ const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
+/** A running order keeps its bay, mechanic and start; only a later end is allowed. */
+function assertInProgressExtensionOnly(
+  existing: {
+    bay_id: string | null;
+    mechanic_id: string | null;
+    scheduled_start_at: Date | null;
+    scheduled_end_at: Date | null;
+  },
+  dto: {
+    bayId?: string;
+    mechanicId?: string | null;
+    scheduledStartAt?: string;
+    scheduledEndAt?: string;
+  },
+): void {
+  const changesOther =
+    (dto.bayId !== undefined && dto.bayId !== existing.bay_id) ||
+    (dto.mechanicId !== undefined && dto.mechanicId !== existing.mechanic_id) ||
+    (dto.scheduledStartAt !== undefined &&
+      new Date(dto.scheduledStartAt).getTime() !==
+        existing.scheduled_start_at?.getTime());
+  if (changesOther) {
+    throw new BadRequestException(
+      'Only the end of an IN_PROGRESS order can be changed',
+    );
+  }
+  const newEnd = dto.scheduledEndAt ? new Date(dto.scheduledEndAt) : null;
+  if (
+    !newEnd ||
+    !existing.scheduled_end_at ||
+    Number.isNaN(newEnd.getTime()) ||
+    newEnd <= existing.scheduled_end_at
+  ) {
+    throw new BadRequestException(
+      'An IN_PROGRESS order can only be extended to a later end',
+    );
+  }
+}
+
+function assertScheduleChangeAllowed(
+  existing: Parameters<typeof assertInProgressExtensionOnly>[0] & {
+    status: WorkshopOrderStatus;
+  },
+  dto: Parameters<typeof assertInProgressExtensionOnly>[1],
+): void {
+  if (existing.status === WorkshopOrderStatus.IN_PROGRESS) {
+    assertInProgressExtensionOnly(existing, dto);
+  } else if (
+    existing.status !== WorkshopOrderStatus.SCHEDULED &&
+    existing.status !== WorkshopOrderStatus.INTAKE
+  ) {
+    throw new BadRequestException(
+      'Schedule changes are allowed only for SCHEDULED, INTAKE or IN_PROGRESS orders',
+    );
+  }
+}
+
 @Injectable()
 export class WorkshopScheduleService {
   constructor(
@@ -288,14 +345,7 @@ export class WorkshopScheduleService {
     },
     tx?: Prisma.TransactionClient,
   ): Promise<BookedWindow> {
-    if (
-      existing.status !== WorkshopOrderStatus.SCHEDULED &&
-      existing.status !== WorkshopOrderStatus.INTAKE
-    ) {
-      throw new BadRequestException(
-        'Schedule changes are allowed only for SCHEDULED or INTAKE orders',
-      );
-    }
+    assertScheduleChangeAllowed(existing, dto);
 
     const bayId = dto.bayId ?? existing.bay_id;
     const start = dto.scheduledStartAt

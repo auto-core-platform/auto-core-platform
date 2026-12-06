@@ -5,6 +5,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import { buildDayWindow } from '@/features/workshop/planner/planner-hours'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { PlannerExtendMenu } from './PlannerExtendMenu'
 
 type PlannerDayGridProps = {
   bays: Array<{ id: string; name: string }>
@@ -88,8 +89,10 @@ type PositionedBooking = ReturnType<typeof buildDayTimeline>['positionedBookings
 
 function DayBookingLanes({
   bookings,
+  dayEnd,
 }: {
   bookings: PositionedBooking[]
+  dayEnd: Date
 }) {
   const laneEnds: number[] = []
   const bookingsWithLanes = [...bookings]
@@ -106,17 +109,15 @@ function DayBookingLanes({
       className="pointer-events-none relative"
       style={{ height: `${Math.max(1, laneEnds.length) * LANE_HEIGHT_REM}rem` }}
     >
-      {bookingsWithLanes.map(({ booking, left, width, lane }) => (
-        <PlannerBookingBlock
-          key={booking.orderId}
-          booking={booking}
-          style={{
-            left: `${left}%`,
-            width: `${width}%`,
-            top: `${lane * LANE_HEIGHT_REM + 0.25}rem`,
-          }}
-        />
-      ))}
+      {bookingsWithLanes.map(({ booking, left, width, lane }) => {
+        const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
+        return (
+          <React.Fragment key={booking.orderId}>
+            <PlannerBookingBlock booking={booking} style={position} />
+            <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
+          </React.Fragment>
+        )
+      })}
     </div>
   )
 }
@@ -178,7 +179,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} />
+                <DayBookingLanes bookings={bay.bookings} dayEnd={dayWindow.end} />
               </div>
             </div>
           </div>
@@ -224,7 +225,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} />
+              <DayBookingLanes bookings={bay.bookings} dayEnd={dayWindow.end} />
             </div>
           </React.Fragment>
         ))}
