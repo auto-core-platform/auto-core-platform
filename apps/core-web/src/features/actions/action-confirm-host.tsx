@@ -70,7 +70,7 @@ export function EntityActionConfirmHost() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{pending.title}</AlertDialogTitle>
-            <AlertDialogDescription>{pending.description}</AlertDialogDescription>
+            <AlertDialogDescription className="whitespace-pre-line">{pending.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel

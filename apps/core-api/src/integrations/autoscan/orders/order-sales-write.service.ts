@@ -1,0 +1,120 @@
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { NotFoundError } from '../../../common/errors/application-errors.js';
+import { PrismaService } from '../../../prisma/prisma.service.js';
+import { SalesPickService } from '../../../sales/sales-order/sales-pick.service.js';
+import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
+import { orderRefusal } from './order-errors.js';
+import { findLine, type LineReference } from './order-line.js';
+import {
+  ScannerOrderReadService,
+  type ResolvedOrder,
+} from './order-read.service.js';
+import type { OrderLineView, OrderView } from './order-view.js';
+
+import Decimal = Prisma.Decimal;
+
+/** The refusal of a pick service error: the scanner shows a rule, not a stack. */
+function asRefusal(
+  error: unknown,
+  short: 'SALES_SHORT' | 'DELIVER_ALL_SHORT' = 'SALES_SHORT',
+): unknown {
+  if (!(error instanceof UnprocessableEntityException)) {
+    return error;
+  }
+  const body = error.getResponse() as { code?: string };
+  switch (body.code) {
+    case 'SALES_PICK_INSUFFICIENT_AVAILABLE':
+      return orderRefusal(short);
+    case 'SALES_PICK_EXCEEDS_LINE':
+      return orderRefusal('OVER_ISSUE');
+    case 'SALES_PICK_ORDER_CLOSED':
+      return new NotFoundError('Order not found');
+    default:
+      return error;
+  }
+}
+
+/**
+ * Write side of the customer order operations for sales orders (ADR-0044 section 10). Picking is
+ * `SalesPickService`, the service the web app uses: this class turns the scanner's absolute totals into its
+ * transaction and moves the order's status. It never invoices and never posts a sale.
+ */
+@Injectable()
+export class ScannerSalesOrderWriteService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly read: ScannerOrderReadService,
+    private readonly picks: SalesPickService,
+  ) {}
+
+  /** `CONFIRMED → IN_PROGRESS`, guarded: any other status stays as it is. */
+  async init(order: ResolvedOrder): Promise<void> {
+    await this.prisma.salesOrder.updateMany({
+      where: { id: order.id, status: 'CONFIRMED', invoice: null },
+      data: { status: 'IN_PROGRESS' },
+    });
+  }
+
+  /** `IN_PROGRESS → COMPLETED` when every line is fully picked; otherwise the order stays in progress. */
+  async finish(order: ResolvedOrder, target: ScannerSiteTarget): Promise<void> {
+    const view = await this.read.load(order, target);
+    if (view.lines.every((line) => line.actual.gte(line.target))) {
+      await this.prisma.salesOrder.updateMany({
+        where: { id: order.id, status: 'IN_PROGRESS', invoice: null },
+        data: { status: 'COMPLETED' },
+      });
+    }
+  }
+
+  /** Sets one line to the absolute picked total the scanner sends; a lower total releases the difference. */
+  async updateLine(
+    order: ResolvedOrder,
+    line: LineReference,
+    quantities: { target: Decimal; actual: Decimal },
+    target: ScannerSiteTarget,
+  ): Promise<{ view: OrderView; line: OrderLineView }> {
+    const view = await this.read.load(order, target);
+    const current = findLine(view, line);
+    if (!quantities.target.eq(current.target)) {
+      throw orderRefusal('TARGET_CHANGED');
+    }
+    if (quantities.actual.gt(current.target)) {
+      throw orderRefusal('OVER_ISSUE');
+    }
+    if (!quantities.actual.eq(current.actual)) {
+      await this.setTotals(order, new Map([[current.id, quantities.actual]]));
+    }
+    const after = await this.read.load(order, target);
+    return { view: after, line: findLine(after, { lineId: current.id }) };
+  }
+
+  /** Picks every open line to its target in one transaction: all or nothing. */
+  async deliverAll(
+    order: ResolvedOrder,
+    target: ScannerSiteTarget,
+  ): Promise<void> {
+    const view = await this.read.load(order, target);
+    const totals = new Map(
+      view.lines
+        .filter((line) => line.actual.lt(line.target))
+        .map((line) => [line.id, line.target] as const),
+    );
+    if (totals.size === 0) {
+      return;
+    }
+    await this.setTotals(order, totals, 'DELIVER_ALL_SHORT');
+  }
+
+  private async setTotals(
+    order: ResolvedOrder,
+    totals: ReadonlyMap<string, Decimal>,
+    short: 'SALES_SHORT' | 'DELIVER_ALL_SHORT' = 'SALES_SHORT',
+  ): Promise<void> {
+    try {
+      await this.picks.setPickedTotals(order.id, totals);
+    } catch (error) {
+      throw asRefusal(error, short);
+    }
+  }
+}

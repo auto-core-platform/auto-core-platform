@@ -9,6 +9,11 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SalesPickService } from '../src/sales/sales-order/sales-pick.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
+  createPickBin,
+  createStockedPart,
+  salesPickFixtures,
+} from './helpers/sales-pick-fixtures.js';
+import {
   activateTestSite,
   createRoleBearer,
   runInTestSession,
@@ -57,52 +62,13 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
         .set('Authorization', `Bearer ${bearer}`),
   });
 
-  const stockAt = async (locationId: string) => {
-    const stock = await tenantPrisma().inventoryStock.findFirst({
-      where: { catalog_item_id: itemId, location_id: locationId },
-    });
-    return {
-      onHand: Number(stock?.quantity_on_hand ?? 0),
-      reserved: Number(stock?.quantity_reserved ?? 0),
-    };
-  };
-  const komId = async () =>
-    (
-      await tenantPrisma().storageLocation.findFirstOrThrow({
-        where: { site_id: siteId, code: 'KOM' },
-      })
-    ).id;
-
-  async function createOrder(quantity: number, extraLines = 0) {
-    const res = await api()
-      .post('/sales-orders')
-      .send({
-        customer_id: customerId,
-        items: [
-          {
-            catalog_item_id: itemId,
-            description: 'Pick part',
-            quantity,
-            unit_price: 10,
-            tax_rate: 20,
-          },
-          ...Array.from({ length: extraLines }, (_, i) => ({
-            catalog_item_id: itemId,
-            description: `Extra ${i}`,
-            quantity: 1,
-            unit_price: 10,
-            tax_rate: 20,
-          })),
-        ],
-      })
-      .expect(201);
-    return {
-      orderId: res.body.id as string,
-      itemIds: res.body.items.map(
-        (item: { id: string }) => item.id,
-      ) as string[],
-    };
-  }
+  const { stockAt, komId, createOrder } = salesPickFixtures({
+    tenantPrisma,
+    siteId: () => siteId,
+    itemId: () => itemId,
+    customerId: () => customerId,
+    post: (path) => api().post(path),
+  });
 
   const lineBody = (
     id: string,
@@ -150,18 +116,8 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
     token = createTestAuthToken(app.get(AuthService), tenant);
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
     await activateTestSite(prisma, tenant, siteId);
-    const bin = async (code: string) =>
-      (
-        await tenantPrisma().storageLocation.create({
-          data: {
-            tenant_id: tenant.tenantId,
-            site_id: siteId,
-            code,
-            name: code,
-            type: 'bin',
-          },
-        })
-      ).id;
+    const bin = (code: string) =>
+      createPickBin(tenantPrisma(), tenant.tenantId, siteId, code);
     binR12 = await bin('R-12');
     binR13 = await bin('R-13');
     customerId = (
@@ -182,29 +138,14 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
 
   /** A fresh article per test (its ledger starts clean) with 5 units in R-12. */
   beforeEach(async () => {
-    itemId = (
-      await tenantPrisma().catalogItem.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          sku: `AUT1203-${randomUUID().slice(0, 8)}`,
-          name: 'Pick part',
-          cost_price: 4.5,
-          retail_price: 9.9,
-        },
-      })
-    ).id;
-    await inSession(() =>
-      ledger.recordTransactions([
-        {
-          itemId,
-          locationId: binR12,
-          quantity: 5,
-          type: TransactionType.PURCHASE_RECEIPT,
-          referenceId: `aut1203-${randomUUID()}`,
-          costBasis: 4.5,
-        },
-      ]),
-    );
+    itemId = await createStockedPart({
+      tenantPrisma: tenantPrisma(),
+      tenantId: tenant.tenantId,
+      ledger,
+      inSession,
+      binId: binR12,
+      skuPrefix: 'AUT1203',
+    });
   });
 
   it('picks 3 units from R-12 onto KOM with 3 reserved and one pick row (scenario 1)', async () => {

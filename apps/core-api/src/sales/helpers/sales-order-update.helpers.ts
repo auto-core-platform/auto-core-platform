@@ -5,7 +5,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { LegalEntityCountry, Prisma, SalesOrderStatus } from '@prisma/client';
+import { assertPersistedSiteId } from '../../site/document-retarget.helpers.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -84,9 +86,75 @@ export function assertSalesOrderContentEditable(
   }
 }
 
+/** VAT rates a sales order line may carry, per legal entity country. */
+export const SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY: Record<
+  LegalEntityCountry,
+  readonly number[]
+> = {
+  [LegalEntityCountry.AT]: [20, 13, 10, 0],
+  [LegalEntityCountry.DE]: [19, 7, 0],
+};
+const SALES_ORDER_DEFAULT_TAX_RATE_BY_COUNTRY: Record<
+  LegalEntityCountry,
+  number
+> = { [LegalEntityCountry.AT]: 20, [LegalEntityCountry.DE]: 19 };
+export const SALES_ORDER_TAX_RATE_NOT_ALLOWED =
+  'SALES_ORDER_TAX_RATE_NOT_ALLOWED';
+
+export type SalesOrderTaxPolicy = {
+  allowedRates: readonly number[];
+  defaultRate: number;
+};
+
+/** Tax policy of the legal entity that owns the order's site (tenant-scoped). */
+export async function resolveSalesOrderTaxPolicy(
+  prisma: Pick<PrismaService, 'site'>,
+  tenantId: string,
+  siteId: string | null | undefined,
+): Promise<SalesOrderTaxPolicy> {
+  const site = await prisma.site.findFirst({
+    where: {
+      id: assertPersistedSiteId(siteId, 'Sales order site is required'),
+      tenant_id: tenantId,
+    },
+    select: { legal_entity: { select: { country_iso: true } } },
+  });
+  if (!site) {
+    throw new NotFoundException('Sales order site not found');
+  }
+  const country = site.legal_entity.country_iso;
+  return {
+    allowedRates: SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY[country],
+    defaultRate: SALES_ORDER_DEFAULT_TAX_RATE_BY_COUNTRY[country],
+  };
+}
+
+/**
+ * Missing rate keeps the line's stored rate, else the entity default; an explicit
+ * 0 stays 0. A line's stored rate stays valid when resent unchanged, so orders
+ * saved before the country list existed remain editable.
+ */
+export function resolveSalesOrderTaxRate(
+  taxRate: number | null | undefined,
+  policy: SalesOrderTaxPolicy,
+  storedRate?: Prisma.Decimal,
+): Prisma.Decimal {
+  const rate = taxRate ?? storedRate?.toNumber() ?? policy.defaultRate;
+  const isStoredRate = storedRate !== undefined && storedRate.equals(rate);
+  if (!isStoredRate && !policy.allowedRates.includes(rate)) {
+    throw new BadRequestException({
+      code: SALES_ORDER_TAX_RATE_NOT_ALLOWED,
+      message: `Tax rate ${rate} is not allowed for this legal entity`,
+    });
+  }
+  return new Prisma.Decimal(rate);
+}
+
 export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,
+  taxPolicy: SalesOrderTaxPolicy,
+  storedRate?: Prisma.Decimal,
 ): SalesOrderItemCreateData {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price);
@@ -97,7 +165,7 @@ export function formatSalesOrderItem(
     description: item.description,
     quantity,
     unit_price: unitPrice,
-    tax_rate: new Prisma.Decimal(item.tax_rate || 20),
+    tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy, storedRate),
     total,
   };
 }
@@ -115,6 +183,8 @@ export async function prepareReplacementItems(
   prisma: TenantScopedPrisma,
   tenantId: string,
   replacementItems: UpdateSalesOrderItemDto[],
+  taxPolicy: SalesOrderTaxPolicy,
+  storedRates: ReadonlyMap<string, Prisma.Decimal> = new Map(),
 ): Promise<{ items: SalesOrderItemCreateData[]; totalAmount: Prisma.Decimal }> {
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
@@ -130,7 +200,12 @@ export async function prepareReplacementItems(
   await assertCatalogItemsBelongToTenant(prisma, catalogItemIds, tenantId);
 
   const items = replacementItems.map((item) => ({
-    ...formatSalesOrderItem(tenantId, item),
+    ...formatSalesOrderItem(
+      tenantId,
+      item,
+      taxPolicy,
+      item.id ? storedRates.get(item.id) : undefined,
+    ),
     id: item.id ?? randomUUID(),
     generatedId: !item.id,
   }));

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
 import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import type { StockMoveService } from '../inventory/stock-move.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 
@@ -20,9 +21,8 @@ jest.unstable_mockModule('@sentry/node', () => ({
   getTraceData: jest.fn(),
 }));
 
-const { InvoiceFinalizationService } = await import(
-  './invoice-finalization.service.js'
-);
+const { InvoiceFinalizationService } =
+  await import('./invoice-finalization.service.js');
 
 describe('InvoiceFinalizationService span', () => {
   const span = { setAttribute: jest.fn(), setAttributes: jest.fn() };
@@ -41,6 +41,9 @@ describe('InvoiceFinalizationService span', () => {
     deductOnHandForSale: jest.fn(),
   } as unknown as AtpService;
 
+  const stockMoveService = {
+    moveWithinSite: jest.fn(),
+  } as unknown as StockMoveService;
   const snapshotCommit = {
     prepareV2Snapshot: jest.fn(async () => ({
       snapshot: { schema_version: 2 },
@@ -63,6 +66,14 @@ describe('InvoiceFinalizationService span', () => {
     inventoryTransaction: { createMany: jest.fn() },
     invoice: { updateMany: asyncMock(), findFirst: asyncMock() },
     salesOrder: { findFirst: asyncMock(), updateMany: asyncMock() },
+    salesOrderItem: {
+      findMany: jest.fn(async () => []),
+      updateMany: jest.fn(),
+    },
+    salesOrderItemPick: {
+      findMany: jest.fn(async () => []),
+      updateMany: jest.fn(),
+    },
   };
 
   const draftInvoice = {
@@ -116,9 +127,14 @@ describe('InvoiceFinalizationService span', () => {
       atpService,
       snapshotCommit,
       inventoryValuationService,
+      stockMoveService,
     );
 
-    await service.finalizeInTransaction(tx as never, 'tenant-1', draftInvoice as never);
+    await service.finalizeInTransaction(
+      tx as never,
+      'tenant-1',
+      draftInvoice as never,
+    );
 
     expect(mockStartSpan).toHaveBeenCalledWith(
       {
@@ -140,6 +156,7 @@ describe('InvoiceFinalizationService span', () => {
       atpService,
       snapshotCommit,
       inventoryValuationService,
+      stockMoveService,
     );
 
     await expect(
@@ -158,10 +175,15 @@ describe('InvoiceFinalizationService span', () => {
       atpService,
       snapshotCommit,
       inventoryValuationService,
+      stockMoveService,
     );
 
     await expect(
-      service.finalizeInTransaction(tx as never, 'tenant-1', draftInvoice as never),
+      service.finalizeInTransaction(
+        tx as never,
+        'tenant-1',
+        draftInvoice as never,
+      ),
     ).rejects.toThrow('connection lost');
 
     expect(span.setAttribute).toHaveBeenCalledWith('step', 'load_invoice');

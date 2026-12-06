@@ -38,7 +38,9 @@
       "updateFailed": "Failed to update tenant.",
       "invited": "Admin invited",
       "inviteFailed": "Could not invite admin.",
-      "createdInviteFailed": "Tenant created, invitation failed."
+      "createdInviteFailed": "Tenant created, invitation failed.",
+      "activated": "Tenant activated",
+      "deactivated": "Tenant deactivated"
     },
     "invite": {
       "title": "Invite admin",
@@ -48,6 +50,25 @@
       "roleAdmin": "Admin",
       "roleOwner": "Owner",
       "submit": "Invite"
+    },
+    "deactivate": {
+      "button": "Deactivate tenant…",
+      "title": "Deactivate “{{name}}”?",
+      "consequence_one": "1 member is signed out immediately and can no longer sign in.",
+      "consequence_other": "All {{count}} members are signed out immediately and can no longer sign in.",
+      "confirmLabel": "Type “{{name}}” to confirm",
+      "confirm": "Deactivate",
+      "consequenceNoMembers": "The tenant has no members. It will be locked."
+    },
+    "activate": {
+      "button": "Activate tenant",
+      "title": "Activate “{{name}}”?",
+      "consequence": "The tenant is usable again afterwards.",
+      "confirm": "Activate"
+    },
+    "statusDialog": {
+      "cancel": "Cancel",
+      "srDescription": "Confirmation for activating or deactivating the tenant."
     }
   }
 }

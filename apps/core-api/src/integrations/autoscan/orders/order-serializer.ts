@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { serializeField, serializeGroup } from '../soap/soap-response.js';
-import { workshopContractNumber } from './order-number.js';
+import { salesContractNumber, workshopContractNumber } from './order-number.js';
 import type {
   OrderJobView,
   OrderLineView,
@@ -16,7 +16,16 @@ export type OrderTexts = {
   noticeTitle(article: string): string;
   noticeDetails(quantity: string, unit: string): string;
   summaryTitle(): string;
+  shortTitle(article: string): string;
+  shortDetails(quantity: string, unit: string): string;
+  shortSummary(): string;
 };
+
+/** The contract `Number` of an order: `S:` or `W:` plus its number (ADR-0044 section 10). */
+const contractNumber = (order: OrderView): string =>
+  order.kind === 'sales'
+    ? salesContractNumber(order.orderNumber)
+    : workshopContractNumber(order.orderNumber);
 
 const job = (view: OrderJobView) =>
   serializeGroup('CustomerOrderJob', [
@@ -125,20 +134,34 @@ function articleLineItem(order: OrderView, line: OrderLineView): string {
 const waiting = (order: OrderView) =>
   order.lines.filter((line) => line.awaiting.gt(0));
 
+/** Lines of a started sales order that are not fully picked yet. */
+const short = (order: OrderView) =>
+  order.kind === 'sales' && order.status === 'IN_PROGRESS'
+    ? order.lines.filter((line) => line.actual.lt(line.target))
+    : [];
+
 function notices(order: OrderView, texts: OrderTexts): string {
-  return serializeGroup(
-    'Notices',
-    waiting(order).map((line) =>
-      serializeGroup('DocumentNotice', [
-        serializeField('Priority', 'Warning'),
-        serializeField('Title', texts.noticeTitle(line.name)),
-        serializeField(
-          'Details',
-          texts.noticeDetails(quantity(line.awaiting), line.unit),
-        ),
-      ]),
-    ),
+  const waitingNotices = waiting(order).map((line) =>
+    serializeGroup('DocumentNotice', [
+      serializeField('Priority', 'Warning'),
+      serializeField('Title', texts.noticeTitle(line.name)),
+      serializeField(
+        'Details',
+        texts.noticeDetails(quantity(line.awaiting), line.unit),
+      ),
+    ]),
   );
+  const shortNotices = short(order).map((line) =>
+    serializeGroup('DocumentNotice', [
+      serializeField('Priority', 'Warning'),
+      serializeField('Title', texts.shortTitle(line.name)),
+      serializeField(
+        'Details',
+        texts.shortDetails(quantity(line.target.sub(line.actual)), line.unit),
+      ),
+    ]),
+  );
+  return serializeGroup('Notices', [...waitingNotices, ...shortNotices]);
 }
 
 /** WSDL `CustomerOrder`. Labour lines are not sent (ADR-0044 section 10). */
@@ -148,7 +171,7 @@ export function serializeCustomerOrder(
 ): string {
   return serializeGroup('CustomerOrder', [
     serializeField('Id', order.id),
-    serializeField('Number', workshopContractNumber(order.orderNumber)),
+    serializeField('Number', contractNumber(order)),
     serializeField('DescriptiveNumber', order.orderNumber),
     serializeField('CustomerName', order.customerName),
     serializeField('OrderDate', order.createdAt.toISOString()),
@@ -164,6 +187,12 @@ export function serializeCustomerOrder(
   ]);
 }
 
+const noticeSummary = (title: string) =>
+  serializeGroup('NoticeSummary', [
+    serializeField('Priority', 'Warning'),
+    serializeField('Title', title),
+  ]);
+
 /** WSDL `CustomerOrderSummary` of one order. */
 export function serializeSummary(order: OrderView, texts: OrderTexts): string {
   const units = new Set(order.lines.map((line) => line.unit));
@@ -173,7 +202,7 @@ export function serializeSummary(order: OrderView, texts: OrderTexts): string {
       new Prisma.Decimal(0),
     );
   return serializeGroup('CustomerOrderSummary', [
-    serializeField('Number', workshopContractNumber(order.orderNumber)),
+    serializeField('Number', contractNumber(order)),
     serializeField('DescriptiveNumber', order.orderNumber),
     serializeField('CustomerName', order.customerName),
     serializeField('OrderDate', order.createdAt.toISOString()),
@@ -181,12 +210,9 @@ export function serializeSummary(order: OrderView, texts: OrderTexts): string {
     serializeField('TargetQuantity', quantity(total((l) => l.target))),
     serializeField('Unit', units.size === 1 ? [...units][0] : ''),
     ...(waiting(order).length > 0
-      ? [
-          serializeGroup('NoticeSummary', [
-            serializeField('Priority', 'Warning'),
-            serializeField('Title', texts.summaryTitle()),
-          ]),
-        ]
-      : []),
+      ? [noticeSummary(texts.summaryTitle())]
+      : short(order).length > 0
+        ? [noticeSummary(texts.shortSummary())]
+        : []),
   ]);
 }

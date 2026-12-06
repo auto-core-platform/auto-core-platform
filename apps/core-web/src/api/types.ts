@@ -39,6 +39,8 @@ export type PurchaseOrderItem = PurchaseOrder['items'][number]
 
 export type PurchaseInvoice = OpenApiSchemas['PurchaseInvoiceResponseDto']
 export type PurchaseInvoiceStatus = PurchaseInvoice['status']
+export type PurchaseInvoicePayment = NonNullable<PurchaseInvoice['payments']>[number]
+export type RecordPurchaseInvoicePaymentDto = OpenApiSchemas['RecordPurchaseInvoicePaymentDto']
 export type PurchaseInvoiceLine = PurchaseInvoice['lines'][number]
 export type CreatePurchaseInvoiceDto = OpenApiSchemas['CreatePurchaseInvoiceDto']
 export type PurchaseInvoiceLineDto = CreatePurchaseInvoiceDto['items'][number]
@@ -46,6 +48,9 @@ export type UnbilledReceiptItem = OpenApiSchemas['UnbilledReceiptItemDto']
 
 export type FinanceSettings = OpenApiSchemas['FinanceSettingsResponseDto']
 export type RevenueGroup = OpenApiSchemas['RevenueGroupResponseDto']
+export type CostBearer = NonNullable<OpenApiSchemas['WorkshopTaskResponseDto']['cost_bearer']>
+export type CreateDraftInvoiceResponse = OpenApiSchemas['CreateDraftInvoiceResponseDto']
+export type CostBearerPayer = OpenApiSchemas['CostBearerPayerResponseDto']
 export type RevenueAnalytics = OpenApiSchemas['RevenueAnalyticsResponseDto']
 
 export type CatalogProviderSettings = OpenApiSchemas['CatalogProviderSettingsResponseDto']

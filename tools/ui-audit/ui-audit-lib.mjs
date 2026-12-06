@@ -110,6 +110,60 @@ export function readCloudbuildViteFeatureFlags(yamlText) {
   return flags
 }
 
+/** Backend switches that are safe locally (no secrets, no cloud resources). */
+export const BACKEND_FLAG_ALLOWLIST = [
+  'INVOICE_BRANDING_WRITER_ENABLED',
+  'ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED',
+  'CUSTOMER_ESTIMATE_SEND_ENABLED',
+]
+
+/** core-api rejects a non-https value; the local mode never sends links to production. */
+export const LOCAL_ESTIMATE_APPROVAL_BASE_URL = 'https://kva.local.test'
+
+/**
+ * Reads the allowlisted `*_ENABLED=true` backend switches that `cloudbuild.yaml` passes to
+ * core-api via `--set-env-vars` (literal `true` or a `${_SUBSTITUTION}` that resolves to it).
+ * @param {string} yamlText content of `cloudbuild.yaml`
+ * @returns {Record<string, string>}
+ */
+export function readCloudbuildBackendFlags(yamlText) {
+  const text = yamlText.replace(/\r\n/g, '\n')
+  const substitutions = readSubstitutions(text)
+  /** @type {Record<string, string>} */
+  const flags = {}
+  for (const [, list] of text.matchAll(/--set-env-vars\s+"([^"]*)"/g)) {
+    for (const entry of list.split(',')) {
+      const [key, value] = resolveEnvEntry(entry, substitutions)
+      if (BACKEND_FLAG_ALLOWLIST.includes(key) && value === 'true') flags[key] = value
+    }
+  }
+  return flags
+}
+
+/** @returns {Record<string, string>} all top-level `substitutions` (names keep the underscore) */
+function readSubstitutions(text) {
+  /** @type {Record<string, string>} */
+  const substitutions = {}
+  let inBlock = false
+  for (const line of text.split('\n')) {
+    if (/^\S/.test(line)) inBlock = /^substitutions:\s*$/.test(line)
+    const match = inBlock ? line.match(/^ {2}(_[A-Z0-9_]+):\s*(.*)$/) : null
+    if (match) {
+      substitutions[match[1]] = match[2].replace(/\s+#.*$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
+    }
+  }
+  return substitutions
+}
+
+/** @returns {[string, string]} key and value of `KEY=value`, a `${_SUB}` value resolved */
+function resolveEnvEntry(entry, substitutions) {
+  const eq = entry.indexOf('=')
+  if (eq < 0) return ['', '']
+  const rawValue = entry.slice(eq + 1).trim()
+  const ref = rawValue.match(/^\$\{(_[A-Z0-9_]+)\}$/)
+  return [entry.slice(0, eq).trim(), ref ? (substitutions[ref[1]] ?? '') : rawValue]
+}
+
 /**
  * @param {Record<string, unknown>} payload
  * @param {string} secret at least 32 characters (same rule as TEST_JWT_SECRET)

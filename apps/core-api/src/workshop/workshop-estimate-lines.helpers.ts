@@ -1,8 +1,13 @@
 import {
+  CostBearer,
   Prisma,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import {
+  effectiveLineCostBearer,
+  splitGoodwillLine,
+} from '../invoices/invoice-split.helpers.js';
 import { PACKAGE_TEXT_ITEM_NO } from '../labor/package/labor-package-expand.js';
 import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import {
@@ -37,6 +42,9 @@ export type EstimateSourceLine = {
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
   package_version_id: string | null;
+  /** AUT-640: null/omitted = the task's cost bearer. */
+  cost_bearer?: CostBearer | null;
+  customer_share_pct?: Prisma.Decimal | null;
 };
 
 export type EstimateCustomerSendBlockerCode =
@@ -50,8 +58,25 @@ export type EstimateCustomerSendBlocker = {
 };
 
 export type EstimateSourceTask = {
+  cost_bearer?: CostBearer | null;
   line_items: EstimateSourceLine[];
 };
+
+/**
+ * AUT-640: the customer sees only what the customer pays: warranty and internal lines are left
+ * out, goodwill lines are cut down to the customer share. Single-bearer orders pass unchanged.
+ */
+function customerShareOfTaskLines(
+  task: EstimateSourceTask,
+): EstimateSourceLine[] {
+  return task.line_items.flatMap((line) => {
+    const bearer = effectiveLineCostBearer(task, line);
+    if (bearer === CostBearer.CUSTOMER) return [line];
+    if (bearer !== CostBearer.GOODWILL) return [];
+    const { customer } = splitGoodwillLine(line);
+    return customer ? [customer] : [];
+  });
+}
 
 /**
  * Labor and part lines of the order. Cancelled part lines are dropped, the same
@@ -62,7 +87,7 @@ export function collectEstimateSourceLines(
   tasks: EstimateSourceTask[],
 ): EstimateSourceLine[] {
   return tasks
-    .flatMap((task) => task.line_items)
+    .flatMap(customerShareOfTaskLines)
     .filter(
       (line) =>
         line.part_execution_status !==

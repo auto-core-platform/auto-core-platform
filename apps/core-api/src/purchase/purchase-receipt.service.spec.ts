@@ -100,6 +100,7 @@ describe('PurchaseReceiptService', () => {
     mockPrismaService.storageLocation.findMany.mockReset();
     mockPrismaService.storageLocation.create.mockReset();
     mockLedgerService.recordTransactions.mockReset();
+    mockLedgerService.recordTransactions.mockResolvedValue([]);
   });
 
   it('should be defined', () => {
@@ -365,6 +366,24 @@ describe('PurchaseReceiptService', () => {
       ).not.toHaveBeenCalled();
       expect(mockPrismaService.workshopTask.updateMany).not.toHaveBeenCalled();
       expect(result.status).toBe(PurchaseOrderStatus.COMPLETED);
+    });
+
+    it('receiveItemsInTransaction joins the caller transaction and returns the ledger row per PO item', async () => {
+      mockReceiptOrder([buildPoItem(null)]);
+      mockLedgerService.recordTransactions.mockResolvedValue(['ledger-1']);
+      mockPrismaService.$transaction.mockClear();
+
+      const result = await service.receiveItemsInTransaction(
+        mockPrismaService as never,
+        'order-1',
+        [{ itemId: 'poi-1', quantity: 4 }],
+      );
+
+      expect(mockPrismaService.$transaction).not.toHaveBeenCalled();
+      expect(result.rows).toEqual([
+        { poItemId: 'poi-1', locationId: 'bin-1', ledgerRowId: 'ledger-1' },
+      ]);
+      expect(result.order.status).toBe(PurchaseOrderStatus.COMPLETED);
     });
 
     it('receives an allocated item into the job tote and stages the reservation', async () => {

@@ -3,6 +3,7 @@ import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder } from "./types";
 import { fetchWithAuth } from "./client";
+import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
 import { buildDataTableUrl } from "./data-table-query";
 import { inventoryKeys } from "./inventory";
@@ -96,7 +97,7 @@ export function usePurchaseOrder(id: string) {
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.fetchFailed"));
       }
-      return res.json() as Promise<PurchaseOrder>;
+      return normalizePurchaseOrderDecimals((await res.json()) as PurchaseOrder);
     },
     enabled: !!id,
   });

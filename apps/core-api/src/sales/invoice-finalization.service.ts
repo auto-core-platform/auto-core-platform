@@ -26,6 +26,7 @@ import {
   InvoiceSnapshotCommitService,
 } from '../invoices/invoice-snapshot-commit.service.js';
 import { generateInvoiceNumber } from './helpers/invoice-number.helpers.js';
+import { StockMoveService } from '../inventory/stock-move.service.js';
 import { processSaleInventoryDeduction } from './helpers/invoice-inventory.helpers.js';
 import { transitionLinkedSalesOrderToInvoiced } from './helpers/invoice-sales-order-transition.helpers.js';
 
@@ -63,6 +64,7 @@ export class InvoiceFinalizationService {
     private readonly atpService: AtpService,
     private readonly snapshotCommit: InvoiceSnapshotCommitService,
     private readonly inventoryValuationService: InventoryValuationService,
+    private readonly stockMoveService: StockMoveService,
     @Optional() private readonly auditService?: AuditService,
   ) {}
 
@@ -144,6 +146,8 @@ export class InvoiceFinalizationService {
             atpService: this.atpService,
             inventoryValuationService: this.inventoryValuationService,
             createdByUserId,
+            salesOrderId: invoice.sales_order_id,
+            stockMoveService: this.stockMoveService,
           });
 
           span.setAttribute('step', 'transition_invoice');

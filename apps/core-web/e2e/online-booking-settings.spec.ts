@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
@@ -26,7 +27,10 @@ async function mockSettingsBootstrap(page: Page) {
   })
 }
 
-async function mockOnlineBooking(page: Page, options: { enabled: boolean; types?: MockType[] }) {
+async function mockOnlineBooking(
+  page: Page,
+  options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean },
+) {
   const state = { enabled: options.enabled, types: [...(options.types ?? [])] }
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
@@ -40,6 +44,7 @@ async function mockOnlineBooking(page: Page, options: { enabled: boolean; types?
         enabled: state.enabled,
         siteId: state.enabled ? 'e2e-site-id' : null,
         publicSlug: state.enabled ? SLUG : null,
+        emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
       }),
     })
   })
@@ -60,6 +65,22 @@ async function setFlags(page: Page, flags: { enabled: boolean; role?: string }) 
     window.localStorage.setItem('e2e-online-booking-enabled', enabled ? 'true' : 'false')
     if (role) window.localStorage.setItem('e2e-active-role', role)
   }, flags)
+}
+
+/**
+ * Collects page errors, failed requests and failing online-booking calls. Unmocked shell endpoints answer 502 in this
+ * mocked suite, so only the endpoints of this feature are judged here; the full-stack flow covers the whole page.
+ */
+function watchBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/online-booking') && response.status() >= 400) {
+      errors.push(`${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -104,6 +125,22 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(toggle).toBeVisible()
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-off-default-de-375')
+  })
+
+  test('AUT-1876: WHEN email sending is off THEN the tab warns before online booking is activated', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: false, emailDeliveryAvailable: false })
+    const errors = watchBrowserErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeVisible()
+    await expect(page.getByTestId('online-booking-email-off')).toContainText('E-Mail-Versand aus – Kunden erhalten keinen Code')
+    await expect(page.getByRole('button', { name: deSettings.onlineBooking.emailOffHint })).toBeVisible()
+    await expectNoOverflow(page)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'online-booking-email-off-warning-de-375')
   })
 
   test('Scenario 3: WHEN the flag is turned on THEN slug and types show, and turning it off hides them again', async ({ page }, testInfo) => {

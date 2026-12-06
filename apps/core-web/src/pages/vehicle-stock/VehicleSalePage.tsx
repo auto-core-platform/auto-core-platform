@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
   VehicleSaleTradeInSection,
+  type TradeInSummary,
   type VehicleSaleTradeInHandle,
 } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
@@ -19,6 +20,7 @@ import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
+import { buildVehicleSaleConfirmSummary } from './vehicle-sale-confirm'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import {
@@ -59,6 +61,7 @@ function useVehicleSaleRegistryActions({
   isFinalizing,
   isDownloading,
   saveStatus,
+  confirmSummary,
   onDownload,
   onFinalize,
 }: {
@@ -70,6 +73,7 @@ function useVehicleSaleRegistryActions({
   isFinalizing: boolean
   isDownloading: boolean
   saveStatus: string
+  confirmSummary: string
   onDownload: () => void
   onFinalize: () => void
 }) {
@@ -86,8 +90,9 @@ function useVehicleSaleRegistryActions({
       isFinalizing,
       isDownloading,
       isSaving: saveStatus === 'saving',
+      confirmSummary,
     }),
-    [isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
   const publishedActions = useMemo(() => {
@@ -131,6 +136,22 @@ export default function VehicleSalePage() {
   const buyerLabelId = useId()
   const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
+  // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
+  const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
+  const confirmSummary = useMemo(
+    () =>
+      buildVehicleSaleConfirmSummary(t, {
+        vehicle,
+        customer: form.customer,
+        price: form.priceNumber,
+        handoverDate: form.handoverDate,
+        buyerIsConsumer: form.buyerIsConsumer,
+        garantieMonths: form.garantie.value,
+        tradeIn: currentTradeIn,
+      }),
+    [t, vehicle, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
+  )
+
   useVehicleSaleRegistryActions({
     t,
     saleId: draft.saleId,
@@ -140,6 +161,7 @@ export default function VehicleSalePage() {
     isFinalizing: invoicing.isFinalizing,
     isDownloading: kaufvertrag.isDownloadingKaufvertrag,
     saveStatus: draft.saveStatus,
+    confirmSummary,
     onDownload,
     onFinalize,
   })
@@ -160,6 +182,7 @@ export default function VehicleSalePage() {
           isCancelled={isCancelled}
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
+          confirmSummary={confirmSummary}
           onDownload={onDownload}
           onFinalize={onFinalize}
         />
@@ -177,6 +200,7 @@ export default function VehicleSalePage() {
             salePrice={form.priceNumber}
             purchase={tradeInPurchase}
             editable={!locked}
+            onCurrentChange={setCurrentTradeIn}
           />
         </div>
         <div className="space-y-4">

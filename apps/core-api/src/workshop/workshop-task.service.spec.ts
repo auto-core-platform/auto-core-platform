@@ -325,7 +325,7 @@ describe('WorkshopTaskService', () => {
       workshop_order_id: 'wo-1',
       workshop_order: {
         status: WorkshopOrderStatus.COMPLETED,
-        invoice: { id: 'inv-draft-1', invoice_number: null },
+        invoices: [{ id: 'inv-draft-1', invoice_number: null }],
       },
     });
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
@@ -354,7 +354,7 @@ describe('WorkshopTaskService', () => {
       workshop_order_id: 'wo-1',
       workshop_order: {
         status: WorkshopOrderStatus.INVOICED,
-        invoice: { id: 'inv-1', invoice_number: 'RE-2026-0001' },
+        invoices: [{ id: 'inv-1', invoice_number: 'RE-2026-0001' }],
       },
     });
 
@@ -371,7 +371,7 @@ describe('WorkshopTaskService', () => {
       workshop_order_id: 'wo-1',
       workshop_order: {
         status: WorkshopOrderStatus.IN_PROGRESS,
-        invoice: null,
+        invoices: [],
       },
     });
     mockPrisma.workshopTask.deleteMany.mockResolvedValue({ count: 1 });
@@ -418,7 +418,7 @@ describe('WorkshopTaskService', () => {
       workshop_order_id: 'wo-1',
       workshop_order: {
         status: WorkshopOrderStatus.COMPLETED,
-        invoice: { id: 'inv-draft-1', invoice_number: null },
+        invoices: [{ id: 'inv-draft-1', invoice_number: null }],
       },
     });
 
@@ -887,7 +887,7 @@ describe('WorkshopTaskService', () => {
       status: WorkshopOrderStatus.INTAKE,
       scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
       tasks: [],
-      invoice: null,
+      invoices: [],
     });
     mockPrisma.site.findFirst.mockResolvedValue({
       timezone: 'Europe/Vienna',
@@ -921,7 +921,7 @@ describe('WorkshopTaskService', () => {
         { id: 'existing-task-1', sequence: 1 },
         { id: 'existing-task-2', sequence: 4 },
       ],
-      invoice: null,
+      invoices: [],
     });
     mockPrisma.workshopTask.create.mockResolvedValue({
       id: 't-1',

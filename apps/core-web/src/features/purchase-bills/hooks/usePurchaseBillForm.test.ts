@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { addOrMergeStagedItem, validatePurchaseBillForm } from './usePurchaseBillForm'
+import type { BillLine } from '../types'
+
+const staged = (unitCost: number) => ({ id: 'cat-oil', sku: 'OF-1007-MAH', name: 'Oil Filter', unitCost })
+
+describe('addOrMergeStagedItem (AUT-1523)', () => {
+  it('starts a new manual line at the staged purchase cost', () => {
+    const [line] = addOrMergeStagedItem([], staged(17), 1)
+    expect(line).toMatchObject({ source: 'manual', catalogItemId: 'cat-oil', quantity: 1, unitCost: 17 })
+  })
+
+  it('leaves the cost at 0 (empty) when the purchase cost is unknown', () => {
+    const [line] = addOrMergeStagedItem([], staged(0), 1)
+    expect(line.unitCost).toBe(0)
+  })
+
+  it('keeps an already entered cost when the same item is added again', () => {
+    const [first] = addOrMergeStagedItem([], staged(17), 1)
+    const typed: BillLine[] = [{ ...first, unitCost: 15.5 }]
+    const [merged] = addOrMergeStagedItem(typed, staged(17), 2)
+    expect(merged).toMatchObject({ quantity: 3, unitCost: 15.5 })
+  })
+
+  it('fills in a still-missing cost when the same item is added again', () => {
+    const [first] = addOrMergeStagedItem([], staged(0), 1)
+    const [merged] = addOrMergeStagedItem([first], staged(17), 1)
+    expect(merged.unitCost).toBe(17)
+  })
+})
+
+describe('validatePurchaseBillForm unit cost', () => {
+  it('blocks saving while a manual line has no purchase cost', () => {
+    expect(validatePurchaseBillForm('v', 'INV-1', 1, true)).toEqual({
+      valid: false,
+      errorKey: 'purchaseBills.form.unitCostRequired',
+    })
+    expect(validatePurchaseBillForm('v', 'INV-1', 1, false)).toEqual({ valid: true })
+  })
+})

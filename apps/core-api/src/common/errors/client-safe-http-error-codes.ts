@@ -60,6 +60,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_NOT_PERMITTED',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
+  'PURCHASE_PAYMENT_ALREADY_CANCELLED',
+  'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  'PURCHASE_PAYMENT_DATE_INVALID',
+  'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
+  'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
+  'PURCHASE_PAYMENT_NOT_FOUND',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -87,6 +93,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_502',
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
+  'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -171,6 +178,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
+  'SITE_CODE_TAKEN',
+  'SITE_DEACTIVATION_BLOCKED',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
@@ -200,6 +210,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_HAS_VEHICLE_PARTIES',
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
+  'ATTENDANCE_SEQUENCE_INVALID',
+  'ATTENDANCE_NOTE_REQUIRED',
+  'ATTENDANCE_EVENT_NOT_FOUND',
+  'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
@@ -257,6 +271,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_RECONCILIATION_CONFLICT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
+  'FISCAL_LOCK_DATE_MUST_BE_PAST',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -555,6 +570,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Stocktake gates (AUT-1196).
   'INVENTORY_COUNT_INVALID_STATE',
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
+  // Overlapping stocktakes (AUT-2111).
+  'INVENTORY_COUNT_OVERLAP',
+  'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -624,6 +642,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
+    'sku',
+    'locationCode',
+    'blockedLines',
+  ],
+  // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
+  INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
     'sku',
     'locationCode',
     'blockedLines',

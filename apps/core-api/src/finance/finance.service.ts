@@ -17,6 +17,7 @@ import {
   assertTenantOwner,
 } from '../site/site.authorization.js';
 import {
+  calendarDateInTimeZone,
   calendarYearInTimeZone,
   DEFAULT_INVOICE_PREFIX,
   DEFAULT_INVOICE_TIME_ZONE,
@@ -102,6 +103,26 @@ async function advanceInvoiceSequence(
   }
 }
 
+/** A lock date must lie strictly before today (site time zone); it cannot be undone. */
+function assertLockDateBeforeToday(
+  nextLockDate: string | null,
+  timeZone: string,
+  now: Date = new Date(),
+): void {
+  if (nextLockDate === null) {
+    return;
+  }
+  const nextDay = new Date(nextLockDate).toISOString().slice(0, 10);
+  const today = calendarDateInTimeZone(now, timeZone);
+  if (nextDay >= today) {
+    throw new UnprocessableEntityException({
+      code: 'FISCAL_LOCK_DATE_MUST_BE_PAST',
+      message: 'Fiscal lock date must be before today.',
+      today,
+    });
+  }
+}
+
 function assertValidLockDateTransition(
   existingLockDate: Date | null,
   nextLockDate: string | null,
@@ -127,6 +148,34 @@ function assertValidLockDateTransition(
       lockDate: existingLockDate.toISOString(),
     });
   }
+}
+
+/**
+ * Validates a lock date update: it must be before today (site time zone) unless
+ * it is the stored value sent back unchanged, and it may never rewind.
+ */
+async function assertLockDateUpdate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string | null,
+  existingLockDate: Date | null,
+  nextLockDate: string | null | undefined,
+): Promise<void> {
+  if (nextLockDate === undefined) {
+    return;
+  }
+  const unchanged =
+    existingLockDate !== null &&
+    nextLockDate !== null &&
+    new Date(nextLockDate).toISOString().slice(0, 10) ===
+      existingLockDate.toISOString().slice(0, 10);
+  if (!unchanged) {
+    assertLockDateBeforeToday(
+      nextLockDate,
+      await resolveSiteTimeZone(tx, tenantId, siteId),
+    );
+  }
+  assertValidLockDateTransition(existingLockDate, nextLockDate);
 }
 
 async function maybeAdvanceInvoiceSequence(
@@ -187,7 +236,10 @@ export class FinanceService {
 
   async updateSettings(data: UpdateFinanceSettingsDto) {
     assertTenantAdmin(this.tenantContext);
-    if (data.bank_reconciliation_enabled !== undefined) {
+    if (
+      data.bank_reconciliation_enabled !== undefined ||
+      data.split_invoicing_enabled !== undefined
+    ) {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
@@ -206,10 +258,7 @@ export class FinanceService {
       });
     }
 
-    const activeSite =
-      data.next_invoice_number !== undefined
-        ? ((await this.siteContext.tryGetSite?.()) ?? null)
-        : null;
+    const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
 
@@ -218,12 +267,13 @@ export class FinanceService {
         select: { lock_date: true, invoice_prefix: true },
       });
 
-      if (lock_date !== undefined) {
-        assertValidLockDateTransition(
-          currentSettings?.lock_date ?? null,
-          lock_date,
-        );
-      }
+      await assertLockDateUpdate(
+        tx,
+        tenantId,
+        activeSite?.id ?? null,
+        currentSettings?.lock_date ?? null,
+        lock_date,
+      );
 
       await maybeAdvanceInvoiceSequence(
         tx,
@@ -516,6 +566,7 @@ export class FinanceService {
         tax_mode: true,
         workshop_order_id: true,
         vehicle_sale_id: true,
+        cost_bearer: true,
         global_discount_type: true,
         global_discount_value: true,
         total_net: true,
@@ -562,6 +613,7 @@ export class FinanceService {
           select: {
             workshop_order_id: true,
             vehicle_sale_id: true,
+            cost_bearer: true,
             tax_mode: true,
             total_tax: true,
           },

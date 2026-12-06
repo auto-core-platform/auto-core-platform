@@ -51,6 +51,10 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
     superseded_by: {
       select: { id: true, sku: true },
     },
+    vendorArticles: {
+      where: { tenant_id: tenantId, last_cost: { not: null } },
+      select: { vendor_id: true, last_cost: true, updatedAt: true },
+    },
   } satisfies Prisma.CatalogItemInclude;
 }
 

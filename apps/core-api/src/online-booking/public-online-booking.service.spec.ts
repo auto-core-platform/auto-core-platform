@@ -177,6 +177,7 @@ describe('PublicOnlineBookingService', () => {
         maxDaysAhead: 42,
         minLeadHours: 24,
         holdTtlHours: 24,
+        emailDeliveryAvailable: false,
         appointmentTypes: [
           { id: TYPE_ID, name: 'Inspection', durationMinutes: 60 },
         ],
@@ -190,6 +191,18 @@ describe('PublicOnlineBookingService', () => {
           },
         }),
       );
+    });
+
+    it('reports email delivery as available once a sending mode is set', async () => {
+      const previous = process.env.NOTIFICATION_EMAIL_MODE;
+      process.env.NOTIFICATION_EMAIL_MODE = 'fake';
+      try {
+        const result = await service.getProfile('my-shop');
+        expect(result.emailDeliveryAvailable).toBe(true);
+      } finally {
+        if (previous === undefined) delete process.env.NOTIFICATION_EMAIL_MODE;
+        else process.env.NOTIFICATION_EMAIL_MODE = previous;
+      }
     });
 
     it.each([

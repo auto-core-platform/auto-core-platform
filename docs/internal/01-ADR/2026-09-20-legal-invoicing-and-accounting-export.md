@@ -168,6 +168,10 @@ Blast radius is high: issuance, fiscal lock, site authorization, PDF and reporti
 - [ ] Implementation proves tenant/site isolation, concurrent finalization/credits/lock advancement, exact monetary reconciliation and immutable legacy behavior.
 - [x] Documents merged to `main` ([PR #559](https://github.com/vandean25/auto-core-platform/pull/559)); Linear project Next updated to the AUT-296 approved handoff; Milestone 0 verified complete.
 
+## Amendment: invoice cardinality per workshop order (AUT-640)
+
+The invoice-per-order rule `Invoice (tenant, workshop_order)` unique is replaced by `unique (tenant, workshop_order, cost_bearer, customer)`. One workshop order may now carry several invoices, one per cost bearer and payer customer (customer, warranty, goodwill). Numbering, snapshotting, fiscal lock and accounting export are unchanged: every invoice is numbered per this ADR and exported individually; INTERNAL work gets no invoice and no number. The behavior is gated by `FinanceSettings.split_invoicing_enabled` (default OFF, OWNER-only, audited); with the flag OFF an order still yields exactly one invoice. A cancelled invoice keeps its group slot. Deployment is expand/contract: run the migration first, then deploy the API.
+
 ## References
 
 - [[legal-invoicing-and-credit-notes]]; [[datev-accounting-export]].
