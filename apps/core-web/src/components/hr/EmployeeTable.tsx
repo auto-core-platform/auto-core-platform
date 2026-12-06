@@ -608,7 +608,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           <AlertDialogHeader>
             <AlertDialogTitle>{t('employees.deleteDialog.title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('employees.deleteDialog.description', { name: deleteTarget?.name ?? '' })}
+              {t('employees.deleteDialog.body', { name: deleteTarget?.name ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

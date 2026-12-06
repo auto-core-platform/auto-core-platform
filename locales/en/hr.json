@@ -29,7 +29,7 @@
     "deletePermanently": "Delete permanently",
     "deleteDialog": {
       "title": "Delete employee permanently?",
-      "description": "{{name}} will be deleted permanently."
+      "body": "{{name}} will be deleted permanently."
     },
     "columns": {
       "name": "Name",

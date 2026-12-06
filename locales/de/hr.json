@@ -29,7 +29,7 @@
     "deletePermanently": "Endgültig löschen",
     "deleteDialog": {
       "title": "Mitarbeiter endgültig löschen?",
-      "description": "{{name}} wird unwiderruflich gelöscht."
+      "body": "{{name}} wird unwiderruflich gelöscht."
     },
     "columns": {
       "name": "Name",
