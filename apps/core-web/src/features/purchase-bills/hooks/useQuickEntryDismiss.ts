@@ -9,7 +9,9 @@ export function useQuickEntryDismiss(
 ) {
   const { setShowSuggestions } = form
   useEffect(() => {
-    if (suggestionsOpen) quickEntryRef.current?.scrollIntoView({ block: 'center' })
+    if (suggestionsOpen && window.matchMedia('(max-width: 639px)').matches) {
+      quickEntryRef.current?.scrollIntoView({ block: 'center' })
+    }
   }, [quickEntryRef, suggestionsOpen])
 
   useEffect(() => {

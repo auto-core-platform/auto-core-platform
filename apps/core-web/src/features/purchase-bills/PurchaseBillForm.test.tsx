@@ -4,6 +4,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { MemoryRouter } from 'react-router-dom'
 import { PurchaseBillForm } from './PurchaseBillForm'
 import { getFreeTextCandidate } from './hooks/usePurchaseBillForm'
@@ -14,6 +15,10 @@ import * as inventoryApi from '@/api/inventory'
 import type { PurchaseInvoice } from '@/api/types'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('@/api/vendors')
 vi.mock('@/api/inventory')
@@ -144,8 +149,12 @@ describe('PurchaseBillForm Characterization', () => {
 })
 
 describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
-  it('adds the quick-cost line when the palette opens the page with ?action=', async () => {
-    const queryClient = new QueryClient()
+  function Probe() {
+    const items = useCurrentRecordActions({ entity: 'purchase_bill', id: 'bill-1' })
+    return <ul>{items.map((item) => <li key={item.id}>{item.id}</li>)}</ul>
+  }
+
+  function mountForm() {
     asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
     asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(vendorApi.useVendor).mockReturnValue({ data: { id: 'vendor-1', name: 'Vendor One' }, isLoading: false })
@@ -154,14 +163,26 @@ describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
     asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
     asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
-    render(
-      <MemoryRouter initialEntries={['/purchase-bills/bill-1?action=purchaseBill.quickCostDeposit']}>
-        <QueryClientProvider client={queryClient}>
-          <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+    const tree = (showForm: boolean) => (
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <Probe />
+          {showForm && (
+            <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+          )}
         </QueryClientProvider>
-      </MemoryRouter>,
+      </MemoryRouter>
     )
-    expect(await screen.findByDisplayValue(deFinance.purchaseBills.form.quickCost.deposit)).toBeInTheDocument()
+    return { tree, ...render(tree(true)) }
+  }
+
+  it('publishes the quick costs while the form is mounted and withdraws them when it is gone (booked bill)', async () => {
+    const { tree, rerender } = mountForm()
+    expect(await screen.findByText('purchaseBill.quickCostDeposit')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+
+    rerender(tree(false))
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
 })
 

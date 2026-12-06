@@ -11,11 +11,6 @@ import {
   runPurchaseOrderDetailMarkSent,
   type PurchaseOrderDetailActionRecord,
 } from '@/features/actions/purchasing-vendor-actions'
-import {
-  PURCHASE_BILL_QUICK_COST_IDS,
-  type PurchaseBillQuickCostKey,
-} from '@/features/actions/purchase-bill-actions'
-import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
@@ -91,11 +86,6 @@ export function usePaletteContextRunContexts(
         } catch (error: unknown) {
           toast.error(getErrorMessage(error, tFinance('purchaseOrders.detail.toast.deleteItemFailed')))
         }
-      },
-    },
-    purchaseBill: {
-      addQuickCost: (key: PurchaseBillQuickCostKey) => {
-        navigate(buildActionDialogHref(location.pathname, PURCHASE_BILL_QUICK_COST_IDS[key]), { replace: true })
       },
     },
     vendor: {

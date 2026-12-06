@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseBillQuickCostActions } from '@/features/actions/purchase-bill-actions'
-import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { useQuickCostRunner } from '../hooks/useQuickCostRunner'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -12,8 +12,21 @@ export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormM
   const { t } = useTranslation('finance')
   const access = useAccess()
   const actions = useMemo(() => createPurchaseBillQuickCostActions(t), [t])
-  const { addQuickCost, dispatchActionParam } = useQuickCostRunner(form)
-  useActionParamDispatch(dispatchActionParam)
+  const { t: tNav } = useTranslation('nav')
+  const addQuickCost = useQuickCostRunner(form)
+  const hasVendor = Boolean(form.vendorId)
+  const recordId = form.initialData?.id ?? 'new'
+  const record = useMemo(() => ({ id: recordId, hasVendor }), [recordId, hasVendor])
+  const runContext = useMemo(() => ({ addQuickCost }), [addQuickCost])
+  // Cmd+K offers these only while the editable form is mounted (a booked bill has none).
+  usePublishCurrentRecordActions(
+    'purchase_bill',
+    record,
+    actions,
+    runContext,
+    access,
+    tNav('globalSearch.contextActions.purchaseBill'),
+  )
 
   return (
     <div className="mt-2 flex flex-wrap gap-2">
@@ -21,8 +34,8 @@ export function PurchaseBillQuickCostButtons({ form }: { form: PurchaseBillFormM
         <RegistryActionButton
           key={action.id}
           action={action}
-          record={{ hasVendor: Boolean(form.vendorId) }}
-          runContext={{ addQuickCost }}
+          record={record}
+          runContext={runContext}
           access={access}
           showIcon={false}
           className="h-8 text-xs max-sm:min-h-11"
