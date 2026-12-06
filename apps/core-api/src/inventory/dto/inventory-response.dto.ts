@@ -89,7 +89,7 @@ export class InventoryItemResponseDto {
 }
 
 export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
-  @ApiProperty()
+  @ApiProperty({ type: Number, nullable: false, required: true })
   declare cost_price: number;
 }
 

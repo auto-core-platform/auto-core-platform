@@ -26015,7 +26015,7 @@
           },
           "cost_price": {
             "type": "number",
-            "nullable": true,
+            "nullable": false,
             "description": "Purchase cost (EK), null when unknown"
           },
           "vendor_costs": {

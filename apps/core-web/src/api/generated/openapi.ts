@@ -8021,7 +8021,7 @@ export interface components {
             brand_id?: number | null;
             price: number;
             /** @description Purchase cost (EK), null when unknown */
-            cost_price: number | null;
+            cost_price: number;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
