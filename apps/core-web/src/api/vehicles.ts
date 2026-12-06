@@ -1,3 +1,4 @@
+import { cardRequestSignal, type CardRequestOptions } from '@/api/card-request-timeout'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import type { Vehicle } from './types'
@@ -279,7 +280,7 @@ export function useUpdateVehicle() {
 /** Dashboard tiles and the list read the same counts; realtime vehicle events invalidate them when they change. */
 const PICKERL_DUE_STALE_TIME_MS = 60_000
 
-export function usePickerlDueList(queryParams: Record<string, unknown>) {
+export function usePickerlDueList(queryParams: Record<string, unknown>, options: CardRequestOptions = {}) {
   const searchParams = new URLSearchParams()
   Object.entries(queryParams).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') {
@@ -289,8 +290,10 @@ export function usePickerlDueList(queryParams: Record<string, unknown>) {
 
   return useQuery({
     queryKey: vehicleKeys.pickerlDue(searchParams.toString()),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`/api/vehicles/pickerl-due?${searchParams.toString()}`)
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(`/api/vehicles/pickerl-due?${searchParams.toString()}`, {
+        signal: cardRequestSignal(signal, options),
+      })
       if (!response.ok) {
         throw new Error('Failed to fetch pickerl due list')
       }

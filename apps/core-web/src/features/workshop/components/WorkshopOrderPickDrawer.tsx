@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
-import { usePickWorkshopParts, useWorkshopOrder, workshopKeys } from '@/api/workshop'
+import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability, workshopKeys } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
@@ -107,6 +107,28 @@ function PickDrawerTotalQtyBadge({
   )
 }
 
+/** Shortage (Fehlmenge) per line id; only lines with a shortage are present. */
+function usePickShortages(orderId: string | null, open: boolean): Map<string, string> {
+  const { data } = useWorkshopPickAvailability(orderId, open)
+  return useMemo(() => {
+    const map = new Map<string, string>()
+    for (const entry of data?.lines ?? []) {
+      if (Number(entry.shortage) > 0) map.set(entry.workshopTaskLineItemId, entry.shortage)
+    }
+    return map
+  }, [data])
+}
+
+function PickLineShortage({ qty }: { qty: string | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!qty) return null
+  return (
+    <Badge variant='outline' className='mt-1 border-warning/40 bg-warning/10 text-warning' data-testid='pick-line-shortage'>
+      {t('pick.drawer.shortage', { qty })}
+    </Badge>
+  )
+}
+
 function PickDrawerNotEligibleNotice({
   isOrderLoading,
   hasOrder,
@@ -167,6 +189,7 @@ function WorkshopOrderPickDrawerBody({
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
+  const shortageByLineId = usePickShortages(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
@@ -522,6 +545,7 @@ function WorkshopOrderPickDrawerBody({
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
+                      <PickLineShortage qty={shortageByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {formatQuantity(line.requiredQuantity)}
                       </div>

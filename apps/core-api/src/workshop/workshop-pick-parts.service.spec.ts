@@ -27,10 +27,12 @@ describe('WorkshopPickPartsService', () => {
   let service: WorkshopPickPartsService;
   const mockAtpService = {
     releaseOnHand: jest.fn().mockResolvedValue(undefined),
+    reserveOnHand: jest.fn().mockResolvedValue(undefined),
   };
 
   beforeEach(async () => {
     mockAtpService.releaseOnHand.mockReset().mockResolvedValue(undefined);
+    mockAtpService.reserveOnHand.mockReset().mockResolvedValue(undefined);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkshopPickPartsService,
@@ -527,7 +529,11 @@ describe('WorkshopPickPartsService', () => {
     );
   });
 
-  it('rejects pick execution without a persisted OPEN ON_HAND reservation', async () => {
+  function arrangeShortagePick(params: {
+    lineQuantity: number;
+    reservations?: Array<Record<string, unknown>>;
+    freeStock: number;
+  }) {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-1',
       site_id: 'site-1',
@@ -544,21 +550,175 @@ describe('WorkshopPickPartsService', () => {
       {
         id: 'line-1',
         workshop_task_id: 'task-1',
-        item_no: 'SKU-1',
         catalog_item_id: 'item-1',
-        quantity: new Prisma.Decimal(1),
+        quantity: new Prisma.Decimal(params.lineQuantity),
       },
     ]);
-    mockPrisma.partsReservation.findMany.mockResolvedValue([]);
+    mockPrisma.partsReservation.findMany.mockResolvedValue(
+      params.reservations ?? [],
+    );
+    mockPrisma.inventoryStock.findMany.mockResolvedValue([
+      {
+        id: 'stock-1',
+        catalog_item_id: 'item-1',
+        location_id: 'bin-a',
+        quantity_on_hand: new Prisma.Decimal(params.freeStock),
+        quantity_reserved: new Prisma.Decimal(0),
+      },
+    ]);
+  }
 
-    await expect(
-      service.pickParts('wo-1', {
-        destinationLocationId: 'tote-1',
-        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
-      }),
-    ).rejects.toThrow(/OPEN ON_HAND reservation/);
+  function reservationRow(overrides: Record<string, unknown>) {
+    return {
+      id: 'reservation-1',
+      workshop_task_line_item_id: 'line-1',
+      quantity: new Prisma.Decimal(1),
+      quantity_received: new Prisma.Decimal(0),
+      quantity_staged: new Prisma.Decimal(0),
+      quantity_consumed: new Prisma.Decimal(0),
+      quantity_returned: new Prisma.Decimal(0),
+      kind: PartsReservationKind.ON_HAND,
+      status: PartsReservationStatus.OPEN,
+      location_id: 'bin-a',
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+      ...overrides,
+    };
+  }
 
-    expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+  async function pickLine1(quantity: number) {
+    return service.pickParts('wo-1', {
+      destinationLocationId: 'tote-1',
+      items: [{ workshopTaskLineItemId: 'line-1', quantity }],
+    });
+  }
+
+  it.each([
+    ['no stock and no reservation', 1, [], 0, 1, 0],
+    ['partial stock', 5, [], 2, 3, 2],
+    [
+      'an existing partial reservation',
+      2,
+      [reservationRow({ quantity: new Prisma.Decimal(1) })],
+      0,
+      1,
+      0,
+    ],
+  ])(
+    'names the shortage and changes nothing with %s',
+    async (
+      _name,
+      pickQuantity,
+      reservations,
+      freeStock,
+      missing,
+      available,
+    ) => {
+      arrangeShortagePick({
+        lineQuantity: pickQuantity,
+        reservations,
+        freeStock,
+      });
+
+      await expect(pickLine1(pickQuantity)).rejects.toThrow(
+        `Shortage for line line-1: ${missing} more needed than available in stock (${available} available).`,
+      );
+
+      expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
+      expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+      expect(mockPrisma.partsReservation.updateMany).not.toHaveBeenCalled();
+      expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      'an open requisition reservation already covers the line',
+      [
+        reservationRow({
+          kind: PartsReservationKind.REQUISITION,
+          quantity: new Prisma.Decimal(2),
+        }),
+      ],
+    ],
+    [
+      'the line quantity is already consumed',
+      [
+        reservationRow({
+          quantity: new Prisma.Decimal(2),
+          quantity_received: new Prisma.Decimal(2),
+          quantity_consumed: new Prisma.Decimal(2),
+          status: PartsReservationStatus.FULFILLED,
+        }),
+      ],
+    ],
+  ])('does not reserve past the line quantity when %s', async (_name, all) => {
+    arrangeShortagePick({ lineQuantity: 2, reservations: [], freeStock: 10 });
+    // loadAndLockPickContext sees only ON_HAND OPEN/STAGED rows; the cap reads every reservation of the line.
+    mockPrisma.partsReservation.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(all);
+
+    await expect(pickLine1(2)).rejects.toThrow(
+      'Reservation quantity exceeds the workshop line quantity.',
+    );
+
+    expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
+    expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no stock', 2, [], 0, '2', '2'],
+    ['partial stock', 5, [], 2, '5', '3'],
+    ['enough free stock', 2, [], 9, '2', '0'],
+    [
+      'an open reservation covers the rest',
+      3,
+      [reservationRow({ quantity: new Prisma.Decimal(2) })],
+      1,
+      '3',
+      '0',
+    ],
+  ])(
+    'reports the Fehlmenge of a pending line without reserving: %s',
+    async (
+      _name,
+      lineQuantity,
+      reservations,
+      freeStock,
+      remaining,
+      shortage,
+    ) => {
+      arrangeShortagePick({ lineQuantity, reservations, freeStock });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(lineQuantity),
+          parts_reservations: reservations,
+        },
+      ]);
+
+      const result = await service.getPickAvailability('wo-1');
+
+      expect(result.lines).toEqual([
+        { workshopTaskLineItemId: 'line-1', remaining, shortage },
+      ]);
+      const stockQuery = mockPrisma.inventoryStock.findMany.mock.calls[0][0];
+      expect(stockQuery.where).toMatchObject({
+        tenant_id: '00000000-0000-0000-0000-000000000001',
+        site_id: 'site-1',
+      });
+      expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
+      expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('answers 404 for an order outside the active site', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
+
+    await expect(service.getPickAvailability('wo-x')).rejects.toThrow(
+      'Workshop order wo-x not found',
+    );
   });
 
   it('rejects source reservations outside the active site before ledger writes', async () => {
@@ -610,7 +770,7 @@ describe('WorkshopPickPartsService', () => {
     expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
   });
 
-  it('does not clamp a pick request beyond persisted reservation ATP', async () => {
+  it('reserves free stock at the default bin first when no reservation exists, then picks it', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-1',
       site_id: 'site-1',
@@ -627,36 +787,80 @@ describe('WorkshopPickPartsService', () => {
       {
         id: 'line-1',
         workshop_task_id: 'task-1',
-        item_no: 'SKU-1',
         catalog_item_id: 'item-1',
         quantity: new Prisma.Decimal(2),
       },
     ]);
-    mockPrisma.partsReservation.findMany.mockResolvedValue([
-      {
-        id: 'reservation-1',
-        workshop_task_line_item_id: 'line-1',
-        quantity: new Prisma.Decimal(1),
+    mockPrisma.partsReservation.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItemDefaultLocation.findMany.mockResolvedValue([
+      { location_id: 'bin-default' },
+    ]);
+    const bigBin = {
+      id: 'stock-big',
+      catalog_item_id: 'item-1',
+      location_id: 'bin-big',
+      quantity_on_hand: new Prisma.Decimal(10),
+      quantity_reserved: new Prisma.Decimal(0),
+    };
+    const defaultBin = {
+      id: 'stock-default',
+      catalog_item_id: 'item-1',
+      location_id: 'bin-default',
+      quantity_on_hand: new Prisma.Decimal(3),
+      quantity_reserved: new Prisma.Decimal(0),
+    };
+    mockPrisma.inventoryStock.findMany
+      .mockResolvedValueOnce([bigBin, defaultBin])
+      .mockResolvedValueOnce([bigBin, defaultBin])
+      .mockResolvedValue([
+        { ...defaultBin, quantity_reserved: new Prisma.Decimal(2) },
+      ]);
+    mockPrisma.storageLocation.findMany.mockResolvedValue([
+      { id: 'bin-default', type: 'bin', deletedAt: null, site_id: 'site-1' },
+    ]);
+    mockPrisma.partsReservation.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        id: 'reservation-new',
         quantity_received: new Prisma.Decimal(0),
         quantity_staged: new Prisma.Decimal(0),
         quantity_consumed: new Prisma.Decimal(0),
         quantity_returned: new Prisma.Decimal(0),
+        tote_cost_basis: null,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        ...data,
+      }),
+    );
+    mockPrisma.partsReservation.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+
+    await service.pickParts('wo-1', {
+      destinationLocationId: 'tote-1',
+      items: [{ workshopTaskLineItemId: 'line-1', quantity: 2 }],
+    });
+
+    expect(mockAtpService.reserveOnHand).toHaveBeenCalledTimes(1);
+    expect(mockAtpService.reserveOnHand).toHaveBeenCalledWith(
+      { stockId: 'stock-default', quantity: new Prisma.Decimal(2) },
+      mockPrisma,
+    );
+    expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: expect.any(String),
+        workshop_task_line_item_id: 'line-1',
+        location_id: 'bin-default',
         kind: PartsReservationKind.ON_HAND,
         status: PartsReservationStatus.OPEN,
-        location_id: 'bin-a',
-        createdAt: new Date('2026-01-01T00:00:00Z'),
-      },
-    ]);
-
-    await expect(
-      service.pickParts('wo-1', {
-        destinationLocationId: 'tote-1',
-        items: [{ workshopTaskLineItemId: 'line-1', quantity: 2 }],
       }),
-    ).rejects.toThrow(/reservation quantity/i);
-
-    expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
-    expect(mockPrisma.partsReservation.updateMany).not.toHaveBeenCalled();
+    });
+    expect(mockPrisma.inventoryStock.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: expect.any(String),
+          site_id: 'site-1',
+        }),
+      }),
+    );
+    expect(mockLedgerService.recordTransactions).toHaveBeenCalledTimes(1);
   });
 
   it('orders inbound cost by createdAt and seq and freezes a null first snapshot', async () => {

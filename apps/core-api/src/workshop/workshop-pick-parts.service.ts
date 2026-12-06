@@ -27,6 +27,10 @@ import {
 } from './workshop-pick-errors.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
+  calculatePickAvailability,
+  reserveMissingPickQuantities,
+} from './workshop-pick-auto-reserve.helpers.js';
+import {
   aggregateRequestedPicks,
   buildLedgerTransactions,
   buildMovedLines,
@@ -212,6 +216,20 @@ export class WorkshopPickPartsService {
     void this.siteContext;
   }
 
+  /** Fehlmenge per pickable line of the order at the active site, before anyone picks (read only). */
+  async getPickAvailability(orderId: string) {
+    const lines = await calculatePickAvailability(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+      orderId,
+    );
+    if (!lines) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
+    return { lines };
+  }
+
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
     return this.executePick(
       orderId,
@@ -282,6 +300,16 @@ export class WorkshopPickPartsService {
           movedLines: [] as MovedLineResult[],
         };
       }
+      await reserveMissingPickQuantities(
+        tx,
+        this.atpService,
+        lockRowsFn,
+        tenantId,
+        siteId,
+        lines,
+        reservationsByLine,
+        picks,
+      );
       const plans = await buildStagePlans(
         tx,
         tenantId,
