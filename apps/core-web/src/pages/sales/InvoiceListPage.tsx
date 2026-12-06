@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Plus } from 'lucide-react'
-import { formatInvoiceCustomerName, useInvoiceListState } from '@/api/invoice-list'
+import { formatInvoiceCustomerName, splitInvoiceStatusFilter, useInvoiceListState } from '@/api/invoice-list'
 import { invoiceDetailQueryOptions } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,6 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
   DataTableStatusFilterChips,
-  getSingleStatusFilter,
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -37,6 +36,16 @@ import {
 } from './invoice-list-cells'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 
+function UnknownStatusFilterNotice({ values }: { values: string[] }) {
+  const { t } = useTranslation('sales')
+  if (values.length === 0) return null
+  return (
+    <p role="status" className="text-sm text-muted-foreground" data-testid="invoice-unknown-status-filter">
+      {t('invoices.list.unknownStatusFilter', { values: values.join(', ') })}
+    </p>
+  )
+}
+
 export default function InvoiceListPage() {
   const { t } = useTranslation('sales')
   useEffect(() => {
@@ -58,8 +67,7 @@ export default function InvoiceListPage() {
   const pending = useInvoicePendingCreate(data, dataUpdatedAt)
   const listLoading = Boolean(tableProps.isLoading) && pending.rows.length === data.length
 
-  const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
-  const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
+  const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
     isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
   ))
@@ -142,6 +150,8 @@ export default function InvoiceListPage() {
           </Link>
         </Button>
       </div>
+
+      <UnknownStatusFilterNotice values={unknownStatuses} />
 
       <DataTable
         columns={columns}

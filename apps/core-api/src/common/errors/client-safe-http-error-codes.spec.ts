@@ -226,6 +226,11 @@ describe('client-safe HTTP error codes', () => {
     expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('LIST_CURSOR_INVALID')).toBe(true);
   });
 
+  it('lists the duplicate vendor bill number code (AUT-1524)', () => {
+    expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('PURCHASE_INVOICE_DUPLICATE_NUMBER')).toBe(true);
+    expect(readWebPublicErrorCodes().has('PURCHASE_INVOICE_DUPLICATE_NUMBER')).toBe(true);
+  });
+
   it('lists saved-view error codes (AUT-938 / AUT-942) and publishes them to the web app', () => {
     for (const code of [
       'SAVED_VIEW_LIMIT',

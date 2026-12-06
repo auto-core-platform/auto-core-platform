@@ -199,6 +199,10 @@
         "label": "Create Purchase Bill",
         "description": "Match a vendor invoice to receipts."
       },
+      "createTyreSet": {
+        "label": "Store tyre set",
+        "description": "Set, measurement and storage in one step"
+      },
       "tyrePrepare": {
         "heading": "Tyres",
         "label": "Open tyre preparation",

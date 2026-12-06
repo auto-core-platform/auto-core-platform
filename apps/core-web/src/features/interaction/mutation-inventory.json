@@ -734,6 +734,13 @@
       "sourceFile": "api/hr.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
+    },
+    {
+      "operationId": "platform-tenant.inviteAdmin",
+      "owningHook": "useInvitePlatformTenantAdmin",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
     }
   ]
 }

@@ -1459,6 +1459,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_ITEM_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
@@ -1469,6 +1477,10 @@
     },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": false,
+      "params": []
+    },
+    "INVOICE_TOTAL_NEGATIVE": {
+      "public": true,
       "params": []
     },
     "LABOR_CATEGORY_UNKNOWN": {
@@ -1757,6 +1769,12 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "MESSAGE_INCOMPLETE": {
       "public": false,
       "params": []
@@ -1993,6 +2011,14 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
@@ -2030,6 +2056,18 @@
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
     },

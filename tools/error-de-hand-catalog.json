@@ -189,6 +189,7 @@
   "E_RECEIPT_NOT_FOUND": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
   "FIRST_AID_KIT": "Verbandkasten.",
   "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
+  "PURCHASE_ORDER_COMPLETED_READ_ONLY": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
   "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
   "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
   "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
@@ -503,6 +504,7 @@
   "SCANNER_STORAGE_UNKNOWN": "Der Lagerort ist dem Scanner nicht zugeordnet.",
   "SCANNER_SITE_NOT_ALLOWED": "Der zugeordnete Benutzer hat keinen Zugriff auf den Standort dieses Lagerorts.",
   "SCANNER_USER_NOT_LINKED": "Dieser Scanner-Benutzer ist keinem aktiven Benutzer zugeordnet.",
+  "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "Die Menge einer Position mit Bestellbezug muss größer als 0 sein.",
   "WEBHOOK_URL_NOT_ALLOWED": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
   "WEBHOOK_ENDPOINT_REVOKED": "Dieser Webhook-Endpunkt wurde widerrufen.",
   "EMPLOYEE_USER_ALREADY_LINKED": "Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.",
@@ -594,6 +596,7 @@
   "VEHICLE_EQUIPMENT_OPTION_INVALID": "Mindestens eine Ausstattungsoption ist unbekannt oder inaktiv.",
   "VEHICLE_FIRST_REGISTRATION_DATE_FUTURE": "Erstzulassungsdatum des Fahrzeugs liegt in der Zukunft.",
   "VEHICLE_FIRST_REGISTRATION_DATE_INVALID": "Erstzulassungsdatum des Fahrzeugs ist ungültig.",
+  "MECHANIC_TASK_PARTS_OPEN": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
   "LEAVE_END_BEFORE_START": "Ende liegt vor Beginn.",
   "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
   "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
@@ -678,6 +681,8 @@
   "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Diese Buchungsanfrage wurde nicht gefunden.",
   "ONLINE_BOOKING_REQUEST_NOT_HELD": "Diese Buchungsanfrage ist nicht mehr offen.",
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
+  "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
+  "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
   "IMPORT_UNKNOWN_PACKAGE_VERSION": "Die Paketversion wurde nicht gefunden. Bitte importieren Sie zuerst die Paketversionen.",
@@ -698,5 +703,9 @@
   "ATTENDANCE_SEQUENCE_INVALID": "Dieser Eintrag passt nicht zur Stempelfolge des Tages. Bitte Zeiten und Art prüfen.",
   "ATTENDANCE_NOTE_REQUIRED": "Bitte eine Notiz oder einen Grund für diesen manuellen Eintrag eingeben.",
   "ATTENDANCE_EVENT_NOT_FOUND": "Stempelung nicht gefunden.",
-  "ATTENDANCE_EVENT_ALREADY_CANCELLED": "Diese Stempelung ist bereits storniert."
+  "ATTENDANCE_EVENT_ALREADY_CANCELLED": "Diese Stempelung ist bereits storniert.",
+  "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
+  "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
+  "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
+  "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer."
 }

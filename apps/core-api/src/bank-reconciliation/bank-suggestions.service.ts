@@ -47,6 +47,42 @@ export function unallocatedAmount(
   );
 }
 
+/** The transfer and its unallocated remainder, or null when nothing can be allocated. */
+export async function loadAllocatableTransfer(
+  prisma: PrismaService,
+  tenantContext: TenantContextService,
+  id: string,
+) {
+  const tenantId = await tenantContext.getTenantId();
+  const access = await loadBankAccess(prisma, tenantContext, tenantId);
+  const transfer = await loadBankTransaction(prisma, tenantId, id);
+  if (transfer.status === 'IGNORED' || !isAllocatableCredit(transfer))
+    return null;
+  const available = unallocatedAmount(
+    transfer,
+    await settledTransferPayments(prisma, transfer),
+  );
+  return available.gt(0) ? { access, transfer, available } : null;
+}
+
+export async function loadCustomerNames(
+  db: Prisma.TransactionClient,
+  tenantId: string,
+  customerIds: readonly string[],
+) {
+  const customers = await db.customer.findMany({
+    where: { tenant_id: tenantId, id: { in: [...new Set(customerIds)] } },
+    select: { id: true, company_name: true, first_name: true, last_name: true },
+  });
+  return new Map(
+    customers.map((customer) => [
+      customer.id,
+      customer.company_name ||
+        [customer.first_name, customer.last_name].filter(Boolean).join(' '),
+    ]),
+  );
+}
+
 export async function invoiceMatchEvidence(
   db: Prisma.TransactionClient,
   scope: {
@@ -57,20 +93,8 @@ export async function invoiceMatchEvidence(
   invoices: readonly BankInvoice[],
 ) {
   const { transfer, siteIds } = scope;
-  const customerIds = [
-    ...new Set(invoices.map(({ customer_id }) => customer_id)),
-  ];
-  const customers = await db.customer.findMany({
-    where: { tenant_id: transfer.tenant_id, id: { in: customerIds } },
-    select: { id: true, company_name: true, first_name: true, last_name: true },
-  });
-  const names = new Map(
-    customers.map((customer) => [
-      customer.id,
-      customer.company_name ||
-        [customer.first_name, customer.last_name].filter(Boolean).join(' '),
-    ]),
-  );
+  const customerIds = invoices.map(({ customer_id }) => customer_id);
+  const names = await loadCustomerNames(db, transfer.tenant_id, customerIds);
   const priorCustomers = await loadPriorRemitters(db, {
     transfer,
     siteIds,
@@ -137,21 +161,13 @@ export class BankSuggestionsService {
   ) {}
 
   async list(id: string): Promise<BankSuggestionsDto> {
-    const tenantId = await this.tenantContext.getTenantId();
-    const access = await loadBankAccess(
+    const allocatable = await loadAllocatableTransfer(
       this.prisma,
       this.tenantContext,
-      tenantId,
+      id,
     );
-    const transfer = await loadBankTransaction(this.prisma, tenantId, id);
-    if (transfer.status === 'IGNORED' || !isAllocatableCredit(transfer))
-      return { data: [] };
-
-    const available = unallocatedAmount(
-      transfer,
-      await settledTransferPayments(this.prisma, transfer),
-    );
-    if (!available.gt(0)) return { data: [] };
+    if (!allocatable) return { data: [] };
+    const { access, transfer, available } = allocatable;
 
     const evidenceScope = {
       transfer,

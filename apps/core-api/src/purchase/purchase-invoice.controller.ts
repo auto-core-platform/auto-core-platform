@@ -8,6 +8,7 @@ import {
   Patch,
   Delete,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -34,7 +35,9 @@ import {
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
+@UseGuards(PermissionGuard)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
   constructor(
@@ -48,6 +51,47 @@ export class PurchaseInvoiceController {
     return this.service.create(createDto);
   }
 
+  @Get('duplicate-check')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_duplicateCheck',
+    summary: 'Existing bill of the vendor with the same vendor bill number',
+  })
+  @ApiQuery({ name: 'vendorId', required: true, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'vendorInvoiceNumber',
+    required: true,
+    schema: { type: 'string' },
+  })
+  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['duplicate'],
+      properties: {
+        duplicate: {
+          nullable: true,
+          type: 'object',
+          required: ['id', 'vendorInvoiceNumber'],
+          properties: {
+            id: { type: 'string' },
+            vendorInvoiceNumber: { type: 'string' },
+          },
+        },
+      },
+    },
+  })
+  duplicateCheck(
+    @Query('vendorId') vendorId: string,
+    @Query('vendorInvoiceNumber') vendorInvoiceNumber: string,
+    @Query('excludeId') excludeId?: string,
+  ) {
+    return this.service.checkDuplicate(
+      vendorId ?? '',
+      vendorInvoiceNumber ?? '',
+      excludeId,
+    );
+  }
+
   @Get('capped-count')
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_cappedCount',
@@ -55,14 +99,19 @@ export class PurchaseInvoiceController {
   })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('vendorId') vendorId?: string,
     @Query('status') status?: PurchaseInvoiceStatus,
+    @Query('search') search?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    return this.list.cappedListCount({ vendorId, status }, scopeContext);
+    return this.list.cappedListCount(
+      { vendorId, status, search },
+      scopeContext,
+    );
   }
 
   @Get()
@@ -79,6 +128,13 @@ export class PurchaseInvoiceController {
     },
   })
   @ApiQuery({ name: 'status', required: true, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description:
+      'Contains match (case-insensitive) on bill number, internal number and vendor name.',
+    schema: { type: 'string' },
+  })
   @ApiListCursorModeQuery()
   @ApiQuery({
     name: 'limit',
@@ -115,6 +171,7 @@ export class PurchaseInvoiceController {
     @Query('limit') limit?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
+    @Query('search') search?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     if (pagination === 'cursor' || cursor) {
@@ -122,6 +179,7 @@ export class PurchaseInvoiceController {
         {
           vendorId,
           status,
+          search,
           sortField,
           sortDirection: parsePurchaseInvoiceSortDirection(sortDirection),
           limit,
@@ -138,6 +196,7 @@ export class PurchaseInvoiceController {
       paging.pageSize,
       sortBy,
       order,
+      search,
     );
   }
 

@@ -7,6 +7,7 @@ import {
   Min,
   IsEmail,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 type RegisterIntakeContext = {
@@ -56,12 +57,19 @@ export class RegisterIntakeDto {
   @IsNotEmpty()
   lastName?: string;
 
+  // A form sends an empty field as ""; blank text means "not provided".
   @ApiPropertyOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
   @IsEmail()
   @IsOptional()
   email?: string;
 
   @ApiPropertyOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
   @IsString()
   @IsOptional()
   phone?: string;

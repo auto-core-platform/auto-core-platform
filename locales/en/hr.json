@@ -236,7 +236,9 @@
       "notePlaceholder": "Optional note",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
+      "holidaysSetup": "Set up holidays"
     },
     "grid": {
       "employee": "Employee",

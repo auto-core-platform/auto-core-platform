@@ -50,7 +50,12 @@ describe('LedgerService', () => {
     };
     mockPrisma.inventoryTransaction.createManyAndReturn.mockImplementation(
       ({ data }: { data: unknown[] }) =>
-        Promise.resolve(data.map((_, index) => ({ seq: BigInt(index + 1) }))),
+        Promise.resolve(
+          data.map((_, index) => ({
+            id: `tx-${index + 1}`,
+            seq: BigInt(index + 1),
+          })),
+        ),
     );
 
     mockTenantContext = {
@@ -236,7 +241,7 @@ describe('LedgerService', () => {
       expect(
         mockPrisma.inventoryTransaction.createManyAndReturn,
       ).toHaveBeenCalledWith({
-        select: { seq: true },
+        select: { id: true, seq: true },
         data: [
           expect.objectContaining({
             tenant_id: TENANT_ID,
@@ -295,7 +300,7 @@ describe('LedgerService', () => {
       expect(
         mockPrisma.inventoryTransaction.createManyAndReturn,
       ).toHaveBeenCalledWith({
-        select: { seq: true },
+        select: { id: true, seq: true },
         data: [
           {
             tenant_id: TENANT_ID,
@@ -359,7 +364,7 @@ describe('LedgerService', () => {
       expect(
         mockPrisma.inventoryTransaction.createManyAndReturn,
       ).toHaveBeenCalledWith({
-        select: { seq: true },
+        select: { id: true, seq: true },
         data: [
           expect.objectContaining({
             parts_reservation_id: 'reservation-null-cost',
@@ -418,7 +423,7 @@ describe('LedgerService', () => {
       expect(
         mockPrisma.inventoryTransaction.createManyAndReturn,
       ).toHaveBeenCalledWith({
-        select: { seq: true },
+        select: { id: true, seq: true },
         data: expect.arrayContaining([
           expect.objectContaining({ quantity: new Prisma.Decimal('10') }),
           expect.objectContaining({ quantity: new Prisma.Decimal('5') }),
@@ -655,6 +660,15 @@ describe('LedgerService', () => {
       expect(persistedRow().created_by_user_id).toBe(USER_ID);
     });
 
+    it('returns the created row ids in the order of the params', async () => {
+      arrangeLocation();
+
+      await expect(
+        service.recordTransactions([params, { ...params, quantity: 2 }]),
+      ).resolves.toEqual(['tx-1', 'tx-2']);
+      await expect(service.recordTransactions([])).resolves.toEqual([]);
+    });
+
     it('keeps an explicit createdByUserId from the caller', async () => {
       arrangeLocation();
 
@@ -689,7 +703,7 @@ describe('LedgerService', () => {
     it('should delegate single parameter to recordTransactions', async () => {
       const spy = jest
         .spyOn(service, 'recordTransactions')
-        .mockResolvedValue(undefined);
+        .mockResolvedValue([]);
 
       const params: RecordTransactionParams = {
         itemId: ITEM_ID,

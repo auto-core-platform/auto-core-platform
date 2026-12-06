@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -214,6 +215,18 @@ export function assertPurchaseOrderCanBeDeleted(order: {
     throw new BadRequestException(
       'Purchase order cannot be deleted because it is linked to purchase invoices.',
     );
+  }
+}
+
+export function assertPurchaseOrderIsNotCompleted(
+  status: PurchaseOrderStatus,
+): void {
+  if (status === PurchaseOrderStatus.COMPLETED) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_COMPLETED_READ_ONLY,
+      message:
+        'A completed purchase order is read-only. Create a new purchase order instead.',
+    });
   }
 }
 

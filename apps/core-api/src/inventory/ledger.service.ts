@@ -128,14 +128,14 @@ export class LedgerService {
    * Records multiple inventory transactions and updates the cached stock quantity concurrently.
    * Uses Prisma Interactive Transaction to ensure atomicity.
    * Eliminates N+1 queries.
-   * @returns void (does not return persisted records to avoid excessive queries)
+   * @returns the ids of the created ledger rows, in the order of `paramsArray`
    */
   async recordTransactions(
     paramsArray: RecordTransactionParams[],
     prismaVal?: Prisma.TransactionClient,
     options?: RecordTransactionsOptions,
-  ): Promise<void> {
-    if (paramsArray.length === 0) return;
+  ): Promise<string[]> {
+    if (paramsArray.length === 0) return [];
 
     const tx = prismaVal || this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
@@ -171,7 +171,7 @@ export class LedgerService {
       })),
     );
 
-    const maxSeqByIndex = await this.persistTransactions(
+    const { maxSeqByIndex, ids } = await this.persistTransactions(
       tx,
       tenantId,
       paramsArray,
@@ -188,6 +188,7 @@ export class LedgerService {
       aggregatedDeltas,
       locationSiteIds,
     );
+    return ids;
   }
 
   /**
@@ -257,7 +258,7 @@ export class LedgerService {
     locationSiteIds: LocationSiteIds,
     stampedCostBasisByIndex: readonly (Decimal | null)[],
     principalUserId: string | null,
-  ): Promise<Map<number, bigint>> {
+  ): Promise<{ maxSeqByIndex: Map<number, bigint>; ids: string[] }> {
     const transactionsData = paramsArray.map((params, index) => {
       const costBasis = stampedCostBasisByIndex[index] ?? null;
       return {
@@ -302,13 +303,13 @@ export class LedgerService {
 
     const created = await tx.inventoryTransaction.createManyAndReturn({
       data: transactionsData,
-      select: { seq: true },
+      select: { id: true, seq: true },
     });
     const maxSeqByIndex = new Map<number, bigint>();
     created.forEach((row, index) => {
       maxSeqByIndex.set(index, row.seq);
     });
-    return maxSeqByIndex;
+    return { maxSeqByIndex, ids: created.map((row) => row.id) };
   }
 
   /**
