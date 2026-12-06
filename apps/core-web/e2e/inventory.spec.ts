@@ -1207,3 +1207,39 @@ test.describe('Inventory — 403 error state (AUT-1066)', () => {
   });
 });
 
+
+/** AUT-1439: the parts list shows the available quantity with unit, low stock highlighted, on desktop and phone cards. */
+test.describe('Inventory — available quantity (AUT-1439)', () => {
+  const rows = [
+    createMockInventoryItem({ id: 'qty-1', sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 14 }),
+    createMockInventoryItem({ id: 'qty-2', sku: 'OF-2002', name: 'Luftfilter', quantity_available: 2 }),
+  ];
+
+  async function openQuantityList(page: Page) {
+    await mockCursorList(page, { path: '/api/inventory', rows });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+    await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
+  }
+
+  test('WHEN the list opens at 1440px THEN each row shows its quantity with unit and low stock is highlighted', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openQuantityList(page);
+    await expect(page.getByRole('columnheader', { name: DE_INVENTORY.partsList.columns.available })).toBeVisible();
+    await expect(page.getByText('14 Stk.')).toBeVisible();
+    await expect(page.locator('span.text-destructive').filter({ hasText: '2 Stk.' })).toBeVisible();
+    await expect(page.locator('span.text-destructive').filter({ hasText: '14 Stk.' })).toHaveCount(0);
+    await testInfo.attach('aut1439-inventory-quantity-de-1440', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the list opens at 390px THEN the phone cards show the quantity', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openQuantityList(page);
+    const card = page.locator('li[data-table-row="true"]').filter({ hasText: 'OF-1007-MAH' });
+    await expect(card.getByText('14 Stk.')).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut1439-inventory-quantity-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
