@@ -302,7 +302,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       expect(res.body.code).toBe('LEAVE_INSUFFICIENT_BALANCE');
       expect(res.body.requestedHours).toEqual(expect.any(String));
-      expect(res.body.remainingHours).toEqual(expect.any(String));
+      expect(res.body.remainingHours).toBe('167.1');
       expect(res.body.message).toContain('Not enough remaining leave time');
     });
 
@@ -428,6 +428,63 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       expect(res.body.minutesCharged).toBe(HR_TEST_THREE_DAY_LEAVE_MINUTES);
       expect(res.body.note).toBe('Shortened trip');
+    });
+
+    it('OWNER gets LEAVE_OVERLAP with the booked period from POST /api/hr/leave', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: '2026-09-15',
+          endOn: '2026-09-17',
+        })
+        .expect(409);
+
+      expect(res.body.code).toBe('LEAVE_OVERLAP');
+      expect(res.body.startOn).toBe('2026-09-14');
+      expect(res.body.endOn).toBe('2026-09-16');
+    });
+
+    it('OWNER gets LEAVE_END_BEFORE_START from POST /api/hr/leave', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: '2026-10-10',
+          endOn: '2026-10-08',
+        })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_END_BEFORE_START');
+    });
+
+    it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {
+      const other = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: '2026-10-19',
+          endOn: '2026-10-19',
+        })
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/hr/leave/${deskBookingId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ startOn: '2026-10-19', endOn: '2026-10-19' })
+        .expect(409);
+
+      expect(res.body.code).toBe('LEAVE_OVERLAP');
+      expect(res.body.startOn).toBe('2026-10-19');
+      expect(res.body.endOn).toBe('2026-10-19');
+
+      await request(app.getHttpServer())
+        .post(`/api/hr/leave/${other.body.id}/cancel`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
     });
 
     it('OWNER can patch leave balance and sync current year allowance to employee', async () => {

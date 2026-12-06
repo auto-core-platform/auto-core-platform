@@ -1,0 +1,18 @@
+import { normalizeApiError } from '@/api/api-error'
+import { formatIsoDateOnly, formatNumber } from '@/lib/format/display'
+
+const DATE_PARAMS = ['startOn', 'endOn'] as const
+const HOUR_PARAMS = ['requestedHours', 'remainingHours'] as const
+
+/** Locale-formatted values for the leave error copy: dates as the app shows them, hours with the locale's decimal sign. */
+export function leaveErrorInterpolation(error: unknown): Record<string, string> {
+  const params = normalizeApiError(error)?.params ?? {}
+  const out: Record<string, string> = {}
+  for (const key of DATE_PARAMS) {
+    if (params[key]) out[key] = formatIsoDateOnly(params[key])
+  }
+  for (const key of HOUR_PARAMS) {
+    if (params[key]) out[key] = formatNumber(Number(params[key]))
+  }
+  return out
+}

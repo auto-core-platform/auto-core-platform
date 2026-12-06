@@ -156,11 +156,11 @@ describe('LeaveBookingSheet', () => {
   })
 
   it.each([
-    [409, 'LEAVE_OVERLAP', { startOn: '2026-12-21', endOn: '2026-12-31' }, 'Überschneidet sich mit bestehendem Urlaub vom 2026-12-21 bis 2026-12-31.'],
-    [409, 'LEAVE_INSUFFICIENT_BALANCE', { requestedHours: '16', remainingHours: '0' }, 'Nicht genug Resturlaub: 16 Std. beantragt, 0 Std. übrig.'],
-    [400, 'LEAVE_SPANS_TWO_YEARS', {}, 'Urlaub kann nicht über den Jahreswechsel gebucht werden. Bitte in zwei Buchungen teilen.'],
-    [400, 'LEAVE_END_BEFORE_START', {}, 'Das Enddatum liegt vor dem Beginn. Bitte Zeitraum prüfen.'],
-    [400, 'LEAVE_NO_WORKDAYS', {}, 'Der Zeitraum enthält keine Arbeitstage. Bitte anderen Zeitraum wählen.'],
+    [409, 'LEAVE_OVERLAP', { startOn: '2026-12-21', endOn: '2026-12-31' }, 'Überschneidet sich mit Urlaub 21.12.2026 – 31.12.2026.'],
+    [409, 'LEAVE_INSUFFICIENT_BALANCE', { requestedHours: '9.5', remainingHours: '0' }, 'Zu wenig Resturlaub: 9,5 Std. nötig, 0 Std. frei.'],
+    [400, 'LEAVE_SPANS_TWO_YEARS', {}, 'Zeitraum über Jahreswechsel – bitte aufteilen.'],
+    [400, 'LEAVE_END_BEFORE_START', {}, 'Ende liegt vor Beginn.'],
+    [400, 'LEAVE_NO_WORKDAYS', {}, 'Keine Arbeitstage im Zeitraum.'],
   ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
     const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })
     apiMocks.useCreateLeave.mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(failure), isPending: false })
