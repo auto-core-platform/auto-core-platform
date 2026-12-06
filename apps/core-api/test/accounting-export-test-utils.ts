@@ -143,11 +143,17 @@ export async function createAccountingExportInvoice(
           description: 'Brake Disc',
           quantity,
           unit_price: unitPrice,
-          tax_rate: 20,
         },
       ],
     })
     .expect(201);
+
+  // The export fixtures map a 20 % rate on every entity, DE included, while the
+  // API only accepts the entity country's rates. Pin the fixture rate directly.
+  await tenantPrisma.salesOrderItem.updateMany({
+    where: { sales_order_id: orderRes.body.id },
+    data: { tax_rate: 20 },
+  });
 
   await tenantPrisma.salesOrder.updateMany({
     where: { id: orderRes.body.id },

@@ -229,7 +229,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.vehicles',
         to: APP_ROUTE_PATHS.vehicles,
         icon: Car,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'vehicle.read'),
         isActive: (pathname) =>
           pathname.startsWith('/vehicles') &&
           !pathname.startsWith('/vehicles/stock') &&

@@ -525,6 +525,7 @@ export async function cleanupTestTenantGraph(
       });
     });
   });
+  await tenantPrisma.scannerReceiptReversal.deleteMany({});
   await tenantPrisma.scannerReceipt.deleteMany({});
   await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
@@ -569,6 +570,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.salesOrder.deleteMany({});
   await tenantPrisma.vehicleSale.deleteMany({});
   await tenantPrisma.vehiclePurchase.deleteMany({});
+  await tenantPrisma.purchaseInvoicePayment.deleteMany({});
   await tenantPrisma.purchaseInvoiceLine.deleteMany({});
   await tenantPrisma.purchaseInvoice.deleteMany({});
   await purgeTestInventoryTransactions(prisma, tenantId);

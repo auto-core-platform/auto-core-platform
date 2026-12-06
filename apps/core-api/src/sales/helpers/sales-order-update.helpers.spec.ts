@@ -12,8 +12,34 @@ import {
   assertNoDuplicateItemIds,
   prepareReplacementItems,
   reconcileSalesOrderItems,
+  resolveSalesOrderTaxPolicy,
   sumSalesOrderItemTotals,
 } from './sales-order-update.helpers.js';
+
+const AT_POLICY = { allowedRates: [20, 13, 10, 0], defaultRate: 20 };
+const DE_POLICY = { allowedRates: [19, 7, 0], defaultRate: 19 };
+
+describe('resolveSalesOrderTaxPolicy', () => {
+  const policyFor = (site: unknown) =>
+    resolveSalesOrderTaxPolicy(
+      { site: { findFirst: jest.fn().mockResolvedValue(site) } } as never,
+      'tenant-1',
+      'site-1',
+    );
+
+  it('uses the country of the site legal entity', async () => {
+    await expect(
+      policyFor({ legal_entity: { country_iso: 'DE' } }),
+    ).resolves.toEqual(DE_POLICY);
+  });
+
+  it('fails instead of falling back when the site is missing or unknown', async () => {
+    await expect(policyFor(null)).rejects.toThrow(NotFoundException);
+    await expect(
+      resolveSalesOrderTaxPolicy({ site: {} } as never, 'tenant-1', null),
+    ).rejects.toThrow(UnprocessableEntityException);
+  });
+});
 
 describe('sales-order-update.helpers', () => {
   describe('assertSalesOrderStatusTransition', () => {
@@ -38,33 +64,120 @@ describe('sales-order-update.helpers', () => {
 
   describe('formatSalesOrderItem', () => {
     it('calculates line total and defaults tax rate', () => {
-      const item = formatSalesOrderItem('tenant-1', {
-        catalog_item_id: 'item-1',
-        description: 'Oil Filter',
-        quantity: 3,
-        unit_price: 10,
-      });
+      const item = formatSalesOrderItem(
+        'tenant-1',
+        {
+          catalog_item_id: 'item-1',
+          description: 'Oil Filter',
+          quantity: 3,
+          unit_price: 10,
+        },
+        AT_POLICY,
+      );
 
       expect(item.total).toEqual(new Prisma.Decimal(30));
       expect(item.tax_rate).toEqual(new Prisma.Decimal(20));
+    });
+
+    const line = (tax_rate?: number, policy = AT_POLICY) =>
+      formatSalesOrderItem(
+        'tenant-1',
+        {
+          catalog_item_id: 'item-1',
+          description: 'Export part',
+          quantity: 1,
+          unit_price: 10,
+          tax_rate,
+        },
+        policy,
+      );
+
+    it('keeps an explicit 0 rate as 0', () => {
+      expect(line(0).tax_rate).toEqual(new Prisma.Decimal(0));
+    });
+
+    it('uses the default rate when the rate is missing', () => {
+      expect(line(undefined).tax_rate).toEqual(new Prisma.Decimal(20));
+    });
+
+    it.each([13, 10])('accepts the allowed rate %d', (rate) => {
+      expect(line(rate).tax_rate).toEqual(new Prisma.Decimal(rate));
+    });
+
+    it('applies the legal entity country: 19 % fits DE but not AT, 13 % fits AT but not DE', () => {
+      expect(line(19, DE_POLICY).tax_rate).toEqual(new Prisma.Decimal(19));
+      expect(line(undefined, DE_POLICY).tax_rate).toEqual(
+        new Prisma.Decimal(19),
+      );
+      expect(() => line(19, AT_POLICY)).toThrow(BadRequestException);
+      expect(() => line(13, DE_POLICY)).toThrow(BadRequestException);
+    });
+
+    it('omitted rate keeps the stored line rate and a resent stored rate stays valid', () => {
+      const stored = new Prisma.Decimal(20);
+      const item = {
+        catalog_item_id: 'item-1',
+        description: 'Old DE line',
+        quantity: 1,
+        unit_price: 10,
+      };
+      expect(
+        formatSalesOrderItem('tenant-1', item, DE_POLICY, stored).tax_rate,
+      ).toEqual(stored);
+      expect(
+        formatSalesOrderItem(
+          'tenant-1',
+          { ...item, tax_rate: 20 },
+          DE_POLICY,
+          stored,
+        ).tax_rate,
+      ).toEqual(stored);
+      expect(() =>
+        formatSalesOrderItem(
+          'tenant-1',
+          { ...item, tax_rate: 13 },
+          DE_POLICY,
+          stored,
+        ),
+      ).toThrow(BadRequestException);
+    });
+
+    it('rejects a rate outside the allowed list with a coded 400', () => {
+      expect.assertions(2);
+      try {
+        line(33);
+      } catch (error) {
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
+        });
+      }
     });
   });
 
   describe('sumSalesOrderItemTotals', () => {
     it('sums item totals', () => {
       const items = [
-        formatSalesOrderItem('tenant-1', {
-          catalog_item_id: 'item-1',
-          description: 'A',
-          quantity: 2,
-          unit_price: 10,
-        }),
-        formatSalesOrderItem('tenant-1', {
-          catalog_item_id: 'item-2',
-          description: 'B',
-          quantity: 1,
-          unit_price: 5,
-        }),
+        formatSalesOrderItem(
+          'tenant-1',
+          {
+            catalog_item_id: 'item-1',
+            description: 'A',
+            quantity: 2,
+            unit_price: 10,
+          },
+          AT_POLICY,
+        ),
+        formatSalesOrderItem(
+          'tenant-1',
+          {
+            catalog_item_id: 'item-2',
+            description: 'B',
+            quantity: 1,
+            unit_price: 5,
+          },
+          AT_POLICY,
+        ),
       ];
 
       expect(sumSalesOrderItemTotals(items)).toEqual(new Prisma.Decimal(25));
@@ -85,30 +198,70 @@ describe('sales-order-update.helpers', () => {
     it('validates catalog items and returns formatted replacement data', async () => {
       prisma.catalogItem.count.mockResolvedValue(1);
 
-      const result = await prepareReplacementItems(prisma as never, 'tenant-1', [
-        {
-          catalog_item_id: 'item-1',
-          description: 'Oil Filter',
-          quantity: 3,
-          unit_price: 10,
-          tax_rate: 20,
-        },
-      ]);
-
-      expect(result.totalAmount).toEqual(new Prisma.Decimal(30));
-      expect(result.items[0].catalog_item_id).toBe('item-1');
-    });
-
-    it('rejects replacement items missing catalog_item_id', async () => {
-      await expect(
-        prepareReplacementItems(prisma as never, 'tenant-1', [
+      const result = await prepareReplacementItems(
+        prisma as never,
+        'tenant-1',
+        [
           {
+            catalog_item_id: 'item-1',
             description: 'Oil Filter',
             quantity: 3,
             unit_price: 10,
             tax_rate: 20,
           },
-        ]),
+        ],
+        AT_POLICY,
+      );
+
+      expect(result.totalAmount).toEqual(new Prisma.Decimal(30));
+      expect(result.items[0].catalog_item_id).toBe('item-1');
+    });
+
+    it('re-saves a DE order as the web form sends it: new line gets 19, stored 20 % line is kept', async () => {
+      prisma.catalogItem.count.mockResolvedValue(2);
+
+      const result = await prepareReplacementItems(
+        prisma as never,
+        'tenant-1',
+        [
+          {
+            id: 'line-1',
+            catalog_item_id: 'item-1',
+            description: 'Old',
+            quantity: 1,
+            unit_price: 10,
+          },
+          {
+            catalog_item_id: 'item-2',
+            description: 'New',
+            quantity: 1,
+            unit_price: 10,
+          },
+        ],
+        DE_POLICY,
+        new Map([['line-1', new Prisma.Decimal(20)]]),
+      );
+
+      expect(result.items.map((item) => Number(item.tax_rate))).toEqual([
+        20, 19,
+      ]);
+    });
+
+    it('rejects replacement items missing catalog_item_id', async () => {
+      await expect(
+        prepareReplacementItems(
+          prisma as never,
+          'tenant-1',
+          [
+            {
+              description: 'Oil Filter',
+              quantity: 3,
+              unit_price: 10,
+              tax_rate: 20,
+            },
+          ],
+          AT_POLICY,
+        ),
       ).rejects.toThrow('Each sales order item must include catalog_item_id');
     });
   });
@@ -123,12 +276,16 @@ describe('sales-order-update.helpers', () => {
       },
     };
     const make = (id: string, quantity: number) => ({
-      ...formatSalesOrderItem('tenant-1', {
-        catalog_item_id: 'item-1',
-        description: 'Oil Filter',
-        quantity,
-        unit_price: 10,
-      }),
+      ...formatSalesOrderItem(
+        'tenant-1',
+        {
+          catalog_item_id: 'item-1',
+          description: 'Oil Filter',
+          quantity,
+          unit_price: 10,
+        },
+        AT_POLICY,
+      ),
       id,
     });
 
@@ -198,9 +355,7 @@ describe('sales-order-update.helpers', () => {
     });
 
     it('does not release when quantity grows', async () => {
-      tx.salesOrderItem.findMany.mockResolvedValue([
-        stored('keep', 1),
-      ]);
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
       const release = jest.fn();
 
       await reconcileSalesOrderItems(tx as never, {
@@ -302,8 +457,10 @@ describe('sales-order-update.helpers', () => {
         fieldData: { notes: 'Call customer' },
       });
 
-      const data = tx.salesOrder.updateMany.mock.calls[0][0]
-        .data as Record<string, unknown>;
+      const data = tx.salesOrder.updateMany.mock.calls[0][0].data as Record<
+        string,
+        unknown
+      >;
       expect(data).not.toHaveProperty('status');
     });
 

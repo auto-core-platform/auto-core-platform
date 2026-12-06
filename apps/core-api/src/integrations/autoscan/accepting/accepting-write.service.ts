@@ -7,6 +7,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import { PurchaseReceiptService } from '../../../purchase/purchase-receipt.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { ScannerWriteService } from '../scanner-write.service.js';
+import { ScannerReceiptReversalService } from './scanner-receipt-reversal.service.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
   ScannerAcceptingReadService,
@@ -32,7 +33,8 @@ export type AcceptActor = {
 };
 
 /**
- * Write side of article accepting (ADR-0044 section 7). One positive `QuantityDifference` receives that quantity
+ * Write side of article accepting (ADR-0044 section 7). A negative `QuantityDifference` is a receipt reversal
+ * (`ScannerReceiptReversalService`). One positive `QuantityDifference` receives that quantity
  * on the purchase order line through `PurchaseReceiptService`, in the article's default bin of the request's
  * site, else the General Bin of the order's site. A line reserved for a workshop order keeps the receipt's own
  * routing into the job tote. Each receipt is serialised per line, stored as a `ScannerWrite` (duplicate hint) and
@@ -47,6 +49,7 @@ export class ScannerAcceptingWriteService {
     private readonly receipts: PurchaseReceiptService,
     private readonly defaultLocations: CatalogItemDefaultLocationService,
     private readonly scannerWrites: ScannerWriteService,
+    private readonly reversals: ScannerReceiptReversalService,
   ) {}
 
   /** Receives the difference and returns the id of the line it went to. */
@@ -55,11 +58,8 @@ export class ScannerAcceptingWriteService {
     actor: AcceptActor,
     target: ScannerSiteTarget,
   ): Promise<string> {
-    if (request.difference.isNegative()) {
-      // Corrections need the receipt reversal of AS-2b.
-      throw acceptingRefusal('NEGATIVE_NOT_SUPPORTED');
-    }
-    const line = await this.pickLine(request, target);
+    const reverse = request.difference.isNegative();
+    const line = await this.pickLine(request, target, reverse);
     const tenantId = await this.tenantContext.getTenantId();
     await this.scannerWrites.record(
       {
@@ -71,6 +71,16 @@ export class ScannerAcceptingWriteService {
         purchaseOrderItemId: line.id,
       },
       async (tx) => {
+        if (reverse) {
+          await this.reversals.reverse(tx, {
+            tenantId,
+            siteId: target.siteId,
+            orderId: request.order.id,
+            lineId: line.id,
+            quantity: request.difference.abs(),
+          });
+          return { movementGroupId: null };
+        }
         await this.assertWithinOrder(tx, tenantId, line.id, request.difference);
         const locationId = await this.receiptLocation(
           tx,
@@ -112,8 +122,12 @@ export class ScannerAcceptingWriteService {
     return line.id;
   }
 
-  /** The line a request names: by id, else the first line of the article that still has room. */
-  private async pickLine(request: AcceptRequest, target: ScannerSiteTarget) {
+  /** The line a request names: by id, else the first line of the article that still has room (to reverse: that has received units). */
+  private async pickLine(
+    request: AcceptRequest,
+    target: ScannerSiteTarget,
+    reverse: boolean,
+  ) {
     const candidates = request.lineId
       ? [request.lineId]
       : await this.articleCandidates(request);
@@ -135,8 +149,11 @@ export class ScannerAcceptingWriteService {
     if (request.lineId && lines.length === 0) {
       throw new NotFoundError('Purchase order line not found');
     }
-    const open = lines.find((l) => l.quantity.gt(l.quantity_received));
-    const line = open ?? lines[0];
+    // A reversal looks for a line that has something received, a receipt for a line that still has room.
+    const fitting = reverse
+      ? lines.find((l) => l.quantity_received.gt(0))
+      : lines.find((l) => l.quantity.gt(l.quantity_received));
+    const line = fitting ?? lines[0];
     if (!line) {
       throw acceptingRefusal('NOT_ON_ORDER');
     }

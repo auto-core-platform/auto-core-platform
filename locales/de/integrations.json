@@ -30,8 +30,8 @@
       "A10502": "Die Zählmenge ist keine gültige Zahl.",
       "A10302": "Die Menge ist keine gültige Zahl.",
       "A20302": "Mehr als bestellt kann nicht angenommen werden.",
-      "A20303": "Korrekturen sind am Scanner noch nicht möglich.",
-      "A20304": "Dieser Artikel ist nicht in der Bestellung."
+      "A20304": "Dieser Artikel ist nicht in der Bestellung.",
+      "A20305": "Diese Menge kann aus der Position nicht zurückgenommen werden."
     },
     "orders": {
       "serviceOrder": "Werkstattauftrag",

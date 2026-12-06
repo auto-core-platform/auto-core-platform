@@ -2,6 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
+import { trackErrors } from './utils/track-errors';
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' };
 
 const SALE_ID = 'sale-1';
@@ -57,9 +58,14 @@ async function fulfillJson(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-async function mockSalePage(page: Page, sale: ReturnType<typeof createSale>, onPatch: (route: Route) => Promise<void>) {
+async function mockSalePage(
+  page: Page,
+  sale: ReturnType<typeof createSale>,
+  onPatch: (route: Route) => Promise<void>,
+  vehicle: Record<string, unknown> = stockVehicle,
+) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
-    fulfillJson(route, stockVehicle),
+    fulfillJson(route, vehicle),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), async (route) => {
     if (route.request().method() === 'PATCH') return onPatch(route);
@@ -125,3 +131,63 @@ test.describe('Vehicle sale header on a phone (AUT-883)', () => {
     });
   }
 });
+
+const confirmText = deVehicleStock.sale.confirm;
+
+for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 375 }]) {
+  test.describe(`Vehicle sale invoice confirmation (${viewport.name})`, () => {
+    test.use({ viewport: { width: viewport.width, height: 800 } });
+
+    async function openSale(page: Page, finalizeRequests: string[]) {
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+      }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/finalize`), (route) => {
+        finalizeRequests.push(route.request().method());
+        return fulfillJson(route, { ...createSale({ status: 'INVOICED' }), invoice: { id: 'invoice-1', invoice_number: 'RE-1' } });
+      });
+      await mockSalePage(
+        page,
+        createSale({ handed_over_at: null, customer: { id: 'buyer-1', type: 'PRIVATE', first_name: 'Susi', last_name: 'Sorglos', email: null } }),
+        (route) => fulfillJson(route, createSale()),
+        { ...stockVehicle, first_registration_date: null },
+      );
+      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+      await page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }).click();
+    }
+
+    test('shows the summary with warnings and sends no finalize request on cancel', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      const finalizeRequests: string[] = [];
+      await openSale(page, finalizeRequests);
+
+      const dialog = page.getByRole('alertdialog');
+      await expect(dialog).toContainText(confirmText.title);
+      await expect(dialog).toContainText('Susi Sorglos');
+      await expect(dialog).toContainText(confirmText.missingHandover);
+      await expect(dialog).toContainText(confirmText.missingFirstRegistration);
+      await expect(dialog).toContainText(confirmText.irreversible);
+      await expectNoPageScroll(page);
+      await testInfo.attach(`finalize-confirm-dialog-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(dialog).toBeHidden();
+      expect(finalizeRequests).toEqual([]);
+      await testInfo.attach(`finalize-confirm-cancelled-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      expect(errors).toEqual([]);
+    });
+
+    test('calls finalize only after confirming', async ({ page }) => {
+      const errors = trackErrors(page);
+      const finalizeRequests: string[] = [];
+      await openSale(page, finalizeRequests);
+
+      expect(finalizeRequests).toEqual([]);
+      const request = page.waitForRequest((req) => req.url().includes(`/api/vehicle-sales/${SALE_ID}/finalize`));
+      await page.getByRole('alertdialog').getByRole('button', { name: confirmText.confirmLabel }).click();
+      await request;
+      expect(finalizeRequests).toEqual(['POST']);
+      expect(errors).toEqual([]);
+    });
+  });
+}
