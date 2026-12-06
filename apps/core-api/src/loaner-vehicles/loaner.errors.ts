@@ -14,6 +14,7 @@ import {
   LOANER_ODOMETER_IN_INVALID,
   LOANER_RETURN_BEFORE_HANDOVER,
   LOANER_VEHICLE_ON_LOAN,
+  LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 
 export function loanerOverlapException(): ConflictException {
@@ -66,6 +67,14 @@ export function loanerVehicleOnLoanException(): ConflictException {
   return new ConflictException({
     code: LOANER_VEHICLE_ON_LOAN,
     message: 'This loaner vehicle is already handed over on another booking.',
+  });
+}
+
+export function loanerVehicleOverdueException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_VEHICLE_OVERDUE,
+    message:
+      'This loaner vehicle is overdue and has not been returned yet. It cannot be reserved until it is back.',
   });
 }
 

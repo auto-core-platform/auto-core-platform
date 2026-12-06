@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { signCatalogHitPayload } from '../catalog/catalog-hit-payload.js';
+import { AtpService } from '../inventory/atp.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -103,7 +104,11 @@ describe('WorkshopCatalogLineService', () => {
     laborCategory: {
       findFirst: jest.fn(),
     },
+    partsReservation: { findMany: jest.fn(), create: jest.fn() },
+    inventoryStock: { findMany: jest.fn() },
+    catalogItemDefaultLocation: { findMany: jest.fn() },
   };
+  const mockAtp = { reserveOnHand: jest.fn() };
   const mockTenantContext = {
     getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
     getAuthenticatedUser: jest.fn().mockReturnValue({
@@ -123,6 +128,7 @@ describe('WorkshopCatalogLineService', () => {
           provide: SiteContextService,
           useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
         },
+        { provide: AtpService, useValue: mockAtp },
       ],
     }).compile();
 
@@ -144,6 +150,88 @@ describe('WorkshopCatalogLineService', () => {
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.catalogItem.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.partsReservation.findMany.mockResolvedValue([]);
+    mockPrisma.partsReservation.create.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: 'reservation-1', ...data }),
+    );
+    mockPrisma.inventoryStock.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItemDefaultLocation.findMany.mockResolvedValue([]);
+    mockAtp.reserveOnHand.mockResolvedValue(undefined);
+  });
+
+  describe('reservation when the part line is created (AUT-2038)', () => {
+    const partLine = {
+      id: 'line-1',
+      type: 'PART',
+      item_no: 'SKU',
+      description: 'Brake pad',
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal('79.99'),
+      catalog_item_id: 'catalog-item-1',
+      part_execution_status: 'PENDING_PICK',
+    };
+
+    function arrange(freeStock: number) {
+      mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
+      mockPrisma.catalogItem.findFirst.mockResolvedValue(null);
+      mockPrisma.catalogItem.create.mockResolvedValue({
+        id: 'catalog-item-1',
+        sku: 'SKU',
+      });
+      mockPrisma.workshopTaskLineItem.create.mockResolvedValue(partLine);
+      mockPrisma.inventoryStock.findMany.mockResolvedValue(
+        freeStock > 0
+          ? [
+              {
+                id: 'stock-1',
+                location_id: 'bin-a',
+                quantity_on_hand: new Prisma.Decimal(freeStock),
+                quantity_reserved: new Prisma.Decimal(0),
+              },
+            ]
+          : [],
+      );
+    }
+
+    it('books an OPEN ON_HAND reservation at the active site when stock exists', async () => {
+      arrange(5);
+
+      await service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createPartToken(),
+      });
+
+      expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-1', quantity: new Prisma.Decimal(1) },
+        mockPrisma,
+      );
+      expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          workshop_task_line_item_id: 'line-1',
+          kind: 'ON_HAND',
+          status: 'OPEN',
+          location_id: 'bin-a',
+        }),
+      });
+      expect(
+        mockPrisma.inventoryStock.findMany.mock.calls[0][0].where,
+      ).toMatchObject({
+        tenant_id: TENANT_ID,
+        site_id: 'site-1',
+      });
+    });
+
+    it('leaves the line a Fehlmenge without any reservation when there is no stock', async () => {
+      arrange(0);
+
+      await service.addLineFromCatalog(ORDER_ID, TASK_ID, {
+        hitToken: createPartToken(),
+      });
+
+      expect(mockAtp.reserveOnHand).not.toHaveBeenCalled();
+      expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects an invalid hit token with 401', async () => {
