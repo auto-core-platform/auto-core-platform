@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
@@ -15,7 +15,6 @@ import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
 /** Posted or paid bill: summary, payment history and the "Zahlung erfassen" action (page button and Cmd+K). */
 export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
-    const navigate = useNavigate()
     const access = useAccess()
     const [paymentOpen, setPaymentOpen] = useState(false)
     const { record: recordPayment } = useMemo(() => createPurchaseInvoicePaymentActions(t), [t])
@@ -35,9 +34,11 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
     return (
         <div className="w-full max-w-4xl mx-auto space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button variant="outline" className="max-md:min-h-11" onClick={() => navigate('/purchase-bills')}>
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    {t('actions.backToBills')}
+                <Button variant="outline" className="max-md:min-h-11" asChild>
+                    <Link to="/purchase-bills">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        {t('actions.backToBills')}
+                    </Link>
                 </Button>
                 <RegistryActionButton
                     action={recordPayment}
