@@ -353,6 +353,9 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "suggestionCost": "Cost {{amount}}",
+      "suggestionCostUnknown": "Cost unknown",
+      "unitCostRequired": "Enter the purchase cost for manually added lines",
       "importedFrom": "Imported from {{number}}",
       "toast": {
         "billCreated": "Bill created",
@@ -504,6 +507,10 @@
     "noSuggestions": "No matching invoice suggestion found.",
     "outstandingLabel": "Open: {{amount}}",
     "suggestedLabel": "Suggested: {{amount}}",
+    "partialBadge": "Partial",
+    "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
+    "remainingInvoiceLabel": "Invoice left: {{amount}}",
+    "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
     "confidence": {
       "check": "Check",
@@ -529,6 +536,7 @@
       "title": "Undo allocation?",
       "ignoreTitle": "Restore ignored transaction?",
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
+      "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
       "confirm": "Undo"
     },
@@ -537,6 +545,7 @@
     },
     "toast": {
       "confirmed": "Matched invoice {{invoiceNumber}}.",
+      "confirmedPartial": "Matched invoice {{invoiceNumber}}. {{remaining}} left.",
       "confirmFailed": "Failed to confirm match.",
       "ignored": "Transaction ignored.",
       "ignoreFailed": "Failed to ignore transaction.",

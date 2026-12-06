@@ -111,6 +111,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       enabled: false,
       siteId: null,
       publicSlug: null,
+      emailDeliveryAvailable: expect.any(Boolean),
     });
 
     for (const headers of [asAdmin(), asSales()]) {
@@ -199,6 +200,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       enabled: false,
       siteId: null,
       publicSlug: null,
+      emailDeliveryAvailable: expect.any(Boolean),
     });
     await request(app.getHttpServer())
       .get('/api/online-booking/appointment-types')

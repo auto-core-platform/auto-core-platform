@@ -1,0 +1,79 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  NotificationChannel,
+  NotificationEventType,
+  NotificationRecipientKind,
+} from '@prisma/client';
+import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { renderOnlineBookingOtpEmail } from './online-booking-emails.js';
+import {
+  OnlineBookingOtpDelivery,
+  type OnlineBookingOtpMessage,
+} from './online-booking-otp.js';
+import { OTP_VALIDITY_MS } from './online-booking.constants.js';
+
+/**
+ * Mails the confirmation code through the notification outbox (AUT-1876, ADR-0041 §4.2). One row per request: the
+ * occurrence is the request id, so a repeated delivery finds the first row. The code lives only in the mail text of
+ * that row; the payload carries the request id and nothing is logged.
+ */
+@Injectable()
+export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(NotificationOutboxService)
+    private readonly outbox: NotificationOutboxService,
+    @Inject(NotificationCloudTasksService)
+    private readonly wakeUps: NotificationCloudTasksService,
+  ) {
+    super();
+  }
+
+  async deliver(message: OnlineBookingOtpMessage): Promise<void> {
+    const site = await this.prisma.site.findFirst({
+      where: { id: message.siteId, tenant_id: message.tenantId },
+      select: {
+        legal_entity: { select: { name: true, email: true } },
+      },
+    });
+    if (!site) {
+      throw new Error('Online booking site not found for the code mail');
+    }
+    const draft = renderOnlineBookingOtpEmail({
+      recipientEmail: message.email,
+      locale: message.locale === 'en' ? 'en' : 'de',
+      workshop: {
+        name: site.legal_entity.name,
+        address: null,
+        phone: null,
+        replyToEmail: site.legal_entity.email,
+      },
+      code: message.code,
+      validityMinutes: Math.round(OTP_VALIDITY_MS / 60_000),
+    });
+    const enqueued = await this.prisma.$transaction((tx) =>
+      this.outbox.enqueueInTx(tx, {
+        tenantId: message.tenantId,
+        eventType: NotificationEventType.ONLINE_BOOKING_OTP,
+        occurrenceId: message.requestId,
+        channel: NotificationChannel.EMAIL,
+        recipientKind: NotificationRecipientKind.CUSTOMER,
+        recipientKey: `online-booking-request:${message.requestId}`,
+        sourceEntityType: 'WorkshopBookingRequest',
+        sourceEntityId: message.requestId,
+        email: draft,
+        payload: { request_id: message.requestId },
+      }),
+    );
+    if (enqueued.blocked) {
+      throw new Error('The confirmation code mail was blocked');
+    }
+    if (enqueued.created) {
+      await this.wakeUps
+        .enqueueWakeUp({ outboxId: enqueued.id, tenantId: message.tenantId })
+        .catch(() => undefined);
+    }
+  }
+}

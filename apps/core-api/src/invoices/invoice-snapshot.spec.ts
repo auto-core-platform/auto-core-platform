@@ -45,6 +45,8 @@ describe('Invoice Snapshot Integrity', () => {
     internal_notes: null,
     snapshot: null,
     tax_mode: InvoiceTaxMode.STANDARD,
+    cost_bearer: 'CUSTOMER' as const,
+    warranty_claim_id: null,
     vehicle_sale_id: null,
     pdf_storage_bucket: null,
     pdf_storage_key: null,

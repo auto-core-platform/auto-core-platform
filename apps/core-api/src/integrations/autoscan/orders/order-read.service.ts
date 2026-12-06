@@ -259,6 +259,7 @@ export class ScannerOrderReadService {
         order_number: number,
         site_id: target.siteId,
         status: { in: [...SALES_ELIGIBLE] },
+        invoice: null,
       },
       select: { id: true },
     });

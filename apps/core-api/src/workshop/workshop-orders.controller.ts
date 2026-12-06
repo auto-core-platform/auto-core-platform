@@ -21,7 +21,7 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
-import { InvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
+import { CreateDraftInvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
 import {
   CreateWorkshopOrderDto,
   FindAllWorkshopOrdersQueryDto,
@@ -128,7 +128,7 @@ export class WorkshopOrdersController {
 
   @Post('orders/:id/create-invoice')
   @ApiOperation({ operationId: 'WorkshopController_createInvoiceFromOrder' })
-  @ApiCreatedResponse({ type: InvoiceResponseDto })
+  @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createInvoiceFromOrder(@Param('id') id: string) {
     return this.invoiceService.createInvoiceFromOrder(id);
   }

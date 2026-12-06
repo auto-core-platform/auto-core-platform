@@ -17,6 +17,8 @@ import { i18n } from '@/lib/i18n'
 import {
   applyBillLineUpdates,
   buildInvoiceItems,
+  hasMissingUnitCost,
+  purchaseCostOf,
   calculateBillTotals,
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
@@ -46,11 +48,13 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.vendorRequired'
   | 'purchaseBills.form.vendorInvoiceNumberRequired'
   | 'purchaseBills.form.atLeastOneLine'
+  | 'purchaseBills.form.unitCostRequired'
 
 export function validatePurchaseBillForm(
   vendorId: string,
   vendorInvoiceNumber: string,
   linesCount: number,
+  hasMissingUnitCost = false,
 ): { valid: boolean; errorKey?: PurchaseBillFormErrorKey } {
   if (!vendorId) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorRequired' }
@@ -60,6 +64,9 @@ export function validatePurchaseBillForm(
   }
   if (linesCount === 0) {
     return { valid: false, errorKey: 'purchaseBills.form.atLeastOneLine' }
+  }
+  if (hasMissingUnitCost) {
+    return { valid: false, errorKey: 'purchaseBills.form.unitCostRequired' }
   }
   return { valid: true }
 }
@@ -126,7 +133,11 @@ export function addOrMergeStagedItem(
     next[existingManualLineIndex] = {
       ...next[existingManualLineIndex],
       quantity: next[existingManualLineIndex].quantity + qty,
-      unitCost: stagedItem.price,
+      // keep a cost the user already entered; only fill in a missing one
+      unitCost:
+        next[existingManualLineIndex].unitCost > 0
+          ? next[existingManualLineIndex].unitCost
+          : stagedItem.unitCost,
     }
     return next
   }
@@ -139,7 +150,7 @@ export function addOrMergeStagedItem(
       catalogItemId: stagedItem.id,
       description: `${stagedItem.sku} · ${stagedItem.name}`,
       quantity: qty,
-      unitCost: stagedItem.price,
+      unitCost: stagedItem.unitCost,
       taxRate: DEFAULT_TAX_RATE,
     },
   ]
@@ -180,7 +191,7 @@ export function usePurchaseBillQuickEntry() {
       id: item.id,
       sku: item.sku,
       name: item.name,
-      price: Number(item.price),
+      unitCost: purchaseCostOf(item),
     })
     setSearchQuery(`${item.sku} · ${item.name}`)
     setDebouncedSearchQuery('')
@@ -226,6 +237,7 @@ export async function executeCreatePurchaseBillDraft(params: {
     params.vendorId,
     params.vendorInvoiceNumber,
     params.lines.length,
+    hasMissingUnitCost(params.lines),
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))
@@ -275,6 +287,7 @@ export async function executePostPurchaseBill(params: {
     params.vendorId,
     params.vendorInvoiceNumber,
     params.lines.length,
+    hasMissingUnitCost(params.lines),
   )
   if (!valid && errorKey) {
     toast.error(i18n.t(errorKey, { ns: 'finance' }))

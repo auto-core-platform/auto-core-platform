@@ -63,6 +63,7 @@ describe('invoice-issue.helpers', () => {
 
     const mockTx = {
       invoice: {
+        count: jest.fn().mockResolvedValue(0),
         findFirst: jest.fn(),
         updateMany: jest.fn(),
       },
@@ -159,6 +160,54 @@ describe('invoice-issue.helpers', () => {
       });
       expect(result.status).toBe(InvoiceStatus.ISSUED);
       expect(result.invoice_number).toBe('RE-2026-0005');
+    });
+
+    it('keeps the order COMPLETED while another cost-bearer draft of the order is open (AUT-640)', async () => {
+      const draft = {
+        id: 'inv-1',
+        tenant_id: 'tenant-1',
+        status: InvoiceStatus.DRAFT,
+        workshop_order_id: 'wo-1',
+        invoice_number: null,
+        cost_bearer: 'WARRANTY',
+        customer_id: 'importer-1',
+        items: [],
+        customer: { id: 'importer-1' },
+        vehicle: null,
+        // bill-to differs from the importer: a warranty invoice must not trip the payer check
+        workshop_order: {
+          id: 'wo-1',
+          customer_id: 'cust-1',
+          bill_to_customer_id: null,
+        },
+      };
+      mockTx.invoice.findFirst
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValueOnce({
+          ...draft,
+          status: InvoiceStatus.ISSUED,
+          invoice_number: 'RE-2026-0006',
+        });
+      mockTx.invoice.updateMany.mockResolvedValue({ count: 1 });
+      mockTx.invoiceSequence.upsert.mockResolvedValue({ current: 6 });
+      mockTx.invoice.count.mockResolvedValueOnce(1);
+
+      await executeIssueInvoice(mockTx as any, {
+        tenantId: 'tenant-1',
+        invoiceId: 'inv-1',
+        snapshotCommit: mockSnapshotCommit as any,
+      });
+
+      expect(mockTx.invoice.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          workshop_order_id: 'wo-1',
+          id: { not: 'inv-1' },
+          status: InvoiceStatus.DRAFT,
+        },
+      });
+      expect(mockTx.workshopOrder.updateMany).not.toHaveBeenCalled();
     });
   });
 });

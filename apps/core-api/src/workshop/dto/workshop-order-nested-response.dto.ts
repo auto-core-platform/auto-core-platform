@@ -1,7 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  CostBearer,
   CustomerBlockLevel,
   CustomerType,
+  InvoiceStatus,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -65,6 +67,12 @@ export class WorkshopInvoiceSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
+
+  @ApiProperty({ enum: InvoiceStatus, required: false })
+  status?: InvoiceStatus;
+
+  @ApiProperty({ enum: CostBearer, required: false })
+  cost_bearer?: CostBearer;
 }
 
 export class WorkshopTaskLineItemResponseDto {
@@ -111,6 +119,12 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true })
   internalCostRate?: number | null;
 
+  @ApiProperty({ enum: CostBearer, required: false, nullable: true })
+  costBearer?: CostBearer | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  customerSharePct?: number | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   packageVersionId?: string | null;
 
@@ -144,6 +158,12 @@ export class WorkshopTaskResponseDto {
 
   @ApiProperty()
   done!: boolean;
+
+  @ApiProperty({ enum: CostBearer, required: false })
+  cost_bearer?: CostBearer;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  warranty_claim_id?: string | null;
 
   @ApiProperty({ type: [WorkshopTaskLineItemResponseDto], required: false })
   line_items?: WorkshopTaskLineItemResponseDto[];

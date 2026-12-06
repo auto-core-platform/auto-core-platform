@@ -140,7 +140,7 @@ export function computeUpdatedLineDiscountValue(
 
 export async function executeCreateDraftInvoice(
   orderId: string,
-  createDraftInvoice: { mutateAsync: (id: string) => Promise<Invoice> },
+  createDraftInvoice: { mutateAsync: (id: string) => Promise<Invoice & { invoices?: unknown[] }> },
 ): Promise<string | null> {
   try {
     const invoice = await createDraftInvoice.mutateAsync(orderId)
@@ -150,6 +150,10 @@ export async function executeCreateDraftInvoice(
         number: formatInvoiceNumber(invoice),
       }),
     )
+    const created = invoice.invoices?.length ?? 1
+    if (created > 1) {
+      toast.info(i18n.t('orderDetail.toast.invoicesCreated', { ns: 'workshop', count: created }))
+    }
     return invoice.id
   } catch (error: unknown) {
     toast.error(

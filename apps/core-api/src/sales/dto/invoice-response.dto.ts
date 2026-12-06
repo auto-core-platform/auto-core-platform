@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DiscountType, InvoiceStatus, InvoiceTaxMode } from '@prisma/client';
+import {
+  CostBearer,
+  DiscountType,
+  InvoiceStatus,
+  InvoiceTaxMode,
+} from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { CustomerVehicleReferenceDto } from './customer-vehicle-reference.dto.js';
 
@@ -86,6 +91,23 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_order_id?: string | null;
+
+  @ApiProperty({
+    enum: CostBearer,
+    enumName: 'CostBearer',
+    required: false,
+    description:
+      'Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.',
+  })
+  cost_bearer?: CostBearer;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Warranty claim shown on WARRANTY/GOODWILL invoices.',
+  })
+  warranty_claim_id?: string | null;
 
   @ApiProperty()
   date!: Date;
@@ -181,4 +203,29 @@ export class InvoiceCursorPageResponseDto {
 
   @ApiProperty({ type: () => ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
+}
+
+export class InternalSettlementSummaryDto {
+  @ApiProperty()
+  lineCount!: number;
+
+  @ApiProperty({ type: String, example: '120.00' })
+  totalNet!: string;
+}
+
+export class CreateDraftInvoiceResponseDto extends InvoiceResponseDto {
+  @ApiPropertyOptional({
+    type: () => [InvoiceResponseDto],
+    description:
+      'All draft invoices created for the order (AUT-640, split invoicing ON): one per cost bearer and payer. The fields above describe the first (customer) invoice.',
+  })
+  invoices?: InvoiceResponseDto[];
+
+  @ApiPropertyOptional({
+    type: () => InternalSettlementSummaryDto,
+    nullable: true,
+    description:
+      'Internal work of the order: no invoice, no number, not exported (AUT-640).',
+  })
+  internal_settlement?: InternalSettlementSummaryDto | null;
 }

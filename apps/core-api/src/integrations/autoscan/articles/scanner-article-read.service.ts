@@ -59,7 +59,7 @@ type ArticleRow = Prisma.CatalogItemGetPayload<{
   select: typeof articleSelect;
 }>;
 
-function oemList(value: Prisma.JsonValue | null): string[] {
+export function oemList(value: Prisma.JsonValue | null): string[] {
   return Array.isArray(value)
     ? value.filter((v): v is string => typeof v === 'string' && v.length > 0)
     : [];

@@ -48,7 +48,7 @@ export class ScannerWriteService {
     input: ScannerWriteInput,
     write: (
       tx: Prisma.TransactionClient,
-    ) => Promise<{ movementGroupId: string }>,
+    ) => Promise<{ movementGroupId: string | null }>,
   ): Promise<ScannerWriteOutcome> {
     const tenantId = await this.tenantContext.getTenantId();
     const fingerprint = fingerprintOf(input);
@@ -120,11 +120,13 @@ function fingerprintOf(input: ScannerWriteInput): string {
     .digest('hex');
 }
 
+/** Whole minutes between two commits, at least 1: the "vor X min" of the hint. */
+export function minutesBetween(now: Date, earlier: Date): number {
+  return Math.max(1, Math.round((now.getTime() - earlier.getTime()) / 60_000));
+}
+
 function duplicateHint(now: Date, earlier: Date): string {
-  const minutes = Math.max(
-    1,
-    Math.round((now.getTime() - earlier.getTime()) / 60_000),
-  );
+  const minutes = minutesBetween(now, earlier);
   return `Gleiche Buchung vor ${minutes} min erfolgreich. Doppelt erfasst?`;
 }
 

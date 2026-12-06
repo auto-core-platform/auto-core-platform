@@ -41,6 +41,10 @@ vi.mock('@/api/useFinance', () => ({
   }),
 }))
 
+vi.mock('@/components/settings/split-invoicing-settings', () => ({
+  SplitInvoicingSettings: () => <div data-testid="split-invoicing-settings" />,
+}))
+
 registerGermanUiForTests()
 
 function FinanceTabHarness({ canEdit }: { canEdit: boolean }) {
