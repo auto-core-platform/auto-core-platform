@@ -106,11 +106,31 @@ export class TenantMemberResponseDto {
   @ApiProperty()
   isActive!: boolean;
 
+  @ApiProperty({
+    enum: ['INVITED', 'ACCEPTED'],
+    nullable: true,
+    description:
+      'INVITED until the first sign-in; null when the status is unknown.',
+  })
+  invitationStatus!: 'INVITED' | 'ACCEPTED' | null;
+
   @ApiProperty()
   createdAt!: Date;
 
   @ApiProperty()
   updatedAt!: Date;
+}
+
+export class TenantMemberInviteResponseDto extends TenantMemberResponseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Link to set the password; null when none could be created.',
+  })
+  inviteLink!: string | null;
+
+  @ApiProperty({ description: 'True when the invitation e-mail was sent.' })
+  emailSent!: boolean;
 }
 
 export class TenantMembersListMetaDto {

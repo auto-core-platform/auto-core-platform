@@ -7,6 +7,7 @@ import {
   buildMembershipUpdateData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
+import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 
 describe('buildMembershipUpdateData', () => {
@@ -122,7 +123,11 @@ describe('membership role change when the audit insert fails', () => {
       },
       auditLog: { create: auditCreate },
       $transaction: jest.fn(
-        async (fn: (client: typeof systemPrisma) => Promise<{ role: TenantMemberRole }>) => {
+        async (
+          fn: (
+            client: typeof systemPrisma,
+          ) => Promise<{ role: TenantMemberRole }>,
+        ) => {
           const result = await fn(systemPrisma);
           committedRole = result.role;
           return result;
@@ -159,6 +164,7 @@ describe('membership role change when the audit insert fails', () => {
       tenantContext as unknown as TenantContextService,
       realtime as unknown as DashboardRealtimeService,
       { $transaction: jest.fn() } as unknown as PrismaService,
+      { deliver: jest.fn() } as unknown as TenantInvitationService,
     );
 
     let thrown: unknown;
