@@ -140,6 +140,7 @@ VALUES
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
   ('vehicles'),
+  ('webhook_deliveries'),
   ('workshop_booking_requests'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
@@ -722,6 +723,9 @@ VALUES
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('webhook_deliveries', 'domain_events', 'tenant_id,domain_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('webhook_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('webhook_deliveries', 'webhook_endpoints', 'tenant_id,endpoint_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('webhook_endpoints', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('webhook_endpoints', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('webhook_endpoints', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1134,6 +1138,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_booking_requests"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."webhook_deliveries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

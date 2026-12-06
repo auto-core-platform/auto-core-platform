@@ -28,6 +28,7 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'push-device-cleanup': '37 3 * * *',
   'registration-intake-byte-purge': '*/20 * * * *',
   'registration-intake-expiry': '0 * * * *',
+  'webhook-delivery-runner': '* * * * *',
   'workshop-check-in-orphan-upload-cleanup': '*/20 * * * *',
   'workshop-command-session-purge': '0 * * * *',
 } as const satisfies Record<CoreApiCronJobName, string | null>;

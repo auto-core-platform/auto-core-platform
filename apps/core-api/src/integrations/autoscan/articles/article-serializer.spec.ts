@@ -143,6 +143,26 @@ describe('article serializers (WSDL types)', () => {
     ).toBe('S:SO-2026-1001');
   });
 
+  it.each([
+    'TransferArticle',
+    'UpdateStorageForArticle',
+    'RemoveStorageAssignmentFromArticle',
+    'RemoveArticleFromStorage',
+  ])('%s result carries the Article with its storages', (operation) => {
+    const xml = serializeResult(operation, OK, [
+      serializeArticleWithStock(view),
+    ]);
+    const result = (
+      parser.parse(xml) as {
+        Envelope: { Body: Record<string, Record<string, any>> };
+      }
+    ).Envelope.Body[`${operation}Response`][`${operation}Result`];
+
+    conforms(result, `${operation}Response`);
+    conforms(result.Article, 'Article');
+    expect(result.Article.ActualStorages.Storage).toHaveLength(2);
+  });
+
   it('GetStorageInfo result conforms to the WSDL', () => {
     const result = resultOf(
       serializeResult('GetStorageInfo', OK, [

@@ -7188,6 +7188,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhook-endpoints/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEndpointController_listDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhook-endpoints/{id}/revoke": {
         parameters: {
             query?: never;
@@ -16421,6 +16469,13 @@ export interface components {
             secretRotatedAt: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+            /**
+             * @description Set when the endpoint was switched off automatically.
+             * @enum {string|null}
+             */
+            disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
+            /** Format: date-time */
+            disabledAt: string | null;
         };
         WebhookEndpointListResponseDto: {
             data: components["schemas"]["WebhookEndpointResponseDto"][];
@@ -16453,6 +16508,13 @@ export interface components {
             secretRotatedAt: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+            /**
+             * @description Set when the endpoint was switched off automatically.
+             * @enum {string|null}
+             */
+            disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
+            /** Format: date-time */
+            disabledAt: string | null;
             /** @description Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again. */
             secret: string;
         };
@@ -16461,6 +16523,47 @@ export interface components {
             /** @enum {string} */
             outcome: "DELIVERED" | "HTTP_ERROR" | "REDIRECT_NOT_FOLLOWED" | "BLOCKED_TARGET" | "PAYLOAD_TOO_LARGE" | "TIMEOUT" | "NETWORK_ERROR";
             statusCode: number | null;
+        };
+        WebhookDeliveryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** @description Domain event sequence (decimal string). */
+            sequence: string;
+            eventType: string;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "DEAD";
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            lastOutcome: string | null;
+            lastStatusCode: number | null;
+            deadReason: string | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+        };
+        WebhookDeliveryListResponseDto: {
+            data: components["schemas"]["WebhookDeliveryResponseDto"][];
+            /** @description Pass as `beforeSequence` for the next page. Null on the last page. */
+            nextCursor: string | null;
+        };
+        ReplayWebhookDeliveriesDto: {
+            /**
+             * @description First domain event sequence to replay (decimal string).
+             * @example 120
+             */
+            fromSequence: string;
+        };
+        WebhookReplayResponseDto: {
+            /** @description Deliveries created for events that had none. */
+            created: number;
+            /** @description Dead-lettered deliveries queued again. */
+            requeued: number;
+            /** @description Deliveries that were already delivered and are left alone. */
+            alreadyDelivered: number;
+            /** @description Set when more events follow: replay again from this sequence. Null when done. */
+            nextFromSequence: string | null;
         };
         PublicAddressDto: {
             street?: string | null;
@@ -31126,6 +31229,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookTestPingResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_listDeliveries: {
+        parameters: {
+            query?: {
+                /** @description Keyset cursor: only deliveries with a lower sequence (decimal string). Use `nextCursor` of the previous page. */
+                beforeSequence?: string;
+                limit?: number;
+                status?: "PENDING" | "DELIVERED" | "DEAD";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryListResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_replay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplayWebhookDeliveriesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookReplayResponseDto"];
                 };
             };
         };

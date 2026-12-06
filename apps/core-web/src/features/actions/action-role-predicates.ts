@@ -94,6 +94,11 @@ export function canMoveStock(access: Access | null | undefined): boolean {
   return can(access, 'stock.move')
 }
 
+/** Mirrors the backend `vehicle.create` permission (the server still decides per request). */
+export function canCreateVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.create')
+}
+
 export function canOpenVehicle(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
 }

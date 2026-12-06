@@ -23265,6 +23265,139 @@
         ]
       }
     },
+    "/api/webhook-endpoints/{id}/enable": {
+      "post": {
+        "operationId": "WebhookEndpointController_enable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/deliveries": {
+      "get": {
+        "operationId": "WebhookEndpointController_listDeliveries",
+        "parameters": [
+          {
+            "name": "beforeSequence",
+            "required": false,
+            "in": "query",
+            "description": "Keyset cursor: only deliveries with a lower sequence (decimal string). Use `nextCursor` of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "DELIVERED",
+                "DEAD"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/replay": {
+      "post": {
+        "operationId": "WebhookEndpointController_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayWebhookDeliveriesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookReplayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
     "/api/webhook-endpoints/{id}/revoke": {
       "post": {
         "operationId": "WebhookEndpointController_revoke",
@@ -54552,6 +54685,21 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "disabledReason": {
+            "type": "string",
+            "enum": [
+              "AUTH_FAILURES",
+              "ENDPOINT_GONE",
+              "REPEATED_FAILURES"
+            ],
+            "nullable": true,
+            "description": "Set when the endpoint was switched off automatically."
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -54565,7 +54713,9 @@
           "createdAt",
           "createdByEmail",
           "secretRotatedAt",
-          "revokedAt"
+          "revokedAt",
+          "disabledReason",
+          "disabledAt"
         ]
       },
       "WebhookEndpointListResponseDto": {
@@ -54659,6 +54809,21 @@
             "format": "date-time",
             "nullable": true
           },
+          "disabledReason": {
+            "type": "string",
+            "enum": [
+              "AUTH_FAILURES",
+              "ENDPOINT_GONE",
+              "REPEATED_FAILURES"
+            ],
+            "nullable": true,
+            "description": "Set when the endpoint was switched off automatically."
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "secret": {
             "type": "string",
             "description": "Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again."
@@ -54676,6 +54841,8 @@
           "createdByEmail",
           "secretRotatedAt",
           "revokedAt",
+          "disabledReason",
+          "disabledAt",
           "secret"
         ]
       },
@@ -54706,6 +54873,132 @@
           "delivered",
           "outcome",
           "statusCode"
+        ]
+      },
+      "WebhookDeliveryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "string",
+            "description": "Domain event sequence (decimal string)."
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "DEAD"
+            ]
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "nextAttemptAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastOutcome": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastStatusCode": {
+            "type": "number",
+            "nullable": true
+          },
+          "deadReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "sequence",
+          "eventType",
+          "status",
+          "attempts",
+          "nextAttemptAt",
+          "lastOutcome",
+          "lastStatusCode",
+          "deadReason",
+          "deliveredAt"
+        ]
+      },
+      "WebhookDeliveryListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDeliveryResponseDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pass as `beforeSequence` for the next page. Null on the last page."
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
+        ]
+      },
+      "ReplayWebhookDeliveriesDto": {
+        "type": "object",
+        "properties": {
+          "fromSequence": {
+            "type": "string",
+            "example": "120",
+            "description": "First domain event sequence to replay (decimal string)."
+          }
+        },
+        "required": [
+          "fromSequence"
+        ]
+      },
+      "WebhookReplayResponseDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "number",
+            "description": "Deliveries created for events that had none."
+          },
+          "requeued": {
+            "type": "number",
+            "description": "Dead-lettered deliveries queued again."
+          },
+          "alreadyDelivered": {
+            "type": "number",
+            "description": "Deliveries that were already delivered and are left alone."
+          },
+          "nextFromSequence": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when more events follow: replay again from this sequence. Null when done."
+          }
+        },
+        "required": [
+          "created",
+          "requeued",
+          "alreadyDelivered",
+          "nextFromSequence"
         ]
       },
       "PublicAddressDto": {

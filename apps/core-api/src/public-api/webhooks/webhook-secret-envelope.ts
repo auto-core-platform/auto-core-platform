@@ -72,6 +72,14 @@ export function encryptWebhookSecret(
   ].join(':');
 }
 
+/** AAD of both envelope layers: a blob copied to another tenant or endpoint no longer decrypts. */
+export function webhookEnvelopeContext(
+  tenantId: string,
+  endpointId: string,
+): string {
+  return `webhook-endpoint:${tenantId}:${endpointId}`;
+}
+
 export function decryptWebhookSecret(
   envelope: string,
   context: string,

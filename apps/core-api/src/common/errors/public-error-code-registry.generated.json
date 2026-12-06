@@ -431,6 +431,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_NO_CHANGES": {
       "public": false,
       "params": []
