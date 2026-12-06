@@ -4,6 +4,7 @@ import { WorkshopInvoiceService } from './workshop-invoice.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 
 describe('WorkshopOrdersController', () => {
@@ -16,6 +17,7 @@ describe('WorkshopOrdersController', () => {
         { provide: WorkshopInvoiceService, useValue: {} },
         { provide: EffectiveCapabilitiesService, useValue: {} },
         { provide: WorkshopOrderListService, useValue: {} },
+        { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();
 
