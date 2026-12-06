@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildUnassignedCells,
   openWindowHours,
   toCapacityOrderRows,
   type CapacityOrderRow,
@@ -97,6 +98,7 @@ describe('workshop-capacity.helpers', () => {
           openTime: '07:30',
           closeTime: '17:00',
           capacityHours: 9.5,
+          bookedHours: 0,
           holidayName: null,
         },
         {
@@ -105,6 +107,7 @@ describe('workshop-capacity.helpers', () => {
           openTime: null,
           closeTime: null,
           capacityHours: 0,
+          bookedHours: 0,
           holidayName: 'Nationalfeiertag',
         },
       ]);
@@ -300,6 +303,45 @@ describe('workshop-capacity.helpers', () => {
     });
   });
 
+  describe('orders without a bay', () => {
+    const unassigned = row({
+      orderId: 'u1',
+      bayId: null,
+      localDate: '2026-10-12',
+      plannedLaborHours: new Prisma.Decimal('0.4'),
+    });
+
+    it('builds one unassigned cell per day that never overbooks', () => {
+      const cells = buildUnassignedCells({
+        days: [monday, saturday],
+        orders: [unassigned],
+      });
+
+      expect(cells).toHaveLength(2);
+      expect(cells[0]).toMatchObject({
+        date: '2026-10-12',
+        capacityHours: 0,
+        bookedHours: 0.4,
+        freeHours: 0,
+        isOverbooked: false,
+      });
+      expect(cells[0].orders.map((o) => o.orderNumber)).toEqual(['WO-u1']);
+      expect(cells[1].orders).toEqual([]);
+    });
+
+    it('counts them in the day total but not in any bay cell', () => {
+      const days = buildCapacityDays([monday], [unassigned]);
+      const [bay1] = buildCapacityBays({
+        bays,
+        days: [monday],
+        orders: [unassigned],
+      });
+
+      expect(days[0].bookedHours).toBe(0.4);
+      expect(bay1.days[0].bookedHours).toBe(0);
+    });
+  });
+
   describe('toCapacityOrderRows', () => {
     const dates = [
       '2026-10-12',
@@ -417,6 +459,52 @@ describe('workshop-capacity.helpers', () => {
       });
     });
 
+    it.each([
+      {
+        name: 'scheduled order lands on its appointment day',
+        overrides: { scheduled_start_at: new Date('2026-10-15T06:00:00.000Z') },
+        localDate: '2026-10-15',
+        occupancyKind: 'BOOKING',
+      },
+      {
+        name: 'unscheduled order on the floor counts today',
+        overrides: { scheduled_start_at: null, status: 'INTAKE' },
+        localDate: '2026-10-14',
+        occupancyKind: 'UNSCHEDULED_ON_FLOOR',
+      },
+    ])(
+      'keeps an order without a bay: $name',
+      ({ overrides, localDate, occupancyKind }) => {
+        const [row] = toCapacityOrderRows(
+          source({ bay_id: null, ...overrides }),
+          week,
+        );
+
+        expect(row).toMatchObject({ bayId: null, localDate, occupancyKind });
+      },
+    );
+
+    it('shows an unscheduled order without a bay in the cell of today', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          bay_id: null,
+          scheduled_start_at: null,
+          status: 'INTAKE',
+          tasks: [{ line_items: [{ quantity: new Prisma.Decimal('0.4') }] }],
+        }),
+        week,
+      );
+      const cells = buildUnassignedCells({
+        days: week.dates.map((date) => ({ date, hours: weekdayHours })),
+        orders: rows,
+      });
+
+      expect(rows).toHaveLength(1);
+      expect(cells.filter((cell) => cell.orders.length > 0)).toEqual([
+        expect.objectContaining({ date: '2026-10-14', bookedHours: 0.4 }),
+      ]);
+    });
+
     it('carries an in-progress order from before the week over to today and keeps its hours', () => {
       const [row] = toCapacityOrderRows(
         source({
@@ -499,8 +587,7 @@ describe('workshop-capacity.helpers', () => {
       });
     });
 
-    it('drops orders without a bay and orders outside the week', () => {
-      expect(toCapacityOrderRows(source({ bay_id: null }), week)).toEqual([]);
+    it('drops orders outside the week', () => {
       expect(
         toCapacityOrderRows(
           source({ scheduled_start_at: new Date('2026-10-19T06:00:00.000Z') }),
