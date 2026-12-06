@@ -57,6 +57,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
     'No working day found. Check opening hours and holidays.',
+  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   TYRE_SET_NOT_FOUND:
     'No tire set found for this code.',
   TYRE_SET_STATE_CHANGED:

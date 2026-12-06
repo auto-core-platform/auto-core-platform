@@ -549,6 +549,7 @@
   "TYRE_SET_IDEMPOTENCY_CONFLICT": "Dieser Reifensatz wurde bereits mit anderen Daten gespeichert. Bitte laden Sie die Seite neu.",
   "TYRE_SET_NOT_FOUND": "Für diesen Code wurde kein Reifensatz gefunden.",
   "TYRE_SET_STATE_CHANGED": "Der Status des Reifensatzes wurde inzwischen geändert. Bitte laden Sie die Seite neu.",
+  "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
   "TYRE_THRESHOLDS_INVALID": "Die Grenzwerte für die Reifenbewertung sind ungültig. Bitte prüfen Sie die empfohlenen Grenzwerte; sie dürfen die Vorgaben nicht unterschreiten und höchstens 20 mm betragen. Gesetzliche Mindestwerte dürfen nicht geändert werden.",
   "TYRE_TREAD_INVALID": "Die Profiltiefe ist ungültig. Bitte geben Sie einen Wert zwischen 0 und 20 mm mit höchstens zwei Nachkommastellen ein.",
   "UNEXPECTED_ERROR": "Unerwarteter Absenderfehler.",

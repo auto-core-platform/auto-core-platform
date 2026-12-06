@@ -803,6 +803,10 @@
       "public": true,
       "params": []
     },
+    "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
     "HTTP_400": {
       "public": true,
       "params": []

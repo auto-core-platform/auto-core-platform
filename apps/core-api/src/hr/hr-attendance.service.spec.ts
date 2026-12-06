@@ -280,6 +280,50 @@ describe('HrAttendanceService', () => {
         }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
+
+    describe('future occurredAt', () => {
+      const lastEvent = {
+        type: AttendanceEventType.CLOCK_OUT,
+        occurred_at: new Date('2020-01-01T00:00:00Z'),
+      };
+
+      beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
+        prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+        prisma.attendanceEvent.findFirst.mockResolvedValue(lastEvent);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('rejects occurredAt beyond the tolerance with a coded 400 and stores nothing', async () => {
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt: '2026-08-22T10:02:01Z',
+        });
+        await expect(call).rejects.toBeInstanceOf(BadRequestException);
+        await expect(call).rejects.toMatchObject({
+          response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+        });
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      });
+
+      it('accepts occurredAt exactly at the tolerance boundary', async () => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date('2026-08-22T10:02:00Z'),
+          note: null,
+        });
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+            occurredAt: '2026-08-22T10:02:00Z',
+          }),
+        ).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+      });
+    });
   });
 
   describe('getMeProfile', () => {
