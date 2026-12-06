@@ -8,11 +8,8 @@ export function WorkshopBoardLoadError({ onRetry }: { onRetry: () => void }) {
 
   return (
     <div role="alert" className="mx-auto mt-8 flex max-w-sm flex-col items-center gap-3 text-center">
-      <div className="rounded-full bg-destructive/10 p-3">
-        <AlertTriangle className="h-6 w-6 text-destructive" aria-hidden="true" />
-      </div>
+      <AlertTriangle className="h-6 w-6 text-destructive" aria-hidden="true" />
       <p className="text-base font-semibold">{t('board.loadError.title')}</p>
-      <p className="text-sm text-muted-foreground">{t('board.loadError.description')}</p>
       <Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>
         {tCommon('actions.retry')}
       </Button>

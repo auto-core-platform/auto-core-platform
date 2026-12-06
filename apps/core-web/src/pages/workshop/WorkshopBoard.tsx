@@ -14,7 +14,7 @@ import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
-import { WorkshopBoardLoadError } from './WorkshopBoardLoadError'
+import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets, buildWorkshopBoardColumns } from './workshop-board-model'
 import {

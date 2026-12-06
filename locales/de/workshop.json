@@ -174,8 +174,7 @@
     },
     "unassigned": "Nicht zugewiesen",
     "loadError": {
-      "title": "Board konnte nicht geladen werden",
-      "description": "Die Daten konnten nicht abgerufen werden. Bitte erneut versuchen."
+      "title": "Board konnte nicht geladen werden"
     },
     "emptyColumn": "Keine Aufträge",
     "emptyResources": {

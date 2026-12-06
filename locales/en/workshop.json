@@ -174,8 +174,7 @@
     },
     "unassigned": "Unassigned",
     "loadError": {
-      "title": "Could not load board",
-      "description": "The data could not be retrieved. Please try again."
+      "title": "Could not load board"
     },
     "emptyColumn": "No orders",
     "emptyResources": {
