@@ -11,6 +11,12 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
+import {
+  toListRowWithPaymentSummary,
+  withPaymentSummary,
+} from './purchase-invoice-payment.helpers.js';
+import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import {
   aggregatePoItemTotals,
   calculateLineAmounts,
@@ -27,6 +33,9 @@ export class PurchaseInvoiceService {
     private readonly realtimeService: DashboardRealtimeService,
     private readonly tenantContext: TenantContextService,
     private readonly lifecycleService: PurchaseInvoiceLifecycleService = new PurchaseInvoiceLifecycleService(
+      prisma,
+    ),
+    private readonly paymentService: PurchaseInvoicePaymentService = new PurchaseInvoicePaymentService(
       prisma,
     ),
   ) {}
@@ -317,16 +326,26 @@ export class PurchaseInvoiceService {
     return this.findOne(id);
   }
 
-  async pay(id: string) {
+  async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    await this.lifecycleService.pay(tenantId, id);
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    await this.paymentService.record(tenantId, userId, id, dto);
+    return this.afterPaymentChange(tenantId, id);
+  }
 
+  async cancelPayment(id: string, paymentId: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    await this.paymentService.cancel(tenantId, userId, id, paymentId, reason);
+    return this.afterPaymentChange(tenantId, id);
+  }
+
+  private async afterPaymentChange(tenantId: string, id: string) {
     this.realtimeService.emitEntityUpdated(tenantId, {
       type: 'PURCHASE_INVOICE',
       action: 'UPDATED',
       entityId: id,
     });
-
     return this.findOne(id);
   }
 
@@ -397,6 +416,7 @@ export class PurchaseInvoiceService {
         where,
         include: {
           vendor: true,
+          payments: { where: { cancelled_at: null } },
         },
         orderBy: { [sortBy]: normalizedOrder },
         skip,
@@ -408,7 +428,7 @@ export class PurchaseInvoiceService {
     const pageCount = Math.ceil(total / pageSize);
 
     return {
-      data,
+      data: data.map(toListRowWithPaymentSummary),
       meta: {
         total,
         page,
@@ -433,9 +453,30 @@ export class PurchaseInvoiceService {
             },
           },
         },
+        payments: {
+          include: {
+            recorded_by_user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+            cancelled_by_user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return invoice;
+    return withPaymentSummary(invoice, invoice.payments);
   }
 }

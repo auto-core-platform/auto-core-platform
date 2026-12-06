@@ -135,6 +135,7 @@ model Tenant {
   estimateApprovals                WorkshopEstimateApproval[]
   workshopEstimateOverruns         WorkshopEstimateOverrun[]
   purchaseInvoices                 PurchaseInvoice[]
+  purchaseInvoicePayments          PurchaseInvoicePayment[]
   purchaseInvoiceLines             PurchaseInvoiceLine[]
   inspectionTemplates              InspectionTemplate[]
   inspectionTemplateItems          InspectionTemplateItem[]
@@ -386,6 +387,8 @@ model User {
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
+  purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
+  purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -3990,6 +3993,7 @@ model Invoice {
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@unique([tenant_id, draft_number])
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
@@ -4165,17 +4169,46 @@ model PurchaseInvoice {
   due_date              DateTime
   total_amount          Decimal               @db.Decimal(10, 2)
 
-  lines PurchaseInvoiceLine[]
+  lines    PurchaseInvoiceLine[]
+  payments PurchaseInvoicePayment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")
+}
+
+/// AUT-1526 payment on an incoming bill. Cancelled payments stay as history (cancelled_at set) and no longer count.
+model PurchaseInvoicePayment {
+  id                   String          @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  purchase_invoice_id  String
+  purchase_invoice     PurchaseInvoice @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  paid_at              DateTime        @db.Date
+  amount               Decimal         @db.Decimal(10, 2)
+  /// Skonto: part of the open amount settled without money.
+  discount_amount      Decimal         @default(0) @db.Decimal(10, 2)
+  note                 String?
+  recorded_by_user_id  String?
+  recorded_by_user     User?           @relation("PurchaseInvoicePaymentRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  cancelled_at         DateTime?
+  cancelled_by_user_id String?
+  cancelled_by_user    User?           @relation("PurchaseInvoicePaymentCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenant_id])
+  @@index([tenant_id, purchase_invoice_id])
+  @@map("purchase_invoice_payments")
 }
 
 model PurchaseInvoiceLine {

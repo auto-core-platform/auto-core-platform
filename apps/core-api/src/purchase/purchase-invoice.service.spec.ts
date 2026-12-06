@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
+import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
@@ -12,6 +13,7 @@ describe('PurchaseInvoiceService', () => {
   let mockPrisma: any;
   let mockRealtime: any;
   let mockTenantContext: any;
+  let mockPayments: any;
   let mockLifecycle: any;
 
   beforeEach(async () => {
@@ -43,11 +45,16 @@ describe('PurchaseInvoiceService', () => {
 
     mockTenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'user-1' }),
+    };
+
+    mockPayments = {
+      record: jest.fn().mockResolvedValue(undefined),
+      cancel: jest.fn().mockResolvedValue(undefined),
     };
 
     mockLifecycle = {
       post: jest.fn().mockResolvedValue({ success: true }),
-      pay: jest.fn().mockResolvedValue({ success: true }),
       remove: jest.fn().mockResolvedValue({ success: true }),
       removeLine: jest.fn().mockResolvedValue({ success: true }),
     };
@@ -59,6 +66,7 @@ describe('PurchaseInvoiceService', () => {
         { provide: DashboardRealtimeService, useValue: mockRealtime },
         { provide: TenantContextService, useValue: mockTenantContext },
         { provide: PurchaseInvoiceLifecycleService, useValue: mockLifecycle },
+        { provide: PurchaseInvoicePaymentService, useValue: mockPayments },
       ],
     }).compile();
 
@@ -242,7 +250,7 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('should paginate and sort correctly', async () => {
-      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([{ id: 'inv-1' }]);
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([{ id: 'inv-1', total_amount: '10.00', payments: [] }]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 
       const result = await service.findAll(
@@ -274,10 +282,18 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('should return invoice when found', async () => {
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        total_amount: '10.00',
+        payments: [],
+      });
 
       const result = await service.findOne('inv-1');
-      expect(result).toEqual({ id: 'inv-1' });
+      expect(result).toMatchObject({
+        id: 'inv-1',
+        paid_amount: '0.00',
+        open_amount: '10.00',
+      });
     });
   });
 
@@ -295,11 +311,24 @@ describe('PurchaseInvoiceService', () => {
       expect(result.id).toBe('inv-1');
     });
 
-    it('pay should delegate to lifecycle service and emit realtime', async () => {
+    it('pay should delegate to the payment service with the acting user and emit realtime', async () => {
       jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.PAID } as any);
 
-      const result = await service.pay('inv-1');
-      expect(mockLifecycle.pay).toHaveBeenCalledWith('tenant-1', 'inv-1');
+      const result = await service.pay('inv-1', { amount: 5 });
+      expect(mockPayments.record).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', { amount: 5 });
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+        type: 'PURCHASE_INVOICE',
+        action: 'UPDATED',
+        entityId: 'inv-1',
+      });
+      expect(result.id).toBe('inv-1');
+    });
+
+    it('cancelPayment should delegate with reason and emit realtime', async () => {
+      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.POSTED } as any);
+
+      const result = await service.cancelPayment('inv-1', 'pay-1', 'Fehlbuchung');
+      expect(mockPayments.cancel).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', 'pay-1', 'Fehlbuchung');
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',

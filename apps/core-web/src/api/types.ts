@@ -39,6 +39,8 @@ export type PurchaseOrderItem = PurchaseOrder['items'][number]
 
 export type PurchaseInvoice = OpenApiSchemas['PurchaseInvoiceResponseDto']
 export type PurchaseInvoiceStatus = PurchaseInvoice['status']
+export type PurchaseInvoicePayment = NonNullable<PurchaseInvoice['payments']>[number]
+export type RecordPurchaseInvoicePaymentDto = OpenApiSchemas['RecordPurchaseInvoicePaymentDto']
 export type PurchaseInvoiceLine = PurchaseInvoice['lines'][number]
 export type CreatePurchaseInvoiceDto = OpenApiSchemas['CreatePurchaseInvoiceDto']
 export type PurchaseInvoiceLineDto = CreatePurchaseInvoiceDto['items'][number]

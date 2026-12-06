@@ -56,6 +56,60 @@ export class PurchaseInvoiceLineResponseDto {
   line_total!: string;
 }
 
+export class PurchaseInvoicePaymentUserDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  firstName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  lastName!: string | null;
+
+  @ApiProperty()
+  email!: string;
+}
+
+export class PurchaseInvoicePaymentResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, example: '2026-12-06T00:00:00.000Z' })
+  paid_at!: Date;
+
+  @ApiProperty({ type: String, example: '100.00' })
+  amount!: string;
+
+  @ApiProperty({ type: String, example: '0.00' })
+  discount_amount!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  note?: string | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+  })
+  recorded_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+  })
+  cancelled_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_reason?: string | null;
+
+  @ApiProperty()
+  createdAt!: Date;
+}
+
 export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   id!: string;
@@ -84,8 +138,21 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
+  @ApiProperty({ type: String, example: '0.00' })
+  paid_amount!: string;
+
+  @ApiProperty({ type: String, example: '100.00' })
+  open_amount!: string;
+
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
+
+  @ApiProperty({
+    type: [PurchaseInvoicePaymentResponseDto],
+    required: false,
+    description: 'Payment history (detail only).',
+  })
+  payments?: PurchaseInvoicePaymentResponseDto[];
 
   @ApiProperty()
   createdAt!: Date;

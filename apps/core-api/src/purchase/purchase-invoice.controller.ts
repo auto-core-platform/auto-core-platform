@@ -33,6 +33,10 @@ import {
   PurchaseInvoicePaginatedResponseDto,
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
+import {
+  CancelPurchaseInvoicePaymentDto,
+  RecordPurchaseInvoicePaymentDto,
+} from './dto/purchase-invoice-payment.dto.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 
 @Controller('purchase-invoices')
@@ -161,8 +165,21 @@ export class PurchaseInvoiceController {
 
   @Patch(':id/pay')
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
-  pay(@Param('id') id: string) {
-    return this.service.pay(id);
+  pay(
+    @Param('id') id: string,
+    @Body() dto: RecordPurchaseInvoicePaymentDto = {},
+  ) {
+    return this.service.pay(id, dto);
+  }
+
+  @Patch(':id/payments/:paymentId/cancel')
+  @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
+  cancelPayment(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() dto: CancelPurchaseInvoicePaymentDto,
+  ) {
+    return this.service.cancelPayment(id, paymentId, dto.reason);
   }
 
   @Delete(':id')

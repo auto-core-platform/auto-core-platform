@@ -3,7 +3,8 @@ import type {
     UnbilledReceiptItem, 
     CreatePurchaseInvoiceDto, 
     PurchaseInvoice, 
-    PurchaseInvoiceStatus 
+    PurchaseInvoiceStatus,
+    RecordPurchaseInvoicePaymentDto,
 } from './types'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -177,11 +178,31 @@ export function usePayPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'pay'],
-        mutationFn: async (id: string) => {
+        mutationFn: async ({ id, payload }: { id: string; payload: RecordPurchaseInvoicePaymentDto }) => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}/pay`, {
                 method: 'PATCH',
+                body: JSON.stringify(payload),
             })
-            if (!response.ok) throw new Error('Failed to mark as paid')
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.recordFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
+export function useCancelPurchaseInvoicePayment() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'cancel-payment'],
+        mutationFn: async ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/payments/${paymentId}/cancel`, {
+                method: 'PATCH',
+                body: JSON.stringify({ reason }),
+            })
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.cancelFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {

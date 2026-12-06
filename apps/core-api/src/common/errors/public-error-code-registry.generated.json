@@ -2017,6 +2017,30 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_DATE_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": {
+      "public": false,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": false,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []

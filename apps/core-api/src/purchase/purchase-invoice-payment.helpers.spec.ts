@@ -1,0 +1,43 @@
+import {
+  openAmount,
+  settledAmount,
+  toListRowWithPaymentSummary,
+  toPaymentDate,
+  withPaymentSummary,
+} from './purchase-invoice-payment.helpers.js';
+
+const payments = [
+  { amount: '100.00', discount_amount: '2.00', cancelled_at: null },
+  { amount: '50.00', discount_amount: '0.00', cancelled_at: new Date() },
+];
+
+describe('purchase invoice payment helpers', () => {
+  it('counts money plus Skonto of active payments only', () => {
+    expect(settledAmount(payments).toFixed(2)).toBe('102.00');
+  });
+
+  it('derives the open amount and never goes negative', () => {
+    expect(openAmount('150.00', payments).toFixed(2)).toBe('48.00');
+    expect(openAmount('50.00', payments).toFixed(2)).toBe('0.00');
+  });
+
+  it('adds paid and open amount as strings', () => {
+    expect(withPaymentSummary({ total_amount: '150.00' }, payments)).toEqual({
+      total_amount: '150.00',
+      paid_amount: '102.00',
+      open_amount: '48.00',
+    });
+  });
+
+  it('replaces the payment rows by the summary in list rows', () => {
+    const row = toListRowWithPaymentSummary({ total_amount: '150.00', payments });
+    expect(row).not.toHaveProperty('payments');
+    expect(row.open_amount).toBe('48.00');
+  });
+
+  it('uses the UTC calendar day of the clock when no date is given', () => {
+    const now = new Date('2026-12-06T23:30:00.000Z');
+    expect(toPaymentDate(undefined, now).toISOString()).toBe('2026-12-06T00:00:00.000Z');
+    expect(toPaymentDate('2026-12-01', now).toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+});

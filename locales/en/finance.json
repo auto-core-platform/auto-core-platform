@@ -309,14 +309,18 @@
       "deleteConfirm": "Are you sure you want to delete this bill?",
       "deleted": "Bill deleted",
       "deleteFailed": "Failed to delete bill",
-      "statusUnpaid": "Unpaid"
+      "statusUnpaid": "Unpaid",
+      "statusPartiallyPaid": "Partially paid",
+      "openAmount": "Open {{amount}}"
     },
     "detail": {
       "loading": "Loading bill details…",
       "loadFailed": "Failed to load bill. It might have been deleted.",
       "markedPaid": "Bill marked as paid",
       "markPaidFailed": "Failed to mark as paid",
-      "lineItems": "Line items"
+      "lineItems": "Line items",
+      "paidAmount": "Paid",
+      "openAmount": "Open"
     },
     "form": {
       "logNewTitle": "Log new bill",
@@ -356,6 +360,32 @@
         "itemAdded": "Item added to bill",
         "lineRemoved": "Line removed",
         "lineRemoveFailed": "Failed to remove line"
+      }
+    },
+    "payment": {
+      "title": "Record payment",
+      "open": "Open: {{amount}}",
+      "date": "Payment date",
+      "amount": "Amount",
+      "discount": "Discount",
+      "note": "Note",
+      "save": "Save payment",
+      "recorded": "Payment recorded",
+      "recordFailed": "Could not record payment",
+      "history": "Payment history",
+      "cancel": "Cancel",
+      "cancelTitle": "Cancel payment",
+      "cancelReason": "Reason",
+      "cancelConfirm": "Cancel payment",
+      "cancelled": "Payment cancelled",
+      "cancelFailed": "Could not cancel payment",
+      "discountShort": "Discount {{amount}}",
+      "cancelledBy": "Cancelled by {{user}}: {{reason}}",
+      "errors": {
+        "dateRequired": "Choose a date.",
+        "amountInvalid": "Enter an amount above 0.",
+        "exceedsOpen": "At most {{open}} possible.",
+        "reasonRequired": "Enter a reason."
       }
     }
   },

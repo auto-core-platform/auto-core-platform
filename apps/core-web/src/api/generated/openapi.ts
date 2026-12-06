@@ -671,6 +671,22 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_pay"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/payments/{paymentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_cancelPayment"];
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/lines/{lineId}": {
         parameters: {
             query?: never;
@@ -8346,6 +8362,28 @@ export interface components {
             /** @example 10.00 */
             line_total: string;
         };
+        PurchaseInvoicePaymentUserDto: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            email: string;
+        };
+        PurchaseInvoicePaymentResponseDto: {
+            id: string;
+            /** @example 2026-12-06T00:00:00.000Z */
+            paid_at: string;
+            /** @example 100.00 */
+            amount: string;
+            /** @example 0.00 */
+            discount_amount: string;
+            note?: string | null;
+            recorded_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancelled_at?: string | null;
+            cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancel_reason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         PurchaseInvoiceResponseDto: {
             id: string;
             vendor_id: string;
@@ -8358,7 +8396,13 @@ export interface components {
             due_date: string;
             /** @example 100.00 */
             total_amount: string;
+            /** @example 0.00 */
+            paid_amount: string;
+            /** @example 100.00 */
+            open_amount: string;
             lines: components["schemas"]["PurchaseInvoiceLineResponseDto"][];
+            /** @description Payment history (detail only). */
+            payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
             /** Format: date-time */
             createdAt: string;
         };
@@ -8369,6 +8413,27 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        RecordPurchaseInvoicePaymentDto: {
+            /**
+             * @description Payment day (YYYY-MM-DD). Defaults to today.
+             * @example 2026-12-06
+             */
+            paidAt?: string;
+            /**
+             * @description Money paid. Defaults to the open amount.
+             * @example 100
+             */
+            amount?: number;
+            /**
+             * @description Skonto deducted.
+             * @example 2
+             */
+            discountAmount?: number;
+            note?: string;
+        };
+        CancelPurchaseInvoicePaymentDto: {
+            reason: string;
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -18420,7 +18485,37 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPurchaseInvoicePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cancelPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseInvoicePaymentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
