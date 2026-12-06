@@ -157,9 +157,12 @@ describe('PlatformTenantsPage', () => {
     })
     expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('plan')
   })
-  it('locks the inactive option and explains it for the tenant the user is signed in to', () => {
+  it.each([
+    { activeTenantId: 'tenant-1', locked: true },
+    { activeTenantId: 'other-tenant', locked: false },
+  ])('inactive option locked=$locked when the signed-in tenant is $activeTenantId', ({ activeTenantId, locked }) => {
     vi.mocked(useAuthSession).mockReturnValue({
-      data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: 'tenant-1' } },
+      data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: activeTenantId } },
       isLoading: false,
     } as ReturnType<typeof useAuthSession>)
 
@@ -173,35 +176,13 @@ describe('PlatformTenantsPage', () => {
 
     fireEvent.click(screen.getByText('North Branch'))
 
-    expect(screen.getByRole('button', { name: dePlatform.tenants.form.ownTenantHintLabel })).toBeInTheDocument()
+    const hint = screen.queryByRole('button', { name: dePlatform.tenants.form.ownTenantHintLabel })
+    if (locked) expect(hint).toBeInTheDocument()
+    else expect(hint).not.toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('combobox', { name: dePlatform.tenants.form.status }))
-    expect(screen.getByRole('option', { name: dePlatform.tenants.form.statusInactive })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
-  })
-
-  it('offers the inactive option for other tenants without a hint', () => {
-    vi.mocked(useAuthSession).mockReturnValue({
-      data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: 'other-tenant' } },
-      isLoading: false,
-    } as ReturnType<typeof useAuthSession>)
-
-    render(
-      <MemoryRouter initialEntries={['/platform/tenants']}>
-        <Routes>
-          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    fireEvent.click(screen.getByText('North Branch'))
-
-    expect(screen.queryByRole('button', { name: dePlatform.tenants.form.ownTenantHintLabel })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('combobox', { name: dePlatform.tenants.form.status }))
-    expect(screen.getByRole('option', { name: dePlatform.tenants.form.statusInactive })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
+    const option = screen.getByRole('option', { name: dePlatform.tenants.form.statusInactive })
+    if (locked) expect(option).toHaveAttribute('aria-disabled', 'true')
+    else expect(option).not.toHaveAttribute('aria-disabled', 'true')
   })
 })

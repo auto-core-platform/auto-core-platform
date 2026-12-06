@@ -1,0 +1,94 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  cleanupTestUsers,
+  createTestAuthToken,
+  createTestPlatformAdmin,
+  createTestTenant,
+  seedTestTenantMember,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
+import { cleanupE2eTenantGraph, teardownTestApp } from './test-lifecycle.js';
+
+describe('PATCH /api/platform/tenants/:id self-deactivation (AUT-1504)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let authService: AuthService;
+  let tenant: TestTenantResult;
+  let otherTenant: TestTenantResult;
+  let superAdminUserId: string;
+  let superAdminToken: string;
+
+  beforeAll(async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    app = await createE2eApp();
+    prisma = app.get(PrismaService);
+    authService = app.get(AuthService);
+  });
+
+  beforeEach(async () => {
+    tenant = await createTestTenant(prisma, 'self-deact');
+    otherTenant = await createTestTenant(prisma, 'self-deact-other');
+    const admin = await createTestPlatformAdmin(prisma);
+    superAdminUserId = admin.userId;
+    await seedTestTenantMember(prisma, {
+      tenantId: tenant.tenantId,
+      userId: admin.userId,
+      role: 'ADMIN',
+    });
+    superAdminToken = authService.createTestToken({
+      sub: admin.firebaseUid,
+      email: admin.email,
+      tenantId: tenant.tenantId,
+      role: 'ADMIN',
+    });
+  });
+
+  afterEach(async () => {
+    await cleanupTestUsers(prisma, [superAdminUserId]);
+    await cleanupE2eTenantGraph(prisma, tenant.tenantId);
+    await cleanupE2eTenantGraph(prisma, otherTenant.tenantId);
+  });
+
+  afterAll(async () => {
+    await teardownTestApp(app, prisma);
+  });
+
+  it('rejects deactivating the caller’s active tenant with a 409 code', async () => {
+    const response = await request(app.getHttpServer())
+      .patch(`/api/platform/tenants/${tenant.tenantId}`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ isActive: false })
+      .expect(409);
+
+    expect((response.body as { code: string }).code).toBe(
+      'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
+    );
+    const row = await prisma.tenant.findUniqueOrThrow({
+      where: { id: tenant.tenantId },
+    });
+    expect(row.is_active).toBe(true);
+  });
+
+  it('lets the same caller deactivate another tenant', async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/platform/tenants/${otherTenant.tenantId}`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ isActive: false })
+      .expect(200);
+  });
+
+  it('returns 403 for a tenant ADMIN without a platform admin row', async () => {
+    const adminToken = createTestAuthToken(authService, tenant);
+
+    await request(app.getHttpServer())
+      .patch(`/api/platform/tenants/${otherTenant.tenantId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isActive: false })
+      .expect(403);
+  });
+});

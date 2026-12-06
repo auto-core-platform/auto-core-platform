@@ -94,9 +94,15 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     await page.getByText("Own Workshop").click();
     await page.locator("#tenant-edit-name").fill("Own Workshop 2");
     await page.getByRole("button", { name: dePlatform.tenants.editSheet.submit }).click();
-    await expect(
-      page.getByText(deErrors.codes.PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN).first(),
-    ).toBeVisible();
+    const toast = page.locator("[data-sonner-toast]").filter({
+      hasText: deErrors.codes.PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN,
+    });
+    await expect(toast).toBeVisible();
+    // The toast fades in; capture only once it is fully opaque and settled.
+    await expect(toast).toHaveAttribute("data-mounted", "true");
+    await expect
+      .poll(() => toast.evaluate((element) => getComputedStyle(element).opacity))
+      .toBe("1");
     await testInfo.attach("platform-own-tenant-server-rejection-de", {
       body: await page.screenshot(),
       contentType: "image/png",
