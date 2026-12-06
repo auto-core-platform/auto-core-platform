@@ -1,6 +1,7 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
@@ -9,6 +10,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
+  seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -21,6 +23,7 @@ describe('Workshop planner next free slots (e2e)', () => {
   let mechanicToken: string;
   let otherTenantId: string;
   let otherBayId: string;
+  let techUserId: string | undefined;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -31,8 +34,22 @@ describe('Workshop planner next free slots (e2e)', () => {
     const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
     const authService = app.get(AuthService);
     salesToken = createTestAuthToken(authService, tenant, { role: 'SALES' });
-    mechanicToken = createTestAuthToken(authService, tenant, {
-      role: 'MECHANIC',
+    const techFirebaseUid = `slots-tech-${randomUUID()}`;
+    const techEmail = `${techFirebaseUid}@example.com`;
+    const techUser = await basePrisma.user.create({
+      data: { firebaseUid: techFirebaseUid, email: techEmail },
+    });
+    techUserId = techUser.id;
+    await seedTestTenantMember(basePrisma, {
+      tenantId,
+      userId: techUser.id,
+      role: 'TECH',
+    });
+    mechanicToken = authService.createTestToken({
+      sub: techFirebaseUid,
+      email: techEmail,
+      tenantId,
+      role: 'TECH',
     });
     bayId = (
       await prisma.bay.create({
@@ -67,6 +84,9 @@ describe('Workshop planner next free slots (e2e)', () => {
       if (id) {
         await cleanupTestTenantGraph(basePrisma, id);
       }
+    }
+    if (techUserId) {
+      await basePrisma.user.delete({ where: { id: techUserId } }).catch(() => undefined);
     }
     await teardownTestApp(app, basePrisma);
   });

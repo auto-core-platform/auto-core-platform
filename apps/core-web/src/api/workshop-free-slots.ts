@@ -11,7 +11,7 @@ export type FreeSlotSearch = { durationMinutes: number; fromDate?: string; bayId
 /** Next free slots of the active site; runs only while a search is submitted. */
 export function useWorkshopFreeSlots(search: FreeSlotSearch | null) {
   return useQuery<FreeSlotsResult>({
-    queryKey: [...workshopKeys.all, 'free-slots', search],
+    queryKey: workshopKeys.freeSlots(search),
     enabled: search !== null,
     queryFn: async () => {
       const params = new URLSearchParams({ durationMinutes: String(search?.durationMinutes) })
