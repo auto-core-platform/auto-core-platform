@@ -1,5 +1,11 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
+  LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
+  LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
+  LEGAL_ENTITY_EMAIL_INVALID: "Invalid email address.",
+  LEGAL_ENTITY_VAT_ID_INVALID: "Invalid VAT ID, e.g. ATU12345678 (DE: DE123456789).",
+  LEGAL_ENTITY_TAX_NUMBER_INVALID: "Invalid tax number format.",
   LEAVE_END_BEFORE_START:
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:

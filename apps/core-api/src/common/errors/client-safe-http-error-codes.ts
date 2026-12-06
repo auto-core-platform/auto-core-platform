@@ -560,6 +560,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ALREADY_IMPORTED',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
+  'LEGAL_ENTITY_VALIDATION_FAILED',
+  'LEGAL_ENTITY_IBAN_INVALID',
+  'LEGAL_ENTITY_BIC_INVALID',
+  'LEGAL_ENTITY_EMAIL_INVALID',
+  'LEGAL_ENTITY_VAT_ID_INVALID',
+  'LEGAL_ENTITY_TAX_NUMBER_INVALID',
   // Stocktake gates (AUT-1196).
   'INVENTORY_COUNT_INVALID_STATE',
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
@@ -605,6 +612,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**

@@ -42,7 +42,15 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
+import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { i18n } from '@/lib/i18n'
+import { saveSellerSnapshot } from './legal-entity-seller-save'
+import {
+  validateSellerFields,
+  type SellerFieldErrors,
+  type SellerValidatedField,
+} from '@/lib/legal-entity-seller-validation'
 import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
@@ -142,6 +150,24 @@ function buildUpdatePayload(
     paymentTermsDays,
     paymentTermsText: normalizeOptionalFormString(form.paymentTermsText),
     rksvMode: form.rksvMode,
+  }
+}
+
+function SellerFieldError({ field, errors }: { field: SellerValidatedField; errors: SellerFieldErrors }) {
+  const code = errors[field]
+  if (!code) return null
+  return (
+    <p id={`seller-${field}-error`} role="alert" className="text-xs text-destructive">
+      {i18n.t(`errors:codes.${code}`)}
+    </p>
+  )
+}
+
+function sellerFieldA11y(field: SellerValidatedField, errors: SellerFieldErrors) {
+  return {
+    'aria-invalid': Boolean(errors[field]),
+    'aria-describedby': errors[field] ? `seller-${field}-error` : undefined,
+    className: 'max-sm:min-h-11',
   }
 }
 
@@ -910,7 +936,8 @@ function LegalEntitySellerForm({
   const { t } = useTranslation('settings')
   const updateMutation = useUpdateLegalEntity()
   const [form, setForm] = React.useState<SellerFormState>(() => toFormState(entity))
-  const lastSavedRef = React.useRef(JSON.stringify(toFormState(entity)))
+  const lastSavedFormRef = React.useRef<SellerFormState>(toFormState(entity))
+  const [serverErrors, setServerErrors] = React.useState<SellerFieldErrors>({})
   const updateMutationRef = React.useRef(updateMutation)
   const previousEntityIdRef = React.useRef(entity.id)
 
@@ -925,28 +952,28 @@ function LegalEntitySellerForm({
 
     const nextForm = toFormState(entity)
     setForm(nextForm)
-    lastSavedRef.current = JSON.stringify(nextForm)
+    lastSavedFormRef.current = nextForm
+    setServerErrors({})
     previousEntityIdRef.current = entity.id
   }, [entity])
 
   const saveSellerSettings = React.useCallback(
     async (snapshot: SellerFormState, signal: AbortSignal) => {
-      const serialized = JSON.stringify(snapshot)
-      if (serialized === lastSavedRef.current) {
+      const outcome = await saveSellerSnapshot({
+        snapshot,
+        saved: lastSavedFormRef.current,
+        country: entity.country_iso,
+        send: (sendable) =>
+          updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
+        onServerIssues: setServerErrors,
+      })
+      if (!outcome || signal.aborted) {
         return
       }
-
-      const updated = await updateMutationRef.current.mutateAsync(
-        buildUpdatePayload(entity.id, snapshot),
-      )
-      if (signal.aborted) {
-        return
-      }
-
-      lastSavedRef.current = serialized
-      onSaved(updated)
+      lastSavedFormRef.current = outcome.sent
+      onSaved(outcome.result)
     },
-    [entity.id, onSaved],
+    [entity.country_iso, entity.id, onSaved],
   )
 
   const paymentTermsDaysError = getPaymentTermsDaysError(form.paymentTermsDays, t)
@@ -958,7 +985,17 @@ function LegalEntitySellerForm({
       getPaymentTermsDaysError(snapshot.paymentTermsDays, t) === null,
   })
 
+  const fieldErrors: SellerFieldErrors = { ...serverErrors, ...validateSellerFields(form, entity.country_iso) }
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0
+  useBeforeUnloadGuard(hasFieldErrors || saveStatus === 'saving' || saveStatus === 'error')
+
   const updateField = <K extends keyof SellerFormState>(key: K, value: SellerFormState[K]) => {
+    setServerErrors((current) => {
+      if (!(key in current)) return current
+      const rest = { ...current }
+      delete rest[key as SellerValidatedField]
+      return rest
+    })
     setForm((current) => {
       const next = { ...current, [key]: value }
       triggerAutoSave(next)
@@ -979,6 +1016,11 @@ function LegalEntitySellerForm({
         </div>
         <DocumentSaveIndicator status={saveStatus} />
       </div>
+      {hasFieldErrors ? (
+        <p role="status" className="text-xs text-destructive">
+          {t('legalEntities.seller.invalidFieldsNotSaved')}
+        </p>
+      ) : null}
 
       <div className="rounded-md border border-border bg-muted/50 p-4">
         <div className="flex items-center gap-3">
@@ -1051,7 +1093,9 @@ function LegalEntitySellerForm({
             id="seller-tax-number"
             value={form.taxNumber}
             onChange={(event) => updateField('taxNumber', event.target.value)}
+            {...sellerFieldA11y('taxNumber', fieldErrors)}
           />
+          <SellerFieldError field="taxNumber" errors={fieldErrors} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="seller-vat-id">
@@ -1063,7 +1107,9 @@ function LegalEntitySellerForm({
             id="seller-vat-id"
             value={form.vatId}
             onChange={(event) => updateField('vatId', event.target.value)}
+            {...sellerFieldA11y('vatId', fieldErrors)}
           />
+          <SellerFieldError field="vatId" errors={fieldErrors} />
         </div>
 
         <div className="grid gap-2">
@@ -1072,7 +1118,9 @@ function LegalEntitySellerForm({
             id="seller-iban"
             value={form.iban}
             onChange={(event) => updateField('iban', event.target.value)}
+            {...sellerFieldA11y('iban', fieldErrors)}
           />
+          <SellerFieldError field="iban" errors={fieldErrors} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="seller-bic">{t('legalEntities.seller.fields.bic')}</Label>
@@ -1080,7 +1128,9 @@ function LegalEntitySellerForm({
             id="seller-bic"
             value={form.bic}
             onChange={(event) => updateField('bic', event.target.value)}
+            {...sellerFieldA11y('bic', fieldErrors)}
           />
+          <SellerFieldError field="bic" errors={fieldErrors} />
         </div>
         <div className="grid gap-2 md:col-span-2">
           <Label htmlFor="seller-bank-name">{t('legalEntities.seller.fields.bankName')}</Label>
@@ -1098,7 +1148,9 @@ function LegalEntitySellerForm({
             type="email"
             value={form.email}
             onChange={(event) => updateField('email', event.target.value)}
+            {...sellerFieldA11y('email', fieldErrors)}
           />
+          <SellerFieldError field="email" errors={fieldErrors} />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="seller-phone">{t('legalEntities.seller.fields.phone')}</Label>
