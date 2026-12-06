@@ -9132,6 +9132,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-availability": {
+      "get": {
+        "operationId": "WorkshopController_getPickAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shortage (Fehlmenge) per pickable part line at the active site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-parts": {
       "post": {
         "operationId": "WorkshopController_pickParts",
@@ -20069,7 +20100,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
                 }
               }
             }
@@ -20295,7 +20326,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/resend-invite": {
+      "post": {
+        "operationId": "TenantMemberController_resendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
                 }
               }
             }
@@ -36378,7 +36439,17 @@
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
-            "description": "Sum of LABOR line quantities (hours)."
+            "description": "This day's share of the order's LABOR hours."
+          },
+          "dayIndex": {
+            "type": "number",
+            "example": 2,
+            "description": "1-based position among the days the order occupies."
+          },
+          "dayCount": {
+            "type": "number",
+            "example": 3,
+            "description": "Days the order occupies; hours are spread over them."
           },
           "scheduledStartAt": {
             "type": "string",
@@ -36398,6 +36469,8 @@
           "status",
           "occupancyKind",
           "plannedLaborHours",
+          "dayIndex",
+          "dayCount",
           "carriedOverFrom"
         ]
       },
@@ -36522,6 +36595,9 @@
           },
           "customerId": {
             "type": "string"
+          },
+          "createNewCustomer": {
+            "type": "boolean"
           },
           "firstName": {
             "type": "string"
@@ -38489,6 +38565,44 @@
           "lineItemsVersion"
         ]
       },
+      "WorkshopPickAvailabilityLineDto": {
+        "type": "object",
+        "properties": {
+          "workshopTaskLineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remaining": {
+            "type": "string",
+            "example": "2",
+            "description": "Quantity still to be picked."
+          },
+          "shortage": {
+            "type": "string",
+            "example": "1",
+            "description": "Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered."
+          }
+        },
+        "required": [
+          "workshopTaskLineItemId",
+          "remaining",
+          "shortage"
+        ]
+      },
+      "WorkshopPickAvailabilityResponseDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPickAvailabilityLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
       "PickWorkshopPartsLineDto": {
         "type": "object",
         "properties": {
@@ -38925,6 +39039,11 @@
             "type": "string",
             "format": "date"
           },
+          "effective_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future."
+          },
           "timezone": {
             "type": "string"
           },
@@ -38943,6 +39062,7 @@
         "required": [
           "from",
           "to",
+          "effective_to",
           "timezone",
           "groupBy",
           "unassigned_mechanic_count"
@@ -51580,7 +51700,7 @@
           "role"
         ]
       },
-      "TenantMemberResponseDto": {
+      "TenantMemberInviteResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -51616,6 +51736,15 @@
           "isActive": {
             "type": "boolean"
           },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -51623,6 +51752,15 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "inviteLink": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link to set the password; null when none could be created."
+          },
+          "emailSent": {
+            "type": "boolean",
+            "description": "True when the invitation e-mail was sent."
           }
         },
         "required": [
@@ -51632,8 +51770,11 @@
           "email",
           "role",
           "isActive",
+          "invitationStatus",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "inviteLink",
+          "emailSent"
         ]
       },
       "UpdatePlatformTenantDto": {
@@ -51767,6 +51908,72 @@
         },
         "required": [
           "level"
+        ]
+      },
+      "TenantMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "invitationStatus",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "TenantMembersListMetaDto": {

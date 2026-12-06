@@ -1,5 +1,6 @@
 {
   "workshopKpi": {
+    "untilToday": "KPIs up to today ({{date}})",
     "pageTitle": "Workshop KPIs",
     "pageDescription": "Utilisation, productivity, and parts turnover.",
     "exportCsv": "Export CSV",
