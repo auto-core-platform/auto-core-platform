@@ -245,11 +245,11 @@ describe('WorkshopScheduleService', () => {
     };
 
     it('rejects a window on a closed day with WORKSHOP_SCHEDULE_DAY_CLOSED', async () => {
-      plannerService.effectiveHours.mockReturnValueOnce({
-        isClosed: true,
-        openTime: null,
-        closeTime: null,
-      });
+      plannerService.effectiveHours.mockImplementation((date: string) =>
+        date === '2026-12-13'
+          ? { isClosed: true, openTime: null, closeTime: null }
+          : { isClosed: false, openTime: '07:30', closeTime: '17:00' },
+      );
       const error = await service
         .rescheduleOrder('order-1', existing, {
           scheduledStartAt: '2026-12-12T23:00:00.000Z',
@@ -263,7 +263,7 @@ describe('WorkshopScheduleService', () => {
           date: '2026-12-13',
         }),
       );
-      expect(plannerService.effectiveHours).toHaveBeenCalledWith(
+      expect(plannerService.effectiveHours).toHaveBeenLastCalledWith(
         '2026-12-13',
         [],
         settings.openingHours,

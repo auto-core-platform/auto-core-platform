@@ -35,6 +35,11 @@ const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
+/** Keeps an unparsable request string as-is so assertCanBook answers 400 instead of toISOString throwing. */
+function isoOrRaw(raw: string | undefined, parsed: Date): string {
+  return raw ?? parsed.toISOString();
+}
+
 @Injectable()
 export class WorkshopScheduleService {
   constructor(
@@ -324,8 +329,8 @@ export class WorkshopScheduleService {
         vehicleId: existing.vehicle_id,
         bayId,
         mechanicId,
-        scheduledStartAt: start.toISOString(),
-        scheduledEndAt: end.toISOString(),
+        scheduledStartAt: isoOrRaw(dto.scheduledStartAt, start),
+        scheduledEndAt: isoOrRaw(dto.scheduledEndAt, end),
       },
       orderId,
       tx,
