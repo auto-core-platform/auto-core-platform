@@ -1,3 +1,4 @@
+import { todayInputValue } from '@/lib/date-utils'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -161,6 +162,24 @@ describe('CreditNoteDetailPage', () => {
       deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription),
     )
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
+  })
+
+  it('AUT-1336: WHEN the draft date field is shown THEN it cannot be set after today', () => {
+    renderPage()
+
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    expect(dateInput).toHaveAttribute('max', todayInputValue())
+  })
+
+  it('AUT-1336: WHEN a future date is typed into the draft THEN a field hint is shown', () => {
+    renderPage()
+
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
+    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+
+    expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
   })
 
   // Regression: the loading state was a bare text block instead of a skeleton.

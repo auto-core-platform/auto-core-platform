@@ -1,0 +1,89 @@
+import { can, type Access } from '@/access/access'
+import type { InventoryCount, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
+
+/** Entering counts is open to `stock.count` holders while the count is open or counting. */
+export function canEnterCounts(status: InventoryCountStatus, access: Access | null | undefined): boolean {
+  return can(access, 'stock.count') && (status === 'OPEN' || status === 'COUNTING')
+}
+
+/** Difference counted minus expected; null while not counted or while the expected quantity is hidden (blind count). */
+export function lineDifference(line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot'>): number | null {
+  if (line.countedQty == null || line.expectedQtySnapshot == null) return null
+  return Number(line.countedQty) - Number(line.expectedQtySnapshot)
+}
+
+/** Value of the difference at the catalog cost price; null without a difference or a cost price. */
+export function lineDifferenceValue(
+  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'unitCost'>,
+): number | null {
+  const difference = lineDifference(line)
+  return difference == null || line.unitCost == null ? null : difference * Number(line.unitCost)
+}
+
+export function totalDifferenceValue(lines: readonly InventoryCountLine[]): number {
+  return lines.reduce((sum, line) => sum + (lineDifferenceValue(line) ?? 0), 0)
+}
+
+export function differingLineCount(lines: readonly InventoryCountLine[]): number {
+  return lines.filter((line) => (lineDifference(line) ?? 0) !== 0).length
+}
+
+export type CounterProgress = {
+  key: string
+  name: string | null
+  lineCount: number
+  entryCount: number
+  finished: boolean
+}
+
+/** One row per counter (user, or scanner installation without a user): lines touched, entries written, session finished. */
+export function counterProgress(count: Pick<InventoryCount, 'lines' | 'finishedCounterIds'>): CounterProgress[] {
+  const byKey = new Map<string, { name: string | null; lines: Set<string>; entries: number; userId: string | null }>()
+  for (const line of count.lines) {
+    for (const entry of line.entries) {
+      const key = entry.countedByUserId ?? entry.installationId ?? 'unknown'
+      const row = byKey.get(key) ?? {
+        name: entry.countedByUserName ?? null,
+        lines: new Set<string>(),
+        entries: 0,
+        userId: entry.countedByUserId ?? null,
+      }
+      row.lines.add(line.id)
+      row.entries += 1
+      byKey.set(key, row)
+    }
+  }
+  return [...byKey.entries()].map(([key, row]) => ({
+    key,
+    name: row.name,
+    lineCount: row.lines.size,
+    entryCount: row.entries,
+    finished: row.userId !== null && count.finishedCounterIds.includes(row.userId),
+  }))
+}
+
+/** Blocked lines of a refused posting: the server names them as `SKU @ BIN; SKU @ BIN`. */
+export function parseBlockedLines(value: unknown): string[] {
+  return typeof value === 'string' ? value.split('; ').filter(Boolean) : []
+}
+
+export const LINES_PAGE_SIZE = 50
+
+export type LineFilter = 'all' | 'differences' | 'uncounted'
+
+/** Lines matching the search (SKU, item name, bin) and the filter; differences need an expected quantity, so a blind count has none. */
+export function filterLines(lines: readonly InventoryCountLine[], search: string, filter: LineFilter): InventoryCountLine[] {
+  const needle = search.trim().toLowerCase()
+  return lines.filter((line) => {
+    if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle))) return false
+    if (filter === 'uncounted') return line.countedQty == null
+    if (filter === 'differences') return (lineDifference(line) ?? 0) !== 0
+    return true
+  })
+}
+
+export function pageOfLines<T>(lines: readonly T[], page: number): { rows: T[]; pageCount: number; page: number } {
+  const pageCount = Math.max(1, Math.ceil(lines.length / LINES_PAGE_SIZE))
+  const current = Math.min(Math.max(page, 0), pageCount - 1)
+  return { rows: lines.slice(current * LINES_PAGE_SIZE, (current + 1) * LINES_PAGE_SIZE), pageCount, page: current }
+}

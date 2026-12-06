@@ -27,6 +27,9 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  HR_ATTENDANCE_LATER_EVENT_EXISTS:
+    'A later time entry already exists. Please inform your supervisor.',
+  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -79,6 +82,8 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  CUSTOMER_NAME_REQUIRED:
+    'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   IMPORT_AMBIGUOUS_VENDOR:
@@ -386,6 +391,8 @@ export const CANONICAL_EN_MESSAGES = {
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
+  RECEIPT_WAREHOUSE_REQUIRED:
+    'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',

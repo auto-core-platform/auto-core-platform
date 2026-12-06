@@ -39,7 +39,7 @@ export class CreditNoteListService {
           scopeContextHeader,
           { id: 'CreditNotesController.list' },
           ({ tx, tenantId, siteId, scopeContextDigest }) => {
-            // Same role gate as the offset list (OWNER, ADMIN, SALES); the operation table alone also admits ACCOUNTING.
+            // Same role gate as the offset list (OWNER, ADMIN, SALES, ACCOUNTING).
             assertCreditNoteReadRole(this.tenantContext);
             assertNoCreditNoteOffsetParams(query);
             const { field, direction, config } = resolveCreditNoteCursorSort(

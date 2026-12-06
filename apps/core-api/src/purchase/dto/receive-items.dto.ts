@@ -6,6 +6,7 @@ import {
   IsNumber,
   Min,
   IsOptional,
+  IsUUID,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -46,4 +47,13 @@ export class ReceivePurchaseOrderDto {
   @ValidateNested({ each: true })
   @Type(() => ReceiveItemDto)
   items!: ReceiveItemDto[];
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).',
+  })
+  @IsUUID()
+  @IsOptional()
+  warehouseRootId?: string;
 }

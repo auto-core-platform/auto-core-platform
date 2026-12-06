@@ -10,6 +10,7 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actio
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
+import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { createWorkshopScanLabelAction } from '@/features/actions/workshop-command-actions'
@@ -128,6 +129,10 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.vendors]: (c) => {
     const action = createVendorListActions(c.translations.finance).create
     return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.inventoryCounts]: (c) => {
+    const action = createInventoryCountCreateAction(c.inventoryT)
+    return mapRegistryActionsToPalette([action], c.access, { id: '' }, { openCreate: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.stockTransfers]: (c) => {
     const action = createStockTransferCreateAction(c.inventoryT)
