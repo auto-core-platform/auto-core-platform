@@ -28,6 +28,7 @@ export function useSalesOrderCreateGuards(
   const customerFieldRef = useRef<HTMLDivElement>(null)
   const [leaveTarget, setLeaveTarget] = useState<string | number | null>(null)
 
+  // Separate calls: navigate(number) and navigate(string) are distinct overloads.
   const go = (target: string | number) => (typeof target === 'number' ? navigate(target) : navigate(target))
 
   const done = async () => {

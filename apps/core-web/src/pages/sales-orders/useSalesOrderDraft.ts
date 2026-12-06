@@ -91,8 +91,13 @@ export function useSalesOrderDraft(
     navigate('/sales-orders')
   }
 
-  // Entries exist that no request has persisted yet (a draft needs a customer before it is saved).
-  const hasUnsavedEntries = () => !orderIdRef.current && form.getValues('items').length > 0
+  // Entries the server does not have yet: never saved, or changed since the last confirmed save
+  // (pending, in flight or failed saves all leave lastSavedRef behind).
+  const hasUnsavedEntries = () => {
+    const values = form.getValues()
+    if (lastSavedRef.current === null) return values.items.length > 0
+    return JSON.stringify(toPayload(values)) !== lastSavedRef.current
+  }
 
   return { saveStatus, finish, hasUnsavedEntries }
 }
