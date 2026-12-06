@@ -1,11 +1,10 @@
-import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
-import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability, workshopKeys } from '@/api/workshop'
+import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
@@ -42,12 +41,12 @@ import {
 } from '@/components/ui/table'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
+import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-utils'
 import {
   getRequiredPartLines,
   getTotalRequiredQuantity,
   isWorkshopOrderPickEligible,
-  resolvePickLineError,
 } from '@/features/workshop/pick-utils'
 
 interface WorkshopOrderPickDrawerProps {
@@ -335,32 +334,19 @@ function WorkshopOrderPickDrawerBody({
       toast.success(t('pick.drawer.success'))
       onOpenChange(false)
     } catch (error) {
-      const status = getErrorStatus(error)
-      if (status === 409) {
-        const conflictText = t('pick.drawer.conflict')
-        toast.error(
-          getErrorCode(error) === 'WORKSHOP_PICK_TOTE_MISMATCH'
-            ? getErrorMessage(error, conflictText)
-            : conflictText,
-        )
-        queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-        queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
-        return
-      }
-
-      if (status === 404) {
-        toast.error(getErrorMessage(error, t('pick.drawer.notFound')))
-        onOpenChange(false)
-        return
-      }
-
-      const message = getErrorMessage(error, t('pick.drawer.failed'))
-      const rowError = resolvePickLineError(error, requiredPartLines)
-      if (rowError) {
-        setLineError({ ...rowError, text: message })
-        return
-      }
-      toast.error(message)
+      handlePickFailure({
+        error,
+        orderId,
+        lines: requiredPartLines,
+        texts: {
+          conflict: t('pick.drawer.conflict'),
+          notFound: t('pick.drawer.notFound'),
+          failed: t('pick.drawer.failed'),
+        },
+        queryClient,
+        onClose: () => onOpenChange(false),
+        onLineError: setLineError,
+      })
     }
   }
 
