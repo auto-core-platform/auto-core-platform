@@ -233,7 +233,6 @@ describe('useEmployeeTableActions hook', () => {
           sortOrder: '0',
           motherLanguageCode: '',
           hiredOn: '',
-          annualLeaveMinutes: '',
           annualLeaveDays: '',
         },
         setFormState: vi.fn(),
