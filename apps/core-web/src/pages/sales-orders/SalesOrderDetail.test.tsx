@@ -293,3 +293,104 @@ describe('SalesOrderDetail header navigation', () => {
     )
   })
 })
+
+describe('SalesOrderDetail picked quantity and reset picking', () => {
+  const pickedOrder = {
+    ...baseOrder,
+    status: 'CONFIRMED',
+    items: [
+      {
+        id: 'line-1',
+        description: 'Brake pad',
+        quantity: '3',
+        picked_quantity: '2',
+        unit_price: '10.00',
+        total: '30.00',
+        tax_rate: 20,
+        catalog_item: { sku: 'BP-1' },
+      },
+      {
+        id: 'line-2',
+        description: 'Wiper',
+        quantity: '1',
+        picked_quantity: '0',
+        unit_price: '5.00',
+        total: '5.00',
+        tax_rate: 20,
+        catalog_item: { sku: 'WP-1' },
+      },
+    ],
+  }
+  const mutateAsync = vi.fn()
+
+  beforeEach(() => {
+    takeQueuedInvoiceDraftCreate()
+    vi.clearAllMocks()
+    mutateAsync.mockResolvedValue('so-1')
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: pickedOrder, isLoading: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useReleaseSalesOrderPicks).mockReturnValue({ mutateAsync, isPending: false })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  function renderWithConfirm() {
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+          <EntityActionConfirmHost />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('shows the picked quantity per line', () => {
+    renderWithConfirm()
+
+    expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.picked })).toBeInTheDocument()
+    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2')
+    expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0')
+  })
+
+  it('resets the picking of the whole order after confirmation', async () => {
+    renderWithConfirm()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.releasePicks }))
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.releasePicks }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'so-1', itemId: undefined })
+    })
+  })
+
+  it('resets one line and offers the reset only for picked lines', async () => {
+    renderWithConfirm()
+
+    const lineButtons = screen.getAllByRole('button', { name: deSales.orders.detail.releaseLinePicks })
+    expect(lineButtons).toHaveLength(1)
+    fireEvent.click(lineButtons[0])
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.releasePicks }))
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'so-1', itemId: 'line-1' })
+    })
+  })
+
+  it('offers no reset when nothing is picked', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...pickedOrder, items: pickedOrder.items.map((item) => ({ ...item, picked_quantity: '0' })) },
+      isLoading: false,
+    })
+    renderWithConfirm()
+
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.releasePicks })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.releaseLinePicks })).not.toBeInTheDocument()
+  })
+})
