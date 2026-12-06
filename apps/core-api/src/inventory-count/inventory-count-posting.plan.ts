@@ -14,6 +14,11 @@ export interface CountPostingLineInput {
   onHandAtCount: Decimal;
   currentOnHand: Decimal;
   currentReserved: Decimal;
+  /**
+   * Another stocktake already booked an INVENTORY_COUNT adjustment on this
+   * item/bin after the entry's ledger position (overlapping counts).
+   */
+  countPostedSinceEntry?: boolean;
 }
 
 export interface CountPostingRow {
@@ -32,19 +37,32 @@ export interface CountPostingBlockedLine {
 export interface CountPostingPlan {
   rows: CountPostingRow[];
   blocked: CountPostingBlockedLine[];
+  /** Lines whose difference would be booked twice: another count posted since the entry. */
+  alreadyBooked: CountPostingBlockedLine[];
 }
 
 /**
  * Difference = counted − on-hand at the entry's ledger position, so moves
  * after the count entry stay in the books. A line whose result would fall
- * below reserved (which also covers below zero) blocks the whole posting.
+ * below reserved (which also covers below zero) blocks the whole posting, and
+ * so does a line another stocktake already posted since the entry (it would
+ * book the same difference twice).
  */
 export function planInventoryCountPosting(
   lines: readonly CountPostingLineInput[],
 ): CountPostingPlan {
   const rows: CountPostingRow[] = [];
   const blocked: CountPostingBlockedLine[] = [];
+  const alreadyBooked: CountPostingBlockedLine[] = [];
   for (const line of lines) {
+    if (line.countPostedSinceEntry) {
+      alreadyBooked.push({
+        lineId: line.lineId,
+        sku: line.sku,
+        locationCode: line.locationCode,
+      });
+      continue;
+    }
     const difference = line.countedQty.sub(line.onHandAtCount);
     if (difference.isZero()) {
       continue;
@@ -64,7 +82,7 @@ export function planInventoryCountPosting(
       difference,
     });
   }
-  return { rows, blocked };
+  return { rows, blocked, alreadyBooked };
 }
 
 /** On-hand at a ledger position: current on-hand minus the moves booked after it. */

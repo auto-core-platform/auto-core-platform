@@ -740,6 +740,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'task_assignment'],
   ),
+  'MechanicController.receivePart': op(
+    'mechanic.part.receive',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
   'MechanicController.createMediaUploadPolicy': op(
     'mechanic.media.upload',
     TECH_ONLY,

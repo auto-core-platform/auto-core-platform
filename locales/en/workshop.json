@@ -281,11 +281,18 @@
         "open": "Open",
         "blockedHintLabel": "Note on open parts",
         "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
+        "stagedHint": "Confirm staged parts with “Parts received”, then completing is possible.",
+        "receive": "Parts received",
+        "receiveAria": "Parts received: {{description}}",
+        "receiveToast": {
+          "success": "Parts booked as issued.",
+          "failed": "Could not issue the parts."
+        },
         "status": {
           "REQUESTED": "Requested",
           "PENDING_PICK": "Requested",
           "STAGED": "Staged",
-          "CONSUMED": "Fitted",
+          "CONSUMED": "Issued",
           "CANCELLED": "Cancelled"
         }
       },

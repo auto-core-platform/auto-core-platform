@@ -19,6 +19,7 @@ import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
+import { useReceivePartAction } from "./hooks/useReceivePartAction";
 import { useRequestPartForm } from "./hooks/useRequestPartForm";
 import { useTaskLifecycle } from "./hooks/useTaskLifecycle";
 import { useVoiceNote } from "./hooks/useVoiceNote";
@@ -61,6 +62,7 @@ export function MechanicTaskDetailView({
     onCompleted: notesDraft.clear,
   });
   const partRequest = useRequestPartForm(task.taskId);
+  const partReceive = useReceivePartAction(task.taskId);
   const submitFinding = useSubmitMechanicFinding({
     taskId: task.taskId,
     disabled: capabilities.isDone,
@@ -140,6 +142,8 @@ export function MechanicTaskDetailView({
         isDone={capabilities.isDone}
         blockedByParts={task.blockedByParts}
         onRequestPart={partRequest.openRequestPart}
+        onReceivePart={(lineItemId) => void partReceive.handleReceive(lineItemId)}
+        receivingLineId={partReceive.receivingLineId}
       />
 
       {!capabilities.isDone && (

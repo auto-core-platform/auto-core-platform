@@ -144,6 +144,12 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/vendors')).toBeNull()
   })
 
+  it('reads the purchase bill form (new and draft) as page-level record', () => {
+    expect(parseGlobalSearchRecordRef('/purchase-bills/new')).toEqual({ entity: 'purchase_bill', id: 'new' })
+    expect(parseGlobalSearchRecordRef('/purchase-bills/bill-1')).toEqual({ entity: 'purchase_bill', id: 'bill-1' })
+    expect(parseGlobalSearchRecordRef('/purchase-bills')).toBeNull()
+  })
+
   it('ignores list routes and nested workshop paths', () => {
     expect(parseGlobalSearchRecordRef('/workshop/orders')).toBeNull()
     expect(parseGlobalSearchRecordRef('/workshop/orders/order-1/check-in')).toBeNull()

@@ -21,7 +21,10 @@ import type {
 } from '../scanner-site-runner.service.js';
 import { orderRefusal } from './order-errors.js';
 import { readQuantity, readReference } from './order-input.js';
-import type { ScannerOrderReadService } from './order-read.service.js';
+import type {
+  ResolvedOrder,
+  ScannerOrderReadService,
+} from './order-read.service.js';
 import {
   serializeCustomerOrder,
   serializeLineItem,
@@ -33,11 +36,22 @@ import type { ScannerOrderWriteService } from './order-write.service.js';
 const SERVICE_ORDER = 'ServiceOrder';
 const SALES_ORDER = 'PartSalesOrder';
 
+/** The permission of the web operation, by the kind of order the request names. */
+type KindPermissions = Record<ResolvedOrder['kind'], PermissionId>;
+const READ: KindPermissions = {
+  workshop: 'workshop.order.read',
+  sales: 'sales.order.read',
+};
+const WRITE: KindPermissions = {
+  workshop: 'workshop.parts.pick',
+  sales: 'sales.order.update',
+};
+
 /**
- * The customer order operations for workshop orders (`ServiceOrder`, ADR-0044 section 10). Each runs in the
- * request's storage site. The table lets a user with either the workshop or the sales permission in; once the
- * order is known, the handler asks for the permission of a workshop order. A user without it gets the type-3
- * permission error, as for any scanner operation.
+ * The customer order operations for workshop orders (`ServiceOrder`) and sales orders (`PartSalesOrder`,
+ * ADR-0044 section 10). Each runs in the request's storage site. The table lets a user with either the
+ * workshop or the sales permission in; once the order is known, the handler asks for the permission of its
+ * kind. A user without it gets the type-3 permission error, as for any scanner operation.
  */
 export function createOrderHandlers(
   runner: ScannerSiteRunner,
@@ -59,6 +73,10 @@ export function createOrderHandlers(
       noticeDetails: (quantity, unit) =>
         t('scanner.orders.awaitingDetails', { quantity, unit }),
       summaryTitle: () => t('scanner.orders.awaitingSummary'),
+      shortTitle: (article) => t('scanner.orders.shortTitle', { article }),
+      shortDetails: (quantity, unit) =>
+        t('scanner.orders.shortDetails', { quantity, unit }),
+      shortSummary: () => t('scanner.orders.shortSummary'),
     };
   };
 
@@ -67,22 +85,22 @@ export function createOrderHandlers(
     target: ScannerSiteTarget,
     idKey: string,
     numberKey: string,
-    permission: PermissionId,
+    permissions: KindPermissions,
   ) => {
     const resolved = await reader.resolve(
       readReference(call.request, idKey, numberKey),
       target,
     );
-    requirePermission(call.principal, call.context, permission);
+    requirePermission(call.principal, call.context, permissions[resolved.kind]);
     return resolved;
   };
 
   const shown = async (
     call: ScannerOperationCall,
     target: ScannerSiteTarget,
-    id: string,
+    ref: ResolvedOrder,
   ): Promise<ResultFields> => [
-    serializeCustomerOrder(await reader.load(id, target), await textsOf(call)),
+    serializeCustomerOrder(await reader.load(ref, target), await textsOf(call)),
   ];
 
   return [
@@ -102,7 +120,9 @@ export function createOrderHandlers(
             isService ? 'workshop.order.read' : 'sales.order.read',
           );
           const texts = await textsOf(call);
-          const orders = isService ? await reader.summaries(target) : [];
+          const orders = isService
+            ? await reader.summaries(target)
+            : await reader.salesSummaries(target);
           const t = await translatorOf(call);
           return [
             serializeField('Type', type),
@@ -125,28 +145,17 @@ export function createOrderHandlers(
       operation: 'GetCustomerOrder',
       handle: (call) =>
         inSite(call, async (target) => {
-          const found = await order(
-            call,
-            target,
-            'Id',
-            'Number',
-            'workshop.order.read',
-          );
-          return shown(call, target, found.id);
+          const found = await order(call, target, 'Id', 'Number', READ);
+          return shown(call, target, found);
         }),
     },
     {
       operation: 'InitCustomerOrder',
       handle: (call) =>
         inSite(call, async (target) => {
-          const found = await order(
-            call,
-            target,
-            'Id',
-            'Number',
-            'workshop.parts.pick',
-          );
-          return shown(call, target, found.id);
+          const found = await order(call, target, 'Id', 'Number', WRITE);
+          await writer.init(found);
+          return shown(call, target, found);
         }),
     },
     {
@@ -159,7 +168,7 @@ export function createOrderHandlers(
             target,
             'CustomerOrderId',
             'CustomerOrderNumber',
-            'workshop.parts.pick',
+            WRITE,
           );
           const result = await writer.updateLine(
             found,
@@ -191,7 +200,7 @@ export function createOrderHandlers(
             target,
             'CustomerOrderId',
             'Number',
-            'workshop.parts.pick',
+            WRITE,
           );
           await writer.deliverAll(found, target);
           return [];
@@ -201,8 +210,9 @@ export function createOrderHandlers(
       operation: 'FinishCustomerOrder',
       handle: (call) =>
         inSite(call, async (target) => {
-          // It only closes the scanner session: nothing is consumed or invoiced (ADR-0044 section 10).
-          await order(call, target, 'Id', 'Number', 'workshop.parts.pick');
+          // Nothing is consumed or invoiced (ADR-0044 section 10): a fully picked sales order is completed.
+          const found = await order(call, target, 'Id', 'Number', WRITE);
+          await writer.finish(found, target);
           return [];
         }),
     },
@@ -210,14 +220,16 @@ export function createOrderHandlers(
       operation: 'AddCustomerOrderArticleLineItem',
       handle: (call) =>
         inSite(call, async (target) => {
-          await order(
+          const found = await order(
             call,
             target,
             'CustomerOrderId',
             'CustomerOrderNumber',
-            'workshop.parts.pick',
+            WRITE,
           );
-          throw orderRefusal('ADD_ARTICLE');
+          throw orderRefusal(
+            found.kind === 'sales' ? 'ADD_SALES_ARTICLE' : 'ADD_ARTICLE',
+          );
         }),
     },
   ];

@@ -238,4 +238,23 @@ describe('useDebouncedAutoSave', () => {
     })
     expect(result.current.saveStatus).toBe('saved')
   })
+
+  it('keeps the invalid status when a save that was already running finishes', async () => {
+    let finish: () => void = () => undefined
+    const save = vi.fn().mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+    const { result } = renderHook(() => useDebouncedAutoSave<Snapshot>({ save }))
+
+    await act(async () => {
+      void result.current.triggerAutoSave({ notes: 'a' }, { immediate: true })
+    })
+    expect(result.current.saveStatus).toBe('saving')
+
+    act(() => result.current.markInvalid())
+    expect(result.current.saveStatus).toBe('invalid')
+
+    await act(async () => {
+      finish()
+    })
+    expect(result.current.saveStatus).toBe('invalid')
+  })
 })

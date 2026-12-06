@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -335,7 +336,7 @@ describe('Multi-Location guards (e2e)', () => {
         runWithTenantContext(tenantA.tenantId, () =>
           siteService.guardSiteDeactivation(tenantA.tenantId, siteA.id),
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('allows deactivation for a clean site', async () => {
@@ -543,14 +544,19 @@ describe('Multi-Location guards (e2e)', () => {
     });
   });
 
-  describe('site deactivation is rejected until the serialized guard lands (P1-3)', () => {
-    it('PATCH updateSite isActive=false is rejected', async () => {
+  describe('site deactivation (P1-3)', () => {
+    it('PATCH updateSite isActive=false deactivates a site without open work', async () => {
       const siteA = await mainSite(tenantA.tenantId);
-      await expect(
-        runWithTenantContext(tenantA.tenantId, () =>
+      try {
+        const updated = await runWithTenantContext(tenantA.tenantId, () =>
           siteService.updateSite(siteA.id, { isActive: false }),
-        ),
-      ).rejects.toBeInstanceOf(ConflictException);
+        );
+        expect(updated.is_active).toBe(false);
+      } finally {
+        await runWithTenantContext(tenantA.tenantId, () =>
+          siteService.updateSite(siteA.id, { isActive: true }),
+        );
+      }
     });
   });
 

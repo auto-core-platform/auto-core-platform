@@ -18,15 +18,12 @@ const STANDARD_VAT = '20.00';
 export function assertSettlementInvoiceSlice(
   invoice: Invoice,
 ): InvoiceSnapshotV2 {
-  if (invoice.status !== InvoiceStatus.ISSUED) {
-    throw settlementNotInSlice('Only ISSUED workshop invoices can be settled.');
-  }
-  if (!invoice.workshop_order_id) {
-    throw settlementNotInSlice('Settlement is limited to workshop invoices.');
-  }
-  if (invoice.sales_order_id || invoice.vehicle_sale_id) {
+  if (
+    invoice.status !== InvoiceStatus.ISSUED &&
+    invoice.status !== InvoiceStatus.FINALIZED
+  ) {
     throw settlementNotInSlice(
-      'Sales-order and vehicle-sale invoices are not in this settlement slice.',
+      'Only ISSUED or FINALIZED invoices can be settled.',
     );
   }
   if (invoice.tax_mode !== InvoiceTaxMode.STANDARD) {
