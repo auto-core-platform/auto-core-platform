@@ -300,6 +300,8 @@ test.describe('Blueprint: Workshop Board', () => {
       const errors = trackErrors(page)
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
       let failing = true
       await page.route(AutoCorePage.apiRouteMatcher(endpoint), async (route) => {
         if (failing) {
