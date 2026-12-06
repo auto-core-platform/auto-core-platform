@@ -4,6 +4,7 @@ import type { CreateInvoicePayload, useUpdateInvoice } from "@/api/sales"
 import type { Invoice } from "@/api/types"
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
+import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
 import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
@@ -15,7 +16,15 @@ const shouldSaveDraft = (payload: CreateInvoicePayload) =>
   Boolean(
     payload.customerId &&
       payload.items.length > 0 &&
-      payload.items.every((item) => item.description.trim() !== ""),
+      payload.items.every((item) => !invoiceLineHasError(item)) &&
+      !invoiceTotalIsNegative(
+        payload.items.map((item) => ({
+          description: item.description,
+          quantity: item.quantity,
+          unit_price: item.unitPrice,
+          tax_rate: item.taxRate,
+        })),
+      ),
   )
 
 interface UseInvoiceDraftAutosaveOptions {
