@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCreateVehicleInspectionRecord } from '@/api/vehicle-inspection-records'
 import { getErrorMessage } from '@/lib/error-utils'
+import { pickerlSuggestionReason, useNextPickerlSuggestion } from './pickerl-suggestion'
 
 type RecordPickerlDialogProps = {
   vehicleId: string
@@ -54,6 +55,9 @@ export function RecordPickerlDialog({
   const [dueMonth, setDueMonth] = useState(defaultFormValues(initialInspectedOn).dueMonth)
   const [stationName, setStationName] = useState('')
   const [notes, setNotes] = useState('')
+  const [dueEdited, setDueEdited] = useState(false)
+  const suggestion = useNextPickerlSuggestion(vehicleId, open)
+  const applied = suggestion?.inspected_on === inspectedOn ? suggestion : null
 
   useEffect(() => {
     if (!open) {
@@ -65,7 +69,16 @@ export function RecordPickerlDialog({
     setDueMonth(defaults.dueMonth)
     setStationName('')
     setNotes('')
+    setDueEdited(false)
   }, [open, initialInspectedOn])
+
+  useEffect(() => {
+    if (!open || dueEdited || !applied) {
+      return
+    }
+    setDueYear(String(applied.year))
+    setDueMonth(String(applied.month))
+  }, [open, dueEdited, applied])
 
   async function handleSubmit() {
     try {
@@ -109,7 +122,10 @@ export function RecordPickerlDialog({
                 min={1980}
                 max={2100}
                 value={dueYear}
-                onChange={(event) => setDueYear(event.target.value)}
+                onChange={(event) => {
+                  setDueEdited(true)
+                  setDueYear(event.target.value)
+                }}
               />
             </div>
             <div className='grid gap-2'>
@@ -120,10 +136,18 @@ export function RecordPickerlDialog({
                 min={1}
                 max={12}
                 value={dueMonth}
-                onChange={(event) => setDueMonth(event.target.value)}
+                onChange={(event) => {
+                  setDueEdited(true)
+                  setDueMonth(event.target.value)
+                }}
               />
             </div>
           </div>
+          {applied && (
+            <p className='text-sm text-muted-foreground' data-testid='pickerl-suggestion-reason'>
+              {pickerlSuggestionReason(t, applied)}
+            </p>
+          )}
           <div className='grid gap-2'>
             <Label htmlFor='pickerl-station'>{t('vehicles:recordPickerlDialog.stationOptional')}</Label>
             <Input
