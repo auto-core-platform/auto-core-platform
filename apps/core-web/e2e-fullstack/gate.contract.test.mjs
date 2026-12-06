@@ -15,6 +15,7 @@ const REQUIRED_FLOW_FILES = [
   'bank-reconciliation.flow.spec.ts',
   'sales-invoice-and-credit-note.flow.spec.ts',
   'margin-scheme-vehicle-sale.flow.spec.ts',
+  'online-booking-otp.flow.spec.ts',
   'workshop-command.flow.spec.ts',
   'workshop-mechanic-queue.flow.spec.ts',
   'workshop-checkout-invoice.flow.spec.ts',

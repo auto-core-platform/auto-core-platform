@@ -5,6 +5,7 @@ import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import type {
   CatalogSearchResponse,
+  CostBearer,
   CreateWorkshopOrderPayload,
   LaborOperationSearchResponse,
   RegisterIntakePayload,
@@ -795,6 +796,7 @@ type UpdateWorkshopTaskVariables = {
   title?: string
   status?: WorkshopTaskStatus
   mechanicNotes?: string
+  costBearer?: CostBearer
 }
 
 function patchWorkshopOrderTask(
@@ -832,11 +834,11 @@ export const useUpdateWorkshopTask = () => {
   return useMutation({
     ...updateWorkshopTaskOptimistic,
     mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
-      const { orderId, taskId, title, status, mechanicNotes } = variables
+      const { orderId, taskId, title, status, mechanicNotes, costBearer } = variables
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, status, mechanicNotes }),
+        body: JSON.stringify({ title, status, mechanicNotes, costBearer }),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task')
@@ -846,6 +848,10 @@ export const useUpdateWorkshopTask = () => {
     },
     onSuccess: (_order, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      if (variables.costBearer !== undefined) {
+        queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
+        return
+      }
       if (variables.status === undefined) {
         const mergeNotes = (current: WorkshopOrder | undefined): WorkshopOrder | undefined => {
           if (!current) return current

@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  CostBearer,
+  InvoiceStatus,
   Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
@@ -21,8 +23,40 @@ export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
   };
 }>;
 
+/** AUT-640: select of the invoices of a workshop order (one per cost bearer and payer). */
+export const ORDER_INVOICE_SUMMARY_SELECT = {
+  id: true,
+  invoice_number: true,
+  status: true,
+  cost_bearer: true,
+} as const;
+
+export type WorkshopOrderInvoiceSummary = {
+  id: string;
+  invoice_number: string | null;
+  status?: InvoiceStatus;
+  cost_bearer?: CostBearer;
+};
+
+/** Deprecated single `invoice` of the API: the customer invoice only (an active one first), never a warranty or goodwill invoice. */
+export function pickCustomerInvoice(
+  invoices: WorkshopOrderInvoiceSummary[] | undefined,
+): WorkshopOrderInvoiceSummary | null {
+  const customerInvoices = (invoices ?? []).filter(
+    (invoice) =>
+      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER,
+  );
+  return (
+    customerInvoices.find(
+      (invoice) => invoice.status !== InvoiceStatus.CANCELLED,
+    ) ??
+    customerInvoices[0] ??
+    null
+  );
+}
+
 export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
-  invoice?: { id: string; invoice_number: string | null } | null;
+  invoices?: WorkshopOrderInvoiceSummary[];
   loaner_bookings?: Prisma.LoanerBookingGetPayload<{
     include: {
       loaner_vehicle: {
@@ -68,6 +102,8 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   const { loaner_bookings, ...rest } = order;
   return {
     ...rest,
+    invoice: pickCustomerInvoice(order.invoices),
+    invoices: order.invoices ?? [],
     loanerBooking: mapWorkshopOrderLoanerBookingSummary(loaner_bookings ?? []),
     customer: order.customer
       ? omitCustomFields(order.customer)
@@ -103,6 +139,11 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             internalCostRate:
               line.internal_cost_rate != null
                 ? Number(line.internal_cost_rate)
+                : null,
+            costBearer: line.cost_bearer ?? null,
+            customerSharePct:
+              line.customer_share_pct != null
+                ? Number(line.customer_share_pct)
                 : null,
           })) ?? [],
       })) ?? [],

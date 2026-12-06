@@ -27,10 +27,13 @@ const type57a = {
   sortOrder: 1,
 }
 
-function serve(settings: { enabled: boolean; publicSlug: string | null }, types = [type57a]) {
+function serve(
+  settings: { enabled: boolean; publicSlug: string | null; emailDeliveryAvailable?: boolean },
+  types = [type57a],
+) {
   mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
     if (url === '/api/online-booking/settings') {
-      return { ...settings, siteId: settings.enabled ? 'site-1' : null }
+      return { emailDeliveryAvailable: true, ...settings, siteId: settings.enabled ? 'site-1' : null }
     }
     if (url === '/api/online-booking/appointment-types' && init?.method === 'POST') {
       return { ...type57a, id: 'type-2' }
@@ -65,6 +68,21 @@ describe('OnlineBookingSettingsTab', () => {
     expect(toggle).not.toBeChecked()
     expect(screen.queryByTestId('online-booking-link')).not.toBeInTheDocument()
     expect(screen.queryByTestId('online-booking-types')).not.toBeInTheDocument()
+  })
+
+  it('warns before activation while no email can be sent', async () => {
+    serve({ enabled: false, publicSlug: null, emailDeliveryAvailable: false })
+    renderTab()
+
+    expect(await screen.findByTestId('online-booking-email-off')).toHaveTextContent('E-Mail-Versand aus – Kunden erhalten keinen Code')
+  })
+
+  it('shows no email warning while sending works', async () => {
+    serve({ enabled: false, publicSlug: null })
+    renderTab()
+
+    await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' })
+    expect(screen.queryByTestId('online-booking-email-off')).not.toBeInTheDocument()
   })
 
   it('sends enabled=true when an admin flips the switch', async () => {

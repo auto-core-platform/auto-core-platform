@@ -9,6 +9,7 @@ export const ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION = 1;
 export const ONLINE_BOOKING_EMAIL_TEMPLATE_IDS = {
   accepted: 'online_booking.accepted',
   rejected: 'online_booking.rejected',
+  otp: 'online_booking.otp',
 } as const;
 
 /** Why a request got the notice (ADR-0041 §8). Staff choose the first four; the other two come from the system. */
@@ -46,6 +47,14 @@ export type OnlineBookingRejectedEmailInput = {
   locale: DisplayLanguage;
   workshop: WorkshopFacts;
   reason: OnlineBookingRejectionReason;
+};
+
+export type OnlineBookingOtpEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  code: string;
+  validityMinutes: number;
 };
 
 function singleLine(name: string, value: string): string {
@@ -159,6 +168,28 @@ export function renderOnlineBookingRejectedEmail(
             phone: singleLine('phone', phone),
           })
         : t('onlineBooking.rejected.contactNoPhone'),
+    ],
+  );
+}
+
+/** The code, its validity and the workshop name only. No marketing, no links; the code stays out of logs and payload. */
+export function renderOnlineBookingOtpEmail(
+  input: OnlineBookingOtpEmailInput,
+): EmailDraft {
+  if (!/^\d{6}$/.test(input.code)) {
+    throw new Error('Online booking email field code must be six digits');
+  }
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.otp,
+    t('onlineBooking.otp.subject', { workshop }),
+    [
+      t('onlineBooking.otp.intro', { workshop }),
+      t('onlineBooking.otp.code', { code: input.code }),
+      t('onlineBooking.otp.validity', { minutes: input.validityMinutes }),
+      t('onlineBooking.otp.ignore'),
     ],
   );
 }

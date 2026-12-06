@@ -118,6 +118,7 @@ describe('McpWritePipelineService generate_weekly_report_pdf', () => {
           },
           by_source: [],
           by_revenue_group: [],
+          by_cost_bearer: [],
           invoice_count: 0,
         },
         workshop_kpis: {

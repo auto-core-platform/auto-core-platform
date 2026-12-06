@@ -19,6 +19,8 @@ type CursorListMockOptions<TRow> = {
   unpaged?: 'offset' | 'array';
   /** When set, controls successive `POST /api/auth/scope-context` responses (for blocked-list specs). */
   handshakePost?: () => typeof E2E_SCOPE_CONTEXT;
+  /** Narrows the rows by the request's query, like a server-side filter would (list and count). */
+  filterRows?: (rows: TRow[], params: URLSearchParams) => TRow[];
 };
 
 /** Every request a mocked list received, in order, as parsed URLs. */
@@ -85,19 +87,21 @@ export { mockScopeContextHandshake } from './scope-context-handshake';
 
 export async function mockCursorList<TRow>(
   page: Page,
-  { path, rows, count, failCount = false, maxLimit = 50, unpaged = 'offset', handshakePost }: CursorListMockOptions<TRow>,
+  { path, rows, count, failCount = false, maxLimit = 50, unpaged = 'offset', handshakePost, filterRows }: CursorListMockOptions<TRow>,
 ): Promise<CursorListRequests> {
   const requests: CursorListRequests = { list: [], count: [], failList: false };
 
   await mockScopeContextHandshake(page, handshakePost ? { onPost: handshakePost } : undefined)
 
   await page.route(AutoCorePage.apiRouteMatcher(`${path}/capped-count`), async (route) => {
-    requests.count.push(new URL(route.request().url()));
+    const countUrl = new URL(route.request().url());
+    requests.count.push(countUrl);
+    const countRows = filterRows ? filterRows(rows, countUrl.searchParams) : rows;
     if (failCount) {
       await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
       return;
     }
-    const body = { ...(count ?? { count: Math.min(rows.length, 1000), isCapped: rows.length > 1000 }), scopeContextDigest: e2eActiveScopeContextDigest(page) };
+    const body = { ...(count ?? { count: Math.min(countRows.length, 1000), isCapped: countRows.length > 1000 }), scopeContextDigest: e2eActiveScopeContextDigest(page) };
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
 
@@ -108,7 +112,7 @@ export async function mockCursorList<TRow>(
       await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
       return;
     }
-    const body = listBody(rows, url.searchParams, { maxLimit, unpaged }) as { data?: unknown; meta?: Record<string, unknown> };
+    const body = listBody(filterRows ? filterRows(rows, url.searchParams) : rows, url.searchParams, { maxLimit, unpaged }) as { data?: unknown; meta?: Record<string, unknown> };
     if (body.meta) body.meta.scopeContextDigest = e2eActiveScopeContextDigest(page);
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
