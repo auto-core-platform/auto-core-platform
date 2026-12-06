@@ -38,6 +38,7 @@ describe('legacy open item view', () => {
     expect(isOpenItemOverdue(TODAY, '10.00', TODAY)).toBe(false);
     expect(isOpenItemOverdue(null, '10.00', TODAY)).toBe(false);
     expect(isOpenItemOverdue('2026-01-01', '0.00', TODAY)).toBe(false);
+    expect(isOpenItemOverdue('2026-01-01', '-120.00', TODAY)).toBe(false);
   });
 
   it('keeps an unknown due date visible as null', () => {
@@ -49,6 +50,18 @@ describe('legacy open item view', () => {
   it('formats database sums as two-decimal money, zero when empty', () => {
     expect(sumToMoney(new Prisma.Decimal('-58.5'))).toBe('-58.50');
     expect(sumToMoney(null)).toBe('0.00');
+  });
+
+  it('marks a positive past-due item as overdue in the CSV and a credit as not', () => {
+    const csvOverdue = (remaining: string) =>
+      legacyOpenItemCsvLine(
+        toLegacyOpenItemView(
+          row({ remaining_amount: new Prisma.Decimal(remaining) }),
+          TODAY,
+        ),
+      ).trimEnd();
+    expect(csvOverdue('70.00').endsWith(',true')).toBe(true);
+    expect(csvOverdue('-70.00').endsWith(',false')).toBe(true);
   });
 
   it('exports a CSV with signed amounts and neutralised formula text', () => {
@@ -66,7 +79,7 @@ describe('legacy open item view', () => {
       'customer,doc_type,doc_no,doc_date,due_date,currency,original_amount,remaining_amount,overdue\n',
     );
     expect(line).toBe(
-      "Muster GmbH,INVOICE,'=SUM(A1),2026-09-30,2026-10-14,EUR,-12.00,-12.00,true\n",
+      "Muster GmbH,INVOICE,'=SUM(A1),2026-09-30,2026-10-14,EUR,-12.00,-12.00,false\n",
     );
   });
 });

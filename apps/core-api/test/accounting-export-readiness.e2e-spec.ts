@@ -330,7 +330,7 @@ describe('Accounting export readiness (e2e)', () => {
       .expect(201);
   }
 
-  async function seedAdminWithoutSiteAccess(
+  async function seedMemberWithoutSiteAccess(
     prefix: string,
     role: TenantMemberRole,
   ): Promise<TestTenantResult> {
@@ -367,10 +367,10 @@ describe('Accounting export readiness (e2e)', () => {
       .set('Authorization', `Bearer ${token}`);
   }
 
-  function previewRequest() {
+  function previewRequest(token = authTokenA) {
     return request(app.getHttpServer())
       .post('/api/finance/accounting-exports/preview')
-      .set('Authorization', `Bearer ${authTokenA}`)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         legalEntityId: deEntityId,
         dateFrom: '2026-03-01',
@@ -537,14 +537,14 @@ describe('Accounting export readiness (e2e)', () => {
     expect(preview.body.canGenerate).toBe(false);
   });
 
-  it('RD-05: refuses callers who are not tenant admins, and admins without active site access', async () => {
-    const technician = await seedAdminWithoutSiteAccess('aut352-tech', 'TECH');
+  it('RD-05: refuses callers without accounting_export permission, and members without active site access', async () => {
+    const technician = await seedMemberWithoutSiteAccess('aut352-tech', 'TECH');
     await readinessRequest(
       {},
       createTestAuthToken(authService, technician),
     ).expect(403);
 
-    const outsider = await seedAdminWithoutSiteAccess(
+    const outsider = await seedMemberWithoutSiteAccess(
       'aut352-outsider',
       'ADMIN',
     );
@@ -556,6 +556,66 @@ describe('Accounting export readiness (e2e)', () => {
     expect(scopeRefusal.body.code).toBe('EXPORT_SCOPE_INCOMPLETE');
     expect(scopeRefusal.body.summary).toBeUndefined();
     expect(scopeRefusal.body.data).toBeUndefined();
+  });
+
+  it('RD-05b: lets ACCOUNTING with site access read legal entities, readiness and preview; TECH stays refused', async () => {
+    const accounting = await seedMemberWithoutSiteAccess(
+      'aut1289-acc',
+      'ACCOUNTING',
+    );
+    const accountingUser = await prisma.user.findFirstOrThrow({
+      where: { firebaseUid: accounting.firebaseUid },
+      select: { id: true },
+    });
+    await tenantPrisma.siteMembership.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        user_id: accountingUser.id,
+        site_id: deSiteId,
+        is_active: true,
+      },
+    });
+    const token = createTestAuthToken(authService, accounting);
+
+    const entities = await request(app.getHttpServer())
+      .get('/api/legal-entities')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(entities.body.map((e: { id: string }) => e.id)).toContain(
+      deEntityId,
+    );
+
+    await request(app.getHttpServer())
+      .get(`/api/legal-entities/${deEntityId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const readiness = await readinessRequest({}, token).expect(200);
+    expect(readiness.body.summary.documentCount).toBeGreaterThan(0);
+
+    await previewRequest(token).expect(200);
+
+    const noSite = await seedMemberWithoutSiteAccess(
+      'aut1289-acc-nosite',
+      'ACCOUNTING',
+    );
+    const refused = await readinessRequest(
+      {},
+      createTestAuthToken(authService, noSite),
+    ).expect(403);
+    expect(refused.body.code).toBe('EXPORT_SCOPE_INCOMPLETE');
+
+    const technician = await seedMemberWithoutSiteAccess(
+      'aut1289-tech',
+      'TECH',
+    );
+    await request(app.getHttpServer())
+      .get('/api/legal-entities')
+      .set(
+        'Authorization',
+        `Bearer ${createTestAuthToken(authService, technician)}`,
+      )
+      .expect(403);
   });
 
   it('RD-06: isolates tenants, so another tenant never sees this entity or its documents', async () => {

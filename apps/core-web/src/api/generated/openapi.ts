@@ -806,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List legal entities (OWNER/ADMIN, includes inactive by default) */
+        /** List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default) */
         get: operations["LegalEntityController_listLegalEntities"];
         put?: never;
         /** Create a legal entity (OWNER/ADMIN) */
@@ -842,7 +842,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a legal entity (OWNER/ADMIN) */
+        /** Get a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getLegalEntity"];
         put?: never;
         post?: never;
@@ -2098,6 +2098,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SalesOrderController_update"];
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/release-picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kommissionierung zurücksetzen (order or line) */
+        post: operations["SalesOrderController_releasePicks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sales-orders/{id}/create-invoice": {
@@ -10072,6 +10089,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Picked quantity still reserved on the pick location.
+             * @example 0.000
+             */
+            picked_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -10126,6 +10148,17 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+        };
+        ReleaseSalesOrderPicksDto: {
+            /**
+             * Format: uuid
+             * @description Line to reset; without it every line of the order is reset.
+             */
+            item_id?: string;
+        };
+        ReleaseSalesOrderPicksResponseDto: {
+            /** @example 3.000 */
+            released_quantity: string;
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -14499,8 +14532,9 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
-            countedByUserId?: Record<string, never> | null;
-            installationId?: Record<string, never> | null;
+            countedByUserId?: string | null;
+            countedByUserName?: string | null;
+            installationId?: string | null;
             ledgerSeqAtCount: string;
         };
         InventoryCountLineResponseDto: {
@@ -14511,19 +14545,21 @@ export interface components {
             locationId: string;
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
-            expectedQtySnapshot?: Record<string, never> | null;
+            expectedQtySnapshot?: string | null;
+            /** @description Catalog cost price; values the difference. */
+            unitCost?: string | null;
             addedOnScanner: boolean;
-            countedQty?: Record<string, never> | null;
+            countedQty?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
             id: string;
             countNumber: string;
             siteId: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
-            rootLocationId?: Record<string, never> | null;
+            rootLocationId?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;
@@ -14531,11 +14567,13 @@ export interface components {
             status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
             version: number;
             finishedCounterIds: string[];
-            openedAt?: Record<string, never> | null;
-            completedAt?: Record<string, never> | null;
-            postedAt?: Record<string, never> | null;
-            cancelledAt?: Record<string, never> | null;
+            openedAt?: string | null;
+            completedAt?: string | null;
+            postedAt?: string | null;
+            cancelledAt?: string | null;
             createdAt: string;
+            lineCount: number;
+            countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
         };
         CreateInventoryCountDto: {
@@ -21165,6 +21203,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_releasePicks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseSalesOrderPicksDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseSalesOrderPicksResponseDto"];
                 };
             };
         };
