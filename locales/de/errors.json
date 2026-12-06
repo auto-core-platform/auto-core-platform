@@ -93,6 +93,7 @@
     "CONTEXT_MISMATCH": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
     "CONTEXT_REQUIRED": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
     "CONTRACT_VERSION_UNSUPPORTED": "Diese Version des Befehlsschemas wird nicht unterstützt.",
+    "CREDIT_DATE_IN_FUTURE": "Das Gutschriftsdatum darf nicht in der Zukunft liegen.",
     "CREDIT_LIMIT_EXCEEDED": "Für diese Position ist kein gutschreibbarer Betrag mehr verfügbar.",
     "CRUISE_CONTROL": "Tempomat.",
     "CURRENCY_UNSUPPORTED": "Währung wird nicht unterstützt.",

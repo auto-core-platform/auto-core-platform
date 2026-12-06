@@ -514,6 +514,7 @@ export class CreditNotesService {
           tenantId,
           creditNote.site_id,
         );
+        this.assertCreditDateNotInFuture(creditNote.date, siteTimeZone);
         await this.assertCreditDatesAllowed(
           tx,
           tenantId,
@@ -802,6 +803,16 @@ export class CreditNotesService {
       tenantId,
       new Date(`${creditDay}T00:00:00.000Z`),
     );
+  }
+
+  private assertCreditDateNotInFuture(creditDate: Date, timeZone: string) {
+    const today = calendarDateInTimeZone(new Date(), timeZone);
+    if (calendarDateInTimeZone(creditDate, timeZone) > today) {
+      throw new UnprocessableEntityException({
+        code: 'CREDIT_DATE_IN_FUTURE',
+        message: 'Credit date cannot be in the future.',
+      });
+    }
   }
 
   private assertCreditDateNotBeforeOriginal(

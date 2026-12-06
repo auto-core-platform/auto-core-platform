@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
   parseCreditQuantity,
@@ -183,6 +184,7 @@ export function CreateCreditNoteDialog({
             <Input
               id="credit-date"
               type="date"
+              max={todayInputValue()}
               value={date}
               onChange={(event) => setDate(event.target.value)}
             />

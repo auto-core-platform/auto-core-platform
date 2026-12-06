@@ -517,6 +517,30 @@ describe('Legal invoicing credit notes (e2e)', () => {
     expect(Number(succeeded.body.totalGross)).toBeLessThanOrEqual(originalGross);
   });
 
+  it('AUT-1336: rejects finalizing a credit note dated after today without assigning a number', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const future = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const draft = await createDraftCredit(invoice.id, {
+      date: future,
+      reason: 'Future date attempt',
+      mode: 'FULL',
+    }).expect(201);
+
+    const rejected = await finalizeCredit(draft.body.id, 'future-date').expect(
+      422,
+    );
+    expect(rejected.body.code).toBe('CREDIT_DATE_IN_FUTURE');
+
+    const stored = await tenantPrisma.creditNote.findFirstOrThrow({
+      where: { id: draft.body.id },
+    });
+    expect(stored.status).toBe('DRAFT');
+    expect(stored.credit_number).toBeNull();
+  });
+
   it('LI-09: rejects credit dates inside locked fiscal period', async () => {
     const invoice = await finalizeSalesInvoice();
 

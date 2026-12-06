@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { todayInputValue } from '@/lib/date-utils'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
@@ -70,6 +71,7 @@ export function CreditNoteInfoCard({
             <Input
               id="credit-note-date"
               type="date"
+              max={todayInputValue()}
               value={draft.date}
               onChange={(event) => {
                 draft.setDate(event.target.value)

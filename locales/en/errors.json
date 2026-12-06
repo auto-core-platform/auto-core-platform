@@ -93,6 +93,7 @@
     "CONTEXT_MISMATCH": "The scope context no longer matches your access.",
     "CONTEXT_REQUIRED": "This list requires a current scope context.",
     "CONTRACT_VERSION_UNSUPPORTED": "This command schema version is not supported.",
+    "CREDIT_DATE_IN_FUTURE": "Credit date cannot be in the future.",
     "CREDIT_LIMIT_EXCEEDED": "No remaining creditable amount is available for this line.",
     "CRUISE_CONTROL": "Cruise control.",
     "CURRENCY_UNSUPPORTED": "Currency unsupported.",
