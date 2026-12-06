@@ -86,6 +86,11 @@ function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Availability never counts days after today (site time zone). */
+function effectiveEndDate(to: string, today: string): string {
+  return to > today ? today : to;
+}
+
 function enumerateDates(from: string, to: string): string[] {
   const dates: string[] = [];
   const start = new Date(`${from}T00:00:00.000Z`);
@@ -863,6 +868,11 @@ export class WorkshopKpiReportsService {
   ): Promise<WorkshopKpiReportResponseDto> {
     const { tenantId, site } = await this.authorizeReportSite(query);
     const dates = enumerateDates(query.from, query.to);
+    const effectiveTo = effectiveEndDate(
+      query.to,
+      localDateForInstant(new Date(), site.timezone),
+    );
+    const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
     const rangeEnd = localDateStartUtc(this.nextDate(query.to), site.timezone);
     const data = await this.loadReportData(
@@ -873,7 +883,11 @@ export class WorkshopKpiReportsService {
     );
 
     const buckets = createBuckets(query, site.timezone, data.employees, dates);
-    const employeesMissingSite = addAvailableMinutes(buckets, data, dates);
+    const employeesMissingSite = addAvailableMinutes(
+      buckets,
+      data,
+      availableDates,
+    );
     addClockedHours(
       buckets,
       data.closedEntries as ClosedLaborEntry[],
@@ -899,6 +913,7 @@ export class WorkshopKpiReportsService {
       meta: {
         from: query.from,
         to: query.to,
+        effective_to: effectiveTo,
         timezone: site.timezone,
         groupBy: query.groupBy,
         unassigned_mechanic_count: employeesMissingSite.size,
