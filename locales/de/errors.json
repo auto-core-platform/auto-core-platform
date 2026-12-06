@@ -361,6 +361,8 @@
     "INVALID_MEASUREMENT_PAYLOAD": "Ungültige Messdaten.",
     "INVALID_PAGINATION": "Ungültige Paginierung.",
     "INVENTORY_COUNT_INVALID_STATE": "Der aktuelle Status der Inventur erlaubt diese Aktion nicht.",
+    "INVENTORY_COUNT_OVERLAP": "{{countNumber}} zählt diese Lagerplätze bereits. Bitte zuerst {{countNumber}} buchen oder abbrechen.",
+    "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Buchen nicht möglich: {{sku}} in {{locationCode}} wurde nach der Zählung bereits durch eine andere Inventur gebucht.",
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Buchen nicht möglich: Der Bestand von {{sku}} in {{locationCode}} fiele unter den reservierten Bestand.",
     "INVENTORY_REVISION_CONFLICT": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
     "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",

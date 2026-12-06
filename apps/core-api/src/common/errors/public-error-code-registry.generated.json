@@ -1439,6 +1439,21 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_COUNT_OVERLAP": {
+      "public": true,
+      "params": [
+        "countNumber",
+        "countId"
+      ]
+    },
+    "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
+    },
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
       "public": true,
       "params": [
