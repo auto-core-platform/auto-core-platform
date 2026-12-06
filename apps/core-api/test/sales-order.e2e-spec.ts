@@ -147,6 +147,39 @@ describe('Sales Order Workflow (e2e)', () => {
       .expect(400);
   });
 
+  it('carries a 0 % line into the invoice draft with zero tax', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            catalog_item_id: catalogItemId,
+            description: 'Export part',
+            quantity: 2,
+            unit_price: 10.0,
+            tax_rate: 0,
+          },
+        ],
+      })
+      .expect(201);
+
+    const invoiceRes = await request(app.getHttpServer())
+      .post(`/api/sales-orders/${createRes.body.id}/create-invoice`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceRes.body.id },
+      include: { items: true },
+    });
+    expect(invoice.items).toHaveLength(1);
+    expect(Number(invoice.items[0].tax_rate)).toBe(0);
+    expect(Number(invoice.total_tax)).toBe(0);
+    expect(Number(invoice.total_gross)).toBe(20);
+  });
+
   it('should create a sales order, update it, and convert to invoice', async () => {
     // 1. Create Sales Order
     const createRes = await request(app.getHttpServer())

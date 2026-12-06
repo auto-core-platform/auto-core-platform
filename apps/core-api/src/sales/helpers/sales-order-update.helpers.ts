@@ -5,7 +5,8 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { LegalEntityCountry, Prisma, SalesOrderStatus } from '@prisma/client';
+import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -53,21 +54,55 @@ export function assertSalesOrderStatusTransition(
   }
 }
 
-/** Austrian VAT rates a sales order line may carry. */
-export const SALES_ORDER_ALLOWED_TAX_RATES = [20, 13, 10, 0] as const;
-export const SALES_ORDER_DEFAULT_TAX_RATE = 20;
+/** VAT rates a sales order line may carry, per legal entity country. */
+export const SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY: Record<
+  LegalEntityCountry,
+  readonly number[]
+> = {
+  [LegalEntityCountry.AT]: [20, 13, 10, 0],
+  [LegalEntityCountry.DE]: [19, 7, 0],
+};
+const SALES_ORDER_DEFAULT_TAX_RATE_BY_COUNTRY: Record<
+  LegalEntityCountry,
+  number
+> = { [LegalEntityCountry.AT]: 20, [LegalEntityCountry.DE]: 19 };
 export const SALES_ORDER_TAX_RATE_NOT_ALLOWED =
   'SALES_ORDER_TAX_RATE_NOT_ALLOWED';
+
+export type SalesOrderTaxPolicy = {
+  allowedRates: readonly number[];
+  defaultRate: number;
+};
+
+/** Tax policy of the legal entity that owns the order's site (tenant-scoped). */
+export async function resolveSalesOrderTaxPolicy(
+  prisma: Pick<PrismaService, 'site'>,
+  tenantId: string,
+  siteId: string | null | undefined,
+): Promise<SalesOrderTaxPolicy> {
+  const site = siteId
+    ? await prisma.site.findFirst({
+        where: { id: siteId, tenant_id: tenantId },
+        select: { legal_entity: { select: { country_iso: true } } },
+      })
+    : null;
+  const country = site?.legal_entity.country_iso ?? LegalEntityCountry.AT;
+  return {
+    allowedRates: SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY[country],
+    defaultRate: SALES_ORDER_DEFAULT_TAX_RATE_BY_COUNTRY[country],
+  };
+}
 
 /** Missing rate falls back to the default; an explicit 0 stays 0. */
 export function resolveSalesOrderTaxRate(
   taxRate: number | null | undefined,
+  policy: SalesOrderTaxPolicy,
 ): Prisma.Decimal {
-  const rate = taxRate ?? SALES_ORDER_DEFAULT_TAX_RATE;
-  if (!(SALES_ORDER_ALLOWED_TAX_RATES as readonly number[]).includes(rate)) {
+  const rate = taxRate ?? policy.defaultRate;
+  if (!policy.allowedRates.includes(rate)) {
     throw new BadRequestException({
       code: SALES_ORDER_TAX_RATE_NOT_ALLOWED,
-      message: `Tax rate ${rate} is not allowed`,
+      message: `Tax rate ${rate} is not allowed for this legal entity`,
     });
   }
   return new Prisma.Decimal(rate);
@@ -76,6 +111,7 @@ export function resolveSalesOrderTaxRate(
 export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,
+  taxPolicy: SalesOrderTaxPolicy,
 ): SalesOrderItemCreateData {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price);
@@ -86,7 +122,7 @@ export function formatSalesOrderItem(
     description: item.description,
     quantity,
     unit_price: unitPrice,
-    tax_rate: resolveSalesOrderTaxRate(item.tax_rate),
+    tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy),
     total,
   };
 }
@@ -104,6 +140,7 @@ export async function prepareReplacementItems(
   prisma: TenantScopedPrisma,
   tenantId: string,
   replacementItems: UpdateSalesOrderItemDto[],
+  taxPolicy: SalesOrderTaxPolicy,
 ): Promise<{ items: SalesOrderItemCreateData[]; totalAmount: Prisma.Decimal }> {
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
@@ -119,7 +156,7 @@ export async function prepareReplacementItems(
   await assertCatalogItemsBelongToTenant(prisma, catalogItemIds, tenantId);
 
   const items = replacementItems.map((item) => ({
-    ...formatSalesOrderItem(tenantId, item),
+    ...formatSalesOrderItem(tenantId, item, taxPolicy),
     id: item.id ?? randomUUID(),
     generatedId: !item.id,
   }));
