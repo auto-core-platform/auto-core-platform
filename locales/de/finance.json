@@ -507,6 +507,10 @@
     "noSuggestions": "Kein passender Rechnungsvorschlag gefunden.",
     "outstandingLabel": "Offen: {{amount}}",
     "suggestedLabel": "Vorschlag: {{amount}}",
+    "partialBadge": "Teilweise",
+    "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
+    "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "confidence": {
       "check": "Prüfen",
@@ -532,6 +536,7 @@
       "title": "Zuordnung rückgängig machen?",
       "ignoreTitle": "Ignorierung rückgängig machen?",
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
+      "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
       "confirm": "Rückgängig machen"
     },
@@ -540,6 +545,7 @@
     },
     "toast": {
       "confirmed": "Rechnung {{invoiceNumber}} zugeordnet.",
+      "confirmedPartial": "Rechnung {{invoiceNumber}} zugeordnet. Rest {{remaining}}.",
       "confirmFailed": "Zuordnung konnte nicht bestätigt werden.",
       "ignored": "Umsatz ignoriert.",
       "ignoreFailed": "Umsatz konnte nicht ignoriert werden.",
