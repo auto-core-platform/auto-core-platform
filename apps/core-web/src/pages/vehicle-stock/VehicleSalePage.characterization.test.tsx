@@ -34,6 +34,10 @@ const {
 }))
 
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-notices', () => ({
+  useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
+  useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: vi.fn(), reset: vi.fn(), data: undefined, error: null, isPending: false }),
 }))

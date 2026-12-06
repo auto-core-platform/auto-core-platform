@@ -1612,8 +1612,32 @@
       "public": false,
       "params": []
     },
+    "LEGAL_ENTITY_BIC_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_EMAIL_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LEGAL_ENTITY_INACTIVE": {
       "public": false,
+      "params": []
+    },
+    "LEGAL_ENTITY_TAX_NUMBER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "LEGAL_ENTITY_VAT_ID_INVALID": {
+      "public": true,
       "params": []
     },
     "LISTING_EXPORT_ASSERTION_REQUIRED": {
@@ -2301,6 +2325,12 @@
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
+    },
+    "SALES_ORDER_HAS_INVOICE": {
+      "public": true,
+      "params": [
+        "invoiceId"
+      ]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
       "public": true,

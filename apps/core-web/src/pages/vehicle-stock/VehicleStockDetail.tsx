@@ -15,6 +15,7 @@ import {
   createVehicleStockDetailActions,
   useStartVehicleStockPrep,
 } from '@/features/actions/vehicle-stock-actions'
+import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 
 export default function VehicleStockDetail() {
@@ -106,6 +107,8 @@ export default function VehicleStockDetail() {
           </>
         }
       />
+
+      <VehicleNoticeBanner vehicleId={vehicleId} />
 
       <div className="grid gap-6 md:grid-cols-2">
         <StockDetailsPanel vehicle={vehicle} vehicleId={vehicleId} />

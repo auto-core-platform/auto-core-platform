@@ -16695,6 +16695,8 @@ export interface components {
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
+            /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
+            openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
