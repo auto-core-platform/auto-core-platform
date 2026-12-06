@@ -54,7 +54,7 @@ test.describe('Vehicle stock as ACCOUNTING (AUT-1776)', () => {
   });
 
   for (const path of STOCK_PATHS) {
-    test(`WHEN ACCOUNTING opens ${path} directly THEN the no-access state is shown and no vehicle-stock request is sent`, async ({ page }) => {
+    test(`WHEN ACCOUNTING opens ${path} directly THEN the no-access state is shown and no vehicle-stock request is sent`, async ({ page }, testInfo) => {
       const stockRequests: string[] = [];
       page.on('request', (request) => {
         if (request.url().includes('/api/vehicle-stock')) stockRequests.push(request.url());
@@ -65,6 +65,11 @@ test.describe('Vehicle stock as ACCOUNTING (AUT-1776)', () => {
 
       await expect(page.getByRole('status')).toBeVisible();
       expect(stockRequests, 'vehicle-stock requests').toEqual([]);
+
+      await testInfo.attach('vehicle-stock-accounting-no-access-de', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   }
 });
