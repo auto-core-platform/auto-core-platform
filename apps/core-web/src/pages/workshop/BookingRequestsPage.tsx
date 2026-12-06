@@ -327,7 +327,12 @@ export default function BookingRequestsPage() {
   const runContext: BookingRequestActionContext = {
     navigate,
     page: {
-      accept: (id) => setAcceptId(id),
+      // Picker state belongs to one request: a new accept never inherits another request's candidates or choice.
+      accept: (id) => {
+        setCandidates([])
+        setCustomerId(null)
+        setAcceptId(id)
+      },
       reject: (id) => {
         setReason('NO_CAPACITY')
         setRejectId(id)

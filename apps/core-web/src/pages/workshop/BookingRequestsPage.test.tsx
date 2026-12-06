@@ -154,6 +154,39 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(copy.accepted))
   })
 
+  it('does not carry the candidates or the chosen customer of a gone request over to the next accept', async () => {
+    const other = { ...request, id: 'req-2', customerName: 'Max Muster' }
+    mockList({ data: [request, other] })
+    const conflict = Object.assign(new Error('x'), {
+      status: 409,
+      data: {
+        code: 'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
+        candidates: [
+          { id: 'c-1', firstName: 'Susi', lastName: 'Sorglos', email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
+        ],
+      },
+    })
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({}))
+    const view = renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: copy.accept })[0])
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
+    const picker = await screen.findByTestId('booking-request-candidates')
+    fireEvent.click(within(picker).getByRole('radio'))
+    // Request A leaves the list (decided elsewhere): the dialog closes without onOpenChange.
+    mockList({ data: [other] })
+    view.rerender(
+      <MemoryRouter initialEntries={['/workshop/booking-requests']}>
+        <BookingRequestsPage />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByTestId('booking-request-candidates')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-2' }))
+  })
+
   it('rejects with the preselected reason', async () => {
     mockList({ data: [request] })
     const { reject } = mockMutations()
