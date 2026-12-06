@@ -24,6 +24,8 @@ type Options<TPayload, TRow extends { id: string }> = {
   dataUpdatedAt: number
   describeError: (error: unknown) => string
   onCreated?: (created: { id: string }) => void
+  /** Called once per refused create, after the row got its failure message. */
+  onFailed?: (error: unknown) => void
 }
 
 /**
@@ -40,6 +42,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   dataUpdatedAt,
   describeError,
   onCreated,
+  onFailed,
 }: Options<TPayload, TRow>) {
   const [entries, setEntries] = useState<Entry<TRow>[]>([])
 
@@ -57,11 +60,13 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
           patch(localId, (entry) => ({ ...entry, settled: { serverId: created.id, settledAt: Date.now() } }))
           onCreated?.(created)
         },
-        (error: unknown) =>
-          patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error) } })),
+        (error: unknown) => {
+          patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error) } }))
+          onFailed?.(error)
+        },
       )
     },
-    [buildRow, create, describeError, onCreated, patch],
+    [buildRow, create, describeError, onCreated, onFailed, patch],
   )
 
   const oldestSettledAt = entries.reduce<number | undefined>(

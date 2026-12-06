@@ -15,6 +15,7 @@
       "month": "Month"
     },
     "total": "Total",
+    "inactive": "inactive",
     "never": "Never",
     "laborPerformance": {
       "title": "Labor performance",

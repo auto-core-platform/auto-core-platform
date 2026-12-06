@@ -26,7 +26,7 @@ import { VehicleNoticesSection } from './VehicleNoticesSection'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
 import { useChangeCustomer } from './useVehicleDetailMutations'
-import { getVehicleDescription, type VehicleDetailResponse } from './vehicle-detail-model'
+import { getVehicleDescription, getVehicleTitle, type VehicleDetailResponse } from './vehicle-detail-model'
 
 function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
@@ -73,7 +73,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           />
           <div className='min-w-0'>
             <h1 className='break-words text-xl font-semibold tracking-tight sm:text-2xl'>
-              {vehicle.year} {vehicle.make} {vehicle.model}
+              {getVehicleTitle(vehicle, t('detail.idLabel', { id: vehicle.id.substring(0, 8) }))}
             </h1>
             <div className='flex flex-wrap items-center gap-2 text-muted-foreground text-sm'>
               <span>{t('detail.idLabel', { id: vehicle.id.substring(0, 8) })}</span>

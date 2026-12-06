@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CreditNoteStatus,
   EmployeeRole,
   InvoiceStatus,
   Prisma,
@@ -45,6 +46,7 @@ type MetricAccumulator = {
   period: string;
   mechanicId: string | null;
   mechanicName: string | null;
+  mechanicInactive: boolean;
   availableMinutes: number;
   clockedHours: Prisma.Decimal;
   soldHours: Prisma.Decimal;
@@ -204,12 +206,14 @@ function createAccumulator(
   period: string,
   mechanicId: string | null,
   mechanicName: string | null,
+  mechanicInactive = false,
 ): MetricAccumulator {
   return {
     key,
     period,
     mechanicId,
     mechanicName,
+    mechanicInactive,
     availableMinutes: 0,
     clockedHours: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
@@ -227,14 +231,14 @@ function roundHours(minutes: number): Prisma.Decimal {
 
 function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   const availableHours = roundHours(value.availableMinutes);
-  const avgRevenue = value.closedOrders
-    ? value.revenue.dividedBy(value.closedOrders)
-    : null;
+  const avgRevenue =
+    value.closedOrders > 0 ? value.revenue.dividedBy(value.closedOrders) : null;
   return {
     key: value.key,
     period: value.period,
     mechanic_id: value.mechanicId,
     mechanic_name: value.mechanicName,
+    mechanic_inactive: value.mechanicInactive,
     available_hours: availableHours.toFixed(2),
     clocked_hours: value.clockedHours.toFixed(2),
     sold_hours: value.soldHours.toFixed(2),
@@ -260,11 +264,45 @@ function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
   return value ?? new Prisma.Decimal(0);
 }
 
+const invoiceItemSelect = {
+  catalog_item_id: true,
+  description: true,
+  quantity: true,
+  unit_price: true,
+  line_total: true,
+  revenue_group_name: true,
+} satisfies Prisma.InvoiceItemSelect;
+
+function workshopOrderSelect(tenantId: string) {
+  return {
+    select: {
+      id: true,
+      mechanic_id: true,
+      tasks: {
+        where: { tenant_id: tenantId },
+        select: {
+          mechanic_id: true,
+          line_items: {
+            where: { tenant_id: tenantId },
+            select: {
+              type: true,
+              catalog_item_id: true,
+              description: true,
+              quantity: true,
+            },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.WorkshopOrderDefaultArgs;
+}
+
 type ReportData = Awaited<
   ReturnType<WorkshopKpiReportsService['loadReportData']>
 >;
 type ReportInvoice = ReportData['invoices'][number];
 type ReportOrder = NonNullable<ReportInvoice['workshop_order']>;
+type ReportCreditNote = ReportData['creditNotes'][number];
 
 type ReportBuckets = {
   query: WorkshopKpiReportQueryDto;
@@ -280,7 +318,11 @@ type InvoiceAmounts = {
   partsRevenue: Prisma.Decimal;
 };
 
-type InvoiceTotals = InvoiceAmounts & { orderIds: Set<string> };
+type InvoiceTotals = InvoiceAmounts & {
+  orderIds: Set<string>;
+  /** Negative sum of credited net amounts in the range. */
+  creditedNet: Prisma.Decimal;
+};
 
 type LineTypeIndex = {
   byLine: Map<string, WorkshopLineItemType>;
@@ -330,6 +372,7 @@ function createBuckets(
           rangeLabel(query),
           employee.id,
           employee.name,
+          !employee.is_active,
         ),
       ]),
     ),
@@ -378,7 +421,7 @@ function availableMinutesOnDate(
   return Number(available.mul(60).toFixed(0));
 }
 
-/** Adds scheduled availability at the site; returns mechanics without a site on some day. */
+/** Adds scheduled availability for active mechanics at the site; returns mechanics without a site on some day. */
 function addAvailableMinutes(
   buckets: ReportBuckets,
   data: Pick<
@@ -394,6 +437,8 @@ function addAvailableMinutes(
   );
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
+    // Inactive mechanics have no target hours; they appear only via bookings/revenue.
+    if (!employee.is_active) continue;
     for (const date of dates) {
       const schedule = resolveSchedule(data.schedules, employee.id, date);
       if (!schedule || !schedule.site_id) {
@@ -564,12 +609,13 @@ function addInvoiceAmounts(
   target: MetricAccumulator,
   amounts: InvoiceAmounts,
   revenue: Prisma.Decimal,
+  orderDelta = 1,
 ): void {
   target.soldHours = target.soldHours.plus(amounts.soldHours);
   target.revenue = target.revenue.plus(revenue);
   target.laborRevenue = target.laborRevenue.plus(amounts.laborRevenue);
   target.partsRevenue = target.partsRevenue.plus(amounts.partsRevenue);
-  target.closedOrders += 1;
+  target.closedOrders += orderDelta;
 }
 
 /** Shares an invoice by labor hours; without labor hours revenue is split evenly and no hours are sold. */
@@ -579,6 +625,7 @@ function addInvoiceToMechanics(
   period: string,
   amounts: InvoiceAmounts,
   totalNet: Prisma.Decimal,
+  orderDelta = 1,
 ): void {
   const allocations = [...laborByMechanic.entries()];
   const assignedLaborHours = allocations.reduce(
@@ -601,6 +648,7 @@ function addInvoiceToMechanics(
         partsRevenue: amounts.partsRevenue.mul(mechanicShare),
       },
       decimal(totalNet).mul(mechanicShare),
+      orderDelta,
     );
   }
 }
@@ -608,9 +656,12 @@ function addInvoiceToMechanics(
 function addInvoices(
   buckets: ReportBuckets,
   invoices: ReportInvoice[],
+  creditNotes: ReportCreditNote[],
 ): InvoiceTotals {
+  const fullCredits = fullCreditDates(invoices, creditNotes);
   const totals: InvoiceTotals = {
     orderIds: new Set<string>(),
+    creditedNet: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
     partsRevenue: new Prisma.Decimal(0),
@@ -618,8 +669,15 @@ function addInvoices(
   for (const invoice of invoices) {
     const order = invoice.workshop_order;
     if (!order) continue;
-    totals.orderIds.add(order.id);
     const period = periodForInstant(buckets, invoice.date);
+    const fullCreditDate = fullCredits.get(invoice.id);
+    // Fully credited by the end of the range: no order. In the invoice's own bucket
+    // it is netted out; in an earlier bucket the order stays, the credit bucket gets none.
+    if (!fullCreditDate) totals.orderIds.add(order.id);
+    const orderDelta =
+      fullCreditDate && periodForDate(buckets.query, fullCreditDate) === period
+        ? 0
+        : 1;
     const laborByMechanic = laborHoursByMechanic(buckets, order);
     const amounts = invoiceAmounts(invoice.items, order.tasks);
     totals.soldHours = totals.soldHours.plus(amounts.soldHours);
@@ -632,14 +690,118 @@ function addInvoices(
         period,
         amounts,
         invoice.total_net,
+        orderDelta,
       );
     } else {
       const accumulator = buckets.periods.get(period);
       if (accumulator)
-        addInvoiceAmounts(accumulator, amounts, invoice.total_net);
+        addInvoiceAmounts(accumulator, amounts, invoice.total_net, orderDelta);
     }
   }
   return totals;
+}
+
+function negateAmounts(amounts: InvoiceAmounts): InvoiceAmounts {
+  return {
+    soldHours: amounts.soldHours.neg(),
+    laborRevenue: amounts.laborRevenue.neg(),
+    partsRevenue: amounts.partsRevenue.neg(),
+  };
+}
+
+/** Credited amounts per line, classified like the original invoice line (labor quantity = sold hours). */
+function creditNoteAmounts(credit: ReportCreditNote): InvoiceAmounts {
+  const order = credit.original_invoice.workshop_order;
+  const index = indexLineTypes(order?.tasks ?? []);
+  const originals = new Map(
+    credit.original_invoice.items.map((item) => [item.id, item]),
+  );
+  const amounts: InvoiceAmounts = {
+    soldHours: new Prisma.Decimal(0),
+    laborRevenue: new Prisma.Decimal(0),
+    partsRevenue: new Prisma.Decimal(0),
+  };
+  for (const item of credit.items) {
+    const original = originals.get(item.original_invoice_item_id);
+    if (!original) continue;
+    const net = new Prisma.Decimal(
+      (item.snapshot as { net?: string | number } | null)?.net ?? 0,
+    );
+    if (invoiceLineType(original, index) === WorkshopLineItemType.LABOR) {
+      amounts.laborRevenue = amounts.laborRevenue.plus(net);
+      amounts.soldHours = amounts.soldHours.plus(item.quantity);
+    } else {
+      amounts.partsRevenue = amounts.partsRevenue.plus(net);
+    }
+  }
+  return amounts;
+}
+
+/** Date (ISO) on which the finalized credits of an invoice first reach its net, per invoice id. */
+function fullCreditDates(
+  invoices: ReportInvoice[],
+  creditNotes: ReportCreditNote[],
+): Map<string, string> {
+  const invoiceNet = new Map(
+    invoices.map((invoice) => [invoice.id, invoice.total_net]),
+  );
+  const byInvoice = new Map<string, ReportCreditNote[]>();
+  for (const credit of creditNotes) {
+    const id = credit.original_invoice.id;
+    if (!invoiceNet.has(id)) continue;
+    byInvoice.set(id, [...(byInvoice.get(id) ?? []), credit]);
+  }
+  const result = new Map<string, string>();
+  for (const [id, credits] of byInvoice) {
+    const net = invoiceNet.get(id) as Prisma.Decimal;
+    if (!net.gt(0)) continue;
+    let credited = new Prisma.Decimal(0);
+    for (const credit of [...credits].sort(
+      (left, right) => left.date.getTime() - right.date.getTime(),
+    )) {
+      credited = credited.plus(credit.total_net);
+      if (credited.gte(net)) {
+        result.set(id, toIsoDate(credit.date));
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Nets finalized credit notes (by credit date) against the report: amounts are subtracted
+ * in the period of the credit date. Order counts are handled in addInvoices.
+ */
+function addCreditNotes(
+  buckets: ReportBuckets,
+  creditNotes: ReportCreditNote[],
+  totals: InvoiceTotals,
+): void {
+  for (const credit of creditNotes) {
+    const order = credit.original_invoice.workshop_order;
+    if (!order) continue;
+    const period = periodForDate(buckets.query, toIsoDate(credit.date));
+    const amounts = negateAmounts(creditNoteAmounts(credit));
+    const totalNet = credit.total_net.neg();
+    totals.soldHours = totals.soldHours.plus(amounts.soldHours);
+    totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
+    totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+    totals.creditedNet = totals.creditedNet.plus(totalNet);
+    if (buckets.query.groupBy === 'mechanic') {
+      addInvoiceToMechanics(
+        buckets,
+        laborHoursByMechanic(buckets, order),
+        period,
+        amounts,
+        totalNet,
+        0,
+      );
+    } else {
+      const accumulator = buckets.periods.get(period);
+      if (accumulator) addInvoiceAmounts(accumulator, amounts, totalNet, 0);
+    }
+  }
 }
 
 function reportEntries(buckets: ReportBuckets): MetricAccumulator[] {
@@ -674,7 +836,7 @@ function totalRow(
   const orderCount = invoiceTotals.orderIds.size;
   const totalInvoiceRevenue = invoices.reduce(
     (total, invoice) => total.plus(invoice.total_net),
-    new Prisma.Decimal(0),
+    invoiceTotals.creditedNet,
   );
   return {
     ...rowFromAccumulator(totals),
@@ -733,7 +895,8 @@ export class WorkshopKpiReportsService {
       rangeEnd,
     );
     addOpenEntries(buckets, data.openEntries);
-    const invoiceTotals = addInvoices(buckets, data.invoices);
+    const invoiceTotals = addInvoices(buckets, data.invoices, data.creditNotes);
+    addCreditNotes(buckets, data.creditNotes, invoiceTotals);
     const entries = reportEntries(buckets);
     const partsTurnover = await this.getPartsTurnover(
       tenantId,
@@ -806,13 +969,14 @@ export class WorkshopKpiReportsService {
       closedEntries,
       openEntries,
       invoices,
+      creditNotes,
     ] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
           tenant_id: tenantId,
           role: EmployeeRole.MECHANIC,
         },
-        select: { id: true, name: true },
+        select: { id: true, name: true, is_active: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
       }),
       this.prisma.employeeWorkSchedule.findMany({
@@ -879,36 +1043,51 @@ export class WorkshopKpiReportsService {
           id: true,
           date: true,
           total_net: true,
-          workshop_order: {
+          workshop_order: workshopOrderSelect(tenantId),
+          items: {
+            where: { tenant_id: tenantId },
+            select: invoiceItemSelect,
+          },
+        },
+      }),
+      this.prisma.creditNote.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: query.siteId,
+          status: CreditNoteStatus.FINALIZED,
+          date: { gte: dateOnly(query.from), lte: dateOnly(query.to) },
+          original_invoice: {
+            is: {
+              tenant_id: tenantId,
+              site_id: query.siteId,
+              workshop_order_id: { not: null },
+              workshop_order: {
+                is: { tenant_id: tenantId, site_id: query.siteId },
+              },
+            },
+          },
+        },
+        select: {
+          id: true,
+          date: true,
+          total_net: true,
+          original_invoice: {
             select: {
               id: true,
-              mechanic_id: true,
-              tasks: {
+              total_net: true,
+              workshop_order: workshopOrderSelect(tenantId),
+              items: {
                 where: { tenant_id: tenantId },
-                select: {
-                  mechanic_id: true,
-                  line_items: {
-                    where: { tenant_id: tenantId },
-                    select: {
-                      type: true,
-                      catalog_item_id: true,
-                      description: true,
-                      quantity: true,
-                    },
-                  },
-                },
+                select: { id: true, ...invoiceItemSelect },
               },
             },
           },
           items: {
             where: { tenant_id: tenantId },
             select: {
-              catalog_item_id: true,
-              description: true,
+              original_invoice_item_id: true,
               quantity: true,
-              unit_price: true,
-              line_total: true,
-              revenue_group_name: true,
+              snapshot: true,
             },
           },
         },
@@ -922,6 +1101,7 @@ export class WorkshopKpiReportsService {
       closedEntries,
       openEntries,
       invoices,
+      creditNotes,
     };
   }
 

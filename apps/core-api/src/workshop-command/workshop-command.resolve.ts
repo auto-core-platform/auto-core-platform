@@ -1,3 +1,4 @@
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import { Injectable } from '@nestjs/common';
 import {
   WorkshopOrderStatus,
@@ -266,7 +267,8 @@ function customerLabel(
 }
 
 function vehicleLabel(vehicle: Vehicle): string {
-  return `${vehicle.model} — ${vehicle.plate ?? '—'} — ${vehicle.year}`;
+  const year = knownVehicleYear(vehicle.year);
+  return `${vehicle.model} — ${vehicle.plate ?? '—'}${year ? ` — ${year}` : ''}`;
 }
 
 function normalizePlate(value: string): string {

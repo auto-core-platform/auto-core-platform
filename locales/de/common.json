@@ -605,5 +605,9 @@
   "access": {
     "none": "Kein Zugriff",
     "loadFailed": "Zugriff konnte nicht geladen werden."
+  },
+  "vehicleIncomplete": {
+    "title": "Fahrzeugdaten unvollständig",
+    "action": "Ergänzen"
   }
 }

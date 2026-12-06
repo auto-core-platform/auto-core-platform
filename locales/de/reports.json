@@ -15,6 +15,7 @@
       "month": "Monat"
     },
     "total": "Gesamt",
+    "inactive": "inaktiv",
     "never": "Nie",
     "laborPerformance": {
       "title": "Arbeitsleistung",

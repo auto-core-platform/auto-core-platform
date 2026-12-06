@@ -52,9 +52,7 @@ const UNGATED_ROUTES = [
   '/sales-orders',
   '/sales/invoices',
   '/workshop/orders',
-  '/workshop/board',
   '/workshop/planner',
-  '/workshop/capacity',
   '/workshop/loaner-vehicles',
   '/workshop/tyre-storage',
   '/inventory',
@@ -90,6 +88,9 @@ type RoleCase = {
 const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 /** `/vehicles/pickerl-due` follows `vehicle.pickerl.read`: ACCOUNTING and TECH do not hold it (AUT-1805). */
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+
+/** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
+const WORKSHOP_BOARD_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 
 const ROLE_CASES: RoleCase[] = [
   {
@@ -231,8 +232,11 @@ describe('nav config: visibility per role (ticket table)', () => {
     })
 
     const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
+    const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
-    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...vehicles, ...pickerl, ...roleCase.gated].sort())
+    expect([...visible].sort()).toEqual(
+      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...roleCase.gated].sort(),
+    )
   })
 
   it('hides the Fahrzeuge entry from ACCOUNTING', () => {
@@ -243,6 +247,17 @@ describe('nav config: visibility per role (ticket table)', () => {
     })
 
     expect(visible).not.toContain('/vehicles')
+  })
+
+  it('hides Werkstattboard and Werkstattkapazität from ACCOUNTING', () => {
+    const visible = visibleRoutes({
+      access: accessForRole('ACCOUNTING'),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    expect(visible).not.toContain('/workshop/board')
+    expect(visible).not.toContain('/workshop/capacity')
   })
 
   it.each(['ACCOUNTING', 'TECH'] as const)('hides the Pickerl entry from %s', (role) => {

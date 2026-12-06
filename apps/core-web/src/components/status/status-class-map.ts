@@ -93,6 +93,7 @@ export const statusClassMap: Record<string, string> = {
   OK: SUCCESS,
   DUE_SOON: WARNING,
   OVERDUE: DESTRUCTIVE,
+  START_MISSED: WARNING,
   UNKNOWN: NEUTRAL,
   NEW: NEUTRAL,
   IN_STORAGE: SUCCESS,

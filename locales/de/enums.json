@@ -84,6 +84,7 @@
     "OK": "OK",
     "DUE_SOON": "Bald fällig",
     "OVERDUE": "Überfällig",
+    "START_MISSED": "Start verpasst",
     "UNKNOWN": "Unbekannt",
     "NEW": "Neu",
     "IN_STORAGE": "Eingelagert",

@@ -37,6 +37,7 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() key!: string;
   @ApiProperty({ type: String, nullable: true }) mechanic_id!: string | null;
   @ApiProperty({ type: String, nullable: true }) mechanic_name!: string | null;
+  @ApiProperty() mechanic_inactive!: boolean;
   @ApiProperty() period!: string;
   @ApiProperty() available_hours!: string;
   @ApiProperty() clocked_hours!: string;

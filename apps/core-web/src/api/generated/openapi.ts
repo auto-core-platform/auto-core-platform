@@ -2402,6 +2402,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_listNextSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/capacity": {
         parameters: {
             query?: never;
@@ -10888,6 +10904,21 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
         };
+        PlannerFreeSlotDto: {
+            /** Format: uuid */
+            bayId: string;
+            bayName: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        PlannerSlotsResponseDto: {
+            timezone: string;
+            /** @description Searched length after rounding to the slot grid. */
+            durationMinutes: number;
+            slots: components["schemas"]["PlannerFreeSlotDto"][];
+        };
         WorkshopCapacityDayDto: {
             /**
              * Format: date
@@ -10918,6 +10949,11 @@ export interface components {
             plannedLaborHours: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /**
+             * Format: date
+             * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
+             */
+            carriedOverFrom: string | null;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
@@ -11198,6 +11234,10 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             tasks: components["schemas"]["BoardTaskDto"][];
+            /** Format: date-time */
+            scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -11600,6 +11640,7 @@ export interface components {
             key: string;
             mechanic_id: string | null;
             mechanic_name: string | null;
+            mechanic_inactive: boolean;
             period: string;
             available_hours: string;
             clocked_hours: string;
@@ -12444,6 +12485,10 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -16696,6 +16741,8 @@ export interface components {
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
+            /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
+            openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
@@ -22524,6 +22571,32 @@ export interface operations {
             };
         };
     };
+    WorkshopPlannerController_listNextSlots: {
+        parameters: {
+            query: {
+                bayId?: string;
+                /** @description Wanted slot length. Rounded up to the site slot grid. */
+                durationMinutes: number;
+                /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
+                fromDate?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSlotsResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_getCapacityWeek: {
         parameters: {
             query?: {
@@ -24589,7 +24662,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -27127,6 +27204,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
@@ -27151,6 +27230,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };

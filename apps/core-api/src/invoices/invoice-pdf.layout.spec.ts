@@ -484,6 +484,19 @@ describe('invoice-pdf.layout', () => {
       expect(html).toContain('WVWZZZ1234567890');
     });
 
+    it('AUT-1882: omits an unknown year and empty make/model instead of printing 0', () => {
+      const snapshot = createSnapshot();
+      snapshot.vehicle = {
+        ...snapshot.vehicle!,
+        make: '',
+        model: '',
+        year: 0,
+      };
+      const html = buildInvoiceVehicleSection(snapshot, escapeHtml);
+      expect(html).not.toContain('(0)');
+      expect(html).not.toMatch(/>\s*0\s*</);
+    });
+
     it('uses German vehicle labels for v2 snapshots', () => {
       const html = buildInvoiceVehicleSection(createV2Snapshot(), escapeHtml);
       expect(html).toContain('Fahrzeug');

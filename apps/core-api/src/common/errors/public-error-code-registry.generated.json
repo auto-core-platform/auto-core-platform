@@ -1792,6 +1792,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_OVERDUE": {
+      "public": true,
+      "params": []
+    },
     "LOCALE_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -2325,6 +2329,12 @@
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
+    },
+    "SALES_ORDER_HAS_INVOICE": {
+      "public": true,
+      "params": [
+        "invoiceId"
+      ]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
       "public": true,
@@ -2863,6 +2873,17 @@
     "VEHICLE_PHOTO_TYPE_UNSUPPORTED": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
+      "public": true,
+      "params": [
+        "currentYear",
+        "newYear",
+        "currentMake",
+        "newMake",
+        "currentModel",
+        "newModel"
+      ]
     },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,

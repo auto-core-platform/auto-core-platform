@@ -1,3 +1,4 @@
+import { formatVehicleHeading } from '../vehicle/vehicle-incomplete.util.js';
 import {
   buildRecipientName,
   type SalutationLanguage,
@@ -434,7 +435,7 @@ export const buildInvoiceVehicleSection = (
   return `
     <div class="section">
       <div class="section-title">${vehicleLabel}:</div>
-      <div style="font-weight: 600;">${escapeHtml(vehicle.make)} ${escapeHtml(vehicle.model)} (${escapeHtml(vehicle.year)})</div>
+      <div style="font-weight: 600;">${formatVehicleHeading(vehicle, escapeHtml)}</div>
       ${vehicle.plate ? `<div>${plateLabel}: <strong>${escapeHtml(vehicle.plate)}</strong></div>` : ''}
       ${vehicle.vin ? `<div>${vinLabel}: <span style="font-family: monospace;">${escapeHtml(vehicle.vin)}</span></div>` : ''}
     </div>
