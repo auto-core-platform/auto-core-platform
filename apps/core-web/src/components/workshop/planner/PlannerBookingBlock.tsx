@@ -34,6 +34,29 @@ function MechanicLine({ name, isAway }: { name?: string | null; isAway: boolean 
   return name ? <p className="max-w-full truncate text-muted-foreground">{name}</p> : null
 }
 
+function cardTone(booking: PlannerBooking, isMechanicAway: boolean) {
+  if (isMechanicAway) return 'border-destructive/60 bg-destructive/10 text-foreground'
+  if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
+  return 'border-border bg-card text-foreground'
+}
+
+function WeekTimeRow({
+  booking,
+  timezone,
+  status,
+}: {
+  booking: PlannerBooking
+  timezone: string
+  status: React.ReactNode
+}) {
+  return (
+    <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
+      <span>{formatTimeInZone(booking.scheduledStartAt, timezone)}–{formatTimeInZone(booking.scheduledEndAt, timezone)}</span>
+      {status}
+    </div>
+  )
+}
+
 function BookingDetails({
   booking,
   isMoving,
@@ -57,10 +80,7 @@ function BookingDetails({
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       {week ? (
-        <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
-          <span>{formatTimeInZone(booking.scheduledStartAt, week.timezone)}–{formatTimeInZone(booking.scheduledEndAt, week.timezone)}</span>
-          {status}
-        </div>
+        <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
       ) : (
         <>
           {status}
@@ -112,11 +132,7 @@ export function PlannerBookingBlock({
         isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : gridPosition,
         !isDragging && 'z-10',
         transform && 'touch-none',
-        isMechanicAway
-          ? 'border-destructive/60 bg-destructive/10 text-foreground'
-          : booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
-            ? 'border-warning/40 bg-warning/10 text-warning'
-            : 'border-border bg-card text-foreground',
+        cardTone(booking, isMechanicAway),
         isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
       )}
       onClick={openOrder}
