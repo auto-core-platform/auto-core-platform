@@ -60,4 +60,32 @@ describe('PartsSection status', () => {
     expect(screen.getByText('Issued')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Parts received/ })).not.toBeInTheDocument()
   })
+
+  const line = (id: string, partExecutionStatus: string) => ({
+    id,
+    type: 'PART',
+    description: `Part ${id}`,
+    qty: 1,
+    partExecutionStatus,
+    blocksCompletion: true,
+  })
+  it.each([
+    ['only staged', [line('a', 'STAGED')], /Confirm staged parts/],
+    ['only pending', [line('a', 'PENDING_PICK')], /Inform the parts desk/],
+    ['staged and pending', [line('a', 'STAGED'), line('b', 'PENDING_PICK')], /Inform the parts desk/],
+  ])('blocked hint matches the blockers: %s', (_name, items, expected) => {
+    render(
+      <PartsSection
+        partItems={items as React.ComponentProps<typeof PartsSection>['partItems']}
+        isDone={false}
+        blockedByParts
+        onRequestPart={vi.fn()}
+        onReceivePart={vi.fn()}
+        receivingLineId={null}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Note on open parts' }))
+    expect(screen.getByText(expected)).toBeInTheDocument()
+  })
 })

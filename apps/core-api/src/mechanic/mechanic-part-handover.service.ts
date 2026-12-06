@@ -43,6 +43,8 @@ export class MechanicPartHandoverService {
       });
       assertTaskAccessibleAndNotDone(task, taskId, mechanicId);
 
+      // Read before executeConsumeReservation takes its row locks: two concurrent taps end in a 409
+      // ("exceeds staged") from the consume guard, never in a double booking.
       const staged = await tx.partsReservation.findMany({
         where: {
           tenant_id: tenantId,

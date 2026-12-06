@@ -71,9 +71,9 @@ export function PartsSection({
   receivingLineId,
 }: PartsSectionProps) {
   const { t } = useTranslation('workshop')
-  const hasStagedBlocker = partItems.some(
-    (lineItem) => lineItem.blocksCompletion && lineItem.partExecutionStatus === 'STAGED',
-  )
+  // "Confirm receipt" only promises completion when nothing else (e.g. a pending pick) still blocks it.
+  const blockers = partItems.filter((lineItem) => lineItem.blocksCompletion)
+  const onlyStagedBlocks = blockers.length > 0 && blockers.every((lineItem) => lineItem.partExecutionStatus === 'STAGED')
 
   return (
     <Card>
@@ -83,7 +83,7 @@ export function PartsSection({
             <CardTitle className="text-base">{t('mechanic.taskDetail.parts.title')}</CardTitle>
             {blockedByParts && !isDone ? (
               <InfoHint label={t('mechanic.taskDetail.parts.blockedHintLabel')}>
-                {t(hasStagedBlocker ? 'mechanic.taskDetail.parts.stagedHint' : 'mechanic.taskDetail.parts.blockedHint')}
+                {t(onlyStagedBlocks ? 'mechanic.taskDetail.parts.stagedHint' : 'mechanic.taskDetail.parts.blockedHint')}
               </InfoHint>
             ) : null}
           </div>
