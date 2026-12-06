@@ -9,7 +9,9 @@ import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
+  createMemberBearer,
   createTestTenant,
+  type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -19,6 +21,7 @@ describe('PurchaseInvoice (e2e)', () => {
   let basePrisma: PrismaService;
   let prisma: PrismaService;
   let tenantId: string;
+  let testTenantResult: TestTenantResult;
   let vendorId: string;
   let catalogItemId: string;
   let purchaseOrderId: string;
@@ -35,6 +38,7 @@ describe('PurchaseInvoice (e2e)', () => {
     basePrisma = app.get<PrismaService>(PrismaService);
 
     const testTenant = await createTestTenant(basePrisma);
+    testTenantResult = testTenant;
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -593,5 +597,25 @@ describe('PurchaseInvoice (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     expect(check.body.duplicate.vendorInvoiceNumber).toBe('UIA-ER-03');
+  });
+
+  it('duplicate-check role matrix: TECH gets 403, back office gets 200 (AUT-1524)', async () => {
+    const techBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      testTenantResult,
+      'TECH',
+    );
+    const query = { vendorId, vendorInvoiceNumber: 'UIA-ER-03' };
+    await request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query(query)
+      .set('Authorization', techBearer)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query(query)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
   });
 });

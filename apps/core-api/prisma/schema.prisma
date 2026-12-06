@@ -4195,6 +4195,8 @@ model PurchaseInvoice {
   vendor                Vendor                @relation(fields: [vendor_id], references: [id])
   invoice_number        String?
   vendor_invoice_number String
+  /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
+  vendor_invoice_number_normalized String?
   status                PurchaseInvoiceStatus @default(DRAFT)
   invoice_date          DateTime
   due_date              DateTime
@@ -4208,6 +4210,7 @@ model PurchaseInvoice {
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
+  @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")

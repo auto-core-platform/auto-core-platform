@@ -150,20 +150,16 @@ export class PurchaseInvoiceService {
   ) {
     const wanted = normalizeVendorInvoiceNumber(vendorInvoiceNumber);
     if (!wanted) return null;
-    const candidates = await client.purchaseInvoice.findMany({
+    return client.purchaseInvoice.findFirst({
       where: {
         tenant_id: tenantId,
         vendor_id: vendorId,
+        vendor_invoice_number_normalized: wanted,
         ...(excludeId ? { id: { not: excludeId } } : {}),
       },
       select: { id: true, vendor_invoice_number: true },
       orderBy: { createdAt: 'asc' },
     });
-    return (
-      candidates.find(
-        (c) => normalizeVendorInvoiceNumber(c.vendor_invoice_number) === wanted,
-      ) ?? null
-    );
   }
 
   private async assertVendorInvoiceNumberUnique(
@@ -240,6 +236,9 @@ export class PurchaseInvoiceService {
           tenant_id: tenantId,
           vendor_id: data.vendorId,
           vendor_invoice_number: data.vendorInvoiceNumber,
+          vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
+            data.vendorInvoiceNumber,
+          ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           status: PurchaseInvoiceStatus.DRAFT,
@@ -340,6 +339,9 @@ export class PurchaseInvoiceService {
         data: {
           vendor_id: data.vendorId,
           vendor_invoice_number: data.vendorInvoiceNumber,
+          vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
+            data.vendorInvoiceNumber,
+          ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           total_amount: totalAmount,

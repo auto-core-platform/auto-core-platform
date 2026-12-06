@@ -60,6 +60,16 @@ async function pickVendorAndLeaveNumber(page: Page) {
 test.describe('AUT-1524: duplicate vendor bill number', () => {
   test('shows a hint with a link to the existing bill', async ({ page }, testInfo) => {
     const consoleErrors: string[] = [];
+    const failedRequests: string[] = [];
+    const isFlowApi = (url: string) => /\/api\/(purchase-invoices|vendors)/.test(url);
+    page.on('response', (res) => {
+      if (isFlowApi(res.url()) && res.status() >= 400) {
+        failedRequests.push(`${res.request().method()} ${res.url()} ${res.status()}`);
+      }
+    });
+    page.on('requestfailed', (req) => {
+      if (isFlowApi(req.url())) failedRequests.push(`${req.method()} ${req.url()} failed`);
+    });
     page.on('console', (msg) => {
       if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
         consoleErrors.push(msg.text());
@@ -74,6 +84,7 @@ test.describe('AUT-1524: duplicate vendor bill number', () => {
     await expect(hint.getByRole('link')).toHaveAttribute('href', `/purchase-bills/${EXISTING_ID}`);
     expect(checks[0]).toContain(`vendorId=${VENDOR_ID}`);
     expect(consoleErrors).toEqual([]);
+    expect(failedRequests).toEqual([]);
     await testInfo.attach('purchase-bill-duplicate-number-hint-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
