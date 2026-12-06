@@ -30,15 +30,16 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useAuth } from '@/auth/AuthProvider'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
-const TEAM_ROLE_OPTIONS = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'ACCOUNTING'] as const
+import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from '@/access/team-member-access'
+import { TeamMemberSheetContent } from './TeamMemberSheetContent'
 
 type InviteMemberFormState = {
   email: string
@@ -52,11 +53,6 @@ const defaultInviteMemberFormState: InviteMemberFormState = {
 
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function getDisplayName(member: TenantMember) {
-  const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
-  return fullName || member.email
 }
 
 /** Name with the e-mail below it; an unnamed member shows the e-mail once. */
@@ -118,6 +114,8 @@ function sortMembers(
 
 export function TeamSettingsTab() {
   const { t } = useTranslation('settings')
+  const { user, claims } = useAuth()
+  const callerRole = claims?.role
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = useTenantMembers({
     includeInactive: true,
@@ -130,6 +128,10 @@ export function TeamSettingsTab() {
   const [inviteFormState, setInviteFormState] = React.useState<InviteMemberFormState>(defaultInviteMemberFormState)
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+
+  const selectedAccess = selectedMember
+    ? getTeamMemberAccess(selectedMember, { email: user?.email, role: callerRole })
+    : null
 
   const members = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
@@ -188,6 +190,17 @@ export function TeamSettingsTab() {
       setSelectedMember(updatedMember)
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('team.toast.statusFailed')))
+    }
+  }
+
+  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole) => {
+    if (nextRole === member.role) return
+    try {
+      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole } })
+      setSelectedMember(updatedMember)
+      toast.success(t('team.toast.roleUpdated'))
+    } catch (updateError: unknown) {
+      toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
     }
   }
 
@@ -289,7 +302,7 @@ export function TeamSettingsTab() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TEAM_ROLE_OPTIONS.map((role) => (
+                  {getSelectableRoles(callerRole).map((role) => (
                     <SelectItem key={role} value={role}>
                       {formatTenantMemberRole(role)}
                     </SelectItem>
@@ -316,60 +329,15 @@ export function TeamSettingsTab() {
             </SheetDescription>
           </SheetHeader>
 
-          {selectedMember ? (
-            <div className='space-y-6'>
-              <div className='space-y-1'>
-                <p className='text-sm font-medium text-foreground'>{getDisplayName(selectedMember)}</p>
-                <p className='text-sm text-muted-foreground'>{selectedMember.email}</p>
-              </div>
-
-              <div className='space-y-2'>
-                <Label>{t('team.sheet.role')}</Label>
-                <Select
-                  value={selectedMember.role}
-                  disabled={updateMutation.isPending}
-                  onValueChange={async (nextRole) => {
-                    if (nextRole === selectedMember.role) return
-                    try {
-                      const updatedMember = await updateMutation.mutateAsync({
-                        id: selectedMember.id,
-                        data: { role: nextRole as TenantMemberRole },
-                      })
-                      setSelectedMember(updatedMember)
-                      toast.success(t('team.toast.roleUpdated'))
-                    } catch (updateError: unknown) {
-                      toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
-                    }
-                  }}
-                >
-                  <SelectTrigger aria-label={t('team.sheet.roleAria')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TEAM_ROLE_OPTIONS.map((role) => (
-                      <SelectItem key={role} value={role}>
-                        {formatTenantMemberRole(role)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className='space-y-2'>
-                <Label>{t('team.sheet.status')}</Label>
-                <StatusBadge status={selectedMember.isActive ? 'ACTIVE' : 'INACTIVE'} />
-              </div>
-
-              <SheetFooter>
-                <Button
-                  variant={selectedMember.isActive ? 'destructive' : 'default'}
-                  onClick={() => void handleToggleActive(selectedMember)}
-                  disabled={updateMutation.isPending}
-                >
-                  {selectedMember.isActive ? t('team.sheet.deactivate') : t('team.sheet.reactivate')}
-                </Button>
-              </SheetFooter>
-            </div>
+          {selectedMember && selectedAccess ? (
+            <TeamMemberSheetContent
+              member={selectedMember}
+              access={selectedAccess}
+              callerRole={callerRole}
+              isPending={updateMutation.isPending}
+              onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
+              onToggleActive={() => void handleToggleActive(selectedMember)}
+            />
           ) : null}
         </SheetContent>
       </Sheet>

@@ -628,10 +628,13 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // passes authorizedSiteIds). That lookup is constant per request, so it does not
   // change the per-quantity growth this bound guards. AUT-1185: ship and receive
   // write the ledger, which now resolves the principal's user id once (+1 statement).
+  // AUT-1679: the transfer reads include each line's catalog item (sku + name) as one
+  // batched relation query per read, and an action reads the transfer twice (+2 statements),
+  // independent of the line count.
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 15, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 27, groupsPerExtraQuantity: 2 },
-    receive: { equalQuantityStatements: 28, groupsPerExtraQuantity: 2 },
+    approve: { equalQuantityStatements: 17, groupsPerExtraQuantity: 1 },
+    ship: { equalQuantityStatements: 29, groupsPerExtraQuantity: 2 },
+    receive: { equalQuantityStatements: 30, groupsPerExtraQuantity: 2 },
   } as const;
 
   it.each(['approve', 'ship', 'receive'] as const)(

@@ -113,6 +113,48 @@ describe('Legal entity seller identity (e2e)', () => {
       .expect(400);
   });
 
+  it('keeps saved address fields when a later PATCH is rejected with field issues', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId },
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/legal-entities/${entity.id}`)
+      .set('Authorization', authHeader(tenantA))
+      .send({ addressStreet: 'Annenstraße 12', addressZip: '8020', addressCity: 'Graz' })
+      .expect(200);
+
+    const rejected = await request(app.getHttpServer())
+      .patch(`/legal-entities/${entity.id}`)
+      .set('Authorization', authHeader(tenantA))
+      .send({ iban: 'AT61 1904 3002 3457 3200', vatId: 'ATU1234' })
+      .expect(400);
+
+    expect(rejected.body.code).toBe('LEGAL_ENTITY_VALIDATION_FAILED');
+    expect(rejected.body.field_issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'iban', code: 'LEGAL_ENTITY_IBAN_INVALID' }),
+        expect.objectContaining({ field: 'vatId', code: 'LEGAL_ENTITY_VAT_ID_INVALID' }),
+      ]),
+    );
+
+    const reloaded = await request(app.getHttpServer())
+      .get('/legal-entities')
+      .set('Authorization', authHeader(tenantA))
+      .expect(200);
+    const stored = (reloaded.body as Array<Record<string, unknown>>).find(
+      (item) => item.id === entity.id,
+    );
+    expect(stored).toMatchObject({
+      address_street: 'Annenstraße 12',
+      address_zip: '8020',
+      address_city: 'Graz',
+      iban: null,
+      vat_id: null,
+    });
+  });
+
   it('forbids non-admin members from updating seller settings', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
     const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
