@@ -230,6 +230,104 @@
       "failed": "Failed to update item"
     }
   },
+  "inventoryCounts": {
+    "list": {
+      "title": "Stocktakes",
+      "newCount": "New stocktake",
+      "saveViewTitle": "Stocktakes",
+      "searchPlaceholder": "Search stocktakes…",
+      "columns": {
+        "countNumber": "Stocktake #",
+        "scope": "Scope",
+        "status": "Status",
+        "effectiveDate": "Effective date",
+        "progress": "Progress"
+      }
+    },
+    "scope": {
+      "SITE": "Whole site",
+      "WAREHOUSE": "Warehouse",
+      "LOCATION_SUBTREE": "Location subtree",
+      "ITEM_LIST": "Item list"
+    },
+    "progress": "{{counted}} of {{total}} counted",
+    "create": {
+      "title": "New stocktake",
+      "scope": "Scope",
+      "location": "Location",
+      "pickLocation": "Pick a location",
+      "items": "Items",
+      "itemSearchPlaceholder": "Search items…",
+      "removeItem": "Remove {{sku}}",
+      "pickItems": "Pick items",
+      "pickDate": "Pick an effective date",
+      "effectiveDate": "Effective date",
+      "blindCount": "Blind count",
+      "submit": "Create"
+    },
+    "actions": {
+      "open": "Open",
+      "complete": "Complete",
+      "post": "Post",
+      "cancel": "Cancel",
+      "print": "Print count sheet"
+    },
+    "detail": {
+      "back": "Back to stocktakes",
+      "loading": "Loading stocktake…",
+      "notFound": "Stocktake not found.",
+      "blind": "Blind",
+      "progress": "Progress",
+      "blindHintLabel": "Blind count hint",
+      "blindHint": "On a blind count, expected quantities stay hidden until completion.",
+      "noCounters": "No counters yet.",
+      "counterStats": "{{lines}} lines, {{entries}} entries",
+      "counterFinished": "Finished",
+      "unknownCounter": "Unknown",
+      "lines": "Lines",
+      "linesHintLabel": "Counting hint",
+      "linesHint": "A recount adds an entry; earlier entries stay.",
+      "emptyDraft": "Lines appear once the stocktake is open.",
+      "emptyLines": "No lines.",
+      "expected": "Expected",
+      "hidden": "Hidden",
+      "counted": "Counted",
+      "difference": "Difference",
+      "value": "Value",
+      "enter": "Enter",
+      "countedAria": "Counted quantity {{sku}} in {{location}}",
+      "invalidQuantity": "Enter a quantity of 0 or more.",
+      "showTrail": "Count trail ({{count}})",
+      "trail": "Count trail",
+      "sourceScanner": "Scanner",
+      "sourceWeb": "Web"
+    },
+    "post": {
+      "title": "Post differences",
+      "summary": "{{count}} lines with a difference, value {{value}}.",
+      "blocked": "Nothing posted. Stock would fall below reserved:"
+    },
+    "print": {
+      "title": "Count sheet {{number}}",
+      "location": "Location",
+      "item": "Item"
+    },
+    "errors": {
+      "listLoadFailed": "Could not load stocktakes.",
+      "detailLoadFailed": "Could not load the stocktake.",
+      "createFailed": "Could not create the stocktake.",
+      "openFailed": "Could not open the stocktake.",
+      "completeFailed": "Could not complete the stocktake.",
+      "postFailed": "Could not post the stocktake.",
+      "cancelFailed": "Could not cancel the stocktake.",
+      "entryFailed": "Could not save the count."
+    },
+    "cancelConfirm": {
+      "title": "Cancel stocktake?",
+      "description": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake"
+    }
+  },
   "stockTransfers": {
     "list": {
       "title": "Transfers",

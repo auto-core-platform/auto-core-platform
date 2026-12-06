@@ -11,6 +11,8 @@ import {
   createMockCustomerDetailResponse,
   createMockEmployee,
   createMockFinanceSettings,
+  createMockInventoryCount,
+  createMockInventoryCountLine,
   createMockInventoryItem,
   createMockLaborCategory,
   createMockLaborOperation,
@@ -371,6 +373,33 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/vendors', createMockListResponse([]));
     },
     ready: titleReady(),
+  },
+  {
+    name: 'inventory counts list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['inventory counts list'],
+    mock: async (page) => {
+      await mockApi(page, '/api/inventory-counts', [
+        createMockInventoryCount({ id: A11Y_SMOKE_IDS.inventoryCount, status: 'COUNTING', lineCount: 3, countedLineCount: 1 }),
+      ]);
+    },
+    ready: titleReady(inventoryDe.inventoryCounts.list.title),
+  },
+  {
+    name: 'inventory count detail',
+    path: A11Y_SMOKE_PATHS_BY_NAME['inventory count detail'],
+    mock: async (page) => {
+      await mockApi(
+        page,
+        `/api/inventory-counts/${A11Y_SMOKE_IDS.inventoryCount}`,
+        createMockInventoryCount({
+          id: A11Y_SMOKE_IDS.inventoryCount,
+          status: 'COUNTING',
+          lineCount: 1,
+          lines: [createMockInventoryCountLine()],
+        }),
+      );
+    },
+    ready: titleReady('IV-2026-0001'),
   },
   {
     name: 'open campaigns list',

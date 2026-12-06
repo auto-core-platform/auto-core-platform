@@ -4,6 +4,7 @@ export const A11Y_SMOKE_IDS = {
   workshopOrder: 'ws-a11y-1',
   purchaseOrder: 'po-a11y-1',
   vendor: 'vendor-a11y-1',
+  inventoryCount: 'count-a11y-1',
 } as const;
 
 export const A11Y_SMOKE_PATHS_BY_NAME = {
@@ -23,6 +24,8 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'inventory list': '/inventory',
   'vehicle stock list': '/vehicle-stock',
   'vendors list': '/vendors',
+  'inventory counts list': '/inventory-counts',
+  'inventory count detail': `/inventory-counts/${A11Y_SMOKE_IDS.inventoryCount}`,
   'open campaigns list': '/vehicles/open-campaigns',
   'bank reconciliation': '/finance/bank-reconciliation',
   'booking requests': '/workshop/booking-requests',

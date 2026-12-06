@@ -1,0 +1,108 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { i18n } from '@/lib/i18n'
+import { parseHttpError } from '@/lib/error-utils'
+import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
+import { fetchWithAuth } from './client'
+import type { components } from './generated/openapi'
+
+export const inventoryCountKeys = {
+  all: ['inventory-counts'] as const,
+  list: () => [...inventoryCountKeys.all, 'list'] as const,
+  detail: (countId: string) => [...inventoryCountKeys.all, 'detail', countId] as const,
+} as const
+
+export type InventoryCount = components['schemas']['InventoryCountResponseDto']
+export type InventoryCountLine = components['schemas']['InventoryCountLineResponseDto']
+export type InventoryCountEntry = components['schemas']['InventoryCountEntryResponseDto']
+export type CreateInventoryCountPayload = components['schemas']['CreateInventoryCountDto']
+export type InventoryCountStatus = InventoryCount['status']
+export type InventoryCountScope = InventoryCount['scope']
+
+const INVENTORY_COUNT_API = '/api/inventory-counts'
+
+async function readCount(response: Response, fallback: string): Promise<InventoryCount> {
+  if (!response.ok) throw await parseHttpError(response, fallback)
+  return (await response.json()) as InventoryCount
+}
+
+export function useInventoryCounts() {
+  return useQuery<InventoryCount[]>({
+    queryKey: inventoryCountKeys.list(),
+    queryFn: async () => {
+      const response = await fetchWithAuth(INVENTORY_COUNT_API)
+      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.listLoadFailed'))
+      return (await response.json()) as InventoryCount[]
+    },
+  })
+}
+
+export function inventoryCountDetailQueryOptions(countId: string) {
+  return {
+    queryKey: inventoryCountKeys.detail(countId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}`)
+      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.detailLoadFailed'))
+      return (await response.json()) as InventoryCount
+    },
+    staleTime: DETAIL_PREFETCH_STALE_MS,
+    gcTime: DETAIL_PREFETCH_GC_MS,
+  }
+}
+
+export function useInventoryCount(countId: string) {
+  return useQuery({ ...inventoryCountDetailQueryOptions(countId), enabled: Boolean(countId) })
+}
+
+async function settle(queryClient: ReturnType<typeof useQueryClient>, count: InventoryCount) {
+  queryClient.setQueryData(inventoryCountKeys.detail(count.id), count)
+  await queryClient.invalidateQueries({ queryKey: inventoryCountKeys.all })
+}
+
+export function useCreateInventoryCount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...inventoryCountKeys.all, 'create'],
+    mutationFn: async (payload: CreateInventoryCountPayload) =>
+      readCount(
+        await fetchWithAuth(INVENTORY_COUNT_API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
+        i18n.t('inventory:inventoryCounts.errors.createFailed'),
+      ),
+    onSuccess: (count) => settle(queryClient, count),
+  })
+}
+
+export type InventoryCountAction = 'open' | 'complete' | 'post' | 'cancel'
+
+export function useInventoryCountAction(countId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...inventoryCountKeys.all, 'action'],
+    mutationFn: async (action: InventoryCountAction) =>
+      readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, { method: 'POST' }),
+        i18n.t(`inventory:inventoryCounts.errors.${action}Failed`),
+      ),
+    onSuccess: (count) => settle(queryClient, count),
+  })
+}
+
+export function useWriteInventoryCountEntry(countId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...inventoryCountKeys.all, 'entry'],
+    mutationFn: async (input: { lineId: string; quantity: number }) =>
+      readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/lines/${input.lineId}/entries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantity: input.quantity }),
+        }),
+        i18n.t('inventory:inventoryCounts.errors.entryFailed'),
+      ),
+    onSuccess: (count) => settle(queryClient, count),
+  })
+}
