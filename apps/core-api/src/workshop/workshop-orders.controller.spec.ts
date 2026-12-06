@@ -4,7 +4,6 @@ import { WorkshopInvoiceService } from './workshop-invoice.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
-import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 
@@ -20,10 +19,7 @@ describe('WorkshopOrdersController', () => {
         { provide: WorkshopOrderListService, useValue: {} },
         { provide: PermissionResolver, useValue: {} },
       ],
-    })
-      .overrideGuard(PermissionGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    }).compile();
 
     const controller = module.get(WorkshopOrdersController);
     const dto = asFake<Parameters<WorkshopOrdersController['create']>[0]>({
