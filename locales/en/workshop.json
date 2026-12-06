@@ -886,7 +886,9 @@
     "chip": {
       "starts": "Starts {{time}}",
       "onFloor": "Already on the floor",
-      "noPlate": "No plate"
+      "noPlate": "No plate",
+      "overdueSince": "Overdue since {{date}}",
+      "occupiedSince": "Occupied since {{date}}"
     },
     "page": {
       "title": "Workshop Capacity",
