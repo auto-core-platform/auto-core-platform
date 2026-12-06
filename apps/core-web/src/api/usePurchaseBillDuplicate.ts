@@ -13,7 +13,7 @@ export interface DuplicateBillMatch {
 export function useDuplicateBillNumber(vendorId: string, vendorInvoiceNumber: string, excludeId?: string) {
     const number = vendorInvoiceNumber.trim()
     return useQuery<DuplicateBillMatch | null>({
-        queryKey: [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null],
+        queryKey: purchaseInvoiceKeys.duplicateCheck(vendorId, number, excludeId),
         enabled: Boolean(vendorId) && number.length > 0,
         staleTime: 0,
         queryFn: async () => {
