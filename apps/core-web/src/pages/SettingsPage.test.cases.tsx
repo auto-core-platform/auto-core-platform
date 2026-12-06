@@ -142,3 +142,52 @@ describe('SettingsPage storage locations: Kundenlager (AUT-2088)', () => {
     }))
   })
 })
+
+describe('SettingsPage storage locations: Bereitstellungsbehälter (AUT-2044)', () => {
+  const selectTote = async () => {
+    const form = deSettings.storageLocations.form
+    fireEvent.change(await screen.findByLabelText(form.name), { target: { value: 'Behälter' } })
+    fireEvent.change(screen.getByLabelText(form.code), { target: { value: 'TOTE' } })
+    fireEvent.click(screen.getByRole('combobox', { name: form.type }))
+    fireEvent.click(await screen.findByRole('option', { name: deSettings.storageLocations.types.staging_tote }))
+  }
+
+  it('creates a single staging_tote', async () => {
+    accessState.role = 'ADMIN'
+    createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
+    renderSettingsRouter('/settings/locations')
+    await selectTote()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.form.submit }))
+    await waitFor(() => expect(createLocationResult.mutateAsync).toHaveBeenCalledWith({
+      name: 'Behälter', code: 'TOTE', type: 'staging_tote', parentId: undefined,
+    }))
+  })
+
+  it('creates a numbered series of staging totes', async () => {
+    accessState.role = 'ADMIN'
+    createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
+    renderSettingsRouter('/settings/locations')
+    await selectTote()
+    const series = deSettings.storageLocations.series
+    fireEvent.click(screen.getByLabelText(series.toggle))
+    fireEvent.change(screen.getByLabelText(series.to), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: series.submit }))
+    await waitFor(() => expect(createLocationResult.mutateAsync).toHaveBeenCalledTimes(3))
+    expect(createLocationResult.mutateAsync).toHaveBeenLastCalledWith({
+      name: 'Behälter 003', code: 'TOTE-003', type: 'staging_tote', parentId: undefined,
+    })
+  })
+
+  it('rejects an invalid series range without calling the API', async () => {
+    accessState.role = 'ADMIN'
+    createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
+    renderSettingsRouter('/settings/locations')
+    await selectTote()
+    const series = deSettings.storageLocations.series
+    fireEvent.click(screen.getByLabelText(series.toggle))
+    fireEvent.change(screen.getByLabelText(series.to), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: series.submit }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(createLocationResult.mutateAsync).not.toHaveBeenCalled()
+  })
+})

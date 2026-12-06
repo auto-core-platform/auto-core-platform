@@ -9,6 +9,7 @@ import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
+import { buildLocationSeries, MAX_LOCATION_SERIES } from "@/lib/location-series"
 import { useLocationTree, useCreateLocation, useDeleteLocation, type StorageLocation, type LocationType } from "@/api/locations"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -147,9 +148,47 @@ function StorageLocationsTab() {
         type: 'warehouse' as LocationType,
         parentId: ''
     })
+    const [seriesEnabled, setSeriesEnabled] = React.useState(false)
+    const [seriesRange, setSeriesRange] = React.useState({ from: '1', to: '50' })
+    const isTote = newItem.type === 'staging_tote'
+
+    const handleCreateSeries = async () => {
+        const series = buildLocationSeries({
+            name: newItem.name,
+            code: newItem.code,
+            from: Number(seriesRange.from),
+            to: Number(seriesRange.to),
+        })
+        if (!series.ok) {
+            toast.error(t(`storageLocations.series.errors.${series.error}`, { max: MAX_LOCATION_SERIES }))
+            return
+        }
+        let created = 0
+        try {
+            for (const entry of series.entries) {
+                await createMutation.mutateAsync({
+                    name: entry.name,
+                    code: entry.code,
+                    type: newItem.type,
+                    parentId: newItem.parentId || undefined,
+                })
+                created += 1
+            }
+            toast.success(t('storageLocations.series.created', { count: created }))
+            setNewItem({ name: '', code: '', type: 'warehouse', parentId: '' })
+            refetch()
+        } catch (error: unknown) {
+            if (created > 0) refetch()
+            toast.error(getErrorMessage(error, t('storageLocations.series.failed', { count: created })))
+        }
+    }
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (isTote && seriesEnabled) {
+            await handleCreateSeries()
+            return
+        }
         try {
             await createMutation.mutateAsync({
                 name: newItem.name,
@@ -251,6 +290,7 @@ function StorageLocationsTab() {
                                         <SelectItem value="shelf">{t('storageLocations.types.shelf')}</SelectItem>
                                         <SelectItem value="bin">{t('storageLocations.types.bin')}</SelectItem>
                                         <SelectItem value="customer_storage">{t('storageLocations.types.customer_storage')}</SelectItem>
+                                        <SelectItem value="staging_tote">{t('storageLocations.types.staging_tote')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -276,9 +316,49 @@ function StorageLocationsTab() {
                                 </Select>
                             </div>
 
-                            <Button type="submit" className="w-full" disabled={createMutation.isPending}>
+                            {isTote && (
+                                <div className="space-y-2">
+                                    <label className="flex items-center gap-2 text-sm font-medium min-h-11">
+                                        <input
+                                            type="checkbox"
+                                            className="h-4 w-4"
+                                            checked={seriesEnabled}
+                                            onChange={e => setSeriesEnabled(e.target.checked)}
+                                        />
+                                        {t('storageLocations.series.toggle')}
+                                    </label>
+                                    {seriesEnabled && (
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div className="space-y-1">
+                                                <label htmlFor="location-series-from" className="text-sm font-medium">{t('storageLocations.series.from')}</label>
+                                                <Input
+                                                    id="location-series-from"
+                                                    type="number"
+                                                    min={0}
+                                                    className="min-h-11"
+                                                    value={seriesRange.from}
+                                                    onChange={e => setSeriesRange({ ...seriesRange, from: e.target.value })}
+                                                />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <label htmlFor="location-series-to" className="text-sm font-medium">{t('storageLocations.series.to')}</label>
+                                                <Input
+                                                    id="location-series-to"
+                                                    type="number"
+                                                    min={0}
+                                                    className="min-h-11"
+                                                    value={seriesRange.to}
+                                                    onChange={e => setSeriesRange({ ...seriesRange, to: e.target.value })}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            <Button type="submit" className="w-full max-md:min-h-11" disabled={createMutation.isPending}>
                                 {createMutation.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
-                                {t('storageLocations.form.submit')}
+                                {isTote && seriesEnabled ? t('storageLocations.series.submit') : t('storageLocations.form.submit')}
                             </Button>
                         </form>
                     </CardContent>

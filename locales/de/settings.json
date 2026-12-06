@@ -225,7 +225,7 @@
       "shelf": "Regal",
       "bin": "Fach",
       "customer_storage": "Kundenlager",
-      "staging_tote": "Bereitstellungsbox",
+      "staging_tote": "Bereitstellungsbehälter",
       "vehicle_lot": "Fahrzeugstellplatz",
       "in_transit": "Unterwegs"
     },
@@ -236,6 +236,19 @@
       "createFailed": "Lagerort konnte nicht angelegt werden",
       "deleted": "Lagerort gelöscht",
       "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+    },
+    "series": {
+      "toggle": "Als Serie anlegen",
+      "from": "Von",
+      "to": "Bis",
+      "submit": "Serie anlegen",
+      "created": "{{count}} Behälter angelegt",
+      "failed": "Serie abgebrochen nach {{count}} Behältern",
+      "errors": {
+        "invalidRange": "Ungültiger Nummernkreis",
+        "tooMany": "Maximal {{max}} pro Serie",
+        "missingPrefix": "Name und Code angeben"
+      }
     }
   },
   "marginRules": {

@@ -6,6 +6,8 @@ import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability, workshopKeys } from '@/api/workshop'
+import { Link } from 'react-router-dom'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
@@ -144,6 +146,29 @@ function PickDrawerNotEligibleNotice({
     <div className='rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning flex items-start gap-2'>
       <MapPin className='h-4 w-4 mt-0.5 shrink-0' />
       {t('pick.drawer.notEligible')}
+    </div>
+  )
+}
+
+function ToteEmptyState() {
+  const { t } = useTranslation('workshop')
+  const canCreateTote = can(useAccess(), 'stock.location.manage')
+  return (
+    <div className='space-y-1 px-3 py-2 text-left text-sm'>
+      <p>{t('pick.drawer.noTote')}</p>
+      {canCreateTote ? (
+        <>
+          <p className='text-muted-foreground'>{t('pick.drawer.noToteHint')}</p>
+          <Link
+            to='/settings/locations'
+            className='inline-flex min-h-11 items-center font-medium underline underline-offset-4'
+          >
+            {t('pick.drawer.createTote')}
+          </Link>
+        </>
+      ) : (
+        <p className='text-muted-foreground'>{t('pick.drawer.noToteNoAccess')}</p>
+      )}
     </div>
   )
 }
@@ -411,7 +436,9 @@ function WorkshopOrderPickDrawerBody({
                     aria-label={t('pick.drawer.searchToteAria')}
                   />
                   <CommandList>
-                    <CommandEmpty>{t('pick.drawer.noTote')}</CommandEmpty>
+                    <CommandEmpty>
+                    <ToteEmptyState />
+                  </CommandEmpty>
                     <CommandGroup>
                       {stagingTotes.map((location) => (
                         <CommandItem

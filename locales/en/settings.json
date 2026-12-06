@@ -236,6 +236,19 @@
       "createFailed": "Failed to create location",
       "deleted": "Location deleted",
       "deleteFailed": "Failed to delete location"
+    },
+    "series": {
+      "toggle": "Create as series",
+      "from": "From",
+      "to": "To",
+      "submit": "Create series",
+      "created": "{{count}} totes created",
+      "failed": "Series stopped after {{count}} totes",
+      "errors": {
+        "invalidRange": "Invalid number range",
+        "tooMany": "Max. {{max}} per series",
+        "missingPrefix": "Enter name and code"
+      }
     }
   },
   "marginRules": {
