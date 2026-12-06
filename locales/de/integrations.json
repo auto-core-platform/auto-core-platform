@@ -23,7 +23,8 @@
       "A20705": "Teile im Werkstattauftrag hinzufügen.",
       "A20706": "Für diese Position ist kein Bestand reserviert.",
       "A20707": "Es ist keine freie Werkstattkiste vorhanden.",
-      "A20708": "Nicht alle Positionen sind vollständig verfügbar. Es wurde nichts entnommen."
+      "A20708": "Nicht alle Positionen sind vollständig verfügbar. Es wurde nichts entnommen.",
+      "A10502": "Die Zählmenge ist keine gültige Zahl."
     },
     "orders": {
       "serviceOrder": "Werkstattauftrag",
