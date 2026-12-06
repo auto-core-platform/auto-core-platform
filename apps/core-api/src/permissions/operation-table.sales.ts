@@ -363,6 +363,30 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'DunningBlockController.setCustomerBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'DunningBlockController.clearCustomerBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'DunningBlockController.setInvoiceBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'DunningBlockController.clearInvoiceBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
   'BankReconciliationController.listSuggestions': op(
     'bank_reconciliation.read',
     ADMINS,
