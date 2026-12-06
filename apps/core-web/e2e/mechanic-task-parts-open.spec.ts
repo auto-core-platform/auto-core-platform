@@ -1,0 +1,133 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+
+/**
+ * AUT-1479: open part lines are visible on the task before "Abschließen" is tapped, and a refused completion names the parts.
+ */
+const TASK_ID = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const taskDetailText = deWorkshop.mechanic.taskDetail
+
+const openLine = {
+  id: 'line-1',
+  type: 'PART',
+  description: 'Oil Filter – Continental',
+  qty: 2,
+  partExecutionStatus: 'PENDING_PICK',
+  blocksCompletion: true,
+}
+const issuedLine = {
+  id: 'line-2',
+  type: 'PART',
+  description: 'Engine oil 5W-30',
+  qty: 1,
+  partExecutionStatus: 'CONSUMED',
+  blocksCompletion: false,
+}
+
+function detail(lineItems: unknown[], blockedByParts: boolean) {
+  return {
+    taskId: TASK_ID,
+    taskTitle: 'Ölservice nach Herstellervorgabe',
+    taskStatus: 'IN_PROGRESS',
+    hasOpenLaborEntry: true,
+    mechanicNotes: '',
+    orderId: 'order-1',
+    orderNumber: 'WO-2026-0004',
+    reportedComplaint: null,
+    odometer: 80000,
+    vehicle: { id: 'v1', make: 'VW', model: 'Golf', year: 2018, vin: 'VIN123', plate: 'W-12345AB' },
+    bay: null,
+    sequence: 1,
+    scheduledDate: null,
+    blockedByParts,
+    lineItems,
+    createdAt: '2026-08-27T10:00:00.000Z',
+    updatedAt: '2026-08-27T10:00:00.000Z',
+  }
+}
+
+async function mockApis(page: Page, task: () => unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(task())))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+    route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+  )
+}
+
+const completeButton = (page: Page) => page.getByRole('button', { name: taskDetailText.header.complete, exact: true })
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812 },
+  { name: '1024', width: 1024, height: 768 },
+]) {
+  test.describe(`Mechanic task with open parts (AUT-1479, ${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+    test('open part is marked and Abschließen is disabled before tapping', async ({ page }, testInfo) => {
+      await mockApis(page, () => detail([openLine, issuedLine], true))
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      await expect(page.getByText('Oil Filter – Continental')).toBeVisible()
+      await expect(completeButton(page)).toBeDisabled()
+      await expect(completeButton(page)).toHaveAttribute('title', taskDetailText.header.completeBlocked)
+      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
+      await expect(page.getByRole('button', { name: taskDetailText.parts.blockedHintLabel })).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      await testInfo.attach(`mechanic-parts-open-disabled-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+
+    test('all parts issued: Abschließen is enabled and nothing is marked open', async ({ page }, testInfo) => {
+      await mockApis(page, () => detail([issuedLine], false))
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      await expect(page.getByText('Engine oil 5W-30')).toBeVisible()
+      await expect(completeButton(page)).toBeEnabled()
+      await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
+      await testInfo.attach(`mechanic-parts-issued-enabled-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  })
+}
+
+test.describe('Mechanic task completion refused by the server (AUT-1479)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('stale detail: 409 names the open part and the task reloads as blocked', async ({ page }, testInfo) => {
+    let reloaded = false
+    await mockApis(page, () => (reloaded ? detail([openLine], true) : detail([{ ...openLine, blocksCompletion: false }], false)))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/complete`), (route) => {
+      reloaded = true
+      return route.fulfill(
+        json(
+          {
+            statusCode: 409,
+            code: 'MECHANIC_TASK_PARTS_OPEN',
+            message: 'Task cannot be completed while part lines are still open.',
+            parts: 'Oil Filter – Continental ×2',
+          },
+          409,
+        ),
+      )
+    })
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    await completeButton(page).click()
+
+    const expected = deErrors.codes.MECHANIC_TASK_PARTS_OPEN.replace('{{parts}}', 'Oil Filter – Continental ×2')
+    await expect(page.getByText(expected)).toBeVisible()
+    await expect(completeButton(page)).toBeDisabled()
+    await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
+    await testInfo.attach('mechanic-parts-open-409-toast-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})

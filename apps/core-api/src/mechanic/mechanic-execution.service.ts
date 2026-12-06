@@ -32,6 +32,7 @@ import type {
   RequestPartDto,
   RequestPartResponseDto,
 } from './dto/request-part.dto.js';
+import { listBlockingPartLineIds } from '../parts-requisition/parts-requisition.helpers.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
 import {
   assertTaskAccessible,
@@ -166,6 +167,7 @@ export class MechanicExecutionService {
             description: true,
             quantity: true,
             part_execution_status: true,
+            catalog_item_id: true,
           },
         },
       },
@@ -183,7 +185,30 @@ export class MechanicExecutionService {
       select: { id: true },
     });
 
-    return mapToMechanicTaskDetail(task, openLaborEntry !== null);
+    const reservations = await this.prisma.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item: { workshop_task_id: taskId },
+      },
+      select: {
+        workshop_task_line_item_id: true,
+        status: true,
+        quantity: true,
+        quantity_consumed: true,
+        quantity_returned: true,
+        quantity_staged: true,
+      },
+    });
+    const blockingLineIds = listBlockingPartLineIds(
+      task.line_items,
+      reservations,
+    );
+
+    return mapToMechanicTaskDetail(
+      task,
+      openLaborEntry !== null,
+      blockingLineIds,
+    );
   }
 
   // ─── Execution Engine ──────────────────────────────────────────────────────

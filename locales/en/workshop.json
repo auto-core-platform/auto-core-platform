@@ -260,7 +260,8 @@
         "switchHere": "Switch Here",
         "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
-        "complete": "Complete"
+        "complete": "Complete",
+        "completeBlocked": "Parts must be issued first"
       },
       "vehicle": {
         "title": "Vehicle",
@@ -275,7 +276,10 @@
         "title": "Parts",
         "request": "Request Part",
         "empty": "No parts requested yet.",
-        "qty": "qty {{qty}}"
+        "qty": "qty {{qty}}",
+        "open": "Open",
+        "blockedHintLabel": "Note on open parts",
+        "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk."
       },
       "media": {
         "title": "Media",

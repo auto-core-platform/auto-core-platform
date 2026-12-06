@@ -214,6 +214,18 @@ describe('useTaskLifecycle', () => {
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskCompleteFailed)
       expect(mockNavigate).not.toHaveBeenCalled()
     })
+
+    it('reloads the task after a refused completion so open parts show up', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('Completion failed'))
+      mockRefetch.mockClear()
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+
+      expect(mockRefetch).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('handleSwitchConfirm', () => {

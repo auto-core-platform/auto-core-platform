@@ -157,6 +157,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
+  'MECHANIC_TASK_PARTS_OPEN',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -578,6 +580,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
+  MECHANIC_TASK_PARTS_OPEN: ['parts'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
   // Tells the client which undo gate refused, using a stable blocked-reason key.

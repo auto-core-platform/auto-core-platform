@@ -17,6 +17,7 @@ function makeState(overrides: Partial<TaskHeaderActionState> = {}): TaskHeaderAc
     switchPending: false,
     pausePending: false,
     completePending: false,
+    completeBlocked: false,
     ...overrides,
   }
 }
@@ -97,6 +98,17 @@ describe('TaskHeaderActions', () => {
     expect(screen.getByRole('button', { name: header.start })).toBeDisabled()
     expect(screen.getByRole('button', { name: header.pause })).toBeDisabled()
     expect(screen.getByRole('button', { name: header.complete })).toBeDisabled()
+  })
+
+  it('disables Complete with a reason while open parts block it', () => {
+    const handlers = makeHandlers()
+    render(<TaskHeaderActions state={makeState({ completeBlocked: true })} handlers={handlers} />)
+
+    const complete = screen.getByRole('button', { name: header.complete })
+    expect(complete).toBeDisabled()
+    expect(complete).toHaveAttribute('title', header.completeBlocked)
+    fireEvent.click(complete)
+    expect(handlers.onComplete).not.toHaveBeenCalled()
   })
 
   it('calls each handler when its button is clicked', () => {

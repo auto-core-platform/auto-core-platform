@@ -80,7 +80,7 @@ export function MechanicTaskDetailView({
         task={task}
         isDone={capabilities.isDone}
         onBack={() => navigate("/mechanic/queue")}
-        actionState={buildTaskHeaderActionState(capabilities, lifecycle)}
+        actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts)}
         actionHandlers={{
           onStart: () => void lifecycle.handleStart(),
           onOpenSwitch: () => {
@@ -137,6 +137,7 @@ export function MechanicTaskDetailView({
       <PartsSection
         partItems={partItems}
         isDone={capabilities.isDone}
+        blockedByParts={task.blockedByParts}
         onRequestPart={partRequest.openRequestPart}
       />
 

@@ -9,8 +9,24 @@ import {
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import {
   isTaskBlockedByParts,
+  listBlockingPartLineIds,
   type TaskPartsGateState,
 } from '../parts-requisition/parts-requisition.helpers.js';
+
+export const MECHANIC_TASK_PARTS_OPEN = 'MECHANIC_TASK_PARTS_OPEN';
+
+/** 409 naming the open part lines (`Oil Filter ×2, ...`) so the mechanic knows whom to call. */
+export function mechanicTaskPartsOpenConflict(
+  parts: ReadonlyArray<{ description: string; quantity: unknown }>,
+): ConflictException {
+  return new ConflictException({
+    code: MECHANIC_TASK_PARTS_OPEN,
+    message: 'Task cannot be completed while part lines are still open.',
+    parts: parts
+      .map((part) => `${part.description} ×${Number(part.quantity)}`)
+      .join(', '),
+  });
+}
 
 /**
  * Maps a `LaborPauseReason` to the resulting `WorkshopTaskStatus` for that
@@ -202,7 +218,13 @@ export async function completeLaborAndTask(
   const lines =
     (await tx.workshopTaskLineItem.findMany({
       where: { tenant_id: tenantId, workshop_task_id: taskId },
-      select: { part_execution_status: true, catalog_item_id: true },
+      select: {
+        id: true,
+        description: true,
+        quantity: true,
+        part_execution_status: true,
+        catalog_item_id: true,
+      },
     })) ?? [];
   const reservations =
     (await tx.partsReservation.findMany({
@@ -211,6 +233,7 @@ export async function completeLaborAndTask(
         workshop_task_line_item: { workshop_task_id: taskId },
       },
       select: {
+        workshop_task_line_item_id: true,
         status: true,
         quantity: true,
         quantity_consumed: true,
@@ -224,8 +247,9 @@ export async function completeLaborAndTask(
       reservations,
     } satisfies TaskPartsGateState)
   ) {
-    throw new ConflictException(
-      'Task cannot be completed while part lines or reservations are still active.',
+    const blockingIds = listBlockingPartLineIds(lines, reservations);
+    throw mechanicTaskPartsOpenConflict(
+      lines.filter((line) => blockingIds.has(line.id)),
     );
   }
 

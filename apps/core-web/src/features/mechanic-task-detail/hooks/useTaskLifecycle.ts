@@ -72,6 +72,8 @@ export interface ExecuteTaskCompleteParams {
   completeTask: ReturnType<typeof useCompleteTask>
   cancelPendingSave: () => void
   onSuccess: () => void
+  /** Reloads the task after a refused completion so the open parts show up. */
+  refetch?: () => Promise<unknown>
 }
 
 export async function executeTaskComplete({
@@ -79,6 +81,7 @@ export async function executeTaskComplete({
   completeTask,
   cancelPendingSave,
   onSuccess,
+  refetch,
 }: ExecuteTaskCompleteParams): Promise<void> {
   cancelPendingSave()
   try {
@@ -92,6 +95,7 @@ export async function executeTaskComplete({
         i18n.t('mechanic.taskDetail.lifecycle.toast.taskCompleteFailed', { ns: 'workshop' }),
       ),
     )
+    await refetch?.()
   }
 }
 
@@ -232,6 +236,7 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
       taskId,
       completeTask,
       cancelPendingSave,
+      refetch,
       onSuccess: () => {
         onCompleted?.()
         navigate('/mechanic/queue')

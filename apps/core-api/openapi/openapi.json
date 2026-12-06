@@ -41324,13 +41324,18 @@
               "CANCELLED"
             ],
             "nullable": true
+          },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "True while this part line is not yet issued and blocks completing the task."
           }
         },
         "required": [
           "id",
           "type",
           "description",
-          "qty"
+          "qty",
+          "blocksCompletion"
         ]
       },
       "MechanicTaskDetailDto": {
@@ -41393,6 +41398,10 @@
             "type": "string",
             "nullable": true
           },
+          "blockedByParts": {
+            "type": "boolean",
+            "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -41418,6 +41427,7 @@
           "odometer",
           "vehicle",
           "sequence",
+          "blockedByParts",
           "lineItems",
           "createdAt",
           "updatedAt"

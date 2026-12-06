@@ -1399,7 +1399,8 @@
       "public": true,
       "params": [
         "sku",
-        "locationCode"
+        "locationCode",
+        "blockedLines"
       ]
     },
     "INVENTORY_REVISION_CONFLICT": {
@@ -1693,6 +1694,12 @@
     "MEASUREMENT_CONFLICT": {
       "public": true,
       "params": []
+    },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
     },
     "MESSAGE_INCOMPLETE": {
       "public": false,

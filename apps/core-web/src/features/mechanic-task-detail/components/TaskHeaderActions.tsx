@@ -20,6 +20,7 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
     switchPending,
     pausePending,
     completePending,
+    completeBlocked,
   } = state
   const { onStart, onOpenSwitch, onOpenPause, onComplete } = handlers
 
@@ -62,7 +63,8 @@ export function TaskHeaderActions({ state, handlers }: TaskHeaderActionsProps) {
         <Button
           variant="outline"
           onClick={onComplete}
-          disabled={completePending}
+          disabled={completePending || completeBlocked}
+          title={completeBlocked ? t('mechanic.taskDetail.header.completeBlocked') : undefined}
           className="min-h-11 gap-2 border-success/30 text-success hover:bg-success/10"
         >
           <CheckCircle className="h-4 w-4" />

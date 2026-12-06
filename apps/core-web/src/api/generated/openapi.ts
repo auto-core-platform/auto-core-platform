@@ -12286,6 +12286,8 @@ export interface components {
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line is not yet issued and blocks completing the task. */
+            blocksCompletion: boolean;
         };
         MechanicTaskDetailDto: {
             taskId: string;
@@ -12303,6 +12305,8 @@ export interface components {
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
+            blockedByParts: boolean;
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** Format: date-time */
             createdAt: string;
