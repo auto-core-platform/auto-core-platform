@@ -8,6 +8,12 @@ export class StockTransferLineResponseDto {
   @ApiProperty()
   catalogItemId!: string;
 
+  @ApiProperty({ type: String, nullable: true, example: 'OF-1043-VOL' })
+  sku!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Oil Filter' })
+  name!: string | null;
+
   @ApiProperty({ example: '5.000' })
   requestedQty!: string;
 

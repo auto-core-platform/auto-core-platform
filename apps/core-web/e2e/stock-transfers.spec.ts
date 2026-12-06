@@ -534,6 +534,27 @@ const QA_BINS = [
   { id: DEST_BIN_UUID, code: DEST_BIN.code, name: DEST_BIN.name, type: 'bin', siteId: GRZ_SITE_ID },
 ]
 
+type PartLabelItem = { id: string; sku: string; name: string }
+
+/** AUT-1679: the API returns each line's part number and name; mirror that in mocked transfers. */
+function withPartLabels<T extends { lines: Array<{ catalogItemId?: string }> }>(
+  transfer: T,
+  items: PartLabelItem[],
+): T {
+  return {
+    ...transfer,
+    lines: transfer.lines.map((line) => {
+      const item = items.find((entry) => entry.id === line.catalogItemId)
+      return { ...line, sku: item?.sku ?? null, name: item?.name ?? null }
+    }),
+  }
+}
+
+const DEFAULT_PART_ITEMS: PartLabelItem[] = [
+  { id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' },
+  { id: 'catalog-2', sku: 'BRAKE-02', name: 'Brake Pad' },
+]
+
 async function routeTransferDetail(
   page: Page,
   transfer: ReturnType<typeof createMockStockTransfer>,
@@ -581,7 +602,7 @@ async function routeTransferDetail(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(transfer),
+      body: JSON.stringify(withPartLabels(transfer, (options.items as PartLabelItem[] | undefined) ?? DEFAULT_PART_ITEMS)),
     })
   })
 
@@ -874,7 +895,7 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(currentTransfer),
+        body: JSON.stringify(withPartLabels(currentTransfer, DEFAULT_PART_ITEMS)),
       })
     })
 
@@ -1209,4 +1230,70 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
       contentType: 'image/png',
     })
   })
+})
+
+/** AUT-1679: part number and name come with each position, independent of the catalog size. */
+test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
+  const LARGE_CATALOG_ITEM_ID = '7aaab150-d05c-4349-b742-e3b69f39d4d7'
+
+  async function openDetail(page: Page, size: { width: number; height: number }) {
+    const inventoryRequests: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/inventory') inventoryRequests.push(request.url())
+    })
+    await page.setViewportSize(size)
+    await routeTransferDetail(
+      page,
+      createMockStockTransfer({
+        id: BIN_DETAIL_ID,
+        transferNumber: 'TR-2026-0001',
+        fromSiteId: MAIN_SITE_ID,
+        toSiteId: GRZ_SITE_ID,
+        status: 'APPROVED',
+        version: 2,
+        requestedByUserId: 'e2e-test-user',
+        lines: [
+          {
+            id: 'line-1',
+            catalogItemId: LARGE_CATALOG_ITEM_ID,
+            requestedQty: '2.000',
+            approvedQty: '2.000',
+            shippedQty: '0.000',
+            receivedQty: '0.000',
+            returnedQty: '0.000',
+            sourceLocationId: null,
+            destLocationId: null,
+          },
+        ],
+      }),
+      {
+        activeSiteId: MAIN_SITE_ID,
+        // the catalog answer does not contain the transferred part (not among the first 200)
+        items: [{ id: LARGE_CATALOG_ITEM_ID, sku: 'OF-1043-VOL', name: 'Oil Filter Volvo' }],
+      },
+    )
+    return inventoryRequests
+  }
+
+  for (const size of [
+    { width: 1280, height: 900, label: '1280' },
+    { width: 375, height: 800, label: '375' },
+  ]) {
+    test(`WHEN the part is not in the catalog answer THEN the position shows SKU and name, not the UUID, and no catalog is loaded (${size.label}px)`, async ({
+      page,
+    }, testInfo) => {
+      const inventoryRequests = await openDetail(page, size)
+
+      const row = page.locator('[data-table-row="true"]')
+      await expect(row.getByText('OF-1043-VOL')).toBeVisible()
+      await expect(row.getByText('Oil Filter Volvo')).toBeVisible()
+      await expect(page.getByText(LARGE_CATALOG_ITEM_ID)).toHaveCount(0)
+      expect(inventoryRequests.filter((url) => url.includes('pageSize=200'))).toEqual([])
+      await expectNoPageScroll(page)
+      await testInfo.attach(`stock-transfer-detail-part-label-de-${size.label}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
