@@ -75,6 +75,7 @@ type HotelEventFieldsProps = {
   onChange: (fields: HotelEventFields) => void
   requiresLocation: boolean
   storageLocations: StorageLocation[]
+  hasAnyRack: boolean
   vehicleId?: string | null
   customerId?: string | null
   preselectToday: boolean
@@ -90,6 +91,7 @@ function HotelEventFields({
   onChange,
   requiresLocation,
   storageLocations,
+  hasAnyRack,
   vehicleId,
   customerId,
   preselectToday,
@@ -114,7 +116,7 @@ function HotelEventFields({
               ))}
             </SelectContent>
           </Select>
-          <NoRackHint show={storageLocations.length === 0} />
+          <NoRackHint show={storageLocations.length === 0} otherRacksOnly={hasAnyRack} />
         </div>
       ) : null}
       <div className="space-y-2">
@@ -142,11 +144,12 @@ function HotelEventFields({
   )
 }
 
-function ActionEventSection({ fields, onChange, requiresLocation, storageLocations, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement, lastMeasuredAt }: {
+function ActionEventSection({ fields, onChange, requiresLocation, storageLocations, hasAnyRack, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement, lastMeasuredAt }: {
   fields: HotelEventFields
   onChange: (fields: HotelEventFields) => void
   requiresLocation: boolean
   storageLocations: StorageLocation[]
+  hasAnyRack: boolean
   vehicleId?: string | null
   customerId?: string | null
   action: ActionKind
@@ -159,7 +162,7 @@ function ActionEventSection({ fields, onChange, requiresLocation, storageLocatio
   return (
     <div className="space-y-3">
       <HotelEventFields fields={fields} onChange={onChange} requiresLocation={requiresLocation}
-        storageLocations={storageLocations} vehicleId={vehicleId} customerId={customerId}
+        storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId}
         preselectToday={action === 'check-in' || action === 'check-out'} disabled={pending} />
       {supportsMeasurement && <MeasurementToggle checked={includeMeasurement} disabled={pending} onChange={onIncludeMeasurement}
         lastMeasuredAt={action === 'check-out' ? (lastMeasuredAt ?? null) : undefined} />}
@@ -170,10 +173,9 @@ function ActionEventSection({ fields, onChange, requiresLocation, storageLocatio
 function useStorageLocations(action: ActionKind, currentLocationId?: string | null) {
   const requiresLocation = action === 'check-in' || action === 'move'
   const { data: locations } = useLocations({ enabled: requiresLocation })
-  const storageLocations = (locations ?? []).filter(
-    (loc) => loc.type === 'customer_storage' && loc.id !== currentLocationId,
-  )
-  return { requiresLocation, storageLocations }
+  const racks = (locations ?? []).filter((loc) => loc.type === 'customer_storage')
+  const storageLocations = racks.filter((loc) => loc.id !== currentLocationId)
+  return { requiresLocation, storageLocations, hasAnyRack: racks.length > 0 }
 }
 
 function MeasurementToggle({ checked, disabled, onChange, lastMeasuredAt }: {
@@ -242,7 +244,7 @@ function useInventoryNamespace() {
 }
 
 function useActionDialogState(action: ActionKind, currentLocationId?: string | null, vehicleId?: string | null) {
-  const { requiresLocation, storageLocations } = useStorageLocations(action, currentLocationId)
+  const { requiresLocation, storageLocations, hasAnyRack } = useStorageLocations(action, currentLocationId)
   const runAction = useTyreSetAction()
   const [eventFields, setEventFields] = useState<HotelEventFields>({
     locationId: '', odometer: '', note: '', workshopOrderId: '',
@@ -250,7 +252,7 @@ function useActionDialogState(action: ActionKind, currentLocationId?: string | n
   const [includeMeasurement, setIncludeMeasurement] = useState(false)
   const disabled = runAction.isPending || (requiresLocation && !eventFields.locationId)
   const supportsMeasurement = supportsMeasurementFor(action, vehicleId)
-  return { requiresLocation, storageLocations, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement }
+  return { requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement }
 }
 
 function supportsMeasurementFor(action: ActionKind, vehicleId?: string | null): boolean {
@@ -295,7 +297,7 @@ export function TyreSetActionDialog({
   useInventoryNamespace()
   useKeyboardInset(open)
 
-  const { requiresLocation, storageLocations, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
+  const { requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement } =
     useActionDialogState(action, currentLocationId, vehicleId)
   const { save, submit } = useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disabled, runAction })
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, disabled })
@@ -314,7 +316,7 @@ export function TyreSetActionDialog({
             <DialogTitle>{t(titleKeyByAction[action])}</DialogTitle>
           </DialogHeader>
           <ActionEventSection fields={eventFields} onChange={setEventFields} requiresLocation={requiresLocation}
-            storageLocations={storageLocations} vehicleId={vehicleId} customerId={customerId} action={action}
+            storageLocations={storageLocations} hasAnyRack={hasAnyRack} vehicleId={vehicleId} customerId={customerId} action={action}
             pending={runAction.isPending} supportsMeasurement={supportsMeasurement}
             includeMeasurement={includeMeasurement} onIncludeMeasurement={setIncludeMeasurement}
             lastMeasuredAt={lastMeasuredAt} />

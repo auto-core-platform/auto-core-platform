@@ -10,9 +10,15 @@ afterEach(cleanup)
 const a = deInventory.tyreStorage.actionDialog
 
 describe('NoRackHint', () => {
+  it('explains that only the current rack exists, without a link', () => {
+    render(<MemoryRouter><NoRackHint show otherRacksOnly /></MemoryRouter>)
+    expect(screen.getByTestId('no-rack-hint')).toHaveTextContent(a.noOtherRack)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   it('shows the reason and a link to Lagerorte when there is no rack', () => {
     render(<MemoryRouter><NoRackHint show /></MemoryRouter>)
-    expect(screen.getByText(new RegExp(a.noRack))).toBeTruthy()
+    expect(screen.getByTestId('no-rack-hint')).toHaveTextContent(a.noRack)
     expect(screen.getByRole('link', { name: a.noRackLink }).getAttribute('href')).toBe('/settings/locations')
   })
 

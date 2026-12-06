@@ -1,10 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-/** Empty state for the rack select: explains why it is empty and links to Settings → Lagerorte. */
-export function NoRackHint({ show }: { show: boolean }) {
+/** Empty state for the rack select: no rack exists yet (link to Lagerorte) or only the current one does. */
+export function NoRackHint({ show, otherRacksOnly = false }: { show: boolean; otherRacksOnly?: boolean }) {
   const { t } = useTranslation('inventory')
   if (!show) return null
+  if (otherRacksOnly) {
+    return <p className="text-sm text-muted-foreground" data-testid="no-rack-hint">{t('tyreStorage.actionDialog.noOtherRack')}</p>
+  }
   return (
     <p className="text-sm text-muted-foreground" data-testid="no-rack-hint">
       {t('tyreStorage.actionDialog.noRack')}{' '}

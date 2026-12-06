@@ -554,6 +554,7 @@
       "selectRack": "Select rack",
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
+      "noOtherRack": "No other tyre rack available.",
       "odometer": "Odometer",
       "note": "Note",
       "workshopOrderId": "Workshop order",
