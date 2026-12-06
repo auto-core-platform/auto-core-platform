@@ -39,6 +39,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
+  LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
@@ -53,6 +54,8 @@ export const CANONICAL_EN_MESSAGES = {
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
+    'The purchase data differs from the known vehicle. Please confirm the changes.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",

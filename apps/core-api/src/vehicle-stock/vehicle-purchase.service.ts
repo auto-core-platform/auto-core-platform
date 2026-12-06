@@ -83,7 +83,7 @@ export class VehiclePurchaseService {
     });
   }
 
-  async receive(id: string) {
+  async receive(id: string, confirmStockDataOverwrite?: boolean) {
     const { tenantId, siteId } = await this.currentScope();
     return this.prisma.$transaction((tx) =>
       ops.executeReceivePurchaseTx({
@@ -91,6 +91,7 @@ export class VehiclePurchaseService {
         tenantId,
         siteId,
         id,
+        confirmStockDataOverwrite,
         appendLedger: (params) => this.ledger.append(params, tx),
       }),
     );

@@ -72,6 +72,7 @@
     "dueAt": "Due",
     "triageReason": {
       "LOANER_RETURN_OVERDUE": "Loaner return overdue",
+      "LOANER_NOT_PICKED_UP": "Loaner not picked up",
       "WORKSHOP_TASK_WAITING_CUSTOMER": "Work blocked — waiting on customer",
       "ESTIMATE_AWAITING_CUSTOMER_RESPONSE": "Estimate (KVA) awaiting customer answer",
       "CUSTOMER_ESTIMATE_APPROVED": "Customer approved the estimate (KVA)",

@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -12,7 +12,6 @@ import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { useVendors } from '@/api/vendors'
 import {
   useCreateVehiclePurchase,
-  useReceiveVehiclePurchase,
   useUpdateVehiclePurchase,
   useVehiclePurchase,
   type CreateVehiclePurchaseInput,
@@ -24,6 +23,9 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+import { StockDataDiffDialog } from './StockDataDiffDialog'
+import { PurchaseYearField } from './PurchaseYearField'
+import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -48,7 +50,7 @@ const emptyForm: PurchaseForm = {
   vin: '',
   make: '',
   model: '',
-  year: String(new Date().getFullYear()),
+  year: '',
   plate: '',
   color: '',
   mileage: '',
@@ -120,7 +122,7 @@ export default function VehiclePurchasePage() {
   const { mutateAsync: createPurchase } = useCreateVehiclePurchase()
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const { mutateAsync: updatePurchase } = useUpdateVehiclePurchase(purchaseId)
-  const receivePurchase = useReceiveVehiclePurchase()
+  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId)
   const { data: vendorsResponse } = useVendors({ page: 1, pageSize: 50, filters: [] })
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const [customer, setCustomer] = useState<Customer | null>(null)
@@ -171,19 +173,6 @@ export default function VehiclePurchasePage() {
 
   const access = useActionAccess()
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
-
-  const receive = useCallback(async (targetId = purchaseId) => {
-    if (!targetId) return
-    try {
-      const received = await receivePurchase.mutateAsync(targetId)
-      toast.success(t('purchase.receivedSuccess'))
-      if (received.vehicle_id) {
-        navigate(`/vehicle-stock/${received.vehicle_id}`)
-      }
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
-    }
-  }, [navigate, purchaseId, receivePurchase, t])
 
   const purchaseRecord = useMemo(() => ({ id: purchaseId, isDraft }), [isDraft, purchaseId])
   const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
@@ -318,15 +307,11 @@ export default function VehiclePurchasePage() {
             onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))}
           />
         </label>
-        <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.year')}</span>
-          <Input
-            disabled={!isDraft}
-            type="number"
-            value={form.year}
-            onChange={(event) => setForm((current) => ({ ...current, year: event.target.value }))}
-          />
-        </label>
+        <PurchaseYearField
+          form={form}
+          disabled={!isDraft}
+          onChange={(year) => setForm((current) => ({ ...current, year }))}
+        />
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.plate')}</span>
           <Input
@@ -364,6 +349,11 @@ export default function VehiclePurchasePage() {
           />
         </label>
       </div>
+      <StockDataDiffDialog
+        diffs={stockDiffs}
+        onConfirm={() => void receive(purchaseId, true)}
+        onCancel={dismissStockDiffs}
+      />
     </div>
   )
 }

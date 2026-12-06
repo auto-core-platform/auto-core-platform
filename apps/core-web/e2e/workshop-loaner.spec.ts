@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
+import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
 
 test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   const mockFleet = [
@@ -60,6 +62,14 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     page: import('@playwright/test').Page,
     notPickedUp: unknown[] = [],
   ) {
+    for (const [path, json] of [
+      ['/api/me/sites', []],
+      ['/api/saved-views', { data: [] }],
+      ['/api/auth/scope-context', {}],
+      ['/api/workshop/orders', createMockListResponse([])],
+    ] as const) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback()
@@ -221,6 +231,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
   })
   test('not picked up reservation is listed with actions and is not overdue', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await setupLoanerRoutes(page, mockBookings.data)
     await page.goto('/workshop/loaner-vehicles')
 
@@ -230,6 +241,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     for (const name of ['Übergabe', 'Nicht erschienen', 'Stornieren']) {
       await expect(page.getByRole('button', { name })).toBeVisible()
     }
+    expect(errors).toEqual([])
     await testInfo.attach('not-picked-up-card-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -251,9 +263,23 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
-  test('no-show asks for confirmation, then posts the no-show', async ({ page }, testInfo) => {
+  test('no-show asks for confirmation, then posts the no-show and the reservation disappears', async ({
+    page,
+  }, testInfo) => {
     let noShowCalls = 0
+    const errors = trackErrors(page)
     await setupLoanerRoutes(page, mockBookings.data)
+    // Later routes win: the list is empty once the no-show was recorded.
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/not-picked-up'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: noShowCalls > 0 ? [] : mockBookings.data }),
+        })
+      },
+    )
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/no-show'),
       async (route) => {
@@ -278,7 +304,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await dialog.getByRole('button', { name: 'Nicht erschienen' }).click()
 
     await expect.poll(() => noShowCalls).toBe(1)
-    await expect(page.getByText('Nicht erschienen erfasst')).toBeVisible()
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Nicht erschienen erfasst' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    expect(errors).toEqual([])
     await testInfo.attach('no-show-recorded-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -302,6 +332,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('button', { name: 'Nicht erschienen' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Nicht erschienen' }).click()
 
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible()
     await expect(page.getByText('Nicht abgeholt', { exact: true })).toBeVisible()
     await testInfo.attach('no-show-failed-de', {
       body: await page.screenshot(),
@@ -320,4 +351,84 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       contentType: 'image/png',
     })
   })
+
+  for (const viewport of [
+    { name: 'de-1280', width: 1280, height: 800 },
+    { name: 'de-375', width: 375, height: 812 },
+  ]) {
+    test(`booking an overdue loaner vehicle shows the overdue error (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const customer = createMockCustomer({ id: 'cust-pilot', first_name: 'Max', last_name: 'Mustermann' })
+      let postBody: Record<string, unknown> | undefined
+      const errors = trackErrors(page)
+      for (const [path, json] of [
+        ['/api/me/sites', []],
+        ['/api/saved-views', { data: [] }],
+        ['/api/auth/scope-context', {}],
+      ] as const) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+      }
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([customer])),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([])),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        postBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            code: 'LOANER_VEHICLE_OVERDUE',
+            message: 'This loaner vehicle is overdue and has not been returned yet.',
+          }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Buchung', exact: true }).click()
+      await page.getByRole('combobox').first().click()
+      await page.getByRole('option', { name: /Max Mustermann/ }).click()
+      await page.getByLabel('Geplant von').fill('2026-12-07T08:00')
+      await page.getByLabel('Geplant bis').fill('2026-12-07T17:00')
+      await page.getByRole('button', { name: 'Buchung anlegen' }).click()
+
+      await expect.poll(() => postBody?.loanerVehicleId).toBe('loaner-1')
+      const toast = page.locator('[data-sonner-toast]').filter({
+        hasText: 'Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben',
+      })
+      await expect(toast).toBeVisible()
+      await expect(page.getByText('Buchung angelegt')).toHaveCount(0)
+      // Close the dialog so the settled toast is not hidden behind the overlay.
+      await page.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.waitForTimeout(600)
+      await expect(toast).toBeInViewport({ ratio: 1 })
+      // Only the intended 409 (and its browser console echo) may appear.
+      expect(
+        errors.filter((entry) => !entry.startsWith('409: ') && !entry.includes('status of 409')),
+      ).toEqual([])
+      await testInfo.attach(`loaner-booking-overdue-error-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

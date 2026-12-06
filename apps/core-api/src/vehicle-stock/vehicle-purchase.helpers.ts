@@ -255,8 +255,13 @@ export async function linkPurchaseToVehicleHelper(
 export interface UpdateStockVehicleParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
+  /** Explicit confirmation to overwrite year/make/model of the known vehicle. */
+  confirmStockDataOverwrite?: boolean;
   existing: {
     id: string;
+    make: string;
+    model: string;
+    year: number;
     plate: string | null;
     identity_resolution_generation: string | null;
     identity_resolution_token: string | null;
@@ -265,9 +270,44 @@ export interface UpdateStockVehicleParams {
   vin: string;
 }
 
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Never silently overwrite year, make or model of a known vehicle: demand the explicit flag. */
+export function assertStockDataOverwriteConfirmed(
+  existing: { make: string; model: string; year: number },
+  purchase: { make: string; model: string; year: number },
+  confirmed: boolean | undefined,
+): void {
+  if (confirmed) return;
+  if (
+    existing.year === purchase.year &&
+    sameText(existing.make, purchase.make) &&
+    sameText(existing.model, purchase.model)
+  ) {
+    return;
+  }
+  throw new ConflictException({
+    code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+    message: 'Purchase data differs from the known vehicle',
+    currentYear: String(existing.year),
+    newYear: String(purchase.year),
+    currentMake: existing.make,
+    newMake: purchase.make,
+    currentModel: existing.model,
+    newModel: purchase.model,
+  });
+}
+
 export async function updateExistingStockVehicleHelper(
   params: UpdateStockVehicleParams,
 ): Promise<void> {
+  assertStockDataOverwriteConfirmed(
+    params.existing,
+    params.purchase,
+    params.confirmStockDataOverwrite,
+  );
   const stockData = buildLotStockPayload(params.purchase, params.existing);
   const flipped = await params.tx.vehicle.updateMany({
     where: {
@@ -501,6 +541,7 @@ export async function upsertLotVehicleHelper(
   tx: Prisma.TransactionClient,
   tenantId: string,
   purchase: Prisma.VehiclePurchaseGetPayload<object>,
+  confirmStockDataOverwrite?: boolean,
 ): Promise<string> {
   const locationId = await resolveReceiveLocationIdHelper(
     tx,
@@ -526,6 +567,7 @@ export async function upsertLotVehicleHelper(
     existing,
     purchase: purchaseWithLot,
     vin,
+    confirmStockDataOverwrite,
   });
   return existing.id;
 }
@@ -673,6 +715,7 @@ export interface ExecuteReceivePurchaseParams {
   tenantId: string;
   siteId: string;
   id: string;
+  confirmStockDataOverwrite?: boolean;
   appendLedger: (params: {
     vehicleId: string;
     entryType: VehicleLedgerEntryType;
@@ -711,6 +754,7 @@ export async function executeReceivePurchaseTx(
     params.tx,
     params.tenantId,
     purchase,
+    params.confirmStockDataOverwrite,
   );
   await params.appendLedger({
     vehicleId,

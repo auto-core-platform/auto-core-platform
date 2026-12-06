@@ -1,0 +1,46 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Input } from '@/components/ui/input'
+
+/** The year has no default: flag it once the user left the field or filled the other required fields. */
+function isYearMissing(
+  form: { year: string; vin: string; make: string; model: string; purchase_price: string },
+  touched: boolean,
+): boolean {
+  if (form.year.trim()) return false
+  return touched || Boolean(form.vin && form.make && form.model && form.purchase_price)
+}
+
+export function PurchaseYearField({
+  form,
+  disabled,
+  onChange,
+}: {
+  form: { year: string; vin: string; make: string; model: string; purchase_price: string }
+  disabled: boolean
+  onChange: (year: string) => void
+}) {
+  const { t } = useTranslation('vehicleStock')
+  const [touched, setTouched] = useState(false)
+  const missing = isYearMissing(form, touched)
+  return (
+    <label className="space-y-1 text-sm">
+      <span className="text-muted-foreground">{t('purchase.year')} *</span>
+      <Input
+        disabled={disabled}
+        type="number"
+        required
+        aria-invalid={missing}
+        aria-describedby={missing ? 'purchase-year-error' : undefined}
+        value={form.year}
+        onBlur={() => setTouched(true)}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {missing ? (
+        <span id="purchase-year-error" role="alert" className="block text-sm text-destructive">
+          {t('purchase.yearRequired')}
+        </span>
+      ) : null}
+    </label>
+  )
+}

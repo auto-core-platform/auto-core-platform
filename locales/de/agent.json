@@ -72,6 +72,7 @@
     "dueAt": "Fällig",
     "triageReason": {
       "LOANER_RETURN_OVERDUE": "Leihfahrzeug-Rückgabe überfällig",
+      "LOANER_NOT_PICKED_UP": "Ersatzwagen nicht abgeholt",
       "WORKSHOP_TASK_WAITING_CUSTOMER": "Werkstatt blockiert — Kunde wartet",
       "ESTIMATE_AWAITING_CUSTOMER_RESPONSE": "Kostenvoranschlag wartet auf Kundenantwort",
       "CUSTOMER_ESTIMATE_APPROVED": "Kunde hat den Kostenvoranschlag bestätigt",

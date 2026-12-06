@@ -1,4 +1,4 @@
-import { CalendarPlus, CircleDot, ClipboardList, ReceiptText, Truck, Wrench } from 'lucide-react'
+import { CalendarPlus, CalendarSearch, CircleDot, ClipboardList, ReceiptText, Truck, Wrench } from 'lucide-react'
 import type { Access } from '@/access/access'
 import { canCreateTyreSet, canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -29,6 +29,13 @@ export function getGlobalSearchQuickActionSections(
       icon: CalendarPlus,
       label: i18n.t('nav:globalSearch.quickActions.createAppointment.label'),
       description: i18n.t('nav:globalSearch.quickActions.createAppointment.description'),
+      isAllowed: canCreateWorkshopEntry,
+    },
+    {
+      href: buildActionDialogHref(APP_ROUTE_PATHS.workshopCapacity, 'find-slot', 'hours=3'),
+      icon: CalendarSearch,
+      label: i18n.t('nav:globalSearch.quickActions.findFreeSlot.label'),
+      description: i18n.t('nav:globalSearch.quickActions.findFreeSlot.description'),
       isAllowed: canCreateWorkshopEntry,
     },
     {

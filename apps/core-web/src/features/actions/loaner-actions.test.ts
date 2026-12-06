@@ -113,7 +113,7 @@ describe('loaner registry actions', () => {
     await runMarkLoanerNoShow('b1', vi.fn().mockResolvedValue({}), t)
     expect(toast.success).toHaveBeenCalledWith('loaner.toast.noShowRecorded')
     await runMarkLoanerNoShow('b1', vi.fn().mockRejectedValue(new Error('boom')), t)
-    expect(toast.error).toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('loaner.toast.noShowFailed')
   })
 
   it('falls back to the loaner page with ?vehicle and ?action without double-confirming when cancelLoanerBooking is absent', () => {
