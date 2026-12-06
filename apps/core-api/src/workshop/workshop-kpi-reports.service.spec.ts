@@ -1017,7 +1017,7 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     snapshot: { net },
   });
   const base = {
-    employees: [{ id: 'employee-1', name: 'Alex Mechanic' }],
+    employees: [{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }],
     schedules: [schedule],
   };
   const query = {
@@ -1260,8 +1260,8 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     const items = [{ id: 'item-labor', ...invoiceItem('Service', '3.00', '100.00', '300.00', 'Labor') }];
     const { service } = reportService({
       employees: [
-        { id: 'employee-1', name: 'Alex Mechanic' },
-        { id: 'employee-2', name: 'Sam Mechanic' },
+        { id: 'employee-1', name: 'Alex Mechanic', is_active: true },
+        { id: 'employee-2', name: 'Sam Mechanic', is_active: true },
       ],
       schedules: [schedule, { ...schedule, employee_id: 'employee-2' }],
       invoices: [{ ...invoice, total_net: new Prisma.Decimal('300.00'), workshop_order: twoMechanicOrder, items }],
