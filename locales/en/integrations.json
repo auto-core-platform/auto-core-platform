@@ -25,6 +25,8 @@
       "A20706": "No stock is reserved for this line.",
       "A20707": "No free workshop tote is available.",
       "A20708": "Not all lines are fully available. Nothing was issued.",
+      "A20709": "Add parts in the sales order.",
+      "A20710": "Not enough free stock for this quantity.",
       "A10502": "The count is not a valid number.",
       "A10302": "The quantity is not a valid number.",
       "A20302": "More than ordered cannot be accepted.",
@@ -36,7 +38,10 @@
       "salesOrder": "Sales order",
       "awaitingTitle": "Not received: {{article}}",
       "awaitingDetails": "{{quantity}} {{unit}} on order, not issuable yet.",
-      "awaitingSummary": "Parts not received"
+      "awaitingSummary": "Parts not received",
+      "shortTitle": "Not complete: {{article}}",
+      "shortDetails": "{{quantity}} {{unit}} still missing.",
+      "shortSummary": "Parts missing"
     },
     "accepting": {
       "reservedTitle": "Reserved for workshop order {{order}}: {{article}}",

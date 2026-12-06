@@ -14,6 +14,8 @@ import { ScannerInventoryWriteService } from './inventory/inventory-write.servic
 import { createOrderHandlers } from './orders/order-handlers.js';
 import { ScannerOrderReadService } from './orders/order-read.service.js';
 import { ScannerOrderWriteService } from './orders/order-write.service.js';
+import { ScannerSalesOrderWriteService } from './orders/order-sales-write.service.js';
+import { SalesOrderModule } from '../../sales/sales-order/sales-order.module.js';
 import { PurchaseModule } from '../../purchase/purchase.module.js';
 import { WorkshopModule } from '../../workshop/workshop.module.js';
 import { createAcceptingHandlers } from './accepting/accepting-handlers.js';
@@ -55,6 +57,7 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     TyreStorageModule,
     WorkshopModule,
     PurchaseModule,
+    SalesOrderModule,
   ],
   controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
@@ -69,6 +72,7 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerDepotWriteService,
     ScannerOrderReadService,
     ScannerOrderWriteService,
+    ScannerSalesOrderWriteService,
     ScannerInventoryReadService,
     ScannerInventoryWriteService,
     ScannerAcceptingReadService,

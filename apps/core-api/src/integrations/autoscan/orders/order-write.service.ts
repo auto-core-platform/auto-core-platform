@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import {
-  BadRequestError,
-  NotFoundError,
-} from '../../../common/errors/application-errors.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { WorkshopPickPartsService } from '../../../workshop/workshop-pick-parts.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { orderRefusal } from './order-errors.js';
+import { findLine, type LineReference } from './order-line.js';
+import { ScannerSalesOrderWriteService } from './order-sales-write.service.js';
 import {
   ScannerOrderReadService,
   type ResolvedOrder,
@@ -18,12 +16,6 @@ import Decimal = Prisma.Decimal;
 
 /** Statuses of a workshop order that keep its tote occupied. */
 const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
-
-export type LineReference = {
-  lineId?: string;
-  number?: string;
-  jobNumber?: string;
-};
 
 /**
  * Write side of the customer order operations for workshop orders (ADR-0044 section 10). Issuing is
@@ -37,7 +29,22 @@ export class ScannerOrderWriteService {
     private readonly prisma: PrismaService,
     private readonly read: ScannerOrderReadService,
     private readonly picks: WorkshopPickPartsService,
+    private readonly sales: ScannerSalesOrderWriteService,
   ) {}
+
+  /** `InitCustomerOrder`: a sales order starts (`CONFIRMED → IN_PROGRESS`); a workshop order is unchanged. */
+  async init(order: ResolvedOrder): Promise<void> {
+    if (order.kind === 'sales') {
+      await this.sales.init(order);
+    }
+  }
+
+  /** `FinishCustomerOrder`: only a sales order changes (`IN_PROGRESS → COMPLETED` when fully picked). */
+  async finish(order: ResolvedOrder, target: ScannerSiteTarget): Promise<void> {
+    if (order.kind === 'sales') {
+      await this.sales.finish(order, target);
+    }
+  }
 
   /** Raises one line to the absolute issued total the scanner sends. */
   async updateLine(
@@ -46,7 +53,10 @@ export class ScannerOrderWriteService {
     quantities: { target: Decimal; actual: Decimal },
     target: ScannerSiteTarget,
   ): Promise<{ view: OrderView; line: OrderLineView }> {
-    const view = await this.read.load(order.id, target);
+    if (order.kind === 'sales') {
+      return this.sales.updateLine(order, line, quantities, target);
+    }
+    const view = await this.read.load(order, target);
     const current = findLine(view, line);
     if (!quantities.target.eq(current.target)) {
       throw orderRefusal('TARGET_CHANGED');
@@ -68,7 +78,7 @@ export class ScannerOrderWriteService {
         target,
       );
     }
-    const after = await this.read.load(order.id, target);
+    const after = await this.read.load(order, target);
     return { view: after, line: findLine(after, { lineId: current.id }) };
   }
 
@@ -77,7 +87,10 @@ export class ScannerOrderWriteService {
     order: ResolvedOrder,
     target: ScannerSiteTarget,
   ): Promise<void> {
-    const view = await this.read.load(order.id, target);
+    if (order.kind === 'sales') {
+      return this.sales.deliverAll(order, target);
+    }
+    const view = await this.read.load(order, target);
     const totals = new Map<string, Decimal>();
     for (const line of view.lines) {
       const missing = line.target.sub(line.actual);
@@ -136,30 +149,4 @@ export class ScannerOrderWriteService {
     }
     return tote.id;
   }
-}
-
-/** The line a request names: by its `Id`, else by article `Number` (and `JobNumber` when the article repeats). */
-export function findLine(view: OrderView, ref: LineReference): OrderLineView {
-  if (ref.lineId) {
-    const byId = view.lines.find((line) => line.id === ref.lineId);
-    if (!byId) {
-      throw new NotFoundError('Line item not found');
-    }
-    return byId;
-  }
-  if (!ref.number) {
-    throw new BadRequestError('Line item Id or Number is required');
-  }
-  const matches = view.lines.filter(
-    (line) =>
-      line.sku === ref.number &&
-      (!ref.jobNumber || line.jobId === ref.jobNumber),
-  );
-  if (matches.length === 0) {
-    throw new NotFoundError('Line item not found');
-  }
-  if (matches.length > 1) {
-    throw new BadRequestError('Line item is ambiguous');
-  }
-  return matches[0];
 }

@@ -27,3 +27,7 @@ export function parseOrderNumber(value: string): ParsedOrderNumber {
   }
   return { kind: 'plain', number: text };
 }
+
+/** The contract `Number` of a sales order: `S:` plus its order number. */
+export const salesContractNumber = (orderNumber: string): string =>
+  `${SALES_ORDER_PREFIX}${orderNumber}`;

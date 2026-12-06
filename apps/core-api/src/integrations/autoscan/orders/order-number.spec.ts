@@ -1,8 +1,16 @@
-import { parseOrderNumber, workshopContractNumber } from './order-number.js';
+import {
+  parseOrderNumber,
+  salesContractNumber,
+  workshopContractNumber,
+} from './order-number.js';
 
 describe('order numbers', () => {
   it('prefixes a workshop order number with W:', () => {
     expect(workshopContractNumber('WO-2026-0001')).toBe('W:WO-2026-0001');
+  });
+
+  it('prefixes a sales order number with S:', () => {
+    expect(salesContractNumber('SO-2026-0001')).toBe('S:SO-2026-0001');
   });
 
   it.each([

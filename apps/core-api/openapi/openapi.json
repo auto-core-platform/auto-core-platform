@@ -34222,6 +34222,16 @@
               "$ref": "#/components/schemas/SalesOrderItemResponseDto"
             }
           },
+          "scanner_number": {
+            "type": "string",
+            "example": "S:SO-2026-001",
+            "description": "The number the autoscan scanner reads from the order print."
+          },
+          "scanner_barcode_svg": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code 128 SVG of `scanner_number`."
+          },
           "invoice": {
             "nullable": true,
             "type": "object",
