@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
@@ -8,6 +8,7 @@ import PlatformTenantsPage from './PlatformTenantsPage'
 
 const createMutateAsync = vi.fn()
 const updateMutateAsync = vi.fn()
+const inviteMutateAsync = vi.fn()
 
 const platformTenantsResult = {
   data: {
@@ -37,6 +38,7 @@ vi.mock('@/api/platform-tenants', () => ({
   usePlatformTenants: vi.fn(() => platformTenantsResult),
   useCreatePlatformTenant: vi.fn(() => ({ mutateAsync: createMutateAsync, isPending: false })),
   useUpdatePlatformTenant: vi.fn(() => ({ mutateAsync: updateMutateAsync, isPending: false })),
+  useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
 }))
 
 describe('PlatformTenantsPage', () => {
@@ -157,6 +159,76 @@ describe('PlatformTenantsPage', () => {
     })
     expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('plan')
   })
+
+  it('opens the new tenant detail and invites the first admin after create', async () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+    createMutateAsync.mockResolvedValue({
+      ...platformTenantsResult.data.data[0],
+      id: 'tenant-2',
+      name: 'South Branch',
+      slug: 'south-branch',
+      memberCount: 0,
+    })
+    inviteMutateAsync.mockResolvedValue({})
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.createButton }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.name), { target: { value: 'South Branch' } })
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), { target: { value: 'south-branch' } })
+    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.createDialog.adminEmail), {
+      target: { value: 'chef@example.com' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
+
+    await waitFor(() =>
+      expect(inviteMutateAsync).toHaveBeenCalledWith({
+        id: 'tenant-2',
+        data: { email: 'chef@example.com', role: 'ADMIN' },
+      }),
+    )
+    expect(await screen.findByText(dePlatform.tenants.editSheet.title)).toBeInTheDocument()
+    expect(screen.getByTestId('platform-tenant-invite')).toBeInTheDocument()
+  })
+
+  it('invites an admin from the detail and hides the empty hint once a member exists', async () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+    inviteMutateAsync.mockResolvedValue({})
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByText('North Branch'))
+    expect(screen.queryByTestId('platform-tenant-invite-empty')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(dePlatform.tenants.invite.email), { target: { value: 'chef@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.invite.submit }))
+
+    await waitFor(() =>
+      expect(inviteMutateAsync).toHaveBeenCalledWith({
+        id: 'tenant-1',
+        data: { email: 'chef@example.com', role: 'ADMIN' },
+      }),
+    )
+  })
+
   it.each([
     { activeTenantId: 'tenant-1', locked: true },
     { activeTenantId: 'other-tenant', locked: false },

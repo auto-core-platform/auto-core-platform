@@ -2,18 +2,26 @@ import { ValidationPipe } from '@nestjs/common';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import {
   CreatePlatformTenantDto,
+  InvitePlatformTenantAdminDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
 import { PlatformAdminService } from './platform-admin.service.js';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
+import type { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 
 const mockSystemPrisma = {
   tenant: {
+    findFirst: jest.fn(),
     findMany: jest.fn(),
     count: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
   },
   $transaction: jest.fn(),
+};
+
+const mockTenantMembers = {
+  inviteIntoTenantAsPlatformAdmin: jest.fn(),
 };
 
 describe('Platform tenant DTO validation', () => {
@@ -53,7 +61,62 @@ describe('PlatformAdminService', () => {
     );
     service = new PlatformAdminService(
       mockSystemPrisma as unknown as SystemPrismaService,
+      mockTenantMembers as unknown as TenantMemberService,
     );
+  });
+
+  describe('inviteAdmin', () => {
+    const dto = { email: 'chef@example.com', role: 'ADMIN' as const };
+    const caller = { userId: 'root' } as AuthenticatedUser;
+
+    it('invites into the explicit target tenant', async () => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue({
+        id: 'tenant-2',
+        is_active: true,
+      });
+      mockTenantMembers.inviteIntoTenantAsPlatformAdmin.mockResolvedValue({
+        id: 'member-1',
+      });
+
+      await expect(service.inviteAdmin('tenant-2', dto, caller)).resolves.toEqual({
+        id: 'member-1',
+      });
+      expect(
+        mockTenantMembers.inviteIntoTenantAsPlatformAdmin,
+      ).toHaveBeenCalledWith('tenant-2', dto, caller);
+    });
+
+    it('rejects an unknown tenant with PLATFORM_TENANT_NOT_FOUND', async () => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue(null);
+
+      await expect(service.inviteAdmin('missing', dto, caller)).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_NOT_FOUND' },
+      });
+      expect(
+        mockTenantMembers.inviteIntoTenantAsPlatformAdmin,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('rejects an inactive tenant with PLATFORM_TENANT_INACTIVE', async () => {
+      mockSystemPrisma.tenant.findFirst.mockResolvedValue({
+        id: 'tenant-2',
+        is_active: false,
+      });
+
+      await expect(service.inviteAdmin('tenant-2', dto, caller)).rejects.toMatchObject({
+        response: { code: 'PLATFORM_TENANT_INACTIVE' },
+      });
+    });
+
+    it('rejects roles other than OWNER and ADMIN in the DTO', async () => {
+      const pipe = new ValidationPipe({ whitelist: true, transform: true });
+      await expect(
+        pipe.transform(
+          { email: 'chef@example.com', role: 'TECH' },
+          { type: 'body', metatype: InvitePlatformTenantAdminDto },
+        ),
+      ).rejects.toThrow();
+    });
   });
 
   it('lists tenants with membership counts in a paginated response', async () => {

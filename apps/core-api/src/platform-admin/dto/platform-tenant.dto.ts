@@ -1,6 +1,8 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEmail,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -10,6 +12,7 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TenantMemberRole } from '@prisma/client';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -72,6 +75,25 @@ export class CreatePlatformTenantDto {
   @IsNotEmpty()
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug!: string;
+}
+
+export const PLATFORM_INVITE_ROLES = [
+  TenantMemberRole.OWNER,
+  TenantMemberRole.ADMIN,
+] as const;
+
+export class InvitePlatformTenantAdminDto {
+  @ApiProperty()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({
+    enum: PLATFORM_INVITE_ROLES,
+    enumName: 'PlatformInviteRole',
+  })
+  @IsIn(PLATFORM_INVITE_ROLES)
+  role!: (typeof PLATFORM_INVITE_ROLES)[number];
 }
 
 export class UpdatePlatformTenantDto {

@@ -9,6 +9,7 @@ import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
   useCreatePlatformTenant,
+  useInvitePlatformTenantAdmin,
   usePlatformTenants,
   useUpdatePlatformTenant,
 } from '@/api/platform-tenants'
@@ -41,16 +42,19 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
 
 type TenantFormState = {
   name: string
   slug: string
+  adminEmail: string
   isActive: 'ACTIVE' | 'INACTIVE'
 }
 
 const defaultTenantFormState: TenantFormState = {
   name: '',
   slug: '',
+  adminEmail: '',
   isActive: 'ACTIVE',
 }
 
@@ -105,6 +109,7 @@ function toEditFormState(tenant: PlatformTenant): TenantFormState {
   return {
     name: tenant.name,
     slug: tenant.slug,
+    adminEmail: '',
     isActive: tenant.isActive ? 'ACTIVE' : 'INACTIVE',
   }
 }
@@ -123,6 +128,7 @@ export default function PlatformTenantsPage() {
   })
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
+  const inviteMutation = useInvitePlatformTenantAdmin()
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
@@ -131,6 +137,7 @@ export default function PlatformTenantsPage() {
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
   const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const detailTenant = tenants.find((tenant) => tenant.id === selectedTenant?.id) ?? selectedTenant
 
   const filteredTenants = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
@@ -196,17 +203,33 @@ export default function PlatformTenantsPage() {
   const isOwnTenant =
     selectedTenant !== null && selectedTenant.id === sessionQuery.data?.activeTenant?.id
 
+  const inviteFirstAdmin = async (tenantId: string, email: string) => {
+    try {
+      await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'ADMIN' } })
+      toast.success(t('tenants.toast.invited'))
+    } catch (inviteError: unknown) {
+      toast.error(getErrorMessage(inviteError, t('tenants.toast.createdInviteFailed')))
+    }
+  }
+
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
 
     try {
-      await createMutation.mutateAsync({
+      const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
         slug: createFormState.slug.trim().toLowerCase(),
       })
       toast.success(t('tenants.toast.created'))
+      const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
       setCreateOpen(false)
+      setSelectedTenant(created)
+      setEditFormState(toEditFormState(created))
+      setSheetOpen(true)
+      if (adminEmail) {
+        await inviteFirstAdmin(created.id, adminEmail)
+      }
     } catch (createError: unknown) {
       toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
     }
@@ -311,6 +334,19 @@ export default function PlatformTenantsPage() {
               />
             </div>
 
+            <div className='space-y-2'>
+              <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
+              <Input
+                id='tenant-admin-email'
+                type='email'
+                value={createFormState.adminEmail}
+                onChange={(event) => setCreateFormState((previous) => ({
+                  ...previous,
+                  adminEmail: event.target.value,
+                }))}
+              />
+            </div>
+
             <DialogFooter>
               <Button type='submit' disabled={createMutation.isPending}>
                 {t('tenants.createDialog.submit')}
@@ -329,7 +365,7 @@ export default function PlatformTenantsPage() {
             </SheetDescription>
           </SheetHeader>
 
-          {selectedTenant ? (
+          {detailTenant ? (
             <form onSubmit={handleSaveTenant} className='space-y-4'>
               <div className='space-y-2'>
                 <Label htmlFor='tenant-edit-name'>{t('tenants.form.name')}</Label>
@@ -384,7 +420,7 @@ export default function PlatformTenantsPage() {
               </div>
 
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
-                {t('tenants.editSheet.currentMembers', { count: selectedTenant.memberCount })}
+                {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
               </div>
 
               <SheetFooter>
@@ -394,6 +430,7 @@ export default function PlatformTenantsPage() {
               </SheetFooter>
             </form>
           ) : null}
+          {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
         </SheetContent>
       </Sheet>
     </div>
