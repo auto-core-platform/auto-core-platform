@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useAuth } from '@/auth/AuthProvider'
-import { useInventory } from '@/api/inventory'
 import type { StorageLocation } from '@/api/locations'
 import { useMySites } from '@/api/sites'
 import {
@@ -64,19 +63,9 @@ export function useTransferAccess(id: string, transfer: StockTransfer | undefine
   return { access, memberSiteIds }
 }
 
-/** Display labels for catalog items and storage locations. */
+/** Display labels for storage locations (part labels come with each line). */
 export function useTransferLabels(locations: StorageLocation[]) {
   const { t } = useTranslation(['inventory'])
-  const { data: inventoryResponse } = useInventory({ pageSize: 200 })
-
-  const catalogLabelById = useMemo(() => {
-    const map = new Map<string, { sku: string; name: string }>()
-    for (const item of inventoryResponse?.data ?? []) {
-      map.set(item.id, { sku: item.sku, name: item.name })
-    }
-    return map
-  }, [inventoryResponse?.data])
-
   const locationLabelById = useMemo(() => {
     const map = new Map<string, string>()
     for (const location of locations) {
@@ -88,7 +77,7 @@ export function useTransferLabels(locations: StorageLocation[]) {
     return map
   }, [locations, t])
 
-  return { catalogLabelById, locationLabelById }
+  return { locationLabelById }
 }
 
 function lineSetter(update: Dispatch<SetStateAction<QtyByLine>>) {

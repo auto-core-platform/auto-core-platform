@@ -13,6 +13,8 @@ export const DE_VEHICLES = {
     make: vehiclesDe.dialog.make,
     model: vehiclesDe.dialog.model,
     year: vehiclesDe.dialog.year,
+    vin: vehiclesDe.dialog.vin,
+    vinInvalid: vehiclesDe.dialog.vinInvalid,
     create: vehiclesDe.dialog.create,
     saveFailed: vehiclesDe.dialog.saveFailed,
   },
@@ -26,6 +28,7 @@ export const DE_VEHICLES = {
   pickerlDue: {
     title: vehiclesDe.pickerlDue.title,
     exportCsv: vehiclesDe.pickerlDue.exportCsv,
+    searchPlaceholder: vehiclesDe.pickerlDue.searchPlaceholder,
     createOrder: vehiclesDe.pickerlDue.createOrder,
   },
   gewaehrleistungDue: {

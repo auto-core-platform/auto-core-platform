@@ -12,6 +12,11 @@ vi.mock('@/api/vehicles', () => ({
   useOpenPickerlWorkshopOrder: vi.fn(() => ({ data: null, isLoading: false, isError: false })),
 }))
 
+vi.mock('./pickerl-suggestion', () => ({
+  useNextPickerlSuggestion: () => null,
+  pickerlSuggestionReason: () => '',
+}))
+
 vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
   WorkshopOrderIntakeDialog: ({ open }: { open: boolean }) => open ? <div data-testid='intake-dialog' /> : null,
 }))

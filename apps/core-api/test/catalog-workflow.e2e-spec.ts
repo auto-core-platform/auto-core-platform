@@ -72,7 +72,7 @@ describe('Catalog Workflow Search (e2e)', () => {
     }
   });
 
-  it('should complete full business workflow and correctly filter labor by fitment', async () => {
+  it('should complete full business workflow and find labor regardless of fitments (AUT-1916)', async () => {
     const ts = Date.now();
 
     // 1. Setup Master Data (Brands)
@@ -134,7 +134,7 @@ describe('Catalog Workflow Search (e2e)', () => {
     });
     createdLaborOpIds.push(opMatching.id);
 
-    // Case C: Non-Matching (BMW)
+    // Case C: Fitment for another vehicle (BMW), still found
     const opNonMatching = await prisma.laborOperation.create({
       data: {
         tenant_id: tenantId,
@@ -202,6 +202,7 @@ describe('Catalog Workflow Search (e2e)', () => {
     // Assertions
     expect(foundCodes).toContain(universalCode); // Correctly found Universal
     expect(foundCodes).toContain(matchingCode); // Correctly found Specific Matching
-    expect(foundCodes).not.toContain(nonMatchingCode); // Correctly HIDDEN Non-matching
+    // A fitment of another vehicle only overrides the time, it never hides the operation
+    expect(foundCodes).toContain(nonMatchingCode);
   });
 });

@@ -9,7 +9,7 @@ import type {
 import type { EffectiveHours } from './workshop-planner.hours.js';
 import { formatLocalDate, parseHhMm } from './workshop-planner.time.js';
 
-export const CAPACITY_DAY_COUNT = 6;
+export const CAPACITY_DAY_COUNT = 7;
 
 export type CapacityOrderRow = {
   orderId: string;

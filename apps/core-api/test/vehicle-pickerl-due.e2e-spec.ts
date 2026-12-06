@@ -10,13 +10,23 @@ import {
   runWithTenantContext,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import { computePickerlDue } from '../src/vehicle/pickerl/compute-pickerl-due.js';
 import {
   dueSoonWithinWindow,
   pickerlDueFixturesForToday,
+  pickerlWindowEndDate,
 } from '../src/vehicle/pickerl/pickerl-due-window-fixtures.js';
+import { VehiclePickerlQueryBuilder } from '../src/vehicle/vehicle-pickerl-query.builder.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const FIXTURE_FIRST_REGISTRATION = new Date('2019-06-01T00:00:00.000Z');
+
+/** First day of the month 3 years and 1 month before `today` (no inspection record). */
+function firstPickerlRegistration(today: Date): Date {
+  return new Date(
+    Date.UTC(today.getUTCFullYear() - 3, today.getUTCMonth() - 1, 1),
+  );
+}
 
 function expectedPickerlWindowPlates(window: 30 | 60 | 90): string[] {
   const today = new Date();
@@ -30,6 +40,21 @@ function expectedPickerlWindowPlates(window: 30 | 60 | 90): string[] {
   }
   if (dueSoonWithinWindow(fixtures.due90, today, window)) {
     plates.push('W-DUE90');
+  }
+  const firstPickerl = computePickerlDue(
+    { first_registration_date: firstPickerlRegistration(today) },
+    [],
+    today,
+  );
+  if (
+    firstPickerl.due_month &&
+    VehiclePickerlQueryBuilder.isWithinWindow(
+      firstPickerl,
+      { window },
+      pickerlWindowEndDate(today, window),
+    )
+  ) {
+    plates.push('W-NEU1');
   }
   return plates.sort();
 }
@@ -187,6 +212,15 @@ describe('Pickerl Due (e2e)', () => {
         },
       });
 
+      // 6b. First Pickerl: no inspection record, EZ 3 years + 1 month ago (AUT-1802)
+      await basePrisma.vehicle.create({
+        data: {
+          tenant_id: tenantId, customer_id: customer.id,
+          make: 'Hyundai', model: 'i30', year: 2023, plate: 'W-NEU1', inventory_role: 'CUSTOMER',
+          first_registration_date: firstPickerlRegistration(new Date()),
+        },
+      });
+
       // 7. USED stock vehicle (should be ignored)
       await basePrisma.vehicle.create({
         data: {
@@ -283,6 +317,18 @@ describe('Pickerl Due (e2e)', () => {
     expect([...plates].sort()).toEqual(expectedPickerlWindowPlates(90));
   });
 
+  it.each([30, 60, 90] as const)(
+    'GET /vehicles/pickerl-due window %i pageSize=1 total counts the first-Pickerl vehicle (dashboard card)',
+    async (window) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/vehicles/pickerl-due?window=${window}&page=1&pageSize=1`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.meta.total).toBe(expectedPickerlWindowPlates(window).length);
+    },
+  );
+
   it('GET /vehicles/pickerl-due?status=UNKNOWN returns only unknown vehicles', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/vehicles/pickerl-due?status=UNKNOWN')
@@ -331,6 +377,148 @@ describe('Pickerl Due (e2e)', () => {
     expect(res.text).toContain('2020-01-01'); // last_inspected_on
     expect(res.text).toContain('+4312345678'); // phone
     expect(res.text).toContain(`'=injection@test.com`); // Neutralized CSV injection
+  });
+
+  describe('search over all pages (AUT-1804)', () => {
+    const searchPrefix = 'W-PS';
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const searchCustomer = await basePrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'PRIVATE',
+            first_name: 'Max',
+            last_name: 'Suchtreffer',
+            phone: '+43 660 7770001',
+            phone_digits: '06607770001',
+            email: 'max.suchtreffer@test.local',
+          },
+        });
+        for (let i = 0; i < 30; i += 1) {
+          const plate = `${searchPrefix}${String(i).padStart(2, '0')}`;
+          await basePrisma.vehicle.create({
+            data: {
+              tenant_id: tenantId,
+              customer_id: i === 29 ? searchCustomer.id : undefined,
+              make: 'VW',
+              model: i === 29 ? 'Zorro' : 'Search',
+              year: 2020,
+              plate,
+              plate_normalized: plate.replace(/-/g, ''),
+              inventory_role: 'CUSTOMER',
+              first_registration_date: FIXTURE_FIRST_REGISTRATION,
+            },
+          });
+        }
+      });
+    });
+
+    afterAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.vehicle.deleteMany({
+          where: { tenant_id: tenantId, plate: { startsWith: searchPrefix } },
+        });
+        await basePrisma.customer.deleteMany({
+          where: { tenant_id: tenantId, last_name: 'Suchtreffer' },
+        });
+      });
+    });
+
+    const search = (term: string, extra = '') =>
+      request(app.getHttpServer())
+        .get(
+          `/api/vehicles/pickerl-due?search=${encodeURIComponent(term)}${extra}`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+    it('finds a plate that lies beyond page 1 and reports a single page', async () => {
+      const unfiltered = await search('');
+      expect(unfiltered.body.meta.pageCount).toBeGreaterThan(1);
+
+      const res = await search('W-PS29');
+      expect(res.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS29',
+      ]);
+      expect(res.body.meta).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+    });
+
+    it('normalises the plate ("w ps 07") and matches customer words in any order', async () => {
+      const plate = await search('w ps 07');
+      expect(plate.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS07',
+      ]);
+      const name = await search('Suchtreffer Max');
+      expect(name.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS29',
+      ]);
+    });
+
+    it('matches phone digits and email', async () => {
+      const phone = await search('0660 777 0001');
+      expect(phone.body.meta.total).toBe(1);
+      const email = await search('max.suchtreffer@');
+      expect(email.body.meta.total).toBe(1);
+    });
+
+    it('matches make and model words ("vw zorro")', async () => {
+      const res = await search('vw zorro');
+      expect(res.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS29',
+      ]);
+    });
+
+    it('combines with status and window filters and returns no rows for a miss', async () => {
+      const unknown = await search('W-PS29', '&status=UNKNOWN');
+      expect(unknown.body.meta.total).toBe(1);
+      const overdue = await search('W-PS29', '&status=OVERDUE');
+      expect(overdue.body.meta.total).toBe(0);
+      const window30 = await search('W-PS29', '&window=30');
+      expect(window30.body.meta.total).toBe(0);
+      const notContacted = await search('W-PS29', '&contacted=no');
+      expect(notContacted.body.meta.total).toBe(1);
+      const contacted = await search('W-PS29', '&contacted=yes');
+      expect(contacted.body.meta.total).toBe(0);
+      const olderThan = await search(
+        'W-PS29',
+        '&contacted=older_than&contactedDays=14',
+      );
+      expect(olderThan.body.meta.total).toBe(0);
+      const miss = await search('NOPE-NOT-HERE');
+      expect(miss.body.data).toEqual([]);
+    });
+
+    it('applies the search to the CSV export', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-PS29')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(res.text).toContain('W-PS29');
+      expect(res.text).not.toContain('W-PS28');
+      expect(res.text).not.toContain('W-OVERDUE');
+    });
+
+    it('applies search together with the contacted filter in the CSV export', async () => {
+      const none = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-PS29&contacted=yes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(none.text).not.toContain('W-PS29');
+      const one = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-PS29&contacted=no')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(one.text).toContain('W-PS29');
+    });
+
+    it('does not leak other tenants through search', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due?search=W-OTHER')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(res.body.data).toEqual([]);
+    });
   });
 
   it('POST /vehicles/:id/pickerl-contacts returns 403 for TECH role', async () => {
