@@ -1,0 +1,88 @@
+import { test, expect, type Page } from '@playwright/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
+import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+
+const invoiceId = '70aa2593-fe13-493b-bb44-632d4fbf8b8b'
+const orderId = 'wo-aut-2024'
+
+async function mockOrderAndInvoice(page: Page, issueRequests: string[]) {
+  const order = {
+    ...createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2024', status: 'COMPLETED' }),
+    invoice: { id: invoiceId },
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
+  const draft = {
+    id: invoiceId,
+    status: 'DRAFT',
+    invoice_number: null,
+    draft_number: 'RE-D-2024',
+    items: [],
+    customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
+    total_net: '100.00',
+    total_tax: '20.00',
+    total_gross: '120.00',
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${invoiceId}`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
+    issueRequests.push(route.request().method())
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...draft, status: 'ISSUED', invoice_number: 'RE-2026-0011' }),
+    })
+  })
+}
+
+async function openIssueDialog(page: Page, language: 'de' | 'en') {
+  if (language === 'en') {
+    await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
+  }
+  const copy = language === 'en' ? enWorkshop : deWorkshop
+  await new AutoCorePage(page, copy.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
+  await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
+  await page.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByText(copy.issueConfirm.description)).toBeVisible()
+  return { dialog, copy }
+}
+
+test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
+  test('DE 375px: the dialog shows recipient and sends issue only after confirm', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, issueRequests)
+    const { dialog, copy } = await openIssueDialog(page, 'de')
+
+    await expect(dialog.getByText('Erika Muster')).toBeVisible()
+    expect(issueRequests).toEqual([])
+    expect(await pageOverflow(page)).toBe(0)
+    expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
+    await testInfo.attach('aut-2024-issue-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: copy.issueConfirm.confirm, exact: true }).click()
+    await expect.poll(() => issueRequests).toEqual(['PATCH'])
+  })
+
+  test('EN 375px: cancel closes the dialog and issues nothing', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, issueRequests)
+    const { dialog } = await openIssueDialog(page, 'en')
+    await testInfo.attach('aut-2024-issue-confirm-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(issueRequests).toEqual([])
+  })
+})
