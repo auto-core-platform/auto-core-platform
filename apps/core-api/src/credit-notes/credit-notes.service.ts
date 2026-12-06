@@ -47,6 +47,7 @@ import {
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
 import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
+import { parseCreditQuantity } from './credit-note-quantity.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
@@ -883,7 +884,7 @@ export class CreditNotesService {
       }
       seen.add(line.originalItemId);
 
-      const quantity = new Prisma.Decimal(line.quantity);
+      const quantity = parseCreditQuantity(line.quantity);
       if (quantity.lte(0)) {
         throw new BadRequestException(
           'Credit quantity must be greater than zero.',

@@ -89,6 +89,7 @@
   "CONTEXT_MISMATCH": "Der Gültigkeitskontext passt nicht mehr zu Ihrem Zugriff.",
   "CONTEXT_REQUIRED": "Diese Liste erfordert einen aktuellen Gültigkeitskontext.",
   "CREDIT_LIMIT_EXCEEDED": "Für diese Position ist kein gutschreibbarer Betrag mehr verfügbar.",
+  "CREDIT_QUANTITY_INVALID": "Die Gutschriftsmenge ist ungültig. Bitte eine Zahl mit Punkt und höchstens drei Nachkommastellen eingeben.",
   "CRUISE_CONTROL": "Tempomat.",
   "CURRENCY_UNSUPPORTED": "Währung wird nicht unterstützt.",
   "CUSTOMER_AMBIGUOUS": "Der Kundenname ist nicht eindeutig. Bitte wählen Sie den richtigen Kunden aus.",
