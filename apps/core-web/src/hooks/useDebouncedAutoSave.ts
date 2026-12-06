@@ -31,6 +31,8 @@ export function useDebouncedAutoSave<TSnapshot>({
   const [saveStatus, setSaveStatus] = useState<DocumentSaveStatus>(initialStatus)
   const autoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
+  /** Bumped by markInvalid; a save that was already running must not report "saved" over it. */
+  const invalidEpochRef = useRef(0)
 
   const clearPendingSave = useCallback(() => {
     if (autoSaveTimeoutRef.current) {
@@ -52,10 +54,12 @@ export function useDebouncedAutoSave<TSnapshot>({
       const controller = new AbortController()
       abortControllerRef.current = controller
 
+      const epochAtStart = invalidEpochRef.current
       setSaveStatus('saving')
       try {
         await save(snapshot, controller.signal)
         if (controller.signal.aborted) return
+        if (invalidEpochRef.current !== epochAtStart) return
         setSaveStatus('saved')
       } catch (error: unknown) {
         if (isAbortError(error)) return
@@ -111,6 +115,7 @@ export function useDebouncedAutoSave<TSnapshot>({
   /** Input is not saveable: drop any pending save and show "not saved" instead of a stale "saved". */
   const markInvalid = useCallback(() => {
     clearPendingSave()
+    invalidEpochRef.current += 1
     setSaveStatus('invalid')
   }, [clearPendingSave])
 

@@ -22,6 +22,8 @@ test('AUT-705 opens the shared create-invoice confirmation from the current sale
   await testInfo.attach('sales-order-invoice-from-palette', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+/** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
+const AUTOSAVE_DEBOUNCE_MS = 750
 const PHONE = { width: 375, height: 812 }
 
 test.describe('Sales orders delete (AUT-933)', () => {
@@ -274,6 +276,20 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
       const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
       const patchBodies: unknown[] = []
+      const consoleErrors: string[] = []
+      const pageErrors: string[] = []
+      const failedResponses: string[] = []
+      page.on('console', (message) => {
+        // Resource-load errors of unmocked, unrelated endpoints are covered by failedResponses below.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          consoleErrors.push(message.text())
+        }
+      })
+      page.on('pageerror', (error) => pageErrors.push(error.message))
+      page.on('response', (res) => {
+        const inFlow = /\/api\/(sales-orders|inventory|customers)/.test(res.url())
+        if (inFlow && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      })
       const saved = () => ({
         ...createMockSalesOrder({ id: 'so-edit-1', order_number: 'SO-2026-0600', status: 'DRAFT', customer }),
         items: [{ id: 'line-1' }],
@@ -306,8 +322,11 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       await input.fill(scenario.value)
       await expect(page.getByRole('alert').filter({ hasText: scenario.error })).toBeVisible()
       await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
-      await page.waitForTimeout(1500)
+      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
       expect(patchBodies).toHaveLength(0)
+      expect(consoleErrors, 'console errors').toEqual([])
+      expect(pageErrors, 'page errors').toEqual([])
+      expect(failedResponses, 'failed responses').toEqual([])
       const body = await page.screenshot()
       if (scenario.name === 'quantity') {
         await testInfo.attach('sales-order-line-quantity-invalid-de-375', { body, contentType: 'image/png' })

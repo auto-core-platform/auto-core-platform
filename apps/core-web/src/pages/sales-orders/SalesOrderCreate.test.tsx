@@ -197,32 +197,6 @@ describe('SalesOrderCreate autosave', () => {
     expect(quantity).toHaveFocus()
   })
 
-  it('shows a field error for a negative quantity and does not save the line', async () => {
-    const updateMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
-    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
-    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({
-      mutateAsync: vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] }),
-      isPending: false,
-    })
-    asMock(inventoryApi.useInventory).mockReturnValue({
-      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
-      isLoading: false,
-    })
-
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
-    fireEvent.click(await screen.findByText('OIL-1'))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
-    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '-3' } })
-
-    expect(await screen.findByText(deSales.orders.create.errors.quantityPositive)).toBeInTheDocument()
-    expect(screen.getByText(deCommon.documentSave.invalid)).toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    expect(updateMutation).not.toHaveBeenCalled()
-  })
-
   it('keeps the user on the page when Done is pressed with an invalid line', async () => {
     const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
