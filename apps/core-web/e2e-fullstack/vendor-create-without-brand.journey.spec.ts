@@ -21,6 +21,7 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
     })
 
     const name = `Lackiererei ohne Marke ${Date.now()}`
+    const accountNumber = `NB-${Date.now()}`
     await gotoWithReadySession(page, '/vendors')
     await expect(
       page.getByRole('heading', { level: 1, name: DE_FULLSTACK_FINANCE.vendorsTitle }),
@@ -30,7 +31,7 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
     const dialog = page.getByRole('dialog', { name: DE_FULLSTACK_FINANCE.vendorDialogTitle })
     await dialog.getByLabel('Name', { exact: true }).fill(name)
     await dialog.getByLabel('E-Mail', { exact: true }).fill('ohne-marke@example.com')
-    await dialog.getByLabel('Kontonummer', { exact: true }).fill(`NB-${Date.now()}`)
+    await dialog.getByLabel('Kontonummer', { exact: true }).fill(accountNumber)
 
     const created = page.waitForResponse(
       (res) =>
@@ -39,10 +40,17 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
     await dialog.getByRole('button', { name: DE_FULLSTACK_FINANCE.vendorSave }).click()
     expect((await created).status()).toBe(201)
 
+    // Toast first (it disappears after a few seconds), then the server-confirmed row.
     await expect(page.getByText(DE_FULLSTACK_FINANCE.vendorCreatedToast).first()).toBeVisible()
-    await expect(page.getByText(name).first()).toBeVisible()
-    await expect(page.getByText(DE_FULLSTACK_FINANCE.vendorCreateFailed)).toHaveCount(0)
+    await testInfo.attach('vendor-created-toast-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
+    // The pending placeholder hides the account number; the confirmed row shows it.
+    const row = page.locator('[data-table-row="true"]', { hasText: name })
+    await expect(row).toContainText(accountNumber)
+    await expect(page.getByText(DE_FULLSTACK_FINANCE.vendorCreateFailed)).toHaveCount(0)
     await testInfo.attach('vendor-created-without-brand-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
