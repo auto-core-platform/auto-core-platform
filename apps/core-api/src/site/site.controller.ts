@@ -1,3 +1,4 @@
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   Body,
   Controller,
@@ -7,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiOkResponse,
@@ -33,13 +35,15 @@ import {
 import { SiteService } from './site.service.js';
 
 @ApiTags('legal-entities')
+@UseGuards(PermissionGuard)
 @Controller('legal-entities')
 export class LegalEntityController {
   constructor(private readonly siteService: SiteService) {}
 
   @Get()
   @ApiOperation({
-    summary: 'List legal entities (OWNER/ADMIN, includes inactive by default)',
+    summary:
+      'List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default)',
   })
   @ApiQuery({ name: 'includeInactive', required: false, type: Boolean })
   @ApiOkResponse({ type: [LegalEntityResponseDto] })
@@ -71,7 +75,7 @@ export class LegalEntityController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get a legal entity (OWNER/ADMIN)' })
+  @ApiOperation({ summary: 'Get a legal entity (OWNER/ADMIN/ACCOUNTING)' })
   @ApiOkResponse({ type: LegalEntityResponseDto })
   getLegalEntity(@Param('id') id: string) {
     return this.siteService.getLegalEntity(id);

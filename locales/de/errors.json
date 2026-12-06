@@ -96,6 +96,7 @@
     "COST_BEARER_PAYER_AMBIGUOUS": "Für diesen Kostenträger sind mehrere Rechnungsempfänger hinterlegt. Bitte bereinigen Sie die Finanzeinstellungen.",
     "COST_BEARER_PAYER_MISSING": "Für diesen Kostenträger ist kein Rechnungsempfänger hinterlegt. Hinterlegen Sie ihn in den Finanzeinstellungen.",
     "CREDIT_LIMIT_EXCEEDED": "Für diese Position ist kein gutschreibbarer Betrag mehr verfügbar.",
+    "CREDIT_QUANTITY_INVALID": "Die Gutschriftsmenge ist ungültig. Bitte eine Zahl mit Punkt und höchstens drei Nachkommastellen eingeben.",
     "CRUISE_CONTROL": "Tempomat.",
     "CURRENCY_UNSUPPORTED": "Währung wird nicht unterstützt.",
     "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",

@@ -1098,6 +1098,7 @@
     "legacy_document.read",
     "legacy_open_item.export",
     "legacy_open_item.read",
+    "legal_entity.read",
     "loaner.booking.read",
     "loaner.vehicle.read",
     "sales.order.read",

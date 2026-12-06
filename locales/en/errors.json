@@ -96,6 +96,7 @@
     "COST_BEARER_PAYER_AMBIGUOUS": "Several payers are set for this cost bearer. Clean up the finance settings.",
     "COST_BEARER_PAYER_MISSING": "No payer is set for this cost bearer. Set one in the finance settings.",
     "CREDIT_LIMIT_EXCEEDED": "No remaining creditable amount is available for this line.",
+    "CREDIT_QUANTITY_INVALID": "Credit quantity must be a decimal number with a dot and up to three decimal places.",
     "CRUISE_CONTROL": "Cruise control.",
     "CURRENCY_UNSUPPORTED": "Currency unsupported.",
     "CUSTOMER_BILL_TO_CHAIN": "The bill-to customer already has its own bill-to or is already a bill-to.",

@@ -40,6 +40,9 @@ function blockedBelowReserved(
     message: `Posting ${countNumber} would take on-hand below reserved for: ${names}.`,
     sku: first.sku,
     locationCode: first.locationCode,
+    blockedLines: blocked
+      .map((line) => `${line.sku} @ ${line.locationCode}`)
+      .join('; '),
     lineIds: blocked.map((line) => line.lineId),
   });
 }

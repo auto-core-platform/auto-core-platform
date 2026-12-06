@@ -26,7 +26,6 @@ export class CreditNotePartialLineDto {
 
   @ApiProperty({ example: '1.000' })
   @IsString()
-  @IsNotEmpty()
   quantity!: string;
 }
 

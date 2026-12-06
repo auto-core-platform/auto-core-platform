@@ -66,6 +66,31 @@ async function throwReadinessError(response: Response): Promise<never> {
   return throwHttpError(response, i18n.t('common:apiErrors.accounting.readinessLoadFailed'))
 }
 
+const EXPORT_PAGE_SIZE = 100
+
+async function fetchReadinessPage(params: AccountingExportReadinessParams): Promise<AccountingExportReadinessResponse> {
+  const response = await fetchWithAuth(`${ACCOUNTING_EXPORT_READINESS_API}?${buildAccountingExportReadinessQuery(params)}`)
+  if (!response.ok) await throwReadinessError(response)
+  return response.json() as Promise<AccountingExportReadinessResponse>
+}
+
+/** Every document matching the filters, page by page with the largest page size, cut at `cap` rows (AUT-1303). */
+export async function fetchAllAccountingExportReadinessRows(
+  params: AccountingExportReadinessParams,
+  cap: number,
+): Promise<{ rows: AccountingExportReadinessDocument[]; capped: boolean }> {
+  const rows: AccountingExportReadinessDocument[] = []
+  let page = 1
+  let meta: { pageCount: number; total: number }
+  do {
+    const result = await fetchReadinessPage({ ...params, page, limit: EXPORT_PAGE_SIZE })
+    rows.push(...result.data)
+    meta = result.meta
+    page += 1
+  } while (page <= meta.pageCount && rows.length < cap)
+  return { rows: rows.slice(0, cap), capped: meta.total > cap }
+}
+
 export function useAccountingExportReadiness(
   params: AccountingExportReadinessParams | null,
 ) {

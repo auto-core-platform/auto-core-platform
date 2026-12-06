@@ -375,6 +375,10 @@
       "public": false,
       "params": []
     },
+    "CREDIT_QUANTITY_INVALID": {
+      "public": false,
+      "params": []
+    },
     "CRUISE_CONTROL": {
       "public": false,
       "params": []
