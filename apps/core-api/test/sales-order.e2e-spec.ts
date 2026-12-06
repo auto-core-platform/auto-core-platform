@@ -99,6 +99,54 @@ describe('Sales Order Workflow (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  it('keeps tax_rate 0, defaults a missing rate and rejects rates outside the allowed list', async () => {
+    const body = (tax_rate?: number) => ({
+      customer_id: customerId,
+      items: [
+        {
+          catalog_item_id: catalogItemId,
+          description: 'Export part',
+          quantity: 1,
+          unit_price: 10.0,
+          ...(tax_rate === undefined ? {} : { tax_rate }),
+        },
+      ],
+    });
+
+    const zeroRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body(0))
+      .expect(201);
+    const zeroItem = await prisma.salesOrderItem.findFirstOrThrow({
+      where: { sales_order_id: zeroRes.body.id },
+    });
+    expect(Number(zeroItem.tax_rate)).toBe(0);
+
+    const defaultRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body())
+      .expect(201);
+    const defaultItem = await prisma.salesOrderItem.findFirstOrThrow({
+      where: { sales_order_id: defaultRes.body.id },
+    });
+    expect(Number(defaultItem.tax_rate)).toBe(20);
+
+    const rejected = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body(33))
+      .expect(400);
+    expect(rejected.body.code).toBe('SALES_ORDER_TAX_RATE_NOT_ALLOWED');
+
+    await request(app.getHttpServer())
+      .patch(`/api/sales-orders/${zeroRes.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body(33))
+      .expect(400);
+  });
+
   it('should create a sales order, update it, and convert to invoice', async () => {
     // 1. Create Sales Order
     const createRes = await request(app.getHttpServer())

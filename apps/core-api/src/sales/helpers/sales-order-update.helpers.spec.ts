@@ -48,6 +48,39 @@ describe('sales-order-update.helpers', () => {
       expect(item.total).toEqual(new Prisma.Decimal(30));
       expect(item.tax_rate).toEqual(new Prisma.Decimal(20));
     });
+
+    const line = (tax_rate?: number) =>
+      formatSalesOrderItem('tenant-1', {
+        catalog_item_id: 'item-1',
+        description: 'Export part',
+        quantity: 1,
+        unit_price: 10,
+        tax_rate,
+      });
+
+    it('keeps an explicit 0 rate as 0', () => {
+      expect(line(0).tax_rate).toEqual(new Prisma.Decimal(0));
+    });
+
+    it('uses the default rate when the rate is missing', () => {
+      expect(line(undefined).tax_rate).toEqual(new Prisma.Decimal(20));
+    });
+
+    it.each([13, 10])('accepts the allowed rate %d', (rate) => {
+      expect(line(rate).tax_rate).toEqual(new Prisma.Decimal(rate));
+    });
+
+    it('rejects a rate outside the allowed list with a coded 400', () => {
+      expect.assertions(2);
+      try {
+        line(33);
+      } catch (error) {
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
+        });
+      }
+    });
   });
 
   describe('sumSalesOrderItemTotals', () => {

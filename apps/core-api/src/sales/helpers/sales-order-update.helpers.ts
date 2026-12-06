@@ -53,6 +53,26 @@ export function assertSalesOrderStatusTransition(
   }
 }
 
+/** Austrian VAT rates a sales order line may carry. */
+export const SALES_ORDER_ALLOWED_TAX_RATES = [20, 13, 10, 0] as const;
+export const SALES_ORDER_DEFAULT_TAX_RATE = 20;
+export const SALES_ORDER_TAX_RATE_NOT_ALLOWED =
+  'SALES_ORDER_TAX_RATE_NOT_ALLOWED';
+
+/** Missing rate falls back to the default; an explicit 0 stays 0. */
+export function resolveSalesOrderTaxRate(
+  taxRate: number | null | undefined,
+): Prisma.Decimal {
+  const rate = taxRate ?? SALES_ORDER_DEFAULT_TAX_RATE;
+  if (!(SALES_ORDER_ALLOWED_TAX_RATES as readonly number[]).includes(rate)) {
+    throw new BadRequestException({
+      code: SALES_ORDER_TAX_RATE_NOT_ALLOWED,
+      message: `Tax rate ${rate} is not allowed`,
+    });
+  }
+  return new Prisma.Decimal(rate);
+}
+
 export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,
@@ -66,7 +86,7 @@ export function formatSalesOrderItem(
     description: item.description,
     quantity,
     unit_price: unitPrice,
-    tax_rate: new Prisma.Decimal(item.tax_rate || 20),
+    tax_rate: resolveSalesOrderTaxRate(item.tax_rate),
     total,
   };
 }

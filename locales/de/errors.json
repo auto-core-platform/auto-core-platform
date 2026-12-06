@@ -554,6 +554,7 @@
     "RESULT_UNCONFIRMED": "Ergebnis nicht bestätigt.",
     "REVIEW_REQUIRED": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
     "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
+    "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "Dieser USt-Satz ist nicht erlaubt. Erlaubt sind 20, 13, 10 und 0 %.",
     "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",
     "SALES_PICK_INSUFFICIENT_AVAILABLE": "Nicht genug freier Bestand zum Kommissionieren.",
     "SALES_PICK_INVALID_QUANTITY": "Die Menge muss größer als 0 sein.",

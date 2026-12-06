@@ -2223,6 +2223,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "SALES_PICK_EXCEEDS_LINE": {
       "public": true,
       "params": []
