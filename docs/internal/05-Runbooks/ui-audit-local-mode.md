@@ -11,7 +11,7 @@ npm run ui-audit:down    # stop everything and free the ports
 
 1. Uses the worktrees Postgres container (`docker-compose.worktrees.yml`, port 5433) and starts it with `docker compose up -d` if needed. If `DATABASE_URL` is set, it uses that server and its credentials instead, but always with its own database name.
 2. Creates the database `acp_ui_audit` if it is missing, runs `prisma migrate deploy`, and seeds a new database with `prisma db seed` and, if the script exists, `db:seed:ui-audit`. An existing database is not seeded again.
-3. Builds core-api only when `apps/core-api/dist` is missing or older than `src`, then starts it with `NODE_ENV=test` and a new random `TEST_JWT_SECRET`.
+3. Builds core-api only when `apps/core-api/dist` is missing or older than `src`, then starts it with `NODE_ENV=test`, a new random `TEST_JWT_SECRET` and a `SCOPE_CONTEXT_HMAC_SECRET` that stays the same per checkout (without it, `POST /api/auth/scope-context` returns 503).
 4. Signs a test JWT for the chosen user. The `firebase_uid` is read from the database.
 5. Starts Vite with the token, the API proxy and every `_VITE_FEATURE_*` flag from the `substitutions` in `cloudbuild.yaml`.
 6. Waits until `/api/health` and the web page answer, then prints the web URL, API URL, role, token file and log files.
@@ -23,7 +23,7 @@ A second run without `--reset` reuses the database and the build and is ready in
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--role admin\|tech\|<email>` | `admin` | `admin` = `testauto@auto.core.at`, `tech` = `tablet-mechanic@auto.core.at` (opens `/mechanic/queue`), or any seeded e-mail |
-| `--reset` | off | Drop and recreate the database, then migrate and seed again |
+| `--reset` | off | Drop and recreate the database, then migrate and seed again; only for `--db` names starting with `acp_ui_audit` |
 | `--db <name>` | `acp_ui_audit` | Database name |
 | `--api-port <port>` | `3385` | core-api port |
 | `--web-port <port>` | `5199` | Vite port |
@@ -42,7 +42,8 @@ If `prisma db seed` or `db:seed:ui-audit` fails, `ui-audit:up` stops with an err
 
 - Local test mode only. The command aborts when `NODE_ENV=production` is set or the database is not on `localhost`/`127.0.0.1`.
 - Secrets, the token, PIDs and logs are stored in `tools/ui-audit/.state/` (gitignored). The console shows the token file path, never the token.
-- `--reset` only drops the ui-audit database, never the database in your `DATABASE_URL`.
+- `--reset` only drops databases named `acp_ui_audit*` and aborts for any other `--db` name; it never drops the database in your `DATABASE_URL`.
+- A database that already holds seed data (users) is not seeded again, even without the local status file.
 
 ## Known limits
 

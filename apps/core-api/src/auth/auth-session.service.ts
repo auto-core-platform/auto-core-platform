@@ -1,7 +1,9 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
   Inject,
 } from '@nestjs/common';
@@ -144,6 +146,8 @@ const USER_ACCESS_SELECT = {
 
 @Injectable()
 export class AuthSessionService {
+  private readonly logger = new Logger(AuthSessionService.name);
+
   constructor(
     private readonly systemPrisma: SystemPrismaService,
     private readonly landingDemoGrants: LandingDemoSignInGrantService,
@@ -368,12 +372,25 @@ export class AuthSessionService {
       );
     }
 
+    // Claims first: a failed IdP sync must leave no DB state or realtime event behind.
+    // Authorization reads tenant and role from Postgres, so claims are not authoritative.
+    try {
+      await this.syncUserClaimsFromRecord(userRecord, requestedMembership);
+    } catch (error) {
+      this.logger.error(
+        'Firebase claims sync failed during switchTenant.',
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new ServiceUnavailableException(
+        'Identity provider is unavailable.',
+      );
+    }
+
     if (userRecord.active_tenant_id !== requestedMembership.tenant_id) {
       // auth:claims_updated is emitted below.
       await this.changeActiveTenant(userRecord, requestedMembership.tenant_id);
     }
 
-    await this.syncUserClaimsFromRecord(userRecord, requestedMembership);
     this.dashboardRealtime?.emitClaimsUpdated(userRecord.firebaseUid);
 
     return this.withEffectiveCapabilities(

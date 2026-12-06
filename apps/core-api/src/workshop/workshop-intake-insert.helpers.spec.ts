@@ -1,10 +1,11 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import {
   attachPickerlTaskIfRequested,
   insertWorkshopOrder,
 } from './workshop-intake-insert.helpers.js';
 import { ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
+import { buildPlannerBookings } from './workshop-planner.bookings.js';
 import { PICKERL_TASK_TITLE } from './workshop-pickerl.helpers.js';
 
 const baseDto = {
@@ -43,6 +44,116 @@ describe('insertWorkshopOrder', () => {
     expect(data.status).toBe(WorkshopOrderStatus.INTAKE);
     expect(data.bay_id).toBeUndefined();
     expect(data.scheduled_start_at).toBeUndefined();
+  });
+
+  it('keeps a provided start and end and shows it in the planner on that day', async () => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: {
+        ...baseDto,
+        bayId: 'bay-1',
+        scheduledStartAt: '2026-10-20T08:00:00.000Z',
+        scheduledEndAt: '2026-10-20T10:00:00.000Z',
+      },
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+    });
+
+    const { data } = tx.workshopOrder.create.mock.calls[0][0];
+    expect(data.status).toBe(WorkshopOrderStatus.INTAKE);
+    expect(data.scheduled_start_at).toEqual(new Date('2026-10-20T08:00:00Z'));
+    expect(data.scheduled_end_at).toEqual(new Date('2026-10-20T10:00:00Z'));
+
+    const range = {
+      from: new Date('2026-10-20T00:00:00Z'),
+      to: new Date('2026-10-21T00:00:00Z'),
+    };
+    const matchesPlannerFilter =
+      data.scheduled_start_at < range.to && data.scheduled_end_at > range.from;
+    expect(matchesPlannerFilter).toBe(true);
+    const [booking] = buildPlannerBookings(
+      [
+        {
+          id: 'wo-1',
+          order_number: 'WO-1',
+          status: data.status,
+          bay_id: data.bay_id,
+          mechanic_id: null,
+          mechanic: null,
+          customer: null,
+          vehicle: {
+            id: 'v-1',
+            make: 'VW',
+            model: 'Golf',
+            year: 2020,
+            plate: 'W-1',
+          },
+          scheduled_start_at: data.scheduled_start_at,
+          scheduled_end_at: data.scheduled_end_at,
+        },
+      ],
+      null,
+    );
+    expect(booking).toEqual(
+      expect.objectContaining({
+        occupancyKind: 'BOOKING',
+        scheduledStartAt: '2026-10-20T08:00:00.000Z',
+        scheduledEndAt: '2026-10-20T10:00:00.000Z',
+      }),
+    );
+  });
+
+  it.each([
+    ['start only', { scheduledStartAt: '2026-10-20T08:00:00.000Z' }],
+    ['end only', { scheduledEndAt: '2026-10-20T10:00:00.000Z' }],
+    [
+      'end equals start',
+      {
+        scheduledStartAt: '2026-10-20T08:00:00.000Z',
+        scheduledEndAt: '2026-10-20T08:00:00.000Z',
+      },
+    ],
+    [
+      'end before start',
+      {
+        scheduledStartAt: '2026-10-20T10:00:00.000Z',
+        scheduledEndAt: '2026-10-20T08:00:00.000Z',
+      },
+    ],
+    [
+      'unparsable start',
+      {
+        scheduledStartAt: 'not-a-date',
+        scheduledEndAt: '2026-10-20T10:00:00.000Z',
+      },
+    ],
+    [
+      'unparsable end',
+      {
+        scheduledStartAt: '2026-10-20T08:00:00.000Z',
+        scheduledEndAt: 'not-a-date',
+      },
+    ],
+  ])('rejects an unbooked order with %s', async (_label, window) => {
+    const tx = buildCreateTx();
+
+    await expect(
+      insertWorkshopOrder({
+        tx,
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        dto: { ...baseDto, ...window },
+        purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+        booked: null,
+        orderNumber: 'WO-1',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.workshopOrder.create).not.toHaveBeenCalled();
   });
 
   it('schedules a booked order into the reserved bay, mechanic and slot', async () => {

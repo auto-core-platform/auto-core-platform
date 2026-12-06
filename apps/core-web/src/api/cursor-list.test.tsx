@@ -2,8 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetScopeContextClientForTests, seedValidatedScopeContextForTests, SCOPE_CONTEXT_HEADER } from '@/auth/scope-context-client'
+import {
+  handshakeScopeContext,
+  resetScopeContextClientForTests,
+  seedValidatedScopeContextForTests,
+  SCOPE_CONTEXT_HEADER,
+} from '@/auth/scope-context-client'
 import { resetCursorRecoveryForTests } from './cursor-recovery'
+import deCommon from '../../../../locales/de/common.json'
 import { fetchWithAuth } from './client'
 import { CURSOR_PAGE_LIMIT, useCursorList } from './cursor-list'
 
@@ -145,6 +151,57 @@ describe('useCursorList', () => {
 
     failing = false
     act(() => result.current.tableProps.onRetry?.())
+    await waitFor(() => expect(result.current.rows).toEqual([{ id: 'a' }]))
+    expect(result.current.tableProps.isError).toBe(false)
+  })
+})
+
+describe('useCursorList scope handshake failure', () => {
+  beforeEach(() => {
+    resetScopeContextClientForTests()
+    resetCursorRecoveryForTests()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  it('shows an error with retry instead of the skeleton, and loads the list after a successful retry', async () => {
+    let handshakeOk = false
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+      const target = String(url)
+      if (target.includes('scope-context')) {
+        return handshakeOk
+          ? jsonResponse({ scopeContext: 'sc-1', scopeContextDigest: 'digest-regression', continuityDigest: 'l-1' })
+          : ({ ok: false, status: 503, json: async () => ({}) } as Response)
+      }
+      if (target.includes('capped-count')) {
+        return jsonResponse({ count: 1, isCapped: false, scopeContextDigest: 'digest-regression' })
+      }
+      return jsonResponse({
+        data: [{ id: 'a' }],
+        meta: { nextCursor: null, hasNextPage: false, scopeContextDigest: 'digest-regression' },
+      })
+    })
+    const { result } = renderHook(() => useCursorList<Row>(options()), { wrapper: wrapper() })
+    expect(result.current.tableProps.isLoading).toBe(true)
+
+    await act(async () => {
+      const pending = handshakeScopeContext()
+      await vi.advanceTimersByTimeAsync(5000)
+      await pending
+    })
+    await waitFor(() => expect(result.current.tableProps.isError).toBe(true))
+    expect(result.current.tableProps.isLoading).toBe(false)
+    expect(result.current.tableProps.onRetry).toBeTypeOf('function')
+    expect(result.current.tableProps.fetchErrorMessage).toBe(deCommon.dataTable.loading.scopeFailed)
+
+    handshakeOk = true
+    await act(async () => {
+      result.current.tableProps.onRetry?.()
+    })
     await waitFor(() => expect(result.current.rows).toEqual([{ id: 'a' }]))
     expect(result.current.tableProps.isError).toBe(false)
   })

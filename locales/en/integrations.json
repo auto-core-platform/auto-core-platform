@@ -15,7 +15,24 @@
       "A10602": "Enter a tread depth for every tyre.",
       "A10603": "The DOT code is not valid.",
       "A20602": "This storage location is already occupied.",
-      "A20603": "This depot order has no vehicle."
+      "A20603": "This depot order has no vehicle.",
+      "A10702": "The number belongs to a sales order and a workshop order. Please scan the document barcode.",
+      "A10703": "The quantity is not a valid number.",
+      "A20702": "Release the return via the reservation.",
+      "A20703": "More than reserved cannot be issued.",
+      "A20704": "The target quantity cannot be changed on the scanner.",
+      "A20705": "Add parts in the workshop order.",
+      "A20706": "No stock is reserved for this line.",
+      "A20707": "No free workshop tote is available.",
+      "A20708": "Not all lines are fully available. Nothing was issued.",
+      "A10502": "The count is not a valid number."
+    },
+    "orders": {
+      "serviceOrder": "Workshop order",
+      "salesOrder": "Sales order",
+      "awaitingTitle": "Not received: {{article}}",
+      "awaitingDetails": "{{quantity}} {{unit}} on order, not issuable yet.",
+      "awaitingSummary": "Parts not received"
     }
   }
 }

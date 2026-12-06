@@ -91,7 +91,9 @@ describe('toAgentProposalResponseDto', () => {
     const summary = {
       id: 'wo-9',
       order_number: 'WO-9',
+      customer_id: null,
       customer_name: null,
+      vehicle_id: null,
       vehicle_registration: null,
       vehicle_description: null,
     };

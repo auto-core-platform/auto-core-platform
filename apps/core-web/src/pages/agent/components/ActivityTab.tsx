@@ -18,6 +18,7 @@ import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { useAgentActions } from '@/api/agent-actions'
 import type { AgentActionStatus, AgentActionTier } from '@/api/agent-actions'
 import { formatDateTime } from '@/lib/format'
+import { resolveActionLabel } from '../agent-action-label'
 import {
   resolveActivityAgentName,
   resolveDecidedByLabel,
@@ -240,8 +241,8 @@ export function ActivityTab({
                     <TableCell className="text-xs font-semibold text-foreground">
                       {agentName}
                     </TableCell>
-                    <TableCell className="text-xs font-mono text-foreground">
-                      {log.actionType}
+                    <TableCell className="text-xs text-foreground">
+                      {resolveActionLabel(t, log.actionType)}
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={log.tier} />

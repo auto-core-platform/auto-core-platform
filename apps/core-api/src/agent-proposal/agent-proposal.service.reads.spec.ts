@@ -129,6 +129,8 @@ describe('AgentProposalService reads', () => {
     const demoOrder = {
       id: orderId,
       order_number: 'WO-2026-0001',
+      customer_id: 'cu-demo-1',
+      vehicle_id: 've-demo-1',
       customer: {
         type: CustomerType.PRIVATE,
         company_name: null,
@@ -172,7 +174,9 @@ describe('AgentProposalService reads', () => {
       expect(summaryOf(result.data[0])).toEqual({
         id: orderId,
         order_number: 'WO-2026-0001',
+        customer_id: 'cu-demo-1',
         customer_name: 'Maria Demo',
+        vehicle_id: 've-demo-1',
         vehicle_registration: 'W-DEMO 101',
         vehicle_description: '2019 Volkswagen Golf',
       });
@@ -240,7 +244,9 @@ describe('AgentProposalService reads', () => {
       expect(summaryOf(result.data[0])).toEqual({
         id: orderId,
         order_number: null,
+        customer_id: null,
         customer_name: null,
+        vehicle_id: 've-demo-1',
         vehicle_registration: null,
         vehicle_description: '2019 Volkswagen Golf',
       });

@@ -5,6 +5,7 @@ import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cleanupTestTenantGraph, createTestAuthToken, createTestTenant } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { stubFirebaseVerifyIdTokenInvalidE2e } from './helpers/firebase-auth-e2e-mocks.js';
 
 describe('Security (e2e)', () => {
   let app: INestApplication;
@@ -39,6 +40,7 @@ describe('Security (e2e)', () => {
   });
 
   it('should block access with invalid API key', () => {
+    stubFirebaseVerifyIdTokenInvalidE2e();
     return request(app.getHttpServer())
       .get('/api')
         .set('Authorization', `Bearer invalid-token`)

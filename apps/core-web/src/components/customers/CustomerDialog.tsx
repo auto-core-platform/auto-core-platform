@@ -30,6 +30,7 @@ import { canEditCustomerBlock } from '@/access/legacy-roles'
 import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
+import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 
 interface CustomerDialogProps {
@@ -315,6 +316,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             />
                         </div>
                         <CustomerPaymentTermsFields control={form.control} />
+                        <CustomerPriceGroupField control={form.control} enabled={isOpen} />
                         {canEditBlock ? (
                             <CustomerDialogBlockFields
                                 control={form.control}

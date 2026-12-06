@@ -55,18 +55,41 @@ describe('mapScannerFailure', () => {
     });
   });
 
-  it.each(['A10602', 'A10603', 'A20602', 'A20603'])(
-    'has a German and an English display message for %s',
-    (code) => {
-      for (const language of ['de', 'en'] as const) {
-        const text = createIntegrationsTranslator(language)(
-          `scanner.errors.${code}`,
-        );
-        expect(text).not.toBe(`scanner.errors.${code}`);
-        expect(text.length).toBeGreaterThan(5);
-      }
-    },
-  );
+  it.each([
+    'A10602',
+    'A10603',
+    'A20602',
+    'A20603',
+    'A10702',
+    'A10703',
+    'A20702',
+    'A20703',
+    'A20704',
+    'A20705',
+    'A20706',
+    'A20707',
+    'A20708',
+  ])('has a German and an English display message for %s', (code) => {
+    for (const language of ['de', 'en'] as const) {
+      const text = createIntegrationsTranslator(language)(
+        `scanner.errors.${code}`,
+      );
+      expect(text).not.toBe(`scanner.errors.${code}`);
+      expect(text.length).toBeGreaterThan(5);
+    }
+  });
+
+  it.each([
+    'scanner.orders.serviceOrder',
+    'scanner.orders.salesOrder',
+    'scanner.orders.awaitingTitle',
+    'scanner.orders.awaitingDetails',
+    'scanner.orders.awaitingSummary',
+  ])('has a German and an English text for %s', (key) => {
+    for (const language of ['de', 'en'] as const) {
+      expect(createIntegrationsTranslator(language)(key)).not.toBe(key);
+    }
+  });
 
   it('maps a 422 conflict to type 2 in the module context', () => {
     expect(
