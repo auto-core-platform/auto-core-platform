@@ -44,7 +44,27 @@ describe('Vehicle VIN validation (e2e)', () => {
   });
 
   it('rejects the same VIN in another spelling as duplicate', async () => {
-    await post('WVWZZZ1KZ8W123456').expect(409);
+    await post('wvw zzz 1kz 8w 654321').expect(201);
+    await post('WVWZZZ1KZ8W654321').expect(409);
+  });
+
+  it('rejects a canonical VIN against a legacy spaced row', async () => {
+    await basePrisma.vehicle.create({
+      data: { ...base, tenant_id: tenantId, vin: 'WVW ZZZ 1KZ 8W 777777' },
+    });
+    await post('WVWZZZ1KZ8W777777').expect(409);
+  });
+
+  it('allows editing other fields of a vehicle with a short legacy VIN', async () => {
+    const legacy = await basePrisma.vehicle.create({
+      data: { ...base, tenant_id: tenantId, vin: 'OLD-VIN-123' },
+    });
+    const res = await request(app.getHttpServer())
+      .patch(`/api/vehicles/${legacy.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ vin: 'OLD-VIN-123', plate: 'W-LEGACY-1' })
+      .expect(200);
+    expect(res.body.plate).toBe('W-LEGACY-1');
   });
 
   it.each(['123', 'WVWZZZ1KZIOQ12345'])('rejects %s on POST', async (vin) => {

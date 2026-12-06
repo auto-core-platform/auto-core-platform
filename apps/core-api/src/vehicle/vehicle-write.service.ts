@@ -11,7 +11,10 @@ import {
   normalizeVehicleRegulatoryFields,
 } from './vehicle-regulatory.validation.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import { assertVehicleVin } from './vehicle-identity.util.js';
+import {
+  assertVehicleVin,
+  normalizeVehicleVin,
+} from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import {
@@ -65,7 +68,12 @@ export class VehicleWriteService {
 
     const normalizedDto = normalizeVehicleRegulatoryFields(dto);
     assertVehicleRegulatoryFields(normalizedDto);
-    assertVehicleVin(dto.vin);
+    if (
+      dto.vin !== undefined &&
+      normalizeVehicleVin(dto.vin) !== normalizeVehicleVin(existingVehicle.vin)
+    ) {
+      assertVehicleVin(dto.vin);
+    }
 
     return buildVehicleUpdatePayload(existingVehicle, normalizedDto);
   }

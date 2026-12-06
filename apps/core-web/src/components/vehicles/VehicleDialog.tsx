@@ -250,7 +250,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="vin"
-                                rules={{ validate: (value) => isAcceptableVin(value) || t('vehicles:dialog.vinInvalid') }}
+                                rules={{ validate: (value) => normalizeVin(value) === normalizeVin(vehicle?.vin) || isAcceptableVin(value) || t('vehicles:dialog.vinInvalid') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>

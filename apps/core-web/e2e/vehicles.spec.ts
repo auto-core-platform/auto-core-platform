@@ -346,6 +346,38 @@ test.describe('Blueprint: Vehicles Module', () => {
     );
   });
 
+  test('edit dialog saves other fields of a vehicle with a short legacy VIN (AUT-1746)', async ({ page }, testInfo) => {
+    const mockVehicle = {
+      ...createMockVehicleListItem({ make: 'VW', model: 'Käfer', year: 1975, vin: 'OLD-VIN-123' }),
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+      customer: null,
+    };
+    let patchBody: Record<string, unknown> | undefined;
+
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockVehicle) });
+    });
+
+    await page.goto(`/vehicles/${mockVehicle.id}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: DE_VEHICLES.detail.editVehicle }).click();
+    const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.editTitle });
+    await dialog.getByLabel('Kennzeichen').fill('W-LEGACY-1');
+    await dialog.getByRole('button', { name: /Änderungen speichern/ }).click();
+
+    await expect.poll(() => patchBody?.plate).toBe('W-LEGACY-1');
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toHaveCount(0);
+    await testInfo.attach('aut1746-legacy-vin-edit-saved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
