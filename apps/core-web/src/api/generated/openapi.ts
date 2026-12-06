@@ -2402,6 +2402,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_listNextSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/capacity": {
         parameters: {
             query?: never;
@@ -10887,6 +10903,21 @@ export interface components {
             holidays: components["schemas"]["PlannerHolidayDto"][];
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
+        };
+        PlannerFreeSlotDto: {
+            /** Format: uuid */
+            bayId: string;
+            bayName: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        PlannerSlotsResponseDto: {
+            timezone: string;
+            /** @description Searched length after rounding to the slot grid. */
+            durationMinutes: number;
+            slots: components["schemas"]["PlannerFreeSlotDto"][];
         };
         WorkshopCapacityDayDto: {
             /**
@@ -22540,6 +22571,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlannerGridResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopPlannerController_listNextSlots: {
+        parameters: {
+            query: {
+                bayId?: string;
+                /** @description Wanted slot length. Rounded up to the site slot grid. */
+                durationMinutes: number;
+                /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
+                fromDate?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSlotsResponseDto"];
                 };
             };
         };
