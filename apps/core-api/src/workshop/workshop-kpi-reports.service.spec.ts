@@ -595,7 +595,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         },
       ],
       meta: {
-        from: '2026-01-29', to: '2026-02-03', timezone: 'Europe/Vienna', groupBy: 'week',
+        from: '2026-01-29', to: '2026-02-03', effective_to: '2026-02-03', timezone: 'Europe/Vienna', groupBy: 'week',
         unassigned_mechanic_count: 2,
       },
       totals: {
@@ -844,7 +844,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         },
       ],
       meta: {
-        from: '2026-03-02', to: '2026-03-02', timezone: 'UTC', groupBy: 'mechanic',
+        from: '2026-03-02', to: '2026-03-02', effective_to: '2026-03-02', timezone: 'UTC', groupBy: 'mechanic',
         unassigned_mechanic_count: 2,
       },
       totals: {
@@ -913,5 +913,48 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
+  });
+
+  describe('availability stops at today', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const oneMechanic = () =>
+      serviceForEmployeeSchedules(
+        [{ id: 'm1', name: 'Mechanic One', is_active: true }],
+        [
+          {
+            employee_id: 'm1',
+            site_id: 'site-1',
+            effective_from: new Date('2026-01-01T00:00:00.000Z'),
+            days: fullWorkWeek,
+          },
+        ],
+      );
+
+    it('counts only days up to today for a month range (mid-month clock)', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
+      const { service } = oneMechanic();
+
+      const report = await service.getReport({
+        siteId: 'site-1', from: '2026-12-01', to: '2026-12-31', groupBy: 'mechanic',
+      });
+
+      // Tue 01.12. - Fri 04.12. = 4 working days x 8h; Sat/Sun and later days add nothing
+      expect(report.totals.available_hours).toBe('32.00');
+      expect(report.meta.to).toBe('2026-12-31');
+      expect(report.meta.effective_to).toBe('2026-12-06');
+    });
+
+    it('has no availability when the whole range is in the future', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
+      const { service } = oneMechanic();
+
+      const report = await service.getReport({
+        siteId: 'site-1', from: '2027-01-01', to: '2027-01-31', groupBy: 'mechanic',
+      });
+
+      expect(report.totals.available_hours).toBe('0.00');
+      expect(report.meta.effective_to).toBe('2026-12-06');
+    });
   });
 });

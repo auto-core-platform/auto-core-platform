@@ -38757,6 +38757,10 @@
             "type": "string",
             "format": "date"
           },
+          "effective_to": {
+            "type": "string",
+            "format": "date"
+          },
           "timezone": {
             "type": "string"
           },
@@ -38775,6 +38779,7 @@
         "required": [
           "from",
           "to",
+          "effective_to",
           "timezone",
           "groupBy",
           "unassigned_mechanic_count"

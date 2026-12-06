@@ -25,7 +25,7 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null },
-  meta: { from: '2026-01-01', to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
   parts_turnover: {
     issued_cost: '40.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
@@ -54,6 +54,22 @@ describe('WorkshopKpiReportsPage', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getAllByText('75,00 %')).toHaveLength(2)
     expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;75.00;80.00')
+  })
+
+  it('shows the until-today note only when the range ends in the future', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    const { unmount } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.queryByTestId('kpi-until-today')).not.toBeInTheDocument()
+    unmount()
+
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: { ...reportData, meta: { ...reportData.meta, to: '2026-12-31', effective_to: '2026-12-06' } },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByTestId('kpi-until-today')).toHaveTextContent('Kennzahlen bis heute (06.12.)')
   })
 
   it('shows euro amounts with the German thousands separator, the CSV keeps plain decimals', () => {

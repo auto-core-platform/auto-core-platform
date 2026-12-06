@@ -764,7 +764,7 @@
     "loading": "Wird geladen …",
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
-    "previousMonth": "(Vormonat {{value}})",
+    "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
     "empty": "Noch keine Workshop-Daten für diesen Monat.",
     "reportLink": "Zum Workshop-Bericht"
   },

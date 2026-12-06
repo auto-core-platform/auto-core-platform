@@ -16,7 +16,10 @@ vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 
 registerGermanUiForTests()
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('WorkshopKpiDashboardWidget', () => {
   it('renders a safe empty state when there are no report rows', () => {
@@ -72,5 +75,36 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
+  })
+  it('compares the month up to today with the previous month up to the same day', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 6, 8, 0, 0), toFake: ['Date'] })
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    const totals = (u: string) => ({ totals: { utilisation_percent: u, productivity_percent: '90.00' } })
+    vi.mocked(useWorkshopKpiReport)
+      .mockReturnValueOnce({ isLoading: false, isError: false, data: totals('83.30') } as never)
+      .mockReturnValueOnce({ isLoading: false, isError: false, data: totals('83.10') } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '2026-12-01', to: '2026-12-06' }), true)
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '2026-11-01', to: '2026-11-06' }), true)
+    expect(screen.getAllByText(/Vormonat 1\.–6\./).length).toBeGreaterThan(0)
+  })
+
+  it('caps the previous-month end at its last day (31.03. vs February)', () => {
+    vi.useFakeTimers({ now: new Date(2027, 2, 31, 8, 0, 0), toFake: ['Date'] })
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '2027-02-01', to: '2027-02-28' }), true)
   })
 })

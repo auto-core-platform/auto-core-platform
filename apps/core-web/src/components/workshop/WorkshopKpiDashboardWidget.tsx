@@ -12,13 +12,25 @@ import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 
-function monthRange(offset: number) {
-  const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth() + offset, 1)
-  const end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)
-  const format = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  return { from: format(start), to: format(end) }
+const isoDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+/** Current month up to today, and the previous month up to the same day (capped at its last day). */
+function kpiComparisonRanges(now: Date) {
+  const day = now.getDate()
+  const prevLastDay = new Date(now.getFullYear(), now.getMonth(), 0).getDate()
+  const prevDay = Math.min(day, prevLastDay)
+  return {
+    day: prevDay,
+    current: {
+      from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+      to: isoDate(new Date(now.getFullYear(), now.getMonth(), day)),
+    },
+    previous: {
+      from: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+      to: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, prevDay)),
+    },
+  }
 }
 
 function percentage(value: string | null | undefined) {
@@ -27,7 +39,7 @@ function percentage(value: string | null | undefined) {
 
 type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
 
-function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: KpiQuery }) {
+function WorkshopKpiBody({ current, previous, day }: { current: KpiQuery; previous: KpiQuery; day: number }) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -52,6 +64,7 @@ function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: K
               {percentage(current.data.totals.utilisation_percent)}{' '}
               <span className="text-xs font-normal text-muted-foreground">
                 {t('kpi.previousMonth', {
+                  day,
                   value: percentage(previous.data?.totals.utilisation_percent),
                 })}
               </span>
@@ -63,6 +76,7 @@ function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: K
               {percentage(current.data.totals.productivity_percent)}{' '}
               <span className="text-xs font-normal text-muted-foreground">
                 {t('kpi.previousMonth', {
+                  day,
                   value: percentage(previous.data?.totals.productivity_percent),
                 })}
               </span>
@@ -85,8 +99,9 @@ export function WorkshopKpiDashboardWidget() {
   const session = useAuthSession()
   const siteId = session.data?.activeSiteId ?? sites.data?.[0]?.id ?? ''
   const canReadReport = can(useAccess(), 'report.workshop_kpi.read')
-  const current = useWorkshopKpiReport({ siteId, ...monthRange(0), groupBy: 'mechanic' }, canReadReport)
-  const previous = useWorkshopKpiReport({ siteId, ...monthRange(-1), groupBy: 'mechanic' }, canReadReport)
+  const ranges = kpiComparisonRanges(new Date())
+  const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport)
+  const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport)
 
   if (!canReadReport || bundleStatus !== 'ready') {
     return null
@@ -98,7 +113,7 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle>{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <WorkshopKpiBody current={current} previous={previous} />
+        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} />
         <Link
           to="/workshop/reports/kpis"
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"

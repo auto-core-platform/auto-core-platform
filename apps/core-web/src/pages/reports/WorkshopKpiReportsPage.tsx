@@ -17,6 +17,21 @@ import { PageHeader } from '@/components/layout/PageHeader'
 
 type ReportsTranslate = TFunction<'reports'>
 
+function formatIsoDay(iso: string): string {
+  const [, month, day] = iso.split('-')
+  return `${day}.${month}.`
+}
+
+function UntilTodayNote({ meta }: { meta: WorkshopKpiReport['meta'] | undefined }) {
+  const { t } = useTranslation('reports')
+  if (!meta || meta.effective_to >= meta.to) return null
+  return (
+    <p role="status" className="text-sm text-muted-foreground" data-testid="kpi-until-today">
+      {t('workshopKpi.untilToday', { date: formatIsoDay(meta.effective_to) })}
+    </p>
+  )
+}
+
 export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTranslate): string {
   const headers = [
     t('workshopKpi.csv.headers.dataType'),
@@ -162,6 +177,7 @@ export default function WorkshopKpiReportsPage() {
           {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
         </p>
       )}
+      <UntilTodayNote meta={report.data?.meta} />
       <LaborPerformanceCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>

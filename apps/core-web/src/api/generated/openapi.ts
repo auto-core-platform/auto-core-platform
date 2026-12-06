@@ -11617,6 +11617,8 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
+            /** Format: date */
+            effective_to: string;
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
