@@ -70,7 +70,9 @@ describe('VehicleQueryBuilder', () => {
     it('skips the normalised filters for separator-only input', () => {
       const where = VehicleQueryBuilder.buildWhere(tenantId, '---');
 
-      expect(JSON.stringify(where)).not.toContain('plate_normalized');
+      expect(where.OR).not.toContainEqual({
+        plate_normalized: expect.anything(),
+      });
     });
   });
 

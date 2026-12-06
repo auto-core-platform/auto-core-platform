@@ -57,9 +57,9 @@ describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
   );
 
   it('finds the Golf for a VIN typed with spaces', async () => {
-    expect(
-      await ids(`search=${encodeURIComponent('VWZZZ 1234 5678 901')}`),
-    ).toContain(golfId);
+    const q = `search=${encodeURIComponent('VWZZZ 1234 5678 901')}`;
+    expect(await ids(q)).toContain(golfId);
+    expect(await ids(`${q}&pagination=cursor&limit=10`)).toContain(golfId);
   });
 
   it('does not leak the vehicle to another tenant', async () => {
