@@ -27,6 +27,7 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -57,7 +58,6 @@ export const CANONICAL_EN_MESSAGES = {
     'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
     'No working day found. Check opening hours and holidays.',
-  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   TYRE_SET_NOT_FOUND:
     'No tire set found for this code.',
   TYRE_SET_STATE_CHANGED:

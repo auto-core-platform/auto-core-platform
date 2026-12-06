@@ -307,6 +307,53 @@ describe('HrAttendanceService', () => {
         expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
       });
 
+      it.each([
+        ['2026-08-22T12:02:00+02:00', true],
+        ['2026-08-22T12:02:01+02:00', false],
+        ['2026-08-22T09:02:01-01:00', false],
+      ])('compares offset timestamp %s as an instant (accepted: %s)', async (occurredAt, accepted) => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date(occurredAt),
+          note: null,
+        });
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt,
+        });
+        if (accepted) {
+          await expect(call).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+        } else {
+          await expect(call).rejects.toMatchObject({
+            response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+          });
+          expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+        }
+      });
+
+      it('scopes the employee and last-event lookups to the tenant', async () => {
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+            occurredAt: '2026-08-23T10:00:00Z',
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+        expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+      });
+
       it('accepts occurredAt exactly at the tolerance boundary', async () => {
         prisma.attendanceEvent.create.mockResolvedValue({
           id: 'e1',
@@ -322,6 +369,13 @@ describe('HrAttendanceService', () => {
             occurredAt: '2026-08-22T10:02:00Z',
           }),
         ).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+        expect(prisma.attendanceEvent.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              occurred_at: new Date('2026-08-22T10:02:00Z'),
+            }),
+          }),
+        );
       });
     });
   });

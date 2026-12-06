@@ -30,10 +30,9 @@ import {
 import { HrIdentityService } from './hr-identity.service.js';
 
 /** Tolerance for clock skew between the client and the server. */
-export const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
+const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
 
-export const ATTENDANCE_OCCURRED_AT_IN_FUTURE =
-  'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE';
+const ATTENDANCE_OCCURRED_AT_IN_FUTURE = 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE';
 
 export const ALLOWED_NEXT: Record<AttendanceState, AttendanceEventType[]> = {
   CLOCKED_OUT: [AttendanceEventType.CLOCK_IN],
