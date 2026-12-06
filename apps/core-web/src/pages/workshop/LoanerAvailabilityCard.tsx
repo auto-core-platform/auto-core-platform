@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/format'
 import {
@@ -15,7 +15,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { findBlockingBooking, loanerQuickRange, type LoanerQuickRange } from './loaner-availability'
+import {
+  availabilityPhase,
+  buildAvailabilityRows,
+  loanerQuickRange,
+  type AvailabilityPhase,
+  type LoanerQuickRange,
+} from './loaner-availability'
 
 type LoanerAvailabilityCardProps = {
   onBook: (vehicleId: string, range: { from: string; to: string }) => void
@@ -109,32 +115,29 @@ function AvailabilityList({
   const canBook = canOpenBackOfficeDetail(useAccess())
   const bookings = useLoanerBookings().data?.data ?? []
 
-  if (!rangeValid) return <AvailabilityMessage text={t('loaner.availability.invalidRange')} />
-  if (isError) return <AvailabilityMessage text={t('loaner.availability.loadFailed')} alert />
-  if (isLoading) return <p className='text-sm text-muted-foreground'>{t('loaner.availability.loading')}</p>
-  const items = data?.data ?? []
-  if (items.length === 0) return <AvailabilityMessage text={t('loaner.availability.empty')} />
+  const rows = buildAvailabilityRows(data, bookings, { from, to })
+  const phase = availabilityPhase({ rangeValid, isError, isLoading, itemCount: rows.length })
 
-  const asOf = data?.asOf ? new Date(data.asOf) : new Date()
-  const window = {
-    from: data?.from ? new Date(data.from) : from,
-    to: data?.to ? new Date(data.to) : to,
+  const views: Record<AvailabilityPhase, ReactNode> = {
+    invalid: <AvailabilityMessage text={t('loaner.availability.invalidRange')} />,
+    error: <AvailabilityMessage text={t('loaner.availability.loadFailed')} alert />,
+    loading: <p className='text-sm text-muted-foreground'>{t('loaner.availability.loading')}</p>,
+    empty: <AvailabilityMessage text={t('loaner.availability.empty')} />,
+    list: (
+      <ul className='space-y-2' aria-label={t('loaner.availability.title')}>
+        {rows.map(({ item, blocker }) => (
+          <AvailabilityRow
+            key={item.vehicle.id}
+            item={item}
+            blocker={blocker}
+            canBook={canBook}
+            onBook={() => onBook(item.vehicle.id, range)}
+          />
+        ))}
+      </ul>
+    ),
   }
-  return (
-    <ul className='space-y-2' aria-label={t('loaner.availability.title')}>
-      {items.map((item) => (
-        <AvailabilityRow
-          key={item.vehicle.id}
-          item={item}
-          blocker={
-            item.available ? undefined : findBlockingBooking(bookings, item.vehicle.id, window, asOf)
-          }
-          canBook={canBook}
-          onBook={() => onBook(item.vehicle.id, range)}
-        />
-      ))}
-    </ul>
-  )
+  return views[phase]
 }
 
 function QuickRangeButton({

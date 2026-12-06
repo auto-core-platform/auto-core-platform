@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
-import { findBlockingBooking, loanerQuickRange } from './loaner-availability'
+import { availabilityPhase, buildAvailabilityRows, findBlockingBooking, loanerQuickRange } from './loaner-availability'
 
 function booking(overrides: Partial<LoanerBooking>): LoanerBooking {
   return {
@@ -67,5 +67,40 @@ describe('findBlockingBooking', () => {
     expect(
       findBlockingBooking([early], 'v1', window, new Date('2026-12-04T00:00:00.000Z')),
     ).toBeUndefined()
+  })
+})
+
+describe('availabilityPhase', () => {
+  const base = { rangeValid: true, isError: false, isLoading: false, itemCount: 2 }
+  it('WHEN states are combined THEN the first matching phase wins', () => {
+    expect(availabilityPhase({ ...base, rangeValid: false, isError: true })).toBe('invalid')
+    expect(availabilityPhase({ ...base, isError: true, isLoading: true })).toBe('error')
+    expect(availabilityPhase({ ...base, isLoading: true })).toBe('loading')
+    expect(availabilityPhase({ ...base, itemCount: 0 })).toBe('empty')
+    expect(availabilityPhase(base)).toBe('list')
+  })
+})
+
+describe('buildAvailabilityRows', () => {
+  it('WHEN a vehicle is unavailable THEN its row carries the blocking booking, free ones none', () => {
+    const blocker = booking({ id: 'r' })
+    const rows = buildAvailabilityRows(
+      {
+        from: window.from.toISOString(),
+        to: window.to.toISOString(),
+        asOf: asOf.toISOString(),
+        data: [
+          { vehicle: { id: 'v1' }, available: false },
+          { vehicle: { id: 'v2' }, available: true },
+        ],
+      },
+      [blocker],
+      window,
+    )
+    expect(rows.map((row) => row.blocker)).toEqual([blocker, undefined])
+  })
+
+  it('WHEN there is no response THEN there are no rows', () => {
+    expect(buildAvailabilityRows(undefined, [], window)).toEqual([])
   })
 })

@@ -51,3 +51,42 @@ export function findBlockingBooking(
     (a, b) => new Date(a.plannedFrom).getTime() - new Date(b.plannedFrom).getTime(),
   )[0]
 }
+
+export type AvailabilityPhase = 'invalid' | 'error' | 'loading' | 'empty' | 'list'
+
+export function availabilityPhase(state: {
+  rangeValid: boolean
+  isError: boolean
+  isLoading: boolean
+  itemCount: number
+}): AvailabilityPhase {
+  if (!state.rangeValid) return 'invalid'
+  if (state.isError) return 'error'
+  if (state.isLoading) return 'loading'
+  return state.itemCount === 0 ? 'empty' : 'list'
+}
+
+type AvailabilityItemLike = { vehicle: { id: string }; available: boolean }
+type AvailabilityData<T extends AvailabilityItemLike> = {
+  from?: string
+  to?: string
+  asOf?: string
+  data: T[]
+}
+
+/** Each vehicle with the booking that blocks it; the window and "as of" come from the response. */
+export function buildAvailabilityRows<T extends AvailabilityItemLike>(
+  data: AvailabilityData<T> | undefined,
+  bookings: LoanerBooking[],
+  fallback: { from: Date; to: Date },
+) {
+  const asOf = data?.asOf ? new Date(data.asOf) : new Date()
+  const window = {
+    from: data?.from ? new Date(data.from) : fallback.from,
+    to: data?.to ? new Date(data.to) : fallback.to,
+  }
+  return (data?.data ?? []).map((item) => ({
+    item,
+    blocker: item.available ? undefined : findBlockingBooking(bookings, item.vehicle.id, window, asOf),
+  }))
+}
