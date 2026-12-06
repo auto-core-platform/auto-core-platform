@@ -2672,7 +2672,7 @@
             }
           }
         },
-        "summary": "List legal entities (OWNER/ADMIN, includes inactive by default)",
+        "summary": "List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default)",
         "tags": [
           "legal-entities"
         ]
@@ -2803,7 +2803,7 @@
             }
           }
         },
-        "summary": "Get a legal entity (OWNER/ADMIN)",
+        "summary": "Get a legal entity (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "legal-entities"
         ]

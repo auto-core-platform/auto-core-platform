@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
+  cleanupTestUsers,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -44,6 +45,7 @@ describe('Accounting export (e2e)', () => {
   let customerId: string;
   let catalogItemId: string;
   let userId: string;
+  const accountingUserIds: string[] = [];
 
   beforeAll(async () => {
     // QA sees GlobalExceptionFilter. Without it the raw exception code reaches the
@@ -230,6 +232,7 @@ describe('Accounting export (e2e)', () => {
     await tenantPrisma.invoiceSequence.deleteMany();
     await tenantPrisma.salesOrderItem.deleteMany();
     await tenantPrisma.salesOrder.deleteMany();
+    await cleanupTestUsers(prisma, accountingUserIds);
     await teardownTestApp(app, prisma);
   });
 
@@ -270,10 +273,10 @@ describe('Accounting export (e2e)', () => {
       .send(body);
   }
 
-  function downloadExport(exportId: string) {
+  function downloadExport(exportId: string, token = authTokenA) {
     return request(app.getHttpServer())
       .get(`/api/finance/accounting-exports/${exportId}/download`)
-      .set('Authorization', `Bearer ${authTokenA}`)
+      .set('Authorization', `Bearer ${token}`)
       .buffer(true)
       .parse((response, callback) => {
         const chunks: Buffer[] = [];
@@ -281,6 +284,45 @@ describe('Accounting export (e2e)', () => {
         response.on('end', () => callback(null, Buffer.concat(chunks)));
       })
       .expect(200);
+  }
+
+  async function seedAccountingMemberToken(): Promise<string> {
+    const unique = randomUUID();
+    const firebaseUid = `e2e-user-aut1289-acc-${unique}`;
+    const email = `aut1289-acc-${unique}@example.com`;
+    const member = await prisma.user.create({
+      data: {
+        firebaseUid,
+        email,
+        active_tenant_id: tenantA.tenantId,
+        active_site_id: deSiteId,
+        memberships: {
+          create: {
+            tenant_id: tenantA.tenantId,
+            role: 'ACCOUNTING',
+            is_active: true,
+          },
+        },
+      },
+      select: { id: true },
+    });
+    accountingUserIds.push(member.id);
+    for (const siteId of [deSiteId, deEntity2SiteId]) {
+      await tenantPrisma.siteMembership.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          user_id: member.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+    }
+    return createTestAuthToken(authService, {
+      ...tenantA,
+      firebaseUid,
+      email,
+      role: 'ACCOUNTING',
+    });
   }
 
   function openFinancePeriod() {
@@ -617,6 +659,43 @@ describe('Accounting export (e2e)', () => {
         .update(download.body as Buffer)
         .digest('hex'),
     ).toBe(generated.body.sha256);
+
+    // AUT-1289: the ACCOUNTING role runs the same routes, limited by site scope.
+    const accountingToken = await seedAccountingMemberToken();
+    const period = await request(app.getHttpServer())
+      .get(`/api/finance/accounting-exports/${generated.body.id}`)
+      .set('Authorization', `Bearer ${authTokenA}`)
+      .expect(200);
+    const accountingRun = await generateExport(
+      {
+        legalEntityId: period.body.legalEntityId,
+        dateFrom: period.body.dateFrom,
+        dateTo: period.body.dateTo,
+        previewHash: preview.body.previewHash,
+        profileVersion: preview.body.profileVersion,
+        idempotencyKey: `accounting-${randomUUID()}`,
+        acknowledgeOverlap: true,
+      },
+      accountingToken,
+    ).expect(201);
+    const accountingList = await request(app.getHttpServer())
+      .get('/api/finance/accounting-exports')
+      .set('Authorization', `Bearer ${accountingToken}`)
+      .expect(200);
+    expect(JSON.stringify(accountingList.body)).toContain(
+      accountingRun.body.id,
+    );
+    await request(app.getHttpServer())
+      .get(`/api/finance/accounting-exports/${accountingRun.body.id}`)
+      .set('Authorization', `Bearer ${accountingToken}`)
+      .expect(200);
+    const accountingDownload = await downloadExport(
+      accountingRun.body.id,
+      accountingToken,
+    );
+    expect(accountingDownload.headers['x-checksum-sha256']).toBe(
+      accountingRun.body.sha256,
+    );
   });
 
   it('EX-08: rejects empty periods and disabled profiles', async () => {
@@ -969,7 +1048,9 @@ describe('Accounting export (e2e)', () => {
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
     expect(lines2).toHaveLength(3);
 
-    const plusLine2 = lines2.find((line) => line.includes(plusTx.id.slice(0, 8)));
+    const plusLine2 = lines2.find((line) =>
+      line.includes(plusTx.id.slice(0, 8)),
+    );
     expect(plusLine2).toBe(plusLine);
     expect(plusLine2!.split(';')[8]).toBe('');
 
@@ -1109,7 +1190,9 @@ describe('Accounting export (e2e)', () => {
       idempotencyKey: `aut1102-s4-a-${randomUUID()}`,
       acknowledgeOverlap: true,
     }).expect(201);
-    const firstCsv = decodeDatevCsv((await downloadExport(gen1.body.id)).body as Buffer);
+    const firstCsv = decodeDatevCsv(
+      (await downloadExport(gen1.body.id)).body as Buffer,
+    );
     const firstInvoiceLine = firstCsv
       .trimEnd()
       .split('\r\n')
@@ -1141,12 +1224,16 @@ describe('Accounting export (e2e)', () => {
     }).expect(201);
     expect(gen2.body.id).not.toBe(gen1.body.id);
 
-    const csv2 = decodeDatevCsv((await downloadExport(gen2.body.id)).body as Buffer);
+    const csv2 = decodeDatevCsv(
+      (await downloadExport(gen2.body.id)).body as Buffer,
+    );
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
     expect(lines2).toHaveLength(3);
     expect(csv2).toContain(original.id.slice(0, 8));
     expect(csv2).toContain(added.id.slice(0, 8));
-    const addedLine = lines2.find((line) => line.includes(added.id.slice(0, 8)));
+    const addedLine = lines2.find((line) =>
+      line.includes(added.id.slice(0, 8)),
+    );
     expect(addedLine!.split(';')[0]).toBe('10,00');
     expect(addedLine!.split(';')[8]).toBe('');
     expect(
