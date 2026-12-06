@@ -37597,6 +37597,10 @@
           "scheduledEndAt": {
             "type": "string"
           },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
           "odometer": {
             "type": "number"
           },
@@ -38326,6 +38330,10 @@
           },
           "scheduledEndAt": {
             "type": "string"
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           },
           "billToCustomerId": {
             "type": "string",

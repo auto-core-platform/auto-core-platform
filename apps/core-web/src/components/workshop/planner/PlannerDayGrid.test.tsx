@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildSlots } from '@/features/workshop/planner/planner-hours'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import type { PlannerBooking } from '@/api/workshop'
@@ -47,5 +47,40 @@ describe('PlannerDayGrid', () => {
     ])
 
     expect(new Set(laneTops).size).toBe(1)
+  })
+
+  it('marks ended slots as past: disabled, no click, no drop target (AUT-2062)', () => {
+    const date = '2026-12-06'
+    const timezone = 'Europe/Vienna'
+    const hours = { isClosed: false, openTime: '07:30', closeTime: '17:00' }
+    const slots = buildSlots(hours, 60, timezone, date)
+    const onSlotClick = vi.fn()
+    // 12:00 Vienna: morning slots ended, afternoon slots are still open.
+    render(
+      <MemoryRouter>
+        <PlannerDayGrid
+          bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+          date={date}
+          timezone={timezone}
+          hours={hours}
+          slots={slots}
+          bookings={[]}
+          onSlotClick={onSlotClick}
+          now={new Date('2026-12-06T11:00:00.000Z')}
+        />
+      </MemoryRouter>,
+    )
+
+    const first = screen.getByTestId(`planner-slot-bay-2__${slots[0]!.start.toISOString()}`)
+    const last = screen.getByTestId(`planner-slot-bay-2__${slots[slots.length - 1]!.start.toISOString()}`)
+    expect({ firstPast: first.dataset.past, firstDisabled: (first as HTMLButtonElement).disabled })
+      .toEqual({ firstPast: 'true', firstDisabled: true })
+    expect({ lastPast: last.dataset.past, lastDisabled: (last as HTMLButtonElement).disabled })
+      .toEqual({ lastPast: undefined, lastDisabled: false })
+
+    fireEvent.click(first)
+    expect(onSlotClick).not.toHaveBeenCalled()
+    fireEvent.click(last)
+    expect(onSlotClick).toHaveBeenCalledTimes(1)
   })
 })

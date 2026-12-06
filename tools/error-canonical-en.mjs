@@ -12,6 +12,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SCHEDULE_START_IN_PAST:
+    "The appointment lies in the past. Pick a time from now on or confirm a retroactive entry.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",

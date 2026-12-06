@@ -1,7 +1,7 @@
 import {
   IsString,
-  IsBoolean,
   IsNotEmpty,
+  IsBoolean,
   IsInt,
   Min,
   Max,
@@ -83,6 +83,14 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   scheduledEndAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allowPastStart?: boolean;
 
   @ApiPropertyOptional()
   @ValidateIf(

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class UpdateWorkshopOrderDto {
   @ApiPropertyOptional()
@@ -31,6 +31,14 @@ export class UpdateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   scheduledEndAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allowPastStart?: boolean;
 
   @ApiPropertyOptional({
     format: 'uuid',

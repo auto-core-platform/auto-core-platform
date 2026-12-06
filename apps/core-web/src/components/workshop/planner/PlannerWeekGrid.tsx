@@ -8,6 +8,7 @@ import {
   buildDayWindow,
   type EffectiveHours,
 } from '@/features/workshop/planner/planner-hours'
+import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
@@ -23,6 +24,8 @@ type PlannerWeekGridProps = {
   bookings: PlannerBooking[]
   onDayClick: (bayId: string, date: string, startIso: string) => void
   onShowDay: (date: string) => void
+  /** Injectable clock for tests; defaults to the current time. */
+  now?: Date
 }
 
 const VISIBLE_BOOKINGS = 2
@@ -34,6 +37,7 @@ function WeekDayCell({
   startIso,
   hours,
   bookings,
+  isPast,
   onDayClick,
   onShowDay,
 }: {
@@ -43,12 +47,13 @@ function WeekDayCell({
   startIso: string
   hours: EffectiveHours
   bookings: PlannerBooking[]
+  isPast: boolean
   onDayClick: (bayId: string, date: string, startIso: string) => void
   onShowDay: (date: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const droppableId = `planner-week-slot-${bayId}__${date}`
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId })
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast })
   const sortedBookings = [...bookings].sort(
     (a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt),
   )
@@ -58,20 +63,32 @@ function WeekDayCell({
     <div
       ref={setNodeRef}
       data-testid={droppableId}
+      data-past={isPast ? 'true' : undefined}
       className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${
-        isOver ? 'bg-muted' : hours.isClosed ? 'bg-muted/50' : 'bg-card hover:bg-muted/50'
+        isPast
+          ? 'bg-muted/70 text-muted-foreground'
+          : isOver
+            ? 'bg-muted'
+            : hours.isClosed
+              ? 'bg-muted/50'
+              : 'bg-card hover:bg-muted/50'
       }`}
     >
-      {hours.isClosed && (
+      {isPast ? (
+        <p className="text-xs text-muted-foreground px-1">{t('planner.grid.past')}</p>
+      ) : (
+        hours.isClosed && (
         <p className="text-xs text-muted-foreground px-1">
           {hours.holidayName
             ? t('planner.grid.closedWithHoliday', { name: hours.holidayName })
             : t('planner.grid.closed')}
         </p>
+        )
       )}
       <button
         type="button"
-        className="absolute inset-0 z-0"
+        disabled={isPast}
+        className="absolute inset-0 z-0 disabled:cursor-not-allowed"
         onClick={() => onDayClick(bayId, date, startIso)}
         aria-label={t('planner.grid.bookSlotAria')}
       />
@@ -101,6 +118,7 @@ export function PlannerWeekGrid({
   bookings,
   onDayClick,
   onShowDay,
+  now = new Date(),
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
   const days = dates.map((date) => {
@@ -109,6 +127,7 @@ export function PlannerWeekGrid({
     return {
       date,
       hours,
+      isPast: isPastPlannerDate(date, now, timezone),
       from: Date.parse(from),
       to: Date.parse(to),
       startIso: buildDayWindow(hours, timezone, date).start.toISOString(),
@@ -138,7 +157,7 @@ export function PlannerWeekGrid({
             <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
               {bay.name}
             </div>
-            {days.map(({ date, hours, from, to, startIso }) => {
+            {days.map(({ date, hours, isPast, from, to, startIso }) => {
               const dayBookings = bookings.filter(
                 (booking) =>
                   booking.bayId === bay.id &&
@@ -153,6 +172,7 @@ export function PlannerWeekGrid({
                   timezone={timezone}
                   startIso={startIso}
                   hours={hours}
+                  isPast={isPast}
                   bookings={dayBookings}
                   onDayClick={onDayClick}
                   onShowDay={onShowDay}

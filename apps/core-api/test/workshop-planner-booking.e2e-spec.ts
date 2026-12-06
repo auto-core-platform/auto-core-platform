@@ -138,6 +138,7 @@ describe('Workshop planner booking (e2e)', () => {
   it('serializes overlapping bay bookings to one 201 and one 409', async () => {
     const window = {
       scheduledStartAt: '2026-08-21T08:00:00.000Z',
+      allowPastStart: true, // fixed legacy fixture date
       scheduledEndAt: '2026-08-21T09:00:00.000Z',
     };
 
@@ -260,6 +261,7 @@ describe('Workshop planner booking (e2e)', () => {
         bayId,
         mechanicId: mechanic.id,
         scheduledStartAt: '2026-08-24T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-08-24T09:00:00.000Z',
       })
       .expect(201);

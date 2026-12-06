@@ -11294,6 +11294,8 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
+            allowPastStart?: boolean;
             odometer?: number;
             fuelLevel?: number;
             reportedIssue?: string;
@@ -11479,6 +11481,8 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
+            allowPastStart?: boolean;
             /**
              * Format: uuid
              * @description Payer; null clears it. Rejected once the order is invoiced.

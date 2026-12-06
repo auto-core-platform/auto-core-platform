@@ -2427,6 +2427,10 @@
       "public": true,
       "params": []
     },
+    "SCHEDULE_START_IN_PAST": {
+      "public": false,
+      "params": []
+    },
     "SEAT_HEATING": {
       "public": false,
       "params": []
