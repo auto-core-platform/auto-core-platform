@@ -11734,6 +11734,11 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
+            /**
+             * Format: date
+             * @description Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.
+             */
+            effective_to: string;
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
