@@ -112,9 +112,12 @@ describe('Workshop planner next free slots (e2e)', () => {
     }
   });
 
-  it('returns 403 for a role without planner access', async () => {
+  it.each([
+    '/api/workshop/planner/slots?durationMinutes=180',
+    '/api/workshop/planner?from=2026-12-07T00:00:00.000Z&to=2026-12-08T00:00:00.000Z',
+  ])('returns 403 on %s for a role without planner access', async (url) => {
     await request(app.getHttpServer())
-      .get('/api/workshop/planner/slots?durationMinutes=180')
+      .get(url)
       .set('Authorization', `Bearer ${mechanicToken}`)
       .expect(403);
   });

@@ -13,12 +13,15 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatHours } from '@/lib/format'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import {
   buildSlotCreateHref,
   formatSlotParts,
   hoursToMinutes,
   SLOT_SEARCH_DEFAULT_HOURS,
+  SLOT_SEARCH_MAX_HOURS,
+  SLOT_SEARCH_MIN_HOURS,
 } from '@/features/workshop/planner/free-slots'
 
 /** `?action=find-slot&hours=3`: the target of the Cmd+K command "Freier Termin 3 h". */
@@ -119,9 +122,9 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
           <Input
             id="free-slot-hours"
             type="number"
-            step="0.5"
-            min="0.5"
-            max="12"
+            step={SLOT_SEARCH_MIN_HOURS}
+            min={SLOT_SEARCH_MIN_HOURS}
+            max={SLOT_SEARCH_MAX_HOURS}
             className="w-28"
             value={hours}
             aria-invalid={invalid}
@@ -160,7 +163,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
       </form>
       {invalid ? (
         <p role="alert" className="text-sm text-destructive">
-          {t('capacity.slots.invalidHours')}
+          {t('capacity.slots.invalidHours', { min: formatHours(SLOT_SEARCH_MIN_HOURS, ''), max: formatHours(SLOT_SEARCH_MAX_HOURS, '') })}
         </p>
       ) : null}
       {search ? <FreeSlotResults search={search} /> : null}

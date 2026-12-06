@@ -517,6 +517,17 @@ describe('WorkshopPlannerService', () => {
       ).toBeGreaterThanOrEqual(new Date('2026-12-08T11:00:00.000Z').getTime());
     });
 
+    it('starts today when fromDate lies in the past', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 60,
+        fromDate: '2026-10-01',
+        limit: 1,
+      });
+
+      expect(result.slots).toHaveLength(1);
+      expect(result.slots[0].startAt).toBe('2026-12-08T06:30:00.000Z');
+    });
+
     it('returns an empty list when the site has no bays', async () => {
       mockPrisma.bay.findMany.mockResolvedValue([]);
 

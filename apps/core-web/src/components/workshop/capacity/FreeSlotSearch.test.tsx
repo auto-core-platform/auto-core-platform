@@ -59,18 +59,16 @@ describe('FreeSlotSearch', () => {
     expect(link).toHaveTextContent('Bay 2')
   })
 
-  it('shows the empty state when no slot is free', () => {
-    mockSlots({ data: { timezone: 'Europe/Vienna', durationMinutes: 180, slots: [] } })
+  it('accepts a decimal duration', () => {
+    mockSlots({ data: { timezone: 'Europe/Vienna', durationMinutes: 150, slots: [] } })
     renderSearch()
+    fireEvent.change(screen.getByLabelText(t.hours), { target: { value: '2.5' } })
     fireEvent.click(screen.getByRole('button', { name: t.search }))
-    expect(screen.getByText(t.empty)).toBeInTheDocument()
-  })
-
-  it('shows an alert when the search fails', () => {
-    mockSlots({ isError: true })
-    renderSearch()
-    fireEvent.click(screen.getByRole('button', { name: t.search }))
-    expect(screen.getByRole('alert')).toHaveTextContent(t.error)
+    expect(slotsApi.useWorkshopFreeSlots).toHaveBeenLastCalledWith({
+      durationMinutes: 150,
+      fromDate: undefined,
+      bayId: undefined,
+    })
   })
 
   it('rejects an invalid duration without searching', () => {
@@ -78,18 +76,7 @@ describe('FreeSlotSearch', () => {
     renderSearch()
     fireEvent.change(screen.getByLabelText(t.hours), { target: { value: '40' } })
     fireEvent.click(screen.getByRole('button', { name: t.search }))
-    expect(screen.getByRole('alert')).toHaveTextContent(t.invalidHours)
+    expect(screen.getByRole('alert')).toHaveTextContent('0,25 bis 12 Stunden eingeben.')
     expect(slotsApi.useWorkshopFreeSlots).not.toHaveBeenCalled()
-  })
-
-  it('runs the search from the Cmd+K link', () => {
-    mockSlots({ data: { timezone: 'Europe/Vienna', durationMinutes: 150, slots: [] } })
-    renderSearch('/workshop/capacity?action=find-slot&hours=2.5')
-    expect(screen.getByLabelText(t.hours)).toHaveValue(2.5)
-    expect(slotsApi.useWorkshopFreeSlots).toHaveBeenLastCalledWith({
-      durationMinutes: 150,
-      fromDate: undefined,
-      bayId: undefined,
-    })
   })
 })

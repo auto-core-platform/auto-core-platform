@@ -899,7 +899,7 @@
       "search": "Search",
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
-      "invalidHours": "Enter 1 to 12 hours."
+      "invalidHours": "Enter {{min}} to {{max}} hours."
     }
   },
   "catalog": {

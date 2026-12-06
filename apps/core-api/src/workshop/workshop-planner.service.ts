@@ -161,10 +161,13 @@ export class WorkshopPlannerService {
     );
     const timeZone = settings.timezone;
     const now = new Date();
-    const fromDate = query.fromDate ?? formatLocalDate(now, timeZone);
-    if (!isValidIsoDate(fromDate)) {
+    const today = formatLocalDate(now, timeZone);
+    const requestedFrom = query.fromDate ?? today;
+    if (!isValidIsoDate(requestedFrom)) {
       throw new BadRequestException('fromDate must be a valid date');
     }
+    // A date in the past starts the search today: slots in the past are never offered.
+    const fromDate = requestedFrom < today ? today : requestedFrom;
     const durationMinutes = roundUpToSlotGrid(
       query.durationMinutes,
       settings.slot_minutes,

@@ -899,7 +899,7 @@
       "search": "Suchen",
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
-      "invalidHours": "1 bis 12 Stunden eingeben."
+      "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
     }
   },
   "catalog": {
