@@ -184,6 +184,44 @@ describe('client-safe HTTP error codes', () => {
     }
   });
 
+  // AUT-1995: the global filter reduces unlisted codes to HTTP_<status>, so every loaner constant must be listed,
+  // published to the web app and translated in both languages.
+  it('lists, publishes and translates every LOANER_* code from loaner.constants.ts', () => {
+    const source = readFileSync(
+      resolve(API_SRC_ROOT, 'loaner-vehicles/loaner.constants.ts'),
+      'utf8',
+    );
+    const codes = [
+      ...source.matchAll(/export const (LOANER_[A-Z_]+) = '\1';/g),
+    ].map((match) => match[1]);
+    expect(codes).toHaveLength(9);
+    const de = readLocaleErrorTexts('de');
+    const en = readLocaleErrorTexts('en');
+    for (const code of codes) {
+      expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+      expect(readWebPublicErrorCodes().has(code)).toBe(true);
+      expect(de[code]).toBeTruthy();
+      expect(en[code]).toBeTruthy();
+    }
+  });
+
+  it('forwards the booked period and the minimum odometer for loaner errors', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'LOANER_BOOKING_OVERLAP',
+        bookedFrom: '07.12.2026 08:30',
+        bookedTo: '07.12.2026 19:00',
+        internalNote: 'x',
+      }),
+    ).toEqual({ bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' });
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'LOANER_ODOMETER_IN_INVALID',
+        minOdometer: '18450',
+      }),
+    ).toEqual({ minOdometer: '18450' });
+  });
+
   it('lists the free-text part line code so agents and clients can tell it apart from a site error', () => {
     expect(CLIENT_SAFE_HTTP_ERROR_CODES.has('NOT_A_CATALOG_LINE')).toBe(true);
   });

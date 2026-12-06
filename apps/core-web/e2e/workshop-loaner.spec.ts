@@ -206,4 +206,88 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
   })
+  test('hand-over on a vehicle still on loan names the cause (AUT-1995)', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            message: 'This loaner vehicle is already handed over on another booking.',
+            code: 'LOANER_VEHICLE_ON_LOAN',
+          }),
+        })
+      },
+    )
+
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByLabel('Tankfüllung (%)').fill('80')
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'noch auf einer anderen Buchung verliehen' })
+    await expect(toast).toBeVisible()
+    await expect(page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.')).toHaveCount(0)
+    await testInfo.attach('loaner-handover-on-loan-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('return below the handover reading names the minimum odometer (AUT-1995)', async ({ page }, testInfo) => {
+    const handedOver = {
+      ...mockBookings.data[0],
+      status: 'HANDED_OVER',
+      odometerOut: 18450,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      handedOverAt: '2026-10-10T09:00:00.000Z',
+    }
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [handedOver] }),
+      })
+    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return'),
+      async (route) => {
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            message: 'Return odometer must be greater than or equal to handover odometer.',
+            code: 'LOANER_ODOMETER_IN_INVALID',
+            params: { minOdometer: '18450' },
+          }),
+        })
+      },
+    )
+
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByLabel('Kilometerstand').fill('18000')
+    await page.getByLabel('Tankfüllung (%)').fill('70')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: 'mindestens 18450 sein' }),
+    ).toBeVisible()
+    await testInfo.attach('loaner-return-odometer-minimum-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })
