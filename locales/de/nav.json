@@ -208,6 +208,10 @@
         "heading": "Reifen",
         "label": "Reifen vorbereiten öffnen",
         "description": "Reifenjobs des Zieltags."
+      },
+      "findFreeSlot": {
+        "label": "Freier Termin 3 h",
+        "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
       }
     }
   },
