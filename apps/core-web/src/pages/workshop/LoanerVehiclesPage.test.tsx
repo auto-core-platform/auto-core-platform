@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
+import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
 import * as loanerApi from '@/api/loaner-vehicles'
 import * as workshopApi from '@/api/workshop'
 
@@ -275,57 +277,28 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('extends a handed-over booking by one day and sends only plannedTo', async () => {
+  it('rejects a return date before the start and offers order end as quick pick', async () => {
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
-      data: { data: [handedOverBooking] },
+      data: { data: [{ ...handedOverBooking, workshopOrderId: 'order-1' }] },
       isLoading: false,
     } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { scheduledEndAt: '2026-10-14T15:00:00.000Z' },
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
 
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: 'Verlängern' }))
-    fireEvent.click(screen.getByRole('button', { name: '+1 Tag' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bis Auftragsende' }))
+    expect(screen.getByLabelText('Neues Rückgabedatum')).toHaveValue(
+      toLocalInput('2026-10-14T15:00:00.000Z'),
+    )
+
+    fireEvent.change(screen.getByLabelText('Neues Rückgabedatum'), { target: { value: '2026-10-01T08:00' } })
     fireEvent.click(screen.getAllByRole('button', { name: 'Verlängern' }).at(-1)!)
 
-    await waitFor(() => {
-      expect(extendMutate).toHaveBeenCalledWith({
-        id: 'booking-handed',
-        data: { plannedTo: new Date(new Date(handedOverBooking.plannedTo).getTime() + 86_400_000).toISOString() },
-      })
-    })
-  })
-
-  it('offers extend on an overdue booking and names the conflicting follow-up booking', async () => {
-    const overdue = { ...handedOverBooking, id: 'booking-overdue' }
-    vi.mocked(loanerApi.useOverdueLoanerBookings).mockReturnValue({
-      data: { data: [overdue] },
-      isLoading: false,
-    } as unknown as ReturnType<typeof loanerApi.useOverdueLoanerBookings>)
-    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
-      data: { data: [overdue] },
-      isLoading: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
-    extendMutate.mockRejectedValue({
-      response: {
-        status: 409,
-        data: {
-          code: 'LOANER_BOOKING_OVERLAP',
-          conflict: {
-            customerLabel: 'Next Customer',
-            plannedFrom: '2026-10-13T08:00:00.000Z',
-            plannedTo: '2026-10-15T18:00:00.000Z',
-          },
-        },
-      },
-    })
-
-    renderPage()
-
-    const card = screen.getByText('Überfällige Rückgaben').closest('div')!.parentElement!
-    fireEvent.click(within(card).getByRole('button', { name: 'Verlängern' }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Verlängern' }).at(-1)!)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Überschneidung mit Next Customer/)
+    expect(extendMutate).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Rückgabe muss nach dem Start liegen')
   })
 
   it('WHEN LoanerVehiclesPage renders THEN no subtitle sits under the page title', () => {

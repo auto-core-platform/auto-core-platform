@@ -208,6 +208,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   })
 
   test.describe('extend a handed-over booking', () => {
+    test.use({ locale: 'de-AT', timezoneId: 'Europe/Vienna' })
+
     const handedOver = {
       ...mockBookings.data[0],
       status: 'HANDED_OVER',
@@ -216,8 +218,25 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       driverLicenceChecked: true,
       handedOverAt: '2026-10-10T09:00:00.000Z',
     }
+    const LOANER_API = /\/api\/workshop\/loaner-/
 
-    async function setupHandedOver(page: import('@playwright/test').Page, overdue: boolean) {
+    function watchErrors(page: import('@playwright/test').Page, expectedStatus?: number) {
+      const errors: string[] = []
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          errors.push(message.text())
+        }
+      })
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('response', (response) => {
+        if (response.status() >= 400 && response.status() !== expectedStatus && LOANER_API.test(response.url())) {
+          errors.push(`${response.status()} ${response.url()}`)
+        }
+      })
+      return errors
+    }
+
+    async function setupHandedOver(page: import('@playwright/test').Page, overdue: () => boolean) {
       await setupLoanerRoutes(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
         if (route.request().method() !== 'GET') {
@@ -230,14 +249,15 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ data: overdue ? [handedOver] : [] }),
+          body: JSON.stringify({ data: overdue() ? [handedOver] : [] }),
         })
       })
     }
 
     test('sends only plannedTo for +1 day (de, desktop)', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
       let patchBody: Record<string, unknown> | undefined
-      await setupHandedOver(page, false)
+      await setupHandedOver(page, () => false)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
         if (route.request().method() !== 'PATCH') {
           await route.fallback()
@@ -262,11 +282,47 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       await expect.poll(() => patchBody?.plannedTo).toBe('2026-10-13T18:00:00.000Z')
       expect(Object.keys(patchBody ?? {})).toEqual(['plannedTo'])
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('extends from the overdue card and leaves the overdue list (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      let extended = false
+      await setupHandedOver(page, () => !extended)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        extended = true
+        const body = route.request().postDataJSON() as { plannedTo: string }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: body.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      const card = page.getByText('Überfällige Rückgaben').locator('xpath=../..')
+      await expect(card).toBeVisible()
+      await testInfo.attach('overdue-card-before-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await card.getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: '+1 Tag' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
+
+      await expect(page.getByText('Überfällige Rückgaben')).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await testInfo.attach('overdue-card-gone-after-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
 
     test('names the conflicting follow-up booking at 375px', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 812 })
-      await setupHandedOver(page, true)
+      const errors = watchErrors(page, 409)
+      await setupHandedOver(page, () => true)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
         if (route.request().method() !== 'PATCH') {
           await route.fallback()
@@ -295,6 +351,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       await expect(page.getByRole('alert').filter({ hasText: 'Überschneidung mit Next Customer' })).toBeVisible()
       await testInfo.attach('extend-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
   })
 })

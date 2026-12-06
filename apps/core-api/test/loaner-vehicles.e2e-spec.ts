@@ -9,6 +9,7 @@ import {
   LOANER_BOOKING_OVERLAP,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FORBIDDEN_WRITE,
+  LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
   LOANER_RETURN_BEFORE_HANDOVER,
   LOANER_VEHICLE_ON_LOAN,
@@ -1194,7 +1195,10 @@ describe('Loaner vehicles (e2e)', () => {
           .patch(`/api/workshop/loaner-bookings/${created.id}`)
           .set('Authorization', `Bearer ${authToken}`)
           .send(body)
-          .expect(400);
+          .expect(400)
+          .expect((res) => {
+            expect(res.body.code).toBe(LOANER_INVALID_HANDOVER_STATE);
+          });
       }
     });
 
@@ -1217,6 +1221,85 @@ describe('Loaner vehicles (e2e)', () => {
         plannedFrom: '2026-10-13T08:00:00.000Z',
         plannedTo: '2026-10-15T18:00:00.000Z',
       });
+    });
+
+    it.each([
+      ['advisor', 200],
+      ['sales', 403],
+      ['mechanic', 403],
+    ] as const)('extends as %s with status %i', async (who, status) => {
+      const created = await createHandedOverBooking();
+      const token = {
+        advisor: advisorToken,
+        sales: salesToken,
+        mechanic: mechanicToken,
+      }[who];
+      const response = await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+        .expect(status);
+      if (status === 403) {
+        expect(response.body.code ?? response.body.message).toEqual(
+          expect.stringMatching(new RegExp(LOANER_FORBIDDEN_WRITE)),
+        );
+      }
+    });
+
+    it('returns 404 from another site and leaves the booking unchanged', async () => {
+      const created = await createHandedOverBooking();
+      await runWithTenantContext(tenant.tenantId, async () => {
+        await basePrisma.user.update({
+          where: { id: adminUserId },
+          data: { active_site_id: otherSiteId },
+        });
+      });
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+        .expect(404);
+
+      await runWithTenantContext(tenant.tenantId, async () => {
+        await basePrisma.user.update({
+          where: { id: adminUserId },
+          data: { active_site_id: siteId },
+        });
+      });
+      const row = await prisma.loanerBooking.findFirstOrThrow({
+        where: { id: created.id },
+      });
+      expect(row.planned_to.toISOString()).toBe(created.plannedTo);
+    });
+
+    it('drops an extended overdue booking from the overdue list', async () => {
+      setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
+      const created = await createReservedBooking({
+        plannedFrom: '2026-10-01T08:00:00.000Z',
+        plannedTo: '2026-10-05T18:00:00.000Z',
+      });
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerOut: 1000, fuelOut: 50, driverLicenceChecked: true })
+        .expect(201);
+      const idsOverdue = async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/workshop/loaner-bookings/overdue')
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return res.body.data.map((row: { id: string }) => row.id);
+      };
+      expect(await idsOverdue()).toContain(created.id);
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ plannedTo: '2026-10-17T18:00:00.000Z' })
+        .expect(200);
+
+      expect(await idsOverdue()).not.toContain(created.id);
     });
 
     it('does not extend a returned booking', async () => {
