@@ -46,3 +46,26 @@ export function viennaDateTime(
 export function viennaDay(offsetDays: number, now = new Date()): Date {
   return new Date(`${viennaDate(offsetDays, now)}T00:00:00.000Z`);
 }
+
+const TWO_HOURS_MS = 2 * 60 * 60_000;
+const FIVE_MINUTES_MS = 5 * 60_000;
+
+/**
+ * The instant for a seeded punch, never later than `now`. Past days keep their wall-clock time.
+ * Today's punch is pulled back to `now - 2h` when the planned time is not yet reached; if that
+ * lands before 00:05 Vienna time of today, the punch is omitted (`null`) instead of leaking into
+ * yesterday or the future.
+ */
+export function seedPunchInstant(
+  offsetDays: number,
+  hour: number,
+  minute = 0,
+  now = new Date(),
+): Date | null {
+  const planned = viennaDateTime(offsetDays, hour, minute, now);
+  if (offsetDays < 0) return planned;
+  const latest = new Date(now.getTime() - TWO_HOURS_MS);
+  const instant = planned.getTime() <= latest.getTime() ? planned : latest;
+  const earliest = viennaDateTime(0, 0, 0, now).getTime() + FIVE_MINUTES_MS;
+  return instant.getTime() < earliest ? null : instant;
+}

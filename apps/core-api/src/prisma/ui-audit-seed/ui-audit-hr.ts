@@ -3,7 +3,7 @@ import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
 import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
 import { service, type UiAuditSeedContext } from './ui-audit-context.js';
-import { viennaDate, viennaDateTime } from './ui-audit-dates.js';
+import { seedPunchInstant, viennaDate } from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
 
 type Punch = {
@@ -36,14 +36,16 @@ export async function seedUiAuditHr(
         { type: AttendanceEventType.CLOCK_IN, day: 0, hour: 7, minute },
       ];
       for (const punch of punches) {
+        const occurredAt = seedPunchInstant(
+          punch.day,
+          punch.hour,
+          punch.minute ?? 0,
+        );
+        if (!occurredAt) continue;
         await attendance.punchEmployee({
           employeeId: employee.id,
           type: punch.type,
-          occurredAt: viennaDateTime(
-            punch.day,
-            punch.hour,
-            punch.minute ?? 0,
-          ).toISOString(),
+          occurredAt: occurredAt.toISOString(),
           note: 'UIA-ZE · Demo-Stempelzeit',
         });
       }
