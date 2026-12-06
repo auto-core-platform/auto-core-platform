@@ -83,8 +83,7 @@
     "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
     "yearRequired": "Baujahr angeben",
     "diff": {
-      "title": "Fahrzeugdaten weichen ab",
-      "description": "Dieses Fahrzeug ist bereits bekannt. Einbuchen überschreibt:",
+      "title": "Bekanntes Fahrzeug wird überschrieben",
       "change": "{{current}} → {{incoming}}",
       "confirm": "Überschreiben und einbuchen",
       "cancel": "Abbrechen"

@@ -142,7 +142,7 @@ describe('Vehicle stock trading (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(409);
     expect(refused.body.code).toBe('VEHICLE_PURCHASE_STOCK_DATA_DIFFERS');
-    expect(refused.body.params).toMatchObject({
+    expect(refused.body).toMatchObject({
       currentYear: '2018',
       newYear: '2026',
     });

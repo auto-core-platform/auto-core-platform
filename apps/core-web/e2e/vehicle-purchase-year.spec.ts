@@ -87,7 +87,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
             statusCode: 409,
             code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
             message: 'differs',
-            params: { currentYear: '2018', newYear: '2026', currentMake: 'Volkswagen', newMake: 'Volkswagen', currentModel: 'Golf VII', newModel: 'Golf VII' },
+            currentYear: '2018', newYear: '2026', currentMake: 'Volkswagen', newMake: 'Volkswagen', currentModel: 'Golf VII', newModel: 'Golf VII',
           }),
         });
       }
@@ -129,7 +129,7 @@ test.describe('Vehicle purchase year (AUT-1689)', () => {
           statusCode: 409,
           code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
           message: 'differs',
-          params: { currentYear: '2018', newYear: '2026', currentMake: 'Volkswagen', newMake: 'Volkswagen', currentModel: 'Golf VII', newModel: 'Golf VII' },
+          currentYear: '2018', newYear: '2026', currentMake: 'Volkswagen', newMake: 'Volkswagen', currentModel: 'Golf VII', newModel: 'Golf VII',
         }),
       });
     });

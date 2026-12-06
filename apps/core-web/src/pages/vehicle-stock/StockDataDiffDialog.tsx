@@ -4,7 +4,6 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -18,8 +17,9 @@ export type StockDataDiff = { field: 'year' | 'make' | 'model'; current: string;
 /** Reads the differing fields from a "known vehicle differs" receive error; null for any other error. */
 export function readStockDataDiffs(error: unknown): StockDataDiff[] | null {
   if (getErrorCode(error) !== STOCK_DATA_DIFFERS_CODE) return null
-  const params = getErrorBody(error)?.params ?? {}
-  const read = (key: string) => (typeof params[key] === 'string' ? params[key] : '')
+  // The API forwards the allowlisted values as top-level fields (and mirrors them under `params`).
+  const body: Record<string, unknown> = { ...getErrorBody(error)?.params, ...getErrorBody(error) }
+  const read = (key: string) => (typeof body[key] === 'string' ? body[key] : '')
   const fields = [
     ['year', 'Year'],
     ['make', 'Make'],
@@ -42,10 +42,9 @@ export function StockDataDiffDialog({
   const { t } = useTranslation('vehicleStock')
   return (
     <AlertDialog open={diffs !== null} onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent data-testid="stock-data-diff-dialog">
+      <AlertDialogContent aria-describedby={undefined} data-testid="stock-data-diff-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('purchase.diff.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('purchase.diff.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         <ul className="space-y-1 text-sm">
           {(diffs ?? []).map((diff) => (
