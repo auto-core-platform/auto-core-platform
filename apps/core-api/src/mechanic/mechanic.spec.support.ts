@@ -22,7 +22,12 @@ export const mockPrisma = {
     findMany: jest.fn().mockResolvedValue([]),
   },
   catalogItem: { findFirst: jest.fn() },
-  partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+  partsReservation: {
+    findMany: jest.fn().mockResolvedValue([]),
+    create: jest.fn(),
+  },
+  inventoryStock: { findMany: jest.fn() },
+  catalogItemDefaultLocation: { findMany: jest.fn() },
   workshopInspection: { findFirst: jest.fn() },
   workshopInspectionItem: { updateMany: jest.fn() },
   workshopMedia: { create: jest.fn(), findMany: jest.fn() },
