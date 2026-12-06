@@ -391,11 +391,49 @@ describe('workshop-capacity.helpers', () => {
       });
     });
 
-    it('keeps orders without a bay with a null bayId', () => {
-      expect(toCapacityOrderRow(source({ bay_id: null }), week)).toMatchObject({
-        bayId: null,
+    it.each([
+      {
+        name: 'scheduled order lands on its appointment day',
+        overrides: {},
         localDate: '2026-10-12',
+        occupancyKind: 'BOOKING',
+      },
+      {
+        name: 'unscheduled order on the floor counts today',
+        overrides: { scheduled_start_at: null, status: 'INTAKE' },
+        localDate: '2026-10-14',
+        occupancyKind: 'UNSCHEDULED_ON_FLOOR',
+      },
+    ])(
+      'keeps an order without a bay: $name',
+      ({ overrides, localDate, occupancyKind }) => {
+        expect(
+          toCapacityOrderRow(source({ bay_id: null, ...overrides }), week),
+        ).toMatchObject({ bayId: null, localDate, occupancyKind });
+      },
+    );
+
+    it('shows an unscheduled order without a bay in the cell of today', () => {
+      const unscheduled = toCapacityOrderRow(
+        source({
+          bay_id: null,
+          scheduled_start_at: null,
+          status: 'INTAKE',
+          tasks: [{ line_items: [{ quantity: new Prisma.Decimal('0.4') }] }],
+        }),
+        week,
+      );
+      if (!unscheduled) {
+        throw new Error('expected a row');
+      }
+      const cells = buildUnassignedCells({
+        days: week.dates.map((date) => ({ date, hours: weekdayHours })),
+        orders: [unscheduled],
       });
+
+      expect(cells.filter((cell) => cell.orders.length > 0)).toEqual([
+        expect.objectContaining({ date: '2026-10-14', bookedHours: 0.4 }),
+      ]);
     });
 
     it('drops orders outside the week', () => {
