@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StartServiceDialog } from './StartServiceDialog'
 import * as workshopApi from '@/api/workshop'
 import { expectFieldErrorLinked, expectFieldValid } from '@/test/form-a11y'
+import deErrors from '../../../../../locales/de/errors.json'
 import { deWorkshop } from '@/test/de-workshop'
 import deCommon from '../../../../../locales/de/common.json'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -174,7 +175,8 @@ describe('StartServiceDialog', () => {
     mockFailingCreate({ status: 500, message: 'Boom' })
     await submitWithOdometer()
 
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.HTTP_500))
+    expect(toast.error).not.toHaveBeenCalledWith(ss.error)
     expect(screen.queryByRole('button', { name: /WO-/ })).not.toBeInTheDocument()
   })
 })
