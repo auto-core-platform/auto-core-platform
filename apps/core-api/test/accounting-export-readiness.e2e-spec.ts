@@ -330,7 +330,7 @@ describe('Accounting export readiness (e2e)', () => {
       .expect(201);
   }
 
-  async function seedAdminWithoutSiteAccess(
+  async function seedMemberWithoutSiteAccess(
     prefix: string,
     role: TenantMemberRole,
   ): Promise<TestTenantResult> {
@@ -537,14 +537,14 @@ describe('Accounting export readiness (e2e)', () => {
     expect(preview.body.canGenerate).toBe(false);
   });
 
-  it('RD-05: refuses callers who are not tenant admins, and admins without active site access', async () => {
-    const technician = await seedAdminWithoutSiteAccess('aut352-tech', 'TECH');
+  it('RD-05: refuses callers without accounting_export permission, and members without active site access', async () => {
+    const technician = await seedMemberWithoutSiteAccess('aut352-tech', 'TECH');
     await readinessRequest(
       {},
       createTestAuthToken(authService, technician),
     ).expect(403);
 
-    const outsider = await seedAdminWithoutSiteAccess(
+    const outsider = await seedMemberWithoutSiteAccess(
       'aut352-outsider',
       'ADMIN',
     );
@@ -559,7 +559,7 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   it('RD-05b: lets ACCOUNTING with site access read legal entities, readiness and preview; TECH stays refused', async () => {
-    const accounting = await seedAdminWithoutSiteAccess(
+    const accounting = await seedMemberWithoutSiteAccess(
       'aut1289-acc',
       'ACCOUNTING',
     );
@@ -585,12 +585,17 @@ describe('Accounting export readiness (e2e)', () => {
       deEntityId,
     );
 
+    await request(app.getHttpServer())
+      .get(`/api/legal-entities/${deEntityId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
     const readiness = await readinessRequest({}, token).expect(200);
     expect(readiness.body.summary.documentCount).toBeGreaterThan(0);
 
     await previewRequest(token).expect(200);
 
-    const noSite = await seedAdminWithoutSiteAccess(
+    const noSite = await seedMemberWithoutSiteAccess(
       'aut1289-acc-nosite',
       'ACCOUNTING',
     );
@@ -600,7 +605,10 @@ describe('Accounting export readiness (e2e)', () => {
     ).expect(403);
     expect(refused.body.code).toBe('EXPORT_SCOPE_INCOMPLETE');
 
-    const technician = await seedAdminWithoutSiteAccess('aut1289-tech', 'TECH');
+    const technician = await seedMemberWithoutSiteAccess(
+      'aut1289-tech',
+      'TECH',
+    );
     await request(app.getHttpServer())
       .get('/api/legal-entities')
       .set(

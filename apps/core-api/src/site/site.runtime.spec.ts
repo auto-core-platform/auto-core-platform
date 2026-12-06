@@ -90,7 +90,7 @@ describe('SiteService behavior', () => {
     });
   });
 
-  describe('listLegalEntities (read authz, ruling 53)', () => {
+  describe('listLegalEntities (role gate lives in PermissionGuard, see decision-matrix.spec)', () => {
     it('includes inactive rows by default', async () => {
       harness.prisma.legalEntity.findMany.mockResolvedValue([
         { id: 'le-active', is_active: true, country_iso: 'AT' },
