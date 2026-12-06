@@ -4872,6 +4872,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_ACCEPTED
   /// AUT-1155 ADR-0041 §8: neutral notice that a request was rejected or its hold expired.
   ONLINE_BOOKING_REJECTED
+  /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
+  WORKSHOP_PART_REQUESTED
 }
 
 enum NotificationChannel {
@@ -5396,6 +5398,8 @@ enum WorkshopLineItemType {
 }
 
 enum WorkshopPartLineExecutionStatus {
+  /// AUT-1483: a mechanic asked for a part that matches no catalog article; parts staff resolve it.
+  REQUESTED
   PENDING_PICK
   STAGED
   CONSUMED

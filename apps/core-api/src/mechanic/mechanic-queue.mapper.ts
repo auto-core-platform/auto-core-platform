@@ -153,6 +153,7 @@ export function mapToMechanicQueueItem(
 export function mapToMechanicTaskDetail(
   task: RawTaskDetailRecord,
   hasOpenLaborEntry: boolean,
+  blockingLineIds: ReadonlySet<string> = new Set(),
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -181,6 +182,7 @@ export function mapToMechanicTaskDetail(
     scheduledDate: task.scheduled_date
       ? task.scheduled_date.toISOString().split('T')[0]
       : null,
+    blockedByParts: blockingLineIds.size > 0,
     lineItems: task.line_items.map((li) => ({
       id: li.id,
       type: li.type,
@@ -188,6 +190,7 @@ export function mapToMechanicTaskDetail(
       description: li.description,
       qty: Number(li.quantity),
       partExecutionStatus: li.part_execution_status ?? null,
+      blocksCompletion: blockingLineIds.has(li.id),
     })),
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,

@@ -1741,6 +1741,12 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "MESSAGE_INCOMPLETE": {
       "public": false,
       "params": []
@@ -1974,6 +1980,14 @@
       "params": []
     },
     "PLAN_STALE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_NOT_FOUND": {
       "public": true,
       "params": []
     },

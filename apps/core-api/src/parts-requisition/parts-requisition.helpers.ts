@@ -135,6 +135,39 @@ export function isTaskBlockedByParts(state: TaskPartsGateState): boolean {
   );
 }
 
+export type BlockingPartLineInput = TaskPartsGateLineState & {
+  id: string;
+};
+
+export type BlockingPartReservationInput = ReservationSliceState & {
+  workshop_task_line_item_id: string;
+};
+
+/**
+ * Ids of the part lines that keep `isTaskBlockedByParts` true: lines still waiting for pick or staging, and lines
+ * with an active or staged reservation. Same rules as the gate, so the hint and the 409 never disagree.
+ */
+export function listBlockingPartLineIds(
+  lines: ReadonlyArray<BlockingPartLineInput>,
+  reservations: ReadonlyArray<BlockingPartReservationInput>,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const line of lines) {
+    if (isCatalogPartLineBlockingCompletion(line)) {
+      ids.add(line.id);
+    }
+  }
+  for (const reservation of reservations) {
+    if (
+      isActiveSlice(reservation) ||
+      new Prisma.Decimal(reservation.quantity_staged).gt(ZERO)
+    ) {
+      ids.add(reservation.workshop_task_line_item_id);
+    }
+  }
+  return ids;
+}
+
 export function isActiveSlice(slice: ReservationSliceState): boolean {
   if (!ACTIVE_SLICE_STATUSES.has(slice.status)) {
     return false;

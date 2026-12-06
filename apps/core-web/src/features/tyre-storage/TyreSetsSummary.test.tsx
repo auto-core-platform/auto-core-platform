@@ -10,7 +10,15 @@ import { TyreSetsSummary } from './TyreSetsSummary'
 
 registerGermanUiForTests()
 
-const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn() }))
+const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), role: 'ADMIN' as 'ADMIN' | 'TECH' }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(mocks.role) }
+})
+vi.mock('./TyreSetEinlagernFlow', () => ({
+  TyreSetEinlagernFlow: ({ open, customerId, vehicleId }: { open: boolean; customerId?: string; vehicleId?: string | null }) =>
+    open ? <div data-testid="einlagern-flow" data-customer-id={customerId} data-vehicle-id={vehicleId ?? ''} /> : null,
+}))
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('./TyreSetFormDialog', () => ({
@@ -75,6 +83,7 @@ function renderSummary(props: Parameters<typeof TyreSetsSummary>[0]) {
 }
 
 beforeEach(() => {
+  mocks.role = 'ADMIN'
   mocks.fetchWithAuth.mockReset().mockResolvedValue({
     ok: true,
     json: async () => ({ data: [summerSet, winterSet] }),
@@ -158,6 +167,21 @@ describe('TyreSetsSummary chips', () => {
 
     expect(screen.getByTestId('edit-dialog')).toBeInTheDocument()
     expect(screen.getByTestId('path')).toHaveTextContent('/start')
+  })
+
+  it('opens the Einlagern flow with customer and vehicle preset (AUT-1130)', async () => {
+    renderSummary({ vehicleId: 'veh-1', customerId: 'cust-1' })
+    await screen.findByText('Winter 18"')
+    fireEvent.click(screen.getByRole('button', { name: deInventory.tyreStorage.summary.addSet }))
+    expect(screen.getByTestId('einlagern-flow')).toHaveAttribute('data-customer-id', 'cust-1')
+    expect(screen.getByTestId('einlagern-flow')).toHaveAttribute('data-vehicle-id', 'veh-1')
+  })
+
+  it('offers TECH no Einlagern entry (AUT-1130)', async () => {
+    mocks.role = 'TECH'
+    renderSummary({ vehicleId: 'veh-1', customerId: 'cust-1' })
+    await screen.findByText('Winter 18"')
+    expect(screen.queryByRole('button', { name: deInventory.tyreStorage.summary.addSet })).not.toBeInTheDocument()
   })
 
   it('loads the chips from a single by-vehicle request', async () => {
