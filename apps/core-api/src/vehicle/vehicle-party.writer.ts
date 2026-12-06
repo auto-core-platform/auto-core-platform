@@ -289,6 +289,64 @@ async function handOverOwner(
   }
 }
 
+/** The OWNER or PREVIOUS_OWNER row that ended last; the legacy contact starts where it ends. */
+function latestOwnerSlotRow(intervals: PartyInterval[]): PartyInterval | null {
+  const ended = intervals
+    .filter(
+      (row) =>
+        (row.role === VehiclePartyRole.OWNER ||
+          row.role === VehiclePartyRole.PREVIOUS_OWNER) &&
+        row.valid_to !== null,
+    )
+    .sort((left, right) =>
+      (left.valid_to ?? '').localeCompare(right.valid_to ?? ''),
+    );
+  return ended.at(-1) ?? null;
+}
+
+/**
+ * Legacy vehicles have a main contact but no OWNER row. Before the next owner starts, that
+ * contact is stored as an ended OWNER so the history keeps them.
+ */
+async function archiveLegacyContact(
+  tx: Prisma.TransactionClient,
+  ctx: PartyWriteContext,
+  vehicleId: string,
+  timeline: VehicleParty[],
+  customerId: string | null,
+): Promise<void> {
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, tenant_id: ctx.tenantId },
+    select: { customer_id: true },
+  });
+  const previous = vehicle?.customer_id ?? null;
+  if (previous === null || previous === customerId) {
+    return;
+  }
+  const intervals = timeline.map(toPartyInterval);
+  const lastEnded = latestOwnerSlotRow(intervals);
+  // The contact is only left over from an owner that was ended explicitly: no second period.
+  if (lastEnded?.customer_id === previous) {
+    return;
+  }
+  const legacyStart = lastEnded?.valid_to ?? null;
+  if (legacyStart !== null && legacyStart >= ctx.today) {
+    return;
+  }
+  const legacy: NewParty = {
+    customer_id: previous,
+    role: VehiclePartyRole.OWNER,
+    valid_from: legacyStart,
+    valid_to: ctx.today,
+    notes: null,
+    source: VehicleRecordSource.LEGACY_IMPORT,
+  };
+  if (findPartyConflict(intervals, legacy)) {
+    return;
+  }
+  await createPartyRow(tx, ctx.tenantId, vehicleId, legacy);
+}
+
 /**
  * The only writer of `Vehicle.customer_id`: the active OWNER and the main contact change
  * together, in the caller's transaction. The active OWNER ends and, for a customer, a new OWNER
@@ -317,6 +375,9 @@ export async function setOwnerInTx(
     : customerId === null;
 
   if (!unchanged) {
+    if (!active) {
+      await archiveLegacyContact(tx, ctx, vehicleId, timeline, customerId);
+    }
     await handOverOwner(
       tx,
       ctx,
