@@ -187,8 +187,12 @@ describe("pick-utils", () => {
   });
 
   // AUT-2042: fully picked / issued / cancelled lines must not keep an order in the queue.
+  type PartStatus = NonNullable<
+    NonNullable<WorkshopOrder["tasks"]>[number]["lineItems"]
+  >[number]["partExecutionStatus"];
+
   describe("open pick quantity (AUT-2042)", () => {
-    const orderWith = (statuses: Array<string | null | undefined>) =>
+    const orderWith = (statuses: PartStatus[]) =>
       createWorkshopOrder({
         status: "IN_PROGRESS",
         tasks: [
@@ -206,7 +210,7 @@ describe("pick-utils", () => {
               description: `Part ${index}`,
               qty: 2,
               unitPrice: 10,
-              partExecutionStatus: partExecutionStatus as never,
+              partExecutionStatus,
             })),
           },
         ],
