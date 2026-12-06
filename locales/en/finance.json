@@ -172,6 +172,7 @@
       "title": "Credit note",
       "description": "Create a commercial correction for invoice {{invoiceNumber}}. This does not return stock or issue a refund.",
       "creditDate": "Credit date",
+      "futureDateHint": "Date is in the future",
       "reasonPlaceholder": "Describe why this correction is needed",
       "correctionType": "Correction type",
       "modeFull": "Full credit (remaining lines)",

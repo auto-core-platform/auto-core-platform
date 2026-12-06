@@ -363,6 +363,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_DATE_IN_FUTURE": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_LIMIT_EXCEEDED": {
       "public": false,
       "params": []
