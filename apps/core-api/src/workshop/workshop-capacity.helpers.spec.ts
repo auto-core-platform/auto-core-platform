@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildUnassignedCells,
   openWindowHours,
   toCapacityOrderRow,
   type CapacityOrderRow,
@@ -94,6 +95,7 @@ describe('workshop-capacity.helpers', () => {
           openTime: '07:30',
           closeTime: '17:00',
           capacityHours: 9.5,
+          bookedHours: 0,
           holidayName: null,
         },
         {
@@ -102,6 +104,7 @@ describe('workshop-capacity.helpers', () => {
           openTime: null,
           closeTime: null,
           capacityHours: 0,
+          bookedHours: 0,
           holidayName: 'Nationalfeiertag',
         },
       ]);
@@ -294,6 +297,45 @@ describe('workshop-capacity.helpers', () => {
     });
   });
 
+  describe('orders without a bay', () => {
+    const unassigned = row({
+      orderId: 'u1',
+      bayId: null,
+      localDate: '2026-10-12',
+      plannedLaborHours: new Prisma.Decimal('0.4'),
+    });
+
+    it('builds one unassigned cell per day that never overbooks', () => {
+      const cells = buildUnassignedCells({
+        days: [monday, saturday],
+        orders: [unassigned],
+      });
+
+      expect(cells).toHaveLength(2);
+      expect(cells[0]).toMatchObject({
+        date: '2026-10-12',
+        capacityHours: 0,
+        bookedHours: 0.4,
+        freeHours: 0,
+        isOverbooked: false,
+      });
+      expect(cells[0].orders.map((o) => o.orderNumber)).toEqual(['WO-u1']);
+      expect(cells[1].orders).toEqual([]);
+    });
+
+    it('counts them in the day total but not in any bay cell', () => {
+      const days = buildCapacityDays([monday], [unassigned]);
+      const [bay1] = buildCapacityBays({
+        bays,
+        days: [monday],
+        orders: [unassigned],
+      });
+
+      expect(days[0].bookedHours).toBe(0.4);
+      expect(bay1.days[0].bookedHours).toBe(0);
+    });
+  });
+
   describe('toCapacityOrderRow', () => {
     const week = {
       timezone: 'Europe/Vienna',
@@ -349,8 +391,14 @@ describe('workshop-capacity.helpers', () => {
       });
     });
 
-    it('drops orders without a bay and orders outside the week', () => {
-      expect(toCapacityOrderRow(source({ bay_id: null }), week)).toBeNull();
+    it('keeps orders without a bay with a null bayId', () => {
+      expect(toCapacityOrderRow(source({ bay_id: null }), week)).toMatchObject({
+        bayId: null,
+        localDate: '2026-10-12',
+      });
+    });
+
+    it('drops orders outside the week', () => {
       expect(
         toCapacityOrderRow(
           source({ scheduled_start_at: new Date('2026-10-18T06:00:00.000Z') }),

@@ -10,6 +10,7 @@ import {
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   toCapacityOrderRow,
 } from './workshop-capacity.helpers.js';
@@ -85,7 +86,6 @@ export class WorkshopCapacityService {
           tenant_id: tenantId,
           site_id: siteId,
           status: { in: ACTIVE_STATUSES },
-          bay_id: { not: null },
           OR: [
             { scheduled_start_at: { gte: from, lt: to } },
             { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
@@ -119,16 +119,20 @@ export class WorkshopCapacityService {
       hours: effectiveHours(date, holidays, settings.openingHours),
     }));
     const week = { timezone, today, dates };
+    const activeBayIds = new Set(bays.map((bay) => bay.id));
+    // Orders on a retired bay are neither on a bay row nor unassigned: skip.
     const orderRows = orders.flatMap((order) => {
       const row = toCapacityOrderRow(order, week);
-      return row ? [row] : [];
+      return row && (row.bayId === null || activeBayIds.has(row.bayId))
+        ? [row]
+        : [];
     });
 
     return {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs),
+      days: buildCapacityDays(dayInputs, orderRows),
       bays: buildCapacityBays({
         bays: bays.map((bay) => ({
           id: bay.id,
@@ -138,6 +142,7 @@ export class WorkshopCapacityService {
         days: dayInputs,
         orders: orderRows,
       }),
+      unassigned: buildUnassignedCells({ days: dayInputs, orders: orderRows }),
     };
   }
 }
