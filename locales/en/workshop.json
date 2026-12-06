@@ -770,7 +770,7 @@
     "loading": "Loading …",
     "utilisation": "Utilisation",
     "productivity": "Productivity",
-    "previousMonth": "(prev. month {{value}})",
+    "previousMonth": "(prev. month 1–{{day}}: {{value}})",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
