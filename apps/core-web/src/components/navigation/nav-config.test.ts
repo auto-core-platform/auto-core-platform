@@ -46,7 +46,6 @@ const FORMER_SIDEBAR_ROUTES = [
 const UNGATED_ROUTES = [
   '/dashboard',
   '/customers',
-  '/vehicles',
   '/vehicles/pickerl-due',
   '/vehicles/gewaehrleistung-due',
   '/vehicle-stock',
@@ -87,6 +86,9 @@ type RoleCase = {
   /** The gated entries this role sees on top of UNGATED_ROUTES. */
   gated: readonly string[]
 }
+
+/** `/vehicles` follows `vehicle.read`: ACCOUNTING and TECH do not hold it (AUT-1757). */
+const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 
 const ROLE_CASES: RoleCase[] = [
   {
@@ -227,7 +229,18 @@ describe('nav config: visibility per role (ticket table)', () => {
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
     })
 
-    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...roleCase.gated].sort())
+    const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
+    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...vehicles, ...roleCase.gated].sort())
+  })
+
+  it('hides the Fahrzeuge entry from ACCOUNTING', () => {
+    const visible = visibleRoutes({
+      access: accessForRole('ACCOUNTING'),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    expect(visible).not.toContain('/vehicles')
   })
 
   it('hides a group whose entries are all hidden for the role', () => {

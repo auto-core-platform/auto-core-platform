@@ -62,6 +62,18 @@ describe('customer and vehicle action parity', () => {
     expect(filterEntityActions([createCustomerPageActions(customerT).addVehicle], accessForRole(role), record)).toHaveLength(expected)
   })
 
+  it.each([
+    ['OWNER', 5],
+    ['ADMIN', 5],
+    ['SALES', 5],
+    ['DEMO', 5],
+    ['TECH', 0],
+    ['ACCOUNTING', 0],
+  ] as const)('offers %s the vehicle create, edit, service and holder actions: %i', (role, expected) => {
+    const { create, edit, startService, changeCustomer, back } = createVehiclePageActions(vehicleT)
+    expect(filterEntityActions([create, edit, startService, changeCustomer, back], accessForRole(role), record)).toHaveLength(expected)
+  })
+
   it('opens the service form for the vehicle chosen from the palette', () => {
     const navigate = vi.fn()
     const vehicles: Vehicle[] = [
