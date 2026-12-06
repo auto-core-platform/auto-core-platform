@@ -1,5 +1,6 @@
 import { expectNoCriticalA11yViolations } from "./utils/a11y";
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
@@ -49,6 +50,39 @@ const finalizedInvoice = {
     },
   ],
 };
+
+/** Mocks the app-shell requests so the error collector only sees problems of the credit-note flow. */
+async function mockShellApis(page: Page) {
+  await mockScopeContextHandshake(page);
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) =>
+    route.fulfill({
+      json: {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        outstanding: '120.00',
+        payment: null,
+      },
+    }),
+  );
+}
+
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
 
 test.describe('Credit notes UI', () => {
   test('AUT-705 opens the existing credit-note form from the current invoice', async ({ page }, testInfo) => {
@@ -133,6 +167,8 @@ test.describe('Credit notes UI', () => {
   test('happy path: create draft from invoice detail and autosave on credit note detail', async ({
     page,
   }) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
     const draftCredit = createMockCreditNote({
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
@@ -210,7 +246,54 @@ test.describe('Credit notes UI', () => {
     const autoSavePromise = corePage.waitForAutoSave('/api/credit-notes');
     await reason.fill('Updated correction reason');
     await autoSavePromise;
+    expect(problems).toEqual([]);
   });
+
+  for (const [typed, sent] of [
+    ['0,25', '0.25'],
+    ['0.25', '0.25'],
+  ]) {
+    test(`WHEN quantity ${typed} is typed in the draft THEN autosave PATCHes ${sent} and shows no error`, async ({
+      page,
+    }, testInfo) => {
+      await mockShellApis(page);
+      const problems = watchForErrors(page);
+      const patchBodies: Array<{ lines?: Array<{ originalItemId: string; quantity: string }> }> = [];
+      const draftCredit = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status: 'DRAFT',
+        version: 1,
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), async (route) => {
+        if (route.request().method() === 'PATCH') {
+          patchBodies.push(route.request().postDataJSON());
+          await route.fulfill({ json: { ...draftCredit, version: 2 } });
+          return;
+        }
+        await route.fulfill({ json: draftCredit });
+      });
+
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      const quantity = page.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`);
+      await expect(quantity).toBeVisible();
+      const corePage = new AutoCorePage(page, 'Credit Note');
+      const autoSavePromise = corePage.waitForAutoSave('/api/credit-notes');
+      await quantity.fill(typed);
+      await autoSavePromise;
+
+      expect(patchBodies.at(-1)?.lines).toEqual([{ originalItemId: INVOICE_ITEM_ID, quantity: sent }]);
+      await expect(page.getByText(/Speichern fehlgeschlagen/)).toHaveCount(0);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`credit-note-draft-quantity-${typed.includes(',') ? 'comma' : 'dot'}-autosaved`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 
   test('blocked: draft original invoice hides credit note action', async ({ page }) => {
     await page.route(
@@ -366,72 +449,91 @@ test.describe('Credit notes UI', () => {
     ).toBeVisible();
   });
 
-  test('partial create sends credited line quantities', async ({ page }) => {
-    const draftCredit = createMockCreditNote({
-      id: CREDIT_NOTE_ID,
-      originalInvoiceId: INVOICE_ID,
-      status: 'DRAFT',
-      version: 1,
-      items: [
-        {
-          id: 'credit-item-1',
-          originalInvoiceItemId: INVOICE_ITEM_ID,
-          quantity: '1.000',
-          snapshot: null,
-        },
-      ],
-    });
+  for (const [typed, sent] of [
+    ['1', '1'],
+    ['0,5', '0.5'],
+    ['0.5', '0.5'],
+  ]) {
+    test(`partial create sends credited line quantities: ${typed} -> ${sent}`, async ({ page }, testInfo) => {
+      await mockShellApis(page);
+      const problems = watchForErrors(page);
+      const draftCredit = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status: 'DRAFT',
+        version: 1,
+        items: [
+          {
+            id: 'credit-item-1',
+            originalInvoiceItemId: INVOICE_ITEM_ID,
+            quantity: sent,
+            snapshot: null,
+          },
+        ],
+      });
 
-    await page.route(
-      AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(finalizedInvoice),
-        });
-      },
-    );
-
-    await page.route(
-      AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`),
-      async (route) => {
-        if (route.request().method() === 'POST') {
-          const payload = route.request().postDataJSON() as {
-            mode: string;
-            lines?: Array<{ originalItemId: string; quantity: string }>;
-          };
-          expect(payload.mode).toBe('PARTIAL');
-          expect(payload.lines).toEqual([
-            { originalItemId: INVOICE_ITEM_ID, quantity: '1' },
-          ]);
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
+        async (route) => {
           await route.fulfill({
-            status: 201,
+            status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(draftCredit),
+            body: JSON.stringify(finalizedInvoice),
           });
-          return;
-        }
+        },
+      );
 
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(createMockInvoiceCreditContext()),
-        });
-      },
-    );
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`),
+        async (route) => {
+          if (route.request().method() === 'POST') {
+            const payload = route.request().postDataJSON() as {
+              mode: string;
+              lines?: Array<{ originalItemId: string; quantity: string }>;
+            };
+            expect(payload.mode).toBe('PARTIAL');
+            expect(payload.lines).toEqual([
+              { originalItemId: INVOICE_ITEM_ID, quantity: sent },
+            ]);
+            await route.fulfill({
+              status: 201,
+              contentType: 'application/json',
+              body: JSON.stringify(draftCredit),
+            });
+            return;
+          }
 
-    await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
-    await page.getByRole('combobox').click();
-    await page
-      .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
-      .click();
-    await page.locator('table input').fill('1');
-    await page.getByLabel(DE_FINANCE.columns.reason).fill('Partial correction');
-    await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
-    await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-  });
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(createMockInvoiceCreditContext()),
+          });
+        },
+      );
+
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({ json: draftCredit }),
+      );
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`);
+      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+      await page.getByRole('combobox').click();
+      await page
+        .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
+        .click();
+      await page.locator('table input').fill(typed);
+      await page.getByLabel(DE_FINANCE.columns.reason).fill('Partial correction');
+      await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+      await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`credit-note-partial-create-${typed.replace(/[,.]/g, (c) => (c === ',' ? 'comma' : 'dot'))}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 
   test('finalize success downloads credit note PDF', async ({ page }) => {
     const draftCredit = createMockCreditNote({
