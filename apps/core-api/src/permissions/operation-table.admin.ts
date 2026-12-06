@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
@@ -101,7 +102,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.listLegalEntities': op(
     'legal_entity.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.getAccountingProfile': op(
@@ -117,7 +118,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.getLegalEntity': op(
     'legal_entity.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.createLegalEntity': op(

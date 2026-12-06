@@ -122,6 +122,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'invoice_brand_asset_references',
     clean: (p) => p.invoiceBrandAssetReference.deleteMany(),
   },
+  {
+    table: 'sales_order_item_picks',
+    clean: (p) => p.salesOrderItemPick.deleteMany(),
+  },
   { table: 'sales_order_items', clean: (p) => p.salesOrderItem.deleteMany() },
   {
     table: 'stock_transfer_lines',
@@ -225,6 +229,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'bank_statement_imports',
     clean: (p) => p.bankStatementImport.deleteMany(),
+  },
+  {
+    table: 'invoice_dunning_states',
+    clean: (p) => p.invoiceDunningState.deleteMany(),
   },
   {
     table: 'invoices',
@@ -410,6 +418,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'pickerl_contact_logs',
     clean: (p) => p.pickerlContactLog.deleteMany(),
+  },
+  {
+    table: 'customer_dunning_blocks',
+    clean: (p) => p.customerDunningBlock.deleteMany(),
   },
   {
     table: 'customer_notes',

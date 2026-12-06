@@ -11,6 +11,7 @@ export const CREDIT_NOTE_READ_ROLES: ReadonlySet<string> = new Set([
   'OWNER',
   'ADMIN',
   'SALES',
+  'ACCOUNTING',
 ]);
 
 /** Role half of the read gate; the cursor list and count run it inside the scope-context snapshot. */

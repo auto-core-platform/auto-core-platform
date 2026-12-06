@@ -1,6 +1,35 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { buildAccountingExportReadinessQuery } from './useAccountingExportReadiness'
+import { fetchWithAuth } from './client'
+import { buildAccountingExportReadinessQuery, fetchAllAccountingExportReadinessRows } from './useAccountingExportReadiness'
+
+vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
+
+const params = { legalEntityId: 'le-1', dateFrom: '2026-12-01', dateTo: '2026-12-31', search: 'RE' }
+const pageResponse = (ids: number[], page: number, pageCount: number, total: number) =>
+  ({ ok: true, json: async () => ({ data: ids.map((n) => ({ id: `d${n}` })), meta: { total, page, limit: 100, pageCount } }) }) as Response
+
+describe('fetchAllAccountingExportReadinessRows', () => {
+  it('loads every page with the same filters and the largest page size', async () => {
+    vi.mocked(fetchWithAuth)
+      .mockResolvedValueOnce(pageResponse([1, 2], 1, 2, 3))
+      .mockResolvedValueOnce(pageResponse([3], 2, 2, 3))
+    const result = await fetchAllAccountingExportReadinessRows(params, 2000)
+    expect(result.rows.map((row) => row.id)).toEqual(['d1', 'd2', 'd3'])
+    expect(result.capped).toBe(false)
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => new URLSearchParams(String(url).split('?')[1]))
+    expect(urls.map((u) => u.get('page'))).toEqual(['1', '2'])
+    expect(urls.every((u) => u.get('limit') === '100' && u.get('search') === 'RE')).toBe(true)
+  })
+
+  it('stops at the cap and reports that matches were cut', async () => {
+    vi.mocked(fetchWithAuth).mockReset().mockResolvedValue(pageResponse([1, 2], 1, 5, 10))
+    const result = await fetchAllAccountingExportReadinessRows(params, 3)
+    expect(result.rows).toHaveLength(3)
+    expect(result.capped).toBe(true)
+  })
+})
+
 
 describe('buildAccountingExportReadinessQuery', () => {
   it('serializes the legal entity and period, and omits filters that are not set', () => {

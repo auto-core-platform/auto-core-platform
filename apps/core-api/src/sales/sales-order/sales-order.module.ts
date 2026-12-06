@@ -5,11 +5,13 @@ import { SalesOrderListService } from './sales-order-list.service.js';
 import { SalesOrderController } from './sales-order.controller.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { FinanceModule } from '../../finance/finance.module.js';
+import { InventoryModule } from '../../inventory/inventory.module.js';
+import { SalesPickService } from './sales-pick.service.js';
 
 @Module({
-  imports: [PrismaModule, FinanceModule, ScopeContextModule],
+  imports: [PrismaModule, FinanceModule, InventoryModule, ScopeContextModule],
   controllers: [SalesOrderController],
-  providers: [SalesOrderService, SalesOrderListService],
-  exports: [SalesOrderService],
+  providers: [SalesOrderService, SalesOrderListService, SalesPickService],
+  exports: [SalesOrderService, SalesPickService],
 })
 export class SalesOrderModule {}
