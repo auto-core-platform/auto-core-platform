@@ -56,6 +56,9 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
   await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )

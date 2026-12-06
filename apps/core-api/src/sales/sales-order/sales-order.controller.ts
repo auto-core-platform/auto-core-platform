@@ -9,6 +9,7 @@ import {
   Param,
   Query,
   Delete,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -19,6 +20,7 @@ import {
   ApiQuery,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
@@ -44,6 +46,7 @@ import { CappedListCountResponseDto } from '../../common/dto/list-cursor-respons
 import { SCOPE_CONTEXT_HEADER } from '../../auth/scope-context/scope-context.constants.js';
 
 @Controller('sales-orders')
+@UseGuards(PermissionGuard)
 export class SalesOrderController {
   constructor(
     private readonly salesOrderService: SalesOrderService,

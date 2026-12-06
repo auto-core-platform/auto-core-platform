@@ -8,6 +8,7 @@ import {
   Put,
   Patch,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -18,6 +19,7 @@ import {
   ApiQuery,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SalesService } from './sales.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import {
@@ -33,6 +35,7 @@ import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
 @Controller('sales')
+@UseGuards(PermissionGuard)
 export class SalesController {
   constructor(
     private readonly salesService: SalesService,

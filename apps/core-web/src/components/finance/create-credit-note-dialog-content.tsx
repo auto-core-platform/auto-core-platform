@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
   parseCreditQuantity,
@@ -120,7 +121,7 @@ export function CreateCreditNoteDialog({
   const selectedPartialLines = partialLines
     .map((line) => ({
       originalItemId: line.originalItemId,
-      quantity: line.quantity.trim(),
+      quantity: toApiDecimalString(line.quantity),
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 

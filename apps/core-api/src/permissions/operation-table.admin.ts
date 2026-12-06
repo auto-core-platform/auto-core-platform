@@ -293,6 +293,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'WebhookEndpointController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'ScannerIntegrationController.list': op('api_key.read', ADMINS, 'tenant'),
   'ScannerIntegrationController.options': op('api_key.read', ADMINS, 'tenant'),
+  'ScannerIntegrationController.listDuplicateWrites': op(
+    'api_key.read',
+    ADMINS,
+    'tenant',
+  ),
   'ScannerIntegrationController.listRequests': op(
     'api_key.read',
     ADMINS,

@@ -327,6 +327,10 @@ export const CANONICAL_EN_MESSAGES = {
     'You can only grant rights you hold yourself at every active site.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
+  EMPLOYEE_USER_ALREADY_LINKED:
+    'This user account is already linked to another employee.',
+  EMPLOYEE_USER_NOT_TENANT_MEMBER:
+    'This user account is not an active member of this tenant.',
   WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',

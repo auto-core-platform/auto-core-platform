@@ -1,5 +1,6 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList, type CursorListQueryParams } from './cursor-list'
+import { resolveListSearch } from './data-table-query'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import type { PurchaseInvoice } from './types'
@@ -15,16 +16,23 @@ export function isPurchaseInvoiceCursorEligible(query: DataTableQueryParams): bo
   return query.sortField === undefined || CURSOR_SORT_FIELDS.has(query.sortField)
 }
 
+function purchaseInvoiceFilters(query: DataTableQueryParams): { search?: string } {
+  const search = resolveListSearch(query, ['vendor_invoice_number'])?.trim()
+  return search ? { search } : {}
+}
+
 function purchaseInvoiceEpisodeKey(query: DataTableQueryParams) {
   return JSON.stringify({
+    search: purchaseInvoiceFilters(query).search ?? '',
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })
 }
 
 function usePurchaseInvoiceCursorList(query: DataTableQueryParams, enabled: boolean) {
-  const filters: CursorListQueryParams = {}
+  const filters = purchaseInvoiceFilters(query)
   const params: CursorListQueryParams = {
+    ...filters,
     sortField: query.sortField,
     sortDirection: query.sortDirection,
   }
@@ -54,7 +62,7 @@ export function usePurchaseInvoiceListState(query: DataTableQueryParams) {
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(purchaseInvoiceKeys.lists())
   const offsetList = usePurchaseInvoices(
-    { page: offset.page, pageSize: query.pageSize },
+    { page: offset.page, pageSize: query.pageSize, search: purchaseInvoiceFilters(query).search },
     {
       enabled: !infiniteMode && scope.enabled,
       offsetEpisodeKey: episodeKey,
