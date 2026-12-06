@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { G_SEQUENCE_TIMEOUT_MS } from './shortcut-constants'
 import { useShortcutHandler } from './shortcut-dispatcher'
@@ -15,6 +17,7 @@ export const SECOND_KEY_PATHS: Record<string, string> = {
 
 export function useGSequenceNavigation(): void {
   const navigate = useNavigate()
+  const canOpenVehicles = can(useAccess(), 'vehicle.read')
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const armedRef = useRef(false)
 
@@ -42,7 +45,7 @@ export function useGSequenceNavigation(): void {
 
   useShortcutHandler('global', (key) => {
     const path = SECOND_KEY_PATHS[key]
-    if (armedRef.current && path) {
+    if (armedRef.current && path && (key !== 'v' || canOpenVehicles)) {
       disarmSequence()
       navigate(path)
       return true
