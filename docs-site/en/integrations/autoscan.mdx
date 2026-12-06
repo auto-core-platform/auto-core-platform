@@ -67,6 +67,19 @@ Use the API's **direct Cloud Run URL**, not the Firebase Hosting address.
 
 **Read without user** allows read actions with no linked user. Default: off.
 
+## Receiving bin and put-away
+
+Default: parts are booked to the article's default bin when received. There is nothing to put away, and the **Storing** module stays off.
+
+For a receiving zone, set a **receiving bin** per mapping (a bin of type *bin*, code `WE`; staging totes are not allowed). Then:
+
+- Accepting books free stock to `WE`. It is available for sale there right away.
+- Each purchase order line gets an open put-away line. Reserved lines still go straight to the job tote.
+- On the scanner, **Storing** lists the open lines per order, with the default bin as suggestion. Storing less than open is fine, more is refused.
+- A receipt reversal in accepting is capped at the quantity not yet stored.
+
+Prerequisites: enable the **Storing** module, a user who may move stock, and `StartArticleStoringAfterFinish = true` in autoscan.
+
 ## After a timeout
 
 autoscan sends a booking only once and shows only its own message on a timeout. ACP may already have processed the booking.
