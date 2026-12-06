@@ -1232,6 +1232,22 @@
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed"
+    },
+    "availability": {
+      "title": "Availability",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "free": "Free",
+      "busyBy": "Booked: {{customer}} until {{date}}",
+      "busy": "Booked",
+      "busyBadge": "Booked",
+      "maintenance": "In maintenance",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "invalidRange": "End must be after start.",
+      "loadFailed": "Could not load availability.",
+      "loading": "Loading…",
+      "empty": "No loaner vehicles."
     }
   },
   "taskList": {

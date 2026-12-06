@@ -1232,6 +1232,22 @@
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen"
+    },
+    "availability": {
+      "title": "Verfügbarkeit",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "free": "Frei",
+      "busyBy": "Belegt: {{customer}} bis {{date}}",
+      "busy": "Belegt",
+      "busyBadge": "Belegt",
+      "maintenance": "In Wartung",
+      "book": "Buchen",
+      "bookAria": "{{name}} buchen",
+      "invalidRange": "Ende muss nach dem Beginn liegen.",
+      "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
+      "loading": "Lädt…",
+      "empty": "Keine Ersatzfahrzeuge."
     }
   },
   "taskList": {

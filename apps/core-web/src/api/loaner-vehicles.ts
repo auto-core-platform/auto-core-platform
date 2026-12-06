@@ -41,6 +41,8 @@ export type LoanerBookingListResponse = {
   asOf?: string
 }
 
+export type LoanerAvailabilityResponse = components['schemas']['LoanerAvailabilityResponseDto']
+
 export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBookingDto']
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
 export type ReturnLoanerBookingPayload = components['schemas']['ReturnLoanerBookingDto']
@@ -75,6 +77,20 @@ export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = tru
       return fetchJsonWithAuth(
         query ? `${LOANER_VEHICLES_API}?${query}` : LOANER_VEHICLES_API,
         "Failed to fetch loaner fleet",
+      );
+    },
+  });
+}
+
+export function useLoanerAvailability(from: string, to: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<LoanerAvailabilityResponse>({
+    queryKey: loanerKeys.availability(from, to),
+    enabled,
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return fetchJsonWithAuth(
+        `${LOANER_VEHICLES_API}/availability?${params.toString()}`,
+        "Failed to fetch loaner availability",
       );
     },
   });

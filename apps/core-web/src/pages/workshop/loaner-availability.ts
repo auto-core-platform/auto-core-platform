@@ -1,0 +1,53 @@
+import type { LoanerBooking } from '@/api/loaner-vehicles'
+
+export type LoanerQuickRange = 'today' | 'tomorrow'
+
+/** Value for `<input type="datetime-local">` in the browser's local time. */
+export function toLocalDateTimeInput(date: Date = new Date()) {
+  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return shifted.toISOString().slice(0, 16)
+}
+
+function atHour(base: Date, dayOffset: number, hour: number) {
+  const date = new Date(base)
+  date.setDate(date.getDate() + dayOffset)
+  date.setHours(hour, 0, 0, 0)
+  return date
+}
+
+/** Counter hours 08:00–17:00 of today or tomorrow; "today" starts now once 08:00 has passed. */
+export function loanerQuickRange(kind: LoanerQuickRange, now: Date = new Date()) {
+  const dayOffset = kind === 'tomorrow' ? 1 : 0
+  const opening = atHour(now, dayOffset, 8)
+  const closing = atHour(now, dayOffset, 17)
+  const from = kind === 'today' && now > opening ? now : opening
+  const to = closing > from ? closing : new Date(from.getTime() + 60 * 60_000)
+  return { from: toLocalDateTimeInput(from), to: toLocalDateTimeInput(to) }
+}
+
+/**
+ * The booking that blocks a vehicle in the window, using the same rule as the booking check:
+ * a reservation that overlaps, or a handed-over loan that overlaps or is already overdue.
+ */
+export function findBlockingBooking(
+  bookings: LoanerBooking[],
+  vehicleId: string,
+  window: { from: Date; to: Date },
+  asOf: Date,
+) {
+  const blocking = bookings.filter((booking) => {
+    if (booking.loanerVehicleId !== vehicleId) return false
+    const plannedFrom = new Date(booking.plannedFrom)
+    const plannedTo = new Date(booking.plannedTo)
+    if (booking.status === 'RESERVED') {
+      return plannedFrom < window.to && plannedTo > window.from
+    }
+    if (booking.status === 'HANDED_OVER') {
+      return plannedFrom < window.to && (plannedTo > window.from || plannedTo <= asOf)
+    }
+    return false
+  })
+  return blocking.sort(
+    (a, b) => new Date(a.plannedFrom).getTime() - new Date(b.plannedFrom).getTime(),
+  )[0]
+}

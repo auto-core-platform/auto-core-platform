@@ -56,6 +56,12 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     ],
   }
 
+  let availabilityFree = true
+
+  test.beforeEach(() => {
+    availabilityFree = true
+  })
+
   async function setupLoanerRoutes(page: import('@playwright/test').Page) {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
       if (route.request().method() !== 'GET') {
@@ -91,6 +97,25 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         body: JSON.stringify(mockBookings),
       })
     })
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'),
+      async (route) => {
+        const url = new URL(route.request().url())
+        const from = url.searchParams.get('from') ?? ''
+        const to = url.searchParams.get('to') ?? ''
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            from,
+            to,
+            asOf: new Date().toISOString(),
+            data: [{ vehicle: mockFleet[0], available: availabilityFree }],
+          }),
+        })
+      },
+    )
   }
 
   test('Loaner page renders fleet table and create action', async ({ page }) => {
@@ -102,7 +127,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByRole('heading', { name: 'Ersatzfahrzeuge', exact: true })).toBeVisible()
     await expect(corePage.createButton).toBeVisible()
     await expect(page.getByRole('table')).toBeVisible()
-    await expect(page.getByText('Golf Ersatz')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Golf Ersatz' })).toBeVisible()
   })
 
   test('renders fleet rows as cards at 375px', async ({ page }) => {
@@ -205,5 +230,115 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
+  })
+
+  for (const viewport of [
+    { name: 'de-1280', width: 1280, height: 800 },
+    { name: 'de-375', width: 375, height: 812 },
+  ]) {
+    test(`free vehicle is booked from the availability view in few clicks (${viewport.name})`, async ({ page }, testInfo) => {
+      let bookingBody: Record<string, unknown> | undefined
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        bookingBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...mockBookings.data[0], id: 'booking-new' }),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers*'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [], meta: { total: 0 } }),
+        })
+      })
+      await page.goto('/workshop/loaner-vehicles')
+
+      await page.getByRole('button', { name: 'Morgen' }).click()
+      const row = page.getByTestId('availability-row-loaner-1')
+      await expect(row.getByText('Frei', { exact: true })).toBeVisible()
+      await testInfo.attach(`loaner-availability-free-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('button', { name: 'Golf Ersatz buchen' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      const from = await page.getByRole('dialog').getByLabel('Geplant von').inputValue()
+      const to = await page.getByRole('dialog').getByLabel('Geplant bis').inputValue()
+      expect(from.endsWith('T08:00')).toBe(true)
+      expect(to.endsWith('T17:00')).toBe(true)
+      expect(bookingBody).toBeUndefined()
+      await testInfo.attach(`loaner-availability-booking-prefilled-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('booked vehicle shows who and until when, without a Buchen button', async ({ page }, testInfo) => {
+    availabilityFree = false
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      tomorrow.setHours(8, 30, 0, 0)
+      const end = new Date(tomorrow)
+      end.setHours(19, 0, 0, 0)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              ...mockBookings.data[0],
+              plannedFrom: tomorrow.toISOString(),
+              plannedTo: end.toISOString(),
+            },
+          ],
+        }),
+      })
+    })
+    await page.goto('/workshop/loaner-vehicles')
+
+    const row = page.getByTestId('availability-row-loaner-1')
+    await expect(row.getByText(/Belegt: Pilot Customer bis/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Golf Ersatz buchen' })).toHaveCount(0)
+    await testInfo.attach('loaner-availability-busy-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('availability request failure shows an error', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'),
+      async (route) => {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'boom' }),
+        })
+      },
+    )
+    await page.goto('/workshop/loaner-vehicles')
+    await expect(page.getByText('Verfügbarkeit konnte nicht geladen werden.')).toBeVisible()
+    await testInfo.attach('loaner-availability-error-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
