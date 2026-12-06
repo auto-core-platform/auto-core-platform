@@ -45,6 +45,7 @@ type MetricAccumulator = {
   period: string;
   mechanicId: string | null;
   mechanicName: string | null;
+  mechanicInactive: boolean;
   availableMinutes: number;
   clockedHours: Prisma.Decimal;
   soldHours: Prisma.Decimal;
@@ -199,12 +200,14 @@ function createAccumulator(
   period: string,
   mechanicId: string | null,
   mechanicName: string | null,
+  mechanicInactive = false,
 ): MetricAccumulator {
   return {
     key,
     period,
     mechanicId,
     mechanicName,
+    mechanicInactive,
     availableMinutes: 0,
     clockedHours: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
@@ -230,6 +233,7 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     period: value.period,
     mechanic_id: value.mechanicId,
     mechanic_name: value.mechanicName,
+    mechanic_inactive: value.mechanicInactive,
     available_hours: availableHours.toFixed(2),
     clocked_hours: value.clockedHours.toFixed(2),
     sold_hours: value.soldHours.toFixed(2),
@@ -325,6 +329,7 @@ function createBuckets(
           rangeLabel(query),
           employee.id,
           employee.name,
+          !employee.is_active,
         ),
       ]),
     ),
@@ -373,7 +378,7 @@ function availableMinutesOnDate(
   return Number(available.mul(60).toFixed(0));
 }
 
-/** Adds scheduled availability at the site; returns mechanics without a site on some day. */
+/** Adds scheduled availability for active mechanics at the site; returns mechanics without a site on some day. */
 function addAvailableMinutes(
   buckets: ReportBuckets,
   data: Pick<
@@ -389,6 +394,8 @@ function addAvailableMinutes(
   );
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
+    // Inactive mechanics have no target hours; they appear only via bookings/revenue.
+    if (!employee.is_active) continue;
     for (const date of dates) {
       const schedule = resolveSchedule(data.schedules, employee.id, date);
       if (!schedule || !schedule.site_id) {
@@ -797,7 +804,7 @@ export class WorkshopKpiReportsService {
           tenant_id: tenantId,
           role: EmployeeRole.MECHANIC,
         },
-        select: { id: true, name: true },
+        select: { id: true, name: true, is_active: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
       }),
       this.prisma.employeeWorkSchedule.findMany({

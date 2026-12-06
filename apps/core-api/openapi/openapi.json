@@ -38692,6 +38692,9 @@
             "type": "string",
             "nullable": true
           },
+          "mechanic_inactive": {
+            "type": "boolean"
+          },
           "period": {
             "type": "string"
           },
@@ -38733,6 +38736,7 @@
           "key",
           "mechanic_id",
           "mechanic_name",
+          "mechanic_inactive",
           "period",
           "available_hours",
           "clocked_hours",
