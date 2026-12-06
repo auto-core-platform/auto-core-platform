@@ -48,6 +48,47 @@ export class PurchaseInvoiceController {
     return this.service.create(createDto);
   }
 
+  @Get('duplicate-check')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_duplicateCheck',
+    summary: 'Existing bill of the vendor with the same vendor bill number',
+  })
+  @ApiQuery({ name: 'vendorId', required: true, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'vendorInvoiceNumber',
+    required: true,
+    schema: { type: 'string' },
+  })
+  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['duplicate'],
+      properties: {
+        duplicate: {
+          nullable: true,
+          type: 'object',
+          required: ['id', 'vendorInvoiceNumber'],
+          properties: {
+            id: { type: 'string' },
+            vendorInvoiceNumber: { type: 'string' },
+          },
+        },
+      },
+    },
+  })
+  duplicateCheck(
+    @Query('vendorId') vendorId: string,
+    @Query('vendorInvoiceNumber') vendorInvoiceNumber: string,
+    @Query('excludeId') excludeId?: string,
+  ) {
+    return this.service.checkDuplicate(
+      vendorId ?? '',
+      vendorInvoiceNumber ?? '',
+      excludeId,
+    );
+  }
+
   @Get('capped-count')
   @ApiOperation({
     operationId: 'PurchaseInvoiceController_cappedCount',

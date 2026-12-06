@@ -540,6 +540,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SAVED_VIEW_DUPLICATE',
   'SAVED_VIEW_INVALID',
   'ALREADY_IMPORTED',
+  // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
+  'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Stocktake gates (AUT-1196).
   'INVENTORY_COUNT_INVALID_STATE',
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',

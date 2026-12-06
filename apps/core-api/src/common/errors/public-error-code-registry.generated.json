@@ -2017,6 +2017,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []

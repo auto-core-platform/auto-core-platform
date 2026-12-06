@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
@@ -15,6 +16,7 @@ import {
   aggregatePoItemTotals,
   calculateLineAmounts,
   validatePoItemsAvailability,
+  normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
@@ -135,6 +137,81 @@ export class PurchaseInvoiceService {
     });
   }
 
+  /**
+   * The existing bill of this vendor with the same bill number (normalized: case and whitespace), or null.
+   * Tenant-scoped; the bill being edited is excluded. A purchase invoice has no cancelled state to exempt.
+   */
+  async findDuplicateVendorInvoice(
+    client: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const wanted = normalizeVendorInvoiceNumber(vendorInvoiceNumber);
+    if (!wanted) return null;
+    const candidates = await client.purchaseInvoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true, vendor_invoice_number: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return (
+      candidates.find(
+        (c) => normalizeVendorInvoiceNumber(c.vendor_invoice_number) === wanted,
+      ) ?? null
+    );
+  }
+
+  private async assertVendorInvoiceNumberUnique(
+    client: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const duplicate = await this.findDuplicateVendorInvoice(
+      client,
+      tenantId,
+      vendorId,
+      vendorInvoiceNumber,
+      excludeId,
+    );
+    if (duplicate) {
+      throw new ConflictException({
+        code: 'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+        message:
+          'A bill with this vendor bill number already exists for this vendor.',
+      });
+    }
+  }
+
+  async checkDuplicate(
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const duplicate = await this.findDuplicateVendorInvoice(
+      this.prisma,
+      tenantId,
+      vendorId,
+      vendorInvoiceNumber,
+      excludeId,
+    );
+    return {
+      duplicate: duplicate
+        ? {
+            id: duplicate.id,
+            vendorInvoiceNumber: duplicate.vendor_invoice_number,
+          }
+        : null,
+    };
+  }
+
   async create(createDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
@@ -143,6 +220,12 @@ export class PurchaseInvoiceService {
     const poItemTotals = aggregatePoItemTotals(items);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
+      await this.assertVendorInvoiceNumberUnique(
+        tx,
+        tenantId,
+        data.vendorId,
+        data.vendorInvoiceNumber,
+      );
       await this.validateAndGetPoItems(
         tx,
         tenantId,
@@ -216,6 +299,14 @@ export class PurchaseInvoiceService {
       });
 
       if (!existingInvoice) throw new NotFoundException('Invoice not found');
+
+      await this.assertVendorInvoiceNumberUnique(
+        tx,
+        tenantId,
+        data.vendorId,
+        data.vendorInvoiceNumber,
+        id,
+      );
 
       // 1. Rollback old quantity_invoiced
       const rollbackItems: Array<[string, number]> = existingInvoice.lines

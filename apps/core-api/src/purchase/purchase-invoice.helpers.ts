@@ -97,3 +97,8 @@ export function validatePoItemsAvailability(
     }
   }
 }
+
+/** Case- and whitespace-insensitive form of a vendor's own bill number (AUT-1524). */
+export function normalizeVendorInvoiceNumber(value: string): string {
+  return value.replace(/\s+/g, '').toLowerCase();
+}

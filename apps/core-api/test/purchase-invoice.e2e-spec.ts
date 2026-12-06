@@ -518,4 +518,47 @@ describe('PurchaseInvoice (e2e)', () => {
     });
     expect(Number(poItem?.quantity_invoiced)).toBe(0);
   });
+
+  it('rejects a duplicate vendor bill number with 409, allows it for another vendor (AUT-1524)', async () => {
+    const otherVendor = await prisma.vendor.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Other Invoice Vendor',
+        email: `invoice-vendor-other-${Date.now()}@example.com`,
+        account_number: 'INV124',
+      },
+    });
+    const dto = {
+      vendorId,
+      vendorInvoiceNumber: 'UIA-ER-03',
+      invoiceDate: new Date().toISOString(),
+      dueDate: new Date().toISOString(),
+      items: [],
+    };
+    await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(dto)
+      .expect(201);
+
+    const dup = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ ...dto, vendorInvoiceNumber: ' uia-er-03 ' })
+      .expect(409);
+    expect(dup.body.code).toBe('PURCHASE_INVOICE_DUPLICATE_NUMBER');
+
+    await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ ...dto, vendorId: otherVendor.id })
+      .expect(201);
+
+    const check = await request(app.getHttpServer())
+      .get('/purchase-invoices/duplicate-check')
+      .query({ vendorId, vendorInvoiceNumber: 'uia-er-03' })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(check.body.duplicate.vendorInvoiceNumber).toBe('UIA-ER-03');
+  });
 });
