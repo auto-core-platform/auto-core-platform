@@ -114,6 +114,25 @@ describe('HrAttendanceService', () => {
       });
     });
 
+    it('rejects a self punch when a later event exists (AUT-1375) and stores nothing', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const attempt = service.punchMe(AttendanceEventType.PAUSE);
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+      });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-1' },
+        }),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
     it('PAUSE while CLOCKED_OUT returns 409 Conflict', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_OUT,
@@ -254,6 +273,29 @@ describe('HrAttendanceService', () => {
       });
     });
 
+    it('rejects a manager punch without occurredAt when a later event exists (AUT-1375)', async () => {
+      prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const attempt = service.punchEmployee({
+        employeeId: 'emp-2',
+        type: AttendanceEventType.PAUSE,
+      });
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+      });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-2' },
+        }),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException if target employee is not found', async () => {
       prisma.employee.findFirst.mockResolvedValue(null);
 
@@ -279,6 +321,104 @@ describe('HrAttendanceService', () => {
           occurredAt: '2026-08-22T07:59:59Z',
         }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    describe('future occurredAt', () => {
+      const lastEvent = {
+        type: AttendanceEventType.CLOCK_OUT,
+        occurred_at: new Date('2020-01-01T00:00:00Z'),
+      };
+
+      beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
+        prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+        prisma.attendanceEvent.findFirst.mockResolvedValue(lastEvent);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('rejects occurredAt beyond the tolerance with a coded 400 and stores nothing', async () => {
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt: '2026-08-22T10:02:01Z',
+        });
+        await expect(call).rejects.toBeInstanceOf(BadRequestException);
+        await expect(call).rejects.toMatchObject({
+          response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+        });
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['2026-08-22T12:02:00+02:00', true],
+        ['2026-08-22T12:02:01+02:00', false],
+        ['2026-08-22T09:02:01-01:00', false],
+      ])('compares offset timestamp %s as an instant (accepted: %s)', async (occurredAt, accepted) => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date(occurredAt),
+          note: null,
+        });
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt,
+        });
+        if (accepted) {
+          await expect(call).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+        } else {
+          await expect(call).rejects.toMatchObject({
+            response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+          });
+          expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+        }
+      });
+
+      it('scopes the employee and last-event lookups to the tenant', async () => {
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+            occurredAt: '2026-08-23T10:00:00Z',
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(prisma.employee.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+        expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+          }),
+        );
+      });
+
+      it('accepts occurredAt exactly at the tolerance boundary', async () => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date('2026-08-22T10:02:00Z'),
+          note: null,
+        });
+        await expect(
+          service.punchEmployee({
+            employeeId: 'emp-2',
+            type: AttendanceEventType.CLOCK_IN,
+            occurredAt: '2026-08-22T10:02:00Z',
+          }),
+        ).resolves.toMatchObject({ state: 'CLOCKED_IN' });
+        expect(prisma.attendanceEvent.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              occurred_at: new Date('2026-08-22T10:02:00Z'),
+            }),
+          }),
+        );
+      });
     });
   });
 

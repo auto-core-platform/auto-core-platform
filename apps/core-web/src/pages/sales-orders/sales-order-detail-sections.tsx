@@ -1,6 +1,10 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -89,13 +93,18 @@ export function SalesOrderNotesCard({
   )
 }
 
-function SalesOrderItemRows({ items }: { items: SalesOrder['items'] }) {
+type ReleaseLine = (itemId: string) => void | Promise<void>
+
+function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items']; onReleaseLine?: ReleaseLine }) {
   const { t } = useTranslation('sales')
+  const access = useAccess()
+  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
+  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
 
   if (items.length === 0) {
     return (
       <TableRow>
-        <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
+        <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
           {t('orders.detail.noItems')}
         </TableCell>
       </TableRow>
@@ -109,13 +118,32 @@ function SalesOrderItemRows({ items }: { items: SalesOrder['items'] }) {
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
       </TableCell>
       <TableCell>{Number(item.quantity)}</TableCell>
+      <TableCell>
+        <span className="inline-flex items-center gap-1">
+          <span data-testid={`sales-order-picked-${item.id}`}>{Number(item.picked_quantity ?? 0)}</span>
+          {releaseContext && (
+            <RegistryActionButton
+              action={releaseAction}
+              record={item}
+              runContext={releaseContext}
+              access={access}
+              variant="ghost"
+              size="icon"
+              label=""
+              iconClassName="mr-0"
+              className="min-h-11 min-w-11"
+              aria-label={t('orders.detail.releaseLinePicks')}
+            />
+          )}
+        </span>
+      </TableCell>
       <TableCell>{formatCurrency(Number(item.unit_price))}</TableCell>
       <TableCell className="text-right">{formatCurrency(Number(item.total))}</TableCell>
     </TableRow>
   ))
 }
 
-export function SalesOrderItemsCard({ order }: { order: SalesOrder }) {
+export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
   const { t } = useTranslation('sales')
 
   return (
@@ -129,12 +157,13 @@ export function SalesOrderItemsCard({ order }: { order: SalesOrder }) {
             <TableRow>
               <TableHead>{t('orders.detail.columns.description')}</TableHead>
               <TableHead>{t('orders.detail.columns.qty')}</TableHead>
+              <TableHead>{t('orders.detail.columns.picked')}</TableHead>
               <TableHead>{t('orders.detail.columns.price')}</TableHead>
               <TableHead className="text-right">{t('orders.detail.columns.total')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            <SalesOrderItemRows items={order.items} />
+            <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
           </TableBody>
         </Table>
         <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">

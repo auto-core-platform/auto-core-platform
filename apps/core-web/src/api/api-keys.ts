@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
+import { canAll, type Access, type PermissionId } from '@/access/access'
 import { fetchWithAuth } from './client'
 import { throwHttpError } from '@/lib/error-utils'
 
@@ -26,6 +27,21 @@ export const API_KEY_SCOPE_OPTIONS: readonly {
 /** Write scopes appear only when the tenant flag public_api_write is on (ADR-0042 section 7). */
 export function visibleApiKeyScopeOptions(publicApiWriteEnabled: boolean) {
   return API_KEY_SCOPE_OPTIONS.filter((option) => publicApiWriteEnabled || !option.write)
+}
+
+/**
+ * Permissions the creator must hold to grant a write scope (AUT-874; mirrors the API's
+ * PUBLIC_API_WRITE_SCOPE_PERMISSIONS). The server still enforces it, this only keeps the picker honest.
+ */
+const WRITE_SCOPE_PERMISSIONS: Readonly<Record<Extract<PublicApiScope, `${string}:write`>, readonly PermissionId[]>> = {
+  'appointments:write': ['customer.create', 'vehicle.create', 'workshop.order.create'],
+}
+
+/** Scopes the signed-in user may offer: write scopes need the tenant flag and the creator's own permissions. */
+export function grantableApiKeyScopeOptions(publicApiWriteEnabled: boolean, access: Access | null | undefined) {
+  return visibleApiKeyScopeOptions(publicApiWriteEnabled).filter(
+    (option) => !option.write || canAll(access, WRITE_SCOPE_PERMISSIONS[option.value as keyof typeof WRITE_SCOPE_PERMISSIONS]),
+  )
 }
 
 export const tenantApiKeyKeys = {

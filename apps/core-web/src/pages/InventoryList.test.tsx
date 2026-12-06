@@ -232,6 +232,13 @@ describe('InventoryList row actions', () => {
     expect(screen.getByText('A-1')).toBeInTheDocument()
   })
 
+  it('AUT-1439: WHEN the list renders THEN the "Verfügbar" column shows the quantity with unit and is not sortable', () => {
+    renderAt('/inventory')
+    expect(screen.getByText(partsList.columns.available)).toBeInTheDocument()
+    expect(screen.getByText('4 Stk.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: new RegExp(partsList.columns.available) })).not.toBeInTheDocument()
+  })
+
   it('opens the part detail when a row is clicked', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },

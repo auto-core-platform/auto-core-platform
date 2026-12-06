@@ -29,6 +29,7 @@ import {
     InventoryLocationCell,
     InventoryPartCell,
     InventoryPriceCell,
+    InventoryQuantityCell,
     InventoryStatusCell,
 } from './inventory-list-cells'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
@@ -79,6 +80,14 @@ export default function InventoryList() {
             meta: { label: t('partsList.columns.status'), mobile: 'status' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.status')} />,
             cell: ({ row }) => <InventoryStatusCell item={row.original} />,
+        },
+        {
+            // Derived stock sum: not a cursor/server sort field, so sorting is deliberately off.
+            accessorKey: 'quantity_available',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.available'), mobile: 'details', numeric: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.available')} />,
+            cell: ({ row }) => <InventoryQuantityCell item={row.original} />,
         },
         {
             accessorKey: 'sku',

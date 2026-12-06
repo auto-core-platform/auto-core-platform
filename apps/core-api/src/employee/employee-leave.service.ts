@@ -99,6 +99,7 @@ export class EmployeeLeaveService {
     employeeId: string,
     effectiveFrom: Date,
     requestedAnnualLeaveMinutes?: number,
+    requestedAnnualLeaveDays?: number,
   ): Promise<number> {
     const schedule = await this.scheduleService.seedInitialSchedule(
       transaction,
@@ -107,10 +108,13 @@ export class EmployeeLeaveService {
       effectiveFrom,
     );
     const avgMinutes = averageExpectedMinutesPerWorkday(schedule.days);
-    return (
-      requestedAnnualLeaveMinutes ??
-      this.scheduleService.defaultAnnualLeaveMinutes(avgMinutes)
-    );
+    if (requestedAnnualLeaveMinutes !== undefined) {
+      return requestedAnnualLeaveMinutes;
+    }
+    if (requestedAnnualLeaveDays !== undefined) {
+      return Math.round(requestedAnnualLeaveDays * avgMinutes);
+    }
+    return this.scheduleService.defaultAnnualLeaveMinutes(avgMinutes);
   }
 
   async updateCurrentYearLeaveBalance(

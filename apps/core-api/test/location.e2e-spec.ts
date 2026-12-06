@@ -262,7 +262,10 @@ describe('Location Hierarchy (e2e)', () => {
     const receiveRes = await request(app.getHttpServer())
       .post(`/api/purchase-orders/${po.id}/receive`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ items: [{ itemId: poItemId, quantity: 10 }] })
+      .send({
+        items: [{ itemId: poItemId, quantity: 10 }],
+        warehouseRootId: whId,
+      })
       .expect(201);
 
     // Check where the stock went

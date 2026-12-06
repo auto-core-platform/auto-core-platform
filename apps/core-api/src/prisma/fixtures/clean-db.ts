@@ -121,6 +121,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'invoice_brand_asset_references',
     clean: (p) => p.invoiceBrandAssetReference.deleteMany(),
   },
+  {
+    table: 'sales_order_item_picks',
+    clean: (p) => p.salesOrderItemPick.deleteMany(),
+  },
   { table: 'sales_order_items', clean: (p) => p.salesOrderItem.deleteMany() },
   {
     table: 'stock_transfer_lines',
