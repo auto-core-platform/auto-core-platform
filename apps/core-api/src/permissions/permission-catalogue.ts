@@ -182,6 +182,7 @@ const DEFINITIONS = [
     'Mahneinstellungen ändern',
     'Edit dunning settings',
   ],
+  ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
     'finance.revenue_analytics.read',
     'Erlösanalyse ansehen',
@@ -424,6 +425,7 @@ const DEFINITIONS = [
     'Mechaniker-Medien hochladen',
     'Upload mechanic media',
   ],
+  ['mechanic.part.receive', 'Teile erhalten', 'Receive parts'],
   ['mechanic.part.request', 'Teil anfordern', 'Request part'],
   [
     'mechanic.queue.read',

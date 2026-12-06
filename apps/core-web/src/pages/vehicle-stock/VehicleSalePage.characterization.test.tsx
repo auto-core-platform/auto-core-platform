@@ -3,6 +3,7 @@ vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }),
 }))
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -104,6 +105,7 @@ function LocationProbe() {
 function renderSalePage(path = '/vehicle-stock/sales/sale-1') {
   return render(
     <MemoryRouter initialEntries={[path]}>
+      <EntityActionConfirmHost />
       <Routes>
         <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         <Route path="*" element={null} />
@@ -141,6 +143,12 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
+
+/** Finalize opens a confirmation first; the sale is only invoiced after it is confirmed. */
+function clickFinalizeAndConfirm() {
+  fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
+  fireEvent.click(screen.getByRole('button', { name: sale.confirm.confirmLabel }))
+}
 
 describe('VehicleSalePage new sale', () => {
   beforeEach(() => {
@@ -390,7 +398,7 @@ describe('VehicleSalePage finalize', () => {
     finalizeSale.mockResolvedValue({ invoice: { id: 'invoice-9' } })
     renderSalePage()
 
-    fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
+    clickFinalizeAndConfirm()
     await advance(0)
 
     expect(updateSale).not.toHaveBeenCalled()
@@ -403,7 +411,7 @@ describe('VehicleSalePage finalize', () => {
     finalizeSale.mockResolvedValue({ invoice: null })
     renderSalePage()
 
-    fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
+    clickFinalizeAndConfirm()
     await advance(0)
 
     expect(currentLocation()).toBe('/vehicle-stock')
@@ -414,7 +422,7 @@ describe('VehicleSalePage finalize', () => {
     renderSalePage()
 
     fireEvent.change(screen.getByLabelText(sale.salePriceGross), { target: { value: '14000' } })
-    fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
+    clickFinalizeAndConfirm()
     await advance(750)
 
     expect(updateSale).toHaveBeenCalledTimes(1)
@@ -426,7 +434,7 @@ describe('VehicleSalePage finalize', () => {
     finalizeSale.mockRejectedValue(new Error('boom'))
     renderSalePage()
 
-    fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
+    clickFinalizeAndConfirm()
     await advance(0)
 
     expect(toast.error).toHaveBeenCalledWith(sale.finalizeFailed)

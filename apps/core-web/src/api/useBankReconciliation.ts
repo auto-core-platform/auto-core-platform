@@ -16,6 +16,20 @@ export type BankTransactionActionResult = components['schemas']['BankTransaction
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
 
+export function bankRemainder(tx: BankTransactionItem): number {
+  return Number(tx.unallocated_amount)
+}
+
+/** A credit still needs work when nothing or only part of it is allocated. */
+export function isOpenBankTransaction(tx: BankTransactionItem | null): boolean {
+  if (!tx) return false
+  return tx.status === 'UNMATCHED' || (tx.status === 'MATCHED' && bankRemainder(tx) > 0)
+}
+
+export function isPartiallyAllocated(tx: BankTransactionItem): boolean {
+  return tx.status === 'MATCHED' && bankRemainder(tx) > 0
+}
+
 export const bankReconciliationKeys = {
   all: ['bank-reconciliation'] as const,
   transactions: (scopeDigest: string | undefined, status: BankTransactionStatus = 'UNMATCHED') =>
@@ -98,6 +112,9 @@ export function useBankTransactions(
         status,
         limit: '50',
       })
+      if (status === 'UNMATCHED') {
+        params.set('includePartial', 'true')
+      }
       if (pageParam) {
         params.set('cursor', pageParam)
       }
@@ -209,8 +226,18 @@ export function useConfirmBankTransaction() {
         i18n.t('finance:bankReconciliation.toast.confirmFailed'),
       )
     },
-    onSuccess: async (_data, variables) => {
-      dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
+    onSuccess: async (data, variables) => {
+      if (Number(data.unallocatedAmount) > 0) {
+        await Promise.all([
+          refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
+          queryClient.invalidateQueries({
+            queryKey: bankReconciliationKeys.suggestions(scopeDigest, variables.transactionId),
+            exact: true,
+          }),
+        ])
+      } else {
+        dropTransactionAndSuggestions(queryClient, scopeDigest, variables.transactionId)
+      }
       await refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'MATCHED'))
     },
   })

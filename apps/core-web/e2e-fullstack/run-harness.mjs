@@ -155,6 +155,8 @@ try {
     INVOICE_PDF_BUCKET: 'e2e-fullstack-invoice-pdf',
     E2E_FULLSTACK_IN_MEMORY_PDF: 'true',
     FRONTEND_URL: `http://127.0.0.1:${webPort}`,
+    // Fake sender mode: the booking page offers the code step; no mail leaves the system.
+    NOTIFICATION_EMAIL_MODE: 'fake',
   }
 
   spawnDetached(process.execPath, ['dist/main.js'], {

@@ -233,7 +233,7 @@ async function upsertBays(
   return ids;
 }
 
-async function ensureEmployee(
+export async function ensureEmployee(
   ctx: UiAuditSeedContext,
   input: { name: string; role: EmployeeRole },
 ): Promise<string> {

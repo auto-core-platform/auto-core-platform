@@ -167,7 +167,7 @@ export class ScannerAcceptingReadService {
   async resolve(
     ref: { id?: string; number?: string },
     target: ScannerSiteTarget,
-    purpose: 'read' | 'write',
+    purpose: 'read' | 'write' | 'reverse',
   ): Promise<ResolvedAcceptance> {
     const row = await this.prisma.purchaseOrder.findFirst({
       where: {
@@ -180,6 +180,7 @@ export class ScannerAcceptingReadService {
     if (!row) {
       throw new NotFoundError('Purchase order not found');
     }
+    // A reversal also takes back receipts of a COMPLETED order.
     if (purpose === 'write' && !RECEIVABLE.includes(row.status)) {
       throw new ConflictError('The purchase order is not receivable.');
     }

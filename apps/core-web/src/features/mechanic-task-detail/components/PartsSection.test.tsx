@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { PartsSection } from './PartsSection'
@@ -17,7 +17,7 @@ describe('PartsSection status', () => {
   })
 
   it('shows Requested for open requests and Staged once the part is ready', () => {
-    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
 
     expect(screen.getAllByText('Requested')).toHaveLength(2)
     expect(screen.getByText('Staged')).toBeInTheDocument()
@@ -26,9 +26,66 @@ describe('PartsSection status', () => {
 
   it('shows the German labels', async () => {
     await changeUiLanguage('de')
-    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />)
 
     expect(screen.getAllByText('Angefordert')).toHaveLength(2)
     expect(screen.getByText('Bereitgelegt')).toBeInTheDocument()
+  })
+
+  it('staged blocking line: no "Open", receive button hands the line id over', () => {
+    const onReceivePart = vi.fn()
+    const staged = [
+      { id: 'l3', type: 'PART', description: 'Air filter', qty: 1, partExecutionStatus: 'STAGED', blocksCompletion: true },
+    ] as React.ComponentProps<typeof PartsSection>['partItems']
+    render(
+      <PartsSection partItems={staged} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={onReceivePart} receivingLineId={null} />,
+    )
+
+    expect(screen.getByText('Staged')).toBeInTheDocument()
+    expect(screen.queryByText('Open')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Parts received: Air filter' }))
+    expect(onReceivePart).toHaveBeenCalledWith('l3')
+  })
+
+  it('pending line keeps "Open" and offers no receive button; issued line shows Issued', () => {
+    const mixed = [
+      { id: 'l1', type: 'PART', description: 'Oil filter', qty: 1, partExecutionStatus: 'PENDING_PICK', blocksCompletion: true },
+      { id: 'l4', type: 'PART', description: 'Brake pads', qty: 1, partExecutionStatus: 'CONSUMED', blocksCompletion: false },
+    ] as React.ComponentProps<typeof PartsSection>['partItems']
+    render(
+      <PartsSection partItems={mixed} isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} />,
+    )
+
+    expect(screen.getByText('Open')).toBeInTheDocument()
+    expect(screen.getByText('Issued')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Parts received/ })).not.toBeInTheDocument()
+  })
+
+  const line = (id: string, partExecutionStatus: string) => ({
+    id,
+    type: 'PART',
+    description: `Part ${id}`,
+    qty: 1,
+    partExecutionStatus,
+    blocksCompletion: true,
+  })
+  it.each([
+    ['only staged', [line('a', 'STAGED')], /Confirm staged parts/],
+    ['only pending', [line('a', 'PENDING_PICK')], /Inform the parts desk/],
+    ['staged and pending', [line('a', 'STAGED'), line('b', 'PENDING_PICK')], /Inform the parts desk/],
+  ])('blocked hint matches the blockers: %s', (_name, items, expected) => {
+    render(
+      <PartsSection
+        partItems={items as React.ComponentProps<typeof PartsSection>['partItems']}
+        isDone={false}
+        blockedByParts
+        onRequestPart={vi.fn()}
+        onReceivePart={vi.fn()}
+        receivingLineId={null}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Note on open parts' }))
+    expect(screen.getByText(expected)).toBeInTheDocument()
   })
 })

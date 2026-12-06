@@ -6,6 +6,9 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SITE_CODE_TAKEN: "This site code is already in use.",
+  SITE_DEACTIVATION_BLOCKED:
+    "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:
@@ -40,6 +43,7 @@ export const CANONICAL_EN_MESSAGES = {
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
+  SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -92,10 +96,17 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  ATTENDANCE_SEQUENCE_INVALID:
+    'This entry does not fit the clock-in sequence of the day. Check the times and types.',
+  ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
+  ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
+  ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
+  FISCAL_LOCK_DATE_MUST_BE_PAST:
+    'The fiscal lock date must be before today.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -291,6 +302,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  COST_BEARER_PAYER_MISSING:
+    'No payer is set for this cost bearer. Set one in the finance settings.',
+  COST_BEARER_PAYER_AMBIGUOUS:
+    'Several payers are set for this cost bearer. Clean up the finance settings.',
+  SPLIT_INVOICING_DISABLED:
+    'Split invoicing is not enabled. Only the cost bearer customer is possible.',
+  SPLIT_INVOICING_USE_APP:
+    'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
@@ -360,6 +379,10 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  INVENTORY_COUNT_OVERLAP:
+    '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
+    'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   PICK_STOCK_SHORTAGE:

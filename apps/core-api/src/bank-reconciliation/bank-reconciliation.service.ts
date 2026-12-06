@@ -3,7 +3,12 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { BankTransactionStatus, Prisma } from '@prisma/client';
+import {
+  BankTransactionStatus,
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { createHash, createHmac } from 'node:crypto';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -69,7 +74,24 @@ function toTransactionDto(row: {
   status: BankTransactionStatus;
   version: number;
   createdAt: Date;
+  payments: {
+    amount: Prisma.Decimal;
+    bank_confirm_version: number | null;
+    invoice: { invoice_number: string | null };
+  }[];
 }): BankTransactionItemDto {
+  const latest = row.payments.reduce<(typeof row.payments)[number] | null>(
+    (best, payment) =>
+      !best ||
+      (payment.bank_confirm_version ?? 0) > (best.bank_confirm_version ?? 0)
+        ? payment
+        : best,
+    null,
+  );
+  const allocated = row.payments.reduce(
+    (sum, payment) => sum.plus(payment.amount),
+    new Prisma.Decimal(0),
+  );
   return {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
@@ -89,9 +111,18 @@ function toTransactionDto(row: {
     bank_ref: row.bank_ref,
     status: row.status,
     version: row.version,
+    allocated_amount: allocated.toFixed(2),
+    unallocated_amount: row.amount.minus(allocated).toFixed(2),
+    latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
+    latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
+
+const SETTLED_BANK_PAYMENTS = {
+  method: PaymentMethod.BANK_TRANSFER,
+  status: PaymentStatus.SETTLED,
+} as const;
 
 @Injectable()
 export class BankReconciliationService {
@@ -237,9 +268,13 @@ export class BankReconciliationService {
       GLOBAL_LIST_LIMIT_MAX,
     );
     const sortDirection = query.sortDirection === 'asc' ? 'asc' : 'desc';
+    const includePartial =
+      query.includePartial === true &&
+      query.status === BankTransactionStatus.UNMATCHED;
+    const statusWhere = this.statusWhere(query, includePartial);
     const baseWhere: Record<string, unknown> = {
       tenant_id: tenantId,
-      ...(query.status ? { status: query.status } : {}),
+      ...statusWhere,
       ...(query.legal_entity_id
         ? { legal_entity_id: query.legal_entity_id }
         : {}),
@@ -252,6 +287,7 @@ export class BankReconciliationService {
         siteId,
         filterHashInput: {
           status: query.status ?? null,
+          includePartial,
           legal_entity_id: query.legal_entity_id ?? null,
         },
         sortField: 'booking_date',
@@ -271,12 +307,35 @@ export class BankReconciliationService {
             where,
             orderBy,
             take,
+            include: {
+              payments: {
+                where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+                select: {
+                  amount: true,
+                  bank_confirm_version: true,
+                  invoice: { select: { invoice_number: true } },
+                },
+              },
+            },
           }),
         mapRow: toTransactionDto,
         readSortValue: (row, prismaField) =>
           row[prismaField as keyof typeof row],
       },
     );
+  }
+
+  private statusWhere(
+    query: ListBankTransactionsQueryDto,
+    includePartial: boolean,
+  ): Record<string, unknown> {
+    if (!includePartial) return query.status ? { status: query.status } : {};
+    return {
+      OR: [
+        { status: BankTransactionStatus.UNMATCHED },
+        { status: BankTransactionStatus.MATCHED, has_open_remainder: true },
+      ],
+    };
   }
 
   private async buildIbanEntityMap(

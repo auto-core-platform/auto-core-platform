@@ -45,6 +45,8 @@ function makeBill(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
     invoice_date: '2026-08-01',
     due_date: '2026-08-15',
     total_amount: '100.00',
+    paid_amount: '0.00',
+    open_amount: '100.00',
     lines: [],
     createdAt: '2026-08-01T00:00:00.000Z',
     ...overrides,
@@ -107,6 +109,26 @@ describe('PurchaseBillsPage row context Delete', () => {
     fireEvent.contextMenu(screen.getByText('VB-002'))
 
     expect(screen.queryByRole('button', { name: deFinance.actions.delete })).not.toBeInTheDocument()
+  })
+
+  it('WHEN a posted bill is partially paid THEN the list shows the partial status and the open rest', () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [
+        makeBill({
+          id: 'bill-part',
+          vendor_invoice_number: 'VB-003',
+          status: 'POSTED',
+          paid_amount: '40.00',
+          open_amount: '60.00',
+        }),
+      ],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.purchaseBills.list.statusPartiallyPaid)).toBeInTheDocument()
+    expect(screen.getByText(/Offen.*60,00/)).toBeInTheDocument()
   })
 
   it('deletes a draft bill after confirmation', async () => {

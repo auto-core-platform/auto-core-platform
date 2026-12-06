@@ -79,7 +79,9 @@
       "title": "Fiscal Control",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
-      "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date."
+      "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date.",
+      "lockDateNotPast": "The lock date must be before today.",
+      "previousMonthEnd": "End of last month"
     },
     "invoicing": {
       "title": "Invoice Numbering",
@@ -94,7 +96,35 @@
     "lockDialog": {
       "title": "Confirm Fiscal Lock",
       "description": "Setting the lock date or moving it to a later date will permanently prevent modifications to all transactions on or before that date. This may affect finalized reports. Are you sure?",
+      "lockedUntil": "All postings up to and including {{date}} will be locked permanently.",
       "confirm": "Confirm Lock"
+    },
+    "splitInvoicing": {
+      "title": "Split invoicing",
+      "toggle": "Split by cost bearer",
+      "toggleHint": "Each cost bearer and payer gets its own invoice with its own number. Internal work gets no invoice. Only the owner can change this.",
+      "ownerOnly": "Owner only",
+      "payers": {
+        "title": "Warranty and goodwill payer",
+        "info": "Warranty and goodwill lines are billed to this payer (e.g. importer). A make beats “All makes”. Without a payer, invoicing is blocked.",
+        "bearer": "Cost bearer",
+        "brand": "Make",
+        "allBrands": "All makes",
+        "payer": "Payer",
+        "payerNone": "Choose payer",
+        "payerSearch": "Search customer…",
+        "payerLoading": "Searching…",
+        "payerEmpty": "No customer found",
+        "payerClear": "Remove payer",
+        "payerAria": "Payer",
+        "add": "Save",
+        "remove": "Remove",
+        "empty": "No payer set yet.",
+        "saved": "Payer saved",
+        "saveFailed": "Could not save payer",
+        "removed": "Payer removed",
+        "removeFailed": "Could not remove payer"
+      }
     }
   },
   "revenueGroups": {
@@ -905,7 +935,46 @@
       "added": "Site membership added",
       "addFailed": "Failed to add site membership",
       "removed": "Site membership removed",
-      "removeFailed": "Failed to remove site membership"
+      "removeFailed": "Failed to remove site membership",
+      "created": "Site created. Now assign members.",
+      "createFailed": "Could not create site",
+      "updated": "Site saved",
+      "updateFailed": "Could not save site",
+      "deactivated": "Site deactivated",
+      "reactivated": "Site activated",
+      "deactivateFailed": "Could not change status",
+      "codeTaken": "This code is already in use."
+    },
+    "createButton": "+ Site",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "reactivate": "Activate",
+    "dialog": {
+      "createTitle": "Create site",
+      "editTitle": "Edit site",
+      "legalEntity": "Legal entity",
+      "legalEntityPlaceholder": "Select legal entity",
+      "code": "Code",
+      "name": "Name",
+      "street": "Street",
+      "zip": "ZIP",
+      "city": "City",
+      "region": "State (holidays)",
+      "regionNone": "None",
+      "more": "More details",
+      "timezone": "Time zone",
+      "holidayCountry": "Holiday country",
+      "countryAt": "Austria",
+      "countryDe": "Germany",
+      "cancel": "Cancel",
+      "create": "Create",
+      "save": "Save",
+      "srSummary": "Then assign members."
+    },
+    "deactivateDialog": {
+      "title": "Deactivate {{name}}?",
+      "confirm": "Deactivate",
+      "consequence": "Not possible while open orders, transfers, stock or vehicles remain at the site."
     }
   },
   "bays": {
@@ -1843,6 +1912,8 @@
   "onlineBooking": {
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
+    "emailOff": "Email sending off – customers get no code",
+    "emailOffHint": "Without email sending, customers get no confirmation code. Online booking cannot work then.",
     "loadFailed": "Could not load online booking.",
     "saveFailed": "Saving failed.",
     "link": {

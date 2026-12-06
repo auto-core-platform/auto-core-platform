@@ -11,6 +11,9 @@ import {
   useRemoveSiteMembership,
   useSiteMemberships,
 } from '@/api/site-admin'
+import { SiteFormDialog } from '@/components/settings/site-form-dialog'
+import { useSiteEditor } from '@/components/settings/use-site-editor'
+import { DeactivateSiteDialog, SiteActions } from '@/components/settings/site-actions'
 import { SitesTable } from '@/components/settings/sites-table'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -67,6 +70,8 @@ export function SitesSettingsTab() {
   const addMembership = useAddSiteMembership()
   const removeMembership = useRemoveSiteMembership()
   const [userToAdd, setUserToAdd] = React.useState('')
+  const [confirmDeactivate, setConfirmDeactivate] = React.useState(false)
+  const editor = useSiteEditor((site) => setSelectedSiteId(site.id))
 
   React.useEffect(() => {
     if (!selectedSiteId && sites?.length) {
@@ -111,6 +116,12 @@ export function SitesSettingsTab() {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <Button type="button" onClick={editor.openCreate}>
+          {t('sites.createButton')}
+        </Button>
+      </div>
+
       <SitesTable sites={sites ?? []} selectedSiteId={selectedSiteId} onSelect={setSelectedSiteId} />
 
       {selectedSite ? (
@@ -120,6 +131,12 @@ export function SitesSettingsTab() {
               {t('sites.memberships.title', { name: selectedSite.name })}
               <span className="ml-2 font-mono text-sm text-muted-foreground">{selectedSite.code}</span>
             </h2>
+            <SiteActions
+              site={selectedSite}
+              onEdit={() => editor.openEdit(selectedSite)}
+              onDeactivate={() => setConfirmDeactivate(true)}
+              onReactivate={() => void editor.setActive(selectedSite, true)}
+            />
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row md:items-end">
@@ -184,6 +201,27 @@ export function SitesSettingsTab() {
           )}
         </div>
       ) : null}
+
+      <SiteFormDialog
+        open={editor.mode !== null}
+        mode={editor.mode ?? 'create'}
+        form={editor.form}
+        legalEntities={editor.legalEntities}
+        codeError={editor.codeError}
+        isPending={editor.isPending}
+        onChange={editor.setForm}
+        onOpenChange={(open) => !open && editor.close()}
+        onSubmit={() => void editor.submit()}
+      />
+
+      <DeactivateSiteDialog
+        siteName={selectedSite?.name}
+        open={confirmDeactivate}
+        onOpenChange={setConfirmDeactivate}
+        onConfirm={() => {
+          if (selectedSite) void editor.setActive(selectedSite, false)
+        }}
+      />
     </div>
   )
 }

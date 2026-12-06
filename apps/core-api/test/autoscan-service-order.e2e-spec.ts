@@ -574,7 +574,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     });
   });
 
-  it('8b: the sales type has no orders yet, a completed workshop order is not listed, an unknown type is type 1', async () => {
+  it('8b: the sales type lists no order without article lines, a completed workshop order is not listed, an unknown type is type 1', async () => {
     const f = await fixture(1);
     await tp().workshopOrder.update({
       where: { id: f.orderId },

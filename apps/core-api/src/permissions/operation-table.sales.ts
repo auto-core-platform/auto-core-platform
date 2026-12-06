@@ -189,6 +189,21 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['fiscal_lock'],
   ),
+  'FinanceController.listCostBearerPayers': op(
+    'finance.settings.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'FinanceController.upsertCostBearerPayer': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FinanceController.deleteCostBearerPayer': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
   'DunningSettingsController.getSettings': op(
     'finance.dunning.read',
     ADMINS_ACCOUNTING,
@@ -213,6 +228,30 @@ export const SALES_OPERATIONS: OperationTable = {
     'finance.revenue_analytics.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
+  ),
+  'ReceivablesController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.customers': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.summary': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
   ),
   'AccountingExportReadinessController.readiness': op(
     'accounting_export.read',

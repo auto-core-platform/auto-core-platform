@@ -12,6 +12,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'sales_order'; id: string }
   | { entity: 'purchase_order'; id: string }
   | { entity: 'vendor'; id: string }
+  /** A purchase bill: the form (`new` or a draft id) publishes quick-cost actions, a booked bill its payment actions. */
+  | { entity: 'purchase_bill'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
   /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
@@ -69,6 +71,7 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.vehicleStockSaleDetail, entity: 'vehicle_sale', reservedSegments: RESERVED_VEHICLE_SALE_SEGMENTS },
   { path: APP_ROUTE_PATHS.purchaseOrderDetail, entity: 'purchase_order', reservedSegments: RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS },
   { path: APP_ROUTE_PATHS.vendorDetail, entity: 'vendor' },
+  { path: APP_ROUTE_PATHS.purchaseBillDetail, entity: 'purchase_bill' },
 ]
 
 const FOCUSED_LIST_ROUTES = [

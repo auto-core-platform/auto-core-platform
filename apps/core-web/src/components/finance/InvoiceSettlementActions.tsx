@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Access } from '@/access/access'
 import {
@@ -42,12 +43,15 @@ function ExternalReceiptFields({
   onDateChange: (value: string) => void
 }) {
   const { t } = useTranslation('finance')
+  const numberId = useId()
+  const dateId = useId()
 
   return (
     <div className="flex flex-wrap items-end justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
       <div className="space-y-1">
-        <Label className="text-xs">{t('settlement.externalReceiptNo')}</Label>
+        <Label htmlFor={numberId} className="text-xs">{t('settlement.externalReceiptNo')}</Label>
         <Input
+          id={numberId}
           className="h-9 w-36 max-sm:w-full"
           maxLength={40}
           value={number}
@@ -55,8 +59,9 @@ function ExternalReceiptFields({
         />
       </div>
       <div className="space-y-1">
-        <Label className="text-xs">{t('settlement.receiptDate')}</Label>
+        <Label htmlFor={dateId} className="text-xs">{t('settlement.receiptDate')}</Label>
         <Input
+          id={dateId}
           className="h-9 w-36 max-sm:w-full"
           type="date"
           value={date}
@@ -109,7 +114,7 @@ function RecordControls({
   return (
     <>
       <Select value={form.method} onValueChange={(value) => form.setMethod(value as 'CASH' | 'CARD')}>
-        <SelectTrigger className="h-9 w-[120px] max-sm:w-full">
+        <SelectTrigger className="h-9 w-[120px] max-sm:w-full" aria-label={t('settlement.methodLabel')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

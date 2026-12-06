@@ -177,7 +177,8 @@
   "attendanceSource": {
     "SELF": "Selbst",
     "MANAGER": "Vorgesetzter",
-    "AUTO_SHIFT_CLOSE": "Automatischer Schichtabschluss"
+    "AUTO_SHIFT_CLOSE": "Automatischer Schichtabschluss",
+    "CORRECTION": "Korrektur"
   },
   "agent": {
     "genericName": "Agent"
