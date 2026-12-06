@@ -133,7 +133,11 @@ export function addOrMergeStagedItem(
     next[existingManualLineIndex] = {
       ...next[existingManualLineIndex],
       quantity: next[existingManualLineIndex].quantity + qty,
-      unitCost: stagedItem.unitCost,
+      // keep a cost the user already entered; only fill in a missing one
+      unitCost:
+        next[existingManualLineIndex].unitCost > 0
+          ? next[existingManualLineIndex].unitCost
+          : stagedItem.unitCost,
     }
     return next
   }

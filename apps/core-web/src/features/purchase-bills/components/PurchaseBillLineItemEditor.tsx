@@ -200,6 +200,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                       required={line.source === 'manual'}
                       aria-invalid={line.source === 'manual' && !(line.unitCost > 0)}
                       aria-label={t('columns.unitCost')}
+                      className="aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
                         form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
                       }
