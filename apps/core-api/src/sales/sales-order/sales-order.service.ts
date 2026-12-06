@@ -47,6 +47,14 @@ import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-respo
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
 
+function orderAlreadyHasInvoice(invoiceId?: string) {
+  return new BadRequestException({
+    code: 'SALES_ORDER_HAS_INVOICE',
+    message: 'Order already has an invoice',
+    ...(invoiceId ? { invoiceId } : {}),
+  });
+}
+
 @Injectable()
 export class SalesOrderService {
   constructor(
@@ -399,6 +407,10 @@ export class SalesOrderService {
       throw new BadRequestException('Order is already invoiced');
     }
 
+    if (order.invoice) {
+      throw orderAlreadyHasInvoice(order.invoice.id);
+    }
+
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation
     const invoiceItemsData = order.items.map((item) => ({
       tenant_id: tenantId,
@@ -466,7 +478,7 @@ export class SalesOrderService {
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === 'P2002'
         ) {
-          throw new BadRequestException('Order already has an invoice');
+          throw orderAlreadyHasInvoice();
         }
         throw error;
       }

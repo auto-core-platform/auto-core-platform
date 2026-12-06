@@ -2215,6 +2215,12 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_HAS_INVOICE": {
+      "public": true,
+      "params": [
+        "invoiceId"
+      ]
+    },
     "SALES_PICK_EXCEEDS_LINE": {
       "public": true,
       "params": []

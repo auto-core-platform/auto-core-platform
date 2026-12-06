@@ -365,6 +365,22 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        invoice: { id: 'inv-existing', invoice_number: null },
+      }),
+    );
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      response: {
+        code: 'SALES_ORDER_HAS_INVOICE',
+        invoiceId: 'inv-existing',
+      },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('confirms DRAFT sales order in the same transaction as invoice creation', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({

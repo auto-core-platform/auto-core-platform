@@ -552,6 +552,7 @@
     "RESULT_UNCONFIRMED": "Ergebnis nicht bestätigt.",
     "REVIEW_REQUIRED": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
     "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
+    "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
     "SALES_PICK_EXCEEDS_LINE": "Die Menge übersteigt die bestellte Menge.",
     "SALES_PICK_INSUFFICIENT_AVAILABLE": "Nicht genug freier Bestand zum Kommissionieren.",
     "SALES_PICK_INVALID_QUANTITY": "Die Menge muss größer als 0 sein.",
