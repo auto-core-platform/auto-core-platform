@@ -1,4 +1,3 @@
-import { jest } from '@jest/globals';
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { Client, Pool } from 'pg';
 
@@ -22,11 +21,38 @@ export type CapturedStatement = { sql: string; connection: unknown };
 const measuredAction = new AsyncLocalStorage<true>();
 
 type ConnectCallback = (...result: unknown[]) => void;
+type Method = (this: unknown, ...call: unknown[]) => unknown;
+
+/**
+ * Replaces `prototype[name]` with `wrap(current)` and returns a function that puts the previous property
+ * back. It wraps whatever is installed, a jest spy included, instead of going through `jest.spyOn`, which
+ * hands back an existing spy and would make the wrapper call itself.
+ */
+function wrapPrototypeMethod(
+  prototype: object,
+  name: string,
+  wrap: (current: Method) => Method,
+): () => void {
+  const ownDescriptor = Object.getOwnPropertyDescriptor(prototype, name);
+  const current = (prototype as Record<string, Method>)[name];
+  Object.defineProperty(prototype, name, {
+    configurable: true,
+    writable: true,
+    value: wrap(current),
+  });
+  return () => {
+    if (ownDescriptor) {
+      Object.defineProperty(prototype, name, ownDescriptor);
+    } else {
+      delete (prototype as Record<string, unknown>)[name];
+    }
+  };
+}
 
 /**
  * Returns every SQL statement the pg driver sends on behalf of `action`, with the connection that sent it.
- * The spy is process-wide, but a statement only counts when it is sent from `action`'s async context, so
- * work that runs in the same Jest process at the same time (the app's `@Cron` jobs, outbox and consumer
+ * The wrapper is process-wide, but a statement only counts when it is sent from `action`'s async context,
+ * so work that runs in the same Jest process at the same time (the app's `@Cron` jobs, outbox and consumer
  * loops, another suite's leftovers) never enters the result. An HTTP request that supertest starts inside
  * `action` belongs to it, because supertest opens the listening socket there. pg-pool hands a pooled
  * connection to its waiter from whichever context released it, so the callback is bound back to the
@@ -36,38 +62,37 @@ export async function collectDbStatements(
   action: () => Promise<unknown>,
 ): Promise<CapturedStatement[]> {
   const captured: CapturedStatement[] = [];
-  const originalQuery = Client.prototype.query;
-  const originalConnect = Pool.prototype.connect;
-  const querySpy = jest
-    .spyOn(Client.prototype, 'query')
-    .mockImplementation(function (this: Client, ...call: unknown[]) {
-      if (measuredAction.getStore()) {
-        captured.push({ sql: statementSql(call), connection: this });
-      }
-      return (originalQuery as (...args: unknown[]) => unknown).apply(
-        this,
-        call,
-      ) as never;
-    });
-  const connectSpy = jest
-    .spyOn(Pool.prototype, 'connect')
-    .mockImplementation(function (this: Pool, ...call: unknown[]) {
-      const [callback] = call;
-      const bound =
-        typeof callback === 'function'
-          ? [AsyncResource.bind(callback as ConnectCallback)]
-          : call;
-      return (originalConnect as (...args: unknown[]) => unknown).apply(
-        this,
-        bound,
-      ) as never;
-    });
+  const restoreQuery = wrapPrototypeMethod(
+    Client.prototype,
+    'query',
+    (query) =>
+      function (this: unknown, ...call: unknown[]) {
+        if (measuredAction.getStore()) {
+          captured.push({ sql: statementSql(call), connection: this });
+        }
+        return query.apply(this, call);
+      },
+  );
+  const restoreConnect = wrapPrototypeMethod(
+    Pool.prototype,
+    'connect',
+    (connect) =>
+      function (this: unknown, ...call: unknown[]) {
+        const [callback] = call;
+        return connect.apply(
+          this,
+          typeof callback === 'function'
+            ? [AsyncResource.bind(callback as ConnectCallback)]
+            : call,
+        );
+      },
+  );
   try {
     await measuredAction.run(true, action);
     return captured;
   } finally {
-    connectSpy.mockRestore();
-    querySpy.mockRestore();
+    restoreConnect();
+    restoreQuery();
   }
 }
 
