@@ -1,9 +1,20 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import type { TenantMemberInvite } from '@/api/tenant-members'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
+
+/** Text for the outcome: mail sent, no mail but a link to copy, already a user, or nothing to hand over. */
+function resultText(invite: TenantMemberInvite, t: TFunction<'settings'>) {
+  const values = { email: invite.email }
+  if (invite.emailSent) return t('team.inviteSuccess.sent', values)
+  if (invite.inviteLink) return t('team.inviteSuccess.notSent', values)
+  return invite.invitationStatus === 'ACCEPTED'
+    ? t('team.inviteSuccess.added', values)
+    : t('team.inviteSuccess.noLink', values)
+}
 
 /** Dialog body after an invitation: names the address and offers the link to copy. */
 export function TeamInviteSuccess({ invite, onClose }: { invite: TenantMemberInvite; onClose: () => void }) {
@@ -22,9 +33,7 @@ export function TeamInviteSuccess({ invite, onClose }: { invite: TenantMemberInv
   return (
     <div className='space-y-4' data-testid='team-invite-success'>
       <p className='text-sm' role='status'>
-        {invite.emailSent
-          ? t('team.inviteSuccess.sent', { email: invite.email })
-          : t('team.inviteSuccess.notSent', { email: invite.email })}
+        {resultText(invite, t)}
       </p>
       <DialogFooter className='gap-2'>
         {invite.inviteLink ? (

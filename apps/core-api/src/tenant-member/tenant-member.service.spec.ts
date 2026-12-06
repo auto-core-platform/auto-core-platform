@@ -1,6 +1,7 @@
 import {
   ConflictException,
   ForbiddenException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { TenantMemberRole } from '@prisma/client';
@@ -109,6 +110,7 @@ describe('TenantMemberService', () => {
     });
     mockSystemPrisma.tenantMember.findMany.mockReset();
     mockSystemPrisma.tenantMember.count.mockReset();
+    mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
     mockSystemPrisma.tenantMember.upsert.mockReset();
     mockSystemPrisma.tenantMember.findFirst.mockReset();
     mockSystemPrisma.tenantMember.findFirstOrThrow.mockReset();
@@ -639,9 +641,9 @@ describe('TenantMemberService', () => {
 
     it('sends the invitation again while the member has not signed in', async () => {
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
-      mockFirebaseAuth.getUsers.mockResolvedValue({
-        users: [{ uid: 'fb-tech', metadata: { lastSignInTime: null } }],
-        notFound: [],
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'fb-tech',
+        metadata: { lastSignInTime: null },
       });
 
       const result = await service.resendInvite('membership-1');
@@ -662,18 +664,40 @@ describe('TenantMemberService', () => {
 
     it('rejects a resend once the member has signed in', async () => {
       mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
-      mockFirebaseAuth.getUsers.mockResolvedValue({
-        users: [
-          {
-            uid: 'fb-tech',
-            metadata: { lastSignInTime: 'Mon, 01 Dec 2026 10:00:00 GMT' },
-          },
-        ],
-        notFound: [],
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'fb-tech',
+        metadata: { lastSignInTime: 'Mon, 01 Dec 2026 10:00:00 GMT' },
       });
 
       await expect(service.resendInvite('membership-1')).rejects.toBeInstanceOf(
         ConflictException,
+      );
+      expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    });
+
+    it('sends the mail but withholds the link for an account that belongs to another tenant', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
+      mockFirebaseAuth.getUser.mockResolvedValue({
+        uid: 'fb-tech',
+        metadata: { lastSignInTime: null },
+      });
+      mockSystemPrisma.tenantMember.count.mockResolvedValue(1);
+
+      const result = await service.resendInvite('membership-1');
+
+      expect(mockSystemPrisma.tenantMember.count).toHaveBeenCalledWith({
+        where: { user_id: 'user-1', tenant_id: { not: 'tenant-a' } },
+      });
+      expect(mockInvitations.deliver).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ emailSent: true, inviteLink: null });
+    });
+
+    it('answers 503, not "already signed in", when Firebase cannot be read', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
+      mockFirebaseAuth.getUser.mockRejectedValue(new Error('down'));
+
+      await expect(service.resendInvite('membership-1')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
       );
       expect(mockInvitations.deliver).not.toHaveBeenCalled();
     });
@@ -767,6 +791,70 @@ describe('TenantMemberService', () => {
       invitationStatus: 'ACCEPTED',
       inviteLink: null,
       emailSent: false,
+    });
+  });
+
+  it('withholds the link when an unsigned account belongs to another tenant', async () => {
+    mockFirebaseAuth.getUserByEmail.mockResolvedValue({
+      uid: 'verified-uid-3',
+      email: 'active@autocore.com',
+      emailVerified: true,
+      metadata: { lastSignInTime: null },
+    });
+    mockSystemPrisma.tenantMember.count.mockResolvedValue(2);
+    mockSystemPrisma.user.findFirst
+      .mockResolvedValueOnce({
+        id: 'user-3',
+        firebaseUid: 'verified-uid-3',
+        email: 'active@autocore.com',
+        active_tenant_id: 'tenant-a',
+      })
+      .mockResolvedValue({
+        id: 'user-3',
+        firebaseUid: 'verified-uid-3',
+        email: 'active@autocore.com',
+        active_tenant_id: 'tenant-a',
+        platformAdmin: null,
+        memberships: [
+          {
+            tenant_id: 'tenant-a',
+            role: TenantMemberRole.SALES,
+            is_active: true,
+          },
+        ],
+      });
+    mockSystemPrisma.user.update.mockResolvedValue({ id: 'user-3' });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
+      id: 'membership-3',
+      tenant_id: 'tenant-a',
+      user_id: 'user-3',
+      role: TenantMemberRole.SALES,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: {
+        id: 'user-3',
+        email: 'active@autocore.com',
+        firstName: null,
+        lastName: null,
+      },
+    });
+    mockFirebaseAuth.getUser.mockResolvedValue({
+      uid: 'verified-uid-3',
+      customClaims: {},
+    });
+    mockFirebaseAuth.setCustomUserClaims.mockResolvedValue(undefined);
+
+    const result = await service.invite({
+      email: 'active@autocore.com',
+      role: TenantMemberRole.SALES,
+    });
+
+    expect(mockInvitations.deliver).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      invitationStatus: 'INVITED',
+      inviteLink: null,
+      emailSent: true,
     });
   });
 });

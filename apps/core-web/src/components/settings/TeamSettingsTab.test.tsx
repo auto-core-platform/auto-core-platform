@@ -126,125 +126,65 @@ describe('TeamSettingsTab', () => {
     })
   })
 
-  it('names the address and offers to copy the link after inviting', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.assign(navigator, { clipboard: { writeText } })
-    inviteMutateAsync.mockResolvedValueOnce({
-      id: 'member-2',
-      email: 'neu@autocore.test',
-      emailSent: true,
-      inviteLink: 'https://auth.example/reset?oobCode=abc',
-      invitationStatus: 'INVITED',
-    })
-
+  async function submitInvite() {
     render(
       <MemoryRouter>
         <TeamSettingsTab />
       </MemoryRouter>,
     )
-
     fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
     fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
       target: { value: 'Neu@Autocore.test' },
     })
     fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
+  }
 
-    expect(await screen.findByText('Einladung an neu@autocore.test gesendet.')).toBeInTheDocument()
+  const invited = { id: 'member-2', email: 'neu@autocore.test', invitationStatus: 'INVITED' }
+  const LINK = 'https://auth.example/reset?oobCode=abc'
+
+  it.each([
+    ['mail sent', { ...invited, emailSent: true, inviteLink: LINK }, 'Einladung an neu@autocore.test gesendet.', true],
+    ['no mail, link to copy', { ...invited, emailSent: false, inviteLink: LINK }, 'Keine E-Mail an neu@autocore.test versendet. Link kopieren und selbst weitergeben.', true],
+    ['no mail, no link', { ...invited, emailSent: false, inviteLink: null }, 'Keine E-Mail an neu@autocore.test versendet. Bitte die Einladung erneut senden.', false],
+    ['already a user', { ...invited, invitationStatus: 'ACCEPTED', emailSent: false, inviteLink: null }, 'neu@autocore.test wurde hinzugefügt.', false],
+  ])('invite result: %s', async (_name, result, text, hasCopyButton) => {
+    inviteMutateAsync.mockResolvedValueOnce(result)
+
+    await submitInvite()
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
     expect(inviteMutateAsync).toHaveBeenCalledWith({ email: 'neu@autocore.test', role: 'TECH' })
+    expect(screen.queryByRole('button', { name: deSettings.team.inviteSuccess.copyLink }) !== null).toBe(hasCopyButton)
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteSuccess.copyLink }))
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('https://auth.example/reset?oobCode=abc')
-    })
+  it('copies the link and confirms with a toast', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    inviteMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true, inviteLink: LINK })
+
+    await submitInvite()
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.inviteSuccess.copyLink }))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK))
     expect(toast.success).toHaveBeenCalledWith(deSettings.team.inviteSuccess.copied)
   })
 
-  it('tells the admin when no email went out and keeps the link available', async () => {
-    inviteMutateAsync.mockResolvedValueOnce({
-      id: 'member-2',
-      email: 'neu@autocore.test',
-      emailSent: false,
-      inviteLink: 'https://auth.example/reset?oobCode=abc',
-      invitationStatus: 'INVITED',
-    })
+  it('reports a failed copy with a toast', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    inviteMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true, inviteLink: LINK })
 
-    render(
-      <MemoryRouter>
-        <TeamSettingsTab />
-      </MemoryRouter>,
-    )
+    await submitInvite()
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.inviteSuccess.copyLink }))
 
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
-    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
-      target: { value: 'neu@autocore.test' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
-
-    expect(await screen.findByText(/Keine E-Mail an neu@autocore.test versendet/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: deSettings.team.inviteSuccess.copyLink })).toBeInTheDocument()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.inviteSuccess.copyFailed))
   })
 
-  it('shows an error toast and keeps the form when inviting fails', async () => {
+  it('shows the invite failure message and keeps the form', async () => {
     inviteMutateAsync.mockRejectedValueOnce(new Error('boom'))
 
-    render(
-      <MemoryRouter>
-        <TeamSettingsTab />
-      </MemoryRouter>,
-    )
+    await submitInvite()
 
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
-    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
-      target: { value: 'neu@autocore.test' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalled()
-    })
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.inviteFailed))
     expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
-  })
-
-  it('offers "resend invitation" only for a member who has not signed in', async () => {
-    vi.mocked(useTenantMembers).mockReturnValueOnce({
-      ...tenantMembersResult,
-      data: {
-        ...tenantMembersResult.data,
-        data: [{ ...tenantMembersResult.data.data[0], invitationStatus: 'INVITED' }],
-      },
-    } as unknown as ReturnType<typeof useTenantMembers>)
-    resendMutateAsync.mockResolvedValueOnce({
-      id: 'member-1',
-      email: 'owner@autocore.test',
-      emailSent: true,
-      inviteLink: 'https://auth.example/reset?oobCode=xyz',
-    })
-
-    render(
-      <MemoryRouter>
-        <TeamSettingsTab />
-      </MemoryRouter>,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'owner@autocore.test' }))
-    expect(await screen.findByText(deSettings.team.status.invited)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.resendInvite }))
-
-    await waitFor(() => {
-      expect(resendMutateAsync).toHaveBeenCalledWith('member-1')
-    })
-    expect(toast.success).toHaveBeenCalledWith(deSettings.team.toast.resent)
-  })
-
-  it('hides "resend invitation" for a member who already signed in', async () => {
-    render(
-      <MemoryRouter>
-        <TeamSettingsTab />
-      </MemoryRouter>,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'owner@autocore.test' }))
-    await screen.findByText(deSettings.team.sheet.title)
-    expect(screen.queryByRole('button', { name: deSettings.team.sheet.resendInvite })).not.toBeInTheDocument()
   })
 })

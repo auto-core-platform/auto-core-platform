@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
@@ -143,10 +144,10 @@ export class TenantMemberService {
     const tenantId = this.tenantContext.getRequiredTenantId();
     const membership = await this.findMembershipOrThrow(id, tenantId);
     const firebaseUid = membership.user.firebaseUid;
-    const statuses = await resolveInvitationStatuses(this.getFirebaseAuth(), [
-      firebaseUid,
-    ]);
-    if (!firebaseUid || statuses.get(firebaseUid) !== 'INVITED') {
+    const status = firebaseUid
+      ? await this.readInvitationStatus(firebaseUid)
+      : 'ACCEPTED';
+    if (status !== 'INVITED') {
       throw new ConflictException({
         code: 'TENANT_MEMBER_INVITE_NOT_PENDING',
         message: 'The member has already signed in.',
@@ -155,6 +156,7 @@ export class TenantMemberService {
 
     const delivery = await this.deliverInvitation({
       tenantId,
+      userId: membership.user_id,
       email: membership.user.email,
       role: membership.role,
       inviterEmail: this.tenantContext.getAuthenticatedUser()?.email ?? null,
@@ -163,8 +165,21 @@ export class TenantMemberService {
     return { ...mapTenantMember(membership, 'INVITED'), ...delivery };
   }
 
+  private async readInvitationStatus(firebaseUid: string) {
+    try {
+      return invitationStatusOf(
+        await this.getFirebaseAuth().getUser(firebaseUid),
+      );
+    } catch {
+      throw new ServiceUnavailableException(
+        'The sign-in status could not be read. Please try again.',
+      );
+    }
+  }
+
   private async deliverInvitation(input: {
     tenantId: string;
+    userId: string;
     email: string;
     role: string;
     inviterEmail: string | null;
@@ -175,7 +190,7 @@ export class TenantMemberService {
       select: { name: true, default_locale: true },
     });
     const language = tenant?.default_locale ?? 'de';
-    return this.invitations.deliver(this.getFirebaseAuth(), {
+    const delivery = await this.invitations.deliver(this.getFirebaseAuth(), {
       email: input.email,
       tenantName: tenant?.name ?? '',
       inviterLabel: input.inviterEmail ?? tenant?.name ?? '',
@@ -183,6 +198,12 @@ export class TenantMemberService {
       language,
       idempotencyKey: input.idempotencyKey,
     });
+    // The link sets the account's password. An account that also belongs to other tenants must not
+    // hand that credential to this tenant's admin; they only get the e-mail.
+    const otherTenants = await this.systemPrisma.tenantMember.count({
+      where: { user_id: input.userId, tenant_id: { not: input.tenantId } },
+    });
+    return otherTenants === 0 ? delivery : { ...delivery, inviteLink: null };
   }
 
   private async inviteIntoTenant(
@@ -262,6 +283,7 @@ export class TenantMemberService {
       status === 'INVITED'
         ? await this.deliverInvitation({
             tenantId,
+            userId,
             email: resolvedEmail,
             role: dto.role,
             inviterEmail,

@@ -1028,7 +1028,9 @@
       "copyLink": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Could not copy the link",
-      "close": "Close"
+      "close": "Close",
+      "added": "{{email}} was added.",
+      "noLink": "No email sent to {{email}}. Please resend the invitation."
     }
   },
   "legalEntities": {

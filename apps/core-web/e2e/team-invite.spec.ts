@@ -19,9 +19,21 @@ const member = (id: string, name: string, invitationStatus: 'INVITED' | 'ACCEPTE
 })
 const list = (data: unknown[]) => ({ data, meta: { total: data.length, page: 1, limit: 100, pageCount: 1 } })
 
+/** Page errors, console errors and failed tenant-member calls; an intentional 422 is filtered by the caller. */
 async function openTeam(page: Page, members: unknown[]) {
   const problems: string[] = []
-  page.on('pageerror', (error) => problems.push(error.message))
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    // The preview server answers unmocked background calls (sites, saved views) with 5xx; those are not this flow.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      problems.push(`console: ${message.text()}`)
+    }
+  })
+  page.on('response', (response) => {
+    if (response.url().includes('/api/tenant-members') && response.status() >= 400) {
+      problems.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
   await page.setViewportSize({ width: 375, height: 812 })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) => {
     if (route.request().method() === 'GET') return route.fulfill(json(list(members)))
@@ -60,7 +72,7 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
   })
 
   test('says so when no email went out and still offers the link', async ({ page }, testInfo) => {
-    await openTeam(page, [])
+    const problems = await openTeam(page, [])
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
       route.fulfill(json({ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at', inviteLink: LINK, emailSent: false }, 201)),
     )
@@ -70,9 +82,39 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     await expect(page.getByTestId('team-invite-success')).toContainText('Keine E-Mail an neu.mechaniker@example.at versendet')
     await expect(page.getByRole('button', { name: 'Link kopieren' })).toBeVisible()
     await testInfo.attach('team-invite-no-email-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
-  test('keeps the form open and shows the error when the invitation fails', async ({ page }, testInfo) => {
+  test('an existing user is added without a link and without a misleading hint', async ({ page }, testInfo) => {
+    const problems = await openTeam(page, [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
+      route.fulfill(json({ ...member('m2', 'Neu', 'ACCEPTED'), email: 'neu.mechaniker@example.at', inviteLink: null, emailSent: false }, 201)),
+    )
+
+    await fillInvite(page)
+
+    await expect(page.getByTestId('team-invite-success')).toContainText('neu.mechaniker@example.at wurde hinzugefügt.')
+    await expect(page.getByTestId('team-invite-success')).not.toContainText('Link kopieren')
+    await expect(page.getByRole('button', { name: 'Link kopieren' })).toHaveCount(0)
+    await testInfo.attach('team-invite-existing-user-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('without a link and without mail the admin is told to resend', async ({ page }, testInfo) => {
+    const problems = await openTeam(page, [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
+      route.fulfill(json({ ...member('m2', 'Neu', 'INVITED'), email: 'neu.mechaniker@example.at', inviteLink: null, emailSent: false }, 201)),
+    )
+
+    await fillInvite(page)
+
+    await expect(page.getByTestId('team-invite-success')).toContainText('Bitte die Einladung erneut senden.')
+    await expect(page.getByRole('button', { name: 'Link kopieren' })).toHaveCount(0)
+    await testInfo.attach('team-invite-no-link-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('shows an error toast and keeps the form open when the invitation fails', async ({ page }, testInfo) => {
     await openTeam(page, [])
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/invite'), (route) =>
       route.fulfill(json({ statusCode: 422, code: 'HTTP_422', message: 'x' }, 422)),
@@ -80,13 +122,14 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
 
     await fillInvite(page)
 
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
     await expect(page.getByLabel('E-Mail')).toBeVisible()
     await expect(page.getByTestId('team-invite-success')).toHaveCount(0)
     await testInfo.attach('team-invite-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('list shows "Eingeladen" until first sign-in and lets the admin resend', async ({ page }, testInfo) => {
-    await openTeam(page, [member('m1', 'Anna', 'ACCEPTED'), member('m2', 'Neu', 'INVITED')])
+    const problems = await openTeam(page, [member('m1', 'Anna', 'ACCEPTED'), member('m2', 'Neu', 'INVITED')])
     const resends: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m2/resend-invite'), (route) => {
       resends.push(route.request().url())
@@ -108,5 +151,6 @@ test.describe('Mitglied einladen (AUT-1646)', () => {
     await expect(page.getByTestId('team-invite-success')).toContainText('Einladung an neu@werkstatt.example gesendet.')
     expect(resends).toHaveLength(1)
     await testInfo.attach('team-invite-resent-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 })

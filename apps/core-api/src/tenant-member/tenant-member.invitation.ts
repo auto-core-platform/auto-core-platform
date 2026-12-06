@@ -36,7 +36,7 @@ export interface InvitationContext {
   inviterLabel: string;
   roleLabel: string;
   language: DisplayLanguage;
-  /** Stable per membership and request, so a provider can dedupe a retried call. */
+  /** Unique per send (a resend is a new message); lets a provider dedupe a retried HTTP call of that send. */
   idempotencyKey: string;
 }
 
