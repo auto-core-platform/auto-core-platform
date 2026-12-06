@@ -428,6 +428,12 @@
       "day": "Day",
       "week": "Week"
     },
+    "overlap": {
+      "count_one": "{{count}} double booking",
+      "count_other": "{{count}} double bookings",
+      "show": "Show",
+      "tooltip": "{{mechanic}} also on {{orders}} at the same time"
+    },
     "grid": {
       "closed": "Closed",
       "closedWithHoliday": "Closed — {{name}}",

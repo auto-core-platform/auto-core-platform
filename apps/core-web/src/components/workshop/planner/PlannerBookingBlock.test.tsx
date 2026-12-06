@@ -75,3 +75,27 @@ describe('PlannerBookingBlock tyre chip', () => {
     ])
   })
 })
+
+describe('PlannerBookingBlock mechanic overlap', () => {
+  const warning = {
+    type: 'MECHANIC_OVERLAP' as const,
+    orderId: '0014',
+    orderNumber: 'WO-2026-0014',
+    mechanicName: 'Lukas Hofer',
+  }
+
+  it('WHEN the booking carries a mechanic warning THEN a marker names the mechanic and the other order', () => {
+    renderBlock({ ...plannerBooking('0012', '13:00', '15:00'), warnings: [warning] })
+
+    expect(screen.getByTestId('planner-overlap-0012')).toHaveAttribute(
+      'aria-label',
+      'Lukas Hofer gleichzeitig in WO-2026-0014',
+    )
+  })
+
+  it('WHEN the booking has no warning THEN no marker is shown', () => {
+    renderBlock(plannerBooking('0012', '13:00', '15:00'), { date: '2026-08-21', timezone: 'Europe/Vienna' })
+
+    expect(screen.queryByTestId('planner-overlap-0012')).toBeNull()
+  })
+})

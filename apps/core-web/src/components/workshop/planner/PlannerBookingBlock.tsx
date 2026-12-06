@@ -1,6 +1,8 @@
 import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
+import { TriangleAlert } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -15,6 +17,27 @@ interface PlannerBookingBlockProps {
   style?: React.CSSProperties
   isDragging?: boolean
   week?: { date: string; timezone: string }
+}
+
+function OverlapMarker({ booking }: { booking: PlannerBooking }) {
+  const { t } = useTranslation('workshop')
+  const warning = booking.warnings?.[0]
+  if (!warning) return null
+  const text = t('planner.overlap.tooltip', {
+    mechanic: warning.mechanicName,
+    orders: booking.warnings?.map((entry) => entry.orderNumber).join(', '),
+  })
+  return (
+    <span
+      role="img"
+      title={text}
+      aria-label={text}
+      data-testid={`planner-overlap-${booking.orderId}`}
+      className="ml-auto shrink-0 text-warning"
+    >
+      <TriangleAlert className="size-3.5" aria-hidden />
+    </span>
+  )
 }
 
 function BookingDetails({
@@ -35,6 +58,7 @@ function BookingDetails({
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
+        <OverlapMarker booking={booking} />
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       {week ? (
@@ -95,7 +119,9 @@ export function PlannerBookingBlock({
         transform && 'touch-none',
         booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
           ? 'border-warning/40 bg-warning/10 text-warning'
-          : 'border-border bg-card text-foreground',
+          : booking.warnings?.length
+            ? 'border-warning/60 bg-card text-foreground'
+            : 'border-border bg-card text-foreground',
         isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
       )}
       onClick={openOrder}
