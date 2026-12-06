@@ -45,6 +45,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_SLUG_TAKEN',
   'PLATFORM_TENANT_NOT_FOUND',
   'PLATFORM_TENANT_INACTIVE',
+  'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -60,6 +61,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
@@ -187,6 +189,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
+  'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
   'SITE_CODE_TAKEN',
   'SITE_DEACTIVATION_BLOCKED',
@@ -639,6 +643,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  PICK_STOCK_SHORTAGE: ['missing', 'available'],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',

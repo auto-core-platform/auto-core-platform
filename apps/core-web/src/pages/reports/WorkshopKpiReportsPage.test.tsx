@@ -16,7 +16,7 @@ vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
-  key: 'm1', period: '2026-01', mechanic_id: 'm1', mechanic_name: 'Müller',
+  key: 'm1', period: '2026-01', mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
   available_hours: '10.00', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50',
   utilisation_percent: '75.00', productivity_percent: '80.00', closed_orders: 2,
   average_net_revenue_per_order: '125.50', open_labor_entry_count: 0,
@@ -24,7 +24,7 @@ const row: WorkshopKpiReportRow = {
 
 const reportData: WorkshopKpiReport = {
   data: [row],
-  totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null },
+  totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
   parts_turnover: {
     issued_cost: '40.00', average_stock_value: '200.00', turnover: '0.20',
@@ -65,7 +65,7 @@ describe('WorkshopKpiReportsPage', () => {
       data: {
         ...reportData,
         data: [big],
-        totals: { ...big, key: 'total', mechanic_id: null, mechanic_name: null },
+        totals: { ...big, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
         parts_turnover: { ...reportData.parts_turnover, issued_cost: '12000.00', average_stock_value: '45000.00', slow_movers: [{ ...reportData.parts_turnover.slow_movers[0], stock_value: '9876.54' }] },
       },
     } as never)
@@ -124,6 +124,16 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     for (const table of tables) expect(table.closest('[role="region"]')).not.toBeNull()
     expect(within(regions[0]).getByText('Müller')).toBeInTheDocument()
     expect(within(regions[1]).getByText(/FILTER-1/)).toBeInTheDocument()
+  })
+
+  it('WHEN a row belongs to an inactive mechanic THEN the inaktiv badge is shown only on that row', () => {
+    const inactiveRow = { ...row, key: 'm2', mechanic_id: 'm2', mechanic_name: 'Alfred Ausgeschieden', mechanic_inactive: true }
+    mockReport({ isLoading: false, isError: false, data: { ...reportData, data: [row, inactiveRow] } })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const badges = screen.getAllByText(deReports.workshopKpi.inactive)
+    expect(badges).toHaveLength(1)
+    expect(badges[0].closest('td')).toHaveTextContent('Alfred Ausgeschieden')
   })
 })
 

@@ -1792,6 +1792,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_OVERDUE": {
+      "public": true,
+      "params": []
+    },
     "LOCALE_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -2061,6 +2065,13 @@
     "PICKERL_NO_CONSENT_REASON_REQUIRED": {
       "public": false,
       "params": []
+    },
+    "PICK_STOCK_SHORTAGE": {
+      "public": true,
+      "params": [
+        "missing",
+        "available"
+      ]
     },
     "PLAN_STALE": {
       "public": true,
@@ -2512,6 +2523,10 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_MEMBER_INVITE_NOT_PENDING": {
       "public": true,
       "params": []
     },
