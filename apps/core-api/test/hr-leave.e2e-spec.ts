@@ -343,6 +343,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
   describe('Manager Leave Management & Team Queries', () => {
     let deskBookingId: string;
+    let deskBookingStart: string;
+    let deskBookingEnd: string;
 
     it('seeds a seven-day schedule and default minute allowance on employee create', async () => {
       const response = await request(app.getHttpServer())
@@ -428,6 +430,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
 
       expect(res.body.minutesCharged).toBe(HR_TEST_THREE_DAY_LEAVE_MINUTES);
       expect(res.body.note).toBe('Shortened trip');
+      deskBookingStart = res.body.startOn;
+      deskBookingEnd = res.body.endOn;
     });
 
     it('OWNER gets LEAVE_OVERLAP with the booked period from POST /api/hr/leave', async () => {
@@ -436,14 +440,14 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .send({
           employeeId: deskEmployeeId,
-          startOn: '2026-09-15',
-          endOn: '2026-09-17',
+          startOn: addDays(deskBookingStart, 1),
+          endOn: addDays(deskBookingStart, 3),
         })
         .expect(409);
 
       expect(res.body.code).toBe('LEAVE_OVERLAP');
-      expect(res.body.startOn).toBe('2026-09-14');
-      expect(res.body.endOn).toBe('2026-09-16');
+      expect(res.body.startOn).toBe(deskBookingStart);
+      expect(res.body.endOn).toBe(deskBookingEnd);
     });
 
     it('OWNER gets LEAVE_END_BEFORE_START from POST /api/hr/leave', async () => {
@@ -452,8 +456,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .send({
           employeeId: deskEmployeeId,
-          startOn: '2026-10-10',
-          endOn: '2026-10-08',
+          startOn: addDays(deskBookingStart, 10),
+          endOn: addDays(deskBookingStart, 8),
         })
         .expect(400);
 
@@ -466,20 +470,23 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .send({
           employeeId: deskEmployeeId,
-          startOn: '2026-10-19',
-          endOn: '2026-10-19',
+          startOn: addDays(deskBookingStart, 35),
+          endOn: addDays(deskBookingStart, 35),
         })
         .expect(201);
 
       const res = await request(app.getHttpServer())
         .patch(`/api/hr/leave/${deskBookingId}`)
         .set('Authorization', `Bearer ${ownerAuthToken}`)
-        .send({ startOn: '2026-10-19', endOn: '2026-10-19' })
+        .send({
+          startOn: addDays(deskBookingStart, 35),
+          endOn: addDays(deskBookingStart, 35),
+        })
         .expect(409);
 
       expect(res.body.code).toBe('LEAVE_OVERLAP');
-      expect(res.body.startOn).toBe('2026-10-19');
-      expect(res.body.endOn).toBe('2026-10-19');
+      expect(res.body.startOn).toBe(addDays(deskBookingStart, 35));
+      expect(res.body.endOn).toBe(addDays(deskBookingStart, 35));
 
       await request(app.getHttpServer())
         .post(`/api/hr/leave/${other.body.id}/cancel`)
