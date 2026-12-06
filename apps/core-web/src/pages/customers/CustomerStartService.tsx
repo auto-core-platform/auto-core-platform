@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCustomerPageActions, customerServiceVehicleActionId } from '@/features/actions/customer-vehicle-page-actions'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
@@ -21,7 +22,7 @@ type CustomerStartServiceProps = {
 }
 
 const getVehicleDescription = (vehicle: Vehicle) => {
-  const base = `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+  const base = formatVehicleLabel(vehicle)
   return vehicle.plate ? `${base} (${vehicle.plate})` : base
 }
 
@@ -105,7 +106,7 @@ export function CustomerStartService({ customer, vehicles }: CustomerStartServic
                 type='button'
                 className='w-full rounded-lg border px-3 py-2 text-left hover:bg-accent'
                 aria-label={t('detail.aria.selectVehicle', {
-                  description: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+                  description: formatVehicleLabel(vehicle),
                   vin: vehicle.vin || notAvailable,
                   plate: vehicle.plate || notAvailable,
                 })}
@@ -115,7 +116,7 @@ export function CustomerStartService({ customer, vehicles }: CustomerStartServic
                 }}
               >
                 <div className='font-medium'>
-                  {vehicle.year} {vehicle.make} {vehicle.model}
+                  {formatVehicleLabel(vehicle)}
                 </div>
                 <div className='text-xs text-muted-foreground'>
                   {t('detail.vehicleSummary', {

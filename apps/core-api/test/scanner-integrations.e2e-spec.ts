@@ -83,6 +83,7 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
   let warehouseA: string;
   let warehouseA2: string;
   let binA: string;
+  let toteA: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -120,7 +121,11 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
       },
     });
     siteA2 = second.id;
-    const location = (site: string, code: string, type: 'warehouse' | 'bin') =>
+    const location = (
+      site: string,
+      code: string,
+      type: 'warehouse' | 'bin' | 'staging_tote',
+    ) =>
       tenantPrisma.storageLocation.create({
         data: {
           tenant_id: tenantA.tenantId,
@@ -134,6 +139,7 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
     warehouseA = (await location(siteA, 'WH-A', 'warehouse')).id;
     warehouseA2 = (await location(siteA2, 'WH-A2', 'warehouse')).id;
     binA = (await location(siteA, 'BIN-A', 'bin')).id;
+    toteA = (await location(siteA, 'TOTE-A', 'staging_tote')).id;
   });
 
   afterAll(async () => {
@@ -301,6 +307,31 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
         })
         .expect(422);
       expect(res.body.code).toBe('SCANNER_MAPPING_LOCATION_INVALID');
+    });
+
+    it('refuses a staging tote as receiving bin: it is excluded from availability', async () => {
+      const { id } = await createIntegration();
+      const installationRow = await installation(id);
+      const res = await request(app.getHttpServer())
+        .post(
+          `/scanner-integrations/${id}/installations/${installationRow}/mappings`,
+        )
+        .set('Authorization', adminA)
+        .send({
+          storageCode: 'HALL-TOTE',
+          siteId: siteA,
+          receivingBinId: toteA,
+        })
+        .expect(422);
+      expect(res.body.code).toBe('SCANNER_MAPPING_LOCATION_INVALID');
+      // Nothing was stored: the same storage code can still be mapped, with a real bin.
+      await request(app.getHttpServer())
+        .post(
+          `/scanner-integrations/${id}/installations/${installationRow}/mappings`,
+        )
+        .set('Authorization', adminA)
+        .send({ storageCode: 'HALL-TOTE', siteId: siteA, receivingBinId: binA })
+        .expect(201);
     });
 
     it('answers 422 when the receiving bin is not a bin', async () => {

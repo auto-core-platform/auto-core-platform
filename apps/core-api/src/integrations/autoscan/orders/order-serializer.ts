@@ -82,6 +82,7 @@ export type LineArticle = {
 export function serializeLineArticle(
   line: LineArticle,
   actualStorages: readonly string[],
+  targetStorageCodes: readonly string[] = [],
 ): string {
   const codes = [line.ean, ...line.oemNumbers, line.sku].filter(
     (c): c is string => !!c,
@@ -103,7 +104,10 @@ export function serializeLineArticle(
       ),
     ),
     serializeGroup('CustomerOrderReservations', []),
-    serializeGroup('TargetStorageCodes', []),
+    serializeGroup(
+      'TargetStorageCodes',
+      targetStorageCodes.map((code) => serializeField('string', code)),
+    ),
     serializeGroup('LotTracking', [
       serializeField('ExpirationDateMode', 'None'),
     ]),

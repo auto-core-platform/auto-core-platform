@@ -146,7 +146,6 @@
     "statusDueSoon": "Due soon",
     "statusOverdue": "Overdue",
     "statusUnknown": "Unknown",
-    "searchLoadedRows": "Search loaded rows…",
     "vehicleRowAria": "Vehicle {{plate}}",
     "columns": {
       "plate": "Plate",

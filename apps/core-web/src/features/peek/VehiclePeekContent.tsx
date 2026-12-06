@@ -27,7 +27,7 @@ export function VehiclePeekContent({
     <dl className="grid gap-4 text-sm sm:grid-cols-2">
       <div>
         <dt className="text-muted-foreground">{t('list.columns.year')}</dt>
-        <dd className="font-medium">{vehicle.year}</dd>
+        <dd className="font-medium">{vehicle.year > 0 ? vehicle.year : '—'}</dd>
       </div>
       <div>
         <dt className="text-muted-foreground">{t('list.columns.plate')}</dt>

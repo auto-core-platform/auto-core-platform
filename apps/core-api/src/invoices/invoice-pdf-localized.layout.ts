@@ -1,3 +1,4 @@
+import { formatVehicleHeading } from '../vehicle/vehicle-incomplete.util.js';
 import type { TFunction } from 'i18next';
 import { findCountryPack } from '../common/country-pack/country-pack.registry.js';
 import type { EscapeHtml, FormatDate } from './invoice-pdf.layout.js';
@@ -274,7 +275,7 @@ function localizedVehicleSection(
   return `
     <div class="section">
       <div class="section-title">${escapeHtml(t('invoice.vehicleSectionTitle'))}:</div>
-      <div style="font-weight: 600;">${escapeHtml(vehicle.make)} ${escapeHtml(vehicle.model)} (${escapeHtml(vehicle.year)})</div>
+      <div style="font-weight: 600;">${formatVehicleHeading(vehicle, escapeHtml)}</div>
       ${vehicle.plate ? `<div>${escapeHtml(t('invoice.plateLabel'))}: <strong>${escapeHtml(vehicle.plate)}</strong></div>` : ''}
       ${vehicle.vin ? `<div>${escapeHtml(t('invoice.vinLabel'))}: <span style="font-family: monospace;">${escapeHtml(vehicle.vin)}</span></div>` : ''}
     </div>

@@ -30,6 +30,7 @@ export function ScannerInstallationsSection({ integration, options }: ScannerIns
   const [error, setError] = React.useState<string | null>(null)
   const revoked = integration.status === 'REVOKED'
   const siteName = (siteId: string) => options?.sites.find((site) => site.id === siteId)?.name ?? siteId
+  const binCode = (binId: string) => options?.locations.find((location) => location.id === binId)?.code ?? binId
 
   const run = async (action: () => Promise<unknown>) => {
     try {
@@ -82,6 +83,7 @@ export function ScannerInstallationsSection({ integration, options }: ScannerIns
               <li key={mapping.id} className='flex flex-wrap items-center justify-between gap-2 text-sm'>
                 <span className='min-w-0 break-all'>
                   <code className='font-mono text-xs'>{mapping.storageCode}</code> → {siteName(mapping.siteId)}
+                  {mapping.receivingBinId ? ` · ${t('scanner.mappings.receivingBinRow', { bin: binCode(mapping.receivingBinId) })}` : ''}
                 </span>
                 <Button
                   variant='outline'

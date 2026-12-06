@@ -41,6 +41,10 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-notices', () => ({
+  useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
+  useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: calculateNova, reset: resetNova, data: undefined, error: null, isPending: false }),
 }))

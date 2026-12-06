@@ -544,6 +544,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "VEHICLE_PHOTO_TOO_LARGE",
   "VEHICLE_PHOTO_TOO_MANY_PIXELS",
   "VEHICLE_PHOTO_TYPE_UNSUPPORTED",
+  "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS",
   "VENDOR_HAS_LINKED_RECORDS",
   "WARRANTY_CLAIM_CLOSED",
   "WARRANTY_CLAIM_DECISION_DATE_REQUIRED",
@@ -582,5 +583,6 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   TYRE_TREAD_INVALID: ["position"],
   VEHICLE_ALREADY_EXISTS: ["vehicleId","plate","make","model","ownerName","ownerCustomerId"],
   VEHICLE_HAS_ACTIVE_ORDER: ["orderId","orderNumber"],
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: ["currentYear","newYear","currentMake","newMake","currentModel","newModel"],
   VENDOR_HAS_LINKED_RECORDS: ["purchaseOrders","purchaseInvoices","vehiclePurchases","vendorArticles"],
 }
