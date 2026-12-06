@@ -26,6 +26,7 @@ export const DE_FULLSTACK_FINANCE = {
   print: financeDe.actions.print,
   finalizedToast: financeDe.creditNotes.detail.toast.finalized,
   vendorsTitle: financeDe.vendors.list.title,
+  vendorSearchPlaceholder: financeDe.vendors.list.searchPlaceholder,
   vendorCreate: financeDe.vendors.list.create,
   vendorDialogTitle: financeDe.vendors.dialog.title,
   vendorSave: financeDe.vendors.dialog.saveVendor,

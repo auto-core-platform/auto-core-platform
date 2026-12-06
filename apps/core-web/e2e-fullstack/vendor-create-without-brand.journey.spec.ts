@@ -47,6 +47,9 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
       contentType: 'image/png',
     })
 
+    // The placeholder is dropped after the refetch; the new vendor may sort beyond page 1, so search for it.
+    await page.getByPlaceholder(DE_FULLSTACK_FINANCE.vendorSearchPlaceholder).fill(name)
+
     // The pending placeholder hides the account number; the confirmed row shows it.
     const row = page.locator('[data-table-row="true"]', { hasText: name })
     await expect(row).toContainText(accountNumber)
