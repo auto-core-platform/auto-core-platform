@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
+import { PlannerMechanicContext } from '@/components/workshop/planner/planner-mechanic-context'
 import { PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
@@ -176,6 +177,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             openings={openings}
             holidays={holidays}
             bookings={bookings}
+            employeesAway={employeesAway}
             plannerTimezone={plannerTimezone}
             weekDates={weekDates}
             daySlots={daySlots}
@@ -215,6 +217,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'openings'
   | 'holidays'
   | 'bookings'
+  | 'employeesAway'
   | 'plannerTimezone'
   | 'weekDates'
   | 'daySlots'
@@ -232,6 +235,7 @@ function WorkshopPlannerBoard({
   openings,
   holidays,
   bookings,
+  employeesAway,
   plannerTimezone,
   weekDates,
   daySlots,
@@ -243,6 +247,9 @@ function WorkshopPlannerBoard({
 
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
+      <PlannerMechanicContext.Provider
+        value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
+      >
       <DndContext
         sensors={drag.sensors}
         collisionDetection={pointerWithin}
@@ -275,6 +282,7 @@ function WorkshopPlannerBoard({
           )}
         </DragOverlay>
       </DndContext>
+      </PlannerMechanicContext.Provider>
     </PlannerPendingMovesContext.Provider>
   )
 }

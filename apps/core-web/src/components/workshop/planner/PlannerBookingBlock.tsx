@@ -7,6 +7,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { PlannerBookingMenu } from './PlannerBookingMenu'
+import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 
@@ -17,18 +19,37 @@ interface PlannerBookingBlockProps {
   week?: { date: string; timezone: string }
 }
 
+function BookingStatus({
+  booking,
+  compact,
+  showMenu,
+}: {
+  booking: PlannerBooking
+  compact: boolean
+  showMenu: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-1">
+      <StatusBadge status={booking.status} compact={compact} className={compact ? undefined : 'px-1.5'} />
+      {showMenu && <PlannerBookingMenu booking={booking} />}
+    </div>
+  )
+}
+
 function BookingDetails({
   booking,
   isMoving,
   week,
+  showMenu,
 }: {
   booking: PlannerBooking
   isMoving: boolean
+  showMenu: boolean
   week: PlannerBookingBlockProps['week']
 }) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const status = <StatusBadge status={booking.status} compact={!!week} className={week ? undefined : 'px-1.5'} />
+  const status = <BookingStatus booking={booking} compact={!!week} showMenu={showMenu} />
 
   return (
     <>
@@ -63,6 +84,7 @@ export function PlannerBookingBlock({
   week,
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
+  const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isDraggable =
     booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
@@ -101,7 +123,7 @@ export function PlannerBookingBlock({
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} week={week} />
+      <BookingDetails booking={booking} isMoving={isMoving} week={week} showMenu={hasMenu && !isDragging} />
     </button>
   )
 }
