@@ -212,6 +212,9 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await page.route(STOCK_AGE, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }),
+    )
     await page.route(INVENTORY, () => new Promise<void>(() => {}))
 
     await page.goto('/dashboard')
