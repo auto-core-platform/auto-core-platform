@@ -170,6 +170,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
+  'PICK_STOCK_SHORTAGE',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
@@ -603,6 +605,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  PICK_STOCK_SHORTAGE: ['missing', 'available'],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],

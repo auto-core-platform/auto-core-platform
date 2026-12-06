@@ -346,6 +346,89 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  test('names the shortage instead of a generic 422 when stock is missing', async ({
+    page,
+  }, testInfo) => {
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 422,
+            code: 'PICK_STOCK_SHORTAGE',
+            message: 'Shortage for line line-1: 1 more needed than available in stock (1 available).',
+            missing: '1',
+            available: '1',
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('cell', { name: mockedOrder.order_number }).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    await expect(
+      page.getByText('Fehlmenge: 1 Stück fehlen im Lager (verfügbar: 1).'),
+    ).toBeVisible();
+    await expect(page.getByText('Die Anfrage konnte nicht verarbeitet werden.')).toHaveCount(0);
+    await testInfo.attach('pick-drawer-shortage-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('picks without a prior reservation and confirms success at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: mockedOrder.id,
+            stagingLocationId: 'loc-tote-001',
+            transferGroupId: 'WO-PICK-AUTO-RESERVE',
+            movedLines: [],
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+    await testInfo.attach('pick-drawer-success-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('should disable confirm action while mutation is pending to prevent duplicate submits', async ({
     page,
   }) => {

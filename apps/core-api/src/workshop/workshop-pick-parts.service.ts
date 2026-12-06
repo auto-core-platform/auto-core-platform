@@ -21,6 +21,7 @@ import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
+import { reserveMissingPickQuantities } from './workshop-pick-auto-reserve.helpers.js';
 import {
   aggregateRequestedPicks,
   buildLedgerTransactions,
@@ -277,6 +278,16 @@ export class WorkshopPickPartsService {
           movedLines: [] as MovedLineResult[],
         };
       }
+      await reserveMissingPickQuantities(
+        tx,
+        this.atpService,
+        lockRowsFn,
+        tenantId,
+        siteId,
+        lines,
+        reservationsByLine,
+        picks,
+      );
       const plans = await buildStagePlans(
         tx,
         tenantId,
