@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -335,7 +336,7 @@ describe('Multi-Location guards (e2e)', () => {
         runWithTenantContext(tenantA.tenantId, () =>
           siteService.guardSiteDeactivation(tenantA.tenantId, siteA.id),
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('allows deactivation for a clean site', async () => {
