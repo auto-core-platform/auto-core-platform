@@ -4,12 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  Prisma,
+  WorkshopBookingRequestReason,
+  WorkshopBookingRequestStatus,
+} from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { isEmailDeliveryAvailable } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  OnlineBookingNotificationService,
+  type OnlineBookingEmailResult,
+} from './online-booking-notification.service.js';
 import {
   CreateWorkshopAppointmentTypeDto,
   UpdateOnlineBookingSettingsDto,
@@ -44,6 +52,11 @@ function mapType(row: AppointmentTypeRow) {
   };
 }
 
+const OPEN_STATUSES: WorkshopBookingRequestStatus[] = [
+  WorkshopBookingRequestStatus.HELD,
+  WorkshopBookingRequestStatus.PENDING_VERIFICATION,
+];
+
 const ADMIN_ROLES: readonly string[] = ['OWNER', 'ADMIN'];
 const ADVISOR_ROLES: readonly string[] = ['OWNER', 'ADMIN', 'SALES'];
 
@@ -72,6 +85,7 @@ export class OnlineBookingService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly notifications: OnlineBookingNotificationService,
   ) {}
 
   /** Defence in depth next to the operation table (ADR-0013 roles). */
@@ -91,6 +105,11 @@ export class OnlineBookingService {
       select: { online_booking_enabled: true },
     });
     const enabled = tenant?.online_booking_enabled ?? false;
+    const openRequestCount = enabled
+      ? await this.prisma.workshopBookingRequest.count({
+          where: { tenant_id: tenantId, status: { in: OPEN_STATUSES } },
+        })
+      : 0;
     const settings =
       enabled && siteId
         ? await this.prisma.workshopOnlineBookingSettings.findFirst({
@@ -100,6 +119,7 @@ export class OnlineBookingService {
         : null;
     return {
       enabled,
+      openRequestCount,
       siteId: enabled ? siteId : null,
       publicSlug: settings?.public_slug ?? null,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
@@ -118,14 +138,57 @@ export class OnlineBookingService {
     return this.getSettings();
   }
 
+  /**
+   * Switching off closes every open request in the same transaction (HELD frees its bay, PENDING_VERIFICATION never
+   * held one) with reason `ONLINE_BOOKING_DISABLED`; each verified customer gets exactly one closing mail.
+   */
+  private async closeOpenRequestsInTx(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+  ): Promise<OnlineBookingEmailResult[]> {
+    const open = await tx.workshopBookingRequest.findMany({
+      where: { tenant_id: tenantId, status: { in: OPEN_STATUSES } },
+      select: { id: true, site_id: true },
+      orderBy: { id: 'asc' },
+    });
+    const mails: OnlineBookingEmailResult[] = [];
+    const now = new Date();
+    for (const row of open) {
+      const closed = await tx.workshopBookingRequest.updateMany({
+        where: {
+          id: row.id,
+          tenant_id: tenantId,
+          site_id: row.site_id,
+          status: { in: OPEN_STATUSES },
+        },
+        data: {
+          status: WorkshopBookingRequestStatus.EXPIRED,
+          reason: WorkshopBookingRequestReason.ONLINE_BOOKING_DISABLED,
+          decided_at: now,
+          otp_hash: null,
+        },
+      });
+      if (closed.count === 0) continue;
+      mails.push(
+        await this.notifications.enqueueRejectedInTx(tx, {
+          tenantId,
+          siteId: row.site_id,
+          requestId: row.id,
+          reason: 'ONLINE_BOOKING_DISABLED',
+        }),
+      );
+    }
+    return mails;
+  }
+
   private async setEnabled(tenantId: string, enabled: boolean) {
-    await this.prisma.$transaction(async (tx) => {
+    const mails = await this.prisma.$transaction(async (tx) => {
       const tenant = await tx.tenant.update({
         where: { id: tenantId },
         data: { online_booking_enabled: enabled },
         select: { default_locale: true },
       });
-      if (!enabled) return;
+      if (!enabled) return this.closeOpenRequestsInTx(tx, tenantId);
       const existing = await tx.workshopAppointmentType.count({
         where: { tenant_id: tenantId },
       });
@@ -142,7 +205,11 @@ export class OnlineBookingService {
           })),
         });
       }
+      return [];
     });
+    for (const mail of mails) {
+      await this.notifications.wakeUp(mail, tenantId);
+    }
     if (enabled) {
       await this.ensureSiteSlug(tenantId);
     }

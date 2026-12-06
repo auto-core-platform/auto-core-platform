@@ -1942,7 +1942,11 @@
       "createTitle": "New appointment type",
       "editTitle": "Edit appointment type",
       "saved": "Appointment type saved"
-    }
+    },
+    "disableTitle": "Turn off online booking?",
+    "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
+    "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
+    "disableConfirm": "Turn off and cancel"
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",
