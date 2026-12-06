@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
@@ -139,7 +140,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           failures={failures}
           message={(field) =>
             t('detail.fieldSaveFailed', {
-              record: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+              record: `${formatVehicleLabel(vehicle)}`,
               field: t(`detail.fieldLabels.${field}`),
             })
           }
