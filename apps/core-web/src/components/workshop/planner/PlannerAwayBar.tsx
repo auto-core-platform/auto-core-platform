@@ -20,7 +20,7 @@ export function PlannerAwayBar({ days, timezone, affectedCount, onlyAffected, on
     <section
       data-testid="planner-away-bar"
       aria-label={t('planner.grid.awayRegion')}
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/50 bg-card px-3 py-2 text-sm text-destructive"
     >
       <ul className="space-y-0.5">
         {days.map((day) => (

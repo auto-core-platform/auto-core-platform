@@ -352,6 +352,38 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2064: dragging to the last day column hits that slot without growing the scroll area', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), (route) =>
+      route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } }),
+    )
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openLayout(page, 'day', overlapping.map((booking) => ({ ...booking })))
+    const card = page.getByTestId('planner-booking-0011')
+    const target = page.locator(`[data-testid^="planner-slot-${secondBay.id}__"]`).last()
+    const targetId = (await target.getAttribute('data-testid'))!
+    const targetStart = targetId.split('__')[1]!
+    const scroller = target.locator('xpath=ancestor::div[contains(@class,"overflow-x-auto")][1]')
+    const widthBefore = await scroller.evaluate((el) => el.scrollWidth)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+    const patch = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 25 })
+    await expect(page.getByTestId('planner-drag-target')).toContainText(secondBay.name)
+    expect(await scroller.evaluate((el) => el.scrollWidth)).toBe(widthBefore)
+    await testInfo.attach('aut-2064-drag-target-time-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.mouse.up()
+
+    expect((await patch).postDataJSON()).toMatchObject({ bayId: secondBay.id, scheduledStartAt: targetStart })
+    expect(errors).toEqual([])
+  })
+
   test('Planner renders header, toggle, and create action', async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page)
