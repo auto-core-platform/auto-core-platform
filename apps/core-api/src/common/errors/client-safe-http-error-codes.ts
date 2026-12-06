@@ -143,6 +143,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_INVALID',
   'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
   'STOCK_MOVE_CROSS_SITE',
+  // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
+  'SALES_PICK_INVALID_QUANTITY',
+  'SALES_PICK_LINE_NOT_PICKABLE',
+  'SALES_PICK_EXCEEDS_LINE',
+  'SALES_PICK_INSUFFICIENT_AVAILABLE',
+  'SALES_PICK_ORDER_CLOSED',
   'DEFAULT_LOCATION_HOLDS_STOCK',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',

@@ -2130,6 +2130,26 @@
       "public": true,
       "params": []
     },
+    "SALES_PICK_EXCEEDS_LINE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INVALID_QUANTITY": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_LINE_NOT_PICKABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "SAVED_VIEW_CHANGED": {
       "public": true,
       "params": []
