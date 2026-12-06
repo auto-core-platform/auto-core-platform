@@ -1,5 +1,7 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { VEHICLE_VIN_INVALID_CODE } from '../src/vehicle/vehicle-identity.util.js';
@@ -55,6 +57,24 @@ describe('Vehicle VIN validation (e2e)', () => {
     await prisma.vehicle.create({
       data: { ...base, tenant_id: tenantId, vin: 'WVW ZZZ 1KZ 8W 777777' },
     });
+    // The migration canonicalizes rows that exist at deploy time; run its UPDATE for this tenant.
+    const migration = readFileSync(
+      fileURLToPath(
+        new URL(
+          '../prisma/migrations/20261206140000_aut1746_canonicalize_vehicle_vin/migration.sql',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    );
+    const update = migration.slice(migration.indexOf('UPDATE vehicles'));
+    await basePrisma.$executeRawUnsafe(
+      `${update.replace(/;\s*$/, '')} AND tenant_id = '${tenantId}'`,
+    );
+    const row = await prisma.vehicle.findFirstOrThrow({
+      where: { vin: 'WVWZZZ1KZ8W777777' },
+    });
+    expect(row.vin).toBe('WVWZZZ1KZ8W777777');
     await post('WVWZZZ1KZ8W777777').expect(409);
   });
 
