@@ -227,7 +227,8 @@
       "letter_salutation": "Briefanrede"
     },
     "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
-    "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}"
+    "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
+    "receivablesBadgeOpen": "Offen {{open}}"
   },
   "dialog": {
     "editTitle": "Kunde bearbeiten",

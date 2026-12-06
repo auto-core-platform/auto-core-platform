@@ -56,6 +56,14 @@ describe('ReceivablesBadge', () => {
     expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toContain(`/summary?customerId=${CUSTOMER_ID}`)
   })
 
+  it('leaves out the overdue part when nothing is overdue', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ totalOverdue: '0.00' }))))
+    renderBadge()
+    const badge = await screen.findByTestId('receivables-badge')
+    expect(badge).toHaveTextContent(/Offen .*1\.200,00/)
+    expect(badge).not.toHaveTextContent('überfällig')
+  })
+
   it('stays hidden without open invoices', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(summary({ invoiceCount: 0, totalOutstanding: '0.00', totalOverdue: '0.00' }))))
     renderBadge()

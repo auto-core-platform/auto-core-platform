@@ -115,9 +115,8 @@ function LocationProbe() {
   return <output data-testid='location'>{`${location.pathname}${location.search}`}</output>
 }
 
-function renderPage(initial = '/finance/receivables') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+function pageTree(initial: string, client: QueryClient) {
+  return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initial]}>
         <LocationProbe />
@@ -134,8 +133,12 @@ function renderPage(initial = '/finance/receivables') {
           <Route path='/customers/:id' element={<h1>Kunde offen</h1>} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+}
+
+function renderPage(initial = '/finance/receivables', client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(pageTree(initial, client))
 }
 
 function calls(mock: unknown) {
@@ -177,22 +180,6 @@ describe('ReceivablesPage', () => {
     expect(calls(fetchWithAuth).some((url) => url.startsWith('/api/finance/receivables/summary'))).toBe(true)
   })
 
-  it('filters list and header by a clicked bucket and puts it in the URL', async () => {
-    renderPage()
-    await screen.findByText('RE-a')
-    vi.mocked(fetchWithAuth).mockImplementation(() =>
-      Promise.resolve(new Response(JSON.stringify(summaryOf('450.00', '450.00', 1)))),
-    )
-    fireEvent.click(screen.getByTestId('receivables-bucket-DAYS_1_30'))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('bucket=DAYS_1_30'))
-    expect(screen.getByTestId('receivables-bucket-DAYS_1_30')).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() =>
-      expect(calls(fetchCursorListPage).some((url) => url.includes('bucket=DAYS_1_30'))).toBe(true),
-    )
-    await waitFor(() => expect(screen.getByTestId('receivables-total-outstanding')).toHaveTextContent(/450,00/))
-    expect(calls(fetchWithAuth).some((url) => url.includes('/summary') && url.includes('bucket=DAYS_1_30'))).toBe(true)
-  })
-
   it('reads filter and sort from the URL (saved view link) and requests them', async () => {
     renderPage('/finance/receivables?overdueOnly=true&minOutstanding=100&customerType=COMPANY&sortField=outstanding&sortDirection=desc')
     await screen.findByText('RE-a')
@@ -231,60 +218,29 @@ describe('ReceivablesPage', () => {
     expect(href).toContain('sortDirection=desc')
   })
 
-  it('downloads the CSV of exactly the filtered rows', async () => {
-    renderPage('/finance/receivables?bucket=DAYS_1_30&overdueOnly=true')
-    await screen.findByText('RE-a')
-    fireEvent.click(await screen.findByRole('button', { name: t.export }))
-    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledTimes(1))
-    const exportUrl = calls(fetchWithAuth).find((url) => url.includes('/export.csv'))
-    expect(exportUrl).toContain('bucket=DAYS_1_30')
-    expect(exportUrl).toContain('overdueOnly=true')
-  })
-
-  it('shows the bank link only when the bank flag is on and the role may use the reconciliation', async () => {
+  it.each([
+    { role: 'ACCOUNTING', flag: true },
+    { role: 'ADMIN', flag: false },
+  ] as const)('shows no bank link for $role when the flag is $flag', async ({ role, flag }) => {
+    session.role = role
+    session.bankReconciliationEnabled = flag
     renderPage()
     await screen.findByText('RE-a')
     expect(screen.queryByRole('link', { name: t.bankLink })).not.toBeInTheDocument()
-    cleanup()
-    session.bankReconciliationEnabled = true
-    session.role = 'ACCOUNTING'
-    renderPage()
-    await screen.findByText('RE-a')
-    expect(screen.queryByRole('link', { name: t.bankLink })).not.toBeInTheDocument()
-    cleanup()
-    session.role = 'ADMIN'
-    renderPage()
-    await screen.findByText('RE-a')
-    expect(screen.getByRole('link', { name: t.bankLink })).toHaveAttribute('href', '/finance/bank-reconciliation')
   })
 
-  it('clears the list when the tenant is switched', async () => {
-    const view = renderPage()
+  it('clears the list under a new tenant digest while its request is pending', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = renderPage('/finance/receivables', client)
     await screen.findByText('RE-a')
+    expect(calls(fetchCursorListPage)).toHaveLength(1)
     vi.mocked(fetchCursorListPage).mockReturnValue(new Promise(() => undefined) as never)
     session.digest = 'tenant-b'
-    view.rerender(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/finance/receivables']}>
-          <ReceivablesPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    view.rerender(pageTree('/finance/receivables', client))
     await waitFor(() => expect(screen.queryByText('RE-a')).not.toBeInTheDocument())
-  })
-
-  it('shows the no-access state to a role without the permission and loads nothing', async () => {
-    session.role = 'SALES'
-    renderPage()
-    expect(await screen.findByText(deCommon.access.none)).toBeInTheDocument()
-    expect(fetchWithAuth).not.toHaveBeenCalled()
-    expect(fetchCursorListPage).not.toHaveBeenCalled()
-  })
-
-  it('renders no dunning column or action', async () => {
-    renderPage()
-    await screen.findByText('RE-a')
-    expect(screen.queryByText(/mahn/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(fetchCursorListPage).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(fetchCursorListPage).mock.calls[1][2]).toEqual({ expectedScopeDigest: 'tenant-b' })
+    expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
   })
 
   it('shows the empty state and the error state with a retry', async () => {

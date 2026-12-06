@@ -680,7 +680,7 @@
       "overdueOnly": "Overdue only",
       "minOutstanding": "Open from (€)",
       "dueFrom": "Due from",
-      "dueTo": "Due to",
+      "dueTo": "Due until",
       "customerType": "Customer type",
       "allTypes": "All",
       "PRIVATE": "Private",
@@ -706,7 +706,8 @@
       "underReview": "Payment under review",
       "overpayment": "Overpayment"
     },
-    "days": "{{count}} days",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
     "draftNumber": "No number"
   }
 }

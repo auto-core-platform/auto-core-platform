@@ -14,10 +14,12 @@ export function ReceivablesBadge({ customerId }: { customerId: string }) {
   const overdue = Number(summary.data.totalOverdue)
   return (
     <Badge variant={overdue > 0 ? 'destructive' : 'secondary'} data-testid='receivables-badge'>
-      {t('detail.receivablesBadge', {
-        open: formatCurrency(Number(summary.data.totalOutstanding)),
-        overdue: formatCurrency(overdue),
-      })}
+      {overdue > 0
+        ? t('detail.receivablesBadge', {
+            open: formatCurrency(Number(summary.data.totalOutstanding)),
+            overdue: formatCurrency(overdue),
+          })
+        : t('detail.receivablesBadgeOpen', { open: formatCurrency(Number(summary.data.totalOutstanding)) })}
     </Badge>
   )
 }

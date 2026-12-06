@@ -706,7 +706,8 @@
       "underReview": "Zahlung in Prüfung",
       "overpayment": "Überzahlung"
     },
-    "days": "{{count}} Tage",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
   }
 }

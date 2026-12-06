@@ -74,6 +74,7 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
       {...listTableProps(list.query, list.queryKey, list.rows.length, list.totalCount)}
       saveViewTitle={t('receivables.saveViewTitle')}
       enableCsvExport={false}
+      hideSearch
       emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
       rowBehaviour={{
         onRowClick: (row) => navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.id)),
@@ -108,6 +109,7 @@ export function ReceivableCustomersTable({
       {...listTableProps(list.query, list.queryKey, list.rows.length)}
       saveViewTitle={t('receivables.saveViewTitle')}
       enableCsvExport={false}
+      hideSearch
       emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
       rowBehaviour={{ onRowClick: (row) => onOpenCustomerInvoices(row.customerId) }}
       {...tableState}

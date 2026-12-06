@@ -169,6 +169,8 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page.getByText('RE-1004').first()).toBeVisible()
     // 700,00 + 49,50: the header is the summary's figure for the same filter.
     await expect(page.getByTestId('receivables-total-outstanding')).toContainText('749,50')
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(400)
     expect(requests.summary.at(-1)?.searchParams.get('bucket')).toBe('DAYS_1_30')
     await attach(page, testInfo, 'receivables-bucket-filter-de-1280')
   })
@@ -292,6 +294,8 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-list-de-390')
     await page.getByTestId('receivables-bucket-DAYS_1_30').click()
     await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(400)
     await attach(page, testInfo, 'receivables-bucket-filter-de-390')
   })
 
@@ -300,6 +304,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await mockReceivables(page, { rows: [] })
     await page.goto('/finance/receivables')
     await expect(page.getByText(t.empty)).toBeVisible()
+    await page.getByText(t.empty).scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'receivables-empty-de-390')
 
     const failing = await page.context().newPage()
@@ -307,6 +312,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await mockReceivables(failing, { failList: true })
     await failing.goto('/finance/receivables')
     await expect(failing.getByRole('button', { name: /erneut/i })).toBeVisible()
+    await failing.getByRole('button', { name: /erneut/i }).scrollIntoViewIfNeeded()
     await attach(failing, testInfo, 'receivables-error-de-390')
   })
 

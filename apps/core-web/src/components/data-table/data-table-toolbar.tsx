@@ -30,6 +30,7 @@ import type { DataTableInfiniteView } from './use-data-table-infinite'
 interface DataTableToolbarProps<TData extends object> {
   table: Table<TData>
   searchColumn?: string
+  hideSearch?: boolean
   placeholder?: string
   saveViewTitle?: string
   getLayoutHref?: () => string
@@ -288,6 +289,7 @@ function DataTableFilterReset<TData extends object>({ table }: { table: Table<TD
 export function DataTableToolbar<TData extends object>({
   table,
   searchColumn,
+  hideSearch = false,
   placeholder,
   saveViewTitle,
   getLayoutHref,
@@ -309,7 +311,9 @@ export function DataTableToolbar<TData extends object>({
     <div className="flex flex-wrap items-center justify-between gap-2" data-testid="data-table-toolbar">
       {/* Full width below md (phones and 200% zoom), so the search hint is not cut off by the buttons next to it. */}
       <div className="flex flex-1 flex-wrap items-center gap-2 max-md:basis-full">
-        <DataTableToolbarSearch table={table} searchColumn={searchColumn} placeholder={filterPlaceholder} />
+        {hideSearch ? null : (
+          <DataTableToolbarSearch table={table} searchColumn={searchColumn} placeholder={filterPlaceholder} />
+        )}
         <DataTableColumnFilters table={table} />
         {toolbarFilters}
         <DataTableFilterReset table={table} />
