@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
-import type { VehicleSaleTradeInPurchase, VehicleStockDetail } from '@/api/vehicle-stock'
+import type { VehicleStockDetail } from '@/api/vehicle-stock'
+import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 
 export type VehicleSaleConfirmInput = {
@@ -10,7 +11,7 @@ export type VehicleSaleConfirmInput = {
   handoverDate: string
   buyerIsConsumer: boolean
   garantieMonths: number | null
-  tradeIn: Pick<VehicleSaleTradeInPurchase, 'make' | 'model' | 'purchase_price'> | null
+  tradeIn: TradeInSummary | null
 }
 
 /** Plain-text summary shown in the finalize confirmation: one `label: value` line per fact, then warnings. */
@@ -19,7 +20,7 @@ export function buildVehicleSaleConfirmSummary(
   input: VehicleSaleConfirmInput,
 ): string {
   const { vehicle, customer, tradeIn } = input
-  const none = t('sale.confirm.none')
+  const none = '—'
   const buyer = customer
     ? customer.company_name || `${customer.first_name} ${customer.last_name}`.trim()
     : none
@@ -27,7 +28,7 @@ export function buildVehicleSaleConfirmSummary(
     `${t('sale.confirm.vehicle')}: ${vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : none}`,
     `${t('sale.buyer')}: ${buyer}`,
     `${t('sale.salePriceGross')}: ${formatCurrency(input.price)}`,
-    `${t('sale.preview.taxMode')}: ${t('sale.preview.taxModeMarginScheme')}`,
+    `${t('sale.preview.taxMode')}: ${t('sale.subtitleMargin')}`,
     `${t('sale.confirm.tradeIn')}: ${
       tradeIn
         ? `${tradeIn.make} ${tradeIn.model}, ${formatCurrency(tradeIn.purchase_price)}`
@@ -38,7 +39,7 @@ export function buildVehicleSaleConfirmSummary(
         ? t('sale.confirm.warrantyWithGuarantee', { months: input.garantieMonths })
         : t(input.buyerIsConsumer ? 'sale.confirm.warrantyConsumer' : 'sale.confirm.warrantyStatutory')
     }`,
-    `${t('sale.handoverDate')}: ${formatIsoDateOnly(input.handoverDate) || none}`,
+    `${t('sale.handoverDate')}: ${input.handoverDate ? formatIsoDateOnly(input.handoverDate) : none}`,
   ]
   if (!input.handoverDate) lines.push(t('sale.confirm.missingHandover'))
   if (vehicle && !vehicle.first_registration_date) lines.push(t('sale.confirm.missingFirstRegistration'))

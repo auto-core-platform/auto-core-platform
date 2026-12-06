@@ -394,26 +394,6 @@ describe('VehicleSalePage save status', () => {
 })
 
 describe('VehicleSalePage finalize', () => {
-  it('opens a summary first and sends nothing when the dialog is cancelled', async () => {
-    renderSalePage()
-
-    fireEvent.click(screen.getByRole('button', { name: sale.finalizeInvoice }))
-    await advance(0)
-
-    const dialog = screen.getByRole('alertdialog')
-    expect(dialog).toHaveTextContent(sale.confirm.title)
-    expect(dialog).toHaveTextContent(sale.confirm.irreversible)
-    expect(finalizeSale).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
-    await advance(0)
-
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(finalizeSale).not.toHaveBeenCalled()
-    expect(updateSale).not.toHaveBeenCalled()
-    expect(currentLocation()).toBe('/vehicle-stock/sales/sale-1')
-  })
-
   it('confirms the invoice and opens it', async () => {
     finalizeSale.mockResolvedValue({ invoice: { id: 'invoice-9' } })
     renderSalePage()

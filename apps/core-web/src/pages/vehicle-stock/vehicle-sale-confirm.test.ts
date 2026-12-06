@@ -23,7 +23,7 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain('2019 VW Golf')
     expect(text).toContain('Susi Sorglos')
     expect(text).toContain('24.990')
-    expect(text).toContain(deVehicleStock.sale.preview.taxModeMarginScheme)
+    expect(text).toContain(deVehicleStock.sale.subtitleMargin)
     expect(text).toContain('Skoda Octavia')
     expect(text).toContain('12 Monate Garantie')
     expect(text).toContain(deVehicleStock.sale.confirm.irreversible)

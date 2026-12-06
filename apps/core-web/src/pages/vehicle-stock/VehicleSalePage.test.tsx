@@ -766,6 +766,21 @@ describe('VehicleSalePage trade-in', () => {
     expect(upsertTradeIn.mock.invocationCallOrder[0]).toBeLessThan(finalizeSale.mock.invocationCallOrder[0])
   })
 
+  it('shows a trade-in typed seconds ago in the confirmation, before it is saved', () => {
+    renderSalePage()
+
+    fireEvent.change(screen.getByLabelText(ti.allowanceLabel), { target: { value: '5000' } })
+    fireEvent.change(screen.getByLabelText(ti.vin), { target: { value: 'TRDNB000000000001' } })
+    fireEvent.change(screen.getByLabelText(ti.make), { target: { value: 'Skoda' } })
+    fireEvent.change(screen.getByLabelText(ti.model), { target: { value: 'Octavia' } })
+    fireEvent.change(screen.getByLabelText(ti.year), { target: { value: '2016' } })
+    openFinalizeConfirm()
+
+    expect(upsertTradeIn).not.toHaveBeenCalled()
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Skoda Octavia')
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+  })
+
   it('stops the invoice with the reason when the trade-in on the form is incomplete', async () => {
     renderSalePage()
 

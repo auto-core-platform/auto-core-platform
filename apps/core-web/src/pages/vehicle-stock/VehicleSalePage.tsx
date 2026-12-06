@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
   VehicleSaleTradeInSection,
+  type TradeInSummary,
   type VehicleSaleTradeInHandle,
 } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
@@ -135,6 +136,8 @@ export default function VehicleSalePage() {
   const buyerLabelId = useId()
   const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
+  // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
+  const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
   const confirmSummary = useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -144,9 +147,9 @@ export default function VehicleSalePage() {
         handoverDate: form.handoverDate,
         buyerIsConsumer: form.buyerIsConsumer,
         garantieMonths: form.garantie.value,
-        tradeIn: tradeInPurchase,
+        tradeIn: currentTradeIn,
       }),
-    [t, vehicle, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, tradeInPurchase],
+    [t, vehicle, form.customer, form.priceNumber, form.handoverDate, form.buyerIsConsumer, form.garantie.value, currentTradeIn],
   )
 
   useVehicleSaleRegistryActions({
@@ -197,6 +200,7 @@ export default function VehicleSalePage() {
             salePrice={form.priceNumber}
             purchase={tradeInPurchase}
             editable={!locked}
+            onCurrentChange={setCurrentTradeIn}
           />
         </div>
         <div className="space-y-4">
