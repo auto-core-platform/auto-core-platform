@@ -529,6 +529,105 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.bill_to_customer_id).toBe(billTo.id);
   });
 
+  async function plateScenario() {
+    const { id } = await heldRequest();
+    const plateNormalized = `W${id.slice(0, 6).toUpperCase()}`;
+    const makeVehicle = (customerId: string | null) =>
+      prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Golf VII',
+          year: 2018,
+          plate: 'W 123 AB',
+          plate_normalized: plateNormalized,
+        },
+      });
+    const makeCustomer = (email: string | null, lastName: string) =>
+      prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Test',
+          last_name: lastName,
+          email,
+        },
+      });
+    const plateCount = () =>
+      prisma.vehicle.count({
+        where: { tenant_id: tenantId, plate_normalized: plateNormalized },
+      });
+    return { id, makeVehicle, makeCustomer, plateCount };
+  }
+
+  it('AUT-1879: WHEN the plate belongs to another customer THEN accept returns 409 with a code, creates no second vehicle and no order', async () => {
+    const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
+    const owner = await makeCustomer(null, 'Mustermann');
+    await makeVehicle(owner.id);
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH');
+    expect(await plateCount()).toBe(1);
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+  });
+
+  it('AUT-1879: WHEN staff pick the other customer’s vehicle explicitly THEN the order uses it and no duplicate is created', async () => {
+    const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
+    const owner = await makeCustomer(null, 'Mustermann');
+    const vehicle = await makeVehicle(owner.id);
+
+    const accepted = await post(salesToken, `${id}/accept`)
+      .send({ vehicleId: vehicle.id })
+      .expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (accepted.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order.vehicle_id).toBe(vehicle.id);
+    expect(await plateCount()).toBe(1);
+  });
+
+  it.each(['same customer', 'no owner', 'legacy duplicate'] as const)(
+    'AUT-1879: WHEN the plate already exists (%s) THEN accept reuses the matching vehicle and creates no new row',
+    async (variant) => {
+      const { id, makeVehicle, makeCustomer, plateCount } =
+        await plateScenario();
+      const requester = await makeCustomer(
+        `hold-${id}@example.com`,
+        'Beispiel',
+      );
+      let expectedId: string;
+      let rows = 1;
+      if (variant === 'same customer') {
+        expectedId = (await makeVehicle(requester.id)).id;
+      } else if (variant === 'no owner') {
+        expectedId = (await makeVehicle(null)).id;
+      } else {
+        const other = await makeCustomer(null, 'Mustermann');
+        await makeVehicle(other.id);
+        expectedId = (await makeVehicle(requester.id)).id;
+        rows = 2;
+      }
+
+      const res = await post(salesToken, `${id}/accept`).expect(200);
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: {
+          id: (res.body as { orderId: string }).orderId,
+          tenant_id: tenantId,
+        },
+      });
+      expect(order.vehicle_id).toBe(expectedId);
+      expect(await plateCount()).toBe(rows);
+    },
+  );
+
   it('Scenario 4: WHEN the expiry cron runs twice at once THEN each expired hold is released once', async () => {
     const expired = await Promise.all([
       heldRequest({ holdExpiresInMs: -60_000 }),

@@ -58,7 +58,13 @@ export default function WorkshopBoard() {
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
 
   const columns = React.useMemo(
-    () => buildWorkshopBoardColumns(viewMode, resources, orders, t('board.unassigned')),
+    () => buildWorkshopBoardColumns(
+        viewMode,
+        resources,
+        orders,
+        t('board.unassigned'),
+        t('board.reassign.title'),
+      ),
     [resources, orders, viewMode, t],
   )
 

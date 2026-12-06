@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -19,6 +20,7 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { SiteContextService } from '../site/site-context.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CreateVehicleNoticeDto,
@@ -34,6 +36,7 @@ import { VehicleNoticeService } from './vehicle-notice.service.js';
 
 @ApiTags('Vehicles')
 @Controller()
+@UseGuards(PermissionGuard)
 export class VehicleNoticeController {
   constructor(
     private readonly notices: VehicleNoticeService,
@@ -41,6 +44,7 @@ export class VehicleNoticeController {
   ) {}
 
   @Get('vehicle-notices/open')
+  @ApiForbiddenResponse({ description: 'Role may not plan open campaigns' })
   @ApiOperation({
     summary: 'List open campaigns and recalls across vehicles for planning',
   })

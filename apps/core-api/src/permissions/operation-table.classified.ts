@@ -107,6 +107,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'platform_admin',
     'Platform super-admin only. Tenant provisioning, outside tenant roles.',
   ),
+  'PlatformSessionController.getSession': classified(
+    'platform_admin',
+    'Platform super-admin only. Platform session without a tenant membership.',
+  ),
   'AdminLogLevelController.getLogLevel': classified(
     'platform_admin',
     'Platform super-admin only. Runtime log level.',
