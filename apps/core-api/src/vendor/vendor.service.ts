@@ -207,18 +207,20 @@ export class VendorService {
       }),
     ]);
 
-    const links = [
-      [purchaseOrdersCount, 'purchase order(s)'],
-      [purchaseInvoicesCount, 'purchase invoice(s)'],
-      [vehiclePurchasesCount, 'vehicle purchase(s)'],
-      [vendorArticlesCount, 'vendor article mapping(s)'],
-    ]
-      .filter(([count]) => (count as number) > 0)
-      .map(([count, label]) => `${count} ${label}`);
-    if (links.length > 0) {
-      throw new BadRequestException(
-        `Vendor cannot be deleted because it is linked to: ${links.join(', ')}.`,
-      );
+    if (
+      purchaseOrdersCount > 0 ||
+      purchaseInvoicesCount > 0 ||
+      vehiclePurchasesCount > 0 ||
+      vendorArticlesCount > 0
+    ) {
+      throw new BadRequestException({
+        code: 'VENDOR_HAS_LINKED_RECORDS',
+        message: 'Vendor cannot be deleted because linked records exist.',
+        purchaseOrders: String(purchaseOrdersCount),
+        purchaseInvoices: String(purchaseInvoicesCount),
+        vehiclePurchases: String(vehiclePurchasesCount),
+        vendorArticles: String(vendorArticlesCount),
+      });
     }
 
     const deleteResult = await this.prisma.vendor.deleteMany({

@@ -85,16 +85,22 @@ describe('VendorService', () => {
     await expect(service.remove('v-1')).rejects.toThrow(BadRequestException);
   });
 
-  it('counts links tenant-wide (no site filter) and reports kind and count', async () => {
+  it('counts links tenant-wide (no site filter) and reports code and counts', async () => {
     mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.purchaseOrder.count.mockResolvedValue(2);
     mockPrisma.purchaseInvoice.count.mockResolvedValue(0);
     mockPrisma.vehiclePurchase.count.mockResolvedValue(1);
     mockPrisma.vendorArticle.count.mockResolvedValue(0);
 
-    await expect(service.remove('v-1')).rejects.toThrow(
-      '2 purchase order(s), 1 vehicle purchase(s)',
-    );
+    await expect(service.remove('v-1')).rejects.toMatchObject({
+      response: {
+        code: 'VENDOR_HAS_LINKED_RECORDS',
+        purchaseOrders: '2',
+        purchaseInvoices: '0',
+        vehiclePurchases: '1',
+        vendorArticles: '0',
+      },
+    });
     expect(mockPrisma.purchaseOrder.count).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', vendor_id: 'v-1' },
     });

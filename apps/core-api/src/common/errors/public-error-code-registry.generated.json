@@ -2820,6 +2820,15 @@
       "public": false,
       "params": []
     },
+    "VENDOR_HAS_LINKED_RECORDS": {
+      "public": true,
+      "params": [
+        "purchaseOrders",
+        "purchaseInvoices",
+        "vehiclePurchases",
+        "vendorArticles"
+      ]
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []
