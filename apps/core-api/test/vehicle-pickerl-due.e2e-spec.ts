@@ -345,6 +345,7 @@ describe('Pickerl Due (e2e)', () => {
             first_name: 'Max',
             last_name: 'Suchtreffer',
             phone: '+43 660 7770001',
+            phone_digits: '06607770001',
             email: 'max.suchtreffer@test.local',
           },
         });
