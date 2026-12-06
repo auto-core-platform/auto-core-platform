@@ -17,6 +17,8 @@ type MockEndpoint = {
   createdByEmail: string | null;
   secretRotatedAt: string | null;
   revokedAt: string | null;
+  disabledReason: string | null;
+  disabledAt: string | null;
 };
 
 const NEW_ID = "7c1d2e3f-4a50-4b61-8c72-9d83e4f5a601";
@@ -36,6 +38,8 @@ const seeded: MockEndpoint = {
   createdByEmail: "owner@example.com",
   secretRotatedAt: null,
   revokedAt: null,
+  disabledReason: null,
+  disabledAt: null,
 };
 
 async function enableFlag(page: Page, role: string, writeEnabled: boolean) {
@@ -87,7 +91,14 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[]) {
     }
     if (path.endsWith("/revoke")) {
       target.status = "REVOKED";
+      target.previousSecretActive = false;
       target.revokedAt = new Date().toISOString();
+      return json(200, target);
+    }
+    if (path.endsWith("/enable")) {
+      target.enabled = true;
+      target.disabledReason = null;
+      target.disabledAt = null;
       return json(200, target);
     }
     return json(200, { delivered: true, outcome: "DELIVERED", statusCode: 200 });
@@ -240,6 +251,41 @@ test.describe("Blueprint: webhook settings", () => {
     expect(calls).toHaveLength(0);
     await testInfo.attach("webhooks-tech-denied-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`an auto-paused webhook shows its reason and can be enabled again (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "OWNER", true);
+      const paused: MockEndpoint = {
+        ...seeded,
+        enabled: false,
+        disabledReason: "REPEATED_FAILURES",
+        disabledAt: "2026-12-02T10:00:00.000Z",
+      };
+      const { calls } = await mockWebhooks(page, [paused]);
+      await openSettings(page, "/settings/webhooks");
+
+      const row = page.getByTestId("webhook-row");
+      await expect(row.getByTestId("webhook-state")).toHaveText(W.state.disabled);
+      await expect(row.getByTestId("webhook-disabled-reason")).toContainText(W.disabledReason.REPEATED_FAILURES);
+      const enable = row.getByRole("button", { name: W.actions.enable });
+      if (viewport.width < 640) {
+        expect((await enable.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-paused-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      await enable.click();
+      await expect(row.getByTestId("webhook-state")).toHaveText(W.state.enabled);
+      await expect(row.getByTestId("webhook-disabled-reason")).toHaveCount(0);
+      await expect(row.getByRole("button", { name: W.actions.enable })).toHaveCount(0);
+      expect(calls).toContainEqual({ method: "POST", path: `/api/webhook-endpoints/${paused.id}/enable` });
+      await testInfo.attach(`webhooks-reenabled-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+  }
 
   test("Cmd+K reaches the webhook settings", async ({ page }, testInfo) => {
     await enableFlag(page, "ADMIN", true);

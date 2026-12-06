@@ -28,6 +28,8 @@ export type SecretReveal = { secret: string; rotated: boolean }
 export function WebhookRow(props: {
   endpoint: WebhookEndpoint
   pingPending: boolean
+  onEnable: () => void
+  enablePending: boolean
   onRotate: () => void
   onPing: () => void
   onRevoke: () => void
@@ -57,11 +59,22 @@ export function WebhookRow(props: {
           ))
         )}
       </div>
+      {state === 'disabled' && endpoint.disabledReason ? (
+        <p data-testid='webhook-disabled-reason' className='text-xs text-destructive'>
+          {t(`webhooks.disabledReason.${endpoint.disabledReason}`)}
+          {endpoint.disabledAt ? ` · ${formatDateTime(endpoint.disabledAt)}` : ''}
+        </p>
+      ) : null}
       <p className='text-xs text-muted-foreground'>
         {endpoint.createdByEmail ?? t('webhooks.unknownCreator')} · {formatDateTime(endpoint.createdAt)}
       </p>
       {state === 'revoked' ? null : (
         <div className='flex flex-wrap gap-2'>
+          {state === 'disabled' ? (
+            <Button size='sm' className={WEBHOOK_BUTTON_CLASS} disabled={props.enablePending} onClick={props.onEnable}>
+              {t('webhooks.actions.enable')}
+            </Button>
+          ) : null}
           <Button variant='outline' size='sm' className={WEBHOOK_BUTTON_CLASS} onClick={props.onRotate}>
             {t('webhooks.actions.rotate')}
           </Button>

@@ -1893,7 +1893,8 @@
     "actions": {
       "rotate": "Secret erneuern",
       "revoke": "Widerrufen",
-      "testPing": "Testping"
+      "testPing": "Testping",
+      "enable": "Aktivieren"
     },
     "createDialog": {
       "title": "Neuer Webhook",
@@ -1933,7 +1934,14 @@
       "copied": "Secret kopiert",
       "copyFailed": "Kopieren fehlgeschlagen",
       "pingDelivered": "Testping zugestellt",
-      "pingFailed": "Testping fehlgeschlagen"
+      "pingFailed": "Testping fehlgeschlagen",
+      "enabled": "Webhook aktiviert",
+      "enableFailed": "Webhook konnte nicht aktiviert werden"
+    },
+    "disabledReason": {
+      "AUTH_FAILURES": "Pausiert: Endpunkt lehnt die Signatur ab",
+      "ENDPOINT_GONE": "Pausiert: Endpunkt existiert nicht mehr",
+      "REPEATED_FAILURES": "Pausiert: wiederholte Zustellfehler"
     }
   }
 }

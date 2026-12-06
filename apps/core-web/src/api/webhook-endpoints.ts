@@ -76,6 +76,18 @@ export function useRevokeWebhookEndpoint() {
   })
 }
 
+export function useEnableWebhookEndpoint() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...webhookEndpointKeys.all, 'enable'],
+    mutationFn: (id: string) =>
+      postJson<WebhookEndpoint>(`/api/webhook-endpoints/${id}/enable`, i18n.t('settings:webhooks.toast.enableFailed')),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
+    },
+  })
+}
+
 export function useTestPingWebhookEndpoint() {
   return useMutation({
     mutationKey: [...webhookEndpointKeys.all, 'test-ping'],

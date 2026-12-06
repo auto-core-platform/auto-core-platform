@@ -7,6 +7,7 @@ import {
   useCreateWebhookEndpoint,
   useRevokeWebhookEndpoint,
   useRotateWebhookEndpoint,
+  useEnableWebhookEndpoint,
   useTestPingWebhookEndpoint,
   useWebhookEndpoints,
 } from '@/api/webhook-endpoints'
@@ -37,6 +38,7 @@ export function WebhooksSettingsTab() {
   const rotateMutation = useRotateWebhookEndpoint()
   const revokeMutation = useRevokeWebhookEndpoint()
   const pingMutation = useTestPingWebhookEndpoint()
+  const enableMutation = useEnableWebhookEndpoint()
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [form, setForm] = React.useState<WebhookFormValues>(EMPTY_FORM)
@@ -87,6 +89,15 @@ export function WebhooksSettingsTab() {
       setRevokeTarget(null)
     } catch (mutationError) {
       toast.error(getErrorMessage(mutationError, t('webhooks.toast.revokeFailed')))
+    }
+  }
+
+  const handleEnable = async (endpoint: WebhookEndpoint) => {
+    try {
+      await enableMutation.mutateAsync(endpoint.id)
+      toast.success(t('webhooks.toast.enabled'))
+    } catch (mutationError) {
+      toast.error(getErrorMessage(mutationError, t('webhooks.toast.enableFailed')))
     }
   }
 
@@ -144,6 +155,8 @@ export function WebhooksSettingsTab() {
             key={endpoint.id}
             endpoint={endpoint}
             pingPending={pingMutation.isPending}
+            enablePending={enableMutation.isPending}
+            onEnable={() => void handleEnable(endpoint)}
             onRotate={() => setRotateTarget(endpoint)}
             onPing={() => void handlePing(endpoint)}
             onRevoke={() => setRevokeTarget(endpoint)}

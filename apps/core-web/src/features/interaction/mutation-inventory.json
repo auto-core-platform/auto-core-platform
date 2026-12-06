@@ -687,6 +687,13 @@
       "serverConfirmedReason": "Revoking is final and enforced by the server, which stops all deliveries and records an audit entry."
     },
     {
+      "operationId": "webhook-endpoint.enable",
+      "owningHook": "useEnableWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Re-enabling resumes queued deliveries; only the server knows whether the endpoint may be switched on again."
+    },
+    {
       "operationId": "webhook-endpoint.testPing",
       "owningHook": "useTestPingWebhookEndpoint",
       "sourceFile": "api/webhook-endpoints.ts",

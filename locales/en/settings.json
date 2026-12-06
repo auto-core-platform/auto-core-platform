@@ -1893,7 +1893,8 @@
     "actions": {
       "rotate": "Rotate secret",
       "revoke": "Revoke",
-      "testPing": "Test ping"
+      "testPing": "Test ping",
+      "enable": "Enable"
     },
     "createDialog": {
       "title": "New webhook",
@@ -1933,7 +1934,14 @@
       "copied": "Secret copied",
       "copyFailed": "Copy failed",
       "pingDelivered": "Test ping delivered",
-      "pingFailed": "Test ping failed"
+      "pingFailed": "Test ping failed",
+      "enabled": "Webhook enabled",
+      "enableFailed": "Webhook could not be enabled"
+    },
+    "disabledReason": {
+      "AUTH_FAILURES": "Paused: endpoint rejected our signature",
+      "ENDPOINT_GONE": "Paused: endpoint no longer exists",
+      "REPEATED_FAILURES": "Paused: repeated delivery failures"
     }
   }
 }
