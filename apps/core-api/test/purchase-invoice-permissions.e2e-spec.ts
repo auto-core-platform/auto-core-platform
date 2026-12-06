@@ -77,6 +77,24 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
       bearers[role as 'ADMIN' | 'SALES' | 'ACCOUNTING' | 'TECH'] =
         await createMemberBearer(basePrisma, authService, tenant, role);
     }
+    const site = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+      select: { id: true },
+    });
+    for (const role of ['ADMIN', 'SALES']) {
+      const user = await prisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenant.tenantId}` },
+        select: { id: true },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          site_id: site.id,
+          is_active: true,
+        },
+      });
+    }
     vendorId = (
       await prisma.vendor.create({
         data: {
