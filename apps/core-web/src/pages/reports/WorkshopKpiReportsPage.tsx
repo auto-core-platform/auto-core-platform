@@ -24,7 +24,7 @@ function formatIsoDay(iso: string): string {
 
 function UntilTodayNote({ meta }: { meta: WorkshopKpiReport['meta'] | undefined }) {
   const { t } = useTranslation('reports')
-  if (!meta || meta.effective_to >= meta.to) return null
+  if (!meta?.effective_to || meta.effective_to >= meta.to) return null
   return (
     <p role="status" className="text-sm text-muted-foreground" data-testid="kpi-until-today">
       {t('workshopKpi.untilToday', { date: formatIsoDay(meta.effective_to) })}

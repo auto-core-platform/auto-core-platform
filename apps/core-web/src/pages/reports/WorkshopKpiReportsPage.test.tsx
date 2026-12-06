@@ -68,8 +68,16 @@ describe('WorkshopKpiReportsPage', () => {
       isLoading: false, isError: false,
       data: { ...reportData, meta: { ...reportData.meta, to: '2026-12-31', effective_to: '2026-12-06' } },
     } as never)
-    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const { unmount: unmount2 } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getByTestId('kpi-until-today')).toHaveTextContent('Kennzahlen bis heute (06.12.)')
+    unmount2()
+
+    const legacyMeta = { ...reportData.meta, to: '2026-12-31', effective_to: undefined }
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false, data: { ...reportData, meta: legacyMeta },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.queryByTestId('kpi-until-today')).not.toBeInTheDocument()
   })
 
   it('shows euro amounts with the German thousands separator, the CSV keeps plain decimals', () => {
