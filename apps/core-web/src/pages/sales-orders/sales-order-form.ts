@@ -5,7 +5,8 @@ export interface SalesOrderItemForm {
   description: string
   quantity: number
   unit_price: number
-  tax_rate: number
+  /** Unset for new lines: the server applies the legal entity's default rate. */
+  tax_rate?: number
 }
 
 export interface SalesOrderForm {
@@ -24,7 +25,7 @@ export type SalesOrderPayload = {
     description: string
     quantity: number
     unit_price: number
-    tax_rate: number
+    tax_rate?: number
   }>
 }
 
