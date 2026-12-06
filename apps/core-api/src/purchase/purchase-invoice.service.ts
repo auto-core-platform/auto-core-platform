@@ -367,6 +367,7 @@ export class PurchaseInvoiceService {
     pageSize: number = 25,
     sortBy: string = 'due_date',
     order: 'asc' | 'desc' = 'asc',
+    search?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const ALLOWED_SORT_BY = [
@@ -390,6 +391,7 @@ export class PurchaseInvoiceService {
     const where = buildPurchaseInvoiceListWhere(tenantId, {
       vendorId,
       status,
+      search,
     });
 
     const [data, total] = await Promise.all([

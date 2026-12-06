@@ -18291,6 +18291,8 @@ export interface operations {
                 pageSize: string;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Contains match (case-insensitive) on bill number, internal number and vendor name. */
+                search?: string;
                 sortBy: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
@@ -18343,6 +18345,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                search?: string;
                 status?: string;
                 vendorId?: string;
             };
