@@ -39,7 +39,7 @@ type CapacityWeek = {
   }>;
 };
 
-// Mon 2026-10-12 to Sat 2026-10-17 (Vienna is on CEST); 08:00 local is 06:00Z.
+// Mon 2026-10-12 to Sun 2026-10-18 (Vienna is on CEST); 08:00 local is 06:00Z.
 const WEEK_START = '2026-10-12';
 
 describe('Workshop capacity week (e2e)', () => {
@@ -354,7 +354,7 @@ describe('Workshop capacity week (e2e)', () => {
     return found;
   }
 
-  it('returns Monday to Saturday for the week that contains weekStart', async () => {
+  it('returns Monday to Sunday for the week that contains weekStart', async () => {
     const week = await getWeek(`?weekStart=2026-10-14`);
 
     expect(week.weekStart).toBe(WEEK_START);
@@ -366,9 +366,11 @@ describe('Workshop capacity week (e2e)', () => {
       '2026-10-15',
       '2026-10-16',
       '2026-10-17',
+      '2026-10-18',
     ]);
     expect(week.days[0]).toMatchObject({ isClosed: false, capacityHours: 9.5 });
     expect(week.days[5]).toMatchObject({ isClosed: false, capacityHours: 4 });
+    expect(week.days[6]).toMatchObject({ isClosed: true, capacityHours: 0 });
   });
 
   it('lists only active bays of the active site in sort order', async () => {
