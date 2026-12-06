@@ -50,6 +50,56 @@ function isSameInstant(a: Date | null, b: Date): boolean {
   return a !== null && a.getTime() === b.getTime();
 }
 
+type RescheduleExisting = {
+  vehicle_id: string;
+  bay_id: string | null;
+  mechanic_id: string | null;
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+  status: WorkshopOrderStatus;
+};
+
+type RescheduleChange = {
+  bayId?: string;
+  mechanicId?: string | null;
+  scheduledStartAt?: string;
+  scheduledEndAt?: string;
+};
+
+/** Merges the patch over the stored schedule and validates that a full window results. */
+function resolveRescheduleTarget(
+  existing: RescheduleExisting,
+  dto: RescheduleChange,
+) {
+  if (
+    existing.status !== WorkshopOrderStatus.SCHEDULED &&
+    existing.status !== WorkshopOrderStatus.INTAKE
+  ) {
+    throw new BadRequestException(
+      'Schedule changes are allowed only for SCHEDULED or INTAKE orders',
+    );
+  }
+
+  const bayId = dto.bayId ?? existing.bay_id;
+  const start = dto.scheduledStartAt
+    ? new Date(dto.scheduledStartAt)
+    : existing.scheduled_start_at;
+  const end = dto.scheduledEndAt
+    ? new Date(dto.scheduledEndAt)
+    : existing.scheduled_end_at;
+
+  if (!bayId || !start || !end) {
+    throw new BadRequestException(
+      'Reschedule requires bayId, scheduledStartAt, and scheduledEndAt',
+    );
+  }
+
+  const mechanicId =
+    dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
+
+  return { bayId, start, end, mechanicId };
+}
+
 @Injectable()
 export class WorkshopScheduleService {
   constructor(
@@ -309,31 +359,10 @@ export class WorkshopScheduleService {
     },
     tx?: Prisma.TransactionClient,
   ): Promise<BookedWindow> {
-    if (
-      existing.status !== WorkshopOrderStatus.SCHEDULED &&
-      existing.status !== WorkshopOrderStatus.INTAKE
-    ) {
-      throw new BadRequestException(
-        'Schedule changes are allowed only for SCHEDULED or INTAKE orders',
-      );
-    }
-
-    const bayId = dto.bayId ?? existing.bay_id;
-    const start = dto.scheduledStartAt
-      ? new Date(dto.scheduledStartAt)
-      : existing.scheduled_start_at;
-    const end = dto.scheduledEndAt
-      ? new Date(dto.scheduledEndAt)
-      : existing.scheduled_end_at;
-
-    if (!bayId || !start || !end) {
-      throw new BadRequestException(
-        'Reschedule requires bayId, scheduledStartAt, and scheduledEndAt',
-      );
-    }
-
-    const mechanicId =
-      dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
+    const { bayId, start, end, mechanicId } = resolveRescheduleTarget(
+      existing,
+      dto,
+    );
 
     return this.assertCanBook(
       {

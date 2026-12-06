@@ -713,6 +713,7 @@
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
   "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.",
   "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
+  "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
   "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
@@ -744,5 +745,6 @@
   "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
   "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
   "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer.",
-  "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken."
+  "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
+  "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen."
 }

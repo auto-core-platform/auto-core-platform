@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import {
   type TenantMember,
   type TenantMemberRole,
-  useInviteTenantMember,
   useTenantMembers,
   useUpdateTenantMember,
 } from '@/api/tenant-members'
@@ -33,23 +32,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { TeamInviteSuccess } from '@/components/settings/TeamInviteSuccess'
+import { useTeamInviteFlow } from '@/components/settings/use-team-invite-flow'
 import { useAuth } from '@/auth/AuthProvider'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
 import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from '@/access/team-member-access'
-import { TeamMemberSheetContent } from './TeamMemberSheetContent'
-
-type InviteMemberFormState = {
-  email: string
-  role: TenantMemberRole
-}
-
-const defaultInviteMemberFormState: InviteMemberFormState = {
-  email: '',
-  role: 'TECH',
-}
+import { isInvitePending, TeamMemberSheetContent } from './TeamMemberSheetContent'
 
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
@@ -66,6 +57,13 @@ function MemberNameCell({ member }: { member: TenantMember }) {
   )
 }
 
+function MemberStatusCell({ member }: { member: TenantMember }) {
+  const { t } = useTranslation('settings')
+  if (!member.isActive) return <StatusBadge status='INACTIVE' />
+  if (isInvitePending(member)) return <StatusBadge status='PENDING' label={t('team.status.invited')} />
+  return null
+}
+
 function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'settings'>) {
   if (!term) return true
 
@@ -77,6 +75,7 @@ function matchesMemberSearch(member: TenantMember, term: string, t: TFunction<'s
     member.role,
     formatTenantMemberRole(member.role),
     member.isActive ? t('team.search.active') : t('team.search.inactive'),
+    isInvitePending(member) ? t('team.status.invited') : '',
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -121,11 +120,9 @@ export function TeamSettingsTab() {
     includeInactive: true,
     limit: 100,
   })
-  const inviteMutation = useInviteTenantMember()
   const updateMutation = useUpdateTenantMember()
 
-  const [inviteOpen, setInviteOpen] = React.useState(false)
-  const [inviteFormState, setInviteFormState] = React.useState<InviteMemberFormState>(defaultInviteMemberFormState)
+  const invite = useTeamInviteFlow({ onResent: () => setSheetOpen(false) })
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
@@ -160,22 +157,6 @@ export function TeamSettingsTab() {
 
   const pageStart = (currentPage - 1) * pageSize
   const pagedMembers = sortedMembers.slice(pageStart, pageStart + pageSize)
-
-  const handleInvite = async (event: React.FormEvent) => {
-    event.preventDefault()
-
-    try {
-      await inviteMutation.mutateAsync({
-        email: inviteFormState.email.trim().toLowerCase(),
-        role: inviteFormState.role,
-      })
-      toast.success(t('team.toast.invited'))
-      setInviteFormState(defaultInviteMemberFormState)
-      setInviteOpen(false)
-    } catch (inviteError: unknown) {
-      toast.error(getErrorMessage(inviteError, t('team.toast.inviteFailed')))
-    }
-  }
 
   const handleToggleActive = async (member: TenantMember) => {
     try {
@@ -222,8 +203,7 @@ export function TeamSettingsTab() {
         accessorKey: 'isActive',
         meta: { mobile: 'status' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('team.columns.status')} />,
-        cell: ({ row }) =>
-          !row.original.isActive ? <StatusBadge status="INACTIVE" /> : null,
+        cell: ({ row }) => <MemberStatusCell member={row.original} />,
       },
     ],
     [t],
@@ -232,7 +212,7 @@ export function TeamSettingsTab() {
   return (
     <div className='space-y-6'>
       <div className='flex justify-end'>
-        <Button onClick={() => setInviteOpen(true)}>
+        <Button onClick={invite.openDialog}>
           {t('team.inviteButton')}
         </Button>
       </div>
@@ -264,7 +244,7 @@ export function TeamSettingsTab() {
         {...tableState}
       />
 
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog open={invite.open} onOpenChange={invite.onOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('team.inviteDialog.title')}</DialogTitle>
@@ -273,17 +253,17 @@ export function TeamSettingsTab() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleInvite} className='space-y-4'>
+          {invite.result ? (
+            <TeamInviteSuccess invite={invite.result} onClose={invite.closeDialog} />
+          ) : (
+          <form onSubmit={invite.submit} className='space-y-4'>
             <div className='space-y-2'>
               <Label htmlFor='team-invite-email'>{t('team.inviteDialog.email')}</Label>
               <Input
                 id='team-invite-email'
                 type='email'
-                value={inviteFormState.email}
-                onChange={(event) => setInviteFormState((previous) => ({
-                  ...previous,
-                  email: event.target.value,
-                }))}
+                value={invite.form.email}
+                onChange={(event) => invite.setEmail(event.target.value)}
                 placeholder={t('team.inviteDialog.emailPlaceholder')}
                 required
               />
@@ -292,11 +272,8 @@ export function TeamSettingsTab() {
             <div className='space-y-2'>
               <Label htmlFor='team-invite-role'>{t('team.inviteDialog.role')}</Label>
               <Select
-                value={inviteFormState.role}
-                onValueChange={(nextRole) => setInviteFormState((previous) => ({
-                  ...previous,
-                  role: nextRole as TenantMemberRole,
-                }))}
+                value={invite.form.role}
+                onValueChange={(nextRole) => invite.setRole(nextRole as TenantMemberRole)}
               >
                 <SelectTrigger id='team-invite-role'>
                   <SelectValue />
@@ -312,11 +289,12 @@ export function TeamSettingsTab() {
             </div>
 
             <DialogFooter>
-              <Button type='submit' disabled={inviteMutation.isPending}>
+              <Button type='submit' disabled={invite.isInviting}>
                 {t('team.inviteDialog.submit')}
               </Button>
             </DialogFooter>
           </form>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -337,6 +315,8 @@ export function TeamSettingsTab() {
               isPending={updateMutation.isPending}
               onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
               onToggleActive={() => void handleToggleActive(selectedMember)}
+              onResend={() => void invite.resend(selectedMember)}
+              isResending={invite.isResending}
             />
           ) : null}
         </SheetContent>

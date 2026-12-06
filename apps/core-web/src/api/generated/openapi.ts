@@ -6179,6 +6179,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tenant-members/{id}/resend-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberController_resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tenant-members/{id}": {
         parameters: {
             query?: never;
@@ -10959,10 +10975,20 @@ export interface components {
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
             /**
-             * @description Sum of LABOR line quantities (hours).
+             * @description This day's share of the order's LABOR hours.
              * @example 2.5
              */
             plannedLaborHours: number;
+            /**
+             * @description 1-based position among the days the order occupies.
+             * @example 2
+             */
+            dayIndex: number;
+            /**
+             * @description Days the order occupies; hours are spread over them.
+             * @example 3
+             */
+            dayCount: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
             /**
@@ -11009,6 +11035,7 @@ export interface components {
             model: string;
             year: number;
             customerId?: string;
+            createNewCustomer?: boolean;
             firstName?: string;
             lastName?: string;
             email?: string;
@@ -15340,7 +15367,7 @@ export interface components {
             email: string;
             role: components["schemas"]["PlatformInviteRole"];
         };
-        TenantMemberResponseDto: {
+        TenantMemberInviteResponseDto: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -15352,10 +15379,19 @@ export interface components {
             lastName?: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Link to set the password; null when none could be created. */
+            inviteLink: string | null;
+            /** @description True when the invitation e-mail was sent. */
+            emailSent: boolean;
         };
         UpdatePlatformTenantDto: {
             name?: string;
@@ -15408,6 +15444,28 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
+        };
+        TenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -29735,7 +29793,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
                 };
             };
         };
@@ -29899,7 +29957,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_resendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
                 };
             };
         };
