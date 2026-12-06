@@ -10193,6 +10193,13 @@ export interface components {
             total_amount: string;
             notes?: string | null;
             items: components["schemas"]["SalesOrderItemResponseDto"][];
+            /**
+             * @description The number the autoscan scanner reads from the order print.
+             * @example S:SO-2026-001
+             */
+            scanner_number?: string;
+            /** @description Code 128 SVG of `scanner_number`. */
+            scanner_barcode_svg?: string | null;
             invoice?: components["schemas"]["SalesOrderInvoiceSummaryDto"] | null;
             /** Format: date-time */
             createdAt: string;

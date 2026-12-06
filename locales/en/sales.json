@@ -149,6 +149,7 @@
       "breadcrumbFallback": "Sales order",
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
+      "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
