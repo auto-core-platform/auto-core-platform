@@ -35,9 +35,21 @@ export class WorkshopCapacityOrderDto {
 
   @ApiProperty({
     example: 2.5,
-    description: 'Sum of LABOR line quantities (hours).',
+    description: "This day's share of the order's LABOR hours.",
   })
   plannedLaborHours!: number;
+
+  @ApiProperty({
+    example: 2,
+    description: '1-based position among the days the order occupies.',
+  })
+  dayIndex!: number;
+
+  @ApiProperty({
+    example: 3,
+    description: 'Days the order occupies; hours are spread over them.',
+  })
+  dayCount!: number;
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   scheduledStartAt!: string | null;
@@ -67,6 +79,13 @@ export class WorkshopCapacityDayDto {
 
   @ApiProperty({ example: 9.5 })
   capacityHours!: number;
+
+  @ApiProperty({
+    example: 6.5,
+    description:
+      'Planned hours of all active orders that day, including orders without a bay.',
+  })
+  bookedHours!: number;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   holidayName!: string | null;
@@ -125,4 +144,11 @@ export class WorkshopCapacityWeekDto {
 
   @ApiProperty({ type: [WorkshopCapacityBayDto] })
   bays!: WorkshopCapacityBayDto[];
+
+  @ApiProperty({
+    type: [WorkshopCapacityCellDto],
+    description:
+      'Active orders without a bay, one cell per day (no capacity of their own).',
+  })
+  unassigned!: WorkshopCapacityCellDto[];
 }

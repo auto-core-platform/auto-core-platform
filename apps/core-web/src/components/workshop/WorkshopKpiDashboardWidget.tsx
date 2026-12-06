@@ -12,13 +12,25 @@ import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 
-function monthRange(offset: number) {
-  const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth() + offset, 1)
-  const end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)
-  const format = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  return { from: format(start), to: format(end) }
+const isoDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+/** Current month up to today, and the previous month up to the same day (capped at its last day). */
+function kpiComparisonRanges(now: Date) {
+  const day = now.getDate()
+  const prevLastDay = new Date(now.getFullYear(), now.getMonth(), 0).getDate()
+  const prevDay = Math.min(day, prevLastDay)
+  return {
+    day: prevDay,
+    current: {
+      from: isoDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+      to: isoDate(new Date(now.getFullYear(), now.getMonth(), day)),
+    },
+    previous: {
+      from: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
+      to: isoDate(new Date(now.getFullYear(), now.getMonth() - 1, prevDay)),
+    },
+  }
 }
 
 function percentage(value: string | null | undefined) {
@@ -27,7 +39,36 @@ function percentage(value: string | null | undefined) {
 
 type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
 
-function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: KpiQuery }) {
+function KpiMetric({
+  label,
+  value,
+  previous,
+  previousValue,
+  day,
+}: {
+  label: string
+  value: string | null | undefined
+  previous: KpiQuery
+  previousValue: string | null | undefined
+  day: number
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div>
+      <p className="text-muted-foreground">{label}</p>
+      <p className="font-semibold">
+        {percentage(value)}{' '}
+        {previous.isError ? null : (
+          <span className="text-xs font-normal text-muted-foreground">
+            {t('kpi.previousMonth', { day, value: percentage(previousValue) })}
+          </span>
+        )}
+      </p>
+    </div>
+  )
+}
+
+function WorkshopKpiBody({ current, previous, day }: { current: KpiQuery; previous: KpiQuery; day: number }) {
   const { t } = useTranslation('workshop')
   return (
     <>
@@ -46,28 +87,29 @@ function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: K
         />
       ) : current.data ? (
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <p className="text-muted-foreground">{t('kpi.utilisation')}</p>
-            <p className="font-semibold">
-              {percentage(current.data.totals.utilisation_percent)}{' '}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t('kpi.previousMonth', {
-                  value: percentage(previous.data?.totals.utilisation_percent),
-                })}
-              </span>
-            </p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">{t('kpi.productivity')}</p>
-            <p className="font-semibold">
-              {percentage(current.data.totals.productivity_percent)}{' '}
-              <span className="text-xs font-normal text-muted-foreground">
-                {t('kpi.previousMonth', {
-                  value: percentage(previous.data?.totals.productivity_percent),
-                })}
-              </span>
-            </p>
-          </div>
+          <KpiMetric
+            label={t('kpi.utilisation')}
+            value={current.data.totals.utilisation_percent}
+            previous={previous}
+            previousValue={previous.data?.totals.utilisation_percent}
+            day={day}
+          />
+          <KpiMetric
+            label={t('kpi.productivity')}
+            value={current.data.totals.productivity_percent}
+            previous={previous}
+            previousValue={previous.data?.totals.productivity_percent}
+            day={day}
+          />
+          {previous.isError ? (
+            <div className="col-span-2">
+              <DashboardCardError
+                showPlaceholder={false}
+                message={t('kpi.previousMonthFailed')}
+                onRetry={() => void previous.refetch()}
+              />
+            </div>
+          ) : null}
         </div>
       ) : (
         <Empty className="gap-2 p-2 md:p-2">
@@ -85,8 +127,9 @@ export function WorkshopKpiDashboardWidget() {
   const session = useAuthSession()
   const siteId = session.data?.activeSiteId ?? sites.data?.[0]?.id ?? ''
   const canReadReport = can(useAccess(), 'report.workshop_kpi.read')
-  const current = useWorkshopKpiReport({ siteId, ...monthRange(0), groupBy: 'mechanic' }, canReadReport)
-  const previous = useWorkshopKpiReport({ siteId, ...monthRange(-1), groupBy: 'mechanic' }, canReadReport)
+  const ranges = kpiComparisonRanges(new Date())
+  const current = useWorkshopKpiReport({ siteId, ...ranges.current, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
+  const previous = useWorkshopKpiReport({ siteId, ...ranges.previous, groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
   if (!canReadReport || bundleStatus !== 'ready') {
     return null
@@ -98,7 +141,7 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle>{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <WorkshopKpiBody current={current} previous={previous} />
+        <WorkshopKpiBody current={current} previous={previous} day={ranges.day} />
         <Link
           to="/workshop/reports/kpis"
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"

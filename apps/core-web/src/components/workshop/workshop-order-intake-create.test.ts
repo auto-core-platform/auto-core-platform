@@ -1,3 +1,4 @@
+import { createHttpError } from '@/lib/error-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { emptyCustomerForm, emptyVehicleForm } from '@/features/workshop/intake-form'
@@ -32,7 +33,9 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
       toastSuccess: vi.fn(),
       onNavigateCreated: vi.fn(),
       toastError: vi.fn(),
+      onVehicleExists: vi.fn(),
       onConflict: vi.fn(),
+      onCustomerMatch: vi.fn(),
       onPendingFailed: vi.fn(),
     },
     ...overrides,
@@ -89,7 +92,9 @@ describe('submitWorkshopIntakeOrder', () => {
         toastSuccess: vi.fn(),
         onNavigateCreated: vi.fn(),
         toastError: vi.fn(),
+        onVehicleExists: vi.fn(),
         onConflict: vi.fn(),
+        onCustomerMatch: vi.fn(),
         onPendingFailed,
       },
     })
@@ -129,6 +134,35 @@ describe('submitWorkshopIntakeOrder', () => {
     expect(input.pendingCallbacks.closeDialog).not.toHaveBeenCalled()
   })
 
+  it('offers the existing vehicle when the VIN is already registered and creates nothing', async () => {
+    const createOrder = vi.fn()
+    const input = deps({
+      activeTab: 'new-vehicle',
+      customerMode: 'new',
+      registerVehicle: vi.fn().mockRejectedValue(
+        createHttpError('x', 409, { code: 'VEHICLE_ALREADY_EXISTS', vehicleId: 'v-golf', plate: 'W-1', make: 'VW', model: 'Golf' }),
+      ),
+      createOrder,
+    })
+
+    await submitWorkshopIntakeOrder(input)
+
+    expect(input.notify.onVehicleExists).toHaveBeenCalledWith('v-golf')
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('does not offer a vehicle for other registration failures', async () => {
+    const input = deps({
+      activeTab: 'new-vehicle',
+      customerMode: 'new',
+      registerVehicle: vi.fn().mockRejectedValue(new Error('register down')),
+    })
+
+    await submitWorkshopIntakeOrder(input)
+
+    expect(input.notify.onVehicleExists).not.toHaveBeenCalled()
+  })
+
   // Regression guard for Retry: a create that succeeded must never be reported as failed because the success handler threw.
   it('does not mark a created order as failed when the success handler throws', async () => {
     const onPendingFailed = vi.fn()
@@ -143,10 +177,45 @@ describe('submitWorkshopIntakeOrder', () => {
         onPendingOrder: vi.fn(),
         onPendingOrderSettled: () => { throw new Error('settle handler broke') },
       },
-      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onConflict: vi.fn(), onPendingFailed },
+      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onCustomerMatch: vi.fn(), onPendingFailed },
     })
 
     await submitWorkshopIntakeOrder(input).catch(() => undefined)
     expect(onPendingFailed).not.toHaveBeenCalled()
+  })
+
+  describe('email match on a new customer (AUT-1943)', () => {
+    const matchError = {
+      status: 409,
+      data: {
+        code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+        candidateCustomerId: 'c-max',
+        candidateName: 'Max Mustermann',
+      },
+    }
+    const newCustomerDeps = (overrides: Parameters<typeof deps>[0] = {}) =>
+      deps({
+        activeTab: 'new-vehicle',
+        customerMode: 'new',
+        newVehicle: { ...emptyVehicleForm(), vin: 'V1', plate: 'P1', make: 'Fiat', model: 'Punto', year: '2015' },
+        newCustomer: { ...emptyCustomerForm(), firstName: 'Susanne', lastName: 'Andere', email: 'max@example.at' },
+        ...overrides,
+      })
+
+    it('hands the candidate to the prompt instead of a dead-end toast, creating no order', async () => {
+      const input = newCustomerDeps({ registerVehicle: vi.fn().mockRejectedValue(matchError) })
+      await submitWorkshopIntakeOrder(input)
+      expect(input.notify.onCustomerMatch).toHaveBeenCalledWith({ id: 'c-max', name: 'Max Mustermann', phone: undefined })
+      expect(input.notify.toastError).not.toHaveBeenCalled()
+      expect(input.createOrder).not.toHaveBeenCalled()
+    })
+
+    it('sends the advisor choice with the register payload on retry', async () => {
+      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-max' } })
+      await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { createNewCustomer: true } }))
+      expect(registerVehicle).toHaveBeenCalledWith(expect.objectContaining({ createNewCustomer: true, firstName: 'Susanne' }))
+      await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max' } }))
+      expect(registerVehicle).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'c-max' }))
+    })
   })
 })

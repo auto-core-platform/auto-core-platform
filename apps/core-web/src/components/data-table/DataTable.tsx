@@ -22,6 +22,7 @@ function DataTableContent<TData extends object>({ props, url }: { props: DataTab
     <DataTableSurface
       {...viewModel}
       searchColumn={props.searchColumn}
+      hideSearch={props.hideSearch}
       searchPlaceholder={props.searchPlaceholder}
       saveViewTitle={props.saveViewTitle}
       dashboardSource={props.dashboardSource}

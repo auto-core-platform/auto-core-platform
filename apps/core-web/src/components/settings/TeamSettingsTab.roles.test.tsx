@@ -10,6 +10,7 @@ const members = [
 ]
 
 vi.mock('@/api/tenant-members', () => ({
+  useResendTenantMemberInvite: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTenantMembers: () => ({
     data: { data: members, meta: { total: 2, page: 1, limit: 100, totalPages: 1 } },
     error: null,
