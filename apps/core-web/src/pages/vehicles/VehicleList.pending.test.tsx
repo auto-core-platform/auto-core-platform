@@ -161,22 +161,25 @@ describe('VehicleList create behind a pending row (ADR-0036 R1)', () => {
   // AUT-1742: the default (cursor) list never refetches after the create on its own, so the create reloads it.
   it('turns the placeholder into the server row in the cursor list without a manual refresh', async () => {
     const restoreLayout = mockListLayout()
-    renderList('/vehicles')
-    await waitFor(() => expect(server.gets).toBe(1))
-    server.gate = newGate()
+    try {
+      renderList('/vehicles')
+      await waitFor(() => expect(server.gets).toBe(1))
+      server.gate = newGate()
 
-    await submitVehicle()
-    expect(pendingRows()).toHaveLength(1)
+      await submitVehicle()
+      expect(pendingRows()).toHaveLength(1)
 
-    server.vehicles = [serverVehicle('srv-1')]
-    server.gate.resolve(httpResponse(201, serverVehicle('srv-1')))
+      server.vehicles = [serverVehicle('srv-1')]
+      server.gate.resolve(httpResponse(201, serverVehicle('srv-1')))
 
-    await waitFor(() => expect(pendingRows()).toHaveLength(0), { timeout: 2000 })
-    expect(server.gets).toBeGreaterThan(1)
-    expect(bodyRows()).toHaveLength(1)
-    expect(bodyRows()[0]).not.toHaveAttribute('aria-disabled', 'true')
-    expect(bodyRows()[0]).toHaveTextContent('Skoda Octavia')
-    restoreLayout()
-    await settleVirtualizerTimers()
+      await waitFor(() => expect(pendingRows()).toHaveLength(0), { timeout: 2000 })
+      expect(server.gets).toBeGreaterThan(1)
+      expect(bodyRows()).toHaveLength(1)
+      expect(bodyRows()[0]).not.toHaveAttribute('aria-disabled', 'true')
+      expect(bodyRows()[0]).toHaveTextContent('Skoda Octavia')
+    } finally {
+      restoreLayout()
+      await settleVirtualizerTimers()
+    }
   })
 })
