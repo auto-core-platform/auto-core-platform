@@ -194,7 +194,7 @@
 }
 
 /*
- * Height the phone bottom navigation reserves (AUT-736). It is 0 unless the bar is mounted below md, so
+ * Height the phone bottom navigation reserves (AUT-736). It is 0 unless the bar is mounted (below md, or at any width for the mechanic shell), so
  * pages and sticky footers can always read it.
  */
 :root {
@@ -211,4 +211,9 @@
   :root:has([data-phone-nav]) {
     --phone-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
   }
+}
+
+/* Mechanic shell has no sidebar: its bar stays on tablets too (AUT-1493). */
+:root:has([data-phone-nav='always']) {
+  --phone-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
 }

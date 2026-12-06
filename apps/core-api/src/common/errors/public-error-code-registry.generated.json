@@ -2017,6 +2017,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
       "public": false,
       "params": []

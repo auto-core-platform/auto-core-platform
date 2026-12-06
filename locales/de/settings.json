@@ -476,7 +476,20 @@
         "FAILED": "Fehlgeschlagen"
       }
     },
-    "heading": "Integrationen"
+    "heading": "Integrationen",
+    "duplicates": {
+      "heading": "Mögliche Doppelbuchungen",
+      "infoLabel": "Hinweise zu Doppelbuchungen",
+      "info": "Nur zur Prüfung. Korrigieren Sie über eine normale Stornierung oder Umlagern.",
+      "empty": "Keine Doppelbuchungen.",
+      "loadFailed": "Doppelbuchungen konnten nicht geladen werden",
+      "booked": "Gebucht",
+      "earlier": "Vorher",
+      "ledger": "Lagerbuch",
+      "operations": {
+        "TransferArticle": "Umlagern"
+      }
+    }
   },
   "auditLogs": {
     "filters": {

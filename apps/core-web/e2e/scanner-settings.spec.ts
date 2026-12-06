@@ -60,6 +60,19 @@ const seeded: MockIntegration = {
   userLinks: [{ id: "88888888-8888-4888-8888-888888888888", scannerUserId: "scanner-user-1", userId: "99999999-9999-4999-8999-999999999999", userEmail: "tech@example.com" }],
 };
 
+const duplicate = {
+  id: "d1111111-1111-4111-8111-111111111111",
+  operation: "TransferArticle",
+  userEmail: "tech@example.com",
+  catalogItemId: "e1111111-1111-4111-8111-111111111111",
+  articleNumber: "OIL-FILTER-1",
+  articleName: "Ölfilter",
+  quantity: "2.000",
+  committedAt: "2026-12-05T10:02:00.000Z",
+  earlierCommittedAt: "2026-12-05T10:00:00.000Z",
+  movementGroupId: "f1111111-1111-4111-8111-111111111111",
+};
+
 const options = {
   sites: [{ id: SITE_ID, name: "Hauptstandort" }],
   locations: [{ id: WAREHOUSE_ID, siteId: SITE_ID, code: "WH-1", name: "Hauptlager", type: "warehouse" }],
@@ -82,7 +95,11 @@ async function mockSettingsBootstrap(page: Page) {
 }
 
 /** Stateful fake of the scanner admin endpoints. Lists never carry a secret. */
-async function mockScanner(page: Page, initial: MockIntegration[], opts: { mappingStatus?: number } = {}) {
+async function mockScanner(
+  page: Page,
+  initial: MockIntegration[],
+  opts: { mappingStatus?: number; duplicates?: unknown[]; duplicatesStatus?: number } = {},
+) {
   const integrations = [...initial];
   const json = (route: Parameters<Parameters<Page["route"]>[1]>[0], status: number, body: unknown) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -94,6 +111,11 @@ async function mockScanner(page: Page, initial: MockIntegration[], opts: { mappi
 
     if (method === "GET" && path === "") return json(route, 200, { data: integrations });
     if (method === "GET" && path === "/options") return json(route, 200, options);
+    if (method === "GET" && path === "/duplicate-writes") {
+      if (opts.duplicatesStatus) return json(route, opts.duplicatesStatus, { statusCode: opts.duplicatesStatus, message: "failed" });
+      const data = opts.duplicates ?? [];
+      return json(route, 200, { data, total: data.length, page: 1, pageSize: 10 });
+    }
     if (method === "GET" && path.endsWith("/requests")) {
       return json(route, 200, {
         data: [{ id: "r1", integrationId: seeded.id, operation: "GetArticles", outcome: "EXECUTED", statusCode: 200, reason: null, latencyMs: 42, createdAt: "2026-12-05T10:00:00.000Z" }],
@@ -241,5 +263,57 @@ test.describe("AUT-1188: scanner settings", () => {
       expect(await smallTargets()).toEqual([]);
     }
     await testInfo.attach("scanner-requests-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-1191: lists possible duplicate bookings with both times and a ledger link", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded], { duplicates: [duplicate] });
+    await openScanner(page);
+
+    const list = page.getByRole("region", { name: S.duplicates.heading });
+    await expect(list.getByText("OIL-FILTER-1 · Ölfilter")).toBeVisible();
+    await expect(list.getByText(S.duplicates.operations.TransferArticle, { exact: false })).toBeVisible();
+    await expect(list.getByText("tech@example.com")).toBeVisible();
+    await expect(list.getByText(new RegExp(`^${S.duplicates.booked}:`))).toBeVisible();
+    await expect(list.getByText(new RegExp(`^${S.duplicates.earlier}:`))).toBeVisible();
+    await expect(list.getByRole("link", { name: S.duplicates.ledger })).toHaveAttribute("href", /\/inventory\/e1111111-1111-4111-8111-111111111111\/ledger/);
+    await testInfo.attach("scanner-duplicates-list-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-1191: shows the empty state and keeps the hint in an InfoHint", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded]);
+    await openScanner(page);
+
+    const list = page.getByRole("region", { name: S.duplicates.heading });
+    await expect(list.getByText(S.duplicates.empty)).toBeVisible();
+    await list.getByRole("button", { name: S.duplicates.infoLabel }).click();
+    await expect(page.getByText(S.duplicates.info)).toBeVisible();
+    await testInfo.attach("scanner-duplicates-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-1191: shows an error when the list cannot be loaded", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded], { duplicatesStatus: 500 });
+    await openScanner(page);
+
+    const list = page.getByRole("region", { name: S.duplicates.heading });
+    await expect(list.getByRole("alert")).toBeVisible();
+    await testInfo.attach("scanner-duplicates-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("AUT-1191: the duplicate list has no horizontal overflow and 44px targets at 375px", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded], { duplicates: [duplicate] });
+    await openScanner(page);
+
+    const list = page.getByRole("region", { name: S.duplicates.heading });
+    await list.scrollIntoViewIfNeeded();
+    await expect(list.getByText("OIL-FILTER-1 · Ölfilter")).toBeVisible();
+    expect(await overflows(page)).toBe(false);
+    const heights = await list.getByRole("link", { name: S.duplicates.ledger }).evaluate((node) => node.getBoundingClientRect().height);
+    expect(heights).toBeGreaterThanOrEqual(43.5);
+    await testInfo.attach("scanner-duplicates-list-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 });
