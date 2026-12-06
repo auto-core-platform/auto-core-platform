@@ -1,0 +1,130 @@
+import { Link } from 'react-router-dom'
+import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import type { TFunction } from 'i18next'
+import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { Badge } from '@/components/ui/badge'
+import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatDateShort } from '@/lib/format'
+import { formatCurrency } from '@/lib/utils'
+
+const amount = (value: string, currency = 'EUR') => formatCurrency(Number(value), currency)
+
+export function invoiceColumns(t: TFunction<'finance'>): ColumnDef<ReceivableRow>[] {
+  return [
+    {
+      id: 'invoiceNumber',
+      enableSorting: false,
+      meta: { mobile: 'title' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.invoiceNumber')} />,
+      cell: ({ row }) => (
+        <div className='flex flex-wrap items-center gap-1 font-medium'>
+          <Link
+            className='underline-offset-2 hover:underline'
+            to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.original.id)}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {row.original.invoiceNumber ?? t('receivables.draftNumber')}
+          </Link>
+          {row.original.paymentUnderReview ? <Badge variant='secondary'>{t('receivables.flags.underReview')}</Badge> : null}
+          {row.original.overpayment ? <Badge variant='secondary'>{t('receivables.flags.overpayment')}</Badge> : null}
+        </div>
+      ),
+    },
+    {
+      id: 'customer',
+      enableSorting: false,
+      meta: { mobile: 'subtitle' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.customer')} />,
+      cell: ({ row }) => (
+        <Link
+          className='underline-offset-2 hover:underline'
+          to={APP_ROUTE_PATHS.customerDetail.replace(':id', row.original.customerId)}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {row.original.customerName}
+        </Link>
+      ),
+    },
+    {
+      id: 'dueDate',
+      accessorFn: (row) => row.dueDate,
+      meta: { mobile: 'details' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.dueDate')} />,
+      cell: ({ row }) => <span>{formatDateShort(row.original.dueDate)}</span>,
+    },
+    {
+      id: 'daysOverdue',
+      accessorFn: (row) => row.daysOverdue,
+      meta: { mobile: 'additional', numeric: true },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.daysOverdue')} />,
+      cell: ({ row }) => <span>{row.original.daysOverdue > 0 ? t('receivables.days', { count: row.original.daysOverdue }) : '–'}</span>,
+    },
+    {
+      id: 'bucket',
+      enableSorting: false,
+      meta: { mobile: 'status' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.bucket')} />,
+      cell: ({ row }) => (
+        <Badge variant={row.original.bucket === 'NOT_DUE' ? 'secondary' : 'destructive'}>
+          {t(`receivables.buckets.${row.original.bucket}`)}
+        </Badge>
+      ),
+    },
+    {
+      id: 'outstanding',
+      accessorFn: (row) => row.outstanding,
+      meta: { mobile: 'trailing', numeric: true },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.outstanding')} />,
+      cell: ({ row }) => <span className='font-medium'>{amount(row.original.outstanding, row.original.currency)}</span>,
+    },
+  ]
+}
+
+export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+  return [
+    {
+      id: 'customer',
+      enableSorting: false,
+      meta: { mobile: 'title' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.customer')} />,
+      cell: ({ row }) => (
+        <Link
+          className='font-medium underline-offset-2 hover:underline'
+          to={APP_ROUTE_PATHS.customerDetail.replace(':id', row.original.customerId)}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {row.original.customerName}
+        </Link>
+      ),
+    },
+    {
+      id: 'invoiceCount',
+      enableSorting: false,
+      meta: { mobile: 'details', numeric: true },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.invoiceCount')} />,
+      cell: ({ row }) => <span>{row.original.invoiceCount}</span>,
+    },
+    {
+      id: 'oldestDue',
+      enableSorting: false,
+      meta: { mobile: 'additional' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.oldestDue')} />,
+      cell: ({ row }) => <span>{row.original.oldestDueDate ? formatDateShort(row.original.oldestDueDate) : '–'}</span>,
+    },
+    {
+      id: 'overdueTotal',
+      enableSorting: false,
+      meta: { mobile: 'status', numeric: true },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.overdueTotal')} />,
+      cell: ({ row }) => <span className='text-destructive'>{amount(row.original.overdueTotal)}</span>,
+    },
+    {
+      id: 'openTotal',
+      accessorFn: (row) => row.openTotal,
+      meta: { mobile: 'trailing', numeric: true },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
+      cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
+    },
+  ]
+}

@@ -4,7 +4,9 @@ import { ensureNamespaceLoaded } from "@/lib/i18n";
 import type { WorkshopOrder } from "@/api/types";
 import {
   PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES,
+  getOpenPickPartLines,
   getRequiredPartLines,
+  hasOpenPickQuantity,
   getWorkshopCustomerDisplayName,
   isWorkshopOrderPickEligible,
   resolvePickLineError,
@@ -183,6 +185,56 @@ describe("pick-utils", () => {
     expect(lines.map((line) => line.workshopTaskLineItemId)).toEqual([
       "line-catalog",
     ]);
+  });
+
+  // AUT-2042: fully picked / issued / cancelled lines must not keep an order in the queue.
+  type PartStatus = NonNullable<
+    NonNullable<WorkshopOrder["tasks"]>[number]["lineItems"]
+  >[number]["partExecutionStatus"];
+
+  describe("open pick quantity (AUT-2042)", () => {
+    const orderWith = (statuses: PartStatus[]) =>
+      createWorkshopOrder({
+        status: "IN_PROGRESS",
+        tasks: [
+          {
+            id: "task-1",
+            title: "Inspect",
+            lineItemsVersion: 0,
+            status: "IN_PROGRESS",
+            done: false,
+            lineItems: statuses.map((partExecutionStatus, index) => ({
+              id: `line-${index}`,
+              type: "PART" as const,
+              catalogItemId: `catalog-${index}`,
+              itemNo: `PART-${index}`,
+              description: `Part ${index}`,
+              qty: 2,
+              unitPrice: 10,
+              partExecutionStatus,
+            })),
+          },
+        ],
+      });
+
+    it("drops an order whose lines are all STAGED, CONSUMED or CANCELLED", () => {
+      expect(hasOpenPickQuantity(orderWith(["STAGED"]))).toBe(false);
+      expect(hasOpenPickQuantity(orderWith(["STAGED", "CONSUMED", "CANCELLED"]))).toBe(false);
+    });
+
+    it("keeps an order with a PENDING_PICK or unset line and counts only open lines", () => {
+      expect(hasOpenPickQuantity(orderWith(["PENDING_PICK"]))).toBe(true);
+      expect(hasOpenPickQuantity(orderWith([null]))).toBe(true);
+
+      const open = getOpenPickPartLines(orderWith(["STAGED", "PENDING_PICK", "CANCELLED"]));
+      expect(open.map((line) => line.workshopTaskLineItemId)).toEqual(["line-1"]);
+    });
+
+    it("still requires an eligible order status", () => {
+      expect(
+        hasOpenPickQuantity({ ...orderWith(["PENDING_PICK"]), status: "COMPLETED" }),
+      ).toBe(false);
+    });
   });
 });
 

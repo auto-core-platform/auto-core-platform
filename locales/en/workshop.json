@@ -771,7 +771,7 @@
     "loading": "Loading …",
     "utilisation": "Utilisation",
     "productivity": "Productivity",
-    "previousMonth": "(prev. month {{value}})",
+    "previousMonth": "(prev. month 1–{{day}}: {{value}})",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
@@ -879,7 +879,9 @@
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",
-      "today": "Today"
+      "today": "Today",
+      "unassigned": "No bay",
+      "dayBooked": "{{hours}} booked"
     },
     "cell": {
       "closed": "Closed",
@@ -889,6 +891,7 @@
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
+      "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {
