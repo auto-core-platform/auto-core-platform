@@ -3,12 +3,10 @@ import {
   RECEIVABLE_BUCKETS,
   type ReceivableBucket,
 } from './receivables-bucket.js';
-import type { OpenItem } from './receivables-items.js';
+import type { OpenBalance } from './receivables-items.js';
 
 export type CustomerAggregate = {
   id: string;
-  customerName: string;
-  customerType: string;
   openTotal: Prisma.Decimal;
   overdueTotal: Prisma.Decimal;
   oldestDueDay: string | null;
@@ -23,7 +21,7 @@ export type BucketSummary = {
   outstanding: Prisma.Decimal;
 };
 
-const isEur = (item: OpenItem): boolean => item.currency === 'EUR';
+const isEur = (item: OpenBalance): boolean => item.currency === 'EUR';
 
 function emptyBuckets(): Record<ReceivableBucket, Prisma.Decimal> {
   return Object.fromEntries(
@@ -33,7 +31,7 @@ function emptyBuckets(): Record<ReceivableBucket, Prisma.Decimal> {
 
 function addEurItem(
   aggregate: CustomerAggregate,
-  item: OpenItem,
+  item: OpenBalance,
   today: string,
 ): void {
   aggregate.openTotal = aggregate.openTotal.plus(item.outstanding);
@@ -54,7 +52,7 @@ function addEurItem(
 
 /** Customer aggregate over the open items. EUR only in the sums; other currencies are counted apart. */
 export function aggregateByCustomer(
-  items: readonly OpenItem[],
+  items: readonly OpenBalance[],
   today: string,
 ): CustomerAggregate[] {
   const byCustomer = new Map<string, CustomerAggregate>();
@@ -63,8 +61,6 @@ export function aggregateByCustomer(
     if (!aggregate) {
       aggregate = {
         id: item.customerId,
-        customerName: item.customerName,
-        customerType: item.customerType,
         openTotal: new Prisma.Decimal(0),
         overdueTotal: new Prisma.Decimal(0),
         oldestDueDay: null,
@@ -84,7 +80,7 @@ export function aggregateByCustomer(
 }
 
 /** EUR count and outstanding per aging bucket, plus the number of non-EUR items. */
-export function summarizeBuckets(items: readonly OpenItem[]): {
+export function summarizeBuckets(items: readonly OpenBalance[]): {
   buckets: BucketSummary[];
   nonEurInvoiceCount: number;
 } {

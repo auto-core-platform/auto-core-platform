@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import type { OpenItem } from './receivables-items.js';
+import type { OpenBalance } from './receivables-items.js';
 import { listCursorSortUnsupportedException } from '../../common/list-cursor/index.js';
 import {
   encodeListCursor,
@@ -23,7 +23,7 @@ export type ReceivablesSort = {
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT_PATTERN = /^-?\d+(\.\d+)?$/;
 
-/** "Days overdue" sorts on `due_day` (indexable): most overdue first means earliest due day first. */
+/** "Days overdue" sorts on the due day: most overdue first means earliest due day first. */
 export function resolveReceivablesSort(
   field: string | undefined,
   direction: SortDirection | undefined,
@@ -51,7 +51,10 @@ export function physicalDirection(sort: ReceivablesSort): SortDirection {
 /** Keyset position: the physical sort value plus the id as tie-breaker. */
 export type KeysetPosition = { value: string; id: string };
 
-export function itemSortValue(sort: ReceivablesSort, item: OpenItem): string {
+export function itemSortValue(
+  sort: ReceivablesSort,
+  item: OpenBalance,
+): string {
   return sort.field === 'outstanding'
     ? item.outstanding.toFixed(2)
     : item.dueDay;

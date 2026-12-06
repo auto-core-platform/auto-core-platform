@@ -12,10 +12,14 @@ export type ReceivablesFilter = {
   customerType?: 'PRIVATE' | 'COMPANY';
 };
 
-/** Normalized filter input bound into the cursor (same filters, same cursor). */
+/**
+ * Normalized filter input bound into the cursor (same filters, same cursor).
+ * The reference day is part of it: buckets and "overdue" move at Vienna midnight, so an older cursor is rejected.
+ */
 export function receivablesFilterHashInput(
   filter: ReceivablesFilter,
   siteIds: readonly string[],
+  today: string,
 ): Record<string, unknown> {
-  return { ...filter, accessibleSites: [...siteIds].sort() };
+  return { ...filter, accessibleSites: [...siteIds].sort(), today };
 }

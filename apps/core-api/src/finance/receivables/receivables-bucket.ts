@@ -42,7 +42,7 @@ export function bucketForDaysOverdue(days: number): ReceivableBucket {
   return 'DAYS_91_PLUS';
 }
 
-/** Inclusive due-day range of a bucket, so the filter stays an indexable range on `due_day`. */
+/** Inclusive due-day range of a bucket, pushed into the query as a `due_date` range. */
 export function bucketDueDayRange(
   bucket: ReceivableBucket,
   today: string,

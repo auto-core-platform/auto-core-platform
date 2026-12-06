@@ -6,6 +6,7 @@ import {
   invoiceBalanceSelect,
 } from './invoice-balance.js';
 import {
+  addDays,
   bucketDueDayRange,
   bucketForDaysOverdue,
   daysOverdue,
@@ -27,6 +28,9 @@ const SETTLED_PAYMENT_STATUSES = [
   PaymentStatus.SETTLED_EXTERNAL,
 ];
 
+/** Ids per `in` list when loading display data, well below the bind-parameter limit. */
+const ID_CHUNK = 1000;
+
 export type ReceivablesQueryContext = {
   tenantId: string;
   siteIds: readonly string[];
@@ -34,21 +38,13 @@ export type ReceivablesQueryContext = {
   filter: ReceivablesFilter;
 };
 
-/** One open invoice with its AUT-1074 balance; days are `YYYY-MM-DD` Vienna calendar days. */
-export type OpenItem = {
+/** Phase 1: what balance, filters, sorting and aggregation need. Days are `YYYY-MM-DD` Vienna calendar days. */
+export type OpenBalance = {
   id: string;
-  invoiceNumber: string | null;
   status: InvoiceStatus;
-  invoiceDay: string;
   dueDay: string;
   currency: string;
   customerId: string;
-  customerName: string;
-  customerType: string;
-  legalEntityId: string | null;
-  legalEntityName: string | null;
-  siteId: string | null;
-  siteName: string | null;
   gross: Prisma.Decimal;
   credited: Prisma.Decimal;
   paid: Prisma.Decimal;
@@ -57,26 +53,158 @@ export type OpenItem = {
   signedBalance: Prisma.Decimal;
   daysOverdue: number;
   bucket: ReceivableBucket;
+};
+
+/** Phase 2: display fields, loaded only for the rows that are returned. */
+type InvoiceDisplay = {
+  invoiceNumber: string | null;
+  invoiceDay: string;
+  customerName: string;
+  customerType: string;
+  legalEntityId: string | null;
+  legalEntityName: string | null;
+  siteId: string | null;
+  siteName: string | null;
   lastPaymentDay: string | null;
 };
+
+export type OpenItem = OpenBalance & InvoiceDisplay;
+
+export type CustomerLabel = { name: string; type: string };
 
 const utcDay = (value: Date): string => value.toISOString().slice(0, 10);
 const viennaDay = (value: Date): string =>
   calendarDateInTimeZone(value, RECEIVABLES_TIME_ZONE);
 
-/** Typed Prisma filter on the invoice header; the tenant extension scopes it as well. */
+const offsetFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: RECEIVABLES_TIME_ZONE,
+  timeZoneName: 'longOffset',
+});
+
+/** UTC instant of 00:00 Vienna time on `day` (DST switches happen at 02:00/03:00, never at midnight). */
+export function viennaMidnightUtc(day: string): Date {
+  const utcMidnight = Date.parse(`${day}T00:00:00.000Z`);
+  const offset =
+    offsetFormat
+      .formatToParts(new Date(utcMidnight))
+      .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
+  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(offset);
+  const minutes = match
+    ? (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]))
+    : 0;
+  return new Date(utcMidnight - minutes * 60_000);
+}
+
+const later = (a: string | null, b: string | null) =>
+  a && b ? (a > b ? a : b) : (a ?? b);
+const earlier = (a: string | null, b: string | null) =>
+  a && b ? (a < b ? a : b) : (a ?? b);
+
+/** Inclusive due-day range implied by dueFrom/dueTo, the bucket and overdueOnly. */
+export function dueDayBounds(
+  filter: ReceivablesFilter,
+  today: string,
+): { from: string | null; to: string | null } {
+  const bucket = filter.bucket
+    ? bucketDueDayRange(filter.bucket, today)
+    : { from: null, to: null };
+  const overdueTo = filter.overdueOnly ? addDays(today, -1) : null;
+  return {
+    from: later(filter.dueFrom ?? null, bucket.from),
+    to: earlier(earlier(filter.dueTo ?? null, bucket.to), overdueTo),
+  };
+}
+
+/** Typed Prisma filter on the invoice header, including the due-day range as exact `due_date` instants. */
 function invoiceWhere(
   context: ReceivablesQueryContext,
 ): Prisma.InvoiceWhereInput {
   const { filter } = context;
+  const { from, to } = dueDayBounds(filter, context.today);
+  const dueDate: Prisma.DateTimeFilter = {
+    ...(from ? { gte: viennaMidnightUtc(from) } : {}),
+    ...(to ? { lt: viennaMidnightUtc(addDays(to, 1)) } : {}),
+  };
   return {
     tenant_id: context.tenantId,
     status: { in: OPEN_INVOICE_STATUSES },
     site_id: filter.siteId ?? { in: [...context.siteIds] },
+    ...(from || to ? { due_date: dueDate } : {}),
     ...(filter.legalEntityId ? { legal_entity_id: filter.legalEntityId } : {}),
     ...(filter.customerId ? { customer_id: filter.customerId } : {}),
     ...(filter.customerType ? { customer: { type: filter.customerType } } : {}),
   };
+}
+
+const inDayRange = (day: string, from: string | null, to: string | null) =>
+  (!from || day >= from) && (!to || day <= to);
+
+/** Filters on the computed balance; the due-day range is re-checked on the exact Vienna day. */
+function balanceChecks(
+  filter: ReceivablesFilter,
+  today: string,
+): Array<(item: OpenBalance) => boolean> {
+  const { from, to } = dueDayBounds(filter, today);
+  const checks: Array<(item: OpenBalance) => boolean> = [
+    (item) => !item.signedBalance.isZero(),
+    (item) => inDayRange(item.dueDay, from, to),
+  ];
+  if (filter.overdueOnly) {
+    checks.push((item) => item.outstanding.gt(0));
+  }
+  const minOutstanding = filter.minOutstanding;
+  if (minOutstanding) {
+    checks.push((item) => item.outstanding.gte(minOutstanding));
+  }
+  return checks;
+}
+
+/**
+ * Phase 1: open balances for the filter, read with typed Prisma only (AUT-65: no raw SQL).
+ * Balances come from the shared AUT-1074 `invoiceBalanceSelect` + `computeInvoiceBalance`.
+ */
+export async function loadOpenBalances(
+  prisma: PrismaService,
+  context: ReceivablesQueryContext,
+): Promise<OpenBalance[]> {
+  const invoices = await prisma.invoice.findMany({
+    where: invoiceWhere(context),
+    select: {
+      id: true,
+      status: true,
+      due_date: true,
+      currency: true,
+      customer_id: true,
+      ...invoiceBalanceSelect(context.tenantId),
+    },
+  });
+  const checks = balanceChecks(context.filter, context.today);
+  const balances: OpenBalance[] = [];
+  for (const invoice of invoices) {
+    const balance = computeInvoiceBalance(invoice);
+    const dueDay = viennaDay(invoice.due_date);
+    const overdueDays = daysOverdue(dueDay, context.today);
+    const item: OpenBalance = {
+      id: invoice.id,
+      status: invoice.status,
+      dueDay,
+      currency: invoice.currency ?? 'EUR',
+      customerId: invoice.customer_id,
+      ...balance,
+      daysOverdue: overdueDays,
+      bucket: bucketForDaysOverdue(overdueDays),
+    };
+    if (checks.every((check) => check(item))) balances.push(item);
+  }
+  return balances;
+}
+
+function chunks<T>(values: readonly T[]): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < values.length; i += ID_CHUNK) {
+    result.push(values.slice(i, i + ID_CHUNK));
+  }
+  return result;
 }
 
 function customerName(customer: {
@@ -88,135 +216,120 @@ function customerName(customer: {
   return company || `${customer.first_name} ${customer.last_name}`.trim();
 }
 
+/** Display name and type per customer id. */
+export async function loadCustomerLabels(
+  prisma: PrismaService,
+  tenantId: string,
+  customerIds: readonly string[],
+): Promise<Map<string, CustomerLabel>> {
+  const labels = new Map<string, CustomerLabel>();
+  for (const ids of chunks(customerIds)) {
+    const customers = await prisma.customer.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+      select: {
+        id: true,
+        type: true,
+        company_name: true,
+        first_name: true,
+        last_name: true,
+      },
+    });
+    for (const customer of customers) {
+      labels.set(customer.id, {
+        name: customerName(customer),
+        type: customer.type,
+      });
+    }
+  }
+  return labels;
+}
+
 /** Latest settled payment day per invoice: bank booking day, else external receipt day, else the Vienna day it was recorded. */
 async function lastPaymentDays(
   prisma: PrismaService,
-  context: ReceivablesQueryContext,
+  tenantId: string,
+  invoiceIds: readonly string[],
 ): Promise<Map<string, string>> {
-  const payments = await prisma.payment.findMany({
-    where: {
-      tenant_id: context.tenantId,
-      status: { in: SETTLED_PAYMENT_STATUSES },
-      invoice: invoiceWhere(context),
-    },
-    select: {
-      invoice_id: true,
-      external_receipt_date: true,
-      createdAt: true,
-      bank_transaction: { select: { booking_date: true } },
-    },
-  });
   const latest = new Map<string, string>();
-  for (const payment of payments) {
-    const paymentDay = payment.bank_transaction
-      ? utcDay(payment.bank_transaction.booking_date)
-      : payment.external_receipt_date
-        ? utcDay(payment.external_receipt_date)
-        : viennaDay(payment.createdAt);
-    const current = latest.get(payment.invoice_id);
-    if (!current || paymentDay > current) {
-      latest.set(payment.invoice_id, paymentDay);
+  for (const ids of chunks(invoiceIds)) {
+    const payments = await prisma.payment.findMany({
+      where: {
+        tenant_id: tenantId,
+        invoice_id: { in: ids },
+        status: { in: SETTLED_PAYMENT_STATUSES },
+      },
+      select: {
+        invoice_id: true,
+        external_receipt_date: true,
+        createdAt: true,
+        bank_transaction: { select: { booking_date: true } },
+      },
+    });
+    for (const payment of payments) {
+      const paymentDay = payment.bank_transaction
+        ? utcDay(payment.bank_transaction.booking_date)
+        : payment.external_receipt_date
+          ? utcDay(payment.external_receipt_date)
+          : viennaDay(payment.createdAt);
+      const current = latest.get(payment.invoice_id);
+      if (!current || paymentDay > current) {
+        latest.set(payment.invoice_id, paymentDay);
+      }
     }
   }
   return latest;
 }
 
-const inDayRange = (day: string, from?: string | null, to?: string | null) =>
-  (!from || day >= from) && (!to || day <= to);
-
-/** Balance-dependent filters, applied after `computeInvoiceBalance`. */
-function balanceChecks(
-  filter: ReceivablesFilter,
-  today: string,
-): Array<(item: OpenItem) => boolean> {
-  const checks: Array<(item: OpenItem) => boolean> = [
-    (item) => !item.signedBalance.isZero(),
-    (item) => inDayRange(item.dueDay, filter.dueFrom, filter.dueTo),
-  ];
-  if (filter.overdueOnly) {
-    checks.push((item) => item.dueDay < today && item.outstanding.gt(0));
-  }
-  if (filter.bucket) {
-    const { from, to } = bucketDueDayRange(filter.bucket, today);
-    checks.push((item) => inDayRange(item.dueDay, from, to));
-  }
-  const minOutstanding = filter.minOutstanding;
-  if (minOutstanding) {
-    checks.push((item) => item.outstanding.gte(minOutstanding));
-  }
-  return checks;
-}
-
-/**
- * Open items for the filter, read with typed Prisma only (AUT-65: no raw SQL).
- * Balances come from the shared AUT-1074 `invoiceBalanceSelect` + `computeInvoiceBalance`.
- */
-export async function loadOpenItems(
+/** Phase 2: adds the display fields to the rows that are actually returned, in their order. */
+export async function withDisplay(
   prisma: PrismaService,
-  context: ReceivablesQueryContext,
+  tenantId: string,
+  balances: readonly OpenBalance[],
 ): Promise<OpenItem[]> {
-  const [invoices, lastPayments] = await Promise.all([
-    prisma.invoice.findMany({
-      where: invoiceWhere(context),
+  const ids = balances.map((balance) => balance.id);
+  const headers = new Map<
+    string,
+    Omit<InvoiceDisplay, 'customerName' | 'customerType' | 'lastPaymentDay'>
+  >();
+  for (const chunk of chunks(ids)) {
+    const invoices = await prisma.invoice.findMany({
+      where: { tenant_id: tenantId, id: { in: chunk } },
       select: {
         id: true,
         invoice_number: true,
-        status: true,
         date_day: true,
-        due_date: true,
-        currency: true,
-        customer_id: true,
         legal_entity_id: true,
         site_id: true,
-        customer: {
-          select: {
-            type: true,
-            company_name: true,
-            first_name: true,
-            last_name: true,
-          },
-        },
         site: { select: { name: true } },
         legal_entity: { select: { name: true } },
-        ...invoiceBalanceSelect(context.tenantId),
       },
-    }),
-    lastPaymentDays(prisma, context),
-  ]);
-
-  const checks = balanceChecks(context.filter, context.today);
-  const items: OpenItem[] = [];
-  for (const invoice of invoices) {
-    const balance = computeInvoiceBalance(invoice);
-    const dueDay = viennaDay(invoice.due_date);
-    const overdueDays = daysOverdue(dueDay, context.today);
-    const item: OpenItem = {
-      id: invoice.id,
-      invoiceNumber: invoice.invoice_number,
-      status: invoice.status,
-      invoiceDay: utcDay(invoice.date_day),
-      dueDay,
-      currency: invoice.currency ?? 'EUR',
-      customerId: invoice.customer_id,
-      customerName: customerName(invoice.customer),
-      customerType: invoice.customer.type,
-      legalEntityId: invoice.legal_entity_id,
-      legalEntityName: invoice.legal_entity?.name ?? null,
-      siteId: invoice.site_id,
-      siteName: invoice.site?.name ?? null,
-      gross: balance.gross,
-      credited: balance.credited,
-      paid: balance.paid,
-      pending: balance.pending,
-      outstanding: balance.outstanding,
-      signedBalance: balance.signedBalance,
-      daysOverdue: overdueDays,
-      bucket: bucketForDaysOverdue(overdueDays),
-      lastPaymentDay: lastPayments.get(invoice.id) ?? null,
-    };
-    if (checks.every((check) => check(item))) {
-      items.push(item);
+    });
+    for (const invoice of invoices) {
+      headers.set(invoice.id, {
+        invoiceNumber: invoice.invoice_number,
+        invoiceDay: utcDay(invoice.date_day),
+        legalEntityId: invoice.legal_entity_id,
+        legalEntityName: invoice.legal_entity?.name ?? null,
+        siteId: invoice.site_id,
+        siteName: invoice.site?.name ?? null,
+      });
     }
   }
-  return items;
+  const [customers, lastPayments] = await Promise.all([
+    loadCustomerLabels(prisma, tenantId, [
+      ...new Set(balances.map((balance) => balance.customerId)),
+    ]),
+    lastPaymentDays(prisma, tenantId, ids),
+  ]);
+  return balances.map((balance) => {
+    const header = headers.get(balance.id)!;
+    const customer = customers.get(balance.customerId)!;
+    return {
+      ...balance,
+      ...header,
+      customerName: customer.name,
+      customerType: customer.type,
+      lastPaymentDay: lastPayments.get(balance.id) ?? null,
+    };
+  });
 }

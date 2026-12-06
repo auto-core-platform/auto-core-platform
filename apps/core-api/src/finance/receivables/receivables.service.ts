@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { GLOBAL_LIST_LIMIT_MAX } from '../../common/list-cursor/index.js';
 import { LIST_CURSOR_ENDPOINT } from '../../common/list-cursor/list-cursor.constants.js';
@@ -12,7 +16,10 @@ import {
   type ReceivablesFilter,
 } from './receivables-filter.js';
 import {
-  loadOpenItems,
+  loadCustomerLabels,
+  loadOpenBalances,
+  withDisplay,
+  type CustomerLabel,
   type OpenItem,
   type ReceivablesQueryContext,
 } from './receivables-items.js';
@@ -44,8 +51,8 @@ import type {
 } from './receivables.dto.js';
 
 const DEFAULT_LIMIT = 50;
-const CSV_PAGE_SIZE = 100;
-const CSV_MAX_PAGES = 500;
+/** Upper bound of one CSV export; larger results must be narrowed by filters instead of being cut off. */
+const CSV_MAX_ROWS = 50_000;
 
 type Scope = {
   tenantId: string;
@@ -82,11 +89,14 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
   };
 }
 
-function toCustomerDto(row: CustomerAggregate): ReceivableCustomerRowDto {
+function toCustomerDto(
+  row: CustomerAggregate,
+  label: CustomerLabel | undefined,
+): ReceivableCustomerRowDto {
   return {
     customerId: row.id,
-    customerName: row.customerName,
-    customerType: row.customerType,
+    customerName: label?.name ?? '',
+    customerType: label?.type ?? '',
     openTotal: money(row.openTotal),
     overdueTotal: money(row.overdueTotal),
     oldestDueDate: row.oldestDueDay,
@@ -139,7 +149,7 @@ function clampLimit(limit: number | undefined): number {
   return Math.min(Math.max(limit ?? DEFAULT_LIMIT, 1), GLOBAL_LIST_LIMIT_MAX);
 }
 
-/** Open items per invoice and per customer (AUT-1075). Balances come from the shared AUT-1074 SQL. */
+/** Open items per invoice and per customer (AUT-1075). Balances come from the shared AUT-1074 balance helpers. */
 @Injectable()
 export class ReceivablesService {
   constructor(
@@ -206,6 +216,7 @@ export class ReceivablesService {
       filterHashInput: receivablesFilterHashInput(
         context.filter,
         scope.siteIds,
+        context.today,
       ),
       sortField,
       direction,
@@ -228,9 +239,9 @@ export class ReceivablesService {
     );
     const kind = sortKind(sort);
     const after = decodeKeyset(query.cursor, binding, kind);
-    const items = await loadOpenItems(this.prisma, context);
+    const balances = await loadOpenBalances(this.prisma, context);
     const rows = keysetPage(
-      items,
+      balances,
       (item) => ({ value: itemSortValue(sort, item), id: item.id }),
       kind,
       physicalDirection(sort),
@@ -244,9 +255,15 @@ export class ReceivablesService {
     } = splitPage(rows, limit, (last) =>
       nextCursor(binding, itemSortValue(sort, last), last.id),
     );
+    const items = await withDisplay(this.prisma, scope.tenantId, page);
     return {
-      data: page.map(toRowDto),
-      meta: { hasNextPage, limit, totalCount: items.length, nextCursor: next },
+      data: items.map(toRowDto),
+      meta: {
+        hasNextPage,
+        limit,
+        totalCount: balances.length,
+        nextCursor: next,
+      },
     };
   }
 
@@ -265,9 +282,9 @@ export class ReceivablesService {
       direction,
     );
     const after = decodeKeyset(query.cursor, binding, 'amount');
-    const items = await loadOpenItems(this.prisma, context);
+    const balances = await loadOpenBalances(this.prisma, context);
     const rows = keysetPage(
-      aggregateByCustomer(items, context.today),
+      aggregateByCustomer(balances, context.today),
       (row) => ({ value: money(row.openTotal), id: row.id }),
       'amount',
       direction,
@@ -281,8 +298,13 @@ export class ReceivablesService {
     } = splitPage(rows, limit, (last) =>
       nextCursor(binding, money(last.openTotal), last.id),
     );
+    const labels = await loadCustomerLabels(
+      this.prisma,
+      scope.tenantId,
+      page.map((row) => row.id),
+    );
     return {
-      data: page.map(toCustomerDto),
+      data: page.map((row) => toCustomerDto(row, labels.get(row.id))),
       meta: { hasNextPage, limit, nextCursor: next },
     };
   }
@@ -292,9 +314,9 @@ export class ReceivablesService {
     now: Date = new Date(),
   ): Promise<ReceivablesSummaryDto> {
     const { context } = await this.resolveContext(toFilter(query), now);
-    const items = await loadOpenItems(this.prisma, context);
+    const balances = await loadOpenBalances(this.prisma, context);
     const { buckets: summaries, nonEurInvoiceCount: nonEur } =
-      summarizeBuckets(items);
+      summarizeBuckets(balances);
     const buckets = summaries.map((summary) => ({
       bucket: summary.bucket,
       invoiceCount: summary.invoiceCount,
@@ -315,22 +337,30 @@ export class ReceivablesService {
     };
   }
 
-  /** Same filters and sort as the list, read once and capped at the former page limit. */
+  /** Same filters and default sort as the list. Refuses instead of cutting the file off above `CSV_MAX_ROWS`. */
   async exportCsv(
     query: ReceivablesFilterQueryDto,
     now: Date = new Date(),
   ): Promise<string> {
-    const { context } = await this.resolveContext(toFilter(query), now);
+    const { scope, context } = await this.resolveContext(toFilter(query), now);
     const sort = resolveReceivablesSort(undefined, undefined);
-    const items = await loadOpenItems(this.prisma, context);
+    const balances = await loadOpenBalances(this.prisma, context);
+    if (balances.length > CSV_MAX_ROWS) {
+      throw new UnprocessableEntityException({
+        code: 'RECEIVABLES_EXPORT_TOO_LARGE',
+        message:
+          'The export has more than 50000 open items. Narrow the filters.',
+      });
+    }
     const rows = keysetPage(
-      items,
+      balances,
       (item) => ({ value: itemSortValue(sort, item), id: item.id }),
       sortKind(sort),
       physicalDirection(sort),
       null,
-      CSV_PAGE_SIZE * CSV_MAX_PAGES,
+      balances.length,
     );
-    return receivablesCsv(rows.map(toRowDto));
+    const items = await withDisplay(this.prisma, scope.tenantId, rows);
+    return receivablesCsv(items.map(toRowDto));
   }
 }
