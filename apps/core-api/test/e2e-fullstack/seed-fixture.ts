@@ -35,6 +35,11 @@ import {
   E2E_FULLSTACK_COMMAND_GOLF_PLATE,
   E2E_FULLSTACK_COMMAND_LOANER_DISPLAY_NAME,
   E2E_FULLSTACK_COMMAND_POLO_PLATE,
+  E2E_FULLSTACK_LEGACY_NEW_FIRST,
+  E2E_FULLSTACK_LEGACY_NEW_LAST,
+  E2E_FULLSTACK_LEGACY_PLATE,
+  E2E_FULLSTACK_LEGACY_PREVIOUS_FIRST,
+  E2E_FULLSTACK_LEGACY_PREVIOUS_LAST,
   E2E_FULLSTACK_CUSTOMER_LABEL,
   E2E_FULLSTACK_FIXTURE_RELATIVE_PATH,
   E2E_FULLSTACK_JWT_SECRET,
@@ -77,6 +82,11 @@ export type E2eFullstackFixture = {
   commandLoanerName: string;
   commandSentence: string;
   commandConflictSentence: string;
+  legacyVehicleId: string;
+  legacyPreviousCustomerId: string;
+  legacyPreviousCustomerLabel: string;
+  legacyNewCustomerLabel: string;
+  legacyPlate: string;
   otherTenantId: string;
   otherTenantCustomerId: string;
   otherTenantAuthToken: string;
@@ -129,6 +139,8 @@ async function seedBaseTenantData(
   commandCustomerId: string;
   commandGolfVehicleId: string;
   commandPoloVehicleId: string;
+  legacyVehicleId: string;
+  legacyPreviousCustomerId: string;
   otherTenantId: string;
   otherTenantCustomerId: string;
   otherTenantAuthToken: string;
@@ -302,6 +314,36 @@ async function seedBaseTenantData(
       year: 2021,
       vin: 'WVWZZZ3CZWE000516',
       plate: E2E_FULLSTACK_COMMAND_POLO_PLATE,
+    },
+  });
+  // AUT-1752: customer_id without an OWNER row (written directly, as old imports did).
+  const legacyPrevious = await tenantPrisma.customer.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      first_name: E2E_FULLSTACK_LEGACY_PREVIOUS_FIRST,
+      last_name: E2E_FULLSTACK_LEGACY_PREVIOUS_LAST,
+      email: 'e2e-fullstack-legacy-previous@auto.core.test',
+      type: 'PRIVATE',
+    },
+  });
+  await tenantPrisma.customer.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      first_name: E2E_FULLSTACK_LEGACY_NEW_FIRST,
+      last_name: E2E_FULLSTACK_LEGACY_NEW_LAST,
+      email: 'e2e-fullstack-legacy-new@auto.core.test',
+      type: 'PRIVATE',
+    },
+  });
+  const legacyVehicle = await tenantPrisma.vehicle.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      customer_id: legacyPrevious.id,
+      make: 'Volkswagen',
+      model: 'Golf',
+      year: 2016,
+      vin: 'WVWZZZ3CZWE001752',
+      plate: E2E_FULLSTACK_LEGACY_PLATE,
     },
   });
   await tenantPrisma.bay.create({
@@ -479,6 +521,8 @@ async function seedBaseTenantData(
     commandCustomerId: commandCustomer.id,
     commandGolfVehicleId: commandGolf.id,
     commandPoloVehicleId: commandPolo.id,
+    legacyVehicleId: legacyVehicle.id,
+    legacyPreviousCustomerId: legacyPrevious.id,
     otherTenantId: otherTenant.tenantId,
     otherTenantCustomerId: otherTenantCustomer.id,
     otherTenantAuthToken,
@@ -547,6 +591,11 @@ export async function seedE2eFullstackFixture(
       commandLoanerName: E2E_FULLSTACK_COMMAND_LOANER_DISPLAY_NAME,
       commandSentence: `${E2E_FULLSTACK_COMMAND_CUSTOMER_LAST} Golf montag 8 Uhr großes Service + Pickerl, Bremsen vorne prüfen, Leihwagen reservieren`,
       commandConflictSentence: `${E2E_FULLSTACK_COMMAND_CUSTOMER_LAST} Polo montag 8 Uhr großes Service`,
+      legacyVehicleId: seeded.legacyVehicleId,
+      legacyPreviousCustomerId: seeded.legacyPreviousCustomerId,
+      legacyPreviousCustomerLabel: `${E2E_FULLSTACK_LEGACY_PREVIOUS_FIRST} ${E2E_FULLSTACK_LEGACY_PREVIOUS_LAST}`,
+      legacyNewCustomerLabel: `${E2E_FULLSTACK_LEGACY_NEW_FIRST} ${E2E_FULLSTACK_LEGACY_NEW_LAST}`,
+      legacyPlate: E2E_FULLSTACK_LEGACY_PLATE,
       otherTenantId: seeded.otherTenantId,
       otherTenantCustomerId: seeded.otherTenantCustomerId,
       otherTenantAuthToken: seeded.otherTenantAuthToken,

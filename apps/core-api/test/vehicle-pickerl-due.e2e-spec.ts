@@ -10,13 +10,23 @@ import {
   runWithTenantContext,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import { computePickerlDue } from '../src/vehicle/pickerl/compute-pickerl-due.js';
 import {
   dueSoonWithinWindow,
   pickerlDueFixturesForToday,
+  pickerlWindowEndDate,
 } from '../src/vehicle/pickerl/pickerl-due-window-fixtures.js';
+import { VehiclePickerlQueryBuilder } from '../src/vehicle/vehicle-pickerl-query.builder.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const FIXTURE_FIRST_REGISTRATION = new Date('2019-06-01T00:00:00.000Z');
+
+/** First day of the month 3 years and 1 month before `today` (no inspection record). */
+function firstPickerlRegistration(today: Date): Date {
+  return new Date(
+    Date.UTC(today.getUTCFullYear() - 3, today.getUTCMonth() - 1, 1),
+  );
+}
 
 function expectedPickerlWindowPlates(window: 30 | 60 | 90): string[] {
   const today = new Date();
@@ -30,6 +40,21 @@ function expectedPickerlWindowPlates(window: 30 | 60 | 90): string[] {
   }
   if (dueSoonWithinWindow(fixtures.due90, today, window)) {
     plates.push('W-DUE90');
+  }
+  const firstPickerl = computePickerlDue(
+    { first_registration_date: firstPickerlRegistration(today) },
+    [],
+    today,
+  );
+  if (
+    firstPickerl.due_month &&
+    VehiclePickerlQueryBuilder.isWithinWindow(
+      firstPickerl,
+      { window },
+      pickerlWindowEndDate(today, window),
+    )
+  ) {
+    plates.push('W-NEU1');
   }
   return plates.sort();
 }
@@ -187,6 +212,15 @@ describe('Pickerl Due (e2e)', () => {
         },
       });
 
+      // 6b. First Pickerl: no inspection record, EZ 3 years + 1 month ago (AUT-1802)
+      await basePrisma.vehicle.create({
+        data: {
+          tenant_id: tenantId, customer_id: customer.id,
+          make: 'Hyundai', model: 'i30', year: 2023, plate: 'W-NEU1', inventory_role: 'CUSTOMER',
+          first_registration_date: firstPickerlRegistration(new Date()),
+        },
+      });
+
       // 7. USED stock vehicle (should be ignored)
       await basePrisma.vehicle.create({
         data: {
@@ -282,6 +316,18 @@ describe('Pickerl Due (e2e)', () => {
     const plates = res.body.data.map((v: { plate: string }) => v.plate);
     expect([...plates].sort()).toEqual(expectedPickerlWindowPlates(90));
   });
+
+  it.each([30, 60, 90] as const)(
+    'GET /vehicles/pickerl-due window %i pageSize=1 total counts the first-Pickerl vehicle (dashboard card)',
+    async (window) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/vehicles/pickerl-due?window=${window}&page=1&pageSize=1`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.meta.total).toBe(expectedPickerlWindowPlates(window).length);
+    },
+  );
 
   it('GET /vehicles/pickerl-due?status=UNKNOWN returns only unknown vehicles', async () => {
     const res = await request(app.getHttpServer())
