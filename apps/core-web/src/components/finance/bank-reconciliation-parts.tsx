@@ -20,6 +20,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import {
+  assessBankSuggestion,
+  findOtherInvoiceNumber,
+  type BankSuggestionConfidence,
+} from './bank-suggestion-confidence'
 
 const EMPTY_KEYS_BY_STATUS = {
   UNMATCHED: {
@@ -195,18 +200,34 @@ function formatReasonValue(code: string, value: string): string {
   return value
 }
 
+function ConfidenceBadge({ confidence }: { confidence: BankSuggestionConfidence }) {
+  const { t } = useTranslation('finance')
+  if (confidence === 'SURE') return <Badge variant="default">{t('bankReconciliation.topSuggestionBadge')}</Badge>
+  return (
+    <Badge variant={confidence === 'CHECK' ? 'secondary' : 'outline'}>
+      {t(`bankReconciliation.confidence.${confidence === 'CHECK' ? 'check' : 'weak'}`)}
+    </Badge>
+  )
+}
+
 function SuggestionCard({
   suggestion,
+  referenceText,
   index,
   isSelected,
   onSelect,
 }: {
   suggestion: BankSuggestion
+  referenceText: string | null | undefined
   index: number
   isSelected: boolean
   onSelect: () => void
 }) {
   const { t } = useTranslation('finance')
+  const assessment = assessBankSuggestion(suggestion, referenceText)
+  const otherInvoice = assessment.hasReferenceConflict
+    ? findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber)
+    : null
 
   return (
     <button
@@ -224,11 +245,7 @@ function SuggestionCard({
             {index + 1}
           </kbd>
           <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
-          <Badge variant={index === 0 ? 'default' : 'secondary'}>
-            {index === 0
-              ? t('bankReconciliation.topSuggestionBadge')
-              : t('bankReconciliation.alternativeBadge', { index: index + 1 })}
-          </Badge>
+          <ConfidenceBadge confidence={assessment.confidence} />
         </div>
         <div className="text-right text-sm tabular-nums">
           <span className="font-semibold text-foreground">
@@ -243,6 +260,12 @@ function SuggestionCard({
           </span>
         </div>
       </div>
+
+      {otherInvoice ? (
+        <p className="mt-2 text-sm font-medium text-destructive" role="alert" data-reference-conflict>
+          {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
+        </p>
+      ) : null}
 
       {suggestion.reasons.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
@@ -316,6 +339,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
 
 function SuggestionsSection({
   suggestions,
+  referenceText,
   isLoading,
   isError,
   onRetry,
@@ -323,6 +347,7 @@ function SuggestionsSection({
   onSelect,
 }: {
   suggestions: readonly BankSuggestion[]
+  referenceText: string | null | undefined
   isLoading: boolean
   isError: boolean
   onRetry: () => void
@@ -360,6 +385,7 @@ function SuggestionsSection({
             <SuggestionCard
               key={suggestion.invoiceId}
               suggestion={suggestion}
+              referenceText={referenceText}
               index={index}
               isSelected={index === selectedIndex}
               onSelect={() => onSelect(index)}
@@ -570,6 +596,7 @@ export function TransactionDetailPane({
           <>
             <SuggestionsSection
               suggestions={suggestions}
+              referenceText={transaction.reference_text}
               isLoading={isLoadingSuggestions}
               isError={isSuggestionsError}
               onRetry={onRetrySuggestions}
