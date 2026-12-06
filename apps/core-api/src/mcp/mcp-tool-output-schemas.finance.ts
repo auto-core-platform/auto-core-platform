@@ -107,6 +107,14 @@ export const mcpFinanceOutputSchemas = {
         gross: decimalString,
       }),
     ),
+    by_cost_bearer: z.array(
+      z.object({
+        cost_bearer: z.enum(['CUSTOMER', 'WARRANTY', 'GOODWILL', 'INTERNAL']),
+        net: decimalString,
+        vat: decimalString,
+        gross: decimalString,
+      }),
+    ),
     invoice_count: count,
     previous: z
       .object({
@@ -132,6 +140,19 @@ export const mcpFinanceOutputSchemas = {
         by_revenue_group: z.array(
           z.object({
             name: nonEmptyString,
+            net: decimalString,
+            vat: decimalString,
+            gross: decimalString,
+          }),
+        ),
+        by_cost_bearer: z.array(
+          z.object({
+            cost_bearer: z.enum([
+              'CUSTOMER',
+              'WARRANTY',
+              'GOODWILL',
+              'INTERNAL',
+            ]),
             net: decimalString,
             vat: decimalString,
             gross: decimalString,

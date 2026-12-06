@@ -363,6 +363,14 @@
       "public": true,
       "params": []
     },
+    "COST_BEARER_PAYER_AMBIGUOUS": {
+      "public": false,
+      "params": []
+    },
+    "COST_BEARER_PAYER_MISSING": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_DATE_IN_FUTURE": {
       "public": false,
       "params": []
@@ -2340,6 +2348,14 @@
       "params": []
     },
     "SOURCE_DOCUMENT_REQUIRED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_DISABLED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_USE_APP": {
       "public": false,
       "params": []
     },
