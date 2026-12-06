@@ -34,6 +34,7 @@ export function useWorkshopCheckout({
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
   const [isIssueConfirmOpen, setIsIssueConfirmOpen] = useState(false)
+  const [isIssueConfirming, setIsIssueConfirming] = useState(false)
   const discounts = useCheckoutDiscountDraft()
   const issueBlock = useCheckoutIssueOverride(order)
   const [checkoutInvoiceIdOverride, setCheckoutInvoiceIdOverride] = useState<
@@ -95,6 +96,7 @@ export function useWorkshopCheckout({
     isInvoicedWithLinkedInvoice,
     setIsCheckoutOpen,
     setIsIssueConfirmOpen,
+    setIsIssueConfirming,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     orderId: order?.id,
@@ -177,6 +179,7 @@ export function useWorkshopCheckout({
     handleCreateDraftInCheckout: handlers.handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout: handlers.handleIssueInvoiceInCheckout,
     isIssueConfirmOpen,
+    isIssueConfirming,
     requestIssueInvoice: handlers.requestIssueInvoice,
     confirmIssueInvoice: handlers.confirmIssueInvoice,
     cancelIssueInvoice: handlers.cancelIssueInvoice,

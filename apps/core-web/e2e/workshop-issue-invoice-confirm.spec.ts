@@ -2,12 +2,23 @@ import { test, expect, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 const invoiceId = '70aa2593-fe13-493b-bb44-632d4fbf8b8b'
 const orderId = 'wo-aut-2024'
+
+/**
+ * Errors of the checkout flow itself. The mocked page also loads unrelated side widgets (vehicle, tyre sets …)
+ * that have no backend here; their answered-with-502 noise is not part of this flow and is filtered out.
+ */
+function flowErrors(page: Page) {
+  const errors = trackErrors(page)
+  return () => errors.filter((e) => !/^502: |Failed to load resource/.test(e))
+}
 
 async function mockOrderAndInvoice(page: Page, issueRequests: string[]) {
   const order = {
@@ -60,6 +71,7 @@ async function openIssueDialog(page: Page, language: 'de' | 'en') {
 test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
   test('DE 375px: the dialog shows recipient and sends issue only after confirm', async ({ page }, testInfo) => {
     const issueRequests: string[] = []
+    const errors = flowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOrderAndInvoice(page, issueRequests)
     const { dialog, copy } = await openIssueDialog(page, 'de')
@@ -72,17 +84,20 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
 
     await dialog.getByRole('button', { name: copy.issueConfirm.confirm, exact: true }).click()
     await expect.poll(() => issueRequests).toEqual(['PATCH'])
+    expect(errors()).toEqual([])
   })
 
   test('EN 375px: cancel closes the dialog and issues nothing', async ({ page }, testInfo) => {
     const issueRequests: string[] = []
+    const errors = flowErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOrderAndInvoice(page, issueRequests)
     const { dialog } = await openIssueDialog(page, 'en')
     await testInfo.attach('aut-2024-issue-confirm-en-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await dialog.getByRole('button', { name: enCommon.actions.cancel }).click()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(issueRequests).toEqual([])
+    expect(errors()).toEqual([])
   })
 })

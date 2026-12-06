@@ -20,6 +20,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   isInvoicedWithLinkedInvoice: boolean
   setIsCheckoutOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setIsIssueConfirming: React.Dispatch<React.SetStateAction<boolean>>
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
@@ -91,8 +92,14 @@ export function createWorkshopCheckoutEventHandlers(params: {
   }
 
   const confirmIssueInvoice = async () => {
-    const issued = await handleIssueInvoiceInCheckout()
-    if (issued) params.setIsIssueConfirmOpen(false)
+    // Covers the whole discount-save-then-issue chain so the dialog cannot be cancelled mid-way.
+    params.setIsIssueConfirming(true)
+    try {
+      const issued = await handleIssueInvoiceInCheckout()
+      if (issued) params.setIsIssueConfirmOpen(false)
+    } finally {
+      params.setIsIssueConfirming(false)
+    }
   }
 
   const cancelIssueInvoice = () => params.setIsIssueConfirmOpen(false)

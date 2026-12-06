@@ -62,7 +62,7 @@ export function IssueInvoiceConfirmDialog({
           <AlertDialogDescription>{t('workshop:issueConfirm.finalNote')}</AlertDialogDescription>
         </AlertDialogHeader>
         <dl className='space-y-1 text-sm' data-testid='issue-confirm-summary'>
-          <SummaryRow label={t('workshop:issueConfirm.recipient')} value={recipientName(invoice?.customer)} />
+          <SummaryRow label={t('workshop:issueConfirm.recipient')} value={recipientName(invoice?.customer) || '–'} />
           {totals.discount > 0 && (
             <SummaryRow label={t('workshop:issueConfirm.discount')} value={`−${formatCurrency(totals.discount)}`} />
           )}

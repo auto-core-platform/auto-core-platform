@@ -25,6 +25,7 @@ import { getCatalogSourceBannerCopy } from "@/features/workshop/catalog-source-c
 import { toast } from "sonner";
 import { formattedCurrencyPattern } from "@/test/format-assertions";
 import { deWorkshop } from "@/test/de-workshop";
+import deCommon from "../../../../../locales/de/common.json" with { type: "json" };
 import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants";
 import { workshopScheduleDateOptions } from "./workshop-schedule-date";
 import errorsDe from "../../../../../locales/de/errors.json" with { type: "json" };
@@ -1859,6 +1860,44 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
       });
       expect(mockIssue).toHaveBeenCalledWith("inv-draft-1");
+      expect(mockUpdateDiscount.mock.invocationCallOrder[0]).toBeLessThan(mockIssue.mock.invocationCallOrder[0]);
+    });
+
+    // WHEN the discount save is still running after confirm THEN Cancel is disabled, so issue cannot follow a cancel.
+    it("blocks cancel while the discount is saved before issuing", async () => {
+      setupDefaultMocks({ ...completedOrder, invoice: { id: "inv-draft-1" } });
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: {
+          id: "inv-draft-1",
+          status: "DRAFT",
+          items: [
+            { id: "line-1", unit_price: 15, qty: 1, tax_rate: 21 },
+            { id: "line-2", unit_price: 80, qty: 0.5, tax_rate: 0 },
+          ],
+        },
+        isLoading: false,
+      });
+      let releaseDiscount: () => void = () => {};
+      const mockUpdateDiscount = vi.fn(
+        () => new Promise((resolve) => { releaseDiscount = () => resolve({}); }),
+      );
+      const mockIssue = vi.fn().mockResolvedValue({ id: "inv-draft-1", invoice_number: "RE-1" });
+      asMock(invoicesApi.useUpdateInvoiceDiscount).mockReturnValue(createMutationMock({ mutateAsync: mockUpdateDiscount }));
+      asMock(invoicesApi.useIssueInvoice).mockReturnValue(createMutationMock({ mutateAsync: mockIssue }));
+
+      renderComponent();
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+      fireEvent.change(screen.getAllByPlaceholderText("0")[0], { target: { value: "5" } });
+      fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
+      confirmIssueInDialog();
+
+      await waitFor(() => expect(mockUpdateDiscount).toHaveBeenCalled());
+      const dialog = screen.getByRole("alertdialog");
+      expect(within(dialog).getByRole("button", { name: deCommon.actions.cancel })).toBeDisabled();
+      expect(mockIssue).not.toHaveBeenCalled();
+
+      releaseDiscount();
+      await waitFor(() => expect(mockIssue).toHaveBeenCalledWith("inv-draft-1"));
     });
 
     // WHEN "Rechnung ausstellen" is clicked THEN a dialog names recipient and totals; Cancel issues nothing.
@@ -1885,7 +1924,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(summary).getByText("Erika Muster")).toBeInTheDocument();
       expect(within(summary).getByText(deWorkshop.issueConfirm.gross)).toBeInTheDocument();
 
-      fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: deCommon.actions.cancel }));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(mockIssue).not.toHaveBeenCalled();
     });

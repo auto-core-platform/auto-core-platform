@@ -230,7 +230,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           tax: checkout.checkoutTaxTotal,
           gross: checkout.checkoutGrossTotal,
         }}
-        isIssuing={checkout.issuePending}
+        isIssuing={checkout.isIssueConfirming || checkout.issuePending}
         onCancel={checkout.cancelIssueInvoice}
         onConfirm={() => void checkout.confirmIssueInvoice()}
       />
