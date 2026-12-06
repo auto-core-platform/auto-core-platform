@@ -92,7 +92,7 @@ export function loadBankInvoices(
           status: { in: BANK_OPEN_INVOICE_STATUSES },
           total_gross: { gt: 0 },
           payments: { none: { ...ownership, status: { in: PENDING } } },
-          ...lookup.filter,
+          AND: lookup.filter ? [lookup.filter] : undefined,
         };
   return db.invoice.findMany({
     orderBy: { id: 'asc' },

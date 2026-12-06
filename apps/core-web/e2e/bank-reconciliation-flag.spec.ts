@@ -962,6 +962,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
     await page.getByRole('button', { name: /RE-2026-0004/ }).click()
     const amount = page.getByLabel(manual.amountLabel)
     await expect(amount).toHaveValue('300,00')
+    await expect(page.getByRole('button', { name: /RE-2026-0004/ })).toHaveAttribute('aria-pressed', 'true')
     await attachShot(page, testInfo, 'bank-manual-match-picked-with-suggestion-de-1280')
 
     const confirmRequest = page.waitForRequest((request) => request.url().endsWith('/confirm'))
@@ -975,7 +976,21 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
 
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'RE-2026-0004' })
     await expect(toast).toBeVisible()
-    await attachShot(page, testInfo, 'bank-manual-match-confirmed-undo-toast-de-1280')
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeVisible()
+    // Wait until the slide-in animation has finished and the toast lies inside the viewport.
+    await expect
+      .poll(async () => {
+        const box = await toast.boundingBox()
+        const viewport = page.viewportSize()
+        return Boolean(box && viewport && box.y >= 0 && box.y + box.height <= viewport.height)
+      })
+      .toBe(true)
+    await page.waitForTimeout(500)
+    await testInfo.attach('bank-manual-match-confirmed-undo-toast-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
     const undoRequest = page.waitForRequest((request) => request.url().endsWith('/undo'))
     await toast.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }).click()
     expect((await undoRequest).postDataJSON()).toEqual({ expectedVersion: 2, allocationId: 'alloc-manual-1' })
