@@ -297,6 +297,7 @@ test.describe('Blueprint: Workshop Board', () => {
   for (const endpoint of ['/api/workshop/board/active', '/api/workshop/resources'] as const) {
     const slug = endpoint.split('/').pop()
     test(`WHEN ${endpoint} fails THEN an error with retry replaces the empty states and retry reloads`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       await setupBoardRoutes(page)
       let failing = true
@@ -323,6 +324,12 @@ test.describe('Blueprint: Workshop Board', () => {
       await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
       await expect(alert).toHaveCount(0)
       await expect(page.getByText(mockMechanic.name)).toBeVisible()
+      // Only the deliberate 500 on the failing endpoint (and the browser's console echo of it) is expected.
+      expect(errors.filter((e) => !e.includes(endpoint) && !e.includes('status of 500'))).toEqual([])
+      await testInfo.attach(`workshop-board-load-error-${slug}-retried-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   }
 
