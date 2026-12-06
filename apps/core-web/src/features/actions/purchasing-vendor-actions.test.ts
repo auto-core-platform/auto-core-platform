@@ -65,6 +65,15 @@ describe('purchase order lock actions (AUT-1555)', () => {
     expect(ids('PARTIAL')).toEqual(['purchaseOrder.edit'])
     expect(ids('COMPLETED')).toEqual([])
   })
+
+  it('offers delete item via Cmd+K only on drafts', () => {
+    const deleteIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
+      filterEntityActions([detail.deleteItem], accessForRole('ADMIN'), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
+    expect(deleteIds('DRAFT')).toEqual(['purchaseOrder.deleteItem'])
+    expect(deleteIds('SENT')).toEqual([])
+    expect(deleteIds('PARTIAL')).toEqual([])
+    expect(deleteIds('COMPLETED')).toEqual([])
+  })
 })
 
 describe('purchase order registry actions (Scenarios 1 & 3)', () => {

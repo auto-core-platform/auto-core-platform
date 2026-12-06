@@ -276,7 +276,7 @@
       "deleteItem": "Delete item",
       "lineActionsHeader": "Line actions",
       "editOrder": "Edit order",
-      "readOnlyCompleted": "Completed – read only. Create a new order to reorder.",
+      "readOnlyCompleted": "Read only",
       "editOrderConfirm": {
         "title": "Edit order?",
         "warning": "The vendor already has this order. Tell them about any changes.",

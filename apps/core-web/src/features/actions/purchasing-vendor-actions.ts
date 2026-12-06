@@ -160,7 +160,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     icon: Trash2,
     isAllowed: canManagePurchaseOrders,
     isEnabled: (po) =>
-      po.status !== 'COMPLETED' && po.items.some((item) => item.quantity_received === 0),
+      po.status === 'DRAFT' && po.items.some((item) => item.quantity_received === 0),
     children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
       po.items
         .filter((item) => item.quantity_received === 0)

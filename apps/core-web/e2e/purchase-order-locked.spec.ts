@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
+import { trackErrors } from "./utils/track-errors";
 import {
   createMockPurchaseOrder,
   createMockVendor,
@@ -44,6 +45,8 @@ async function mockOrder(page: Page, status: "SENT" | "COMPLETED") {
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), (route) =>
     route.fulfill({ json: createMockListResponse([vendor]) }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) =>
     route.fulfill({ json: createMockListResponse([]) }),
   );
@@ -67,8 +70,9 @@ for (const viewport of viewports) {
     test(`WHEN a completed order is opened THEN it is read-only without quick add or editable quantity (${viewport.name})`, async ({
       page,
     }, testInfo) => {
+      const errors = trackErrors(page);
       const writes = await mockOrder(page, "COMPLETED");
-      await page.goto(`/purchase-orders/${PO_ID}`);
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${PO_ID}`);
 
       await expect(page.getByRole("heading", { name: "PO-2026-0004", exact: true })).toBeVisible();
       await expect(page.getByTestId("po-read-only-note")).toHaveText(detail.readOnlyCompleted);
@@ -76,18 +80,21 @@ for (const viewport of viewports) {
       await expect(page.getByRole("button", { name: "12", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: detail.editOrder })).toHaveCount(0);
       expect(writes).toEqual([]);
+      await page.getByTestId("po-read-only-note").scrollIntoViewIfNeeded();
       if (viewport.width < 768) await expectNoPageScroll(page);
       await testInfo.attach(`po-completed-read-only-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      expect(errors).toEqual([]);
     });
 
     test(`WHEN a sent order is opened THEN changes need "Bestellung ändern" and the vendor warning (${viewport.name})`, async ({
       page,
     }, testInfo) => {
+      const errors = trackErrors(page);
       await mockOrder(page, "SENT");
-      await page.goto(`/purchase-orders/${PO_ID}`);
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${PO_ID}`);
 
       await expect(page.getByPlaceholder(detail.searchPartsPlaceholder)).toHaveCount(0);
       await expect(page.getByRole("button", { name: "12", exact: true })).toHaveCount(0);
@@ -97,6 +104,7 @@ for (const viewport of viewports) {
         const box = await editButton.boundingBox();
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
+      await editButton.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-sent-locked-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -117,6 +125,7 @@ for (const viewport of viewports) {
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      expect(errors).toEqual([]);
     });
   });
 }

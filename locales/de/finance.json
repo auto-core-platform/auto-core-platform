@@ -276,7 +276,7 @@
       "deleteItem": "Position löschen",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
-      "readOnlyCompleted": "Abgeschlossen – nur lesbar. Für Nachbestellungen eine neue Bestellung anlegen.",
+      "readOnlyCompleted": "Nur lesbar",
       "editOrderConfirm": {
         "title": "Bestellung ändern?",
         "warning": "Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.",
