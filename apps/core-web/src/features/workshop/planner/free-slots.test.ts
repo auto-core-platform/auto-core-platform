@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildSlotCreateHref,
+  formatSlotParts,
+  hoursToMinutes,
+  parseCreatePrefillParams,
+} from './free-slots'
+
+const slot = { bayId: 'bay-2', startAt: '2026-12-08T07:00:00.000Z', endAt: '2026-12-08T10:00:00.000Z' }
+
+describe('hoursToMinutes', () => {
+  it('accepts dot and comma decimals', () => {
+    expect(hoursToMinutes('3')).toBe(180)
+    expect(hoursToMinutes('2,5')).toBe(150)
+    expect(hoursToMinutes(' 1.5 ')).toBe(90)
+  })
+
+  it('rejects empty, non numeric and out of range input', () => {
+    expect(hoursToMinutes('')).toBeNull()
+    expect(hoursToMinutes('abc')).toBeNull()
+    expect(hoursToMinutes('0')).toBeNull()
+    expect(hoursToMinutes('13')).toBeNull()
+  })
+})
+
+describe('formatSlotParts', () => {
+  it('formats day and time range in the site timezone', () => {
+    const parts = formatSlotParts(slot, 'Europe/Vienna')
+    expect(parts.time).toBe('08:00–11:00')
+    expect(parts.day).toContain('8')
+  })
+})
+
+describe('slot create link', () => {
+  it('round-trips bay, start and end through the planner URL', () => {
+    const href = buildSlotCreateHref(slot, 'Europe/Vienna')
+    const url = new URL(href, 'https://app.test')
+    expect(url.pathname).toBe('/workshop/planner')
+    expect(url.searchParams.get('date')).toBe('2026-12-08')
+    expect(url.searchParams.get('action')).toBe('create')
+    expect(parseCreatePrefillParams(url.searchParams)).toEqual({
+      bayId: 'bay-2',
+      scheduledStartAt: slot.startAt,
+      scheduledEndAt: slot.endAt,
+    })
+  })
+
+  it('ignores incomplete or inverted prefill params', () => {
+    expect(parseCreatePrefillParams(new URLSearchParams('bayId=b'))).toBeNull()
+    expect(parseCreatePrefillParams(new URLSearchParams('bayId=b&start=x&end=y'))).toBeNull()
+    expect(
+      parseCreatePrefillParams(
+        new URLSearchParams(`bayId=b&start=${slot.endAt}&end=${slot.startAt}`),
+      ),
+    ).toBeNull()
+  })
+})

@@ -57,6 +57,7 @@ export const DE_WORKSHOP = {
     page: deWorkshop.capacity.page,
     cell: deWorkshop.capacity.cell,
     weekGrid: deWorkshop.capacity.weekGrid,
+    slots: deWorkshop.capacity.slots,
   },
   orderIntake: {
     title: deWorkshop.orderIntake.title,
