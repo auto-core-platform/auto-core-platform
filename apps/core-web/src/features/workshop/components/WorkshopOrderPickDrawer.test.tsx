@@ -147,7 +147,9 @@ describe('WorkshopOrderPickDrawer', () => {
 
     expect(screen.queryByLabelText(qtyLabel)).not.toBeInTheDocument()
     expect(container.ownerDocument.querySelector('[data-line-done="true"]')).not.toBeNull()
-    expect(screen.getByText(deWorkshop.pick.drawer.linePicked)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: deWorkshop.pick.drawer.linePicked })).toBeInTheDocument()
+    expect(screen.queryByText(deWorkshop.pick.drawer.linePicked)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll })).toBeDisabled()
     expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
   })
 

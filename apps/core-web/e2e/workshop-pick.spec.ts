@@ -327,7 +327,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
     const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
     await expect(dialog.locator('[data-line-done="true"]')).toBeVisible();
-    await expect(dialog.getByText(PICK.drawer.linePicked, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('img', { name: PICK.drawer.linePicked })).toBeVisible();
+    await expect(dialog.getByText(PICK.drawer.linePicked, { exact: true })).toHaveCount(0);
     await expect(dialog.locator('input[type="number"]')).toHaveCount(0);
     await expect(
       dialog

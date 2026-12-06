@@ -441,7 +441,7 @@ function WorkshopOrderPickDrawerBody({
               size='sm'
               className='max-md:min-h-11'
               onClick={handlePickAll}
-              disabled={requiredPartLines.length === 0 || pickPartsMutation.isPending}
+              disabled={totalOpenQuantity <= 0 || pickPartsMutation.isPending}
             >
               {t('pick.drawer.pickAll')}
             </Button>
@@ -498,8 +498,11 @@ function WorkshopOrderPickDrawerBody({
                     <TableCell className='px-2 sm:px-3'>
                       {line.openQuantity <= 0 ? (
                         <div className='flex h-11 items-center justify-end gap-1 text-sm sm:h-8'>
-                          <Check className='h-4 w-4 text-success' aria-hidden='true' />
-                          <span>{t('pick.drawer.linePicked')}</span>
+                          <Check
+                            className='h-4 w-4 text-success'
+                            role='img'
+                            aria-label={t('pick.drawer.linePicked')}
+                          />
                         </div>
                       ) : (
                       <Input
