@@ -25,10 +25,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -42,13 +40,14 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { TenantStatusField, type TenantStatus } from './TenantStatusField'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
 
 type TenantFormState = {
   name: string
   slug: string
   adminEmail: string
-  isActive: 'ACTIVE' | 'INACTIVE'
+  isActive: TenantStatus
 }
 
 const defaultTenantFormState: TenantFormState = {
@@ -112,6 +111,13 @@ function toEditFormState(tenant: PlatformTenant): TenantFormState {
     adminEmail: '',
     isActive: tenant.isActive ? 'ACTIVE' : 'INACTIVE',
   }
+}
+
+function isSignedInTenant(
+  tenant: PlatformTenant | null,
+  session: { activeTenant?: { id: string } | null } | undefined,
+) {
+  return tenant !== null && tenant.id === session?.activeTenant?.id
 }
 
 export default function PlatformTenantsPage() {
@@ -200,8 +206,7 @@ export default function PlatformTenantsPage() {
     return <Navigate to='/dashboard' replace />
   }
 
-  const isOwnTenant =
-    selectedTenant !== null && selectedTenant.id === sessionQuery.data?.activeTenant?.id
+  const isOwnTenant = isSignedInTenant(selectedTenant, sessionQuery.data)
 
   const inviteFirstAdmin = async (tenantId: string, email: string) => {
     try {
@@ -393,31 +398,11 @@ export default function PlatformTenantsPage() {
                 />
               </div>
 
-              <div className='space-y-2'>
-                <div className='flex items-center gap-2'>
-                  <Label htmlFor='tenant-edit-status'>{t('tenants.form.status')}</Label>
-                  {isOwnTenant ? (
-                    <InfoHint label={t('tenants.form.ownTenantHintLabel')}>
-                      {t('tenants.form.ownTenantHint')}
-                    </InfoHint>
-                  ) : null}
-                </div>
-                <Select
-                  value={editFormState.isActive}
-                  onValueChange={(nextStatus) => setEditFormState((previous) => ({
-                    ...previous,
-                    isActive: nextStatus as 'ACTIVE' | 'INACTIVE',
-                  }))}
-                >
-                  <SelectTrigger id='tenant-edit-status'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='ACTIVE'>{t('tenants.form.statusActive')}</SelectItem>
-                    <SelectItem value='INACTIVE' disabled={isOwnTenant}>{t('tenants.form.statusInactive')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <TenantStatusField
+                value={editFormState.isActive}
+                isOwnTenant={isOwnTenant}
+                onChange={(nextStatus) => setEditFormState((previous) => ({ ...previous, isActive: nextStatus }))}
+              />
 
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
