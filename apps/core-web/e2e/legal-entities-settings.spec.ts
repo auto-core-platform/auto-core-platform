@@ -390,6 +390,18 @@ test.describe('Legal entities seller settings', () => {
     test('WHEN IBAN has a wrong check digit and UID is too short THEN both fields show a hint and the valid fields still save', async ({
       page,
     }, testInfo) => {
+      const consoleErrors: string[] = [];
+      const pageErrors: string[] = [];
+      const failedResponses: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') consoleErrors.push(message.text());
+      });
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      page.on('response', (response) => {
+        if (response.url().includes('/api/legal-entities') && response.status() >= 400) {
+          failedResponses.push(`${response.status()} ${response.url()}`);
+        }
+      });
       const patches = await openForm(page, () => ({ status: 200, body: {} }));
 
       await page.getByLabel(f.street, { exact: true }).fill('Annenstraße 12');
@@ -410,6 +422,10 @@ test.describe('Legal entities seller settings', () => {
       expect(last).toMatchObject({ addressStreet: 'Annenstraße 12', addressZip: '8020', addressCity: 'Graz' });
       expect(last.iban ?? null).toBeNull();
       expect(last.vatId ?? null).toBeNull();
+      // AC 5: the whole flow produced no console errors, page errors or failed legal-entity requests.
+      expect(consoleErrors).toEqual([]);
+      expect(pageErrors).toEqual([]);
+      expect(failedResponses).toEqual([]);
 
       await testInfo.attach('legal-entity-invalid-iban-uid-de-1280', {
         body: await page.screenshot(),

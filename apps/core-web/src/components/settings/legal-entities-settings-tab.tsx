@@ -938,11 +938,13 @@ function LegalEntitySellerForm({
   const [form, setForm] = React.useState<SellerFormState>(() => toFormState(entity))
   const lastSavedFormRef = React.useRef<SellerFormState>(toFormState(entity))
   const [serverErrors, setServerErrors] = React.useState<SellerFieldErrors>({})
+  const serverErrorsRef = React.useRef(serverErrors)
   const updateMutationRef = React.useRef(updateMutation)
   const previousEntityIdRef = React.useRef(entity.id)
 
   React.useEffect(() => {
     updateMutationRef.current = updateMutation
+    serverErrorsRef.current = serverErrors
   })
 
   React.useEffect(() => {
@@ -963,6 +965,7 @@ function LegalEntitySellerForm({
         snapshot,
         saved: lastSavedFormRef.current,
         country: entity.country_iso,
+        serverErrors: serverErrorsRef.current,
         send: (sendable) =>
           updateMutationRef.current.mutateAsync(buildUpdatePayload(entity.id, sendable)),
         onServerIssues: setServerErrors,

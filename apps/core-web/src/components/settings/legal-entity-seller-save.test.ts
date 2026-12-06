@@ -17,6 +17,20 @@ describe('saveSellerSnapshot', () => {
     expect(result?.result).toBe('ok')
   })
 
+  it('does not send fields the server already rejected', async () => {
+    const send = vi.fn().mockResolvedValue('ok')
+    await saveSellerSnapshot({
+      snapshot: { ...saved, street: 'x', bic: 'BKAUATWW' },
+      saved,
+      country: 'AT',
+      serverErrors: { bic: 'LEGAL_ENTITY_BIC_INVALID' },
+      send,
+      onServerIssues: vi.fn(),
+    })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith({ ...saved, street: 'x' })
+  })
+
   it('sends nothing when only invalid fields changed', async () => {
     const send = vi.fn()
     const result = await saveSellerSnapshot({

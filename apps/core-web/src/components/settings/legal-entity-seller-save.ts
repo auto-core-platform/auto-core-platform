@@ -26,6 +26,8 @@ type SaveSellerSnapshotArgs<T extends SellerValidatedValues, TResult> = {
   snapshot: T
   saved: T
   country: 'AT' | 'DE'
+  /** Fields the server already rejected; they are not sent again until edited. */
+  serverErrors?: SellerFieldErrors
   send: (sendable: T) => Promise<TResult>
   onServerIssues: (errors: SellerFieldErrors) => void
 }
@@ -38,10 +40,11 @@ export async function saveSellerSnapshot<T extends SellerValidatedValues, TResul
   snapshot,
   saved,
   country,
+  serverErrors = {},
   send,
   onServerIssues,
 }: SaveSellerSnapshotArgs<T, TResult>): Promise<{ sent: T; result: TResult } | null> {
-  let blocked = validateSellerFields(snapshot, country)
+  let blocked = { ...serverErrors, ...validateSellerFields(snapshot, country) }
   for (let attempt = 0; ; attempt += 1) {
     const sent = withoutInvalidFields(snapshot, saved, blocked)
     if (JSON.stringify(sent) === JSON.stringify(saved)) return null
