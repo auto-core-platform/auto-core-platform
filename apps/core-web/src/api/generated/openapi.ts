@@ -1907,6 +1907,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_searchCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/confirm": {
         parameters: {
             query?: never;
@@ -9943,6 +9959,17 @@ export interface components {
         };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+        };
+        BankCandidateDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            customerName: string;
+            outstandingAmount: string;
+            suggestedAmount: string;
+        };
+        BankCandidatesDto: {
+            data: components["schemas"]["BankCandidateDto"][];
         };
         ConfirmBankAllocationDto: {
             /** Format: uuid */
@@ -20731,6 +20758,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankSuggestionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_searchCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCandidatesDto"];
                 };
             };
         };
