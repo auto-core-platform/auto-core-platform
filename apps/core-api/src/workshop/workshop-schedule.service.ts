@@ -317,12 +317,7 @@ export class WorkshopScheduleService {
     const mechanicId =
       dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
 
-    const windowChanged =
-      start.getTime() !== existing.scheduled_start_at?.getTime() ||
-      end.getTime() !== existing.scheduled_end_at?.getTime();
-    if (windowChanged) {
-      await this.assertDayOpen(start, tx);
-    }
+    await this.assertDayOpenIfMoved(existing, { start, end }, tx);
 
     return this.assertCanBook(
       {
@@ -338,11 +333,22 @@ export class WorkshopScheduleService {
     );
   }
 
-  /** Rejects a new window whose local start day is closed (weekday or holiday) at the active site. */
-  private async assertDayOpen(
-    start: Date,
+  /** Rejects a moved window whose local start day is closed (weekday or holiday) at the active site. */
+  private async assertDayOpenIfMoved(
+    existing: {
+      scheduled_start_at: Date | null;
+      scheduled_end_at: Date | null;
+    },
+    window: { start: Date; end: Date },
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
+    const { start, end } = window;
+    if (
+      start.getTime() === existing.scheduled_start_at?.getTime() &&
+      end.getTime() === existing.scheduled_end_at?.getTime()
+    ) {
+      return;
+    }
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const db = tx ?? this.prisma;
