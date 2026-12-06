@@ -139,40 +139,84 @@ describe('CustomerService', () => {
     await service.findAll('00123');
 
     expect(mockPrisma.externalIdMapping.findMany).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', entity_type: 'CUSTOMER', external_id: '00123' },
+      where: {
+        tenant_id: 'tenant-1',
+        entity_type: 'CUSTOMER',
+        external_id: '00123',
+      },
       select: { entity_id: true },
     });
     expect(customer.findMany.mock.calls[0][0].where).toMatchObject({
       tenant_id: 'tenant-1',
-      OR: expect.arrayContaining([{ id: { in: ['customer-1', 'customer-2'] } }]),
+      OR: expect.arrayContaining([
+        { id: { in: ['customer-1', 'customer-2'] } },
+      ]),
     });
   });
 
   it('loads legacy customer numbers for the whole page in one lookup', async () => {
-    customer.findMany.mockResolvedValue([{ id: 'customer-1' }, { id: 'customer-2' }]);
+    customer.findMany.mockResolvedValue([
+      { id: 'customer-1' },
+      { id: 'customer-2' },
+    ]);
     customer.count.mockResolvedValue(2);
     mockPrisma.externalIdMapping.findMany.mockResolvedValue([
-      { entity_id: 'customer-1', source_system: 'legacy_system:company_a', external_id: '00123' },
-      { entity_id: 'customer-2', source_system: 'legacy_system:company_b', external_id: '00123' },
+      {
+        entity_id: 'customer-1',
+        source_system: 'legacy_system:company_a',
+        external_id: '00123',
+      },
+      {
+        entity_id: 'customer-2',
+        source_system: 'legacy_system:company_b',
+        external_id: '00123',
+      },
     ]);
 
     const result = await service.findAll({ skip: 0, take: 25 });
 
     expect(result.data).toEqual([
-      { id: 'customer-1', legacy_ids: [{ source_system: 'legacy_system:company_a', external_id: '00123' }] },
-      { id: 'customer-2', legacy_ids: [{ source_system: 'legacy_system:company_b', external_id: '00123' }] },
+      {
+        id: 'customer-1',
+        legacy_ids: [
+          { source_system: 'legacy_system:company_a', external_id: '00123' },
+        ],
+      },
+      {
+        id: 'customer-2',
+        legacy_ids: [
+          { source_system: 'legacy_system:company_b', external_id: '00123' },
+        ],
+      },
     ]);
     expect(mockPrisma.externalIdMapping.findMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.externalIdMapping.findMany.mock.calls[0][0].where).toEqual({
-      tenant_id: 'tenant-1', entity_type: 'CUSTOMER', entity_id: { in: ['customer-1', 'customer-2'] },
+    expect(
+      mockPrisma.externalIdMapping.findMany.mock.calls[0][0].where,
+    ).toEqual({
+      tenant_id: 'tenant-1',
+      entity_type: 'CUSTOMER',
+      entity_id: { in: ['customer-1', 'customer-2'] },
     });
   });
 
   it('returns every source number on customer detail without exposing mapping internals', async () => {
-    customer.findFirst.mockResolvedValue({ id: 'customer-1', vehicles: [], workshop_orders: [], invoices: [] });
+    customer.findFirst.mockResolvedValue({
+      id: 'customer-1',
+      vehicles: [],
+      workshop_orders: [],
+      invoices: [],
+    });
     mockPrisma.externalIdMapping.findMany.mockResolvedValue([
-      { entity_id: 'customer-1', source_system: 'legacy_system:company_a', external_id: '00123' },
-      { entity_id: 'customer-1', source_system: 'legacy_system:company_b', external_id: '00456' },
+      {
+        entity_id: 'customer-1',
+        source_system: 'legacy_system:company_a',
+        external_id: '00123',
+      },
+      {
+        entity_id: 'customer-1',
+        source_system: 'legacy_system:company_b',
+        external_id: '00456',
+      },
     ]);
 
     const result = await service.findOne('customer-1');
@@ -412,7 +456,9 @@ describe('CustomerService', () => {
     mockPrisma.vehicleSale.count.mockResolvedValue(0);
     mockPrisma.vehicleParty.count.mockResolvedValue(1);
 
-    const error = await service.remove('c-1').catch((caught: unknown) => caught);
+    const error = await service
+      .remove('c-1')
+      .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConflictException);
     expect(error).toMatchObject({
       response: { code: 'CUSTOMER_HAS_VEHICLE_PARTIES' },
@@ -437,7 +483,9 @@ describe('CustomerService', () => {
     mockPrisma.vehicleSale.count.mockResolvedValue(0);
     mockPrisma.customerNote.count.mockResolvedValue(1);
 
-    const error = await service.remove('c-1').catch((caught: unknown) => caught);
+    const error = await service
+      .remove('c-1')
+      .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(BadRequestException);
     expect(error).toMatchObject({
       response: { code: 'CUSTOMER_RETENTION_BLOCKS_DELETE' },
@@ -1001,7 +1049,9 @@ describe('CustomerService', () => {
         .catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(ConflictException);
-      expect(error).toMatchObject({ response: { code: 'CUSTOMER_IS_BILL_TO' } });
+      expect(error).toMatchObject({
+        response: { code: 'CUSTOMER_IS_BILL_TO' },
+      });
       expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
         where: {
           tenant_id: 'tenant-1',
@@ -1030,6 +1080,20 @@ describe('CustomerService', () => {
       }
       mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     };
+
+    afterEach(() => {
+      for (const m of [
+        mockPrisma.salesOrder,
+        mockPrisma.workshopOrder,
+        mockPrisma.vehiclePurchase,
+        mockPrisma.vehicleSale,
+        mockPrisma.loanerBooking,
+        mockPrisma.tyreSet,
+        mockPrisma.legacyDocument,
+      ]) {
+        m.count.mockReset();
+      }
+    });
 
     it('counts delete blockers without a site_id filter', async () => {
       zeroAll();
@@ -1068,7 +1132,10 @@ describe('CustomerService', () => {
     });
 
     it.each([
+      ['salesOrder'],
+      ['workshopOrder'],
       ['vehiclePurchase'],
+      ['vehicleSale'],
       ['loanerBooking'],
       ['tyreSet'],
       ['legacyDocument'],
@@ -1076,7 +1143,14 @@ describe('CustomerService', () => {
       'blocks delete with CUSTOMER_HAS_ACTIVE_REFERENCES for %s in any site',
       async (model) => {
         zeroAll();
-        mockPrisma[model].count.mockResolvedValue(1);
+        if (model === 'workshopOrder') {
+          mockPrisma.workshopOrder.count.mockImplementation(
+            async (args: { where: { customer_id?: string } }) =>
+              args.where.customer_id === 'c-1' ? 1 : 0,
+          );
+        } else {
+          mockPrisma[model].count.mockResolvedValue(1);
+        }
 
         const error = await service
           .remove('c-1')
