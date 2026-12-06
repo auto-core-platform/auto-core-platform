@@ -423,6 +423,56 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.bill_to_customer_id).toBe(billTo.id);
   });
 
+  it('Anti-criterion (AUT-1879): WHEN the plate belongs to another customer THEN accept returns 409 with a code, creates no second vehicle and no order', async () => {
+    const { id } = await heldRequest();
+    const plateNormalized = `W${id.slice(0, 6).toUpperCase()}`;
+    const owner = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Max', last_name: 'Mustermann' },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: owner.id,
+        make: 'VW',
+        model: 'Golf VII',
+        year: 2018,
+        plate: 'W 123 AB',
+        plate_normalized: plateNormalized,
+      },
+    });
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH');
+    expect(
+      await prisma.vehicle.count({
+        where: { tenant_id: tenantId, plate_normalized: plateNormalized },
+      }),
+    ).toBe(1);
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+
+    // Explicit choice of the existing vehicle still works and still creates no duplicate.
+    const accepted = await post(salesToken, `${id}/accept`)
+      .send({ vehicleId: vehicle.id })
+      .expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (accepted.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order.vehicle_id).toBe(vehicle.id);
+    expect(
+      await prisma.vehicle.count({
+        where: { tenant_id: tenantId, plate_normalized: plateNormalized },
+      }),
+    ).toBe(1);
+  });
+
   it('Scenario 4: WHEN the expiry cron runs twice at once THEN each expired hold is released once', async () => {
     const expired = await Promise.all([
       heldRequest({ holdExpiresInMs: -60_000 }),

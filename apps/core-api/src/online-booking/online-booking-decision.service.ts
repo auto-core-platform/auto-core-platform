@@ -45,6 +45,7 @@ import {
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
+  ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
 
 type HeldRequest = WorkshopBookingRequest & {
@@ -71,6 +72,14 @@ function slotTaken(): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_SLOT_TAKEN_CODE,
     message: 'The slot is no longer free.',
+  });
+}
+
+function vehicleOwnerMismatch(vehicleId: string): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
+    message: 'A vehicle with this plate belongs to another customer.',
+    vehicleId,
   });
 }
 
@@ -361,11 +370,15 @@ export class OnlineBookingDecisionService {
       where: {
         tenant_id: tenantId,
         plate_normalized: request.plate_normalized,
-        OR: [{ customer_id: customerId }, { customer_id: null }],
       },
-      select: { id: true },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      select: { id: true, customer_id: true },
     });
     if (existing) {
+      // Never duplicate a plate held by another customer: staff pick the vehicle explicitly.
+      if (existing.customer_id && existing.customer_id !== customerId) {
+        throw vehicleOwnerMismatch(existing.id);
+      }
       return existing.id;
     }
     const created = await tx.vehicle.create({

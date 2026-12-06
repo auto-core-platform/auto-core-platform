@@ -1978,6 +1978,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "OPERATION_FENCED": {
       "public": true,
       "params": []
