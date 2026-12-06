@@ -2526,6 +2526,10 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_INVITE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_LAST_ADMIN": {
       "public": true,
       "params": []

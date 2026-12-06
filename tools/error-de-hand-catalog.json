@@ -712,6 +712,7 @@
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
   "ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH": "Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.",
   "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
+  "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
   "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
   "IMPORT_PACKAGE_VERSION_OVERLAP": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
