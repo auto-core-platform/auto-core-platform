@@ -554,6 +554,7 @@
     "RESULT_UNCONFIRMED": "Result unconfirmed.",
     "REVIEW_REQUIRED": "The preview expired or changed. Please review again.",
     "RRP_MISSING_FOR_MARGIN_RULE": "The recommended retail price is missing for the price calculation. Enter it or set a markup.",
+    "SALES_ORDER_INVOICED_LOCKED": "Sales order invoiced locked.",
     "SALES_PICK_EXCEEDS_LINE": "Pick quantity exceeds the ordered quantity.",
     "SALES_PICK_INSUFFICIENT_AVAILABLE": "Not enough free stock to pick this quantity.",
     "SALES_PICK_INVALID_QUANTITY": "Pick quantity must be greater than zero.",

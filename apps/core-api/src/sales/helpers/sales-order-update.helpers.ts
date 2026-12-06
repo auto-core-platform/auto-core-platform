@@ -53,6 +53,37 @@ export function assertSalesOrderStatusTransition(
   }
 }
 
+export const SALES_ORDER_INVOICED_LOCKED_CODE = 'SALES_ORDER_INVOICED_LOCKED';
+
+/** Once invoiced (or linked to an invoice), only notes may change: items, customer and vehicle are frozen. */
+export function assertSalesOrderContentEditable(
+  order: {
+    status: SalesOrderStatus;
+    customer_id: string;
+    vehicle_id: string | null;
+    invoice?: { id: string } | null;
+  },
+  dto: {
+    items?: unknown;
+    customer_id?: string;
+    vehicle_id?: string;
+  },
+): void {
+  const locked = order.status === SalesOrderStatus.INVOICED || !!order.invoice;
+  if (!locked) return;
+  const touchesContent =
+    dto.items !== undefined ||
+    (dto.customer_id !== undefined && dto.customer_id !== order.customer_id) ||
+    (dto.vehicle_id !== undefined && dto.vehicle_id !== order.vehicle_id);
+  if (touchesContent) {
+    throw new ConflictException({
+      code: SALES_ORDER_INVOICED_LOCKED_CODE,
+      message:
+        'An invoiced sales order cannot change items, customer or vehicle.',
+    });
+  }
+}
+
 export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,

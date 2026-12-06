@@ -494,6 +494,7 @@
   "REVIEW_REQUIRED": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
   "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
   "SAFETY_VEST": "Warnweste.",
+  "SALES_ORDER_INVOICED_LOCKED": "Fakturierter Kundenauftrag: Positionen, Kunde und Fahrzeug sind gesperrt.",
   "SCANNER_ALREADY_EXISTS": "Dieser Scanner-Eintrag existiert bereits.",
   "SCANNER_INSTALLATION_UNKNOWN": "Diese Scanner-Installation ist nicht eingerichtet.",
   "SCANNER_INTEGRATION_REVOKED": "Diese Scanner-Integration ist widerrufen.",
