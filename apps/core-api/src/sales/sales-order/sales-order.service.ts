@@ -326,6 +326,7 @@ export class SalesOrderService {
             tenantId,
             updateDto.siteId ?? order.site_id,
           ),
+          new Map(order.items.map((item) => [item.id, item.tax_rate])),
         )
       : undefined;
 

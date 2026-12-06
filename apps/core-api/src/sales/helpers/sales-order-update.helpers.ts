@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { LegalEntityCountry, Prisma, SalesOrderStatus } from '@prisma/client';
+import { assertPersistedSiteId } from '../../site/document-retarget.helpers.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   bindStatusUpdateMany,
@@ -80,26 +81,36 @@ export async function resolveSalesOrderTaxPolicy(
   tenantId: string,
   siteId: string | null | undefined,
 ): Promise<SalesOrderTaxPolicy> {
-  const site = siteId
-    ? await prisma.site.findFirst({
-        where: { id: siteId, tenant_id: tenantId },
-        select: { legal_entity: { select: { country_iso: true } } },
-      })
-    : null;
-  const country = site?.legal_entity.country_iso ?? LegalEntityCountry.AT;
+  const site = await prisma.site.findFirst({
+    where: {
+      id: assertPersistedSiteId(siteId, 'Sales order site is required'),
+      tenant_id: tenantId,
+    },
+    select: { legal_entity: { select: { country_iso: true } } },
+  });
+  if (!site) {
+    throw new NotFoundException('Sales order site not found');
+  }
+  const country = site.legal_entity.country_iso;
   return {
     allowedRates: SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY[country],
     defaultRate: SALES_ORDER_DEFAULT_TAX_RATE_BY_COUNTRY[country],
   };
 }
 
-/** Missing rate falls back to the default; an explicit 0 stays 0. */
+/**
+ * Missing rate keeps the line's stored rate, else the entity default; an explicit
+ * 0 stays 0. A line's stored rate stays valid when resent unchanged, so orders
+ * saved before the country list existed remain editable.
+ */
 export function resolveSalesOrderTaxRate(
   taxRate: number | null | undefined,
   policy: SalesOrderTaxPolicy,
+  storedRate?: Prisma.Decimal,
 ): Prisma.Decimal {
-  const rate = taxRate ?? policy.defaultRate;
-  if (!policy.allowedRates.includes(rate)) {
+  const rate = taxRate ?? storedRate?.toNumber() ?? policy.defaultRate;
+  const isStoredRate = storedRate !== undefined && storedRate.equals(rate);
+  if (!isStoredRate && !policy.allowedRates.includes(rate)) {
     throw new BadRequestException({
       code: SALES_ORDER_TAX_RATE_NOT_ALLOWED,
       message: `Tax rate ${rate} is not allowed for this legal entity`,
@@ -112,6 +123,7 @@ export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,
   taxPolicy: SalesOrderTaxPolicy,
+  storedRate?: Prisma.Decimal,
 ): SalesOrderItemCreateData {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price);
@@ -122,7 +134,7 @@ export function formatSalesOrderItem(
     description: item.description,
     quantity,
     unit_price: unitPrice,
-    tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy),
+    tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy, storedRate),
     total,
   };
 }
@@ -141,6 +153,7 @@ export async function prepareReplacementItems(
   tenantId: string,
   replacementItems: UpdateSalesOrderItemDto[],
   taxPolicy: SalesOrderTaxPolicy,
+  storedRates: ReadonlyMap<string, Prisma.Decimal> = new Map(),
 ): Promise<{ items: SalesOrderItemCreateData[]; totalAmount: Prisma.Decimal }> {
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
@@ -156,7 +169,12 @@ export async function prepareReplacementItems(
   await assertCatalogItemsBelongToTenant(prisma, catalogItemIds, tenantId);
 
   const items = replacementItems.map((item) => ({
-    ...formatSalesOrderItem(tenantId, item, taxPolicy),
+    ...formatSalesOrderItem(
+      tenantId,
+      item,
+      taxPolicy,
+      item.id ? storedRates.get(item.id) : undefined,
+    ),
     id: item.id ?? randomUUID(),
     generatedId: !item.id,
   }));

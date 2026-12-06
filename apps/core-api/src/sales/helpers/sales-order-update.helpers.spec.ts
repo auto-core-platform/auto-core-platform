@@ -12,11 +12,34 @@ import {
   assertNoDuplicateItemIds,
   prepareReplacementItems,
   reconcileSalesOrderItems,
+  resolveSalesOrderTaxPolicy,
   sumSalesOrderItemTotals,
 } from './sales-order-update.helpers.js';
 
 const AT_POLICY = { allowedRates: [20, 13, 10, 0], defaultRate: 20 };
 const DE_POLICY = { allowedRates: [19, 7, 0], defaultRate: 19 };
+
+describe('resolveSalesOrderTaxPolicy', () => {
+  const policyFor = (site: unknown) =>
+    resolveSalesOrderTaxPolicy(
+      { site: { findFirst: jest.fn().mockResolvedValue(site) } } as never,
+      'tenant-1',
+      'site-1',
+    );
+
+  it('uses the country of the site legal entity', async () => {
+    await expect(
+      policyFor({ legal_entity: { country_iso: 'DE' } }),
+    ).resolves.toEqual(DE_POLICY);
+  });
+
+  it('fails instead of falling back when the site is missing or unknown', async () => {
+    await expect(policyFor(null)).rejects.toThrow(NotFoundException);
+    await expect(
+      resolveSalesOrderTaxPolicy({ site: {} } as never, 'tenant-1', null),
+    ).rejects.toThrow(UnprocessableEntityException);
+  });
+});
 
 describe('sales-order-update.helpers', () => {
   describe('assertSalesOrderStatusTransition', () => {
@@ -88,6 +111,35 @@ describe('sales-order-update.helpers', () => {
       );
       expect(() => line(19, AT_POLICY)).toThrow(BadRequestException);
       expect(() => line(13, DE_POLICY)).toThrow(BadRequestException);
+    });
+
+    it('omitted rate keeps the stored line rate and a resent stored rate stays valid', () => {
+      const stored = new Prisma.Decimal(20);
+      const item = {
+        catalog_item_id: 'item-1',
+        description: 'Old DE line',
+        quantity: 1,
+        unit_price: 10,
+      };
+      expect(
+        formatSalesOrderItem('tenant-1', item, DE_POLICY, stored).tax_rate,
+      ).toEqual(stored);
+      expect(
+        formatSalesOrderItem(
+          'tenant-1',
+          { ...item, tax_rate: 20 },
+          DE_POLICY,
+          stored,
+        ).tax_rate,
+      ).toEqual(stored);
+      expect(() =>
+        formatSalesOrderItem(
+          'tenant-1',
+          { ...item, tax_rate: 13 },
+          DE_POLICY,
+          stored,
+        ),
+      ).toThrow(BadRequestException);
     });
 
     it('rejects a rate outside the allowed list with a coded 400', () => {
@@ -163,6 +215,36 @@ describe('sales-order-update.helpers', () => {
 
       expect(result.totalAmount).toEqual(new Prisma.Decimal(30));
       expect(result.items[0].catalog_item_id).toBe('item-1');
+    });
+
+    it('re-saves a DE order as the web form sends it: new line gets 19, stored 20 % line is kept', async () => {
+      prisma.catalogItem.count.mockResolvedValue(2);
+
+      const result = await prepareReplacementItems(
+        prisma as never,
+        'tenant-1',
+        [
+          {
+            id: 'line-1',
+            catalog_item_id: 'item-1',
+            description: 'Old',
+            quantity: 1,
+            unit_price: 10,
+          },
+          {
+            catalog_item_id: 'item-2',
+            description: 'New',
+            quantity: 1,
+            unit_price: 10,
+          },
+        ],
+        DE_POLICY,
+        new Map([['line-1', new Prisma.Decimal(20)]]),
+      );
+
+      expect(result.items.map((item) => Number(item.tax_rate))).toEqual([
+        20, 19,
+      ]);
     });
 
     it('rejects replacement items missing catalog_item_id', async () => {
