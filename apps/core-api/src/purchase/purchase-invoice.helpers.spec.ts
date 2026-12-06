@@ -24,6 +24,21 @@ describe('purchase-invoice.helpers', () => {
       expect(totals.size).toBe(2);
     });
 
+    it.each([-2, 0])(
+      'rejects quantity %s on a line with purchaseOrderItemId (PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE)',
+      (quantity) => {
+        expect.assertions(2);
+        try {
+          aggregatePoItemTotals([{ purchaseOrderItemId: 'poi-1', quantity }]);
+        } catch (e) {
+          expect(e).toBeInstanceOf(BadRequestException);
+          expect((e as BadRequestException).getResponse()).toMatchObject({
+            code: 'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+          });
+        }
+      },
+    );
+
     it('should return empty map when no lines have purchaseOrderItemId', () => {
       const lines = [
         { quantity: 2 },
@@ -168,11 +183,7 @@ describe('purchase-invoice.helpers', () => {
       }).not.toThrow();
 
       expect(() => {
-        validatePoItemsAvailability(
-          decimalPoItems,
-          exceedsPending,
-          'vendor-1',
-        );
+        validatePoItemsAvailability(decimalPoItems, exceedsPending, 'vendor-1');
       }).toThrow(BadRequestException);
     });
   });

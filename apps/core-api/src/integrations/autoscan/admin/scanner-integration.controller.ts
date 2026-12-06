@@ -24,6 +24,8 @@ import {
   ScannerRequestLogPageResponseDto,
   UpdateScannerIntegrationDto,
 } from './scanner-integration.dto.js';
+import { ScannerDuplicateWritePageResponseDto } from './scanner-duplicate-writes.dto.js';
+import { ScannerDuplicateWritesService } from './scanner-duplicate-writes.service.js';
 import { ScannerIntegrationService } from './scanner-integration.service.js';
 
 /**
@@ -33,7 +35,10 @@ import { ScannerIntegrationService } from './scanner-integration.service.js';
 @ApiTags('scanner-integrations')
 @Controller('scanner-integrations')
 export class ScannerIntegrationController {
-  constructor(private readonly integrations: ScannerIntegrationService) {}
+  constructor(
+    private readonly integrations: ScannerIntegrationService,
+    private readonly duplicateWrites: ScannerDuplicateWritesService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: ScannerIntegrationListResponseDto })
@@ -134,6 +139,15 @@ export class ScannerIntegrationController {
     @Param('linkId', ParseUUIDPipe) linkId: string,
   ): Promise<ScannerIntegrationResponseDto> {
     return this.integrations.removeUserLink(id, linkId);
+  }
+
+  /** "Mögliche Doppelbuchungen": flagged scanner writes of the tenant. Read only. */
+  @Get('duplicate-writes')
+  @ApiOkResponse({ type: ScannerDuplicateWritePageResponseDto })
+  listDuplicateWrites(
+    @Query() query: ListScannerRequestsQueryDto,
+  ): Promise<ScannerDuplicateWritePageResponseDto> {
+    return this.duplicateWrites.list(query.page, query.pageSize);
   }
 
   @Get(':id/requests')

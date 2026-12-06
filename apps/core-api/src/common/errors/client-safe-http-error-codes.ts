@@ -42,6 +42,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_DISABLED',
   'ONLINE_BOOKING_NOT_FOUND',
   'ONLINE_BOOKING_SLUG_TAKEN',
+  'PLATFORM_TENANT_NOT_FOUND',
+  'PLATFORM_TENANT_INACTIVE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -102,6 +104,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
+  'INVOICE_ITEM_DESCRIPTION_REQUIRED',
+  'INVOICE_ITEM_QUANTITY_INVALID',
+  'INVOICE_TOTAL_NEGATIVE',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -120,6 +125,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
+  'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
@@ -164,6 +170,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
+  'MECHANIC_TASK_PARTS_OPEN',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
@@ -264,6 +272,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ACP_RKSV_UNAVAILABLE',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
+  'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -592,6 +601,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
+  MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.

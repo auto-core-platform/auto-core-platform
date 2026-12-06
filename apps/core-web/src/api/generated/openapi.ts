@@ -5869,6 +5869,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformAdminController_inviteAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}": {
         parameters: {
             query?: never;
@@ -7680,6 +7696,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["ScannerIntegrationController_removeUserLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/duplicate-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_listDuplicateWrites"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10643,7 +10675,7 @@ export interface components {
             quantity: number;
             unitPrice: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
         };
         BoardTaskDto: {
@@ -10755,7 +10787,7 @@ export interface components {
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;
             standardAw?: number | null;
             actualHours?: number | null;
@@ -10919,7 +10951,7 @@ export interface components {
             qty: number;
             unitPrice: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
             sourceSystem?: string | null;
             externalOperationCode?: string | null;
@@ -11801,7 +11833,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED";
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12276,7 +12308,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         MechanicQueueItemDto: {
             taskId: string;
@@ -12317,7 +12349,9 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line is not yet issued and blocks completing the task. */
+            blocksCompletion: boolean;
         };
         MechanicTaskDetailDto: {
             taskId: string;
@@ -12335,6 +12369,8 @@ export interface components {
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
+            blockedByParts: boolean;
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -12422,7 +12458,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         RequestMediaUploadDto: {
             /**
@@ -14668,6 +14704,29 @@ export interface components {
             /** @description Lowercase slug used for tenant routing and lookup */
             slug: string;
         };
+        /** @enum {string} */
+        PlatformInviteRole: "OWNER" | "ADMIN";
+        InvitePlatformTenantAdminDto: {
+            email: string;
+            role: components["schemas"]["PlatformInviteRole"];
+        };
+        TenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         UpdatePlatformTenantDto: {
             name?: string;
             slug?: string;
@@ -14713,23 +14772,6 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
-        };
-        TenantMemberResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            userId: string;
-            email: string;
-            firstName?: string | null;
-            lastName?: string | null;
-            role: components["schemas"]["TenantMemberRole"];
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -17016,6 +17058,29 @@ export interface components {
              */
             userId: string;
         };
+        ScannerDuplicateWriteEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            operation: string;
+            userEmail: string;
+            /** Format: uuid */
+            catalogItemId: string;
+            articleNumber: string;
+            articleName: string;
+            quantity: string;
+            /** Format: date-time */
+            committedAt: string;
+            /** Format: date-time */
+            earlierCommittedAt: string | null;
+            /** Format: uuid */
+            movementGroupId: string | null;
+        };
+        ScannerDuplicateWritePageResponseDto: {
+            data: components["schemas"]["ScannerDuplicateWriteEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
         ScannerRequestLogEntryResponseDto: {
             /** Format: uuid */
             id: string;
@@ -18252,6 +18317,8 @@ export interface operations {
                 pageSize: string;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Contains match (case-insensitive) on bill number, internal number and vendor name. */
+                search?: string;
                 sortBy: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
@@ -18304,6 +18371,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                search?: string;
                 status?: string;
                 vendorId?: string;
             };
@@ -28618,6 +28686,31 @@ export interface operations {
             };
         };
     };
+    PlatformAdminController_inviteAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitePlatformTenantAdminDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                };
+            };
+        };
+    };
     PlatformAdminController_update: {
         parameters: {
             query?: never;
@@ -32137,6 +32230,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_listDuplicateWrites: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerDuplicateWritePageResponseDto"];
                 };
             };
         };

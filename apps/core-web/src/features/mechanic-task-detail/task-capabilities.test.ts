@@ -90,6 +90,19 @@ describe('buildTaskHeaderActionState', () => {
       switchPending: false,
       pausePending: true,
       completePending: false,
+      completeBlocked: false,
     })
+  })
+
+  it('carries the parts block into the complete button state', () => {
+    const capabilities = getTaskCapabilities({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true })
+    const pending = { isPending: false }
+    const state = buildTaskHeaderActionState(
+      capabilities,
+      { startTask: pending, switchTask: pending, pauseTask: pending, completeTask: pending },
+      true,
+    )
+    expect(state.canComplete).toBe(true)
+    expect(state.completeBlocked).toBe(true)
   })
 })

@@ -224,6 +224,11 @@
       "descriptionPlaceholder": "Service or item name",
       "searchPartAria": "Search part for line {{index}}",
       "removeLineAria": "Remove line {{index}}",
+      "errors": {
+        "description": "Description required",
+        "quantity": "Quantity must be > 0",
+        "totalNegative": "Total below 0. Use a credit note."
+      },
       "addLine": "Add line item"
     },
     "finalizeDialog": {

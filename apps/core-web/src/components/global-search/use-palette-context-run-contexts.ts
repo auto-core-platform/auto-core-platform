@@ -65,6 +65,9 @@ export function usePaletteContextRunContexts(
       onQuickAdd: (po: PurchaseOrderDetailActionRecord) => {
         openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderQuickAdd, location.pathname)
       },
+      onEdit: (po: PurchaseOrderDetailActionRecord) => {
+        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderEdit, location.pathname)
+      },
       onDeleteOrder: async (orderId: string) => {
         try {
           await deletePurchaseOrder.mutateAsync(orderId)
