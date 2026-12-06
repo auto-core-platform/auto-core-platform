@@ -115,7 +115,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         email_normalized: `hold-${id}@example.com`,
         plate: 'W 123 AB',
         plate_normalized: `W${id.slice(0, 6).toUpperCase()}`,
-        phone: options.phone ?? '+43 660 1234567',
+        // Unique per request: customers created by earlier accepts must not match later requests by phone.
+        phone:
+          options.phone ??
+          `+43 660 ${Math.floor(1000000 + Math.random() * 8999999)}`,
         vehicle_label: 'VW Golf',
         message: 'Brake noise',
         locale: 'de',

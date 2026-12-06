@@ -604,6 +604,39 @@ function sanitizeClientSafeFieldIssues(
   return issues.length > 0 ? issues : undefined;
 }
 
+const CANDIDATE_STRING_KEYS = [
+  'id',
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'blockLevel',
+] as const;
+
+/** Existing-customer candidates of a booking accept (AUT-1880): only the listed scalar fields are forwarded. */
+function sanitizeClientSafeCustomerCandidates(
+  value: unknown,
+): Array<Record<string, string | null>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows: Array<Record<string, string | null>> = [];
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.id !== 'string') {
+      continue;
+    }
+    const picked: Record<string, string | null> = {};
+    for (const key of CANDIDATE_STRING_KEYS) {
+      const field = row[key];
+      if (typeof field === 'string' || field === null) {
+        picked[key] = field;
+      }
+    }
+    rows.push(picked);
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -612,6 +645,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
 };
 
 /**
@@ -737,6 +771,14 @@ export function pickClientSafeHttpErrorStructuredDetails(
       );
       if (fieldIssues) {
         structured.field_issues = fieldIssues;
+      }
+    }
+    if (key === 'candidates') {
+      const candidates = sanitizeClientSafeCustomerCandidates(
+        responseBody.candidates,
+      );
+      if (candidates) {
+        structured.candidates = candidates;
       }
     }
   }
