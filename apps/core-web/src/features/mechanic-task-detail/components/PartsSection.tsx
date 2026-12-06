@@ -51,7 +51,7 @@ export function PartsSection({ partItems, isDone, blockedByParts, onRequestPart 
                     {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}
                   </span>
                   {lineItem.blocksCompletion && !isDone ? (
-                    <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
+                    <span className="text-xs font-medium text-warning">
                       {t('mechanic.taskDetail.parts.open')}
                     </span>
                   ) : null}
