@@ -512,6 +512,7 @@
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
       "totalQty": "Total Qty {{qty}}",
+      "shortage": "Shortage {{qty}}",
       "pickAll": "Pick All",
       "colPart": "Part",
       "colTask": "Task",

@@ -8514,6 +8514,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-availability": {
+      "get": {
+        "operationId": "WorkshopController_getPickAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shortage (Fehlmenge) per pickable part line at the active site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-parts": {
       "post": {
         "operationId": "WorkshopController_pickParts",
@@ -37179,6 +37210,44 @@
         "required": [
           "line",
           "lineItemsVersion"
+        ]
+      },
+      "WorkshopPickAvailabilityLineDto": {
+        "type": "object",
+        "properties": {
+          "workshopTaskLineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remaining": {
+            "type": "string",
+            "example": "2",
+            "description": "Quantity still to be picked."
+          },
+          "shortage": {
+            "type": "string",
+            "example": "1",
+            "description": "Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered."
+          }
+        },
+        "required": [
+          "workshopTaskLineItemId",
+          "remaining",
+          "shortage"
+        ]
+      },
+      "WorkshopPickAvailabilityResponseDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPickAvailabilityLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "PickWorkshopPartsLineDto": {

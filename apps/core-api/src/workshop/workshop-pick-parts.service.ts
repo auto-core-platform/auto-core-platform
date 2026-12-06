@@ -22,6 +22,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
+  calculatePickAvailability,
+  reserveMissingPickQuantities,
+} from './workshop-pick-auto-reserve.helpers.js';
+import {
   aggregateRequestedPicks,
   buildLedgerTransactions,
   buildMovedLines,
@@ -207,6 +211,26 @@ export class WorkshopPickPartsService {
     void this.siteContext;
   }
 
+  /** Fehlmenge per pickable line of the order at the active site, before anyone picks (read only). */
+  async getPickAvailability(orderId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const order = await this.prisma.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+      select: { id: true },
+    });
+    if (!order) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
+    const lines = await calculatePickAvailability(
+      this.prisma,
+      tenantId,
+      siteId,
+      order.id,
+    );
+    return { lines };
+  }
+
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
     return this.executePick(
       orderId,
@@ -277,6 +301,16 @@ export class WorkshopPickPartsService {
           movedLines: [] as MovedLineResult[],
         };
       }
+      await reserveMissingPickQuantities(
+        tx,
+        this.atpService,
+        lockRowsFn,
+        tenantId,
+        siteId,
+        lines,
+        reservationsByLine,
+        picks,
+      );
       const plans = await buildStagePlans(
         tx,
         tenantId,

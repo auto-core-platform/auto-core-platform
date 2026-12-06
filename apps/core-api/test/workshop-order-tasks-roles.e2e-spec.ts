@@ -253,7 +253,8 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     return signCatalogHitPayload(claims);
   }
 
-  async function createPickFixture() {
+  async function createPickFixture(options: { reserve?: boolean; onHand?: number } = {}) {
+    const { reserve = true, onHand = 1 } = options;
     const { orderId, taskId } = await createTestOrderAndTask();
     const stamp = `${Date.now()}-${randomUUID().slice(0, 8)}`;
     const bin = await prisma.storageLocation.create({
@@ -296,23 +297,25 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         catalog_item_id: catalogItem.id,
       },
     });
-    await prisma.partsReservation.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_task_line_item_id: line.id,
-        location_id: bin.id,
-        kind: 'ON_HAND',
-        quantity: 1,
-      },
-    });
+    if (reserve) {
+      await prisma.partsReservation.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_line_item_id: line.id,
+          location_id: bin.id,
+          kind: 'ON_HAND',
+          quantity: 1,
+        },
+      });
+    }
     await prisma.inventoryStock.create({
       data: {
         tenant_id: tenantId,
         catalog_item_id: catalogItem.id,
         site_id: siteId,
         location_id: bin.id,
-        quantity_on_hand: 1,
-        quantity_reserved: 1,
+        quantity_on_hand: onHand,
+        quantity_reserved: reserve ? 1 : 0,
       },
     });
     return { orderId, lineId: line.id, toteId: tote.id, catalogItemId: catalogItem.id };
@@ -467,6 +470,76 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         expect(Number(stock?.quantity_on_hand)).toBe(1);
       },
     );
+  });
+
+  describe('POST /api/workshop/orders/:id/pick-parts without a prior reservation (AUT-2038)', () => {
+    it('reserves free stock, stages it to the tote and marks the line STAGED', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+
+      await api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${backOfficeTokens[0][1]()}`)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+        })
+        .expect(201);
+
+      const reservations = await prisma.partsReservation.findMany({
+        where: { tenant_id: tenantId, workshop_task_line_item_id: fixture.lineId },
+      });
+      expect(reservations).toHaveLength(1);
+      expect(reservations[0]).toMatchObject({ kind: 'ON_HAND', status: 'STAGED' });
+      expect(Number(reservations[0]?.quantity_staged)).toBe(1);
+      const transactions = await prisma.inventoryTransaction.findMany({
+        where: {
+          tenant_id: tenantId,
+          item_id: fixture.catalogItemId,
+          parts_reservation_id: reservations[0]?.id,
+        },
+      });
+      expect(transactions.map((entry) => entry.type).sort()).toEqual([
+        'TRANSFER_IN',
+        'TRANSFER_OUT',
+      ]);
+      const line = await prisma.workshopTaskLineItem.findFirst({
+        where: { tenant_id: tenantId, id: fixture.lineId },
+      });
+      expect(line?.part_execution_status).toBe('STAGED');
+      const bin = await prisma.inventoryStock.findFirst({
+        where: {
+          tenant_id: tenantId,
+          catalog_item_id: fixture.catalogItemId,
+          location: { type: 'bin' },
+        },
+      });
+      expect(Number(bin?.quantity_on_hand)).toBe(2);
+      expect(Number(bin?.quantity_reserved)).toBe(0);
+    });
+
+    it('answers PICK_STOCK_SHORTAGE and reserves nothing when the site has no stock', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 0 });
+
+      const res = await api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${backOfficeTokens[0][1]()}`)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+        })
+        .expect(422);
+
+      expect(res.body).toMatchObject({
+        code: 'PICK_STOCK_SHORTAGE',
+        missing: '1',
+        available: '0',
+      });
+      expect(
+        await prisma.partsReservation.count({
+          where: { tenant_id: tenantId, workshop_task_line_item_id: fixture.lineId },
+        }),
+      ).toBe(0);
+    });
   });
 
   describe('PATCH /api/workshop/orders/:orderId/tasks/:taskId/line-items (replaceTaskLineItems)', () => {
