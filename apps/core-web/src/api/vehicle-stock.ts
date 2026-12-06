@@ -143,6 +143,8 @@ export type VehicleStockRow = {
   inventory_role: string
   mileage: number | null
   draft_purchase_id?: string | null
+  /** Open campaigns and recalls; the list flags the vehicle. */
+  open_notice_count?: number
   location?: { id: string; name: string } | null
   reserved_for_customer?: {
     id: string

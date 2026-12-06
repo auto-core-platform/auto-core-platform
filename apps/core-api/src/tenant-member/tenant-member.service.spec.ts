@@ -39,6 +39,11 @@ const mockPrisma = {
   tenantMember: {
     delete: jest.fn(),
     updateMany: jest.fn(),
+    // remove() re-reads the member under the tenant lock: same row as the system client returns.
+    findFirst: jest.fn((args: unknown) =>
+      mockSystemPrisma.tenantMember.findFirst(args),
+    ),
+    count: jest.fn((args: unknown) => mockSystemPrisma.tenantMember.count(args)),
   },
   savedView: {
     deleteMany: jest.fn(),

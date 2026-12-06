@@ -69,7 +69,10 @@ export class WorkshopCapacityService {
       addIsoDays(weekStart, index),
     );
     const from = localMidnightUtc(timezone, weekStart);
-    const to = localMidnightUtc(timezone, addIsoDays(weekStart, 7));
+    const to = localMidnightUtc(
+      timezone,
+      addIsoDays(weekStart, CAPACITY_DAY_COUNT),
+    );
 
     // Earlier starts are only needed when the week shows today: toCapacityOrderRow
     // carries them over to it; other weeks keep the lower bound.

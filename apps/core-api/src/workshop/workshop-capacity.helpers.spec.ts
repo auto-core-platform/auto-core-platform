@@ -302,14 +302,7 @@ describe('workshop-capacity.helpers', () => {
     const week = {
       timezone: 'Europe/Vienna',
       today: '2026-10-14',
-      dates: [
-        '2026-10-12',
-        '2026-10-13',
-        '2026-10-14',
-        '2026-10-15',
-        '2026-10-16',
-        '2026-10-17',
-      ],
+      dates: ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'],
     };
 
     function source(
@@ -329,6 +322,30 @@ describe('workshop-capacity.helpers', () => {
         ...overrides,
       };
     }
+
+    it('keeps a Sunday order in the week and counts every order of the week once', () => {
+      const sunday = toCapacityOrderRow(
+        source({ id: 'o-sun', scheduled_start_at: new Date('2026-10-18T08:00:00.000Z') }),
+        week,
+      );
+      const monday = toCapacityOrderRow(source({ id: 'o-mon' }), week);
+      const rows = [sunday, monday].filter((row) => row !== null);
+
+      expect(sunday).toMatchObject({ orderId: 'o-sun', localDate: '2026-10-18' });
+      expect(rows).toHaveLength(2);
+
+      const closedSunday = {
+        date: '2026-10-18',
+        hours: { isClosed: true, openTime: null, closeTime: null, holidayName: null },
+      } as unknown as Parameters<typeof buildCapacityBays>[0]['days'][number];
+      const [bay1] = buildCapacityBays({
+        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 1 }],
+        days: [closedSunday],
+        orders: rows,
+      });
+      expect(bay1.days[0].orders.map((order) => order.orderId)).toEqual(['o-sun']);
+      expect(bay1.days[0]).toMatchObject({ capacityHours: 0, isOverbooked: true });
+    });
 
     it('counts a timed order on its local day in the site timezone and sums every task', () => {
       // 22:30Z on Monday is 00:30 on Tuesday in Vienna (CEST).
@@ -449,7 +466,7 @@ describe('workshop-capacity.helpers', () => {
       expect(toCapacityOrderRow(source({ bay_id: null }), week)).toBeNull();
       expect(
         toCapacityOrderRow(
-          source({ scheduled_start_at: new Date('2026-10-18T06:00:00.000Z') }),
+          source({ scheduled_start_at: new Date('2026-10-19T06:00:00.000Z') }),
           week,
         ),
       ).toBeNull();
