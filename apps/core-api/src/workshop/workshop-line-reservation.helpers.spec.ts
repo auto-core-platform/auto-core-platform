@@ -58,6 +58,7 @@ function openReservation(overrides: Row = {}): Row {
     status: PartsReservationStatus.OPEN,
     kind: PartsReservationKind.ON_HAND,
     location_id: 'bin-a',
+    createdAt: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
   };
 }
@@ -239,6 +240,63 @@ describe('workshop line reservations (AUT-2038)', () => {
         { stockId: 'stock-a', quantity: dec(1) },
         tx,
       );
+    });
+
+    describe('with a requisition reservation on the same line', () => {
+      const requisition = () =>
+        openReservation({
+          id: 'reservation-req',
+          kind: PartsReservationKind.REQUISITION,
+          quantity: dec(2),
+          location_id: null,
+          createdAt: new Date('2026-02-01T00:00:00Z'),
+        });
+      const mixedLine = { ...line, quantity: dec(6) };
+
+      it.each([
+        ['shrinks to 3: gives back 3 of the on-hand 4', 3, dec(1)],
+        ['shrinks to 2: gives back all 4 on-hand', 2, dec(0)],
+      ])('%s', async (_name, newQuantity, remaining) => {
+        const tx = buildTx({ reservations: [openReservation(), requisition()] });
+
+        await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
+          tenantId: 't-1',
+          siteId: 's-1',
+          line: mixedLine,
+          newQuantity: dec(newQuantity),
+        });
+
+        expect(tx.partsReservation.updateMany).toHaveBeenCalledTimes(1);
+        expect(tx.partsReservation.updateMany).toHaveBeenCalledWith({
+          where: expect.objectContaining({ id: 'reservation-1' }),
+          data: remaining.eq(0)
+            ? { quantity: 0, status: PartsReservationStatus.CANCELLED }
+            : { quantity: remaining },
+        });
+        expect(atp.releaseOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-a', quantity: dec(4).sub(remaining) },
+          tx,
+        );
+      });
+
+      it('grows to 7: books only the 1 missing piece instead of failing the edit', async () => {
+        const tx = buildTx({
+          freeStock: 5,
+          reservations: [openReservation(), requisition()],
+        });
+
+        await syncLineReservationQuantity(tx as never, atp as never, lockRows, {
+          tenantId: 't-1',
+          siteId: 's-1',
+          line: mixedLine,
+          newQuantity: dec(7),
+        });
+
+        expect(atp.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-a', quantity: dec(1) },
+          tx,
+        );
+      });
     });
 
     it('leaves a line without any reservation to the pick-time fallback', async () => {

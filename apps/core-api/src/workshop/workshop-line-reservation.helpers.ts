@@ -6,6 +6,11 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
+import {
+  getRemainingCommitment,
+  isActiveSlice,
+} from '../parts-requisition/parts-requisition.helpers.js';
+import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
 import { tryReserveLineQuantity } from './workshop-pick-auto-reserve.helpers.js';
 import type { LockRowsFn } from './workshop-pick-allocation.helpers.js';
 
@@ -174,30 +179,28 @@ export async function syncLineReservationQuantity(
   if (!line.catalog_item_id) {
     return;
   }
-  const reservations = await tx.partsReservation.findMany({
-    where: {
-      tenant_id: tenantId,
-      workshop_task_line_item_id: line.id,
-      kind: PartsReservationKind.ON_HAND,
-      status: { in: ACTIVE_ON_HAND },
-    },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      id: true,
-      quantity: true,
-      quantity_received: true,
-      status: true,
-      location_id: true,
-    },
-  });
-  if (reservations.length === 0) {
+  const all = await findLineReservations(tx, tenantId, line.id);
+  const onHand = all.filter(
+    (reservation) =>
+      reservation.kind === PartsReservationKind.ON_HAND &&
+      ACTIVE_ON_HAND.includes(reservation.status),
+  );
+  if (onHand.length === 0) {
     return;
   }
-  const reserved = reservations.reduce(
-    (sum, reservation) => sum.add(reservation.quantity),
+  // Same basis as assertLineAllocationFits: consumed plus the active commitment of every kind (also requisitions).
+  const committed = all.reduce(
+    (sum, reservation) =>
+      sum
+        .add(reservation.quantity_consumed)
+        .add(
+          isActiveSlice(reservation)
+            ? getRemainingCommitment(reservation)
+            : new Decimal(0),
+        ),
     new Decimal(0),
   );
-  const delta = newQuantity.sub(reserved);
+  const delta = newQuantity.sub(committed);
   if (delta.gt(0)) {
     await tryReserveLineQuantity(tx, atp, lockRows, {
       tenantId,
@@ -207,6 +210,9 @@ export async function syncLineReservationQuantity(
     });
     return;
   }
+  const reservations = [...onHand].sort(
+    (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+  );
   let excess = delta.neg();
   for (const reservation of reservations) {
     if (excess.lte(0)) {

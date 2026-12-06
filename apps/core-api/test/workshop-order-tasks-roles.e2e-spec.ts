@@ -612,6 +612,42 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     });
   });
 
+  describe('GET /api/workshop/orders/:id/pick-availability (AUT-2038)', () => {
+    it('refuses TECH with 403', async () => {
+      const { orderId } = await createTestOrder();
+      await api()
+        .get(`/api/workshop/orders/${orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${techToken}`)
+        .expect(403);
+    });
+
+    it.each(backOfficeTokens)('allows %s and reports the Fehlmenge', async (_role, getToken) => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 0 });
+
+      const res = await api()
+        .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${getToken()}`)
+        .expect(200);
+
+      expect(res.body.lines).toEqual([
+        { workshopTaskLineItemId: fixture.lineId, remaining: '1', shortage: '1' },
+      ]);
+    });
+
+    it('reports no shortage when the site has free stock', async () => {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+
+      const res = await api()
+        .get(`/api/workshop/orders/${fixture.orderId}/pick-availability`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.lines).toEqual([
+        { workshopTaskLineItemId: fixture.lineId, remaining: '1', shortage: '0' },
+      ]);
+    });
+  });
+
   describe('POST /api/workshop/orders/:id/pick-parts without a prior reservation (AUT-2038)', () => {
     const pickOne = (
       fixture: { orderId: string; toteId: string; lineId: string },
