@@ -196,6 +196,25 @@ describe('HrAttendanceService', () => {
       });
     });
 
+    it('rejects a self punch when a later event exists (AUT-1375) and stores nothing', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const attempt = service.punchMe(AttendanceEventType.PAUSE);
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+      });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-1' },
+        }),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
     it('PAUSE while CLOCKED_OUT returns 409 Conflict', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_OUT,
@@ -334,6 +353,29 @@ describe('HrAttendanceService', () => {
           occurred_at: new Date('2026-08-22T17:00:00Z'),
         }),
       });
+    });
+
+    it('rejects a manager punch without occurredAt when a later event exists (AUT-1375)', async () => {
+      prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const attempt = service.punchEmployee({
+        employeeId: 'emp-2',
+        type: AttendanceEventType.PAUSE,
+      });
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' },
+      });
+      expect(prisma.attendanceEvent.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-2' },
+        }),
+      );
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException if target employee is not found', async () => {

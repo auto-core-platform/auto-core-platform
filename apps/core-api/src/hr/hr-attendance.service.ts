@@ -201,6 +201,8 @@ export class HrAttendanceService {
 
         const currentState = deriveAttendanceState(lastEvent?.type);
         const allowed = ALLOWED_NEXT[currentState];
+        const now = new Date();
+        assertNotBeforeLastEvent(lastEvent, now);
 
         if (!allowed.includes(type)) {
           throw new ConflictException(
@@ -208,9 +210,8 @@ export class HrAttendanceService {
           );
         }
 
-        const occurredAt = new Date();
         if (STOPS_LABOR_TIME.includes(type)) {
-          await this.closeOpenLaborEntries(tx, tenantId, me.id, occurredAt);
+          await this.closeOpenLaborEntries(tx, tenantId, me.id, now);
         }
 
         return tx.attendanceEvent.create({
@@ -219,7 +220,7 @@ export class HrAttendanceService {
             employee_id: me.id,
             type,
             source: AttendanceEventSource.SELF,
-            occurred_at: occurredAt,
+            occurred_at: now,
             note: note ?? null,
           },
         });
@@ -398,6 +399,10 @@ export class HrAttendanceService {
           orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
         });
 
+        if (!dto.occurredAt) {
+          assertNotBeforeLastEvent(lastEvent, new Date());
+        }
+
         const currentState = deriveAttendanceState(lastEvent?.type);
         const allowed = ALLOWED_NEXT[currentState];
 
@@ -447,5 +452,14 @@ export class HrAttendanceService {
       state: newState,
       event: mapAttendanceEvent(event),
     };
+  }
+}
+
+function assertNotBeforeLastEvent(
+  lastEvent: { occurred_at: Date } | null,
+  occurredAt: Date,
+): void {
+  if (lastEvent && occurredAt <= lastEvent.occurred_at) {
+    throw new ConflictException({ code: 'HR_ATTENDANCE_LATER_EVENT_EXISTS' });
   }
 }
