@@ -69,6 +69,7 @@ function buildBays(): WorkshopCapacityBay[] {
         plate: 'W-CAP-1',
         plannedLaborHours: 2.5,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
+        carriedOverFrom: null,
       },
       {
         orderId: 'order-2',
@@ -78,6 +79,7 @@ function buildBays(): WorkshopCapacityBay[] {
         plate: 'W-CAP-2',
         plannedLaborHours: 4,
         scheduledStartAt: '2026-10-12T08:00:00.000Z',
+        carriedOverFrom: null,
       },
     ],
   }
@@ -95,6 +97,7 @@ function buildBays(): WorkshopCapacityBay[] {
         plate: null,
         plannedLaborHours: 10,
         scheduledStartAt: '2026-10-13T06:00:00.000Z',
+        carriedOverFrom: null,
       },
     ],
   }
@@ -111,6 +114,7 @@ function buildBays(): WorkshopCapacityBay[] {
         plate: 'W-SUN',
         plannedLaborHours: 3,
         scheduledStartAt: '2026-10-18T08:00:00.000Z',
+        carriedOverFrom: null,
       },
     ],
   }
@@ -248,6 +252,61 @@ describe('WorkshopCapacityPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
     expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it('marks carried-over orders on today: overdue when scheduled, occupied when on the floor', () => {
+    const today = emptyCell('2026-10-13', 9.5)
+    mockCapacity({
+      data: buildWeek([
+        {
+          id: 'bay-1',
+          name: 'Bay 1',
+          sortOrder: 1,
+          days: dayDefinitions.map((day) =>
+            day.date === '2026-10-13'
+              ? {
+                  ...today,
+                  bookedHours: 5,
+                  freeHours: 4.5,
+                  orders: [
+                    {
+                      orderId: 'late',
+                      orderNumber: 'WO-LATE',
+                      status: 'SCHEDULED' as const,
+                      occupancyKind: 'BOOKING' as const,
+                      plate: 'W-LATE',
+                      plannedLaborHours: 2,
+                      scheduledStartAt: '2026-10-12T06:00:00.000Z',
+                      carriedOverFrom: '2026-10-12',
+                    },
+                    {
+                      orderId: 'busy',
+                      orderNumber: 'WO-BUSY',
+                      status: 'IN_PROGRESS' as const,
+                      occupancyKind: 'BOOKING' as const,
+                      plate: 'W-BUSY',
+                      plannedLaborHours: 3,
+                      scheduledStartAt: '2026-10-05T06:00:00.000Z',
+                      carriedOverFrom: '2026-10-05',
+                    },
+                  ],
+                }
+              : emptyCell(day.date, day.capacityHours),
+          ),
+        },
+      ]),
+    })
+    renderPage()
+
+    expect(screen.getByText('Überfällig seit 12.10.2026')).toBeInTheDocument()
+    expect(screen.getByText('Belegt seit 05.10.2026')).toBeInTheDocument()
+    expect(screen.getAllByTestId('capacity-chip-carried-over')).toHaveLength(2)
+  })
+
+  it('shows no carried-over marker for orders on their planned day', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('capacity-chip-carried-over')).not.toBeInTheDocument()
   })
 
   it('offers a site selector for the sites the user can access', () => {

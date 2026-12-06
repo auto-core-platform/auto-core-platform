@@ -459,4 +459,91 @@ describe('WorkshopPlannerService', () => {
       expect(result.bookings[0]).not.toHaveProperty('tyreSets');
     });
   });
+  describe('findNextSlots', () => {
+    const SITE_ID = 'site-1';
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2026-12-08T06:00:00.000Z') });
+      mockSiteContext.getSiteId.mockResolvedValue(SITE_ID);
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('proposes distinct earliest slots with the bay name for the active site', async () => {
+      const result = await service.findNextSlots({ durationMinutes: 180 });
+
+      expect(result.timezone).toBe('Europe/Vienna');
+      expect(result.durationMinutes).toBe(180);
+      expect(result.slots).toHaveLength(5);
+      expect(result.slots[0]).toEqual({
+        bayId: 'bay-1',
+        bayName: 'Bay 1',
+        startAt: '2026-12-08T06:30:00.000Z',
+        endAt: '2026-12-08T09:30:00.000Z',
+      });
+      expect(result.slots[1].startAt).toBe('2026-12-08T09:30:00.000Z');
+      expect(settingsService.getSettingsForSite).toHaveBeenCalledWith(
+        TENANT_ID,
+        SITE_ID,
+      );
+    });
+
+    it('skips a booked bay window and never returns slots in the past', async () => {
+      jest.setSystemTime(new Date('2026-12-08T07:10:00.000Z'));
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        {
+          id: 'order-1',
+          order_number: 'WO-1',
+          status: WorkshopOrderStatus.SCHEDULED,
+          bay_id: 'bay-1',
+          mechanic_id: null,
+          scheduled_start_at: new Date('2026-12-08T08:00:00.000Z'),
+          scheduled_end_at: new Date('2026-12-08T11:00:00.000Z'),
+          vehicle: { id: 'v-1', make: 'VW', model: 'Golf', year: 2020 },
+        },
+      ]);
+
+      const result = await service.findNextSlots({
+        durationMinutes: 120,
+        fromDate: '2026-12-08',
+        limit: 1,
+      });
+
+      expect(result.slots).toHaveLength(1);
+      expect(
+        new Date(result.slots[0].startAt).getTime(),
+      ).toBeGreaterThanOrEqual(new Date('2026-12-08T11:00:00.000Z').getTime());
+    });
+
+    it('starts today when fromDate lies in the past', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 60,
+        fromDate: '2026-10-01',
+        limit: 1,
+      });
+
+      expect(result.slots).toHaveLength(1);
+      expect(result.slots[0].startAt).toBe('2026-12-08T06:30:00.000Z');
+    });
+
+    it('returns an empty list when the site has no bays', async () => {
+      mockPrisma.bay.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.findNextSlots({ durationMinutes: 60 }),
+      ).resolves.toEqual({
+        timezone: 'Europe/Vienna',
+        durationMinutes: 60,
+        slots: [],
+      });
+    });
+
+    it('rejects an impossible fromDate', async () => {
+      await expect(
+        service.findNextSlots({ durationMinutes: 60, fromDate: '2026-02-31' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
 });

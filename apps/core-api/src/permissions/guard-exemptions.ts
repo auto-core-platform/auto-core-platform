@@ -79,7 +79,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'WorkshopOrderReadyEmailController',
   'WorkshopOrderTasksController',
   'WorkshopPackageLineController',
-  'WorkshopPlannerController',
   'WorkshopSettingsController',
   'WorkshopWaitingTasksController',
 ];

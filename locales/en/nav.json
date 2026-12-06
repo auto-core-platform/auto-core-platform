@@ -208,6 +208,10 @@
         "heading": "Tyres",
         "label": "Open tyre preparation",
         "description": "Tyre jobs of the target day."
+      },
+      "findFreeSlot": {
+        "label": "Free slot 3 h",
+        "description": "Find the next free 3-hour windows."
       }
     }
   },
