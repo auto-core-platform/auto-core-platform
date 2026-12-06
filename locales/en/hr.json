@@ -130,6 +130,48 @@
       "loadTimeClockFailed": "Failed to load time clock",
       "punchFailed": "Failed to punch attendance clock",
       "punchEmployeeFailed": "Failed to punch employee attendance"
+    },
+    "entry": {
+      "type": "Type",
+      "date": "Date",
+      "time": "Time",
+      "note": "Note",
+      "reason": "Reason",
+      "close": "Cancel",
+      "failed": "Could not save the entry",
+      "add": {
+        "title": "Add time entry",
+        "description": "Record a missing entry with its time.",
+        "submit": "Add",
+        "success": "Entry added"
+      },
+      "correct": {
+        "title": "Correct time entry",
+        "description": "Saved as a new linked entry.",
+        "submit": "Correct",
+        "success": "Entry corrected"
+      },
+      "cancel": {
+        "title": "Cancel time entry",
+        "description": "The original stays visible in the history.",
+        "submit": "Cancel entry",
+        "success": "Entry cancelled"
+      }
+    },
+    "addEntry": "Add entry",
+    "correctEntry": "Correct",
+    "cancelEntry": "Cancel",
+    "actions": "Actions",
+    "voided": "Cancelled",
+    "correctionOf": "Correction",
+    "autoClosedReview": "Closed automatically – please review",
+    "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
+    "correctionsHintLabel": "About corrections",
+    "review": {
+      "title": "Auto-closed shifts",
+      "description": "{{count}} shift(s) were closed automatically at 23:59.",
+      "open": "Review",
+      "none": "No auto-closed shifts to review."
     }
   },
   "punchBar": {

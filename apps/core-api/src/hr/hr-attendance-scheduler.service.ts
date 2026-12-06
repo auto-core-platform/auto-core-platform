@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { AttendanceEventSource, AttendanceEventType } from '@prisma/client';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
+import { EFFECTIVE_ATTENDANCE_WHERE } from './hr-attendance-sequence.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
 const MAX_CLOSE_SHIFT_ATTEMPTS = 3;
@@ -49,6 +50,7 @@ export class HrAttendanceSchedulerService {
 
     const grouped = await this.systemPrisma.attendanceEvent.groupBy({
       by: ['tenant_id', 'employee_id'],
+      where: EFFECTIVE_ATTENDANCE_WHERE,
       _max: { occurred_at: true },
     });
 
@@ -68,6 +70,7 @@ export class HrAttendanceSchedulerService {
           employee_id: g.employee_id,
           occurred_at: g._max.occurred_at as Date,
         })),
+        ...EFFECTIVE_ATTENDANCE_WHERE,
       },
       orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
       select: {
@@ -122,6 +125,7 @@ export class HrAttendanceSchedulerService {
               where: {
                 tenant_id: tenantId,
                 employee_id: employeeId,
+                ...EFFECTIVE_ATTENDANCE_WHERE,
               },
               orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
               select: { type: true, occurred_at: true },

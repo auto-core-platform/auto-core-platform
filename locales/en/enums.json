@@ -172,7 +172,8 @@
   "attendanceSource": {
     "SELF": "Self",
     "MANAGER": "Manager",
-    "AUTO_SHIFT_CLOSE": "Auto shift close"
+    "AUTO_SHIFT_CLOSE": "Auto shift close",
+    "CORRECTION": "Correction"
   },
   "agent": {
     "genericName": "Agent"

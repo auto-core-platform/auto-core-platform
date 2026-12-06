@@ -15,6 +15,8 @@ export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
+export type CancelAttendancePayload = components['schemas']['CancelHrAttendanceDto']
+export type CorrectAttendancePayload = components['schemas']['CorrectHrAttendanceDto']
 export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
 export type CreateLeavePayload = components['schemas']['CreateMyLeaveDto']
 export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLeaveDto']
@@ -209,6 +211,30 @@ export function usePunchEmployeeClock() {
     },
     onSuccess: () => invalidateHrQueries(queryClient),
   })
+}
+
+function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct') {
+  const queryClient = useQueryClient()
+
+  return useMutation<PunchResponse, HrApiError, { eventId: string; payload: TPayload }>({
+    mutationFn: async ({ eventId, payload }) => {
+      const response = await fetchWithAuth(`${HR_API}/attendance/${eventId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      return parseHrResponse<PunchResponse>(response)
+    },
+    onSuccess: () => invalidateHrQueries(queryClient),
+  })
+}
+
+export function useCancelAttendanceEvent() {
+  return useAttendanceEventMutation<CancelAttendancePayload>('cancel')
+}
+
+export function useCorrectAttendanceEvent() {
+  return useAttendanceEventMutation<CorrectAttendancePayload>('correct')
 }
 
 export function useCreateLeave() {

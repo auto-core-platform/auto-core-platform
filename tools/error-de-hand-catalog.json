@@ -672,5 +672,9 @@
   "IDEMPOTENCY_KEY_REQUIRED": "Der Wiederholschutz-Schlüssel fehlt oder ist keine gültige UUID.",
   "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
   "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
-  "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv."
+  "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
+  "ATTENDANCE_SEQUENCE_INVALID": "Dieser Eintrag passt nicht zur Stempelfolge des Tages. Bitte Zeiten und Art prüfen.",
+  "ATTENDANCE_NOTE_REQUIRED": "Bitte eine Notiz oder einen Grund für diesen manuellen Eintrag eingeben.",
+  "ATTENDANCE_EVENT_NOT_FOUND": "Stempelung nicht gefunden.",
+  "ATTENDANCE_EVENT_ALREADY_CANCELLED": "Diese Stempelung ist bereits storniert."
 }

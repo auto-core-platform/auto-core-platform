@@ -22,45 +22,35 @@ import {
 } from './dto/hr-attendance.dto.js';
 import {
   AttendanceEventResponseDto,
-  AttendanceState,
   ClockResponseDto,
   HrMeResponseDto,
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
+import {
+  ALLOWED_NEXT,
+  ATTENDANCE_CORRECTIONS_INCLUDE,
+  deriveAttendanceState,
+  EFFECTIVE_ATTENDANCE_WHERE,
+  findSequenceViolation,
+  loadSequenceWindow,
+  requireNote,
+  sequenceInvalid,
+} from './hr-attendance-sequence.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
-export const ALLOWED_NEXT: Record<AttendanceState, AttendanceEventType[]> = {
-  CLOCKED_OUT: [AttendanceEventType.CLOCK_IN],
-  CLOCKED_IN: [
-    AttendanceEventType.PAUSE,
-    AttendanceEventType.DOCTOR,
-    AttendanceEventType.CLOCK_OUT,
-  ],
-  PAUSED: [AttendanceEventType.CLOCK_IN, AttendanceEventType.CLOCK_OUT],
-  AT_DOCTOR: [AttendanceEventType.CLOCK_IN, AttendanceEventType.CLOCK_OUT],
+export type AttendanceEventRow = AttendanceEvent & {
+  corrections?: {
+    voids_original: boolean;
+    note: string | null;
+    createdAt: Date;
+  }[];
 };
 
-export function deriveAttendanceState(
-  lastEventType?: AttendanceEventType | null,
-): AttendanceState {
-  if (!lastEventType || lastEventType === AttendanceEventType.CLOCK_OUT) {
-    return 'CLOCKED_OUT';
-  }
-  if (lastEventType === AttendanceEventType.CLOCK_IN) {
-    return 'CLOCKED_IN';
-  }
-  if (lastEventType === AttendanceEventType.PAUSE) {
-    return 'PAUSED';
-  }
-  if (lastEventType === AttendanceEventType.DOCTOR) {
-    return 'AT_DOCTOR';
-  }
-  return 'CLOCKED_OUT';
-}
-
 export function mapAttendanceEvent(
-  event: AttendanceEvent,
+  event: AttendanceEventRow,
 ): AttendanceEventResponseDto {
+  const corrections = event.corrections ?? [];
+  const voidMarker = corrections.find((c) => c.voids_original);
   return {
     id: event.id,
     employeeId: event.employee_id,
@@ -69,6 +59,14 @@ export function mapAttendanceEvent(
     occurredAt: event.occurred_at,
     note: event.note,
     createdAt: event.createdAt,
+    correctsEventId: event.corrects_event_id,
+    voided: Boolean(voidMarker),
+    voidReason: voidMarker?.note ?? null,
+    voidedAt: voidMarker?.createdAt ?? null,
+    needsReview:
+      event.source === AttendanceEventSource.AUTO_SHIFT_CLOSE &&
+      !voidMarker &&
+      corrections.length === 0,
   };
 }
 
@@ -115,14 +113,18 @@ export class HrAttendanceService {
             gte: startOfToday,
             lte: endOfToday,
           },
+          ...EFFECTIVE_ATTENDANCE_WHERE,
         },
+        include: ATTENDANCE_CORRECTIONS_INCLUDE,
         orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
       }),
       this.prisma.attendanceEvent.findFirst({
         where: {
           tenant_id: tenantId,
           employee_id: employeeId,
+          ...EFFECTIVE_ATTENDANCE_WHERE,
         },
+        include: ATTENDANCE_CORRECTIONS_INCLUDE,
         orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
       }),
     ]);
@@ -150,6 +152,7 @@ export class HrAttendanceService {
           where: {
             tenant_id: tenantId,
             employee_id: me.id,
+            ...EFFECTIVE_ATTENDANCE_WHERE,
           },
           orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
         });
@@ -198,6 +201,7 @@ export class HrAttendanceService {
         where: {
           tenant_id: tenantId,
           employee_id: me.id,
+          ...EFFECTIVE_ATTENDANCE_WHERE,
         },
         orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
       }),
@@ -313,7 +317,9 @@ export class HrAttendanceService {
           gte: rangeStart,
           lte: rangeEnd,
         },
+        voids_original: false,
       },
+      include: ATTENDANCE_CORRECTIONS_INCLUDE,
       orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
     });
 
@@ -338,37 +344,29 @@ export class HrAttendanceService {
       );
     }
 
+    let occurredAt = new Date();
+    if (dto.occurredAt) {
+      occurredAt = new Date(dto.occurredAt);
+      if (isNaN(occurredAt.getTime())) {
+        throw new BadRequestException('Invalid occurredAt timestamp');
+      }
+    }
+    const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);
+
     const event = await this.prisma.$transaction(
       async (tx) => {
-        const lastEvent = await tx.attendanceEvent.findFirst({
-          where: {
-            tenant_id: tenantId,
-            employee_id: dto.employeeId,
-          },
-          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-        });
-
-        const currentState = deriveAttendanceState(lastEvent?.type);
-        const allowed = ALLOWED_NEXT[currentState];
-
-        if (!allowed.includes(dto.type)) {
-          throw new ConflictException(
-            `Cannot punch ${dto.type} while employee is in state ${currentState}`,
-          );
-        }
-
-        let occurredAt = new Date();
-        if (dto.occurredAt) {
-          const parsed = new Date(dto.occurredAt);
-          if (isNaN(parsed.getTime())) {
-            throw new BadRequestException('Invalid occurredAt timestamp');
-          }
-          if (lastEvent && parsed <= lastEvent.occurred_at) {
-            throw new ConflictException(
-              'occurredAt must be strictly after the previous attendance event',
-            );
-          }
-          occurredAt = parsed;
+        const window = await loadSequenceWindow(
+          tx,
+          tenantId,
+          dto.employeeId,
+          occurredAt,
+        );
+        const violation = findSequenceViolation([
+          ...window,
+          { type: dto.type, occurredAt, createdAt: new Date() },
+        ]);
+        if (violation) {
+          throw sequenceInvalid(violation);
         }
 
         return tx.attendanceEvent.create({
@@ -378,17 +376,21 @@ export class HrAttendanceService {
             type: dto.type,
             source: AttendanceEventSource.MANAGER,
             occurred_at: occurredAt,
-            note: dto.note ?? null,
+            note,
           },
         });
       },
       { isolationLevel: 'Serializable' },
     );
 
-    const newState = deriveAttendanceState(dto.type);
+    const clock = await this.getClockForEmployee(
+      dto.employeeId,
+      tenantId,
+      await this.getTenantTimezone(tenantId),
+    );
 
     return {
-      state: newState,
+      state: clock.state,
       event: mapAttendanceEvent(event),
     };
   }

@@ -17340,6 +17340,88 @@
         ]
       }
     },
+    "/api/hr/attendance/{eventId}/cancel": {
+      "post": {
+        "operationId": "HrController_cancelAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/correct": {
+      "post": {
+        "operationId": "HrController_correctAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/me/leave": {
       "get": {
         "operationId": "HrController_getMyLeave",
@@ -47133,7 +47215,8 @@
         "enum": [
           "SELF",
           "MANAGER",
-          "AUTO_SHIFT_CLOSE"
+          "AUTO_SHIFT_CLOSE",
+          "CORRECTION"
         ]
       },
       "AttendanceEventResponseDto": {
@@ -47172,6 +47255,26 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "correctsEventId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "voided": {
+            "type": "boolean"
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needsReview": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -47180,7 +47283,9 @@
           "type",
           "source",
           "occurredAt",
-          "createdAt"
+          "createdAt",
+          "voided",
+          "needsReview"
         ]
       },
       "ClockResponseDto": {
@@ -47280,6 +47385,39 @@
         "required": [
           "employeeId",
           "type"
+        ]
+      },
+      "CancelHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CorrectHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "LeaveRequestEmployeeDto": {
