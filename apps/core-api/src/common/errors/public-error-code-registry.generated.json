@@ -2043,6 +2043,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
       "public": true,
       "params": []
