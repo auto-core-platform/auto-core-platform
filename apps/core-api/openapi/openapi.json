@@ -19430,6 +19430,27 @@
         ]
       }
     },
+    "/api/platform/session": {
+      "get": {
+        "operationId": "PlatformSessionController_getSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSessionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/admin/settings/log-level": {
       "get": {
         "operationId": "AdminLogLevelController_getLogLevel",
@@ -50239,6 +50260,26 @@
             "type": "boolean"
           }
         }
+      },
+      "PlatformSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "platformRole": {
+            "type": "string",
+            "example": "SUPER_ADMIN"
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "platformRole"
+        ]
       },
       "LogLevelOverrideDto": {
         "type": "object",

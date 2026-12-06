@@ -91,4 +91,38 @@ describe('PATCH /api/platform/tenants/:id self-deactivation (AUT-1504)', () => {
       .send({ isActive: false })
       .expect(403);
   });
+
+  it('serves the platform session and reactivation after the own tenant became inactive', async () => {
+    await prisma.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { is_active: false },
+    });
+
+    const session = await request(app.getHttpServer())
+      .get('/api/platform/session')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .expect(200);
+    expect((session.body as { platformRole: string }).platformRole).toBe(
+      'SUPER_ADMIN',
+    );
+
+    await request(app.getHttpServer())
+      .patch(`/api/platform/tenants/${tenant.tenantId}`)
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ isActive: true })
+      .expect(200);
+    const row = await prisma.tenant.findUniqueOrThrow({
+      where: { id: tenant.tenantId },
+    });
+    expect(row.is_active).toBe(true);
+  });
+
+  it('returns 403 on the platform session for a tenant ADMIN without a platform admin row', async () => {
+    const adminToken = createTestAuthToken(authService, tenant);
+
+    await request(app.getHttpServer())
+      .get('/api/platform/session')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+  });
 });

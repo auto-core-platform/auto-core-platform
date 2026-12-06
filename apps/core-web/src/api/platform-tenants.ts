@@ -1,12 +1,15 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
+import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
 export type PlatformTenant = components['schemas']['PlatformTenantResponseDto']
 export type PlatformTenantsListResponse = components['schemas']['PlatformTenantListResponseDto']
 export type CreatePlatformTenantPayload = components['schemas']['CreatePlatformTenantDto']
 export type InvitePlatformTenantAdminPayload = components['schemas']['InvitePlatformTenantAdminDto']
 export type UpdatePlatformTenantPayload = components['schemas']['UpdatePlatformTenantDto']
+
+export type PlatformSession = components['schemas']['PlatformSessionResponseDto']
 
 export type ListPlatformTenantsOptions = {
   search?: string
@@ -127,4 +130,23 @@ export function useInvitePlatformTenantAdmin() {
       queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
     },
   });
+}
+
+/** Platform-level session; works without any active tenant membership (AUT-1504). */
+export function usePlatformSession(enabled: boolean) {
+  return useQuery<PlatformSession>({
+    queryKey: [...platformTenantKeys.all, 'session'] as const,
+    enabled,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (isE2EAuthBypassEnabled() && !isE2ETestTokenAuthEnabled()) {
+        const platformRole = window.localStorage.getItem('e2e-platform-role')
+        if (platformRole !== 'SUPER_ADMIN') {
+          throw Object.assign(new Error('Forbidden'), { status: 403 })
+        }
+        return { userId: 'e2e-test-user', email: 'testauto@auto.core.at', platformRole }
+      }
+      return fetchJsonWithAuth<PlatformSession>('/api/platform/session', 'Failed to fetch platform session', { signal })
+    },
+  })
 }

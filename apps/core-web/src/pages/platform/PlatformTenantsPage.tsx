@@ -201,13 +201,19 @@ function TenantsLoadError({ error, onRetry }: { error: unknown; onRetry: () => v
   )
 }
 
-export default function PlatformTenantsPage() {
+type PlatformTenantsPageProps = {
+  /** Set by the platform-only shell when no tenant session exists (AUT-1504). */
+  platformSession?: { platformRole: string }
+}
+
+export default function PlatformTenantsPage({ platformSession }: PlatformTenantsPageProps = {}) {
   const { t } = useTranslation('platform')
   useEffect(() => {
     void ensureNamespaceLoaded('platform')
   }, [])
 
-  const sessionQuery = useAuthSession()
+  // The platform-only shell has no tenant session; asking for one would reset the failed query and unmount it.
+  const sessionQuery = useAuthSession(undefined, !platformSession)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
     includeInactive: true,
@@ -255,11 +261,12 @@ export default function PlatformTenantsPage() {
     [t],
   )
 
-  if (sessionQuery.isLoading) {
+  if (!platformSession && sessionQuery.isLoading) {
     return <PageLoader />
   }
 
-  if (sessionQuery.data?.platformRole !== 'SUPER_ADMIN') {
+  const platformRole = platformSession?.platformRole ?? sessionQuery.data?.platformRole
+  if (platformRole !== 'SUPER_ADMIN') {
     return <Navigate to='/dashboard' replace />
   }
 

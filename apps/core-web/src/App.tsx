@@ -66,6 +66,8 @@ import { MechanicAccessDeniedPage, NotFoundPage } from '@/app/lazy-app-pages'
 import { GlobalShortcutLayer } from '@/features/shortcuts/GlobalShortcutLayer'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
 import LoginPage from '@/pages/LoginPage'
+import { PlatformOnlyShell } from '@/components/shell/PlatformOnlyShell'
+import { getHttpErrorStatus } from '@/lib/error-utils'
 
 const GlobalSearch = React.lazy(() =>
   import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
@@ -492,6 +494,11 @@ function AuthenticatedApp() {
     }
 
     return <Navigate to={LOGIN_PATH} replace state={{ from: location }} />
+  }
+
+  // A super admin whose tenants are all inactive has no tenant session, but must still reach the platform area.
+  if (sessionQuery.isError && getHttpErrorStatus(sessionQuery.error) === 401 && isPlatformPath(location.pathname)) {
+    return <PlatformOnlyShell signOutUser={signOutUser} />
   }
 
   const sessionGate = resolveAuthenticatedSessionGate(sessionQuery, signOutUser)

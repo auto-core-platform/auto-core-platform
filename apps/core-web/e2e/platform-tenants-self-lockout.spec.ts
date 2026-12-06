@@ -100,4 +100,39 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
       contentType: "image/png",
     });
   });
+
+  test("super admin without active membership reaches /platform/tenants and reactivates the tenant", async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem("e2e-no-membership", "true"));
+    const inactiveOwn = { ...tenants[0], isActive: false };
+    let patchBody: unknown = null;
+    await page.route(AutoCorePage.apiRouteMatcher("/api/platform/tenants"), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [inactiveOwn, tenants[1]], meta: { total: 2, page: 1, limit: 100, totalPages: 1 } }),
+      });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/platform/tenants/${OWN_TENANT_ID}`), async (route) => {
+      patchBody = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...inactiveOwn, isActive: true }),
+      });
+    });
+    await page.addInitScript(() => window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN"));
+    const corePage = new AutoCorePage(page, dePlatform.tenants.pageTitle);
+    await corePage.navigate("/platform/tenants");
+
+    await expect(page).toHaveURL(/\/platform\/tenants$/);
+    await page.getByText("Own Workshop").click();
+    await expect(page.getByRole("button", { name: dePlatform.tenants.activate.button })).toBeVisible();
+    await testInfo.attach("platform-only-shell-inactive-own-tenant-de", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await page.getByRole("button", { name: dePlatform.tenants.activate.button }).click();
+    await page.getByRole("dialog").getByRole("button", { name: dePlatform.tenants.activate.confirm }).click();
+    await expect.poll(() => patchBody).toEqual({ isActive: true });
+  });
 });
