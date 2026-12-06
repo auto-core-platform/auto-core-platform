@@ -4,6 +4,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -41,6 +42,10 @@ export function CustomerStartService({ customer, vehicles }: CustomerStartServic
 
   const handleCreateWorkshopOrder = () => {
     if (vehicles.length === 0) {
+      if (!actions.addVehicle.isAllowed(access)) {
+        toast.error(t('detail.noVehicleForService'))
+        return
+      }
       startServiceAfterCreate.current = true
       setVehicleDialogOpen(true)
       return

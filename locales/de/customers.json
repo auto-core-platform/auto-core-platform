@@ -94,6 +94,7 @@
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "addVehicle": "Fahrzeug",
+    "noVehicleForService": "Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.",
     "tabs": {
       "activity": "Verlauf",
       "overview": "Übersicht",

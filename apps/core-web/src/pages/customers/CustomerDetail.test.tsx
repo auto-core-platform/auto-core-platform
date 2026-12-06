@@ -51,7 +51,8 @@ vi.mock('@/api/customers', async (importOriginal) => {
     })),
   }
 })
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+let mockRole: Parameters<typeof accessForRole>[0] = 'ADMIN'
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockRole) }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -430,6 +431,7 @@ describe('CustomerDetail characterization', () => {
   const mutateAsync = vi.fn()
 
   afterEach(() => {
+    mockRole = 'ADMIN'
     cleanup()
   })
 
@@ -788,6 +790,16 @@ describe('CustomerDetail characterization', () => {
   })
 
   describe('start service', () => {
+    it.each(['TECH', 'ACCOUNTING'] as const)('shows a message and no vehicle dialog for %s without vehicle.create', (role) => {
+      mockRole = role
+      renderDetail(baseCustomer())
+
+      fireEvent.click(screen.getByRole('button', { name: detail.startService }))
+
+      expect(toast.error).toHaveBeenCalledWith(detail.noVehicleForService)
+      expect(screen.queryByTestId('vehicle-dialog-customer-id')).not.toBeInTheDocument()
+    })
+
     it('opens the vehicle dialog for a customer without vehicle and no error toast', () => {
       renderDetail(baseCustomer())
 

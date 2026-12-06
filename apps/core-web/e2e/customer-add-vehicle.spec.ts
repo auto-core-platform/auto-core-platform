@@ -82,12 +82,17 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     await expect(page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered)).toBeVisible();
     const add = page.getByRole('button', { name: DE_CUSTOMERS.detail.addVehicle });
     expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await add.scrollIntoViewIfNeeded();
     await testInfo.attach('aut1237-vehicles-tab-empty-add-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
     await add.click();
     const dialog = await fillVehicle(page);
+    await testInfo.attach('aut1237-vehicles-tab-dialog-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
 
     await expect(page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })).toBeHidden();
