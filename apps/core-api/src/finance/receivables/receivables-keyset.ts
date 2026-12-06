@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import type { OpenItem } from './receivables-items.js';
 import { listCursorSortUnsupportedException } from '../../common/list-cursor/index.js';
 import {
   encodeListCursor,
@@ -41,21 +42,56 @@ export function resolveReceivablesSort(
   };
 }
 
-/** SQL direction of the physical sort column. */
-export function sqlDirection(sort: ReceivablesSort): SortDirection {
+/** Direction on the physical sort value (`dueDay` or `outstanding`). */
+export function physicalDirection(sort: ReceivablesSort): SortDirection {
   if (sort.field !== 'daysOverdue') return sort.direction;
   return sort.direction === 'desc' ? 'asc' : 'desc';
 }
 
-export function sortColumn(sort: ReceivablesSort): Prisma.Sql {
+/** Keyset position: the physical sort value plus the id as tie-breaker. */
+export type KeysetPosition = { value: string; id: string };
+
+export function itemSortValue(sort: ReceivablesSort, item: OpenItem): string {
   return sort.field === 'outstanding'
-    ? Prisma.sql`r.outstanding`
-    : Prisma.sql`r.due_day`;
+    ? item.outstanding.toFixed(2)
+    : item.dueDay;
 }
 
-export function orderBySql(sort: ReceivablesSort): Prisma.Sql {
-  const dir = Prisma.raw(sqlDirection(sort).toUpperCase());
-  return Prisma.sql`${sortColumn(sort)} ${dir}, r.id ${dir}`;
+const compareText = (left: string, right: string): number =>
+  left === right ? 0 : left < right ? -1 : 1;
+
+/** Compares two keyset positions; amounts compare as decimals, days as `YYYY-MM-DD` strings. */
+export function compareKeyset(
+  kind: 'date' | 'amount',
+  left: KeysetPosition,
+  right: KeysetPosition,
+): number {
+  const byValue =
+    kind === 'amount'
+      ? new Prisma.Decimal(left.value).cmp(right.value)
+      : compareText(left.value, right.value);
+  return byValue !== 0 ? byValue : compareText(left.id, right.id);
+}
+
+/** Sorted rows strictly after the cursor position, at most `take` of them. */
+export function keysetPage<T>(
+  rows: readonly T[],
+  position: (row: T) => KeysetPosition,
+  kind: 'date' | 'amount',
+  direction: SortDirection,
+  after: KeysetPosition | null,
+  take: number,
+): T[] {
+  const sign = direction === 'asc' ? 1 : -1;
+  const sorted = [...rows].sort(
+    (a, b) => sign * compareKeyset(kind, position(a), position(b)),
+  );
+  const start = after
+    ? sorted.filter(
+        (row) => sign * compareKeyset(kind, position(row), after) > 0,
+      )
+    : sorted;
+  return start.slice(0, take);
 }
 
 export type CursorBinding = {
@@ -67,15 +103,12 @@ export type CursorBinding = {
   direction: SortDirection;
 };
 
-/** Keyset condition `(value, id) > / < (cursor value, cursor id)` on the physical sort column; null without cursor. */
-export function keysetConditionSql(
+/** Decoded cursor position bound to endpoint, tenant, site, filters and sort; null without cursor. */
+export function decodeKeyset(
   cursor: string | undefined,
   binding: CursorBinding,
-  column: Prisma.Sql,
-  idColumn: Prisma.Sql,
   kind: 'date' | 'amount',
-  sqlDir: SortDirection,
-): Prisma.Sql | null {
+): KeysetPosition | null {
   const decoded = parseListCursorParam(cursor, {
     endpoint: binding.endpoint,
     tenantId: binding.tenantId,
@@ -92,9 +125,7 @@ export function keysetConditionSql(
   ) {
     throw listCursorInvalidException();
   }
-  const cast = Prisma.raw(kind === 'date' ? 'date' : 'numeric');
-  const op = Prisma.raw(sqlDir === 'asc' ? '>' : '<');
-  return Prisma.sql`(${column}, ${idColumn}) ${op} (${value}::${cast}, ${decoded.id})`;
+  return { value, id: decoded.id };
 }
 
 export function nextCursor(

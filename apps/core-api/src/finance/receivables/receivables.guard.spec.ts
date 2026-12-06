@@ -9,15 +9,20 @@ const sources = readdirSync(dir)
   .map((name) => [name, readFileSync(`${dir}${name}`, 'utf8')] as const);
 
 describe('receivables anti-criteria', () => {
-  it('reuses the AUT-1074 balance SQL and never subtracts payments or credit notes itself', () => {
-    const queries = sources.find(
-      ([name]) => name === 'receivables-queries.ts',
-    )![1];
-    expect(queries).toContain("from './invoice-balance.js'");
-    expect(queries).toContain('invoiceBalanceSql(context.tenantId)');
+  it('reuses the AUT-1074 balance helpers and never subtracts payments or credit notes itself', () => {
+    const items = sources.find(([name]) => name === 'receivables-items.ts')![1];
+    expect(items).toContain("from './invoice-balance.js'");
+    expect(items).toContain('invoiceBalanceSelect(context.tenantId)');
+    expect(items).toContain('computeInvoiceBalance(invoice)');
     const ownBalanceMath = /total_gross\s*-|SUM\(\s*(p\.)?amount|credit_notes/i;
     for (const [, text] of sources) {
       expect(text).not.toMatch(ownBalanceMath);
+    }
+  });
+
+  it('reads with typed Prisma only, no raw SQL and no lint suppression (AUT-65)', () => {
+    for (const [, text] of sources) {
+      expect(text).not.toMatch(/\$queryRaw|\$executeRaw|Prisma\.sql|eslint-disable/);
     }
   });
 

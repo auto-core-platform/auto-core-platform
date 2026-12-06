@@ -5,36 +5,32 @@ import { LIST_CURSOR_ENDPOINT } from '../../common/list-cursor/list-cursor.const
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../common/services/site-context.service.js';
-import {
-  RECEIVABLE_BUCKETS,
-  viennaToday,
-  type ReceivableBucket,
-} from './receivables-bucket.js';
+import { viennaToday } from './receivables-bucket.js';
 import { receivablesCsv } from './receivables-csv.js';
 import {
   receivablesFilterHashInput,
   type ReceivablesFilter,
 } from './receivables-filter.js';
 import {
-  keysetConditionSql,
+  loadOpenItems,
+  type OpenItem,
+  type ReceivablesQueryContext,
+} from './receivables-items.js';
+import {
+  decodeKeyset,
+  itemSortValue,
+  keysetPage,
   nextCursor,
+  physicalDirection,
   resolveReceivablesSort,
-  sortColumn,
-  sqlDirection,
   type CursorBinding,
+  type ReceivablesSort,
   type SortDirection,
 } from './receivables-keyset.js';
 import {
-  countSql,
-  customersSql,
-  nonEurCountSql,
-  queryRows,
-  pageSql,
-  summarySql,
-  type CustomerAggregateRow,
-  type ReceivableRow,
-  type ReceivablesQueryContext,
-  type SummaryBucketRow,
+  aggregateByCustomer,
+  summarizeBuckets,
+  type CustomerAggregate,
 } from './receivables-queries.js';
 import type {
   ListReceivableCustomersQueryDto,
@@ -57,56 +53,73 @@ type Scope = {
   siteIds: string[];
 };
 
-const day = (value: Date | null): string | null =>
-  value ? value.toISOString().slice(0, 10) : null;
 const money = (value: Prisma.Decimal): string => value.toFixed(2);
 
-function toRowDto(row: ReceivableRow): ReceivableRowDto {
+function toRowDto(item: OpenItem): ReceivableRowDto {
   return {
-    id: row.id,
-    invoiceNumber: row.invoice_number,
-    status: row.status,
-    invoiceDate: day(row.date_day) ?? '',
-    dueDate: day(row.due_day) ?? '',
-    customerId: row.customer_id,
-    customerName: row.customer_name,
-    customerType: row.customer_type,
-    legalEntityId: row.legal_entity_id,
-    legalEntityName: row.legal_entity_name,
-    siteId: row.site_id,
-    siteName: row.site_name,
-    currency: row.currency,
-    gross: money(row.gross),
-    credited: money(row.credited),
-    paid: money(row.paid),
-    outstanding: money(row.outstanding),
-    daysOverdue: row.days_overdue,
-    bucket: row.bucket as ReceivableBucket,
-    lastPaymentDate: day(row.last_payment_date),
-    paymentUnderReview: row.pending.gt(0),
-    overpayment: row.signed_balance.lt(0),
+    id: item.id,
+    invoiceNumber: item.invoiceNumber,
+    status: item.status,
+    invoiceDate: item.invoiceDay,
+    dueDate: item.dueDay,
+    customerId: item.customerId,
+    customerName: item.customerName,
+    customerType: item.customerType,
+    legalEntityId: item.legalEntityId,
+    legalEntityName: item.legalEntityName,
+    siteId: item.siteId,
+    siteName: item.siteName,
+    currency: item.currency,
+    gross: money(item.gross),
+    credited: money(item.credited),
+    paid: money(item.paid),
+    outstanding: money(item.outstanding),
+    daysOverdue: item.daysOverdue,
+    bucket: item.bucket,
+    lastPaymentDate: item.lastPaymentDay,
+    paymentUnderReview: item.pending.gt(0),
+    overpayment: item.signedBalance.lt(0),
   };
 }
 
-function toCustomerDto(row: CustomerAggregateRow): ReceivableCustomerRowDto {
+function toCustomerDto(row: CustomerAggregate): ReceivableCustomerRowDto {
   return {
     customerId: row.id,
-    customerName: row.customer_name,
-    customerType: row.customer_type,
-    openTotal: money(row.open_total),
-    overdueTotal: money(row.overdue_total),
-    oldestDueDate: day(row.oldest_due_day),
-    invoiceCount: row.invoice_count,
-    nonEurInvoiceCount: row.non_eur_invoice_count,
+    customerName: row.customerName,
+    customerType: row.customerType,
+    openTotal: money(row.openTotal),
+    overdueTotal: money(row.overdueTotal),
+    oldestDueDate: row.oldestDueDay,
+    invoiceCount: row.invoiceCount,
+    nonEurInvoiceCount: row.nonEurInvoiceCount,
     buckets: {
-      notDue: money(row.not_due),
-      days1To30: money(row.days_1_30),
-      days31To60: money(row.days_31_60),
-      days61To90: money(row.days_61_90),
-      days91Plus: money(row.days_91_plus),
+      notDue: money(row.buckets.NOT_DUE),
+      days1To30: money(row.buckets.DAYS_1_30),
+      days31To60: money(row.buckets.DAYS_31_60),
+      days61To90: money(row.buckets.DAYS_61_90),
+      days91Plus: money(row.buckets.DAYS_91_PLUS),
     },
   };
 }
+
+/** Splits the `limit + 1` rows of a keyset read into the page and its next cursor. */
+function splitPage<T>(
+  rows: readonly T[],
+  limit: number,
+  cursorFor: (last: T) => string,
+): { page: T[]; hasNextPage: boolean; nextCursor: string | null } {
+  const hasNextPage = rows.length > limit;
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    page,
+    hasNextPage,
+    nextCursor: hasNextPage && last ? cursorFor(last) : null,
+  };
+}
+
+const sortKind = (sort: ReceivablesSort): 'date' | 'amount' =>
+  sort.field === 'outstanding' ? 'amount' : 'date';
 
 function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
   return {
@@ -213,42 +226,27 @@ export class ReceivablesService {
       sort.field,
       sort.direction,
     );
-    const keyset = keysetConditionSql(
-      query.cursor,
-      binding,
-      sortColumn(sort),
-      Prisma.sql`r.id`,
-      sort.field === 'outstanding' ? 'amount' : 'date',
-      sqlDirection(sort),
+    const kind = sortKind(sort);
+    const after = decodeKeyset(query.cursor, binding, kind);
+    const items = await loadOpenItems(this.prisma, context);
+    const rows = keysetPage(
+      items,
+      (item) => ({ value: itemSortValue(sort, item), id: item.id }),
+      kind,
+      physicalDirection(sort),
+      after,
+      limit + 1,
     );
-    const rows = await queryRows<ReceivableRow>(
-      this.prisma,
-      pageSql(context, sort, keyset, limit + 1),
+    const {
+      page,
+      hasNextPage,
+      nextCursor: next,
+    } = splitPage(rows, limit, (last) =>
+      nextCursor(binding, itemSortValue(sort, last), last.id),
     );
-    const [{ total }] = await queryRows<{ total: number }>(
-      this.prisma,
-      countSql(context),
-    );
-    const hasNextPage = rows.length > limit;
-    const page = rows.slice(0, limit);
-    const last = page.at(-1);
     return {
       data: page.map(toRowDto),
-      meta: {
-        hasNextPage,
-        limit,
-        totalCount: total,
-        nextCursor:
-          hasNextPage && last
-            ? nextCursor(
-                binding,
-                sort.field === 'outstanding'
-                  ? money(last.outstanding)
-                  : (day(last.due_day) ?? ''),
-                last.id,
-              )
-            : null,
-      },
+      meta: { hasNextPage, limit, totalCount: items.length, nextCursor: next },
     };
   }
 
@@ -266,31 +264,26 @@ export class ReceivablesService {
       'openTotal',
       direction,
     );
-    const keyset = keysetConditionSql(
-      query.cursor,
-      binding,
-      Prisma.sql`a.open_total`,
-      Prisma.sql`a.id`,
+    const after = decodeKeyset(query.cursor, binding, 'amount');
+    const items = await loadOpenItems(this.prisma, context);
+    const rows = keysetPage(
+      aggregateByCustomer(items, context.today),
+      (row) => ({ value: money(row.openTotal), id: row.id }),
       'amount',
       direction,
+      after,
+      limit + 1,
     );
-    const rows = await queryRows<CustomerAggregateRow>(
-      this.prisma,
-      customersSql(context, direction, keyset, limit + 1),
+    const {
+      page,
+      hasNextPage,
+      nextCursor: next,
+    } = splitPage(rows, limit, (last) =>
+      nextCursor(binding, money(last.openTotal), last.id),
     );
-    const hasNextPage = rows.length > limit;
-    const page = rows.slice(0, limit);
-    const last = page.at(-1);
     return {
       data: page.map(toCustomerDto),
-      meta: {
-        hasNextPage,
-        limit,
-        nextCursor:
-          hasNextPage && last
-            ? nextCursor(binding, money(last.open_total), last.id)
-            : null,
-      },
+      meta: { hasNextPage, limit, nextCursor: next },
     };
   }
 
@@ -299,21 +292,13 @@ export class ReceivablesService {
     now: Date = new Date(),
   ): Promise<ReceivablesSummaryDto> {
     const { context } = await this.resolveContext(toFilter(query), now);
-    const rows = await queryRows<SummaryBucketRow>(
-      this.prisma,
-      summarySql(context),
-    );
-    const [{ total: nonEur }] = await queryRows<{ total: number }>(
-      this.prisma,
-      nonEurCountSql(context),
-    );
-    const byBucket = new Map(rows.map((row) => [row.bucket, row]));
-    const buckets = RECEIVABLE_BUCKETS.map((bucket) => ({
-      bucket,
-      invoiceCount: byBucket.get(bucket)?.invoice_count ?? 0,
-      outstanding: money(
-        byBucket.get(bucket)?.outstanding ?? new Prisma.Decimal(0),
-      ),
+    const items = await loadOpenItems(this.prisma, context);
+    const { buckets: summaries, nonEurInvoiceCount: nonEur } =
+      summarizeBuckets(items);
+    const buckets = summaries.map((summary) => ({
+      bucket: summary.bucket,
+      invoiceCount: summary.invoiceCount,
+      outstanding: money(summary.outstanding),
     }));
     const sum = (items: typeof buckets) =>
       items.reduce(
@@ -330,22 +315,22 @@ export class ReceivablesService {
     };
   }
 
-  /** Same filters and sort as the list, read page by page through the same keyset query. */
+  /** Same filters and sort as the list, read once and capped at the former page limit. */
   async exportCsv(
     query: ReceivablesFilterQueryDto,
     now: Date = new Date(),
   ): Promise<string> {
-    const rows: ReceivableRowDto[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < CSV_MAX_PAGES; page += 1) {
-      const result = await this.list(
-        { ...query, cursor, limit: CSV_PAGE_SIZE },
-        now,
-      );
-      rows.push(...result.data);
-      if (!result.meta.nextCursor) break;
-      cursor = result.meta.nextCursor;
-    }
-    return receivablesCsv(rows);
+    const { context } = await this.resolveContext(toFilter(query), now);
+    const sort = resolveReceivablesSort(undefined, undefined);
+    const items = await loadOpenItems(this.prisma, context);
+    const rows = keysetPage(
+      items,
+      (item) => ({ value: itemSortValue(sort, item), id: item.id }),
+      sortKind(sort),
+      physicalDirection(sort),
+      null,
+      CSV_PAGE_SIZE * CSV_MAX_PAGES,
+    );
+    return receivablesCsv(rows.map(toRowDto));
   }
 }
