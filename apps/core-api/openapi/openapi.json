@@ -48763,11 +48763,15 @@
             "type": "string"
           },
           "countedByUserId": {
-            "type": "object",
+            "type": "string",
+            "nullable": true
+          },
+          "countedByUserName": {
+            "type": "string",
             "nullable": true
           },
           "installationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "ledgerSeqAtCount": {
@@ -48803,15 +48807,20 @@
             "type": "string"
           },
           "expectedQtySnapshot": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "Hidden (null) while a blind count is in progress."
+          },
+          "unitCost": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog cost price; values the difference."
           },
           "addedOnScanner": {
             "type": "boolean"
           },
           "countedQty": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "entries": {
@@ -48845,7 +48854,7 @@
             "type": "string"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "scope": {
@@ -48858,7 +48867,7 @@
             ]
           },
           "rootLocationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "itemIds": {
@@ -48894,23 +48903,29 @@
             }
           },
           "openedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "completedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "postedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "cancelledAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "createdAt": {
             "type": "string"
+          },
+          "lineCount": {
+            "type": "number"
+          },
+          "countedLineCount": {
+            "type": "number"
           },
           "lines": {
             "type": "array",
@@ -48931,6 +48946,8 @@
           "version",
           "finishedCounterIds",
           "createdAt",
+          "lineCount",
+          "countedLineCount",
           "lines"
         ]
       },
