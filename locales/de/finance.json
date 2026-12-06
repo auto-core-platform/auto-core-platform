@@ -209,6 +209,7 @@
     "qrAriaLabel": "RKSV-QR-Code",
     "paymentBadge": "Zahlung {{status}}",
     "receiptBadge": "Beleg {{status}}",
+    "methodLabel": "Zahlungsart",
     "methodCash": "Bar",
     "methodCard": "Karte",
     "externalReceiptNo": "Externe Belegnr.",
@@ -319,14 +320,16 @@
       "deleteConfirm": "Diese Eingangsrechnung wirklich löschen?",
       "deleted": "Eingangsrechnung gelöscht",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
-      "statusUnpaid": "Unbezahlt"
+      "statusUnpaid": "Unbezahlt",
+      "statusPartiallyPaid": "Teilweise bezahlt",
+      "openAmount": "Offen {{amount}}"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
-      "markedPaid": "Als bezahlt markiert",
-      "markPaidFailed": "Als bezahlt markieren fehlgeschlagen",
-      "lineItems": "Positionen"
+      "lineItems": "Positionen",
+      "paidAmount": "Bezahlt",
+      "openAmount": "Offen"
     },
     "form": {
       "logNewTitle": "Neue Eingangsrechnung erfassen",
@@ -373,6 +376,32 @@
         "itemAdded": "Position zur Rechnung hinzugefügt",
         "lineRemoved": "Position entfernt",
         "lineRemoveFailed": "Position konnte nicht entfernt werden"
+      }
+    },
+    "payment": {
+      "title": "Zahlung erfassen",
+      "open": "Offen: {{amount}}",
+      "date": "Zahlungsdatum",
+      "amount": "Betrag",
+      "discount": "Skonto",
+      "note": "Notiz",
+      "save": "Zahlung speichern",
+      "recorded": "Zahlung erfasst",
+      "recordFailed": "Zahlung konnte nicht erfasst werden",
+      "history": "Zahlungsverlauf",
+      "cancel": "Stornieren",
+      "cancelTitle": "Zahlung stornieren",
+      "cancelReason": "Grund",
+      "cancelConfirm": "Zahlung stornieren",
+      "cancelled": "Zahlung storniert",
+      "cancelFailed": "Zahlung konnte nicht storniert werden",
+      "discountShort": "Skonto {{amount}}",
+      "cancelledBy": "Storniert von {{user}}: {{reason}}",
+      "errors": {
+        "dateRequired": "Bitte ein Datum wählen.",
+        "amountInvalid": "Bitte einen Betrag über 0 eingeben.",
+        "exceedsOpen": "Maximal {{open}} möglich.",
+        "reasonRequired": "Bitte einen Grund angeben."
       }
     }
   },

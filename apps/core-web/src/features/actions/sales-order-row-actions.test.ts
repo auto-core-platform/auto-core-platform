@@ -36,6 +36,19 @@ describe('sales order row actions', () => {
     })
   })
 
+  it('opens the existing invoice instead of creating one, without a confirmation', () => {
+    const withInvoice = { ...confirmedOrder, invoice: { id: 'inv-1', invoice_number: null } } as unknown as SalesOrder
+    const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!
+    expect(action.labelFor?.(withInvoice)).toBe('orders.detail.openInvoiceDraft')
+    expect(action.labelFor?.(confirmedOrder)).toBe('orders.detail.createInvoice')
+    expect(typeof action.confirm === 'function' && action.confirm(withInvoice)).toBeNull()
+    const navigate = vi.fn()
+    const onCreateInvoice = vi.fn()
+    void action.run?.(withInvoice, { navigate, onCreateInvoice, onDelete: vi.fn(), t })
+    expect(navigate).toHaveBeenCalledWith('/sales/invoices/inv-1/edit')
+    expect(onCreateInvoice).not.toHaveBeenCalled()
+  })
+
   const definitions = createSalesOrderRowActions(t)
 
   it('hides a record action in Cmd+K exactly when the page hides it', () => {

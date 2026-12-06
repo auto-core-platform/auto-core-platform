@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { VIN_LENGTH, isAcceptableVin, normalizeVin } from './vehicle-vin'
 import { useVehicleDialogSubmit } from './use-vehicle-dialog-submit'
 import {
   VehicleRegulatorySection,
@@ -144,7 +145,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         },
     })
     const onSubmit = (data: VehicleFormValues) =>
-        submit({ ...data, ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
+        submit({ ...data, make: data.make.trim(), model: data.model.trim(), vin: normalizeVin(data.vin), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
 
     useEffect(() => {
         if (vehicle) {
@@ -191,11 +192,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="make"
+                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.makeRequired') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.make')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} required />
+                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -204,11 +206,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="model"
+                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.modelRequired') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.model')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} required />
+                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -237,7 +240,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.plate')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} />
+                                            <Input {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -249,12 +252,16 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="vin"
+                                rules={{ validate: (value) => normalizeVin(value) === normalizeVin(vehicle?.vin) || isAcceptableVin(value) || t('vehicles:dialog.vinInvalid') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} />
+                                            <Input {...field} value={field.value ?? ''} autoCapitalize="characters" autoComplete="off" />
                                         </FormControl>
+                                        <p className="text-xs text-muted-foreground" data-testid="vehicle-dialog-vin-count">
+                                            {t('vehicles:dialog.vinCount', { count: normalizeVin(field.value).length, max: VIN_LENGTH })}
+                                        </p>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -266,7 +273,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.engineCode')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} />
+                                            <Input {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

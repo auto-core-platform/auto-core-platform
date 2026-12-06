@@ -38,6 +38,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_REQUEST_NOT_FOUND',
   'ONLINE_BOOKING_REQUEST_NOT_HELD',
   'ONLINE_BOOKING_SLOT_TAKEN',
+  'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND',
   'ONLINE_BOOKING_DISABLED',
   'ONLINE_BOOKING_NOT_FOUND',
@@ -59,8 +60,16 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
+  'PURCHASE_PAYMENT_ALREADY_CANCELLED',
+  'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  'PURCHASE_PAYMENT_DATE_INVALID',
+  'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
+  'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
+  'PURCHASE_PAYMENT_NOT_FOUND',
+  'VENDOR_HAS_LINKED_RECORDS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -88,6 +97,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_502',
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
+  'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -108,6 +118,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_TOTAL_NEGATIVE',
+  'SALES_ORDER_HAS_INVOICE',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -130,8 +141,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
+  'TENANT_MEMBER_SELF_CHANGE_FORBIDDEN',
+  'TENANT_MEMBER_OWNER_ONLY',
+  'TENANT_MEMBER_LAST_ADMIN',
+  'TENANT_MEMBER_LAST_OWNER',
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
+  'SALES_ORDER_INVOICED_LOCKED',
   'WARRANTY_CLAIM_CLOSED',
   'WARRANTY_CLAIM_LOCKED',
   'WARRANTY_CLAIM_INVALID_TRANSITION',
@@ -171,6 +187,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
+  'SITE_CODE_TAKEN',
+  'SITE_DEACTIVATION_BLOCKED',
   // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
   'MECHANIC_TASK_PARTS_OPEN',
   // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
@@ -261,6 +280,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_RECONCILIATION_CONFLICT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
+  'FISCAL_LOCK_DATE_MUST_BE_PAST',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -556,9 +576,19 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ALREADY_IMPORTED',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
+  'LEGAL_ENTITY_VALIDATION_FAILED',
+  'LEGAL_ENTITY_IBAN_INVALID',
+  'LEGAL_ENTITY_BIC_INVALID',
+  'LEGAL_ENTITY_EMAIL_INVALID',
+  'LEGAL_ENTITY_VAT_ID_INVALID',
+  'LEGAL_ENTITY_TAX_NUMBER_INVALID',
   // Stocktake gates (AUT-1196).
   'INVENTORY_COUNT_INVALID_STATE',
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
+  // Overlapping stocktakes (AUT-2111).
+  'INVENTORY_COUNT_OVERLAP',
+  'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -598,6 +628,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -616,6 +647,15 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'newMake',
     'currentModel',
     'newModel',
+  ],
+  // Lets the client open the invoice that already belongs to the sales order.
+  SALES_ORDER_HAS_INVOICE: ['invoiceId'],
+  // Counts of records that block deleting a vendor (tenant-wide).
+  VENDOR_HAS_LINKED_RECORDS: [
+    'purchaseOrders',
+    'purchaseInvoices',
+    'vehiclePurchases',
+    'vendorArticles',
   ],
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
@@ -637,6 +677,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
+    'sku',
+    'locationCode',
+    'blockedLines',
+  ],
+  // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
+  INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
     'sku',
     'locationCode',
     'blockedLines',

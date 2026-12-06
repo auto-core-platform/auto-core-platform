@@ -793,11 +793,11 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
   it('AUT-299: blocks sales finalize when fiscal period is locked', async () => {
     const draft = await createSalesOrderInvoice();
 
-    await request(app.getHttpServer())
-      .patch('/api/finance/settings')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ lock_date: '2099-12-31T00:00:00.000Z' })
-      .expect(200);
+    // The API only accepts past lock dates (AUT-1639); seed the future lock directly.
+    await tenantPrisma.financeSettings.update({
+      where: { tenant_id: tenant.tenantId },
+      data: { lock_date: new Date('2099-12-31T00:00:00.000Z') },
+    });
 
     try {
       const response = await request(app.getHttpServer())

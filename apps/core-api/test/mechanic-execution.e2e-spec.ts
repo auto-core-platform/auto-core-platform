@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { WorkshopMediaPurpose } from '@prisma/client';
+import { Prisma, WorkshopMediaPurpose } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -569,6 +569,178 @@ describe('Mechanic Execution Engine (e2e)', () => {
       where: { tenant_id: tenantId, item_no: itemNo },
     });
     expect(lines).toBe(0);
+  });
+
+  // ─── Parts handover (AUT-2039) ────────────────────────────────────────────
+
+  /** A task of the assigned mechanic with one catalog part line, fully STAGED in the order's job tote. */
+  async function seedStagedPartLine(qty: number) {
+    return runWithTenantContext(tenantId, async () => {
+    const stamp = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+    const order0 = await basePrisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { customer_id: true, vehicle_id: true },
+    });
+    const tote = await basePrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        code: `TOTE-${stamp}`,
+        name: 'Job tote',
+        type: 'staging_tote',
+      },
+    });
+    const article = await basePrisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `HANDOVER-${stamp}`,
+        name: 'Brake pads front',
+        cost_price: 10,
+        retail_price: 20,
+      },
+    });
+    const order = await basePrisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        order_number: `WO-HANDOVER-${stamp}`,
+        customer_id: order0.customer_id,
+        vehicle_id: order0.vehicle_id,
+        mechanic_id: mechanicId,
+        staging_location_id: tote.id,
+        odometer: 80000,
+        fuel_level: 60,
+        status: 'IN_PROGRESS',
+      },
+    });
+    const task = await basePrisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: 'Replace brake pads',
+        sequence: 1,
+        status: 'IN_PROGRESS',
+      },
+    });
+    const line = await basePrisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        part_execution_status: 'STAGED',
+        item_no: article.sku,
+        description: article.name,
+        quantity: qty,
+        unit_price: 20,
+        catalog_item_id: article.id,
+      },
+    });
+    await basePrisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: article.id,
+        site_id: mainSiteId,
+        location_id: tote.id,
+        quantity_on_hand: qty,
+      },
+    });
+    const reservation = await basePrisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: line.id,
+        quantity: qty,
+        quantity_staged: qty,
+        kind: 'ON_HAND',
+        status: 'STAGED',
+        location_id: tote.id,
+        tote_cost_basis: 10,
+      },
+    });
+    return { task, line, reservation };
+    });
+  }
+
+  const receivePath = (task: string, line: string) =>
+    `/api/mechanic/tasks/${task}/parts/${line}/receive`;
+
+  it('POST /tasks/:taskId/parts/:lineItemId/receive books the staged part out, unlocks completion and refuses a second receive', async () => {
+    const { task, line, reservation } = await seedStagedPartLine(2);
+
+    const before = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${task.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(before.body.blockedByParts).toBe(true);
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(409);
+
+    const res = await request(app.getHttpServer())
+      .post(receivePath(task.id, line.id))
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(res.body.blockedByParts).toBe(false);
+    expect(res.body.lineItems[0]).toMatchObject({
+      id: line.id,
+      partExecutionStatus: 'CONSUMED',
+      blocksCompletion: false,
+    });
+    const updatedLine = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: line.id, tenant_id: tenantId },
+    });
+    expect(updatedLine.part_execution_status).toBe('CONSUMED');
+    const updatedReservation = await prisma.partsReservation.findFirstOrThrow({
+      where: { id: reservation.id, tenant_id: tenantId },
+    });
+    expect(updatedReservation.status).toBe('FULFILLED');
+    expect(updatedReservation.quantity_staged).toEqual(new Prisma.Decimal(0));
+    expect(updatedReservation.quantity_consumed).toEqual(new Prisma.Decimal(2));
+    const ledger = await prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        parts_reservation_id: reservation.id,
+        type: 'WORKSHOP_CONSUMPTION',
+      },
+    });
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0].quantity).toEqual(new Prisma.Decimal(-2));
+
+    await request(app.getHttpServer())
+      .post(receivePath(task.id, line.id))
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(422);
+
+    const complete = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${task.id}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(complete.body.taskStatus).toBe('DONE');
+  });
+
+  it('POST /tasks/:taskId/parts/:lineItemId/receive rejects non-TECH token with 403 and consumes nothing', async () => {
+    const { task, line, reservation } = await seedStagedPartLine(1);
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+
+    await request(app.getHttpServer())
+      .post(receivePath(task.id, line.id))
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
+
+    const unchanged = await prisma.partsReservation.findFirstOrThrow({
+      where: { id: reservation.id, tenant_id: tenantId },
+    });
+    expect(unchanged.quantity_staged).toEqual(new Prisma.Decimal(1));
+    expect(unchanged.quantity_consumed).toEqual(new Prisma.Decimal(0));
+    const ledger = await prisma.inventoryTransaction.count({
+      where: {
+        tenant_id: tenantId,
+        parts_reservation_id: reservation.id,
+        type: 'WORKSHOP_CONSUMPTION',
+      },
+    });
+    expect(ledger).toBe(0);
   });
 
   it('POST /tasks/:taskId/parts rejects missing required fields with 400', async () => {

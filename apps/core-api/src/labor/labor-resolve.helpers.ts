@@ -101,29 +101,6 @@ export function pickFitmentStandardAw(
   return best?.standard_aw == null ? null : Number(best.standard_aw);
 }
 
-/** Prisma filter for fitments that fit the vehicle (make, model, year range, engine code). */
-export function buildVehicleFitmentWhere(
-  vehicle: LaborResolveVehicle,
-): Prisma.LaborFitmentWhereInput {
-  const { make, model, year, engine_code } = vehicle;
-  return {
-    make: { equals: make, mode: 'insensitive' },
-    model: { equals: model, mode: 'insensitive' },
-    AND: [
-      { OR: [{ year_from: null }, { year_from: { lte: year } }] },
-      { OR: [{ year_to: null }, { year_to: { gte: year } }] },
-      engine_code
-        ? {
-            OR: [
-              { engine_code: null },
-              { engine_code: { equals: engine_code, mode: 'insensitive' } },
-            ],
-          }
-        : { engine_code: null },
-    ],
-  };
-}
-
 export function resolveLaborValues(
   operation: LaborResolveOperation,
   fitments: LaborResolveFitment[],

@@ -110,6 +110,7 @@
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
       "dueDate": "Due Date",
+      "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
       "total": "Total",
@@ -155,6 +156,7 @@
       "createInvoiceTitle": "Create invoice draft?",
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
+      "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
       "invoiceCreateFailed": "Failed to create invoice",
       "invoiced": "Invoiced",
@@ -214,6 +216,11 @@
       "removeLineAria": "Remove {{label}}",
       "totalAmount": "Total Amount:",
       "rowNumber": "#",
+      "errors": {
+        "descriptionRequired": "Description required",
+        "quantityPositive": "Quantity must be greater than 0",
+        "priceNegative": "Price must not be negative"
+      },
       "customerRequired": "Please select a customer",
       "leave": {
         "title": "Discard entries?",

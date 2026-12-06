@@ -19,6 +19,9 @@ describe('autoscan article accepting under parallel scans (e2e, AUT-1192)', () =
     app = await createE2eApp();
     prisma = app.get(PrismaService);
     world = await seedAcceptingWorld(app, prisma, 'autoscan-accepting-conc');
+    // Open the installation's rate window with one sequential call: the first two parallel requests of a window
+    // would otherwise race for opening it and one could be refused with 429.
+    await world.call('GetArticleAcceptingContainers', {});
   });
 
   afterAll(async () => {

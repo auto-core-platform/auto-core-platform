@@ -100,7 +100,8 @@ export function aggregateAndValidateReceiptItems(
 }
 
 /**
- * Determines new purchase order status after receiving items.
+ * Determines new purchase order status after receiving items or reversing a scanner receipt: all received is
+ * COMPLETED, some PARTIAL, none SENT again (a reversal can take a PARTIAL or COMPLETED order back to that).
  */
 export function determinePostReceiptStatus(
   items: Array<{
@@ -123,6 +124,14 @@ export function determinePostReceiptStatus(
   }
   if (anyReceived) {
     return PurchaseOrderStatus.PARTIAL;
+  }
+
+  // A scanner reversal can take everything back: nothing received means SENT again. A DRAFT stays a draft.
+  if (
+    currentStatus === PurchaseOrderStatus.PARTIAL ||
+    currentStatus === PurchaseOrderStatus.COMPLETED
+  ) {
+    return PurchaseOrderStatus.SENT;
   }
 
   return currentStatus;

@@ -9,11 +9,11 @@ import { ScannerBusinessError } from '../scanner-errors.js';
 export const ACCEPTING_REFUSALS = {
   INVALID_QUANTITY: ['A10302', 'The quantity is not a valid number.'],
   OVER_RECEIPT: ['A20302', 'The quantity exceeds the ordered quantity.'],
-  NEGATIVE_NOT_SUPPORTED: [
-    'A20303',
-    'Correcting a receipt is not supported yet.',
-  ],
   NOT_ON_ORDER: ['A20304', 'The article is not on the purchase order.'],
+  REVERSAL_ABOVE_CAP: [
+    'A20305',
+    'The quantity cannot be taken back from this line.',
+  ],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export function acceptingRefusal(

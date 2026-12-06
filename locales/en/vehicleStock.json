@@ -166,6 +166,19 @@
         "saved": "Saved",
         "error": "Save failed"
       }
+    },
+    "confirm": {
+      "title": "Issue invoice?",
+      "vehicle": "Vehicle",
+      "tradeIn": "Trade-in",
+      "warranty": "Warranty",
+      "warrantyWithGuarantee": "statutory + {{months}} months guarantee",
+      "warrantyConsumer": "statutory (consumer)",
+      "warrantyStatutory": "statutory",
+      "missingHandover": "Warning: handover date is missing.",
+      "missingFirstRegistration": "Warning: first registration is missing.",
+      "irreversible": "The invoice cannot be changed afterwards.",
+      "confirmLabel": "Confirm and issue"
     }
   },
   "reports": {

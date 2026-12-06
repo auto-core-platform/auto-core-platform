@@ -688,6 +688,22 @@ export interface paths {
         patch: operations["PurchaseInvoiceController_pay"];
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/payments/{paymentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PurchaseInvoiceController_cancelPayment"];
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/lines/{lineId}": {
         parameters: {
             query?: never;
@@ -1805,6 +1821,70 @@ export interface paths {
         };
         get: operations["DunningSettingsController_getSettings"];
         put: operations["DunningSettingsController_updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReceivablesController_exportCsv"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4000,6 +4080,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm receipt of staged parts of a line (books them out of the job tote) */
+        post: operations["MechanicController_receivePart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/media/uploads": {
         parameters: {
             query?: never;
@@ -5982,6 +6079,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["PlatformAdminController_update"];
+        trace?: never;
+    };
+    "/api/platform/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformSessionController_getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/admin/settings/log-level": {
@@ -8469,6 +8582,28 @@ export interface components {
             /** @example 10.00 */
             line_total: string;
         };
+        PurchaseInvoicePaymentUserDto: {
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            email: string;
+        };
+        PurchaseInvoicePaymentResponseDto: {
+            id: string;
+            /** @example 2026-12-06T00:00:00.000Z */
+            paid_at: string;
+            /** @example 100.00 */
+            amount: string;
+            /** @example 0.00 */
+            discount_amount: string;
+            note?: string | null;
+            recorded_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancelled_at?: string | null;
+            cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            cancel_reason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         PurchaseInvoiceResponseDto: {
             id: string;
             vendor_id: string;
@@ -8481,7 +8616,13 @@ export interface components {
             due_date: string;
             /** @example 100.00 */
             total_amount: string;
+            /** @example 0.00 */
+            paid_amount: string;
+            /** @example 100.00 */
+            open_amount: string;
             lines: components["schemas"]["PurchaseInvoiceLineResponseDto"][];
+            /** @description Payment history (detail only). */
+            payments?: components["schemas"]["PurchaseInvoicePaymentResponseDto"][];
             /** Format: date-time */
             createdAt: string;
         };
@@ -8492,6 +8633,27 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        RecordPurchaseInvoicePaymentDto: {
+            /**
+             * @description Payment day (YYYY-MM-DD). Defaults to today.
+             * @example 2026-12-06
+             */
+            paidAt?: string;
+            /**
+             * @description Money paid. Defaults to the open amount.
+             * @example 100
+             */
+            amount?: number;
+            /**
+             * @description Skonto deducted.
+             * @example 2
+             */
+            discountAmount?: number;
+            note?: string;
+        };
+        CancelPurchaseInvoicePaymentDto: {
+            reason: string;
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -8855,6 +9017,12 @@ export interface components {
             addressCity?: string;
             addressZip?: string;
             addressCountry?: string;
+            /** @example Europe/Vienna */
+            timezone?: string;
+            /** @example AT */
+            holidayCountryIso?: string;
+            /** @description Empty string clears the value. */
+            holidaySubdivisionCode?: string;
             isActive?: boolean;
             fiscalRegister?: components["schemas"]["UpdateSiteFiscalRegisterDto"];
         };
@@ -9022,6 +9190,24 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @enum {string} */
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "INTERVAL_FROM_INSPECTION";
+        PickerlNextSuggestionDto: {
+            /**
+             * @description Inspection date (UTC)
+             * @example 2026-12-06
+             */
+            inspected_on: string;
+            /** @example 2027 */
+            year: number;
+            /** @example 8 */
+            month: number;
+            reason: components["schemas"]["PickerlSuggestionReason"];
+            /** @example 1 */
+            interval_years: number;
+            /** @example 5 */
+            annual_from_age_years: number | null;
+        };
         PickerlDueDto: {
             /**
              * @description Next due month as YYYY-MM
@@ -9036,6 +9222,8 @@ export interface components {
              * @example 2024-05-12
              */
             last_inspected_on: string | null;
+            /** @description Suggested plaque month for an inspection today (rule set, vehicle age, tolerance) */
+            next_suggestion?: components["schemas"]["PickerlNextSuggestionDto"] | null;
         };
         /** @enum {string} */
         VehiclePartyRole: "OWNER" | "DRIVER" | "USER" | "BILL_TO" | "LEASING" | "INSURANCE" | "WARRANTY_PROVIDER" | "SERVICE_CONTRACT" | "PREVIOUS_OWNER";
@@ -9945,6 +10133,113 @@ export interface components {
             b2b_flat_fee_enabled?: boolean;
             levels: components["schemas"]["DunningLevelInputDto"][];
         };
+        /** @enum {string} */
+        ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+        ReceivableRowDto: {
+            /** Format: uuid */
+            id: string;
+            invoiceNumber: string | null;
+            /** @enum {string} */
+            status: "ISSUED" | "FINALIZED" | "PAID";
+            /** @example 2026-11-02 */
+            invoiceDate: string;
+            /** @example 2026-12-02 */
+            dueDate: string;
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            legalEntityId: string | null;
+            legalEntityName: string | null;
+            siteId: string | null;
+            siteName: string | null;
+            /** @example EUR */
+            currency: string;
+            /** @example 1000.00 */
+            gross: string;
+            /** @example 0.00 */
+            credited: string;
+            /** @example 300.00 */
+            paid: string;
+            /** @example 700.00 */
+            outstanding: string;
+            daysOverdue: number;
+            bucket: components["schemas"]["ReceivableBucket"];
+            /** @example 2026-11-20 */
+            lastPaymentDate: string | null;
+            /** @description A payment is pending or unknown. */
+            paymentUnderReview: boolean;
+            /** @description Paid and credited exceed the gross amount. */
+            overpayment: boolean;
+        };
+        ReceivablesListMetaDto: {
+            nextCursor: string | null;
+            hasNextPage: boolean;
+            limit: number;
+            /** @description Echoed SHA-256 digest of a valid X-ACP-Scope-Context header (ADR-0038 §8). */
+            scopeContextDigest?: string;
+            /** @description Exact number of rows matching the filters. */
+            totalCount: number;
+        };
+        ListReceivablesResponseDto: {
+            data: components["schemas"]["ReceivableRowDto"][];
+            meta: components["schemas"]["ReceivablesListMetaDto"];
+        };
+        ReceivableBucketAmountsDto: {
+            /** @example 0.00 */
+            notDue: string;
+            /** @example 0.00 */
+            days1To30: string;
+            /** @example 0.00 */
+            days31To60: string;
+            /** @example 0.00 */
+            days61To90: string;
+            /** @example 0.00 */
+            days91Plus: string;
+        };
+        ReceivableCustomerRowDto: {
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            /** @enum {string} */
+            customerType: "PRIVATE" | "COMPANY";
+            /** @example 700.00 */
+            openTotal: string;
+            /** @example 700.00 */
+            overdueTotal: string;
+            /** @example 2026-12-02 */
+            oldestDueDate: string | null;
+            invoiceCount: number;
+            /** @description Invoices in other currencies, not summed. */
+            nonEurInvoiceCount: number;
+            buckets: components["schemas"]["ReceivableBucketAmountsDto"];
+        };
+        ListReceivableCustomersResponseDto: {
+            data: components["schemas"]["ReceivableCustomerRowDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        ReceivableSummaryBucketDto: {
+            bucket: components["schemas"]["ReceivableBucket"];
+            invoiceCount: number;
+            /** @example 0.00 */
+            outstanding: string;
+        };
+        ReceivablesSummaryDto: {
+            /**
+             * @description Vienna calendar day.
+             * @example 2026-12-05
+             */
+            referenceDate: string;
+            /** @example 0.00 */
+            totalOutstanding: string;
+            /** @example 0.00 */
+            totalOverdue: string;
+            invoiceCount: number;
+            /** @description Invoices in other currencies, not summed. */
+            nonEurInvoiceCount: number;
+            buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
+        };
         PreviewAccountingExportDto: {
             legalEntityId: string;
             /** @example 2026-01-01 */
@@ -10318,8 +10613,11 @@ export interface components {
         CreateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Line description; trimmed, must not be blank. */
             description: string;
+            /** @description Quantity, must be greater than 0. */
             quantity: number;
+            /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
         };
@@ -10389,8 +10687,11 @@ export interface components {
         UpdateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Line description; trimmed, must not be blank. */
             description: string;
+            /** @description Quantity, must be greater than 0. */
             quantity: number;
+            /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
             /**
@@ -13674,9 +13975,9 @@ export interface components {
             make: string;
             model: string;
             year: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -13765,9 +14066,9 @@ export interface components {
             make?: string;
             model?: string;
             year?: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -14747,6 +15048,10 @@ export interface components {
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
+            /** @example OF-1043-VOL */
+            sku: string | null;
+            /** @example Oil Filter */
+            name: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */
@@ -14980,6 +15285,12 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+        };
+        PlatformSessionResponseDto: {
+            userId: string;
+            email: string;
+            /** @example SUPER_ADMIN */
+            platformRole: string;
         };
         LogLevelOverrideDto: {
             /**
@@ -18767,7 +19078,37 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPurchaseInvoicePaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cancelPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPurchaseInvoicePaymentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -20940,6 +21281,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_list: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                cursor?: string;
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                limit?: number;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: "dueDate" | "daysOverdue" | "outstanding";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReceivablesResponseDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_customers: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                cursor?: string;
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                limit?: number;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+                sortDirection?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReceivableCustomersResponseDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_summary: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivablesSummaryDto"];
+                };
+            };
+        };
+    };
+    ReceivablesController_exportCsv: {
+        parameters: {
+            query?: {
+                bucket?: components["schemas"]["ReceivableBucket"];
+                customerId?: string;
+                customerType?: "PRIVATE" | "COMPANY";
+                dueFrom?: string;
+                dueTo?: string;
+                legalEntityId?: string;
+                /** @description Outstanding amount at least. */
+                minOutstanding?: string;
+                overdueOnly?: boolean;
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };
@@ -25203,6 +25671,28 @@ export interface operations {
             };
         };
     };
+    MechanicController_receivePart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
     MechanicController_createMediaUploadPolicy: {
         parameters: {
             query?: never;
@@ -27201,6 +27691,13 @@ export interface operations {
                     "application/json": components["schemas"]["OpenVehicleNoticesResponseDto"];
                 };
             };
+            /** @description Role may not plan open campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     VehicleNoticeController_list: {
@@ -29132,6 +29629,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformSessionController_getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSessionResponseDto"];
                 };
             };
         };

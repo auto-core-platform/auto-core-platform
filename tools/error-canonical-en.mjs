@@ -1,11 +1,20 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
+  LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
+  LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
+  LEGAL_ENTITY_EMAIL_INVALID: "Invalid email address.",
+  LEGAL_ENTITY_VAT_ID_INVALID: "Invalid VAT ID, e.g. ATU12345678 (DE: DE123456789).",
+  LEGAL_ENTITY_TAX_NUMBER_INVALID: "Invalid tax number format.",
   LEAVE_END_BEFORE_START:
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SITE_CODE_TAKEN: "This site code is already in use.",
+  SITE_DEACTIVATION_BLOCKED:
+    "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:
@@ -25,7 +34,12 @@ export const CANONICAL_EN_MESSAGES = {
   COMMAND_ID_REUSED: "This command ID has already been used. Please start a new command.",
   INTENT_INCOMPLETE: "The command is not complete yet. Please answer the clarification question.",
   PLAN_STALE: "The plan was not reviewed or has changed since review. Please review it again.",
+  TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
+  TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
+  TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
+  TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
+  PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",
@@ -42,6 +56,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
+  SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -103,6 +118,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
+  FISCAL_LOCK_DATE_MUST_BE_PAST:
+    'The fiscal lock date must be before today.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -375,6 +392,10 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  INVENTORY_COUNT_OVERLAP:
+    '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
+    'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   BRAND_LOGO_TOO_LARGE:

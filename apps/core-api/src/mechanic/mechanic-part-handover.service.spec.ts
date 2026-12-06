@@ -1,0 +1,105 @@
+import { jest } from '@jest/globals';
+import { ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
+import { Prisma, WorkshopTaskStatus } from '@prisma/client';
+
+const executeConsumeReservation = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+jest.unstable_mockModule(
+  '../parts-requisition/parts-requisition-lifecycle.helpers.js',
+  () => ({ executeConsumeReservation }),
+);
+const { MechanicPartHandoverService } = await import(
+  './mechanic-part-handover.service.js'
+);
+
+const TENANT_ID = 'tenant-1';
+const SITE_ID = 'site-1';
+const MECHANIC_ID = 'mechanic-1';
+const TASK_ID = 'task-1';
+const LINE_ID = 'line-1';
+
+describe('MechanicPartHandoverService', () => {
+  const tx = {
+    workshopTask: { findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+    partsReservation: { findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>() },
+  };
+  const prisma = {
+    $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
+  };
+  const ledger = {};
+  const service = new MechanicPartHandoverService(
+    prisma as never,
+    { getTenantId: jest.fn<() => Promise<string>>().mockResolvedValue(TENANT_ID) } as never,
+    { getSiteId: jest.fn<() => Promise<string>>().mockResolvedValue(SITE_ID) } as never,
+    ledger as never,
+  );
+
+  const assignedTask = (overrides: Record<string, unknown> = {}) => ({
+    id: TASK_ID,
+    status: WorkshopTaskStatus.IN_PROGRESS,
+    mechanic_id: MECHANIC_ID,
+    bay_id: null,
+    workshop_order: { mechanic_id: null, bay_id: null },
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    tx.workshopTask.findFirst.mockResolvedValue(assignedTask());
+  });
+
+  it('consumes the full staged quantity of the line (tenant-scoped)', async () => {
+    tx.partsReservation.findMany.mockResolvedValue([
+      { id: 'res-1', quantity_staged: new Prisma.Decimal(1) },
+      { id: 'res-2', quantity_staged: new Prisma.Decimal(1.5) },
+    ]);
+
+    await service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID);
+
+    expect(tx.partsReservation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          workshop_task_line_item_id: LINE_ID,
+        }),
+      }),
+    );
+    expect(executeConsumeReservation).toHaveBeenCalledWith(
+      tx,
+      TENANT_ID,
+      SITE_ID,
+      'res-1',
+      { quantity: 2.5 },
+      ledger,
+    );
+  });
+
+  it('rejects with 422 when nothing is staged for the line', async () => {
+    tx.partsReservation.findMany.mockResolvedValue([]);
+
+    await expect(
+      service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(executeConsumeReservation).not.toHaveBeenCalled();
+  });
+
+  it('rejects a task that is not assigned to the mechanic', async () => {
+    tx.workshopTask.findFirst.mockResolvedValue(
+      assignedTask({ mechanic_id: 'someone-else' }),
+    );
+
+    await expect(
+      service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(executeConsumeReservation).not.toHaveBeenCalled();
+  });
+
+  it('rejects a task that is already done', async () => {
+    tx.workshopTask.findFirst.mockResolvedValue(
+      assignedTask({ status: WorkshopTaskStatus.DONE }),
+    );
+
+    await expect(
+      service.receiveStagedPart(MECHANIC_ID, TASK_ID, LINE_ID),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+});

@@ -1,13 +1,48 @@
-import { format } from "date-fns"
+import { format, isValid, parseISO } from "date-fns"
 import { useTranslation } from "react-i18next"
 
 import { CustomerSearch } from "@/components/sales/CustomerSearch"
 import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
-import { Input } from "@/components/ui/input"
+import { DateField } from "@/components/ui/date-field"
 import { Label } from "@/components/ui/label"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
+
+const toIso = (date: Date | null) => (date ? format(date, "yyyy-MM-dd") : "")
+const fromIso = (iso: string) => {
+  const parsed = iso ? parseISO(iso) : null
+  return parsed && isValid(parsed) ? parsed : null
+}
+
+/** One date input of the draft; an empty value stays empty and shows a field error instead of crashing. */
+function DraftDateField({ id, label, value, onChange }: {
+  id: string
+  label: string
+  value: Date | null
+  onChange: (date: Date | null) => void
+}) {
+  const { t } = useTranslation("sales")
+  const errorId = `${id}-error`
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <Label htmlFor={id} className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
+        {label}
+      </Label>
+      <DateField
+        id={id}
+        className="text-right"
+        value={toIso(value)}
+        onChange={(iso) => onChange(fromIso(iso))}
+      />
+      {!value && (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
+          {t("invoices.draft.dateRequired")}
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** The bill-to customer with its address, and the invoice and due dates. */
 export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
@@ -33,28 +68,18 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
       </div>
 
       <div className="space-y-4 text-right">
-        <div className="flex flex-col items-end gap-2">
-          <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
-            {t("invoices.draft.invoiceDate")}
-          </Label>
-          <Input
-            type="date"
-            className="w-40 text-right"
-            value={format(editor.date, 'yyyy-MM-dd')}
-            onChange={(e) => editor.setDate(new Date(e.target.value))}
-          />
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
-            {t("invoices.draft.dueDate")}
-          </Label>
-          <Input
-            type="date"
-            className="w-40 text-right"
-            value={format(editor.dueDate, 'yyyy-MM-dd')}
-            onChange={(e) => editor.setDueDate(new Date(e.target.value))}
-          />
-        </div>
+        <DraftDateField
+          id="invoice-draft-date"
+          label={t("invoices.draft.invoiceDate")}
+          value={editor.date}
+          onChange={editor.setDate}
+        />
+        <DraftDateField
+          id="invoice-draft-due-date"
+          label={t("invoices.draft.dueDate")}
+          value={editor.dueDate}
+          onChange={editor.setDueDate}
+        />
       </div>
     </div>
   )

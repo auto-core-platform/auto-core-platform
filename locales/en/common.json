@@ -21,6 +21,7 @@
     "saving": "Saving…",
     "saved": "All changes saved",
     "error": "Save failed",
+    "invalid": "Not saved – check entries",
     "checkConnection": "Please check your internet connection."
   },
   "appVersion": {
@@ -427,7 +428,8 @@
   "dateField": {
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
-    "invalid": "Please enter a valid date as DD.MM.YYYY."
+    "invalid": "Please enter a valid date as DD.MM.YYYY.",
+    "outOfRange": "The date is outside the allowed range."
   },
   "pdf": {
     "generationFailed": "PDF generation failed",
@@ -519,6 +521,7 @@
         "saveDiagnosticsFailed": "Failed to save diagnostics",
         "submitFindingFailed": "Failed to submit finding to advisor",
         "requestPartFailed": "Failed to request part",
+        "receivePartFailed": "Failed to issue parts",
         "getUploadPolicyFailed": "Failed to get upload policy",
         "saveMediaFailed": "Failed to save media metadata",
         "uploadVoiceNoteFailed": "Failed to upload voice note"

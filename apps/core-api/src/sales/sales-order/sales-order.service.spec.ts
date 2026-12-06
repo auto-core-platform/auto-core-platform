@@ -107,6 +107,11 @@ describe('SalesOrderService', () => {
     siteMembership: {
       findFirst: jest.fn(),
     },
+    site: {
+      findFirst: jest.fn().mockResolvedValue({
+        legal_entity: { country_iso: 'AT' },
+      }),
+    },
   };
 
   const transactionContext = {
@@ -205,6 +210,34 @@ describe('SalesOrderService', () => {
 
     expect(result.vehicle).not.toHaveProperty('identity_resolution_generation');
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
+  });
+
+  it('checks line rates against the order site legal entity country within the tenant', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
+    mockPrisma.catalogItem.count.mockResolvedValue(1);
+    mockPrisma.site.findFirst.mockResolvedValueOnce({
+      legal_entity: { country_iso: 'DE' },
+    });
+    const item = {
+      catalog_item_id: '00000000-0000-4000-8000-000000000001',
+      description: 'Teil',
+      quantity: 1,
+      unit_price: 10,
+    };
+
+    await expect(
+      service.create({
+        customer_id: 'customer-1',
+        items: [{ ...item, tax_rate: 13 }],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_TAX_RATE_NOT_ALLOWED' },
+    });
+    expect(mockPrisma.site.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: expect.any(String) }),
+      }),
+    );
   });
 
   it('does not expose identity resolution state from listed sales order vehicles', async () => {
@@ -319,6 +352,41 @@ describe('SalesOrderService', () => {
     ]);
   });
 
+  it.each([
+    ['items', { items: [] }],
+    ['customer_id', { customer_id: 'cust-2' }],
+    ['vehicle_id', { vehicle_id: 'veh-2' }],
+  ])('rejects %s changes on an invoiced order', async (_name, dto) => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+    await expect(service.update('so-1', dto)).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects item changes on an order with a linked invoice', async () => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(
+        foundSalesOrder({ invoice: { id: 'inv-1', invoice_number: 'RE-1' } }),
+      );
+    await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
+    });
+  });
+
+  it('still allows notes on an invoiced order', async () => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+    mockPrisma.$transaction.mockResolvedValue({ id: 'so-1' });
+    const result = await service.update('so-1', { notes: 'Hinweis' });
+    expect(result).toEqual({ id: 'so-1' });
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
   it('releases picks of lowered lines inside the update transaction', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
     mockPrisma.catalogItem.count.mockResolvedValue(1);
@@ -365,6 +433,44 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        invoice: { id: 'inv-existing', invoice_number: null },
+      }),
+    );
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      response: {
+        code: 'SALES_ORDER_HAS_INVOICE',
+        invoiceId: 'inv-existing',
+      },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('names the invoice a concurrent request created first (AUT-1595)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder({}));
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    const findInvoice = jest.fn().mockResolvedValue({ id: 'inv-race' });
+    (mockPrisma as unknown as { invoice: unknown }).invoice = {
+      findFirst: findInvoice,
+    };
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_HAS_INVOICE', invoiceId: 'inv-race' },
+    });
+    expect(findInvoice).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', sales_order_id: 'so-1' },
+      select: { id: true },
+    });
+  });
+
   it('confirms DRAFT sales order in the same transaction as invoice creation', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
@@ -395,7 +501,9 @@ describe('SalesOrderService', () => {
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       salesOrder: {
-        findFirst: jest.fn().mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {
@@ -468,7 +576,9 @@ describe('SalesOrderService', () => {
           .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
       },
       salesOrder: {
-        findFirst: jest.fn().mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoice: {

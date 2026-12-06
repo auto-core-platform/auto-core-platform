@@ -229,7 +229,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.vehicles',
         to: APP_ROUTE_PATHS.vehicles,
         icon: Car,
-        isVisible: alwaysVisible,
+        isVisible: (context) => hasPermission(context, 'vehicle.read'),
         isActive: (pathname) =>
           pathname.startsWith('/vehicles') &&
           !pathname.startsWith('/vehicles/stock') &&
@@ -242,7 +242,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.pickerlDue',
         to: APP_ROUTE_PATHS.vehiclePickerlDue,
         icon: BadgeCheck,
-        isVisible: (context) => context.capabilities?.pickerl57a === true,
+        isVisible: (context) =>
+          context.capabilities?.pickerl57a === true && hasPermission(context, 'vehicle.pickerl.read'),
         isActive: prefixMatch('/vehicles/pickerl-due'),
       },
       {

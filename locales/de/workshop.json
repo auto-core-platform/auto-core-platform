@@ -173,6 +173,11 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "reassign": {
+      "title": "Neu zuweisen",
+      "hintAria": "Hinweis zu „Neu zuweisen“",
+      "info": "Mechaniker oder Hebebühne inaktiv oder unbekannt."
+    },
     "emptyColumn": "Keine Aufträge",
     "emptyResources": {
       "mechanics": "Mechaniker",
@@ -281,11 +286,18 @@
         "open": "Offen",
         "blockedHintLabel": "Hinweis zu offenen Teilen",
         "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
+        "stagedHint": "Bereitgelegte Teile mit „Teile erhalten“ bestätigen, dann ist Abschließen möglich.",
+        "receive": "Teile erhalten",
+        "receiveAria": "Teile erhalten: {{description}}",
+        "receiveToast": {
+          "success": "Teile als ausgegeben gebucht.",
+          "failed": "Teile konnten nicht ausgegeben werden."
+        },
         "status": {
           "REQUESTED": "Angefordert",
           "PENDING_PICK": "Angefordert",
           "STAGED": "Bereitgelegt",
-          "CONSUMED": "Verbaut",
+          "CONSUMED": "Ausgegeben",
           "CANCELLED": "Storniert"
         }
       },

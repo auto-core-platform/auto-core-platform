@@ -46,8 +46,6 @@ const FORMER_SIDEBAR_ROUTES = [
 const UNGATED_ROUTES = [
   '/dashboard',
   '/customers',
-  '/vehicles',
-  '/vehicles/pickerl-due',
   '/vehicles/gewaehrleistung-due',
   '/vehicle-stock',
   '/vehicle-stock/reports',
@@ -87,6 +85,11 @@ type RoleCase = {
   /** The gated entries this role sees on top of UNGATED_ROUTES. */
   gated: readonly string[]
 }
+
+/** `/vehicles` follows `vehicle.read`: ACCOUNTING and TECH do not hold it (AUT-1757). */
+const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
+/** `/vehicles/pickerl-due` follows `vehicle.pickerl.read`: ACCOUNTING and TECH do not hold it (AUT-1805). */
+const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 
 const ROLE_CASES: RoleCase[] = [
   {
@@ -227,7 +230,29 @@ describe('nav config: visibility per role (ticket table)', () => {
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
     })
 
-    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...roleCase.gated].sort())
+    const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
+    const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
+    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...vehicles, ...pickerl, ...roleCase.gated].sort())
+  })
+
+  it('hides the Fahrzeuge entry from ACCOUNTING', () => {
+    const visible = visibleRoutes({
+      access: accessForRole('ACCOUNTING'),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    expect(visible).not.toContain('/vehicles')
+  })
+
+  it.each(['ACCOUNTING', 'TECH'] as const)('hides the Pickerl entry from %s', (role) => {
+    const visible = visibleRoutes({
+      access: accessForRole(role),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    expect(visible).not.toContain('/vehicles/pickerl-due')
   })
 
   it('hides a group whose entries are all hidden for the role', () => {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,11 @@ import deFinance from '../../../../../locales/de/finance.json'
 import PurchaseBillDetailPage from './PurchaseBillDetailPage'
 
 vi.mock('@/api/usePurchaseInvoices')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const postedBill = {
   id: 'pb-1',
@@ -14,6 +19,9 @@ const postedBill = {
   vendor_invoice_number: 'ER-2026-17',
   vendor: { name: 'Teile GmbH' },
   total_amount: '270.00',
+  paid_amount: '0.00',
+  open_amount: '270.00',
+  payments: [],
   invoice_date: '2026-10-01',
   due_date: '2026-10-31',
   lines: [
@@ -40,13 +48,22 @@ function renderPage() {
   )
 }
 
+const payMutate = vi.fn()
+const cancelMutate = vi.fn()
+
 describe('PurchaseBillDetailPage (AUT-659)', () => {
   beforeEach(() => {
     vi.mocked(purchaseInvoicesApi.usePayPurchaseInvoice).mockReturnValue(
-      { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePayPurchaseInvoice>,
+      { mutateAsync: payMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.usePayPurchaseInvoice>,
+    )
+    vi.mocked(purchaseInvoicesApi.useCancelPurchaseInvoicePayment).mockReturnValue(
+      { mutateAsync: cancelMutate, isPending: false } as unknown as ReturnType<typeof purchaseInvoicesApi.useCancelPurchaseInvoicePayment>,
     )
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
 
   // Regression: the loading state was a bare text block instead of a skeleton.
   it('WHEN the purchase bill is loading THEN a Skeleton is shown instead of the loading text', async () => {
@@ -77,5 +94,73 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
     expect(table.getByText('Bremsbeläge vorne')).toBeInTheDocument()
     expect(table.getByText('Ölfilter')).toBeInTheDocument()
     expect(table.getByText(/170,00/)).toBeInTheDocument()
+  })
+
+  // AUT-1526: "Als bezahlt markieren" opens a dialog instead of paying on click.
+  it('WHEN a partial amount is saved THEN the payment is sent with date and amount', async () => {
+    payMutate.mockResolvedValue({ id: 'pb-1' })
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsPaid }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(deFinance.purchaseBills.payment.amount), { target: { value: '100' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.purchaseBills.payment.save }))
+
+    await waitFor(() => expect(payMutate).toHaveBeenCalledTimes(1))
+    const call = payMutate.mock.calls[0][0]
+    expect(call.id).toBe('pb-1')
+    expect(call.payload).toMatchObject({ amount: 100 })
+    expect(call.payload.paidAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('WHEN the server rejects the payment THEN the translated error stays in the dialog', async () => {
+    payMutate.mockRejectedValue(new Error('boom'))
+    mockQuery({ data: postedBill, isLoading: false, error: null })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsPaid }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: deFinance.purchaseBills.payment.save }))
+
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('WHEN the bill has payments THEN the history shows date, amount and user', async () => {
+    mockQuery({
+      data: {
+        ...postedBill,
+        paid_amount: '100.00',
+        open_amount: '170.00',
+        payments: [
+          {
+            id: 'pay-1',
+            paid_at: '2026-12-01T00:00:00.000Z',
+            amount: '100.00',
+            discount_amount: '0.00',
+            note: null,
+            recorded_by_user: { id: 'u1', firstName: 'Anna', lastName: 'Buchhalter', email: 'a@example.com' },
+            cancelled_at: null,
+            cancelled_by_user: null,
+            cancel_reason: null,
+            createdAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    })
+    renderPage()
+
+    const row = screen.getByTestId('purchase-payment-pay-1')
+    expect(row).toHaveTextContent('Anna Buchhalter')
+    expect(row).toHaveTextContent(/100,00/)
+    expect(screen.getByText(deFinance.purchaseBills.list.statusPartiallyPaid)).toBeInTheDocument()
+  })
+
+  it('WHEN the bill is paid THEN there is no Mark as paid button', () => {
+    mockQuery({ data: { ...postedBill, status: 'PAID' }, isLoading: false, error: null })
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: deFinance.actions.markAsPaid })).not.toBeInTheDocument()
   })
 })

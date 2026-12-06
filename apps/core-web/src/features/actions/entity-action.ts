@@ -152,6 +152,8 @@ export const ENTITY_ACTION_IDS = {
   invoiceRecordSettlement: 'invoice.recordSettlement',
   invoiceReconcileSettlement: 'invoice.reconcileSettlement',
   invoiceCancelFiscalReceipt: 'invoice.cancelFiscalReceipt',
+  purchaseInvoiceRecordPayment: 'purchaseInvoice.recordPayment',
+  purchaseInvoiceCancelPayment: 'purchaseInvoice.cancelPayment',
   savedViewOpen: 'savedView.open',
   savedViewRename: 'savedView.rename',
   savedViewDelete: 'savedView.delete',
@@ -255,7 +257,7 @@ export type EntityActionConfirmPrompt = {
 
 export type EntityActionConfirm<TRecord> =
   | EntityActionConfirmPrompt
-  | ((record: TRecord) => EntityActionConfirmPrompt)
+  | ((record: TRecord) => EntityActionConfirmPrompt | null)
 
 type EntityActionConfirmationVariant<TRecord> =
   | {
@@ -374,6 +376,10 @@ export function executeEntityAction<TRecord, TRunContext>(
       typeof definition.confirm === 'function'
         ? definition.confirm(record)
         : definition.confirm
+    if (prompt === null) {
+      void runner(record, runContext)
+      return
+    }
     requestEntityActionConfirm({
       ...prompt,
       destructive: definition.destructive,

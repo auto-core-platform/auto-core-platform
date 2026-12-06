@@ -250,6 +250,7 @@ function StorageLocationsTab() {
                                         <SelectItem value="aisle">{t('storageLocations.types.aisle')}</SelectItem>
                                         <SelectItem value="shelf">{t('storageLocations.types.shelf')}</SelectItem>
                                         <SelectItem value="bin">{t('storageLocations.types.bin')}</SelectItem>
+                                        <SelectItem value="customer_storage">{t('storageLocations.types.customer_storage')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
