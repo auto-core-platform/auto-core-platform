@@ -770,7 +770,7 @@
     "loading": "Wird geladen …",
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
-    "previousMonth": "(Vormonat {{value}})",
+    "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Workshop-Daten für diesen Monat.",
     "reportLink": "Zum Workshop-Bericht"
@@ -793,7 +793,12 @@
     "registering": "Wird registriert…",
     "register": "Registrieren",
     "success": "Fahrzeug erfolgreich registriert",
-    "error": "Fahrzeug konnte nicht registriert werden"
+    "error": "Fahrzeug konnte nicht registriert werden",
+    "match": {
+      "title": "Kunde mit dieser E-Mail vorhanden",
+      "useExisting": "Diesen Kunden verwenden",
+      "createNew": "Trotzdem neu anlegen"
+    }
   },
   "startService": {
     "title": "Service starten",
@@ -886,6 +891,7 @@
       "meterValue": "{{booked}} von {{capacity}}"
     },
     "chip": {
+      "day": "Tag {{index}}/{{count}}",
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
