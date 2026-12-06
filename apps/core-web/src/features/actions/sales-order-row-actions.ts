@@ -3,6 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { FileText, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
@@ -30,11 +31,12 @@ export function createSalesOrderInvoiceAction(
     id: ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     kind: 'run',
     label: t('orders.detail.createInvoice'),
+    labelFor: (order) => (order.invoice ? t('orders.detail.openInvoiceDraft') : t('orders.detail.createInvoice')),
     icon: FileText,
     shortcutKey: 'i',
     isAllowed: canOpenBackOfficeDetail,
     isEnabled: (order) => order.status !== 'INVOICED',
-    confirm: (order) => ({
+    confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
       description: order.status === 'DRAFT'
         ? t('orders.detail.createInvoiceDraftConfirm')
@@ -43,7 +45,8 @@ export function createSalesOrderInvoiceAction(
       cancelLabel: t('shared.cancel'),
     }),
     run: (order, { onCreateInvoice, navigate }) => {
-      if (onCreateInvoice) onCreateInvoice(order)
+      if (order.invoice) navigate(APP_ROUTE_PATHS.salesInvoiceEdit.replace(':id', order.invoice.id))
+      else if (onCreateInvoice) onCreateInvoice(order)
       else handOffInvoiceDraft(order, navigate)
     },
   }

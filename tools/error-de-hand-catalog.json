@@ -701,5 +701,6 @@
   "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
   "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
   "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
+  "SALES_ORDER_HAS_INVOICE": "Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.",
   "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden."
 }
