@@ -133,6 +133,28 @@ describe('Legal invoicing credit notes (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  /** Fakes only the wall clock (Date) so finalize sees `instant` as "now"; timers stay real. */
+  async function withClock<T>(instant: Date, run: () => Promise<T>): Promise<T> {
+    jest.useFakeTimers({
+      now: instant,
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'hrtime',
+        'performance',
+      ],
+    });
+    try {
+      return await run();
+    } finally {
+      jest.useRealTimers();
+    }
+  }
+
   /** Stable invoice date so credit-note tests can use fixed calendar dates on any CI day. */
   const fixtureInvoiceDate = new Date('2026-09-21T12:00:00.000Z');
 
@@ -1108,10 +1130,9 @@ describe('Legal invoicing credit notes (e2e)', () => {
 
     expect(draft.body.date).toBe('2027-01-01');
 
-    const finalized = await finalizeCredit(
-      draft.body.id,
-      'aut-1068-midnight-1',
-    ).expect(201);
+    const finalized = await withClock(viennaNewYearInstant, () =>
+      finalizeCredit(draft.body.id, 'aut-1068-midnight-1').expect(201),
+    );
 
     expect(finalized.body.creditNumber).toMatch(/^CN-2027-\d{4}$/);
     expect(finalized.body.date).toBe('2027-01-01');
@@ -1155,9 +1176,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
       drafts.push(draft.body.id as string);
     }
 
-    const results = await Promise.all(
-      drafts.map((id, index) =>
-        finalizeCredit(id, `aut-1068-parallel-${index}`).expect(201),
+    const results = await withClock(viennaNewYearInstant, () =>
+      Promise.all(
+        drafts.map((id, index) =>
+          finalizeCredit(id, `aut-1068-parallel-${index}`).expect(201),
+        ),
       ),
     );
 
