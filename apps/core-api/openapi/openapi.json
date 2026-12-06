@@ -17011,6 +17011,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Role may not plan open campaigns"
           }
         },
         "summary": "List open campaigns and recalls across vehicles for planning",
@@ -20013,6 +20016,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlatformTenantResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
+    "/api/platform/session": {
+      "get": {
+        "operationId": "PlatformSessionController_getSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformSessionResponseDto"
                 }
               }
             }
@@ -29932,6 +29956,56 @@
           "message"
         ]
       },
+      "PickerlSuggestionReason": {
+        "type": "string",
+        "enum": [
+          "TOLERANCE_MONTH_KEPT",
+          "ANNUAL_BY_VEHICLE_AGE",
+          "INTERVAL_FROM_INSPECTION"
+        ]
+      },
+      "PickerlNextSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "inspected_on": {
+            "type": "string",
+            "example": "2026-12-06",
+            "description": "Inspection date (UTC)"
+          },
+          "year": {
+            "type": "number",
+            "example": 2027
+          },
+          "month": {
+            "type": "number",
+            "example": 8
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlSuggestionReason"
+              }
+            ]
+          },
+          "interval_years": {
+            "type": "number",
+            "example": 1
+          },
+          "annual_from_age_years": {
+            "type": "number",
+            "nullable": true,
+            "example": 5
+          }
+        },
+        "required": [
+          "inspected_on",
+          "year",
+          "month",
+          "reason",
+          "interval_years",
+          "annual_from_age_years"
+        ]
+      },
       "PickerlDueDto": {
         "type": "object",
         "properties": {
@@ -29962,6 +30036,16 @@
             "nullable": true,
             "description": "Latest recorded inspection date (YYYY-MM-DD)",
             "example": "2024-05-12"
+          },
+          "next_suggestion": {
+            "nullable": true,
+            "description": "Suggested plaque month for an inspection today (rule set, vehicle age, tolerance)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlNextSuggestionDto"
+              }
+            ]
           }
         },
         "required": [
@@ -46925,13 +47009,16 @@
             "type": "number"
           },
           "engine_code": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "vin": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "customer_id": {
             "type": "string",
@@ -47221,13 +47308,16 @@
             "type": "number"
           },
           "engine_code": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "vin": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "customer_id": {
             "type": "string",
@@ -50516,6 +50606,16 @@
           "catalogItemId": {
             "type": "string"
           },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "example": "OF-1043-VOL"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Oil Filter"
+          },
           "requestedQty": {
             "type": "string",
             "example": "5.000"
@@ -50566,6 +50666,8 @@
         "required": [
           "id",
           "catalogItemId",
+          "sku",
+          "name",
           "requestedQty",
           "approvedQty",
           "shippedQty",
@@ -51390,6 +51492,26 @@
             "type": "boolean"
           }
         }
+      },
+      "PlatformSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "platformRole": {
+            "type": "string",
+            "example": "SUPER_ADMIN"
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "platformRole"
+        ]
       },
       "LogLevelOverrideDto": {
         "type": "object",

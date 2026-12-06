@@ -1,4 +1,5 @@
 import { computePickerlDue } from './compute-pickerl-due.js';
+import { computePickerlNextSuggestion } from './compute-pickerl-next-suggestion.js';
 import {
   selectPickerlComputationRecords,
   type PickerlBarrierFlags,
@@ -43,6 +44,13 @@ export function attachPickerlDue<T extends VehicleWithPickerlFields>(
     status: selection.forceUnknown ? 'UNKNOWN' : base.status,
     warnings: [...base.warnings, ...selection.extraWarnings],
     last_inspected_on: formatInspectionDate(latestRecord?.inspected_on),
+    next_suggestion: computePickerlNextSuggestion(
+      vehicle.first_registration_date
+        ? new Date(vehicle.first_registration_date)
+        : null,
+      orderedRecords,
+      onDate,
+    ),
   };
   return {
     ...rest,

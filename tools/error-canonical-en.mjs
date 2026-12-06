@@ -1,5 +1,11 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
+  LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
+  LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
+  LEGAL_ENTITY_EMAIL_INVALID: "Invalid email address.",
+  LEGAL_ENTITY_VAT_ID_INVALID: "Invalid VAT ID, e.g. ATU12345678 (DE: DE123456789).",
+  LEGAL_ENTITY_TAX_NUMBER_INVALID: "Invalid tax number format.",
   LEAVE_END_BEFORE_START:
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
@@ -28,7 +34,12 @@ export const CANONICAL_EN_MESSAGES = {
   COMMAND_ID_REUSED: "This command ID has already been used. Please start a new command.",
   INTENT_INCOMPLETE: "The command is not complete yet. Please answer the clarification question.",
   PLAN_STALE: "The plan was not reviewed or has changed since review. Please review it again.",
+  TENANT_MEMBER_SELF_CHANGE_FORBIDDEN: "You cannot change your own role or deactivate yourself.",
+  TENANT_MEMBER_OWNER_ONLY: "Only an owner can grant or revoke the owner role.",
+  TENANT_MEMBER_LAST_ADMIN: "The last active admin cannot be changed or removed.",
+  TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
+  PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",

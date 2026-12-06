@@ -2,11 +2,21 @@ import { useDroppable } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
-import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
+import {
+  WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+  WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
+} from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
+
+function boardColumnTestId(id: string) {
+  if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
+  if (id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return 'reassign'
+  return id
+}
 
 export function WorkshopBoardColumn({
   id,
@@ -28,21 +38,34 @@ export function WorkshopBoardColumn({
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
 }) {
   const { t } = useTranslation('workshop')
-  const { isOver, setNodeRef } = useDroppable({ id })
+  const { isOver, setNodeRef } = useDroppable({
+    id,
+    disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
+  })
 
   const isDragging = activeId !== null
+  const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
     <div
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
-      data-testid={`board-column-${id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID ? 'unassigned' : id}`}
+      data-testid={`board-column-${boardColumnTestId(id)}`}
       className={`${workshopBoardColumnClassName} ${
-        isOver ? 'border-muted-foreground/60 bg-muted' : 'border-border'
+        isReassign
+          ? 'border-2 border-foreground/40'
+          : isOver
+            ? 'border-muted-foreground/60 bg-muted'
+            : 'border-border'
       }`}
     >
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
         <span className="text-sm font-semibold text-foreground">{label}</span>
+        {isReassign && (
+          <InfoHint label={t('board.reassign.hintAria')} side="bottom">
+            {t('board.reassign.info')}
+          </InfoHint>
+        )}
         {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
         <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
           {orders.length}

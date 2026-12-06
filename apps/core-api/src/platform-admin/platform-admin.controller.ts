@@ -57,7 +57,11 @@ export class PlatformAdminController {
 
   @Patch(':id')
   @ApiOkResponse({ type: PlatformTenantResponseDto })
-  update(@Param('id') id: string, @Body() dto: UpdatePlatformTenantDto) {
-    return this.platformAdminService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdatePlatformTenantDto,
+    @Req() request: Request & { user?: AuthenticatedUser },
+  ) {
+    return this.platformAdminService.update(id, dto, request.user?.tenantId);
   }
 }

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
@@ -5,14 +6,15 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetActionDialog } from './TyreSetActionDialog'
 import { fillTreads } from '@/features/tyre-report/tyre-report.test-helpers'
 
-const { mutateAsync, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
+const { mutateAsync, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
-  useLocations: vi.fn(() => ({ data: [
+  defaultLocations: [
     { id: 'rack-1', code: 'Rack 1', type: 'customer_storage' },
     { id: 'rack-2', code: 'Rack 2', type: 'customer_storage' },
     { id: 'rack-3', name: 'Halle A', code: 'R3', type: 'customer_storage' },
     { id: 'warehouse-1', code: 'Warehouse', type: 'warehouse' },
-  ] })),
+  ],
+  useLocations: vi.fn(),
   useWorkshopOrders: vi.fn(() => ({
     data: {
       data: [
@@ -61,7 +63,7 @@ afterEach(() => {
 })
 beforeEach(() => {
   mutateAsync.mockReset().mockResolvedValue({})
-  useLocations.mockClear()
+  useLocations.mockReset().mockImplementation(() => ({ data: defaultLocations }))
   useWorkshopOrders.mockClear()
   useBays.mockClear()
 })
@@ -95,6 +97,24 @@ describe('TyreSetActionDialog', () => {
     expect(await screen.findByRole('option', { name: 'Rack 2' })).toBeVisible()
     expect(screen.queryByRole('option', { name: 'Rack 1' })).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Warehouse' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['check-in', undefined, [{ id: 'wh', code: 'WH', type: 'warehouse' }], 'noRack'],
+    ['move', undefined, [{ id: 'wh', code: 'WH', type: 'warehouse' }], 'noRack'],
+    ['move', 'rack-1', [{ id: 'rack-1', code: 'Rack 1', type: 'customer_storage' }], 'noOtherRack'],
+  ] as const)('shows the %s hint for current=%s without selectable racks', async (action, current, locations, key) => {
+    useLocations.mockImplementation(() => ({ data: [...locations] }))
+    render(<MemoryRouter><TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action={action} currentLocationId={current} /></MemoryRouter>)
+    const hint = await screen.findByTestId('no-rack-hint')
+    expect(hint).toHaveTextContent(deInventory.tyreStorage.actionDialog[key])
+    expect(Boolean(screen.queryByRole('link', { name: deInventory.tyreStorage.actionDialog.noRackLink }))).toBe(key === 'noRack')
+  })
+
+  it('shows no rack hint while another rack can be chosen', async () => {
+    render(<MemoryRouter><TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" /></MemoryRouter>)
+    await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location })
+    expect(screen.queryByTestId('no-rack-hint')).toBeNull()
   })
 
   it.each(['check-in', 'check-out', 'inspect'] as const)('offers optional measurements for %s without nested forms or hotel photos', async (action) => {

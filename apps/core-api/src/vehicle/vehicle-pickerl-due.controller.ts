@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -25,6 +26,7 @@ import {
 } from './dto/pickerl-due-list.dto.js';
 import { OpenPickerlOrderDto } from './dto/vehicle-response.dto.js';
 import { VehicleService } from './vehicle.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 
 /**
@@ -34,6 +36,7 @@ import { RequireCapability } from '../common/country-pack/effective-capabilities
  */
 @ApiTags('Vehicle')
 @Controller('vehicles')
+@UseGuards(PermissionGuard)
 @RequireCapability('pickerl57a')
 export class VehiclePickerlDueController {
   constructor(private readonly vehicleService: VehicleService) {}

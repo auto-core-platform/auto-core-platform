@@ -70,7 +70,13 @@ export default function WorkshopBoard() {
   } = useWorkshopBoardAssignment(viewMode, handoverContext)
 
   const columns = React.useMemo(
-    () => buildWorkshopBoardColumns(viewMode, resources, orders, t('board.unassigned')),
+    () => buildWorkshopBoardColumns(
+        viewMode,
+        resources,
+        orders,
+        t('board.unassigned'),
+        t('board.reassign.title'),
+      ),
     [resources, orders, viewMode, t],
   )
 
