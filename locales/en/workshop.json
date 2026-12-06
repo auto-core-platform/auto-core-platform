@@ -884,7 +884,9 @@
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",
-      "today": "Today"
+      "today": "Today",
+      "unassigned": "No bay",
+      "dayBooked": "{{hours}} booked"
     },
     "cell": {
       "closed": "Closed",
@@ -894,6 +896,7 @@
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
+      "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {

@@ -9,6 +9,7 @@ import type { DataTableExportAll } from './data-table-props'
 
 type DataTableSurfaceExtras<TData extends object> = {
   searchColumn?: string
+  hideSearch?: boolean
   searchPlaceholder?: string
   saveViewTitle?: string
   dashboardSource?: DashboardWidgetTableSource
@@ -26,6 +27,7 @@ export type DataTableSurfaceProps<TData extends object> = DataTableViewModel<TDa
 
 export function DataTableSurface<TData extends object>({
   searchColumn,
+  hideSearch,
   searchPlaceholder,
   saveViewTitle,
   dashboardSource,
@@ -47,6 +49,7 @@ export function DataTableSurface<TData extends object>({
         <DataTableToolbar
           table={table}
           searchColumn={searchColumn}
+          hideSearch={hideSearch}
           placeholder={searchPlaceholder}
           saveViewTitle={saveViewTitle}
           getLayoutHref={getLayoutHref}

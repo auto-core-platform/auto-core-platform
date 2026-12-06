@@ -20,7 +20,8 @@ export type CapacityOrderRow = {
   orderNumber: string;
   status: WorkshopCapacityOrderStatus;
   occupancyKind: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
-  bayId: string;
+  /** Null when the order has no bay yet. */
+  bayId: string | null;
   /** Site-local day the order's planned hours count against. */
   localDate: string;
   plate: string | null;
@@ -76,6 +77,7 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
 
 export function buildCapacityDays(
   days: CapacityDayInput[],
+  orders: CapacityOrderRow[] = [],
 ): WorkshopCapacityDayDto[] {
   return days.map(({ date, hours }) => ({
     date,
@@ -83,6 +85,9 @@ export function buildCapacityDays(
     openTime: hours.isClosed ? null : hours.openTime,
     closeTime: hours.isClosed ? null : hours.closeTime,
     capacityHours: roundHours(openWindowHours(hours)),
+    bookedHours: roundHours(
+      sumHours(orders.filter((order) => order.localDate === date)),
+    ),
     holidayName: hours.holidayName ?? null,
   }));
 }
@@ -101,6 +106,9 @@ export function buildCapacityBays(input: {
   );
   const ordersByCell = new Map<string, CapacityOrderRow[]>();
   for (const order of input.orders) {
+    if (order.bayId === null) {
+      continue;
+    }
     const key = cellKey(order.bayId, order.localDate);
     ordersByCell.set(key, [...(ordersByCell.get(key) ?? []), order]);
   }
@@ -121,15 +129,36 @@ export function buildCapacityBays(input: {
   }));
 }
 
+/**
+ * Orders without a bay as one row of cells, one per day. They have no bay
+ * capacity of their own, so free hours stay zero and the row never overbooks.
+ */
+export function buildUnassignedCells(input: {
+  days: CapacityDayInput[];
+  orders: CapacityOrderRow[];
+}): WorkshopCapacityCellDto[] {
+  return input.days.map(({ date }) => ({
+    ...buildCapacityCell({
+      date,
+      capacity: ZERO,
+      orders: input.orders
+        .filter((order) => order.bayId === null && order.localDate === date)
+        .sort(compareOrders),
+    }),
+    isOverbooked: false,
+  }));
+}
+
+function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
+  return orders.reduce((sum, order) => sum.plus(order.plannedLaborHours), ZERO);
+}
+
 function buildCapacityCell(input: {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
 }): WorkshopCapacityCellDto {
-  const booked = input.orders.reduce(
-    (sum, order) => sum.plus(order.plannedLaborHours),
-    ZERO,
-  );
+  const booked = sumHours(input.orders);
   const remaining = input.capacity.minus(booked);
   return {
     date: input.date,
@@ -166,7 +195,7 @@ function compareOrders(a: CapacityOrderRow, b: CapacityOrderRow): number {
   return aStart - bStart;
 }
 
-function cellKey(bayId: string, date: string): string {
+function cellKey(bayId: string | null, date: string): string {
   return `${bayId}|${date}`;
 }
 
@@ -174,7 +203,7 @@ function cellKey(bayId: string, date: string): string {
 const MAX_ORDER_SPAN_DAYS = 60;
 
 /**
- * Maps an order to its bay/day rows. Multi-day orders spread their hours over
+ * Maps an order to its bay/day rows (bayId null = no bay yet). Multi-day orders spread their hours over
  * the open days between start and end, weighted by each day's opening window;
  * closed days and holidays get no share. Only rows inside the week are returned.
  */
@@ -182,9 +211,6 @@ export function toCapacityOrderRows(
   order: CapacitySourceOrder,
   week: CapacityWindow,
 ): CapacityOrderRow[] {
-  if (!order.bay_id) {
-    return [];
-  }
   // Walk-ins without a planned time occupy the bay today, as on the planner.
   // Active orders whose planned day has passed (still on the floor, or overdue)
   // are carried over to today while the shown week contains it.
@@ -209,7 +235,7 @@ export function toCapacityOrderRows(
       orderNumber: order.order_number,
       status: order.status as WorkshopCapacityOrderStatus,
       occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
-      bayId: order.bay_id as string,
+      bayId: order.bay_id ?? null,
       localDate: share.date,
       plate: order.vehicle.plate,
       plannedLaborHours: share.hours,

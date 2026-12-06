@@ -10974,6 +10974,11 @@ export interface components {
             closeTime?: string | null;
             /** @example 9.5 */
             capacityHours: number;
+            /**
+             * @description Planned hours of all active orders that day, including orders without a bay.
+             * @example 6.5
+             */
+            bookedHours: number;
             holidayName?: string | null;
         };
         WorkshopCapacityOrderDto: {
@@ -11037,6 +11042,8 @@ export interface components {
             weekStart: string;
             days: components["schemas"]["WorkshopCapacityDayDto"][];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
+            /** @description Active orders without a bay, one cell per day (no capacity of their own). */
+            unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
             vin: string;
