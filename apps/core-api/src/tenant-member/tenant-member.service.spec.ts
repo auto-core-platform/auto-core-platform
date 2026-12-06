@@ -10,6 +10,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TenantMemberService } from './tenant-member.service.js';
+import type { TenantInvitationService } from './tenant-member.invitation.js';
 
 const mockSystemPrisma = {
   tenantMember: {
@@ -23,6 +24,7 @@ const mockSystemPrisma = {
   },
   tenant: {
     updateMany: jest.fn(),
+    findFirst: jest.fn(),
   },
   user: {
     findFirst: jest.fn(),
@@ -60,6 +62,10 @@ const mockTenantContext = {
   }),
 };
 
+const mockInvitations = {
+  deliver: jest.fn(),
+};
+
 class TestableTenantMemberService extends TenantMemberService {
   public override getFirebaseAuth() {
     return super.getFirebaseAuth();
@@ -74,6 +80,7 @@ describe('TenantMemberService', () => {
     emitSiteAccessScopeUpdated: jest.Mock;
   };
   let mockFirebaseAuth: {
+    getUsers: jest.Mock;
     getUserByEmail: jest.Mock;
     createUser: jest.Mock;
     getUser: jest.Mock;
@@ -83,6 +90,16 @@ describe('TenantMemberService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSystemPrisma.tenant.findFirst.mockReset();
+    mockSystemPrisma.tenant.findFirst.mockResolvedValue({
+      name: 'Autohaus Muster',
+      default_locale: 'de',
+    });
+    mockInvitations.deliver.mockReset();
+    mockInvitations.deliver.mockResolvedValue({
+      inviteLink: 'https://auth.example/reset?oobCode=abc',
+      emailSent: true,
+    });
     mockTenantContext.getRequiredTenantId.mockReturnValue('tenant-a');
     mockTenantContext.getAuthenticatedUser.mockReturnValue({
       userId: 'admin-user',
@@ -125,8 +142,7 @@ describe('TenantMemberService', () => {
     mockPrisma.savedView.updateMany.mockReset();
     mockPrisma.$transaction.mockReset();
     mockPrisma.$transaction.mockImplementation(
-      async (fn: (tx: typeof mockPrisma) => Promise<unknown>) =>
-        fn(mockPrisma),
+      async (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
     );
 
     mockDashboardRealtime = {
@@ -140,9 +156,11 @@ describe('TenantMemberService', () => {
       mockTenantContext as unknown as TenantContextService,
       mockDashboardRealtime as unknown as DashboardRealtimeService,
       mockPrisma as unknown as PrismaService,
+      mockInvitations as unknown as TenantInvitationService,
     );
 
     mockFirebaseAuth = {
+      getUsers: jest.fn().mockResolvedValue({ users: [], notFound: [] }),
       getUserByEmail: jest.fn(),
       createUser: jest.fn(),
       getUser: jest.fn(),
@@ -170,10 +188,15 @@ describe('TenantMemberService', () => {
           email: 'admin@autocore.com',
           firstName: 'Auto',
           lastName: 'Admin',
+          firebaseUid: 'fb-admin',
         },
       },
     ]);
     mockSystemPrisma.tenantMember.count.mockResolvedValue(1);
+    mockFirebaseAuth.getUsers.mockResolvedValue({
+      users: [{ uid: 'fb-admin', metadata: { lastSignInTime: null } }],
+      notFound: [],
+    });
 
     const result = await service.findAll({ page: 1, limit: 25 });
 
@@ -194,6 +217,7 @@ describe('TenantMemberService', () => {
           lastName: 'Admin',
           role: TenantMemberRole.ADMIN,
           isActive: true,
+          invitationStatus: 'INVITED',
           createdAt: new Date('2026-04-23T10:00:00.000Z'),
           updatedAt: new Date('2026-04-23T11:00:00.000Z'),
         },
@@ -291,6 +315,17 @@ describe('TenantMemberService', () => {
     expect(mockDashboardRealtime.emitClaimsUpdated).toHaveBeenCalledWith(
       'firebase-uid-1',
     );
+    expect(mockInvitations.deliver).toHaveBeenCalledTimes(1);
+    expect(mockInvitations.deliver).toHaveBeenCalledWith(
+      mockFirebaseAuth,
+      expect.objectContaining({
+        email: 'tech@autocore.com',
+        tenantName: 'Autohaus Muster',
+        inviterLabel: 'admin@autocore.com',
+        roleLabel: 'Mechaniker',
+        language: 'de',
+      }),
+    );
     expect(result).toMatchObject({
       id: 'membership-1',
       tenantId: 'tenant-a',
@@ -298,6 +333,9 @@ describe('TenantMemberService', () => {
       email: 'tech@autocore.com',
       role: TenantMemberRole.TECH,
       isActive: true,
+      invitationStatus: 'INVITED',
+      inviteLink: 'https://auth.example/reset?oobCode=abc',
+      emailSent: true,
     });
   });
 
@@ -579,5 +617,156 @@ describe('TenantMemberService', () => {
       'firebase-uid-1',
       {},
     );
+  });
+
+  describe('resendInvite', () => {
+    const membershipRow = {
+      id: 'membership-1',
+      tenant_id: 'tenant-a',
+      user_id: 'user-1',
+      role: TenantMemberRole.TECH,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: {
+        id: 'user-1',
+        email: 'tech@autocore.com',
+        firebaseUid: 'fb-tech',
+        firstName: null,
+        lastName: null,
+      },
+    };
+
+    it('sends the invitation again while the member has not signed in', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
+      mockFirebaseAuth.getUsers.mockResolvedValue({
+        users: [{ uid: 'fb-tech', metadata: { lastSignInTime: null } }],
+        notFound: [],
+      });
+
+      const result = await service.resendInvite('membership-1');
+
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'membership-1', tenant_id: 'tenant-a' },
+        }),
+      );
+      expect(mockInvitations.deliver).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        id: 'membership-1',
+        invitationStatus: 'INVITED',
+        emailSent: true,
+        inviteLink: 'https://auth.example/reset?oobCode=abc',
+      });
+    });
+
+    it('rejects a resend once the member has signed in', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(membershipRow);
+      mockFirebaseAuth.getUsers.mockResolvedValue({
+        users: [
+          {
+            uid: 'fb-tech',
+            metadata: { lastSignInTime: 'Mon, 01 Dec 2026 10:00:00 GMT' },
+          },
+        ],
+        notFound: [],
+      });
+
+      await expect(service.resendInvite('membership-1')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    });
+
+    it('rejects a resend for a member of another tenant', async () => {
+      mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(null);
+
+      await expect(service.resendInvite('foreign-membership')).rejects.toThrow(
+        'not found',
+      );
+      expect(mockSystemPrisma.tenantMember.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'foreign-membership', tenant_id: 'tenant-a' },
+        }),
+      );
+      expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    });
+
+    it('rejects a resend for non-admin tenant users', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'tech-user',
+        email: 'tech@autocore.com',
+        tenantId: 'tenant-a',
+        role: 'TECH',
+      });
+
+      await expect(service.resendInvite('membership-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not send an invitation to a member who already signed in', async () => {
+    mockFirebaseAuth.getUserByEmail.mockResolvedValue({
+      uid: 'verified-uid-3',
+      email: 'active@autocore.com',
+      emailVerified: true,
+      metadata: { lastSignInTime: 'Mon, 01 Dec 2026 10:00:00 GMT' },
+    });
+    mockSystemPrisma.user.findFirst
+      .mockResolvedValueOnce({
+        id: 'user-3',
+        firebaseUid: 'verified-uid-3',
+        email: 'active@autocore.com',
+        active_tenant_id: 'tenant-a',
+      })
+      .mockResolvedValue({
+        id: 'user-3',
+        firebaseUid: 'verified-uid-3',
+        email: 'active@autocore.com',
+        active_tenant_id: 'tenant-a',
+        platformAdmin: null,
+        memberships: [
+          {
+            tenant_id: 'tenant-a',
+            role: TenantMemberRole.SALES,
+            is_active: true,
+          },
+        ],
+      });
+    mockSystemPrisma.user.update.mockResolvedValue({ id: 'user-3' });
+    mockSystemPrisma.tenantMember.upsert.mockResolvedValue({
+      id: 'membership-3',
+      tenant_id: 'tenant-a',
+      user_id: 'user-3',
+      role: TenantMemberRole.SALES,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: {
+        id: 'user-3',
+        email: 'active@autocore.com',
+        firstName: null,
+        lastName: null,
+      },
+    });
+    mockFirebaseAuth.getUser.mockResolvedValue({
+      uid: 'verified-uid-3',
+      customClaims: {},
+    });
+    mockFirebaseAuth.setCustomUserClaims.mockResolvedValue(undefined);
+
+    const result = await service.invite({
+      email: 'active@autocore.com',
+      role: TenantMemberRole.SALES,
+    });
+
+    expect(mockInvitations.deliver).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      invitationStatus: 'ACCEPTED',
+      inviteLink: null,
+      emailSent: false,
+    });
   });
 });

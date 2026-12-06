@@ -8,6 +8,7 @@ import { TeamSettingsTab } from './TeamSettingsTab'
 
 const updateMutateAsync = vi.fn()
 const inviteMutateAsync = vi.fn()
+const resendMutateAsync = vi.fn()
 
 const tenantMembersResult = {
   data: {
@@ -30,6 +31,7 @@ const tenantMembersResult = {
 
 vi.mock('@/api/tenant-members', () => ({
   useTenantMembers: vi.fn(() => tenantMembersResult),
+  useResendTenantMemberInvite: () => ({ mutateAsync: resendMutateAsync, isPending: false }),
   useInviteTenantMember: () => ({ mutateAsync: inviteMutateAsync, isPending: false }),
   useUpdateTenantMember: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
 }))
@@ -46,7 +48,7 @@ vi.mock('@/components/data-table/DataTable', () => ({
     data,
     rowBehaviour,
   }: {
-    data: Array<{ id: string; email: string }>
+    data: Array<{ id: string; email: string; invitationStatus?: string | null }>
     rowBehaviour?: { onRowClick?: (row: { id: string; email: string }) => void }
   }) => (
     <div>
@@ -68,6 +70,7 @@ describe('TeamSettingsTab', () => {
     vi.clearAllMocks()
     updateMutateAsync.mockReset()
     inviteMutateAsync.mockReset()
+    resendMutateAsync.mockReset()
   })
 
   it('keeps the invite action and renders no heading of its own (AUT-1165)', () => {
@@ -121,5 +124,127 @@ describe('TeamSettingsTab', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.roleFailed)
     })
+  })
+
+  it('names the address and offers to copy the link after inviting', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    inviteMutateAsync.mockResolvedValueOnce({
+      id: 'member-2',
+      email: 'neu@autocore.test',
+      emailSent: true,
+      inviteLink: 'https://auth.example/reset?oobCode=abc',
+      invitationStatus: 'INVITED',
+    })
+
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
+      target: { value: 'Neu@Autocore.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
+
+    expect(await screen.findByText('Einladung an neu@autocore.test gesendet.')).toBeInTheDocument()
+    expect(inviteMutateAsync).toHaveBeenCalledWith({ email: 'neu@autocore.test', role: 'TECH' })
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteSuccess.copyLink }))
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('https://auth.example/reset?oobCode=abc')
+    })
+    expect(toast.success).toHaveBeenCalledWith(deSettings.team.inviteSuccess.copied)
+  })
+
+  it('tells the admin when no email went out and keeps the link available', async () => {
+    inviteMutateAsync.mockResolvedValueOnce({
+      id: 'member-2',
+      email: 'neu@autocore.test',
+      emailSent: false,
+      inviteLink: 'https://auth.example/reset?oobCode=abc',
+      invitationStatus: 'INVITED',
+    })
+
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
+      target: { value: 'neu@autocore.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
+
+    expect(await screen.findByText(/Keine E-Mail an neu@autocore.test versendet/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSettings.team.inviteSuccess.copyLink })).toBeInTheDocument()
+  })
+
+  it('shows an error toast and keeps the form when inviting fails', async () => {
+    inviteMutateAsync.mockRejectedValueOnce(new Error('boom'))
+
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
+      target: { value: 'neu@autocore.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalled()
+    })
+    expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
+  })
+
+  it('offers "resend invitation" only for a member who has not signed in', async () => {
+    vi.mocked(useTenantMembers).mockReturnValueOnce({
+      ...tenantMembersResult,
+      data: {
+        ...tenantMembersResult.data,
+        data: [{ ...tenantMembersResult.data.data[0], invitationStatus: 'INVITED' }],
+      },
+    } as unknown as ReturnType<typeof useTenantMembers>)
+    resendMutateAsync.mockResolvedValueOnce({
+      id: 'member-1',
+      email: 'owner@autocore.test',
+      emailSent: true,
+      inviteLink: 'https://auth.example/reset?oobCode=xyz',
+    })
+
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'owner@autocore.test' }))
+    expect(await screen.findByText(deSettings.team.status.invited)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.sheet.resendInvite }))
+
+    await waitFor(() => {
+      expect(resendMutateAsync).toHaveBeenCalledWith('member-1')
+    })
+    expect(toast.success).toHaveBeenCalledWith(deSettings.team.toast.resent)
+  })
+
+  it('hides "resend invitation" for a member who already signed in', async () => {
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'owner@autocore.test' }))
+    await screen.findByText(deSettings.team.sheet.title)
+    expect(screen.queryByRole('button', { name: deSettings.team.sheet.resendInvite })).not.toBeInTheDocument()
   })
 })

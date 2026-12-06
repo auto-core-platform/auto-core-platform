@@ -601,6 +601,7 @@
     "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
     "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",
+    "TENANT_MEMBER_INVITE_NOT_PENDING": "Dieses Mitglied hat sich bereits angemeldet. Eine neue Einladung ist nicht nötig.",
     "TEXT_TOO_LONG": "Der eingegebene Text ist zu lang.",
     "TIME_CONTRADICTORY": "Die Zeitangaben widersprechen sich.",
     "TIME_IN_PAST": "Der Termin liegt in der Vergangenheit.",

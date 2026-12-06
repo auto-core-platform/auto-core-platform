@@ -575,6 +575,13 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "tenant-member.resendInvite",
+      "owningHook": "useResendTenantMemberInvite",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",
