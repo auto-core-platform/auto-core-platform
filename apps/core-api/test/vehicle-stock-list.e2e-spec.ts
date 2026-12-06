@@ -135,6 +135,22 @@ describe('Vehicle stock trading (e2e)', () => {
         userId: user.id,
         role,
       });
+      const site = await prisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId, code: 'MAIN' },
+        select: { id: true },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: user.id,
+          site_id: site.id,
+          is_active: true,
+        },
+      });
+      await basePrisma.user.update({
+        where: { id: user.id },
+        data: { active_site_id: site.id },
+      });
       return createTestAuthToken(app.get(AuthService), {
         tenantId,
         firebaseUid,
