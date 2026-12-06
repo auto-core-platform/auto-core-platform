@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { toast } from 'sonner'
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -14,7 +15,7 @@ import { queueInvoiceDraftCreate, takeQueuedInvoiceDraftCreate } from './useInvo
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ claims: { role: 'ADMIN' } }) }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const http = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body }) as Response
 
@@ -117,6 +118,28 @@ describe('InvoiceList pending draft (ADR-0036 R1)', () => {
     expect(alert).toHaveTextContent(errorsDe.codes.HTTP_403)
     expect(screen.queryByText('Geheim')).not.toBeInTheDocument()
     expect(screen.getByText('Test Customer')).toBeInTheDocument()
+    expect(screen.queryByText('draft-editor')).not.toBeInTheDocument()
+  })
+
+  it('opens the existing draft when the order already has an invoice (AUT-1595)', async () => {
+    post = http(400, {
+      code: 'SALES_ORDER_HAS_INVOICE',
+      message: 'Order already has an invoice',
+      params: { invoiceId: 'inv-existing' },
+    })
+    queueInvoiceDraftCreate({ orderId: 'so-1', customerName: 'Test Customer' })
+    renderList()
+
+    expect(await screen.findByText('draft-editor', undefined, { timeout: 3000 })).toBeInTheDocument()
+    expect(toast.info).toHaveBeenCalledWith(errorsDe.codes.SALES_ORDER_HAS_INVOICE)
+  })
+
+  it('shows the failure on the row when the order has an invoice the server did not name (AUT-1595)', async () => {
+    post = http(400, { code: 'SALES_ORDER_HAS_INVOICE', message: 'Order already has an invoice' })
+    queueInvoiceDraftCreate({ orderId: 'so-1', customerName: 'Test Customer' })
+    renderList()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(errorsDe.codes.SALES_ORDER_HAS_INVOICE)
     expect(screen.queryByText('draft-editor')).not.toBeInTheDocument()
   })
 
