@@ -43,6 +43,8 @@ import {
   resolveSalesOrderTaxPolicy,
   reconcileSalesOrderItems,
   sumSalesOrderItemTotals,
+  assertSalesOrderContentEditable,
+  touchesSalesOrderContent,
 } from '../helpers/sales-order-update.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
@@ -259,6 +261,8 @@ export class SalesOrderService {
     order: Awaited<ReturnType<SalesOrderService['findOne']>>,
     updateDto: UpdateSalesOrderDto,
   ): Promise<boolean> {
+    assertSalesOrderContentEditable(order, updateDto);
+
     if (
       updateDto.expectedSiteId !== undefined &&
       order.site_id &&
@@ -373,6 +377,7 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
+        touchesContent: touchesSalesOrderContent(order, updateDto),
       });
 
       if (replacement) {

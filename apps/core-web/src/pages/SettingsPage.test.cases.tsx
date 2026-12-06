@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
-import { accessState, authSessionResult } from './SettingsPage.test.support.test'
+import { accessState, authSessionResult, createLocationResult } from './SettingsPage.test.support.test'
 
 function LocationProbe() {
   const location = useLocation()
@@ -124,4 +124,21 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
     },
   )
+})
+
+describe('SettingsPage storage locations: Kundenlager (AUT-2088)', () => {
+  it('creates a location of type customer_storage from the type select', async () => {
+    accessState.role = 'ADMIN'
+    createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
+    renderSettingsRouter('/settings/locations')
+    const form = deSettings.storageLocations.form
+    fireEvent.change(await screen.findByLabelText(form.name), { target: { value: 'Reifenregal A' } })
+    fireEvent.change(screen.getByLabelText(form.code), { target: { value: 'RL-A' } })
+    fireEvent.click(screen.getByRole('combobox', { name: form.type }))
+    fireEvent.click(await screen.findByRole('option', { name: deSettings.storageLocations.types.customer_storage }))
+    fireEvent.click(screen.getByRole('button', { name: form.submit }))
+    await waitFor(() => expect(createLocationResult.mutateAsync).toHaveBeenCalledWith({
+      name: 'Reifenregal A', code: 'RL-A', type: 'customer_storage', parentId: undefined,
+    }))
+  })
 })

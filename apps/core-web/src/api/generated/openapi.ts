@@ -6081,6 +6081,22 @@ export interface paths {
         patch: operations["PlatformAdminController_update"];
         trace?: never;
     };
+    "/api/platform/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformSessionController_getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings/log-level": {
         parameters: {
             query?: never;
@@ -13939,9 +13955,9 @@ export interface components {
             make: string;
             model: string;
             year: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -14030,9 +14046,9 @@ export interface components {
             make?: string;
             model?: string;
             year?: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -15012,6 +15028,10 @@ export interface components {
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
+            /** @example OF-1043-VOL */
+            sku: string | null;
+            /** @example Oil Filter */
+            name: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */
@@ -15245,6 +15265,12 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+        };
+        PlatformSessionResponseDto: {
+            userId: string;
+            email: string;
+            /** @example SUPER_ADMIN */
+            platformRole: string;
         };
         LogLevelOverrideDto: {
             /**
@@ -27641,6 +27667,13 @@ export interface operations {
                     "application/json": components["schemas"]["OpenVehicleNoticesResponseDto"];
                 };
             };
+            /** @description Role may not plan open campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     VehicleNoticeController_list: {
@@ -29572,6 +29605,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformSessionController_getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSessionResponseDto"];
                 };
             };
         };
