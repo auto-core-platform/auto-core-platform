@@ -303,7 +303,7 @@
     "saved": "Pickerl erfasst",
     "saveFailed": "Pickerl konnte nicht gespeichert werden",
     "reason": {
-      "toleranceMonthKept": "Innerhalb der Nachfrist: Monat bleibt {{month}}",
+      "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
       "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
       "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
       "interval_other": "Nächste Begutachtung nach {{count}} Jahren"

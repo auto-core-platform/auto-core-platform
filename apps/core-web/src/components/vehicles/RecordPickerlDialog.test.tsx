@@ -84,7 +84,7 @@ describe('RecordPickerlDialog', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Monat (1–12)')).toHaveValue(8))
     expect(screen.getByTestId('pickerl-suggestion-reason')).toHaveTextContent(
-      'Innerhalb der Nachfrist: Monat bleibt 08',
+      'Innerhalb der Toleranz: Monat bleibt 08',
     )
   })
 

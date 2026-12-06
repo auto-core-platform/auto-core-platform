@@ -1,12 +1,9 @@
 import {
-  addMonths,
   addYears,
-  compareUtcDates,
-  endOfMonthUtc,
-  startOfMonthUtc,
   toYearMonthFromDate,
   type YearMonth,
 } from './pickerl-date.util.js';
+import { isInsideToleranceWindow } from './compute-pickerl-due.js';
 import {
   intervalYearsAtIndex,
   resolvePickerlRuleSet,
@@ -37,16 +34,12 @@ function toUtcDay(date: Date): string {
   return date.toISOString().split('T')[0] ?? '';
 }
 
-function fullYearsBetween(from: Date, to: Date): number {
-  let years = to.getUTCFullYear() - from.getUTCFullYear();
-  const monthDelta = to.getUTCMonth() - from.getUTCMonth();
-  if (
-    monthDelta < 0 ||
-    (monthDelta === 0 && to.getUTCDate() < from.getUTCDate())
-  ) {
-    years -= 1;
-  }
-  return Math.max(years, 0);
+function wholeMonthsBetween(from: Date, to: Date): number {
+  return Math.max(
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+      (to.getUTCMonth() - from.getUTCMonth()),
+    0,
+  );
 }
 
 function cumulativeBoundaries(ruleSet: PickerlRuleSet): number[] {
@@ -59,37 +52,23 @@ function cumulativeBoundaries(ruleSet: PickerlRuleSet): number[] {
   return boundaries;
 }
 
-/** Index of the interval that follows the inspection being recorded. */
+/**
+ * Index of the interval that follows the inspection being recorded. Age is
+ * counted in months and a boundary counts as reached once the early tolerance
+ * window before it has started.
+ */
 function nextIntervalIndex(
   ruleSet: PickerlRuleSet,
   recordCount: number,
-  vehicleAgeYears: number,
+  vehicleAgeMonths: number,
 ): number {
   const boundariesReached = cumulativeBoundaries(ruleSet).filter(
-    (boundary) => boundary <= vehicleAgeYears,
+    (boundary) =>
+      boundary * 12 - ruleSet.tolerance.monthsBefore <= vehicleAgeMonths,
   ).length;
   return recordCount > 0
     ? Math.max(recordCount + 1, boundariesReached)
     : boundariesReached;
-}
-
-function isWithinTolerance(
-  inspectedOn: Date,
-  previousDue: YearMonth,
-  ruleSet: PickerlRuleSet,
-): boolean {
-  const transition2027 =
-    previousDue.year === 2027 &&
-    previousDue.month >= 1 &&
-    previousDue.month <= 10;
-  const before = transition2027 ? 1 : ruleSet.tolerance.monthsBefore;
-  const after = transition2027 ? 4 : ruleSet.tolerance.monthsAfter;
-  const earliest = startOfMonthUtc(addMonths(previousDue, -before));
-  const latest = endOfMonthUtc(addMonths(previousDue, after));
-  return (
-    compareUtcDates(inspectedOn, earliest) >= 0 &&
-    compareUtcDates(inspectedOn, latest) <= 0
-  );
 }
 
 /**
@@ -107,8 +86,8 @@ export function computePickerlNextSuggestion(
     return null;
   }
   const ruleSet = resolvePickerlRuleSet(inspectedOn, ruleSetVersion);
-  const ageYears = fullYearsBetween(firstRegistration, inspectedOn);
-  const index = nextIntervalIndex(ruleSet, records.length, ageYears);
+  const ageMonths = wholeMonthsBetween(firstRegistration, inspectedOn);
+  const index = nextIntervalIndex(ruleSet, records.length, ageMonths);
   const intervalYears = intervalYearsAtIndex(ruleSet, index);
   const isAnnual = index >= ruleSet.intervalYears.length - 1;
   const latest = records[records.length - 1];
@@ -126,7 +105,7 @@ export function computePickerlNextSuggestion(
     inspected_on: toUtcDay(inspectedOn),
     interval_years: intervalYears,
   };
-  if (isWithinTolerance(inspectedOn, previousDue, ruleSet)) {
+  if (isInsideToleranceWindow(inspectedOn, previousDue, ruleSet)) {
     return {
       ...base,
       ...addYears(previousDue, intervalYears),

@@ -303,7 +303,7 @@
     "saved": "Pickerl recorded",
     "saveFailed": "Could not save Pickerl",
     "reason": {
-      "toleranceMonthKept": "Within grace period: month stays {{month}}",
+      "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
       "interval_one": "Next inspection in {{count}} year",
       "interval_other": "Next inspection in {{count}} years"

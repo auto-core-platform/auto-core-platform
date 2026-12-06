@@ -568,7 +568,7 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
     })
     await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toHaveValue('2027')
     await expect(page.getByLabel('Monat (1–12)')).toHaveValue('8')
-    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveText('Innerhalb der Nachfrist: Monat bleibt 08')
+    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveText('Innerhalb der Toleranz: Monat bleibt 08')
     await testInfo.attach('pickerl-record-tolerance-month-kept-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
