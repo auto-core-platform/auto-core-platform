@@ -8,6 +8,7 @@ import {
   LaborPauseReason,
   NotificationChannel,
   NotificationEventType,
+  Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -1390,42 +1391,124 @@ describe('MechanicExecutionService', () => {
       ).rejects.toThrow(UnprocessableEntityException);
     });
 
-    it('creates free-text part line without pick status', async () => {
+    it('creates a REQUESTED free-text line and notifies parts staff when no catalog article matches', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
-        makeTaskForPart(),
+        makeTaskForPart({
+          workshop_order_id: ORDER_ID,
+          workshop_order: {
+            mechanic_id: MECHANIC_ID,
+            bay_id: null,
+            site_id: 'site-1',
+          },
+        }),
       );
+      (mockPrisma.catalogItem.findFirst as jest.Mock).mockResolvedValue(null);
       (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
         id: 'line-1',
         item_no: 'OIL-5W30',
         description: '5W-30 Engine Oil',
         quantity: { toNumber: () => 2, toString: () => '2' },
-        part_execution_status: null,
+        part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
       });
 
       const result = await service.requestPart(MECHANIC_ID, TASK_ID, {
-        itemNo: 'OIL-5W30',
+        itemNo: ' OIL-5W30 ',
         description: '5W-30 Engine Oil',
         qty: 2,
       });
 
-      expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledWith(
+      expect(mockPrisma.catalogItem.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({
-            tenant_id: TENANT_ID,
-            workshop_task_id: TASK_ID,
-            type: WorkshopLineItemType.PART,
-            part_execution_status: null,
-            item_no: 'OIL-5W30',
-          }),
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
         }),
       );
-      expect(result.partExecutionStatus).toBeNull();
+      const createCall = (mockPrisma.workshopTaskLineItem.create as jest.Mock)
+        .mock.calls[0][0];
+      expect(createCall.data).toEqual(
+        expect.objectContaining({
+          tenant_id: TENANT_ID,
+          workshop_task_id: TASK_ID,
+          type: WorkshopLineItemType.PART,
+          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+          item_no: 'OIL-5W30',
+          catalog_item_id: null,
+        }),
+      );
+      expect(Number(createCall.data.unit_price)).toBe(0);
+      expect(result.partExecutionStatus).toBe(
+        WorkshopPartLineExecutionStatus.REQUESTED,
+      );
+      expect(pushNotifier.enqueueInTx).toHaveBeenCalledWith(mockPrisma, {
+        tenantId: TENANT_ID,
+        siteId: 'site-1',
+        workshopOrderId: ORDER_ID,
+        eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
+        occurrenceId: 'line-1',
+        sourceEntityType: 'WorkshopTaskLineItem',
+        sourceEntityId: 'line-1',
+      });
+      expect(pushNotifier.wakeUp).toHaveBeenCalledWith(TENANT_ID, [
+        'push-row-1',
+      ]);
+      expect(mockNotificationOutbox.enqueueInTx).toHaveBeenCalledWith(
+        mockPrisma,
+        expect.objectContaining({
+          tenantId: TENANT_ID,
+          eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
+          occurrenceId: 'line-1',
+          recipientKey: 'parts-staff',
+          payload: expect.objectContaining({ catalogLinked: false }),
+        }),
+      );
       // The Prisma realtime extension emits the event; service no longer calls manually.
       expect(mockRealtimeService.emitEntityUpdated).not.toHaveBeenCalledWith(
         TENANT_ID,
         expect.objectContaining({
           type: 'WORKSHOP_TASK_LINE_ITEM',
           action: 'CREATED',
+        }),
+      );
+    });
+
+    it('links a known part number to the catalog article and queues it for picking', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeTaskForPart({ workshop_order_id: ORDER_ID }),
+      );
+      (mockPrisma.catalogItem.findFirst as jest.Mock).mockResolvedValue({
+        id: 'cat-1',
+        sku: 'OF-1013-CON',
+        name: 'Ölfilter Continental',
+        retail_price: new Prisma.Decimal('12.50'),
+      });
+      (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
+        id: 'line-2',
+        item_no: 'OF-1013-CON',
+        description: 'Ölfilter Continental',
+        quantity: new Prisma.Decimal(1),
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      });
+
+      const result = await service.requestPart(MECHANIC_ID, TASK_ID, {
+        itemNo: 'of-1013-con',
+        description: 'Ölfilter',
+        qty: 1,
+      });
+
+      const createCall = (mockPrisma.workshopTaskLineItem.create as jest.Mock)
+        .mock.calls[0][0];
+      expect(createCall.data).toEqual(
+        expect.objectContaining({
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+          catalog_item_id: 'cat-1',
+          item_no: 'OF-1013-CON',
+        }),
+      );
+      expect(createCall.data.unit_price.toString()).toBe('12.5');
+      expect(result).not.toHaveProperty('unitPrice');
+      expect(mockNotificationOutbox.enqueueInTx).toHaveBeenCalledWith(
+        mockPrisma,
+        expect.objectContaining({
+          payload: expect.objectContaining({ catalogLinked: true }),
         }),
       );
     });

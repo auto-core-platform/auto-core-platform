@@ -279,7 +279,14 @@
         "qty": "Menge {{qty}}",
         "open": "Offen",
         "blockedHintLabel": "Hinweis zu offenen Teilen",
-        "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren."
+        "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
+        "status": {
+          "REQUESTED": "Angefordert",
+          "PENDING_PICK": "Angefordert",
+          "STAGED": "Bereitgelegt",
+          "CONSUMED": "Verbaut",
+          "CANCELLED": "Storniert"
+        }
       },
       "media": {
         "title": "Medien",

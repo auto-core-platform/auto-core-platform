@@ -279,7 +279,14 @@
         "qty": "qty {{qty}}",
         "open": "Open",
         "blockedHintLabel": "Note on open parts",
-        "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk."
+        "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
+        "status": {
+          "REQUESTED": "Requested",
+          "PENDING_PICK": "Requested",
+          "STAGED": "Staged",
+          "CONSUMED": "Fitted",
+          "CANCELLED": "Cancelled"
+        }
       },
       "media": {
         "title": "Media",

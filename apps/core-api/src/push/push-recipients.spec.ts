@@ -76,8 +76,34 @@ describe('resolvePushRecipients', () => {
         tenant_id: 'tenant-1',
         is_active: true,
         user_id: { in: ['u1', 'u2'] },
-        OR: [{ role: 'SERVICE_ADVISOR' }, { id: { in: ['mechanic-1'] } }],
+        OR: [
+          { role: { in: ['SERVICE_ADVISOR'] } },
+          { id: { in: ['mechanic-1'] } },
+        ],
       },
+      select: { user_id: true },
+    });
+  });
+
+  it('also takes the parts clerks for a part request', async () => {
+    const tx = setup({
+      optedIn: ['u1'],
+      employees: ['u1'],
+      members: ['u1'],
+    });
+
+    await resolvePushRecipients(tx as never, {
+      ...query,
+      eventType: NotificationEventType.WORKSHOP_PART_REQUESTED,
+    });
+
+    expect(tx.employee.findMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: [
+          { role: { in: ['SERVICE_ADVISOR', 'PARTS_CLERK'] } },
+          { id: { in: [] } },
+        ],
+      }),
       select: { user_id: true },
     });
   });

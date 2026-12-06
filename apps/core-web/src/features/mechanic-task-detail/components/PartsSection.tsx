@@ -56,7 +56,10 @@ export function PartsSection({ partItems, isDone, blockedByParts, onRequestPart 
                     </span>
                   ) : null}
                   {lineItem.partExecutionStatus && (
-                    <StatusBadge status={lineItem.partExecutionStatus} />
+                    <StatusBadge
+                      status={lineItem.partExecutionStatus}
+                      label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus}`)}
+                    />
                   )}
                 </div>
               </li>
