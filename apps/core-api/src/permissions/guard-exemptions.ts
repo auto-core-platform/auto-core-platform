@@ -59,7 +59,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'TyreMeasurementController',
   'TyreReceiptController',
   'TyreStorageController',
-  'VehicleController',
   'VehicleEquipmentController',
   'VehicleInspectionRecordController',
   'VehicleListingController',

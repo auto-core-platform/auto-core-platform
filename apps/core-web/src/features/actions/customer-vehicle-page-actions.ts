@@ -10,7 +10,7 @@ import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
 
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
+import { canCreateVehicle, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -146,10 +146,10 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
   }
 
   return {
-    create: dialogAction(ids.vehicleCreate, t('list.addVehicle'), () => APP_ROUTE_PATHS.vehicles, canOpenVehicle, Plus),
-    edit: dialogAction(ids.vehicleEdit, t('detail.editVehicle'), vehiclePath, canOpenVehicle),
+    create: dialogAction(ids.vehicleCreate, t('list.addVehicle'), () => APP_ROUTE_PATHS.vehicles, canCreateVehicle, Plus),
+    edit: dialogAction(ids.vehicleEdit, t('detail.editVehicle'), vehiclePath, canEditVehicle),
     startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),
-    changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canOpenVehicle),
+    changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canEditVehicle),
     addParty: dialogAction(ids.vehicleAddParty, t('parties.add'), vehiclePath, canManageVehicleParties, Plus),
     addNotice: dialogAction(ids.vehicleNoticeAdd, t('notices.add'), vehiclePath, canManageVehicleParties, Plus),
     back,
