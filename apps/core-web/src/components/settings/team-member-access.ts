@@ -31,3 +31,8 @@ export function getSelectableRoles(
 ): TenantMemberRole[] {
   return TEAM_ROLE_OPTIONS.filter((role) => role !== 'OWNER' || callerRole === 'OWNER' || currentRole === 'OWNER')
 }
+
+export function getDisplayName(member: Pick<TenantMember, 'firstName' | 'lastName' | 'email'>) {
+  const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
+  return fullName || member.email
+}

@@ -30,7 +30,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
@@ -39,7 +38,8 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
-import { getSelectableRoles, getTeamMemberAccess } from './team-member-access'
+import { getDisplayName, getSelectableRoles, getTeamMemberAccess } from './team-member-access'
+import { TeamMemberSheetContent } from './TeamMemberSheetContent'
 
 type InviteMemberFormState = {
   email: string
@@ -53,11 +53,6 @@ const defaultInviteMemberFormState: InviteMemberFormState = {
 
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function getDisplayName(member: TenantMember) {
-  const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
-  return fullName || member.email
 }
 
 /** Name with the e-mail below it; an unnamed member shows the e-mail once. */
@@ -198,6 +193,17 @@ export function TeamSettingsTab() {
     }
   }
 
+  const handleRoleChange = async (member: TenantMember, nextRole: TenantMemberRole) => {
+    if (nextRole === member.role) return
+    try {
+      const updatedMember = await updateMutation.mutateAsync({ id: member.id, data: { role: nextRole } })
+      setSelectedMember(updatedMember)
+      toast.success(t('team.toast.roleUpdated'))
+    } catch (updateError: unknown) {
+      toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
+    }
+  }
+
   const columns = React.useMemo<ColumnDef<TenantMember>[]>(
     () => [
       {
@@ -323,65 +329,15 @@ export function TeamSettingsTab() {
             </SheetDescription>
           </SheetHeader>
 
-          {selectedMember ? (
-            <div className='space-y-6'>
-              <div className='space-y-1'>
-                <p className='text-sm font-medium text-foreground'>{getDisplayName(selectedMember)}</p>
-                <p className='text-sm text-muted-foreground'>{selectedMember.email}</p>
-              </div>
-
-              <div className='space-y-2'>
-                <Label>{t('team.sheet.role')}</Label>
-                <Select
-                  value={selectedMember.role}
-                  disabled={updateMutation.isPending || selectedAccess?.locked}
-                  onValueChange={async (nextRole) => {
-                    if (nextRole === selectedMember.role) return
-                    try {
-                      const updatedMember = await updateMutation.mutateAsync({
-                        id: selectedMember.id,
-                        data: { role: nextRole as TenantMemberRole },
-                      })
-                      setSelectedMember(updatedMember)
-                      toast.success(t('team.toast.roleUpdated'))
-                    } catch (updateError: unknown) {
-                      toast.error(getErrorMessage(updateError, t('team.toast.roleFailed')))
-                    }
-                  }}
-                >
-                  <SelectTrigger aria-label={t('team.sheet.roleAria')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getSelectableRoles(callerRole, selectedMember.role).map((role) => (
-                      <SelectItem key={role} value={role}>
-                        {formatTenantMemberRole(role)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedAccess?.lockReason ? (
-                  <p className='text-sm text-muted-foreground' data-testid='team-member-lock-hint'>
-                    {t(`team.sheet.lock.${selectedAccess.lockReason}`)}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className='space-y-2'>
-                <Label>{t('team.sheet.status')}</Label>
-                <StatusBadge status={selectedMember.isActive ? 'ACTIVE' : 'INACTIVE'} />
-              </div>
-
-              <SheetFooter>
-                <Button
-                  variant={selectedMember.isActive ? 'destructive' : 'default'}
-                  onClick={() => void handleToggleActive(selectedMember)}
-                  disabled={updateMutation.isPending || selectedAccess?.locked}
-                >
-                  {selectedMember.isActive ? t('team.sheet.deactivate') : t('team.sheet.reactivate')}
-                </Button>
-              </SheetFooter>
-            </div>
+          {selectedMember && selectedAccess ? (
+            <TeamMemberSheetContent
+              member={selectedMember}
+              access={selectedAccess}
+              callerRole={callerRole}
+              isPending={updateMutation.isPending}
+              onRoleChange={(nextRole) => void handleRoleChange(selectedMember, nextRole)}
+              onToggleActive={() => void handleToggleActive(selectedMember)}
+            />
           ) : null}
         </SheetContent>
       </Sheet>
