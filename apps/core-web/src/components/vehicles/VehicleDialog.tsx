@@ -144,7 +144,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         },
     })
     const onSubmit = (data: VehicleFormValues) =>
-        submit({ ...data, ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
+        submit({ ...data, make: data.make.trim(), model: data.model.trim(), ...regulatoryValues, year: Number(data.year), customer_id: selectedCustomer?.id || null })
 
     useEffect(() => {
         if (vehicle) {
@@ -191,11 +191,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="make"
+                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.makeRequired') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.make')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} required />
+                                            <Input {...field} placeholder={t('vehicles:dialog.makePlaceholder')} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -204,11 +205,12 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="model"
+                                rules={{ validate: (value) => value.trim().length > 0 || t('vehicles:dialog.modelRequired') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.model')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} required />
+                                            <Input {...field} placeholder={t('vehicles:dialog.modelPlaceholder')} aria-required />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -237,7 +239,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.plate')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} />
+                                            <Input {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -253,7 +255,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} />
+                                            <Input {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -266,7 +268,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.engineCode')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} />
+                                            <Input {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

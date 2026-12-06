@@ -45851,13 +45851,16 @@
             "type": "number"
           },
           "engine_code": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "vin": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "customer_id": {
             "type": "string",
@@ -46147,13 +46150,16 @@
             "type": "number"
           },
           "engine_code": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "vin": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "customer_id": {
             "type": "string",
