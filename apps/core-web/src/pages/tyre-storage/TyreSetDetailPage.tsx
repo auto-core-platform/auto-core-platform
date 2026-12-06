@@ -25,6 +25,7 @@ import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
+import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
@@ -292,6 +293,10 @@ function TyreSetActionDialogHost({
   const isAllowed = action === 'inspect' ? canInspect : canWrite
   if (!isAllowed) return null
 
+  if (action === 'check-in' && tyreSet.vehicleId) {
+    return <TyreSetEinlagernFlow open onOpenChange={(open) => { if (!open) onClose() }} existing={tyreSet} />
+  }
+
   const dialog = (
     <TyreSetActionDialog
       key={action}
@@ -306,6 +311,7 @@ function TyreSetActionDialogHost({
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
       season={tyreSet.season}
+      lastMeasuredAt={tyreSet.latestMeasurement?.measuredAt}
     />
   )
 
@@ -414,8 +420,6 @@ function TyreSetDetailView({
         <TyreSetFormDialog
           open={editOpen}
           onOpenChange={setEditOpen}
-          customerId={tyreSet.customerId}
-          vehicleId={tyreSet.vehicleId}
           existing={tyreSet}
         />
       ) : null}
