@@ -20,6 +20,7 @@ import {
   Landmark,
   LayoutDashboard,
   LayoutGrid,
+  ListChecks,
   Package,
   ReceiptEuro,
   ReceiptText,
@@ -291,6 +292,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: Package,
         isVisible: alwaysVisible,
         isActive: prefixMatch('/inventory'),
+      },
+      {
+        id: 'inventory-counts',
+        labelKey: 'modules.inventoryCounts',
+        to: APP_ROUTE_PATHS.inventoryCounts,
+        icon: ListChecks,
+        isVisible: (context) => hasPermission(context, 'stock.count'),
+        isActive: prefixMatch('/inventory-counts'),
       },
       {
         id: 'stock-transfers',

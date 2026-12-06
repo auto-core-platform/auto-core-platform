@@ -65,6 +65,27 @@
       "serverConfirmedReason": "Item creation assigns the server identity and has no deduplication contract. The list shows a pending row without article number, price or actions until the server answers."
     },
     {
+      "operationId": "inventory-count.create",
+      "owningHook": "useCreateInventoryCount",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating a stocktake allocates the IV number on the server and has no deduplication contract. The dialog stays open until the server answers."
+    },
+    {
+      "operationId": "inventory-count.action",
+      "owningHook": "useInventoryCountAction",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Open snapshots expected quantities, complete and post are guarded status moves, and post books stock adjustments. The server decides the result, including a refusal for stock below reserved."
+    },
+    {
+      "operationId": "inventory-count.entry",
+      "owningHook": "useWriteInventoryCountEntry",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A count entry is append-only and records the ledger position at count time. The line shows the entry only after the server has written it."
+    },
+    {
       "operationId": "stock-transfer.create",
       "owningHook": "useCreateStockTransfer",
       "sourceFile": "api/stock-transfers.ts",

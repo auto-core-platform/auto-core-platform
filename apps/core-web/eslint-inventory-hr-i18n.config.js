@@ -6,6 +6,7 @@ export const inventoryHrI18nFiles = [
   'src/pages/inventory/**/*.{ts,tsx}',
   'src/components/inventory/**/*.{ts,tsx}',
   'src/pages/stock-transfers/**/*.{ts,tsx}',
+  'src/pages/inventory-counts/**/*.{ts,tsx}',
   'src/pages/tyre-storage/**/*.{ts,tsx}',
   'src/features/tyre-storage/**/*.{ts,tsx}',
   'src/pages/hr/**/*.{ts,tsx}',
