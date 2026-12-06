@@ -223,6 +223,8 @@ export class WorkshopBoardService {
             catalogItemId: catalogIdBySku.get(li.item_no) ?? null,
           })),
         })),
+        scheduledStartAt: order.scheduled_start_at,
+        scheduledEndAt: order.scheduled_end_at,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
       };

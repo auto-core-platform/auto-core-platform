@@ -243,6 +243,7 @@ model Tenant {
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
+  putawayLines                     PutawayLine[]
   scannerReceiptReversals          ScannerReceiptReversal[]
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
@@ -1096,6 +1097,7 @@ model Site {
   legacyDocuments                LegacyDocument[]
   createdAt                      DateTime                              @default(now())
   updatedAt                      DateTime                              @updatedAt
+  putawayLines                   PutawayLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -1456,6 +1458,7 @@ model CatalogItem {
   laborPackageItems   LaborPackageItem[]
   salesOrderItemPicks SalesOrderItemPick[]
   scannerWrites       ScannerWrite[]
+  putawayLines        PutawayLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -2108,6 +2111,38 @@ model ScannerWrite {
   @@map("scanner_writes")
 }
 
+/// Put-away of goods received into a site's receiving bin (ADR-0044 section 7). One line per purchase order item,
+/// created by the first scanner receipt of a site with a receiving bin. `quantity_stored` is what was moved on to
+/// its shelf; the receipt reversal is capped at `quantity_received - quantity_stored`.
+model PutawayLine {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  site_id                String
+  site                   Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  purchase_order_item_id String
+  purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  catalog_item_id        String
+  catalog_item           CatalogItem       @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  /// The receiving bin the stock was booked into.
+  receiving_bin_id       String
+  quantity_received      Decimal           @db.Decimal(10, 3)
+  quantity_stored        Decimal           @default(0) @db.Decimal(10, 3)
+  status                 PutawayLineStatus @default(OPEN)
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, purchase_order_item_id])
+  @@index([tenant_id, site_id, status])
+  @@map("putaway_lines")
+}
+
+enum PutawayLineStatus {
+  OPEN
+  DONE
+}
+
 /// One scanner goods receipt on a purchase order line (ADR-0044 section 7). It is the data source for the cap of a
 /// later receipt reversal; the ledger row it refers to is the `PURCHASE_RECEIPT` the receipt posted.
 model ScannerReceipt {
@@ -2264,6 +2299,7 @@ model PurchaseOrderItem {
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
   scanner_receipts       ScannerReceipt[]
+  putaway_lines          PutawayLine[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

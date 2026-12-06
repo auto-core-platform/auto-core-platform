@@ -179,6 +179,12 @@ export class BoardOrderDto {
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];
 
+  @ApiProperty({ type: Date, nullable: true, required: false })
+  scheduledStartAt?: Date | null;
+
+  @ApiProperty({ type: Date, nullable: true, required: false })
+  scheduledEndAt?: Date | null;
+
   @ApiProperty()
   createdAt!: Date;
 

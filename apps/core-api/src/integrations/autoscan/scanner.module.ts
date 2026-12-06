@@ -22,6 +22,9 @@ import { createAcceptingHandlers } from './accepting/accepting-handlers.js';
 import { ScannerAcceptingReadService } from './accepting/accepting-read.service.js';
 import { ScannerAcceptingWriteService } from './accepting/accepting-write.service.js';
 import { ScannerReceiptReversalService } from './accepting/scanner-receipt-reversal.service.js';
+import { createStoringHandlers } from './storing/storing-handlers.js';
+import { ScannerStoringReadService } from './storing/storing-read.service.js';
+import { ScannerStoringWriteService } from './storing/storing-write.service.js';
 import { TyreStorageModule } from '../../tyre-storage/tyre-storage.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
@@ -79,6 +82,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerAcceptingReadService,
     ScannerAcceptingWriteService,
     ScannerReceiptReversalService,
+    ScannerStoringReadService,
+    ScannerStoringWriteService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
@@ -94,6 +99,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         inventoryWriter: ScannerInventoryWriteService,
         acceptingReader: ScannerAcceptingReadService,
         acceptingWriter: ScannerAcceptingWriteService,
+        storingReader: ScannerStoringReadService,
+        storingWriter: ScannerStoringWriteService,
         locales: ScannerLocaleService,
       ): ScannerOperationHandler[] => [
         ...createArticleHandlers(runner, reader),
@@ -107,6 +114,7 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
           acceptingWriter,
           locales,
         ),
+        ...createStoringHandlers(runner, storingReader, storingWriter, locales),
       ],
       inject: [
         ScannerSiteRunner,
@@ -120,6 +128,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         ScannerInventoryWriteService,
         ScannerAcceptingReadService,
         ScannerAcceptingWriteService,
+        ScannerStoringReadService,
+        ScannerStoringWriteService,
         ScannerLocaleService,
       ],
     },

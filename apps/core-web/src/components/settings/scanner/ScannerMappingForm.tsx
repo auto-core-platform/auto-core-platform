@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useAddScannerMapping, type ScannerInstallation, type ScannerOptions } from '@/api/scanner-integrations'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -16,13 +17,18 @@ type LocationPickerProps = {
   value: string
   onChange: (value: string) => void
   locations: ScannerOptions['locations']
+  /** Hint with its accessible name, shown next to the label. */
+  hint?: { label: string; text: string }
 }
 
-function LocationPicker({ id, label, value, onChange, locations }: LocationPickerProps) {
+function LocationPicker({ id, label, value, onChange, locations, hint }: LocationPickerProps) {
   const { t } = useTranslation('settings')
   return (
     <div className='space-y-1'>
-      <Label htmlFor={id}>{label}</Label>
+      <div className='flex items-center gap-1'>
+        <Label htmlFor={id}>{label}</Label>
+        {hint ? <InfoHint label={hint.label}>{hint.text}</InfoHint> : null}
+      </div>
       <Select value={value || NONE} onValueChange={(next) => onChange(next === NONE ? '' : next)}>
         <SelectTrigger id={id}>
           <SelectValue />
@@ -107,6 +113,7 @@ export function ScannerMappingForm({ integrationId, installation, options }: Sca
       <LocationPicker
         id={`${prefix}-bin`}
         label={t('scanner.mappings.receivingBin')}
+        hint={{ label: t('scanner.mappings.receivingBinInfoLabel'), text: t('scanner.mappings.receivingBinInfo') }}
         value={binId}
         onChange={setBinId}
         locations={locations.filter((location) => location.type === 'bin' && location.siteId === siteId)}
