@@ -1,5 +1,6 @@
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget, BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
+import { sortOrdersByScheduledStart } from './workshop-board-schedule'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -46,13 +47,15 @@ export function buildWorkshopBoardColumns(
   const resourceCols = resourceList.map((resource) => ({
     id: resource.id,
     label: resource.name,
-    orders: orders.filter((order) => resourceIdOf(order) === resource.id),
+    orders: sortOrdersByScheduledStart(orders.filter((order) => resourceIdOf(order) === resource.id)),
   }))
-  const unassignedOrders = orders.filter((order) => !resourceIdOf(order))
-  const reassignOrders = orders.filter((order) => {
-    const id = resourceIdOf(order)
-    return Boolean(id) && !knownIds.has(id as string)
-  })
+  const unassignedOrders = sortOrdersByScheduledStart(orders.filter((order) => !resourceIdOf(order)))
+  const reassignOrders = sortOrdersByScheduledStart(
+    orders.filter((order) => {
+      const id = resourceIdOf(order)
+      return Boolean(id) && !knownIds.has(id as string)
+    }),
+  )
 
   return [
     ...(reassignOrders.length > 0

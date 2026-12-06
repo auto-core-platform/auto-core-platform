@@ -482,6 +482,9 @@
       "site": "Site",
       "warehouse": "Warehouse root",
       "receivingBin": "Receiving bin",
+      "receivingBinRow": "Receiving: {{bin}}",
+      "receivingBinInfoLabel": "Notes on the receiving bin",
+      "receivingBinInfo": "Parts are booked here and put away on the scanner. Enable the Storing module and set autoscan's StartArticleStoringAfterFinish to true. Without a bin, receipts go to the default bin.",
       "none": "None",
       "add": "Add mapping",
       "empty": "No mapping.",
@@ -1048,6 +1051,7 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
+
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."

@@ -31,7 +31,9 @@
       "A10302": "The quantity is not a valid number.",
       "A20302": "More than ordered cannot be accepted.",
       "A20304": "This article is not on the order.",
-      "A20305": "This quantity cannot be taken back from the line."
+      "A20305": "This quantity cannot be taken back from the line.",
+      "A10402": "The quantity is not a valid number.",
+      "A20402": "More than is still open cannot be put away."
     },
     "orders": {
       "serviceOrder": "Workshop order",
