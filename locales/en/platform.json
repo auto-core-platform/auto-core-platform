@@ -29,6 +29,8 @@
       "slug": "Slug",
       "status": "Status",
       "statusActive": "Active",
+      "ownTenantHintLabel": "Own tenant: cannot be deactivated",
+      "ownTenantHint": "You are signed in to this tenant. It cannot be deactivated, or you would lock yourself out.",
       "statusInactive": "Inactive"
     },
     "toast": {

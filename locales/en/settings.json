@@ -1046,7 +1046,11 @@
       "roleAria": "Tenant member role",
       "status": "Status",
       "deactivate": "Deactivate Member",
-      "reactivate": "Reactivate Member"
+      "reactivate": "Reactivate Member",
+      "lock": {
+        "self": "Only another admin can change your own role.",
+        "ownerOnly": "Only an owner can change an owner."
+      }
     },
     "toast": {
       "invited": "Member invited",
@@ -1123,6 +1127,7 @@
         "paymentTermsDays": "Payment terms (days)",
         "paymentTermsText": "Payment terms text"
       },
+      "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
         "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."

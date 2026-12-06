@@ -71,6 +71,9 @@ export const ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE =
   'ONLINE_BOOKING_REQUEST_NOT_FOUND';
 export const ONLINE_BOOKING_REQUEST_NOT_HELD_CODE =
   'ONLINE_BOOKING_REQUEST_NOT_HELD';
+/** Plate already belongs to another customer; accept needs an explicit vehicleId (AUT-1879). */
+export const ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE =
+  'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH';
 export const ONLINE_BOOKING_REQUEST_EXPIRY_JOB =
   'online-booking-request-expiry';
 export const ONLINE_BOOKING_REQUEST_EXPIRY_BATCH = 200;

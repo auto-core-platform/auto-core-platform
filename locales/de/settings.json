@@ -1046,7 +1046,11 @@
       "roleAria": "Mandantenrolle des Mitglieds",
       "status": "Status",
       "deactivate": "Mitglied deaktivieren",
-      "reactivate": "Mitglied reaktivieren"
+      "reactivate": "Mitglied reaktivieren",
+      "lock": {
+        "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
+        "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
+      }
     },
     "toast": {
       "invited": "Mitglied eingeladen",
@@ -1123,6 +1127,7 @@
         "paymentTermsDays": "Zahlungsziel (Tage)",
         "paymentTermsText": "Zahlungsbedingungen (Text)"
       },
+      "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
         "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
