@@ -13,6 +13,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   formatLocalDate,
@@ -92,6 +93,7 @@ export class HrAttendanceService {
     private readonly prisma: PrismaService,
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   private async getTenantTimezone(tenantId: string): Promise<string> {
@@ -154,14 +156,16 @@ export class HrAttendanceService {
   /**
    * AUT-1478: attendance and order time must not diverge. Leaving, pausing or
    * going to the doctor closes the employee's open labor entries at the punch
-   * time; the task becomes PAUSED and stays resumable.
+   * time; the task becomes PAUSED and stays resumable. `OTHER` is used as the
+   * pause reason (no dedicated enum value, to avoid a migration); unlike the
+   * manual pause mapping, the task is deliberately set to PAUSED here.
    */
   private async closeOpenLaborEntries(
     tx: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
     endedAt: Date,
-  ): Promise<void> {
+  ): Promise<string[]> {
     const openEntries = await tx.laborEntry.findMany({
       where: { tenant_id: tenantId, employee_id: employeeId, ended_at: null },
       select: { id: true, workshop_task_id: true },
@@ -180,6 +184,7 @@ export class HrAttendanceService {
         data: { status: WorkshopTaskStatus.PAUSED },
       });
     }
+    return openEntries.map((entry) => entry.workshop_task_id);
   }
 
   async punchMe(
@@ -189,8 +194,10 @@ export class HrAttendanceService {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
 
+    let stoppedTaskIds: string[] = [];
     const event = await this.prisma.$transaction(
       async (tx) => {
+        stoppedTaskIds = [];
         const lastEvent = await tx.attendanceEvent.findFirst({
           where: {
             tenant_id: tenantId,
@@ -211,7 +218,12 @@ export class HrAttendanceService {
         }
 
         if (STOPS_LABOR_TIME.includes(type)) {
-          await this.closeOpenLaborEntries(tx, tenantId, me.id, now);
+          stoppedTaskIds = await this.closeOpenLaborEntries(
+            tx,
+            tenantId,
+            me.id,
+            now,
+          );
         }
 
         return tx.attendanceEvent.create({
@@ -227,6 +239,14 @@ export class HrAttendanceService {
       },
       { isolationLevel: 'Serializable' },
     );
+
+    for (const taskId of stoppedTaskIds) {
+      this.realtime.emitEntityUpdated(tenantId, {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: taskId,
+      });
+    }
 
     const newState = deriveAttendanceState(type);
 

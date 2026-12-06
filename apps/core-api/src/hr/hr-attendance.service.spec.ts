@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test, TestingModule } from '@nestjs/testing';
 import { AttendanceEventSource, AttendanceEventType } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -38,6 +39,7 @@ describe('HrAttendanceService', () => {
   let tenantContext: {
     getTenantId: jest.Mock;
   };
+  let realtime: { emitEntityUpdated: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -80,12 +82,15 @@ describe('HrAttendanceService', () => {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
     };
 
+    realtime = { emitEntityUpdated: jest.fn() };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HrAttendanceService,
         { provide: PrismaService, useValue: prisma },
         { provide: HrIdentityService, useValue: identity },
         { provide: TenantContextService, useValue: tenantContext },
+        { provide: DashboardRealtimeService, useValue: realtime },
       ],
     }).compile();
 
@@ -139,6 +144,12 @@ describe('HrAttendanceService', () => {
           data: { status: 'PAUSED' },
         }),
       );
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledTimes(1);
+      expect(realtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+        type: 'WORKSHOP_TASK',
+        action: 'UPDATED',
+        entityId: 'task-1',
+      });
     });
 
     it('CLOCK_OUT without open labor entry writes no labor updates', async () => {
@@ -153,6 +164,7 @@ describe('HrAttendanceService', () => {
 
       expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
       expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
+      expect(realtime.emitEntityUpdated).not.toHaveBeenCalled();
     });
 
     it('CLOCK_IN never touches labor entries', async () => {
