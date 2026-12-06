@@ -1011,6 +1011,7 @@ export function useWorkshopPartRequests(enabled = true) {
 export const useAssignWorkshopPartRequest = () => {
   const queryClient = useQueryClient()
   return useMutation<unknown, WorkshopApiError, { lineItemId: string; catalogItemId: string }>({
+    mutationKey: ['workshop', 'part-request', 'assign'],
     mutationFn: async ({ lineItemId, catalogItemId }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/part-requests/${lineItemId}/assign`, {
         method: 'POST',

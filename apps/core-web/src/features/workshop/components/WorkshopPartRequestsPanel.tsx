@@ -17,25 +17,25 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
-function AssignDialog({ request, onClose }: { request: WorkshopPartRequest | null; onClose: () => void }) {
+function AssignDialog({ request }: { request: WorkshopPartRequest }) {
   const { t } = useTranslation('workshop')
+  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const assign = useAssignWorkshopPartRequest()
-  const { data: inventory } = useInventory({ search: query, pageSize: 10 }, { enabled: request != null })
+  const { data: inventory } = useInventory({ search: query, pageSize: 10 }, { enabled: open })
 
   const pick = (catalogItemId: string) => {
-    if (!request) return
     assign.mutate(
       { lineItemId: request.lineItemId, catalogItemId },
       {
         onSuccess: () => {
           toast.success(t('pick.requests.assigned'))
           setQuery('')
-          onClose()
+          setOpen(false)
         },
         onError: (error) => toast.error(getErrorMessage(error, t('pick.requests.assignFailed'))),
       },
@@ -43,13 +43,19 @@ function AssignDialog({ request, onClose }: { request: WorkshopPartRequest | nul
   }
 
   return (
-    <Dialog open={request != null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant='outline' className='min-h-11'>
+          <Link2 className='mr-2 h-4 w-4' />
+          {t('pick.requests.assign')}
+        </Button>
+      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('pick.requests.assignTitle')}</DialogTitle>
-          <DialogDescription>
-            {request ? `${request.itemNo} · ${request.description}` : ''}
-          </DialogDescription>
+          <p className='text-sm text-muted-foreground'>
+            {request.itemNo} · {request.description}
+          </p>
         </DialogHeader>
         <Command shouldFilter={false}>
           <CommandInput
@@ -87,7 +93,6 @@ export function WorkshopPartRequestsPanel() {
   const access = useAccess()
   const allowed = canManageWorkshopTasks(access)
   const { data: requests = [], isError } = useWorkshopPartRequests(allowed)
-  const [active, setActive] = useState<WorkshopPartRequest | null>(null)
 
   if (!allowed) return null
   if (isError) {
@@ -125,14 +130,10 @@ export function WorkshopPartRequestsPanel() {
                 {formatDateTime(request.requestedAt)}
               </p>
             </div>
-            <Button variant='outline' className='min-h-11' onClick={() => setActive(request)}>
-              <Link2 className='mr-2 h-4 w-4' />
-              {t('pick.requests.assign')}
-            </Button>
+            <AssignDialog request={request} />
           </li>
         ))}
       </ul>
-      <AssignDialog request={active} onClose={() => setActive(null)} />
     </section>
   )
 }
