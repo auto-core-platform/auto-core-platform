@@ -70,6 +70,7 @@
     "tyreStorage": "Tyre storage",
     "hr": "HR",
     "inventory": "Inventory",
+    "inventoryCounts": "Stocktakes",
     "stockTransfers": "Transfers",
     "vendors": "Vendors",
     "purchaseOrders": "Purchase Orders",
