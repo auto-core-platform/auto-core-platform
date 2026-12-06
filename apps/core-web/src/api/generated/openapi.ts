@@ -11209,6 +11209,10 @@ export interface components {
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
+            scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt?: string | null;
+            /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
@@ -27134,6 +27138,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
@@ -27158,6 +27164,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
