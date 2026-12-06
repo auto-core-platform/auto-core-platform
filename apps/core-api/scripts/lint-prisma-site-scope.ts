@@ -168,6 +168,21 @@ function hasSiteScopeExemption(content: string, queryIndex: number): boolean {
   return /^\s*\/\/\s*site-scope-exempt:\s*\S/.test(previousLine);
 }
 
+function isTestFile(path: string): boolean {
+  return path.endsWith('.spec.ts') || path.endsWith('.test.ts');
+}
+
+function isCheckedQuery(
+  content: string,
+  operation: string,
+  queryIndex: number,
+): boolean {
+  return (
+    scopedPrismaOperations.has(operation) &&
+    !hasSiteScopeExemption(content, queryIndex)
+  );
+}
+
 const siteOwnedRelations = [
   'storage_locations',
   'inventory_stock',
@@ -191,25 +206,17 @@ export function lintPrismaSiteScopeQueries(
     /(?:this\.)?(?:prisma|tx|db|input\.db)\.(\w+)\.(findMany|findFirst|findUnique|count|aggregate|groupBy)\s*\(\s*{/g;
 
   for (const sourceFile of sourceFiles) {
-    if (
-      sourceFile.path.endsWith('.spec.ts') ||
-      sourceFile.path.endsWith('.test.ts')
-    ) {
-      continue;
-    }
+    if (isTestFile(sourceFile.path)) continue;
 
     for (const match of sourceFile.content.matchAll(queryPattern)) {
       const delegate = match[1];
       const operation = match[2];
-      if (!scopedPrismaOperations.has(operation)) {
+      if (!isCheckedQuery(sourceFile.content, operation, match.index ?? 0)) {
         continue;
       }
 
       const openingBraceIndex = (match.index ?? 0) + match[0].lastIndexOf('{');
       const callBody = findCallBody(sourceFile.content, openingBraceIndex);
-      if (hasSiteScopeExemption(sourceFile.content, match.index ?? 0)) {
-        continue;
-      }
       const hasSiteOwnedDelegate = siteOwnedDelegates.has(delegate);
       const hasSiteOwnedRelation = siteOwnedRelations.some((relation) =>
         new RegExp(`\\b${relation}\\s*:`).test(callBody),
