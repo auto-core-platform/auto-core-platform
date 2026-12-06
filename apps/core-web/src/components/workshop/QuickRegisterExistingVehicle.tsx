@@ -45,7 +45,7 @@ export function QuickRegisterExistingVehicle({ vehicle, pending, onUse, onChange
         <section
             role="alert"
             data-testid="quick-register-existing"
-            className="space-y-3 rounded-md border border-warning/60 bg-warning/10 p-3"
+            className="space-y-3 rounded-md border border-border bg-muted p-3"
         >
             <div className="flex items-center gap-1">
                 <h3 className="text-sm font-semibold">{t('quickRegister.existingTitle')}</h3>
