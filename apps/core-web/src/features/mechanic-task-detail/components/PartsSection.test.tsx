@@ -17,7 +17,7 @@ describe('PartsSection status', () => {
   })
 
   it('shows Requested for open requests and Staged once the part is ready', () => {
-    render(<PartsSection partItems={lines} isDone={false} onRequestPart={vi.fn()} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} />)
 
     expect(screen.getAllByText('Requested')).toHaveLength(2)
     expect(screen.getByText('Staged')).toBeInTheDocument()
@@ -26,7 +26,7 @@ describe('PartsSection status', () => {
 
   it('shows the German labels', async () => {
     await changeUiLanguage('de')
-    render(<PartsSection partItems={lines} isDone={false} onRequestPart={vi.fn()} />)
+    render(<PartsSection partItems={lines} isDone={false} blockedByParts={false} onRequestPart={vi.fn()} />)
 
     expect(screen.getAllByText('Angefordert')).toHaveLength(2)
     expect(screen.getByText('Bereitgelegt')).toBeInTheDocument()

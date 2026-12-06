@@ -17,6 +17,7 @@ describe('LaborItemsCard', () => {
         itemNo: 'ENG-001',
         description: 'Engine diagnostic',
         qty: 1,
+        blocksCompletion: false,
       },
     ]
 
@@ -36,6 +37,7 @@ describe('LaborItemsCard', () => {
         itemNo: '',
         description: 'General labor',
         qty: 2,
+        blocksCompletion: false,
       },
     ]
 

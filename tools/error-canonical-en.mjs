@@ -360,6 +360,8 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  MECHANIC_TASK_PARTS_OPEN:
+    'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:

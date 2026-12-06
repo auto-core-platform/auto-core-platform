@@ -1741,6 +1741,12 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "MESSAGE_INCOMPLETE": {
       "public": false,
       "params": []

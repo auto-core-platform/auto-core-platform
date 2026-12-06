@@ -434,6 +434,7 @@
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
     "MCP_COMMAND_IN_FLIGHT": "Dieser Befehl wird noch ausgeführt. Bitte versuchen Sie es in Kürze erneut.",
     "MEASUREMENT_CONFLICT": "Messkonflikt.",
+    "MECHANIC_TASK_PARTS_OPEN": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
     "MESSAGE_INCOMPLETE": "Der Nachricht fehlen Absendername, Betreff oder Text.",
     "MESSAGE_INVALID": "Die Nachricht enthält ungültige Zeichen und kann nicht versendet werden.",
     "MIGRATION_CONTROL_TOTAL_MISMATCH": "Die Kontrollsummen in der Migrations-Manifestdatei stimmen nicht mit den CSV-Dateien überein.",
