@@ -2100,6 +2100,23 @@ export interface paths {
         patch: operations["SalesOrderController_update"];
         trace?: never;
     };
+    "/api/sales-orders/{id}/release-picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kommissionierung zurücksetzen (order or line) */
+        post: operations["SalesOrderController_releasePicks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/{id}/create-invoice": {
         parameters: {
             query?: never;
@@ -8230,6 +8247,11 @@ export interface components {
         };
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
+            /**
+             * Format: uuid
+             * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
+             */
+            warehouseRootId?: string;
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];
@@ -10072,6 +10094,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Picked quantity still reserved on the pick location.
+             * @example 0.000
+             */
+            picked_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -10126,6 +10153,17 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+        };
+        ReleaseSalesOrderPicksDto: {
+            /**
+             * Format: uuid
+             * @description Line to reset; without it every line of the order is reset.
+             */
+            item_id?: string;
+        };
+        ReleaseSalesOrderPicksResponseDto: {
+            /** @example 3.000 */
+            released_quantity: string;
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -21168,6 +21206,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_releasePicks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseSalesOrderPicksDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseSalesOrderPicksResponseDto"];
                 };
             };
         };

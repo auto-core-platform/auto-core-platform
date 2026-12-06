@@ -70,6 +70,47 @@ test.describe('Credit notes UI', () => {
     await testInfo.attach('invoice-credit-note-from-palette', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  test('AUT-1336 dialog: a typed future credit date shows a hint and blocks Create', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Wrong year typed');
+    await dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate).fill('2999-06-01');
+
+    await expect(dialog.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeDisabled();
+    await testInfo.attach('credit-note-dialog-future-date-hint-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1336 draft: a typed future credit date shows a field hint', async ({ page }, testInfo) => {
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    await page.getByRole('main').getByLabel(DE_FINANCE.columns.date).fill('2999-06-01');
+
+    await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toBeVisible();
+    await testInfo.attach('credit-note-draft-future-date-hint-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-705 opens the shared void confirmation from the current credit note', async ({ page }, testInfo) => {
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>

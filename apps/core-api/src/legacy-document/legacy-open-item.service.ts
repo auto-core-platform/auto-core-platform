@@ -60,7 +60,7 @@ export class LegacyOpenItemService {
       ...(filter.overdue
         ? {
             due_date: { lt: new Date(`${today}T00:00:00.000Z`) },
-            remaining_amount: { not: new Prisma.Decimal(0) },
+            remaining_amount: { gt: new Prisma.Decimal(0) },
           }
         : {}),
     };
