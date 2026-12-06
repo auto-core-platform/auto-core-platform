@@ -18,6 +18,8 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { AppThemeProvider } from '@/components/theme/AppThemeProvider'
 import { NavUser } from './NavUser'
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
+
 registerGermanUiForTests()
 
 beforeEach(() => {

@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { SalesOrderStatus } from '@prisma/client';
+import { Prisma, SalesOrderStatus } from '@prisma/client';
 import { SalesPickService } from './sales-pick.service.js';
 
 describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
@@ -57,5 +57,91 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
     expect(stockMove.moveWithinSite).not.toHaveBeenCalled();
     expect(atp.reserveOnHand).not.toHaveBeenCalled();
     expect(ledger.resolvePrincipalUserId).not.toHaveBeenCalled();
+  });
+});
+
+describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
+  const build = (item: {
+    quantity: number;
+    catalog_item_id: string | null;
+  }) => {
+    const tx = {
+      salesOrder: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'order-1',
+          status: SalesOrderStatus.IN_PROGRESS,
+          invoice: null,
+        }),
+      },
+      salesOrderItem: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'item-1', ...item }]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      salesOrderItemPick: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const prisma = {
+      $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+    };
+    const stockMove = { moveWithinSite: jest.fn() };
+    const service = new SalesPickService(
+      prisma as never,
+      stockMove as never,
+      { resolvePrincipalUserId: jest.fn() } as never,
+      { reserveOnHand: jest.fn() } as never,
+      {} as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+    return { service, tx, stockMove };
+  };
+  const totals = (value: string) =>
+    new Map([['item-1', new Prisma.Decimal(value)]]);
+
+  it('refuses a total above the ordered quantity before anything moves', async () => {
+    const { service, stockMove } = build({
+      quantity: 3,
+      catalog_item_id: 'cat-1',
+    });
+
+    const attempt = service.setPickedTotals('order-1', totals('4'));
+
+    await expect(attempt).rejects.toMatchObject({
+      response: { code: 'SALES_PICK_EXCEEDS_LINE' },
+    });
+    expect(stockMove.moveWithinSite).not.toHaveBeenCalled();
+  });
+
+  it('refuses a line without an article', async () => {
+    const { service } = build({ quantity: 3, catalog_item_id: null });
+
+    await expect(
+      service.setPickedTotals('order-1', totals('1')),
+    ).rejects.toMatchObject({
+      response: { code: 'SALES_PICK_LINE_NOT_PICKABLE' },
+    });
+  });
+
+  it('is a no-op when the total equals the open picked quantity', async () => {
+    const { service, stockMove, tx } = build({
+      quantity: 3,
+      catalog_item_id: 'cat-1',
+    });
+
+    await service.setPickedTotals('order-1', totals('0'));
+
+    expect(stockMove.moveWithinSite).not.toHaveBeenCalled();
+    expect(tx.salesOrderItem.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses an unknown line', async () => {
+    const { service, tx } = build({ quantity: 3, catalog_item_id: 'cat-1' });
+    tx.salesOrderItem.findMany.mockResolvedValue([]);
+
+    await expect(
+      service.setPickedTotals(
+        'order-1',
+        new Map([['other', new Prisma.Decimal(1)]]),
+      ),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });

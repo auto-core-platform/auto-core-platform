@@ -1,0 +1,112 @@
+import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
+
+import Decimal = Prisma.Decimal;
+
+export const PURCHASE_PAYMENT_ERROR_CODES = {
+  NOT_PAYABLE: 'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
+  AMOUNT_INVALID: 'PURCHASE_PAYMENT_AMOUNT_INVALID',
+  EXCEEDS_OPEN: 'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
+  NOT_FOUND: 'PURCHASE_PAYMENT_NOT_FOUND',
+  ALREADY_CANCELLED: 'PURCHASE_PAYMENT_ALREADY_CANCELLED',
+  DATE_INVALID: 'PURCHASE_PAYMENT_DATE_INVALID',
+} as const;
+
+type PaymentAmounts = {
+  amount: Prisma.Decimal.Value;
+  discount_amount: Prisma.Decimal.Value;
+  cancelled_at?: Date | null;
+};
+
+/** Amount settled by the active (not cancelled) payments: money plus Skonto. */
+export function settledAmount(payments: readonly PaymentAmounts[]): Decimal {
+  return payments
+    .filter((p) => !p.cancelled_at)
+    .reduce(
+      (sum, p) => sum.plus(p.amount).plus(p.discount_amount),
+      new Decimal(0),
+    );
+}
+
+export function openAmount(
+  total: Prisma.Decimal.Value,
+  payments: readonly PaymentAmounts[],
+): Decimal {
+  return Decimal.max(new Decimal(total).minus(settledAmount(payments)), 0);
+}
+
+/**
+ * `paid_amount` / `open_amount` as 2-decimal strings for the response. A PAID bill without payment rows
+ * (paid before payments existed) counts as fully paid.
+ */
+export function withPaymentSummary<
+  T extends { total_amount: Prisma.Decimal.Value; status?: string },
+>(
+  invoice: T,
+  payments: readonly PaymentAmounts[],
+): T & { paid_amount: string; open_amount: string } {
+  const legacyPaid = invoice.status === 'PAID' && settledAmount(payments).eq(0);
+  return {
+    ...invoice,
+    paid_amount: legacyPaid
+      ? new Decimal(invoice.total_amount).toFixed(2)
+      : settledAmount(payments).toFixed(2),
+    open_amount: legacyPaid
+      ? '0.00'
+      : openAmount(invoice.total_amount, payments).toFixed(2),
+  };
+}
+
+/** List row: summary fields instead of the payment rows. */
+export function toListRowWithPaymentSummary<
+  T extends {
+    total_amount: Prisma.Decimal.Value;
+    status?: string;
+    payments: readonly PaymentAmounts[];
+  },
+>(row: T) {
+  const { payments, ...rest } = row;
+  return withPaymentSummary(rest, payments);
+}
+
+/** Calendar day (UTC) as a Date for a `@db.Date` column. */
+export function toPaymentDate(value: string | undefined, now: Date): Date {
+  const day = value ? value.slice(0, 10) : now.toISOString().slice(0, 10);
+  return new Date(`${day}T00:00:00.000Z`);
+}
+
+function reject(code: string, message: string): never {
+  throw new BadRequestException({ code, message });
+}
+
+/** Defaults (open amount, today) and validation of a payment request against the open amount. */
+export function resolvePaymentInput(
+  dto: RecordPurchaseInvoicePaymentDto,
+  open: Decimal,
+  now: Date,
+): { amount: Decimal; discount: Decimal; paidAt: Date } {
+  const amount = new Decimal(dto.amount ?? open);
+  const discount = new Decimal(dto.discountAmount ?? 0);
+  if (amount.plus(discount).lte(0)) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.AMOUNT_INVALID,
+      'The payment amount must be positive.',
+    );
+  }
+  if (amount.plus(discount).gt(open)) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.EXCEEDS_OPEN,
+      'The payment exceeds the open amount of the bill.',
+    );
+  }
+  const paidAt = toPaymentDate(dto.paidAt, now);
+  // One day of slack: a client ahead of UTC may already be on the next calendar day.
+  if (paidAt.getTime() > toPaymentDate(undefined, now).getTime() + 86_400_000) {
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
+      'The payment date must not be in the future.',
+    );
+  }
+  return { amount, discount, paidAt };
+}

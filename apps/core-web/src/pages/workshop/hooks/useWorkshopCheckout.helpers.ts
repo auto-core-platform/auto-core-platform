@@ -22,7 +22,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
-  createDraftInvoice: { mutateAsync: (orderId: string) => Promise<Invoice> }
+  createDraftInvoice: { mutateAsync: (orderId: string) => Promise<Invoice & { invoices?: unknown[] }> }
   setCheckoutInvoiceIdOverride: React.Dispatch<React.SetStateAction<string | null>>
   fetchedInvoice: Invoice | null | undefined
   lineDiscountOverrides: Record<string, DiscountState>

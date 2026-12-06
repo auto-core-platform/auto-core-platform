@@ -36,7 +36,7 @@ function text(parent: Node, key: string): string | undefined {
 }
 
 /** Repeated `<string>` children of an `ArrayOfString`: one string, a list or an empty element. */
-function stringList(parent: Node, key: string): string[] {
+export function stringList(parent: Node, key: string): string[] {
   const group = parent[key];
   const raw = isNode(group) ? group['string'] : undefined;
   const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];

@@ -196,4 +196,92 @@ describe('SalesOrderCreate autosave', () => {
     expect(quantity.isConnected).toBe(true)
     expect(quantity).toHaveFocus()
   })
+  const addLine = async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+  }
+
+  it('asks before Cancel discards unsaved lines and stays on Stay', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    await addLine()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.leave.title)
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.leave.stay }))
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    fireEvent.click(await screen.findByRole('button', { name: deSales.orders.create.leave.discard }))
+    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+  })
+
+  it('asks before the back button leaves with unsaved lines', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    await addLine()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.backAria }))
+    fireEvent.click(await screen.findByRole('button', { name: deSales.orders.create.leave.discard }))
+    expect(mockNavigate).toHaveBeenCalledWith(-1)
+  })
+
+  it('asks before leaving when a line was added after the first autosave', async () => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    await addLine()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    await waitFor(() => expect(createMutation).toHaveBeenCalledTimes(1), { timeout: 3000 })
+    await screen.findByText(deCommon.documentSave.saved)
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(deSales.orders.create.leave.title)
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it('leaves without a prompt once the saved draft matches the form', async () => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    await addLine()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    await screen.findByText(deCommon.documentSave.saved)
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+  })
+
+  it('leaves without a prompt when nothing was entered', () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+  })
+
+  it('keeps the user on the page when Done is pressed with an invalid line', async () => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    await addLine()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(createMutation).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
 })

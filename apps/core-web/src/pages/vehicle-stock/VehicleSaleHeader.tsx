@@ -94,6 +94,7 @@ export function VehicleSaleActions({
   isCancelled,
   isFinalizing,
   isDownloading,
+  confirmSummary,
   onDownload,
   onFinalize,
 }: {
@@ -103,6 +104,7 @@ export function VehicleSaleActions({
   isCancelled: boolean
   isFinalizing: boolean
   isDownloading: boolean
+  confirmSummary: string
   onDownload: () => void
   onFinalize: () => void
 }) {
@@ -119,8 +121,9 @@ export function VehicleSaleActions({
       isFinalizing,
       isDownloading,
       isSaving: saveStatus === 'saving',
+      confirmSummary,
     }),
-    [isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+    [confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
   )
   const runContext = useMemo(
     () => ({ navigate, onDownload, onFinalize }),

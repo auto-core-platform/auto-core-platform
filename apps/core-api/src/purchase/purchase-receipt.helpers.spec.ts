@@ -116,11 +116,7 @@ describe('purchase-receipt.helpers', () => {
       const incompleteMap = new Map();
 
       expect(() =>
-        aggregateAndValidateReceiptItems(
-          receivedItems,
-          poItems,
-          incompleteMap,
-        ),
+        aggregateAndValidateReceiptItems(receivedItems, poItems, incompleteMap),
       ).toThrow(new BadRequestException('Item poi-1 not found in DB'));
     });
 
@@ -159,8 +155,31 @@ describe('purchase-receipt.helpers', () => {
         { quantity: new Decimal(5), quantity_received: new Decimal(0) },
       ];
 
+      expect(determinePostReceiptStatus(items, PurchaseOrderStatus.SENT)).toBe(
+        PurchaseOrderStatus.PARTIAL,
+      );
+    });
+
+    it('returns SENT when a reversal leaves nothing received on a PARTIAL or COMPLETED order', () => {
+      const items = [
+        { quantity: new Decimal(10), quantity_received: new Decimal(0) },
+      ];
+
       expect(
-        determinePostReceiptStatus(items, PurchaseOrderStatus.SENT),
+        determinePostReceiptStatus(items, PurchaseOrderStatus.PARTIAL),
+      ).toBe(PurchaseOrderStatus.SENT);
+      expect(
+        determinePostReceiptStatus(items, PurchaseOrderStatus.COMPLETED),
+      ).toBe(PurchaseOrderStatus.SENT);
+    });
+
+    it('returns PARTIAL when a reversal takes a COMPLETED order below its quantity', () => {
+      const items = [
+        { quantity: new Decimal(10), quantity_received: new Decimal(9) },
+      ];
+
+      expect(
+        determinePostReceiptStatus(items, PurchaseOrderStatus.COMPLETED),
       ).toBe(PurchaseOrderStatus.PARTIAL);
     });
 
@@ -170,12 +189,12 @@ describe('purchase-receipt.helpers', () => {
         { quantity: new Decimal(5), quantity_received: new Decimal(0) },
       ];
 
-      expect(
-        determinePostReceiptStatus(items, PurchaseOrderStatus.SENT),
-      ).toBe(PurchaseOrderStatus.SENT);
-      expect(
-        determinePostReceiptStatus(items, PurchaseOrderStatus.DRAFT),
-      ).toBe(PurchaseOrderStatus.DRAFT);
+      expect(determinePostReceiptStatus(items, PurchaseOrderStatus.SENT)).toBe(
+        PurchaseOrderStatus.SENT,
+      );
+      expect(determinePostReceiptStatus(items, PurchaseOrderStatus.DRAFT)).toBe(
+        PurchaseOrderStatus.DRAFT,
+      );
     });
   });
 

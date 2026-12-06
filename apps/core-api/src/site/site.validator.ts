@@ -86,7 +86,18 @@ export function validateSiteCreateInput(
   };
 }
 
+function assertValidTimezone(timezone: string): void {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: timezone });
+  } catch {
+    throw new BadRequestException('timezone must be a valid IANA time zone');
+  }
+}
+
 export function assertSiteUpdatePayloadValid(dto: UpdateSiteDto): void {
+  if (dto.timezone !== undefined) {
+    assertValidTimezone(dto.timezone);
+  }
   const attemptedLegalEntityChange = (dto as { legalEntityId?: unknown })
     .legalEntityId;
   if (attemptedLegalEntityChange !== undefined) {
@@ -98,10 +109,23 @@ export function assertSiteUpdatePayloadValid(dto: UpdateSiteDto): void {
 
 export function validateSiteUpdateInput(
   dto: UpdateSiteDto,
-  existingSite: { id: string; is_active: boolean; legal_entity_id: string },
+  existingSite: {
+    id: string;
+    is_active: boolean;
+    legal_entity_id: string;
+    holiday_country_iso?: string;
+  },
   parentLegalEntityActive?: boolean,
 ): void {
   assertSiteUpdatePayloadValid(dto);
+
+  const region = dto.holidaySubdivisionCode?.trim();
+  const country = dto.holidayCountryIso ?? existingSite.holiday_country_iso;
+  if (region && country && !region.startsWith(`${country}-`)) {
+    throw new BadRequestException(
+      'holidaySubdivisionCode must belong to the holiday country',
+    );
+  }
 
   if (
     dto.isActive === true &&
@@ -110,12 +134,6 @@ export function validateSiteUpdateInput(
   ) {
     throw new UnprocessableEntityException(
       'Cannot reactivate a site whose legal entity is inactive. Reactivate the entity first.',
-    );
-  }
-
-  if (dto.isActive === false) {
-    throw new ConflictException(
-      'Site deactivation is not yet available: it requires the serialized deactivation guard (ruling 41) which ships with the SiteContext follow-up.',
     );
   }
 }

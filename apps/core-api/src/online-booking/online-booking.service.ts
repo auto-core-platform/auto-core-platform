@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { isEmailDeliveryAvailable } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   CreateWorkshopAppointmentTypeDto,
@@ -101,6 +102,7 @@ export class OnlineBookingService {
       enabled,
       siteId: enabled ? siteId : null,
       publicSlug: settings?.public_slug ?? null,
+      emailDeliveryAvailable: isEmailDeliveryAvailable(),
     };
   }
 

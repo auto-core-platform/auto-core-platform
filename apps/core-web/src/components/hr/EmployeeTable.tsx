@@ -22,7 +22,17 @@ import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSecti
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -379,6 +389,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+  const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
+  // Open state is separate so the employee name stays in the text while the dialog animates closed.
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
@@ -426,6 +439,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     runUpdate,
     handleCreate,
     handleDelete,
+    handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
     handleAccountChange,
@@ -675,17 +689,48 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           onRowClick: openDetails,
           getRowContextActions: (row) => [
             { label: t('employees.details'), onClick: () => openDetails(row) },
-            {
-              label: t('employees.delete'),
-              destructive: true,
-              onClick: () => {
-                void handleDelete(row.id)
-              },
-            },
+            row.isActive
+              ? {
+                  label: t('employees.deactivate'),
+                  onClick: () => {
+                    void handleDeactivate(row.id)
+                  },
+                }
+              : {
+                  label: t('employees.deletePermanently'),
+                  destructive: true,
+                  onClick: () => {
+                    setDeleteTarget(row)
+                    setDeleteOpen(true)
+                  },
+                },
           ],
         }}
         {...tableState}
       />
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('employees.deleteDialog.title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('employees.deleteDialog.body', { name: deleteTarget?.name ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: 'destructive' })}
+              onClick={() => {
+                if (deleteTarget) void handleDelete(deleteTarget.id)
+                setDeleteOpen(false)
+              }}
+            >
+              {t('employees.deletePermanently')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={createOpen} onOpenChange={onCreateOpenChange}>
         <DialogContent>

@@ -318,7 +318,7 @@ export class WorkshopOrderCompletionService {
       },
       include: {
         tasks: { select: { id: true, status: true } },
-        invoice: { select: { id: true } },
+        invoices: { select: { id: true }, take: 1 },
       },
     });
     if (!order) {
