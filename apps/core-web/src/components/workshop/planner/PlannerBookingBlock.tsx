@@ -14,6 +14,7 @@ interface PlannerBookingBlockProps {
   booking: PlannerBooking
   style?: React.CSSProperties
   isDragging?: boolean
+  targetLabel?: string | null
   week?: { date: string; timezone: string }
 }
 
@@ -60,6 +61,7 @@ export function PlannerBookingBlock({
   booking,
   style,
   isDragging = false,
+  targetLabel,
   week,
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
@@ -74,9 +76,8 @@ export function PlannerBookingBlock({
     disabled: !isDraggable,
   })
 
-  const dragStyle = transform
-    ? { transform: CSS.Translate.toString(transform) }
-    : undefined
+  // The original card stays in place while dragging; only the DragOverlay moves.
+  const dragStyle = transform && isDragging ? { transform: CSS.Translate.toString(transform) } : undefined
 
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
   const openOrder = () => navigate(`/workshop/orders/${booking.orderId}`)
@@ -93,6 +94,7 @@ export function PlannerBookingBlock({
         isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : gridPosition,
         !isDragging && 'z-10',
         transform && 'touch-none',
+        !isDragging && transform && 'opacity-40',
         booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
           ? 'border-warning/40 bg-warning/10 text-warning'
           : 'border-border bg-card text-foreground',
@@ -102,6 +104,11 @@ export function PlannerBookingBlock({
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} isMoving={isMoving} week={week} />
+      {isDragging && targetLabel && (
+        <p data-testid="planner-drag-target" className="max-w-full truncate font-medium tabular-nums text-primary">
+          {targetLabel}
+        </p>
+      )}
     </button>
   )
 }
