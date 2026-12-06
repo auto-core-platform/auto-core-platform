@@ -10,6 +10,7 @@ import {
   NotificationEventType,
   Prisma,
   WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
@@ -32,6 +33,7 @@ import type {
   RequestPartDto,
   RequestPartResponseDto,
 } from './dto/request-part.dto.js';
+import { buildPartRequestedNotification } from './mechanic-part-request.notification.js';
 import { buildWaitingCustomerNotification } from './mechanic-waiting-customer.notification.js';
 import {
   assertTaskAccessible,
@@ -644,8 +646,8 @@ export class MechanicExecutionService {
   // ─── Parts Requisition ─────────────────────────────────────────────────────
 
   /**
-   * Creates a new free-text part request line (`WorkshopTaskLineItem` of type PART)
-   * without catalog pick workflow (`part_execution_status` null).
+   * Creates a part request line (`WorkshopTaskLineItem` of type PART). A part number that is a
+   * catalog article of the tenant links the line (`PENDING_PICK`); otherwise it is `REQUESTED`. Parts staff are notified.
    *
    * Stock is NOT deducted by this operation.  Free-text lines skip catalog
    * pick/staging; parts staff handle sourcing and pricing in back office.
@@ -679,26 +681,57 @@ export class MechanicExecutionService {
       `Cannot add parts to completed task ${taskId}.`,
     );
 
-    const lineItem = await this.prisma.workshopTaskLineItem.create({
-      data: {
+    const itemNo = dto.itemNo.trim();
+    // Tenant-scoped lookup: a part number that is a catalog article links the line, so price, stock
+    // and picking run as for any catalog line. Anything else stays a requested free-text line.
+    const catalogItem = await this.prisma.catalogItem.findFirst({
+      where: {
         tenant_id: tenantId,
-        workshop_task_id: taskId,
-        type: WorkshopLineItemType.PART,
-        part_execution_status: null,
-        item_no: dto.itemNo,
-        description: dto.description,
-        quantity: new Prisma.Decimal(dto.qty),
-        // Mechanics do not set cost/price — defaults to zero; financial
-        // staff update pricing through the back-office workshop service.
-        unit_price: new Prisma.Decimal(0),
+        sku: { equals: itemNo, mode: 'insensitive' },
+        superseded_by_id: null,
       },
-      select: {
-        id: true,
-        item_no: true,
-        description: true,
-        quantity: true,
-        part_execution_status: true,
-      },
+      select: { id: true, sku: true, name: true, retail_price: true },
+    });
+
+    const lineItem = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: taskId,
+          type: WorkshopLineItemType.PART,
+          part_execution_status: catalogItem
+            ? WorkshopPartLineExecutionStatus.PENDING_PICK
+            : WorkshopPartLineExecutionStatus.REQUESTED,
+          item_no: catalogItem?.sku ?? itemNo,
+          description: catalogItem?.name ?? dto.description,
+          quantity: new Prisma.Decimal(dto.qty),
+          catalog_item_id: catalogItem?.id ?? null,
+          // Mechanics never set or see prices (ADR-0014 §6.3): catalog lines take the catalog price,
+          // free-text lines stay at zero until parts staff price them in the back office.
+          unit_price: catalogItem?.retail_price ?? new Prisma.Decimal(0),
+        },
+        select: {
+          id: true,
+          item_no: true,
+          description: true,
+          quantity: true,
+          part_execution_status: true,
+        },
+      });
+      await this.notificationOutbox.enqueueInTx(
+        tx,
+        buildPartRequestedNotification({
+          tenantId,
+          taskId,
+          workshopOrderId: task.workshop_order_id,
+          lineItemId: created.id,
+          mechanicEmployeeId: mechanicId,
+          itemNo: created.item_no,
+          qty: dto.qty,
+          catalogLinked: catalogItem != null,
+        }),
+      );
+      return created;
     });
 
     // The Prisma dashboard-realtime extension emits WORKSHOP_TASK_LINE_ITEM CREATED

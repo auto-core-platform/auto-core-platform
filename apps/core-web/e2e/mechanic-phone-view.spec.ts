@@ -93,4 +93,28 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     expect(await chooser.element().getAttribute('accept')).toBe('image/*');
     await testInfo.attach('mechanic-task-375x812', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
+
+  test('task detail: requested parts show Angefordert, staged show Bereitgelegt, no prices (AUT-1483)', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
+      route.fulfill(
+        json({
+          ...taskDetail,
+          lineItems: [
+            { id: 'line-1', type: 'PART', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'PENDING_PICK' },
+            { id: 'line-2', type: 'PART', description: 'Spezialdichtung', qty: 2, partExecutionStatus: 'REQUESTED' },
+            { id: 'line-3', type: 'PART', description: 'Luftfilter', qty: 1, partExecutionStatus: 'STAGED' },
+          ],
+        }),
+      ),
+    );
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    await expect(page.getByText('Spezialdichtung')).toBeVisible();
+    await expect(page.getByText('Angefordert', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('Bereitgelegt', { exact: true })).toHaveCount(1);
+    await expect(page.getByText('€')).toHaveCount(0);
+    await expectPhoneLayout(page);
+    await testInfo.attach('mechanic-parts-requested-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
 });

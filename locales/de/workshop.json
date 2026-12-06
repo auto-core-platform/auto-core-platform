@@ -275,7 +275,14 @@
         "title": "Teile",
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
-        "qty": "Menge {{qty}}"
+        "qty": "Menge {{qty}}",
+        "status": {
+          "REQUESTED": "Angefordert",
+          "PENDING_PICK": "Angefordert",
+          "STAGED": "Bereitgelegt",
+          "CONSUMED": "Verbaut",
+          "CANCELLED": "Storniert"
+        }
       },
       "media": {
         "title": "Medien",

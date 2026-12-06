@@ -35189,6 +35189,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -35604,6 +35605,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -36199,6 +36201,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -41150,6 +41153,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -41323,6 +41327,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -41631,6 +41636,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
