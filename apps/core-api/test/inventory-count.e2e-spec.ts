@@ -379,7 +379,7 @@ describe('Inventory count (e2e)', () => {
     expect((await stockRow()).quantity_on_hand.toString()).toBe('11');
   });
 
-  it('AUT-2111: a live count of another site over the same bins blocks neither open nor post', async () => {
+  it('AUT-2111: a live count of another site (same item, its own bin) blocks neither open nor post', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -396,6 +396,15 @@ describe('Inventory count (e2e)', () => {
       },
     });
     await receive(10);
+    const foreignBin = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        code: 'BIN-OTHER-SITE',
+        name: 'Other site bin',
+        type: LocationType.bin,
+        site_id: otherSite.id,
+      },
+    });
     const foreign = await tenantPrisma.inventoryCount.create({
       data: {
         tenant_id: tenantId,
@@ -412,7 +421,7 @@ describe('Inventory count (e2e)', () => {
         count_id: foreign.id,
         site_id: otherSite.id,
         catalog_item_id: itemId,
-        location_id: binId,
+        location_id: foreignBin.id,
         expected_qty_snapshot: new Prisma.Decimal(10),
       },
     });
