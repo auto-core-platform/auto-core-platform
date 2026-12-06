@@ -110,6 +110,7 @@
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
+      "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
       "total": "Summe",
@@ -214,6 +215,11 @@
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
+      "errors": {
+        "descriptionRequired": "Beschreibung fehlt",
+        "quantityPositive": "Menge muss größer als 0 sein",
+        "priceNegative": "Preis darf nicht negativ sein"
+      },
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
         "title": "Eingaben verwerfen?",

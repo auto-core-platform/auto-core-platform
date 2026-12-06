@@ -21,6 +21,7 @@ import { WorkshopModule } from '../../workshop/workshop.module.js';
 import { createAcceptingHandlers } from './accepting/accepting-handlers.js';
 import { ScannerAcceptingReadService } from './accepting/accepting-read.service.js';
 import { ScannerAcceptingWriteService } from './accepting/accepting-write.service.js';
+import { ScannerReceiptReversalService } from './accepting/scanner-receipt-reversal.service.js';
 import { TyreStorageModule } from '../../tyre-storage/tyre-storage.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
@@ -77,6 +78,7 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerInventoryWriteService,
     ScannerAcceptingReadService,
     ScannerAcceptingWriteService,
+    ScannerReceiptReversalService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,

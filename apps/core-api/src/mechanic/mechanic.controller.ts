@@ -49,6 +49,7 @@ import {
 } from './dto/voice-note.dto.js';
 import { MechanicExecutionService } from './mechanic-execution.service.js';
 import { MechanicIdentityService } from './mechanic-identity.service.js';
+import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
@@ -71,6 +72,7 @@ export class MechanicController {
     private readonly voiceNotes: MechanicVoiceNoteService,
     private readonly inspections: WorkshopInspectionService,
     private readonly findings: MechanicFindingService,
+    private readonly partHandover: MechanicPartHandoverService,
   ) {}
 
   /**
@@ -260,6 +262,22 @@ export class MechanicController {
   ): Promise<RequestPartResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.execution.requestPart(mechanicId, taskId, dto);
+  }
+
+  @Post('tasks/:taskId/parts/:lineItemId/receive')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Confirm receipt of staged parts of a line (books them out of the job tote)',
+  })
+  @ApiOkResponse({ type: MechanicTaskDetailDto })
+  async receivePart(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('lineItemId', ParseUUIDPipe) lineItemId: string,
+  ): Promise<MechanicTaskDetailDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    await this.partHandover.receiveStagedPart(mechanicId, taskId, lineItemId);
+    return this.execution.getMechanicTaskDetail(mechanicId, taskId);
   }
 
   /**

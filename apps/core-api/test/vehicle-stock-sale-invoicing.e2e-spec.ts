@@ -146,11 +146,11 @@ describe('Vehicle stock trading (e2e)', () => {
       })
       .expect(201);
 
-    await request(app.getHttpServer())
-      .patch('/api/finance/settings')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ lock_date: fiscalLockDate })
-      .expect(200);
+    // The API only accepts past lock dates (AUT-1639); seed the future lock directly.
+    await prisma.financeSettings.update({
+      where: { tenant_id: tenantId },
+      data: { lock_date: new Date(fiscalLockDate) },
+    });
 
     try {
       const lockedResponse = await request(app.getHttpServer())

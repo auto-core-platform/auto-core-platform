@@ -39,6 +39,8 @@ function runInOrder<T>(queue: { current: Promise<void> }, task: () => Promise<T>
   return run
 }
 
+export type TradeInSummary = { make: string; model: string; purchase_price: number }
+
 type VehicleSaleTradeInSectionProps = {
   /** Empty until the sale has been saved once; the trade-in can only be entered after that. */
   saleId: string
@@ -46,6 +48,8 @@ type VehicleSaleTradeInSectionProps = {
   salePrice: number
   purchase: VehicleSaleTradeInPurchase | null
   editable: boolean
+  /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
+  onCurrentChange?: (current: TradeInSummary | null) => void
   ref?: Ref<VehicleSaleTradeInHandle>
 }
 
@@ -54,6 +58,7 @@ export function VehicleSaleTradeInSection({
   salePrice,
   purchase,
   editable,
+  onCurrentChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
   const { t } = useTranslation('vehicleStock')
@@ -84,6 +89,16 @@ export function VehicleSaleTradeInSection({
 
   const result = buildTradeInInput(draft, salePrice)
   const canEdit = editable && saleId !== '' && !isRemoving
+  const currentMake = result.status === 'valid' ? result.input.make : null
+  const currentModel = result.status === 'valid' ? result.input.model : null
+  const currentAllowance = result.status === 'valid' ? result.input.allowance : null
+  useEffect(() => {
+    onCurrentChange?.(
+      currentMake === null || currentModel === null || currentAllowance === null
+        ? null
+        : { make: currentMake, model: currentModel, purchase_price: currentAllowance },
+    )
+  }, [currentMake, currentModel, currentAllowance, onCurrentChange])
 
   const saveTradeIn = (snapshot: { saleId: string; input: VehicleSaleTradeInInput; serialized: string }) =>
     runInOrder(saveQueue, async () => {

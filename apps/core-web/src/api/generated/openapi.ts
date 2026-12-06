@@ -4016,6 +4016,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/parts/{lineItemId}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm receipt of staged parts of a line (books them out of the job tote) */
+        post: operations["MechanicController_receivePart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/media/uploads": {
         parameters: {
             query?: never;
@@ -8920,6 +8937,12 @@ export interface components {
             addressCity?: string;
             addressZip?: string;
             addressCountry?: string;
+            /** @example Europe/Vienna */
+            timezone?: string;
+            /** @example AT */
+            holidayCountryIso?: string;
+            /** @description Empty string clears the value. */
+            holidaySubdivisionCode?: string;
             isActive?: boolean;
             fiscalRegister?: components["schemas"]["UpdateSiteFiscalRegisterDto"];
         };
@@ -10383,8 +10406,11 @@ export interface components {
         CreateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Line description; trimmed, must not be blank. */
             description: string;
+            /** @description Quantity, must be greater than 0. */
             quantity: number;
+            /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
         };
@@ -10454,8 +10480,11 @@ export interface components {
         UpdateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Line description; trimmed, must not be blank. */
             description: string;
+            /** @description Quantity, must be greater than 0. */
             quantity: number;
+            /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
             /**
@@ -25286,6 +25315,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequestPartResponseDto"];
+                };
+            };
+        };
+    };
+    MechanicController_receivePart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
                 };
             };
         };

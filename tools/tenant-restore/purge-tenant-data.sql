@@ -171,6 +171,7 @@ VALUES
   ('notification_outbox'),
   ('registration_document_intakes'),
   ('sales_order_items'),
+  ('scanner_receipt_reversals'),
   ('tyre_set_events'),
   ('tyre_set_preparations'),
   ('vehicle_equipment_free_text_items'),
@@ -600,6 +601,8 @@ VALUES
   ('scanner_installations', 'scanner_integrations', 'tenant_id,integration_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('scanner_installations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_integrations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_receipt_reversals', 'scanner_receipts', 'tenant_id,scanner_receipt_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('scanner_receipt_reversals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_receipts', 'purchase_order_items', 'tenant_id,purchase_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('scanner_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_receipts', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1121,6 +1124,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_preparations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_receipt_reversals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
