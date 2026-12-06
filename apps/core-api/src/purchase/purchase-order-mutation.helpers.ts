@@ -31,6 +31,7 @@ import type { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js'
 import {
   assertPurchaseOrderCanBeDeleted,
   assertPurchaseOrderItemCanBeDeleted,
+  assertPurchaseOrderIsNotCompleted,
   assertPurchaseOrderItemCanBeUpdated,
   buildPurchaseOrderItemUpdatePayload,
   extractRequisitionIdsFromReservations,
@@ -224,6 +225,7 @@ export async function executeAddItemsToPurchaseOrder(
     include: { vendor: { include: { supportedBrands: true } }, items: true },
   });
   if (!po) throw new NotFoundException('Purchase Order not found');
+  assertPurchaseOrderIsNotCompleted(po.status);
 
   await fetchAndValidateCatalogItems(
     prisma,
@@ -452,6 +454,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   if (!poItem)
     throw new BadRequestException('Item not found in this purchase order');
 
+  assertPurchaseOrderIsNotCompleted(po.status);
   assertPurchaseOrderItemCanBeDeleted(po.status, poItem);
 
   await cancelLinkedItemReservation(tx, tenantId, poItem.parts_reservation);
@@ -504,6 +507,7 @@ export async function executeUpdatePurchaseOrderItem(
   if (!poItem)
     throw new BadRequestException('Item not found in this purchase order');
 
+  assertPurchaseOrderIsNotCompleted(po.status);
   assertPurchaseOrderItemCanBeUpdated(poItem, updates);
 
   const { where, data } = buildPurchaseOrderItemUpdatePayload(

@@ -2047,6 +2047,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
+      "public": true,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []
