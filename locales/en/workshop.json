@@ -533,6 +533,7 @@
       "qtyInvalid": "Quantity for {{itemNo}} must be a whole number greater than or equal to zero.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
+      "useAvailable": "Set to {{available}}",
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
       "conflict": "This order was updated by another user. Data was refreshed.",

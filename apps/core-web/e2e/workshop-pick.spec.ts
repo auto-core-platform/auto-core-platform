@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_WORKSHOP } from './helpers/de-workshop';
+import { deErrorCode } from './helpers/de-errors';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -520,3 +521,139 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   });
 });
 
+
+test.describe('Parts pick queue — shortfall errors (mocked)', () => {
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 812 },
+  ]) {
+    test(`marks the short line and sets the reserved quantity (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const requestBodies: Array<Record<string, unknown>> = [];
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+
+      await page.route(
+        new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+        async (route) => {
+          requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+          if (requestBodies.length === 1) {
+            await route.fulfill({
+              status: 422,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                statusCode: 422,
+                message: 'Requested quantity 2 exceeds OPEN ON_HAND reservation quantity 1 for line line-1',
+                code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+                params: { lineId: 'line-1', itemNo: '06J-115-403-Q', requested: '2', available: '1' },
+              }),
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              id: mockedOrder.id,
+              stagingLocationId: 'loc-tote-001',
+              transferGroupId: 'WO-PICK-MOCK-SHORT',
+              movedLines: [],
+            }),
+          });
+        },
+      );
+
+      await page.goto('/workshop/pick-list');
+      await page.waitForLoadState('networkidle');
+      await page.getByText(mockedOrder.order_number).first().click();
+      await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+
+      await page
+        .locator('[data-pick-drawer-header="true"]')
+        .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+        .click();
+
+      const expectedMessage = deErrorCode('WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED')
+        .replace('{{available}}', '1')
+        .replace('{{itemNo}}', '06J-115-403-Q')
+        .replace('{{requested}}', '2');
+      const quantityInput = page.getByLabel(
+        PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+      );
+      const rowAlert = page.getByRole('alert').filter({ hasText: expectedMessage });
+      await expect(rowAlert).toBeVisible();
+      await expect(quantityInput).toHaveAttribute('aria-invalid', 'true');
+      await expect(quantityInput).toHaveValue('2');
+      await testInfo.attach(`pick-shortfall-error-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      const useAvailable = rowAlert.getByRole('button', {
+        name: PICK.drawer.useAvailable.replace('{{available}}', '1'),
+      });
+      const box = await useAvailable.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 32);
+      await useAvailable.click();
+      await expect(quantityInput).toHaveValue('1');
+      await expect(quantityInput).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(rowAlert).toHaveCount(0);
+      await testInfo.attach(`pick-shortfall-set-available-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page
+        .locator('[data-pick-drawer-header="true"]')
+        .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+        .click();
+      await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+      expect(requestBodies[1]).toEqual({
+        destinationLocationId: 'loc-tote-001',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      });
+      expect(pageErrors).toEqual([]);
+    });
+  }
+
+  test('shows the localized text without a row action for an unrelated coded 422', async ({
+    page,
+  }, testInfo) => {
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 422,
+            message: 'Destination location is not a staging tote.',
+            code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
+          }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await page
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    await expect(page.getByText(deErrorCode('WORKSHOP_PICK_DESTINATION_NOT_TOTE')).first()).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: PICK.drawer.useAvailable.slice(0, 3) })).toHaveCount(0);
+    await testInfo.attach('pick-coded-error-toast-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});

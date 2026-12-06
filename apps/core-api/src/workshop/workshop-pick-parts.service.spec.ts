@@ -176,6 +176,11 @@ describe('WorkshopPickPartsService', () => {
     await expect(pick).rejects.toThrow(
       'Destination location is not a staging tote.',
     );
+    await expect(pick).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
+      }),
+    });
     // The lookup must not filter on type, or a real bin would come back as missing (404).
     expect(mockPrisma.storageLocation.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({

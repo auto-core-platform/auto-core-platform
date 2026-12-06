@@ -533,6 +533,7 @@
       "qtyInvalid": "Menge für {{itemNo}} muss eine ganze Zahl ≥ 0 sein.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
+      "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",

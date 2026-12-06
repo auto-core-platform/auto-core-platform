@@ -3,7 +3,6 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   LocationType,
@@ -20,6 +19,12 @@ import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import {
+  pickChangedConcurrentlyError,
+  pickDestinationNotToteError,
+  pickOrderNotEligibleError,
+  pickToteMismatchError,
+} from './workshop-pick-errors.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
   aggregateRequestedPicks,
@@ -147,7 +152,7 @@ async function updateReservations(
       data,
     });
     if (updateResult.count !== 1) {
-      throw new ConflictException(
+      throw pickChangedConcurrentlyError(
         `Parts reservation ${plan.reservation.id} changed during staging. Refresh and retry.`,
       );
     }
@@ -183,7 +188,7 @@ async function incrementTaskVersions(
     data: { line_items_version: { increment: 1 } },
   });
   if (versionUpdate.count !== taskIds.length) {
-    throw new ConflictException(
+    throw pickChangedConcurrentlyError(
       'Workshop task changed during pick execution. Refresh and retry.',
     );
   }
@@ -339,17 +344,13 @@ export class WorkshopPickPartsService {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
     if (!PICK_ELIGIBLE_ORDER_STATUSES.includes(order.status)) {
-      throw new UnprocessableEntityException(
-        `Workshop order status ${order.status} is not eligible for pick execution`,
-      );
+      throw pickOrderNotEligibleError(order.status);
     }
     if (
       order.staging_location_id &&
       order.staging_location_id !== destinationLocationId
     ) {
-      throw new ConflictException(
-        'Workshop order is already linked to a different staging location',
-      );
+      throw pickToteMismatchError();
     }
 
     const destinationLocation = await db.storageLocation.findFirst({
@@ -374,9 +375,7 @@ export class WorkshopPickPartsService {
       );
     }
     if (destinationLocation.type !== LocationType.staging_tote) {
-      throw new UnprocessableEntityException(
-        'Destination location is not a staging tote.',
-      );
+      throw pickDestinationNotToteError();
     }
 
     return { order, destinationLocation };
@@ -395,7 +394,7 @@ export class WorkshopPickPartsService {
         );
       } catch (error) {
         if (error instanceof ConflictException) {
-          throw new ConflictException(
+          throw pickChangedConcurrentlyError(
             `Inventory ATP changed before staging stock ${stock.id}. Refresh and retry.`,
           );
         }
@@ -423,7 +422,7 @@ export class WorkshopPickPartsService {
       data: { staging_location_id: destinationLocationId },
     });
     if (orderUpdateResult.count === 0) {
-      throw new ConflictException(
+      throw pickChangedConcurrentlyError(
         'Workshop order changed during pick execution. Refresh and retry.',
       );
     }
@@ -441,7 +440,7 @@ export class WorkshopPickPartsService {
     } = ctx;
     const orderId = ctx.orderId ?? ctx.order?.id;
     if (!orderId) {
-      throw new ConflictException(
+      throw pickChangedConcurrentlyError(
         'Workshop order ID missing from staging context',
       );
     }

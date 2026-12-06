@@ -42,10 +42,12 @@ import {
 } from '@/components/ui/table'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
+import type { PickLineError } from '@/features/workshop/pick-utils'
 import {
   getRequiredPartLines,
   getTotalRequiredQuantity,
   isWorkshopOrderPickEligible,
+  resolvePickLineError,
 } from '@/features/workshop/pick-utils'
 
 interface WorkshopOrderPickDrawerProps {
@@ -126,6 +128,28 @@ function PickDrawerNotEligibleNotice({
   )
 }
 
+function PickLineErrorNotice({
+  message,
+  available,
+  onUseAvailable,
+}: {
+  message: string
+  available: number | null
+  onUseAvailable: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div role='alert' className='mt-1 flex flex-col items-end gap-1 text-right text-xs text-destructive'>
+      <span>{message}</span>
+      {available !== null ? (
+        <Button type='button' variant='outline' size='sm' className='min-h-11 sm:min-h-8' onClick={onUseAvailable}>
+          {t('pick.drawer.useAvailable', { available })}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -162,6 +186,7 @@ function WorkshopOrderPickDrawerBody({
     () => defaultQuantitiesByLineId,
   )
   const [formError, setFormError] = useState<string | null>(null)
+  const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
 
   const stagingTotes = useMemo(
     () => (locations ?? []).filter((location) => location.type === 'staging_tote'),
@@ -192,6 +217,16 @@ function WorkshopOrderPickDrawerBody({
   const handlePickAll = () => {
     setQuantitiesByLineId(defaultQuantitiesByLineId)
     setFormError(null)
+    setLineError(null)
+  }
+
+  const handleUseAvailable = () => {
+    if (!lineError || lineError.available === null) return
+    setQuantitiesByLineId((previous) => ({
+      ...previous,
+      [lineError.lineId]: String(lineError.available),
+    }))
+    setLineError(null)
   }
 
   const normalizeItems = (): { items: WorkshopPickLineItemPayload[]; error: string | null } => {
@@ -235,6 +270,7 @@ function WorkshopOrderPickDrawerBody({
     }
 
     setFormError(null)
+    setLineError(null)
 
     if (!isPickEligible) {
       const message = t('pick.drawer.notEligibleAnymore')
@@ -286,7 +322,10 @@ function WorkshopOrderPickDrawerBody({
         return
       }
 
-      toast.error(getErrorMessage(error, t('pick.drawer.failed')))
+      const message = getErrorMessage(error, t('pick.drawer.failed'))
+      const rowError = resolvePickLineError(error, requiredPartLines)
+      if (rowError) setLineError({ ...rowError, text: message })
+      toast.error(message)
     }
   }
 
@@ -486,8 +525,10 @@ function WorkshopOrderPickDrawerBody({
                         step='1'
                         inputMode='numeric'
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
+                        aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
                           const value = event.target.value
+                          setLineError(null)
                           setQuantitiesByLineId((previous) => ({
                             ...previous,
                             [line.workshopTaskLineItemId]: value,
@@ -501,6 +542,13 @@ function WorkshopOrderPickDrawerBody({
                         })}
                         disabled={!isPickEligible || pickPartsMutation.isPending}
                       />
+                      {lineError?.lineId === line.workshopTaskLineItemId ? (
+                        <PickLineErrorNotice
+                          message={lineError.text}
+                          available={lineError.available}
+                          onUseAvailable={handleUseAvailable}
+                        />
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}

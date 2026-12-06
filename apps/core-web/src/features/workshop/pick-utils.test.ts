@@ -7,6 +7,7 @@ import {
   getRequiredPartLines,
   getWorkshopCustomerDisplayName,
   isWorkshopOrderPickEligible,
+  resolvePickLineError,
 } from "./pick-utils";
 
 function createWorkshopOrder(
@@ -184,3 +185,35 @@ describe("pick-utils", () => {
     ]);
   });
 });
+
+describe('resolvePickLineError', () => {
+  const lines = [
+    { workshopTaskLineItemId: 'line-1', taskId: 't', taskTitle: 'T', itemNo: 'OIL-1', description: 'Oil', requiredQuantity: 2 },
+  ]
+  const apiError = (body: Record<string, unknown>) => ({ response: { status: 422, data: body } })
+
+  it('marks the line and offers the reserved quantity', () => {
+    expect(
+      resolvePickLineError(
+        apiError({ code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED', lineId: 'line-1', itemNo: 'OIL-1', requested: '2', available: '1' }),
+        lines,
+      ),
+    ).toEqual({ lineId: 'line-1', available: 1 })
+  })
+
+  it('finds the line by part number when only the stock is short', () => {
+    expect(
+      resolvePickLineError(
+        apiError({ code: 'WORKSHOP_PICK_INSUFFICIENT_STOCK', itemNo: 'OIL-1', requested: '2', available: '0' }),
+        lines,
+      ),
+    ).toEqual({ lineId: 'line-1', available: null })
+  })
+
+  it('ignores other errors and unknown lines', () => {
+    expect(resolvePickLineError(apiError({ code: 'HTTP_422' }), lines)).toBeNull()
+    expect(
+      resolvePickLineError(apiError({ code: 'WORKSHOP_PICK_STAGING_INCOMPLETE', lineId: 'other', itemNo: 'X' }), lines),
+    ).toBeNull()
+  })
+})
