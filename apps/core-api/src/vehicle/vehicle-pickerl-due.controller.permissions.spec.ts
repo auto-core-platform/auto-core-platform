@@ -16,11 +16,11 @@ const HANDLERS = {
   },
   findOpenPickerlWorkshopOrder: {
     method: 'GET',
-    path: '/api/vehicles/v1/pickerl-open-order',
+    path: '/api/vehicles/veh-1/pickerl-open-order',
   },
   recordPickerlContact: {
     method: 'POST',
-    path: '/api/vehicles/v1/pickerl-contacts',
+    path: '/api/vehicles/veh-1/pickerl-contacts',
   },
 } as const;
 
