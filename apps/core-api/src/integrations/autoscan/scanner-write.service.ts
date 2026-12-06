@@ -50,50 +50,81 @@ export class ScannerWriteService {
       tx: Prisma.TransactionClient,
     ) => Promise<{ movementGroupId: string | null }>,
   ): Promise<ScannerWriteOutcome> {
+    const [outcome] = await this.recordAll([{ input, write }]);
+    return outcome;
+  }
+
+  /**
+   * Several writes in one transaction, all or nothing (`PutArticlesIntoStorages`): the locks of all targets are
+   * taken in a fixed order first, then each write runs and is stored. One failing write rolls back every one.
+   */
+  async recordAll(
+    entries: readonly {
+      input: ScannerWriteInput;
+      write: (
+        tx: Prisma.TransactionClient,
+      ) => Promise<{ movementGroupId: string | null }>;
+    }[],
+  ): Promise<ScannerWriteOutcome[]> {
     const tenantId = await this.tenantContext.getTenantId();
-    const fingerprint = fingerprintOf(input);
     return this.prisma.$transaction(async (tx) => {
-      await lockTarget(tx, lockKeyOf(tenantId, input));
-      const posted = await write(tx);
-      const committedAt = new Date();
-      const earlier = await tx.scannerWrite.findFirst({
-        where: {
-          tenant_id: tenantId,
-          scanner_installation_id: input.installationRowId,
-          user_id: input.userId,
-          fingerprint,
-          committed_at: {
-            gte: new Date(committedAt.getTime() - DUPLICATE_MAX_GAP_MS),
-            lte: new Date(committedAt.getTime() - DUPLICATE_MIN_GAP_MS),
-          },
-        },
-        orderBy: { committed_at: 'desc' },
-        select: { id: true, committed_at: true },
-      });
-      await tx.scannerWrite.create({
-        data: {
-          tenant_id: tenantId,
-          scanner_installation_id: input.installationRowId,
-          user_id: input.userId,
-          operation: input.operation,
-          catalog_item_id: input.catalogItemId,
-          quantity: input.quantity,
-          source_location_id: input.sourceLocationId ?? null,
-          target_location_id: input.targetLocationId ?? null,
-          purchase_order_item_id: input.purchaseOrderItemId ?? null,
-          putaway_line_id: input.putawayLineId ?? null,
-          movement_group_id: posted.movementGroupId,
-          fingerprint,
-          committed_at: committedAt,
-          flagged_duplicate: earlier !== null,
-          duplicate_of_id: earlier?.id ?? null,
-        },
-      });
-      return {
-        flagged: earlier !== null,
-        hint: earlier ? duplicateHint(committedAt, earlier.committed_at) : null,
-      };
+      const keys = new Set(entries.map((e) => lockKeyOf(tenantId, e.input)));
+      for (const key of [...keys].sort()) {
+        await lockTarget(tx, key);
+      }
+      const outcomes: ScannerWriteOutcome[] = [];
+      for (const { input, write } of entries) {
+        outcomes.push(await this.store(tx, tenantId, input, await write(tx)));
+      }
+      return outcomes;
     });
+  }
+
+  private async store(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    input: ScannerWriteInput,
+    posted: { movementGroupId: string | null },
+  ): Promise<ScannerWriteOutcome> {
+    const fingerprint = fingerprintOf(input);
+    const committedAt = new Date();
+    const earlier = await tx.scannerWrite.findFirst({
+      where: {
+        tenant_id: tenantId,
+        scanner_installation_id: input.installationRowId,
+        user_id: input.userId,
+        fingerprint,
+        committed_at: {
+          gte: new Date(committedAt.getTime() - DUPLICATE_MAX_GAP_MS),
+          lte: new Date(committedAt.getTime() - DUPLICATE_MIN_GAP_MS),
+        },
+      },
+      orderBy: { committed_at: 'desc' },
+      select: { id: true, committed_at: true },
+    });
+    await tx.scannerWrite.create({
+      data: {
+        tenant_id: tenantId,
+        scanner_installation_id: input.installationRowId,
+        user_id: input.userId,
+        operation: input.operation,
+        catalog_item_id: input.catalogItemId,
+        quantity: input.quantity,
+        source_location_id: input.sourceLocationId ?? null,
+        target_location_id: input.targetLocationId ?? null,
+        purchase_order_item_id: input.purchaseOrderItemId ?? null,
+        putaway_line_id: input.putawayLineId ?? null,
+        movement_group_id: posted.movementGroupId,
+        fingerprint,
+        committed_at: committedAt,
+        flagged_duplicate: earlier !== null,
+        duplicate_of_id: earlier?.id ?? null,
+      },
+    });
+    return {
+      flagged: earlier !== null,
+      hint: earlier ? duplicateHint(committedAt, earlier.committed_at) : null,
+    };
   }
 }
 

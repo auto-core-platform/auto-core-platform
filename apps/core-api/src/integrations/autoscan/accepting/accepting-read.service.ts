@@ -7,10 +7,7 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { isAllocatedReservation } from '../../../purchase/purchase-receipt.helpers.js';
-import {
-  DUPLICATE_MAX_GAP_MS,
-  minutesBetween,
-} from '../scanner-write.service.js';
+import { duplicateHintMinutes } from '../duplicate-hints.js';
 import { oemList } from '../articles/scanner-article-read.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import type { AcceptingLineView, AcceptingView } from './accepting-view.js';
@@ -284,50 +281,14 @@ export class ScannerAcceptingReadService {
     return rows.map((row) => toView(row, duplicates));
   }
 
-  /**
-   * Lines with a likely duplicate booking in the last 10 minutes, with the minutes between the two bookings
-   * (ADR-0044 section 7): the hint of a line's `AdditionalInfo` and of the container's `Notices`.
-   */
   private async duplicateMinutes(
     itemIds: readonly string[],
   ): Promise<Map<string, number>> {
-    const result = new Map<string, number>();
-    if (itemIds.length === 0) {
-      return result;
-    }
-    const tenantId = await this.tenantContext.getTenantId();
-    const flagged = await this.prisma.scannerWrite.findMany({
-      where: {
-        tenant_id: tenantId,
-        purchase_order_item_id: { in: [...itemIds] },
-        flagged_duplicate: true,
-        duplicate_of_id: { not: null },
-        committed_at: { gte: new Date(Date.now() - DUPLICATE_MAX_GAP_MS) },
-      },
-      orderBy: { committed_at: 'asc' },
-      select: {
-        purchase_order_item_id: true,
-        committed_at: true,
-        duplicate_of_id: true,
-      },
-    });
-    const earlier = await this.prisma.scannerWrite.findMany({
-      where: {
-        tenant_id: tenantId,
-        id: { in: flagged.map((w) => w.duplicate_of_id ?? '') },
-      },
-      select: { id: true, committed_at: true },
-    });
-    const earlierAt = new Map(earlier.map((w) => [w.id, w.committed_at]));
-    for (const write of flagged) {
-      const at = earlierAt.get(write.duplicate_of_id ?? '');
-      if (write.purchase_order_item_id && at) {
-        result.set(
-          write.purchase_order_item_id,
-          minutesBetween(write.committed_at, at),
-        );
-      }
-    }
-    return result;
+    return duplicateHintMinutes(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      'purchase_order_item_id',
+      itemIds,
+    );
   }
 }

@@ -31,7 +31,9 @@
       "A10302": "Die Menge ist keine gültige Zahl.",
       "A20302": "Mehr als bestellt kann nicht angenommen werden.",
       "A20304": "Dieser Artikel ist nicht in der Bestellung.",
-      "A20305": "Diese Menge kann aus der Position nicht zurückgenommen werden."
+      "A20305": "Diese Menge kann aus der Position nicht zurückgenommen werden.",
+      "A10402": "Die Menge ist keine gültige Zahl.",
+      "A20402": "Mehr als offen ist, kann nicht eingelagert werden."
     },
     "orders": {
       "serviceOrder": "Werkstattauftrag",
