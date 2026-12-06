@@ -225,7 +225,7 @@ describe('PurchaseInvoice (e2e)', () => {
 
     expect(res.body.code).toBe('PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE');
 
-    const poItem = await prisma.purchaseOrderItem.findUnique({
+    const poItem = await prisma.purchaseOrderItem.findFirst({
       where: { id: purchaseOrderItemId },
     });
     expect(Number(poItem?.quantity_invoiced)).toBe(5);
