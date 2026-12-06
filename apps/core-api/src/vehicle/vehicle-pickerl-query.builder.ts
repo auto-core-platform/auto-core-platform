@@ -15,6 +15,8 @@ import {
   parseYearMonthString,
 } from './pickerl/pickerl-date.util.js';
 
+const MIN_PHONE_SEARCH_DIGITS = 5;
+
 export type VehiclePickerlQuery =
   PickerlDueListQueryDto | PickerlDueListExportQueryDto;
 
@@ -53,7 +55,7 @@ export class VehiclePickerlQueryBuilder {
 
   /**
    * Server-side search over all candidates (AUT-1804): normalised plate ("w pk 20" finds W-PK20), VIN,
-   * customer name (every word must hit a name column, any order), phone digits and email.
+   * customer name (every word must hit a name column, any order), make and model, phone digits and email.
    */
   static buildSearchWhere(
     search: string | undefined,
@@ -72,13 +74,23 @@ export class VehiclePickerlQueryBuilder {
     or.push({ vin: { contains: vinCompact, mode: 'insensitive' } });
 
     const terms = splitSearchTerms(text);
+    // Every word must hit make or model, so "VW Golf" finds a Golf of make VW.
+    or.push({
+      AND: terms.map((term) => ({
+        OR: [
+          { make: { contains: term, mode: 'insensitive' } },
+          { model: { contains: term, mode: 'insensitive' } },
+        ],
+      })),
+    });
     const customer: Prisma.CustomerWhereInput[] = [
       { AND: terms.map(customerNameTermWhere) },
       { email: { contains: text, mode: 'insensitive' } },
     ];
     if (/^[\d\s+/().-]+$/.test(text)) {
       const digits = normalizePhone(text);
-      if (digits) {
+      // Short digit runs are plate or year fragments, not phone numbers.
+      if (digits && digits.length >= MIN_PHONE_SEARCH_DIGITS) {
         customer.push({ phone_digits: { contains: digits } });
       }
     }

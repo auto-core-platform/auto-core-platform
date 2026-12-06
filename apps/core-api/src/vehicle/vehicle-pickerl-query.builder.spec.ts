@@ -36,6 +36,21 @@ describe('VehiclePickerlQueryBuilder', () => {
       expect(json).not.toContain('phone_digits');
     });
 
+    it('requires every word to hit make or model ("VW Golf")', () => {
+      const json = JSON.stringify(
+        VehiclePickerlQueryBuilder.buildSearchWhere('VW Golf'),
+      );
+      expect(json).toContain('{"make":{"contains":"VW","mode":"insensitive"}}');
+      expect(json).toContain('{"model":{"contains":"Golf","mode":"insensitive"}}');
+    });
+
+    it('skips the phone branch for short digit input', () => {
+      const json = JSON.stringify(
+        VehiclePickerlQueryBuilder.buildSearchWhere('4312'),
+      );
+      expect(json).not.toContain('phone_digits');
+    });
+
     it('searches phone digits only for phone-like input', () => {
       const where = VehiclePickerlQueryBuilder.buildSearchWhere('+43 1 234 56');
       expect(JSON.stringify(where)).toContain('"phone_digits":{"contains":"0123456"}');

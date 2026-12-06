@@ -356,7 +356,7 @@ describe('Pickerl Due (e2e)', () => {
               tenant_id: tenantId,
               customer_id: i === 29 ? searchCustomer.id : undefined,
               make: 'VW',
-              model: 'Search',
+              model: i === 29 ? 'Zorro' : 'Search',
               year: 2020,
               plate,
               plate_normalized: plate.replace(/-/g, ''),
@@ -416,6 +416,13 @@ describe('Pickerl Due (e2e)', () => {
       expect(email.body.meta.total).toBe(1);
     });
 
+    it('matches make and model words ("vw zorro")', async () => {
+      const res = await search('vw zorro');
+      expect(res.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS29',
+      ]);
+    });
+
     it('combines with status and window filters and returns no rows for a miss', async () => {
       const unknown = await search('W-PS29', '&status=UNKNOWN');
       expect(unknown.body.meta.total).toBe(1);
@@ -423,6 +430,15 @@ describe('Pickerl Due (e2e)', () => {
       expect(overdue.body.meta.total).toBe(0);
       const window30 = await search('W-PS29', '&window=30');
       expect(window30.body.meta.total).toBe(0);
+      const notContacted = await search('W-PS29', '&contacted=no');
+      expect(notContacted.body.meta.total).toBe(1);
+      const contacted = await search('W-PS29', '&contacted=yes');
+      expect(contacted.body.meta.total).toBe(0);
+      const olderThan = await search(
+        'W-PS29',
+        '&contacted=older_than&contactedDays=14',
+      );
+      expect(olderThan.body.meta.total).toBe(0);
       const miss = await search('NOPE-NOT-HERE');
       expect(miss.body.data).toEqual([]);
     });
@@ -435,6 +451,19 @@ describe('Pickerl Due (e2e)', () => {
       expect(res.text).toContain('W-PS29');
       expect(res.text).not.toContain('W-PS28');
       expect(res.text).not.toContain('W-OVERDUE');
+    });
+
+    it('applies search together with the contacted filter in the CSV export', async () => {
+      const none = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-PS29&contacted=yes')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(none.text).not.toContain('W-PS29');
+      const one = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-PS29&contacted=no')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(one.text).toContain('W-PS29');
     });
 
     it('does not leak other tenants through search', async () => {
