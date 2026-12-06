@@ -168,7 +168,11 @@ export class ScannerStoringReadService {
       }
     }
     const locations = await this.prisma.storageLocation.findMany({
-      where: { id: { in: [...new Set(locationOf.values())] }, deletedAt: null },
+      where: {
+        site_id: target.siteId,
+        id: { in: [...new Set(locationOf.values())] },
+        deletedAt: null,
+      },
       select: { id: true, code: true, name: true },
     });
     const byId = new Map(locations.map((l) => [l.id, l]));
