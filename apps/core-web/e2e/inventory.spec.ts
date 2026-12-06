@@ -1224,6 +1224,24 @@ test.describe('Inventory — warehouse filter by id (AUT-1440)', () => {
         body: JSON.stringify([{ id: WAREHOUSE_ID, name: 'Main Showroom (Vienna)', code: 'WH-VIE-01', type: 'warehouse' }]),
       });
     });
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill(json(priceDiscoveryPage([]))),
+    );
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const failedResponses: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/')) {
+        failedResponses.push(`${response.status()} ${response.url()}`);
+      }
+    });
     await new AutoCorePage(page, 'Artikel').navigate('/inventory');
 
     await page.getByRole('combobox', { name: DE_INVENTORY.partsList.locationAria }).click();
@@ -1234,6 +1252,7 @@ test.describe('Inventory — warehouse filter by id (AUT-1440)', () => {
       .poll(() => requests.list.some((url) => url.searchParams.get('location') === WAREHOUSE_ID))
       .toBe(true);
     await expect(page.getByText('AF-1006-BOS')).toBeVisible();
+    expect({ pageErrors, consoleErrors, failedResponses }).toEqual({ pageErrors: [], consoleErrors: [], failedResponses: [] });
     await testInfo.attach('aut-1440-warehouse-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
