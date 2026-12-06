@@ -39,7 +39,11 @@ const VIN_TRANSLITERATION: Record<string, number> = {
 const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
 
 export function normalizeVin(value: string | null | undefined): string | null {
-  const normalized = value?.trim().toUpperCase().replace(/\s+/g, '') ?? '';
+  const normalized =
+    value
+      ?.trim()
+      .toUpperCase()
+      .replace(/[\s-]+/g, '') ?? '';
   return normalized.length > 0 ? normalized : null;
 }
 

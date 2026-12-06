@@ -2780,6 +2780,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_VIN_INVALID": {
+      "public": false,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []

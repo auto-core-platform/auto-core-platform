@@ -1,5 +1,28 @@
 import { createHash } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { isValidVinFormat, normalizeVin } from '../import/vin.validation.js';
+
+export const VEHICLE_VIN_INVALID_CODE = 'VEHICLE_VIN_INVALID';
+
+/** Canonical VIN: no spaces/hyphens, upper case. Empty input becomes null. */
+export function normalizeVehicleVin(
+  value: string | null | undefined,
+): string | null {
+  return normalizeVin(value);
+}
+
+/** Rejects a non-empty VIN that is not 17 characters of the VIN charset (no I, O, Q). */
+export function assertVehicleVin(value: string | null | undefined): void {
+  const vin = normalizeVin(value);
+  if (vin !== null && !isValidVinFormat(vin)) {
+    throw new BadRequestException({
+      code: VEHICLE_VIN_INVALID_CODE,
+      message: 'vin must be 17 characters of A-Z (without I, O, Q) and 0-9',
+      field: 'vin',
+    });
+  }
+}
 
 export function normalizeVehicleIdentityValue(
   value: string | null | undefined,
@@ -18,7 +41,7 @@ export function createIdentityInputFingerprint(
   vin: string | null | undefined,
   plate: string | null | undefined,
 ): string {
-  const normalizedVin = normalizeVehicleIdentityValue(vin);
+  const normalizedVin = normalizeVehicleVin(vin) ?? '';
   const normalizedPlate = normalizeVehicleIdentityValue(plate);
 
   return createHash('sha256')
