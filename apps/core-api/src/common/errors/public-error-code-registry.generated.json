@@ -2487,6 +2487,10 @@
       "public": false,
       "params": []
     },
+    "STAGING_TOTE_OCCUPIED": {
+      "public": false,
+      "params": []
+    },
     "STALE_CATALOG": {
       "public": false,
       "params": []
