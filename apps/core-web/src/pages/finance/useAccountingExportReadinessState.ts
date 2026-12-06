@@ -2,6 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import {
   useAccountingExportReadiness,
   type AccountingExportBlockerCode,
+  type AccountingExportReadinessParams,
   type AccountingExportDocumentKind,
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
@@ -52,8 +53,7 @@ export function useAccountingExportReadinessState() {
     resetToFirstPage()
   }
 
-  const readiness = useAccountingExportReadiness(
-    legalEntityId
+  const filters: AccountingExportReadinessParams | null = legalEntityId
       ? {
           legalEntityId,
           dateFrom: period.dateFrom,
@@ -66,8 +66,8 @@ export function useAccountingExportReadinessState() {
           page: Math.max(1, Math.trunc(queryParams.page)),
           limit: Math.min(Math.max(1, Math.trunc(queryParams.pageSize)), MAX_PAGE_SIZE),
         }
-      : null,
-  )
+      : null
+  const readiness = useAccountingExportReadiness(filters)
 
   return {
     legalEntities,
@@ -84,5 +84,6 @@ export function useAccountingExportReadinessState() {
     setPagination,
     tableState,
     readiness,
+    filters,
   }
 }

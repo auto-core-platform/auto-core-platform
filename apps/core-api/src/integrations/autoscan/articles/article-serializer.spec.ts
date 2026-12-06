@@ -55,7 +55,12 @@ const view: ScannerArticleView = {
     },
   ],
   reservations: [
-    { orderNumber: 'WO-1', customerName: 'Max Mustermann', quantity: D('2') },
+    {
+      kind: 'W',
+      orderNumber: 'WO-1',
+      customerName: 'Max Mustermann',
+      quantity: D('2'),
+    },
   ],
 };
 
@@ -111,6 +116,51 @@ describe('article serializers (WSDL types)', () => {
       article.CustomerOrderReservations.CustomerOrderReservation
         .CustomerOrderNumber,
     ).toBe('W:WO-1');
+  });
+
+  it('GetArticles prefixes sales order picks with S:', () => {
+    const result = resultOf(
+      serializeResult('GetArticles', OK, [
+        serializeGroup('Articles', [
+          serializeArticleWithStock({
+            ...view,
+            reservations: [
+              {
+                kind: 'S',
+                orderNumber: 'SO-2026-1001',
+                customerName: 'Max Mustermann',
+                quantity: D('3'),
+              },
+            ],
+          }),
+        ]),
+      ]),
+      'GetArticles',
+    );
+    expect(
+      result.Articles.Article.CustomerOrderReservations
+        .CustomerOrderReservation.CustomerOrderNumber,
+    ).toBe('S:SO-2026-1001');
+  });
+
+  it.each([
+    'TransferArticle',
+    'UpdateStorageForArticle',
+    'RemoveStorageAssignmentFromArticle',
+    'RemoveArticleFromStorage',
+  ])('%s result carries the Article with its storages', (operation) => {
+    const xml = serializeResult(operation, OK, [
+      serializeArticleWithStock(view),
+    ]);
+    const result = (
+      parser.parse(xml) as {
+        Envelope: { Body: Record<string, Record<string, any>> };
+      }
+    ).Envelope.Body[`${operation}Response`][`${operation}Result`];
+
+    conforms(result, `${operation}Response`);
+    conforms(result.Article, 'Article');
+    expect(result.Article.ActualStorages.Storage).toHaveLength(2);
   });
 
   it('GetStorageInfo result conforms to the WSDL', () => {

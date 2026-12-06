@@ -9,6 +9,7 @@ import { RequirePublicApiScope } from '../public-api/decorators/require-public-a
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { findCoverageProblems } from './permission-coverage.js';
+import { UNGUARDED_PROTECTED_CONTROLLERS } from './guard-exemptions.js';
 import { PermissionGuard } from './permission.guard.js';
 import {
   listRegisteredMcpTools,
@@ -211,5 +212,40 @@ describe('permission coverage', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+});
+
+describe('permission guard coverage (AUT-1389)', () => {
+  const routes = listRegisteredRoutes(ApiRootModule);
+  const unguarded = [
+    ...new Set(
+      routes
+        .filter(
+          (route) =>
+            OPERATION_TABLE[route.id]?.kind === 'protected' &&
+            !route.guardTypes.includes(PermissionGuard),
+        )
+        .map((route) => route.id.split('.')[0]),
+    ),
+  ].sort();
+
+  it('guards every protected route except the baselined controllers', () => {
+    expect(
+      unguarded.filter(
+        (controller) => !UNGUARDED_PROTECTED_CONTROLLERS.includes(controller),
+      ),
+    ).toEqual([]);
+  });
+
+  it('shrinks the exemption list once a controller is guarded', () => {
+    expect(
+      UNGUARDED_PROTECTED_CONTROLLERS.filter(
+        (controller) => !unguarded.includes(controller),
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps EmployeeController guarded and off the exemption list', () => {
+    expect(UNGUARDED_PROTECTED_CONTROLLERS).not.toContain('EmployeeController');
   });
 });

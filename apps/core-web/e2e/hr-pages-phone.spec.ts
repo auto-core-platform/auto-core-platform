@@ -140,6 +140,38 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     expect(select.y, 'select in the title row').toBeLessThan(title.y + 80)
   })
 
+  for (const [width, height] of [[768, 1024], [1024, 768], [1440, 900]] as const) {
+    test(`AUT-1376: Zeiterfassung punch bar has no sideways scroll and shows all four buttons at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const problems: string[] = []
+      page.on('console', (message) => {
+        if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+      })
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+      page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+      await mockHr(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      await expect(page.getByRole('button', { name: 'Kommen' })).toBeVisible()
+      for (const name of ['Kommen', 'Pause', 'Arzt', 'Gehen']) {
+        const button = page.getByRole('button', { name, exact: true })
+        await expect(button).toBeVisible()
+        const box = (await button.boundingBox())!
+        expect(box.x, `${name} left edge`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${name} right edge`).toBeLessThanOrEqual(width)
+        if (width < 1024) expect(box.height, `${name} height`).toBeGreaterThanOrEqual(44)
+      }
+      await expectNoPageScroll(page)
+      expect(problems, 'console, page and request errors').toEqual([])
+      await testInfo.attach(`hr-clock-punch-bar-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('AUT-708: WHEN Cmd+K runs book leave on /hr/leave THEN the booking sheet opens at 1280px and 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockHr(page)

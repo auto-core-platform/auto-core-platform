@@ -33,6 +33,7 @@ import { CustomerConsentModule } from './customer-consent/customer-consent.modul
 import { FinanceModule } from './finance/finance.module.js';
 import { LegacyOpenItemModule } from './legacy-document/legacy-open-item.module.js';
 import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliation.module.js';
+import { DunningModule } from './dunning/dunning.module.js';
 import { BrandModule } from './brand/brand.module.js';
 import { SalesOrderModule } from './sales/sales-order/sales-order.module.js';
 import { WorkshopModule } from './workshop/workshop.module.js';
@@ -115,6 +116,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     FinanceModule,
     LegacyOpenItemModule,
     BankReconciliationModule,
+    DunningModule,
     BrandModule,
     SalesOrderModule,
     WorkshopModule,

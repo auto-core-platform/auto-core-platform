@@ -47,6 +47,7 @@ import {
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
 import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
+import { parseCreditQuantity } from './credit-note-quantity.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
@@ -349,6 +350,7 @@ export class CreditNotesService {
       creditNote.original_invoice_id,
     );
     const originalSnapshot = this.requireV2Snapshot(invoice);
+    this.assertNoNegativeOriginalLines(originalSnapshot);
     const priorCredits = await this.loadPriorCredits(tenantId, invoice.id);
     const originalLines = extractOriginalLineSnapshots(originalSnapshot);
     const remaining = computeRemainingLineBalances(originalLines, priorCredits);
@@ -508,12 +510,14 @@ export class CreditNotesService {
           where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
         });
         const originalSnapshot = this.requireV2Snapshot(invoice);
+        this.assertNoNegativeOriginalLines(originalSnapshot);
         await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
         const siteTimeZone = await resolveSiteTimeZone(
           tx,
           tenantId,
           creditNote.site_id,
         );
+        this.assertCreditDateNotInFuture(creditNote.date, siteTimeZone);
         await this.assertCreditDatesAllowed(
           tx,
           tenantId,
@@ -766,16 +770,22 @@ export class CreditNotesService {
         message: 'Invoice ownership or numbering evidence is incomplete.',
       });
     }
-    // The credit engine only reverses positive lines. On a vehicle sale the trade-in credit is a negative
-    // line; dropping it from a full credit would silently over-refund the buyer, so the sale is refused.
-    if (
-      invoice.vehicle_sale_id &&
-      originalSnapshot.items.some((item) => new Prisma.Decimal(item.net).lt(0))
-    ) {
+    this.assertNoNegativeOriginalLines(originalSnapshot);
+  }
+
+  // The credit engine only reverses positive lines. A negative line (discount line, trade-in credit) would be
+  // dropped from a full credit and over-refund the customer, so every such invoice is refused fail-closed.
+  private assertNoNegativeOriginalLines(originalSnapshot: InvoiceSnapshotV2) {
+    const hasNegativeLine = originalSnapshot.items.some(
+      (item) =>
+        new Prisma.Decimal(item.net).lt(0) ||
+        new Prisma.Decimal(item.quantity).lt(0),
+    );
+    if (hasNegativeLine) {
       throw new UnprocessableEntityException({
         code: 'NEGATIVE_LINE_CREDIT_UNSUPPORTED',
         message:
-          'Vehicle sale invoices with a negative line, such as a trade-in credit, cannot be credited yet.',
+          'Invoices with a negative line, such as a discount line or trade-in credit, cannot be credited yet.',
       });
     }
   }
@@ -802,6 +812,16 @@ export class CreditNotesService {
       tenantId,
       new Date(`${creditDay}T00:00:00.000Z`),
     );
+  }
+
+  private assertCreditDateNotInFuture(creditDate: Date, timeZone: string) {
+    const today = calendarDateInTimeZone(new Date(), timeZone);
+    if (calendarDateInTimeZone(creditDate, timeZone) > today) {
+      throw new UnprocessableEntityException({
+        code: 'CREDIT_DATE_IN_FUTURE',
+        message: 'Credit date cannot be in the future.',
+      });
+    }
   }
 
   private assertCreditDateNotBeforeOriginal(
@@ -883,7 +903,7 @@ export class CreditNotesService {
       }
       seen.add(line.originalItemId);
 
-      const quantity = new Prisma.Decimal(line.quantity);
+      const quantity = parseCreditQuantity(line.quantity);
       if (quantity.lte(0)) {
         throw new BadRequestException(
           'Credit quantity must be greater than zero.',

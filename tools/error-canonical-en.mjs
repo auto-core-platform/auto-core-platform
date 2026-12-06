@@ -27,6 +27,7 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -79,6 +80,8 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  CUSTOMER_NAME_REQUIRED:
+    'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   IMPORT_AMBIGUOUS_VENDOR:

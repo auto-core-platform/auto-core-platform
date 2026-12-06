@@ -1,4 +1,5 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { AccountingExportReadinessService } from './accounting-export-readiness.service.js';
 import {
@@ -6,6 +7,7 @@ import {
   AccountingExportReadinessResponseDto,
 } from './dto/accounting-export-readiness.dto.js';
 
+@UseGuards(PermissionGuard)
 @Controller('finance/accounting-export-readiness')
 export class AccountingExportReadinessController {
   constructor(

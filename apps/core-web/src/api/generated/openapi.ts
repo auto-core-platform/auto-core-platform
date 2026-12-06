@@ -806,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List legal entities (OWNER/ADMIN, includes inactive by default) */
+        /** List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default) */
         get: operations["LegalEntityController_listLegalEntities"];
         put?: never;
         /** Create a legal entity (OWNER/ADMIN) */
@@ -842,7 +842,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a legal entity (OWNER/ADMIN) */
+        /** Get a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getLegalEntity"];
         put?: never;
         post?: never;
@@ -1987,6 +1987,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dunning/customers/{customerId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DunningBlockController_setCustomerBlock"];
+        post?: never;
+        delete: operations["DunningBlockController_clearCustomerBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dunning/invoices/{invoiceId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DunningBlockController_setInvoiceBlock"];
+        post?: never;
+        delete: operations["DunningBlockController_clearInvoiceBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands": {
         parameters: {
             query?: never;
@@ -2066,6 +2098,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SalesOrderController_update"];
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/release-picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kommissionierung zurücksetzen (order or line) */
+        post: operations["SalesOrderController_releasePicks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sales-orders/{id}/create-invoice": {
@@ -7171,6 +7220,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhook-endpoints/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_enable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEndpointController_listDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhook-endpoints/{id}/revoke": {
         parameters: {
             query?: never;
@@ -9937,6 +10034,19 @@ export interface components {
             data: components["schemas"]["BankTransactionItemDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        /** @enum {string} */
+        DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: Record<string, never> | null;
+        };
+        DunningBlockStateDto: {
+            blocked: boolean;
+            reason: components["schemas"]["DunningBlockReason"] | null;
+            /** @description YYYY-MM-DD */
+            blockUntil: Record<string, never> | null;
+        };
         CreateBrandDto: {
             name: string;
             isVehicleMake: boolean;
@@ -9979,6 +10089,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Picked quantity still reserved on the pick location.
+             * @example 0.000
+             */
+            picked_quantity?: string;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -10033,6 +10148,17 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+        };
+        ReleaseSalesOrderPicksDto: {
+            /**
+             * Format: uuid
+             * @description Line to reset; without it every line of the order is reset.
+             */
+            item_id?: string;
+        };
+        ReleaseSalesOrderPicksResponseDto: {
+            /** @example 3.000 */
+            released_quantity: string;
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
@@ -14404,8 +14530,9 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
-            countedByUserId?: Record<string, never> | null;
-            installationId?: Record<string, never> | null;
+            countedByUserId?: string | null;
+            countedByUserName?: string | null;
+            installationId?: string | null;
             ledgerSeqAtCount: string;
         };
         InventoryCountLineResponseDto: {
@@ -14416,19 +14543,21 @@ export interface components {
             locationId: string;
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
-            expectedQtySnapshot?: Record<string, never> | null;
+            expectedQtySnapshot?: string | null;
+            /** @description Catalog cost price; values the difference. */
+            unitCost?: string | null;
             addedOnScanner: boolean;
-            countedQty?: Record<string, never> | null;
+            countedQty?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
             id: string;
             countNumber: string;
             siteId: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
-            rootLocationId?: Record<string, never> | null;
+            rootLocationId?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;
@@ -14436,11 +14565,13 @@ export interface components {
             status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
             version: number;
             finishedCounterIds: string[];
-            openedAt?: Record<string, never> | null;
-            completedAt?: Record<string, never> | null;
-            postedAt?: Record<string, never> | null;
-            cancelledAt?: Record<string, never> | null;
+            openedAt?: string | null;
+            completedAt?: string | null;
+            postedAt?: string | null;
+            cancelledAt?: string | null;
             createdAt: string;
+            lineCount: number;
+            countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
         };
         CreateInventoryCountDto: {
@@ -16388,6 +16519,13 @@ export interface components {
             secretRotatedAt: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+            /**
+             * @description Set when the endpoint was switched off automatically.
+             * @enum {string|null}
+             */
+            disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
+            /** Format: date-time */
+            disabledAt: string | null;
         };
         WebhookEndpointListResponseDto: {
             data: components["schemas"]["WebhookEndpointResponseDto"][];
@@ -16420,6 +16558,13 @@ export interface components {
             secretRotatedAt: string | null;
             /** Format: date-time */
             revokedAt: string | null;
+            /**
+             * @description Set when the endpoint was switched off automatically.
+             * @enum {string|null}
+             */
+            disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
+            /** Format: date-time */
+            disabledAt: string | null;
             /** @description Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again. */
             secret: string;
         };
@@ -16428,6 +16573,47 @@ export interface components {
             /** @enum {string} */
             outcome: "DELIVERED" | "HTTP_ERROR" | "REDIRECT_NOT_FOLLOWED" | "BLOCKED_TARGET" | "PAYLOAD_TOO_LARGE" | "TIMEOUT" | "NETWORK_ERROR";
             statusCode: number | null;
+        };
+        WebhookDeliveryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            eventId: string;
+            /** @description Domain event sequence (decimal string). */
+            sequence: string;
+            eventType: string;
+            /** @enum {string} */
+            status: "PENDING" | "DELIVERED" | "DEAD";
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            lastOutcome: string | null;
+            lastStatusCode: number | null;
+            deadReason: string | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+        };
+        WebhookDeliveryListResponseDto: {
+            data: components["schemas"]["WebhookDeliveryResponseDto"][];
+            /** @description Pass as `beforeSequence` for the next page. Null on the last page. */
+            nextCursor: string | null;
+        };
+        ReplayWebhookDeliveriesDto: {
+            /**
+             * @description First domain event sequence to replay (decimal string).
+             * @example 120
+             */
+            fromSequence: string;
+        };
+        WebhookReplayResponseDto: {
+            /** @description Deliveries created for events that had none. */
+            created: number;
+            /** @description Dead-lettered deliveries queued again. */
+            requeued: number;
+            /** @description Deliveries that were already delivered and are left alone. */
+            alreadyDelivered: number;
+            /** @description Set when more events follow: replay again from this sequence. Null when done. */
+            nextFromSequence: string | null;
         };
         PublicAddressDto: {
             street?: string | null;
@@ -20668,6 +20854,98 @@ export interface operations {
             };
         };
     };
+    DunningBlockController_setCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDunningBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_clearCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_setInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDunningBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_clearInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
     BrandController_findAll: {
         parameters: {
             query: {
@@ -20923,6 +21201,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_releasePicks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseSalesOrderPicksDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseSalesOrderPicksResponseDto"];
                 };
             };
         };
@@ -31068,6 +31371,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookTestPingResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_enable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_listDeliveries: {
+        parameters: {
+            query?: {
+                /** @description Keyset cursor: only deliveries with a lower sequence (decimal string). Use `nextCursor` of the previous page. */
+                beforeSequence?: string;
+                limit?: number;
+                status?: "PENDING" | "DELIVERED" | "DEAD";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryListResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_replay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplayWebhookDeliveriesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookReplayResponseDto"];
                 };
             };
         };

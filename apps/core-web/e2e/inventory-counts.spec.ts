@@ -1,0 +1,285 @@
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { DE_STATUS } from './helpers/de-enums'
+import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { createMockInventoryCount, createMockInventoryCountLine } from './utils/mock-factories'
+import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+
+const T = DE_INVENTORY.inventoryCounts
+const COUNT_ID = 'count-1'
+const BLOCKED_LINES = 'FILTER-01 @ BIN-A1; BRAKE-02 @ BIN-B2'
+
+type MockCount = ReturnType<typeof createMockInventoryCount>
+
+const ENTRIES = [
+  { id: 'e1', quantity: '8', countedAt: '2026-12-05T08:15:00.000Z', countedByUserId: 'u1', countedByUserName: 'Ana Admin', installationId: null, ledgerSeqAtCount: '5' },
+  { id: 'e2', quantity: '9', countedAt: '2026-12-05T09:40:00.000Z', countedByUserId: 'u2', countedByUserName: 'Ben Berger', installationId: 'scanner-1', ledgerSeqAtCount: '6' },
+]
+
+function linesFor(status: MockCount['status'], blind = false) {
+  return [
+    createMockInventoryCountLine({ expectedQtySnapshot: blind ? null : '10' }),
+    createMockInventoryCountLine({ id: 'count-line-2', sku: 'BRAKE-02', itemName: 'Brake Pad', locationCode: 'BIN-B2', expectedQtySnapshot: blind ? null : '4', unitCost: null }),
+  ].map((line, index) => (status === 'DRAFT' ? line : { ...line, countedQty: index === 0 ? '9' : null, entries: index === 0 ? ENTRIES : [] }))
+}
+
+function countIn(status: MockCount['status'], overrides: Partial<MockCount> = {}): MockCount {
+  const open = status !== 'DRAFT'
+  return createMockInventoryCount({
+    id: COUNT_ID,
+    status,
+    scope: 'WAREHOUSE',
+    lines: open ? linesFor(status, overrides.blindCount) : [],
+    lineCount: open ? 2 : 0,
+    countedLineCount: open ? 1 : 0,
+    finishedCounterIds: ['u1'],
+    ...overrides,
+  })
+}
+
+type Mock = { count: MockCount; calls: string[]; created: unknown[]; blockPost: boolean }
+
+async function setRole(page: Page, role: string) {
+  await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
+}
+
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+/** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
+async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean } = {}): Promise<Mock> {
+  const mock: Mock = { count: initial ?? countIn('DRAFT'), calls: [], created: [], blockPost: options.blockPost ?? false }
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  await ensureDefaultScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    route.fulfill(json([{ id: 'wh-1', code: 'WH-1', name: 'Hauptlager', type: 'warehouse' }])),
+  )
+  await page.route(/\/api\/inventory-counts(\/.*)?(\?.*)?$/, async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname.replace('/api/inventory-counts', '')
+    const key = `${request.method()} ${path || '/'}`
+    mock.calls.push(key)
+    if (options.fail) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
+    if (key === 'GET /') return route.fulfill(json(initial ? [mock.count] : []))
+    if (key === 'POST /') {
+      mock.created.push(request.postDataJSON())
+      mock.count = countIn('DRAFT')
+      return route.fulfill(json(mock.count, 201))
+    }
+    if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
+    if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
+    else if (key === `POST /${COUNT_ID}/complete`) mock.count = countIn('COMPLETED')
+    else if (key === `POST /${COUNT_ID}/post`) {
+      if (mock.blockPost) {
+        return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
+      }
+      mock.count = countIn('POSTED')
+    } else if (key === `POST /${COUNT_ID}/cancel`) mock.count = countIn('CANCELLED')
+    else if (key.startsWith(`POST /${COUNT_ID}/lines/`)) {
+      const quantity = String((request.postDataJSON() as { quantity: number }).quantity)
+      const lines = mock.count.lines.map((l) => (l.id === 'count-line-2' ? { ...l, countedQty: quantity, entries: [{ ...ENTRIES[0], id: 'e3', quantity }] } : l))
+      mock.count = countIn('COUNTING', { lines, countedLineCount: lines.filter((l) => l.countedQty != null).length })
+    } else return route.fulfill(json({ code: 'NOT_FOUND' }, 404))
+    return route.fulfill(json(mock.count))
+  })
+  return mock
+}
+
+test.describe('Inventory counts (AUT-1197): create, open, count, review, complete, post, cancel', () => {
+  test('Scenario 1: an admin creates and opens a count for one warehouse and lines appear with expected quantities', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, null)
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(T.create.scope).click()
+    await page.getByRole('option', { name: T.scope.WAREHOUSE, exact: true }).click()
+    await dialog.getByLabel(T.create.warehouse).click()
+    await page.getByRole('option', { name: /WH-1/ }).click()
+    await dialog.getByRole('button', { name: T.create.submit }).click()
+
+    await expect(page).toHaveURL(`/inventory-counts/${COUNT_ID}`)
+    expect(mock.created[0]).toMatchObject({ scope: 'WAREHOUSE', rootLocationId: 'wh-1', blindCount: false })
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(0)
+    await page.getByRole('button', { name: T.actions.open, exact: true }).click()
+
+    const lines = page.getByTestId('inventory-count-line')
+    await expect(lines).toHaveCount(2)
+    await expect(lines.first()).toContainText('FILTER-01')
+    await expect(lines.first().getByTestId('inventory-count-expected')).toHaveText('10')
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-opened-lines-de-1280')
+  })
+
+  test('Scenario 2: a line with two entries shows both in the trail with user and time', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '2') }).click()
+
+    const entries = page.getByTestId('inventory-count-entry')
+    await expect(entries).toHaveCount(2)
+    await expect(entries.first()).toContainText('Ana Admin')
+    await expect(entries.first()).toContainText('05.12.2026')
+    await expect(entries.last()).toContainText('Ben Berger')
+    await expect(entries.last()).toContainText(T.detail.sourceScanner)
+    await expect(page.getByTestId('inventory-count-counter')).toHaveCount(2)
+    await attach(page, testInfo, 'inventory-count-entry-trail-de-1280')
+  })
+
+  test('web entry: a counted quantity is written as an entry and shown on the line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.countedAria.replace('{{sku}}', 'BRAKE-02').replace('{{location}}', 'BIN-B2')).fill('3')
+    await page.getByRole('button', { name: T.detail.enter }).nth(1).click()
+
+    await expect(page.getByTestId('inventory-count-line').nth(1)).toContainText('-1')
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
+    await attach(page, testInfo, 'inventory-count-web-entry-de-1280')
+  })
+
+  test('large count: only one page of 50 lines is rendered and search narrows it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const lines = Array.from({ length: 120 }, (_, index) =>
+      createMockInventoryCountLine({ id: `bulk-${index}`, sku: `BULK-${String(index).padStart(3, '0')}`, locationCode: `BIN-${index}` }),
+    )
+    await mockCounts(page, countIn('OPEN', { lines, lineCount: 120 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(50)
+    await expect(page.getByTestId('inventory-count-page')).toHaveText(T.detail.pageOf.replace('{{page}}', '1').replace('{{total}}', '3'))
+    await attach(page, testInfo, 'inventory-count-lines-page-1-de-1280')
+    await page.getByRole('button', { name: T.detail.next }).click()
+    await page.getByRole('button', { name: T.detail.next }).click()
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(20)
+    await page.getByLabel(T.detail.searchPlaceholder).fill('BULK-007')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+  })
+
+  test('Scenario 3: a posting blocked by reserved stock names the lines and nothing posts', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COMPLETED'), { blockPost: true })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    const blocked = page.getByTestId('inventory-count-blocked')
+    await expect(blocked).toContainText('FILTER-01 @ BIN-A1')
+    await expect(blocked).toContainText('BRAKE-02 @ BIN-B2')
+    await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+    expect(mock.count.status).toBe('COMPLETED')
+    await attach(page, testInfo, 'inventory-count-post-blocked-de-1280')
+
+    mock.blockPost = false
+    await page.getByRole('dialog').getByRole('button', { name: DE_COMMON_ACTIONS.close, exact: true }).first().click()
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.POSTED, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+  })
+
+  test('Scenario 4: a back-office user without stock.adjust does not see Buchen', async ({ page }, testInfo) => {
+    await setRole(page, 'SALES')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: T.actions.cancel, exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-no-post-without-adjust-de-1280')
+  })
+
+  test('anti-criterion: completing a count does not post it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/post`)
+    await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-completed-not-posted-de-1280')
+  })
+
+  test('anti-criterion: a blind count never shows expected quantities while counting', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING', { blindCount: true }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const expected = page.getByTestId('inventory-count-expected')
+    await expect(expected).toHaveCount(2)
+    for (const cell of await expected.all()) await expect(cell).toHaveText(T.detail.hidden)
+    await attach(page, testInfo, 'inventory-count-blind-hidden-expected-de-1280')
+  })
+
+  test('cancel: a count is cancelled after confirmation', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+
+    await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
+    expect(mock.calls).toContain(`POST /${COUNT_ID}/cancel`)
+    await attach(page, testInfo, 'inventory-count-cancelled-de-1280')
+  })
+
+  test('empty and error states: the list shows no rows and a failing detail shows not found', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, null)
+    await page.goto('/inventory-counts')
+    await expect(page.getByRole('heading', { name: T.list.title, exact: true })).toBeVisible()
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-counts-list-empty-de-1280')
+
+    await page.goto('/inventory-counts/does-not-exist')
+    await expect(page.getByText(T.detail.notFound)).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-not-found-de-1280')
+  })
+
+  test('Cmd+K: the list page and Inventur anlegen are reachable', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    )
+    await page.goto('/inventory-counts')
+    await expect(page.getByRole('heading', { name: T.list.title, exact: true })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('option', { name: T.list.newCount })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-palette-create-de-1280')
+    await page.getByRole('option', { name: T.list.newCount }).click()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: T.create.title })).toBeVisible()
+  })
+
+  test('Scenario 5: the list and the detail at 375 px have no horizontal overflow and 44 px targets', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCounts(page, countIn('COUNTING', { blindCount: true }))
+    await page.goto('/inventory-counts')
+    await expect(page.getByRole('heading', { name: T.list.title, exact: true })).toBeVisible()
+    await expect(page.getByText('IV-2026-0001').first()).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-counts-list-de-375')
+
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
+    await page.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '2') }).first().click()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.locator('#main-content'))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-detail-de-375')
+
+    await page.goto('/inventory-counts')
+    await page.getByRole('button', { name: T.list.newCount }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    // The checkbox box itself is small; its label row is the 44 px target.
+    expect((await controlsShorterThan44(page.getByRole('dialog'))).filter((entry) => !entry.startsWith('button[inventory-count-blind]'))).toEqual([])
+    expect((await page.locator('label', { has: page.getByTestId('inventory-count-blind') }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+    await attach(page, testInfo, 'inventory-count-create-dialog-de-375')
+  })
+})

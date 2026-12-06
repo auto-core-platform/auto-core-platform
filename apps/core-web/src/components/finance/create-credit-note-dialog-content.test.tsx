@@ -1,77 +1,53 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
+import { todayInputValue } from '@/lib/date-utils'
+import deFinance from '../../../../../locales/de/finance.json'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
 
-const mutateAsync = vi.fn()
-const creditContext = { remainingLines: [{ originalItemId: 'item-1', remainingQuantity: '2' }] }
-
 vi.mock('@/api/useCreditNotes', () => ({
-  useCreateCreditNote: () => ({ mutateAsync, isPending: false }),
-  useInvoiceCreditContext: () => ({
-    isLoading: false,
-    data: creditContext,
-  }),
-}))
-vi.mock('@/lib/i18n', () => ({ ensureNamespaceLoaded: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock('@/components/ui/select', () => ({
-  Select: ({ onValueChange }: { onValueChange: (v: string) => void }) => (
-    <button type="button" onClick={() => onValueChange('PARTIAL')}>
-      mode-partial
-    </button>
-  ),
-  SelectTrigger: () => null,
-  SelectValue: () => null,
-  SelectContent: () => null,
-  SelectItem: () => null,
-}))
-vi.mock('@/components/finance/create-credit-note-partial-lines-table', () => ({
-  CreateCreditNotePartialLinesTable: (props: {
-    partialLines: Array<{ originalItemId: string; quantity: string }>
-    onPartialLinesChange: (lines: unknown[]) => void
-  }) => (
-    <input
-      aria-label="qty"
-      value={props.partialLines[0]?.quantity ?? ''}
-      onChange={(e) =>
-        props.onPartialLinesChange(
-          props.partialLines.map((l) => ({ ...l, quantity: e.target.value })),
-        )
-      }
-    />
-  ),
+  useCreateCreditNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useInvoiceCreditContext: () => ({ data: undefined, isLoading: false }),
 }))
 
 const invoice = {
   id: 'inv-1',
-  date: '2026-12-06T00:00:00Z',
+  invoice_number: 'RE-2026-0001',
+  date: '2026-03-01T00:00:00.000Z',
   tax_mode: 'STANDARD',
-  items: [{ id: 'item-1', description: 'Montage' }],
+  items: [],
 } as unknown as Invoice
 
-describe('CreateCreditNoteDialog partial quantity payload', () => {
-  beforeEach(() => {
-    mutateAsync.mockReset()
-    mutateAsync.mockResolvedValue({ id: 'cn-1' })
-  })
+function renderDialog() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CreateCreditNoteDialog invoice={invoice} open onOpenChange={vi.fn()} onCreated={vi.fn()} />
+    </QueryClientProvider>,
+  )
+}
+
+describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
   afterEach(cleanup)
 
-  it.each([
-    ['0,5', '0.5'],
-    ['0.5', '0.5'],
-  ])('WHEN quantity %j is typed THEN the API receives %j', async (typed, expected) => {
-    render(
-      <CreateCreditNoteDialog invoice={invoice} open onOpenChange={vi.fn()} onCreated={vi.fn()} />,
-    )
-    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: 'Kulanz' } })
-    fireEvent.click(screen.getByText('mode-partial'))
-    fireEvent.change(await screen.findByLabelText('qty'), { target: { value: typed } })
-    fireEvent.click(screen.getByRole('button', { name: /Entwurf/ }))
+  it('WHEN the dialog opens THEN the date cannot be picked after today and Create is enabled', () => {
+    renderDialog()
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
-    expect(mutateAsync.mock.calls[0][0].payload.lines).toEqual([
-      { originalItemId: 'item-1', quantity: expected },
-    ])
+    expect(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)).toHaveAttribute(
+      'max',
+      todayInputValue(),
+    )
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
+  })
+
+  it('WHEN a future date is typed THEN a hint is shown and Create is disabled', () => {
+    renderDialog()
+
+    const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+
+    expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
   })
 })

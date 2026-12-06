@@ -83,6 +83,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_500',
   'HTTP_502',
   'HTTP_503',
+  'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -143,6 +144,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_INVALID',
   'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
   'STOCK_MOVE_CROSS_SITE',
+  // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
+  'SALES_PICK_INVALID_QUANTITY',
+  'SALES_PICK_LINE_NOT_PICKABLE',
+  'SALES_PICK_EXCEEDS_LINE',
+  'SALES_PICK_INSUFFICIENT_AVAILABLE',
+  'SALES_PICK_ORDER_CLOSED',
   'DEFAULT_LOCATION_HOLDS_STOCK',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
@@ -170,6 +177,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_HAS_VEHICLES',
   'CUSTOMER_HAS_VEHICLE_PARTIES',
   'CUSTOMER_IS_BILL_TO',
+  'CUSTOMER_NAME_REQUIRED',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
@@ -582,8 +590,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
-  // Names the first line whose posting would take on-hand below reserved.
-  INVENTORY_COUNT_POSTING_BELOW_RESERVED: ['sku', 'locationCode'],
+  // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
+  INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
+    'sku',
+    'locationCode',
+    'blockedLines',
+  ],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

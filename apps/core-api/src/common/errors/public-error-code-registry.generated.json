@@ -363,7 +363,15 @@
       "public": true,
       "params": []
     },
+    "CREDIT_DATE_IN_FUTURE": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_LIMIT_EXCEEDED": {
+      "public": false,
+      "params": []
+    },
+    "CREDIT_QUANTITY_INVALID": {
       "public": false,
       "params": []
     },
@@ -428,6 +436,10 @@
       "params": []
     },
     "CUSTOMER_IS_BILL_TO": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_NAME_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -517,6 +529,10 @@
     },
     "DRY_RUN_NOT_SUPPORTED": {
       "public": true,
+      "params": []
+    },
+    "DUNNING_BLOCK_REASON_REQUIRED": {
+      "public": false,
       "params": []
     },
     "DUPLICATE_CUSTOMER": {
@@ -796,6 +812,10 @@
       "params": []
     },
     "GUARDED_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": {
       "public": true,
       "params": []
     },
@@ -2115,6 +2135,26 @@
       "params": []
     },
     "RRP_MISSING_FOR_MARGIN_RULE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_EXCEEDS_LINE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INVALID_QUANTITY": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_LINE_NOT_PICKABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_ORDER_CLOSED": {
       "public": true,
       "params": []
     },
