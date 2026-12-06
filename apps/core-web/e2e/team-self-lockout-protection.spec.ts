@@ -1,0 +1,96 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
+import { expectNoPageScroll } from './utils/phone-layout'
+
+/** AUT-1644: Team sheet protects against self-lockout and owner escalation (mock auth: testauto@auto.core.at, ADMIN). */
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const member = (id: string, email: string, firstName: string, role: string) => ({
+  id,
+  tenantId: 'tenant-1',
+  userId: `user-${id}`,
+  email,
+  firstName,
+  lastName: 'Test',
+  role,
+  isActive: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+})
+
+const members = [
+  member('m-self', 'testauto@auto.core.at', 'Selma', 'ADMIN'),
+  member('m-owner', 'chef@werkstatt.example', 'Chef', 'OWNER'),
+  member('m-tech', 'tim@werkstatt.example', 'Tim', 'TECH'),
+]
+
+async function openTeam(page: Page, width = 375) {
+  await page.setViewportSize({ width, height: 812 })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: members, meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+  await new AutoCorePage(page, '').navigate('/settings/team')
+}
+
+async function openRow(page: Page, name: string) {
+  await page.locator('[data-table-row="true"]').filter({ hasText: name }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+}
+
+test.describe('Team member protection (AUT-1644)', () => {
+  test('own account: role and deactivate are locked with an explanation', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openTeam(page)
+    await openRow(page, 'Selma Test')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Mandantenrolle des Mitglieds')).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Mitglied deaktivieren' })).toBeDisabled()
+    await expect(dialog.getByTestId('team-member-lock-hint')).toHaveText('Eigene Rolle kann nur ein anderer Admin ändern.')
+    await expectNoPageScroll(page)
+    await testInfo.attach('team-self-locked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('an admin cannot change an owner', async ({ page }, testInfo) => {
+    await openTeam(page)
+    await openRow(page, 'Chef Test')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Mandantenrolle des Mitglieds')).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Mitglied deaktivieren' })).toBeDisabled()
+    await expect(dialog.getByTestId('team-member-lock-hint')).toHaveText('Nur ein Inhaber ändert einen Inhaber.')
+    await testInfo.attach('team-owner-locked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('an admin is not offered Inhaber in the role select', async ({ page }, testInfo) => {
+    await openTeam(page)
+    await openRow(page, 'Tim Test')
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: 'Mitglied deaktivieren' })).toBeEnabled()
+    await dialog.getByLabel('Mandantenrolle des Mitglieds').click()
+    await expect(page.getByRole('option', { name: 'Administrator' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'Inhaber' })).toHaveCount(0)
+    await testInfo.attach('team-role-options-no-owner-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('the API refusing the last admin shows the translated message', async ({ page }, testInfo) => {
+    await openTeam(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-tech'), (route) =>
+      route.fulfill(
+        json(
+          { statusCode: 409, code: 'TENANT_MEMBER_LAST_ADMIN', message: 'The last active admin cannot be changed or removed.' },
+          409,
+        ),
+      ),
+    )
+    await openRow(page, 'Tim Test')
+    await page.getByRole('dialog').getByRole('button', { name: 'Mitglied deaktivieren' }).click()
+
+    await expect(page.getByText('Der letzte aktive Administrator kann nicht geändert oder entfernt werden.')).toBeVisible()
+    await testInfo.attach('team-last-admin-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

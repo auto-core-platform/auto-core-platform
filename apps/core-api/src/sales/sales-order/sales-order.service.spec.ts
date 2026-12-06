@@ -352,6 +352,41 @@ describe('SalesOrderService', () => {
     ]);
   });
 
+  it.each([
+    ['items', { items: [] }],
+    ['customer_id', { customer_id: 'cust-2' }],
+    ['vehicle_id', { vehicle_id: 'veh-2' }],
+  ])('rejects %s changes on an invoiced order', async (_name, dto) => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+    await expect(service.update('so-1', dto)).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects item changes on an order with a linked invoice', async () => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(
+        foundSalesOrder({ invoice: { id: 'inv-1', invoice_number: 'RE-1' } }),
+      );
+    await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
+    });
+  });
+
+  it('still allows notes on an invoiced order', async () => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(foundSalesOrder({ status: SalesOrderStatus.INVOICED }));
+    mockPrisma.$transaction.mockResolvedValue({ id: 'so-1' });
+    const result = await service.update('so-1', { notes: 'Hinweis' });
+    expect(result).toEqual({ id: 'so-1' });
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
   it('releases picks of lowered lines inside the update transaction', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
     mockPrisma.catalogItem.count.mockResolvedValue(1);

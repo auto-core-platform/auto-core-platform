@@ -263,13 +263,11 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
   )
 }
 
-function PartCell({ line, ctx }: LineProps) {
-  const catalog = ctx.labels.catalogLabelById.get(line.catalogItemId)
-
+function PartCell({ line }: LineProps) {
   return (
     <div className="min-w-0">
-      <div className="break-words font-medium">{catalog?.sku ?? line.catalogItemId}</div>
-      {catalog?.name ? <div className="break-words text-xs text-muted-foreground">{catalog.name}</div> : null}
+      <div className="break-words font-medium">{line.sku ?? line.catalogItemId}</div>
+      {line.name ? <div className="break-words text-xs text-muted-foreground">{line.name}</div> : null}
     </div>
   )
 }
@@ -282,11 +280,10 @@ const qtyColumns = [
   { key: 'returned', field: 'returnedQty' },
 ] as const
 
-function lineSearchText(line: TransferLine, labels: LinesContext['labels']): string {
-  const catalog = labels.catalogLabelById.get(line.catalogItemId)
+function lineSearchText(line: TransferLine): string {
   return [
-    catalog?.sku,
-    catalog?.name,
+    line.sku,
+    line.name,
     line.fromBinCode,
     line.fromBinName,
     line.toBinCode,
@@ -363,7 +360,7 @@ export function StockTransferLinesCard({ locations, ...rest }: StockTransferLine
 
   const search = globalFilter.trim().toLowerCase()
   const visibleLines = search
-    ? ctx.transfer.lines.filter((line) => lineSearchText(line, ctx.labels).includes(search))
+    ? ctx.transfer.lines.filter((line) => lineSearchText(line).includes(search))
     : ctx.transfer.lines
 
   return (

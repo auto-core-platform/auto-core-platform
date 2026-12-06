@@ -40,6 +40,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
 
@@ -155,19 +156,27 @@ function usePagedTenants(
 function TenantStatusRow({
   tenant,
   isPending,
+  activeTenantId,
   onConfirm,
 }: {
   tenant: PlatformTenant
   isPending: boolean
+  activeTenantId: string | undefined
   onConfirm: (nextIsActive: boolean) => Promise<boolean>
 }) {
   const { t } = useTranslation('platform')
+  const isOwnTenant = tenant.id === activeTenantId
   return (
     <div className='mt-6 flex items-center justify-between gap-3 border-t border-border pt-4'>
-      <span className='text-sm text-muted-foreground'>
-        {t('tenants.form.status')}: {tenant.isActive ? t('tenants.form.statusActive') : t('tenants.form.statusInactive')}
-      </span>
-      <TenantStatusAction tenant={tenant} isPending={isPending} onConfirm={onConfirm} />
+      <div className='flex items-center gap-2'>
+        <span className='text-sm text-muted-foreground'>
+          {t('tenants.form.status')}: {tenant.isActive ? t('tenants.form.statusActive') : t('tenants.form.statusInactive')}
+        </span>
+        {isOwnTenant && tenant.isActive ? (
+          <InfoHint label={t('tenants.form.ownTenantHintLabel')}>{t('tenants.form.ownTenantHint')}</InfoHint>
+        ) : null}
+      </div>
+      <TenantStatusAction tenant={tenant} isPending={isPending} isOwnTenant={isOwnTenant} onConfirm={onConfirm} />
     </div>
   )
 }
@@ -192,13 +201,29 @@ function TenantsLoadError({ error, onRetry }: { error: unknown; onRetry: () => v
   )
 }
 
-export default function PlatformTenantsPage() {
+type PlatformTenantsPageProps = {
+  /** Set by the platform-only shell when no tenant session exists (AUT-1504). */
+  platformSession?: { platformRole: string }
+}
+
+/** Tenant session, or the platform session of the platform-only shell (which has no tenant session to ask for). */
+function usePageSession(platformSession: PlatformTenantsPageProps['platformSession']) {
+  // Asking for a tenant session in the platform-only shell would reset its failed query and unmount the shell.
+  const sessionQuery = useAuthSession(undefined, !platformSession)
+  return {
+    sessionLoading: !platformSession && sessionQuery.isLoading,
+    platformRole: platformSession?.platformRole ?? sessionQuery.data?.platformRole,
+    activeTenantId: sessionQuery.data?.activeTenant?.id,
+  }
+}
+
+export default function PlatformTenantsPage({ platformSession }: PlatformTenantsPageProps = {}) {
   const { t } = useTranslation('platform')
   useEffect(() => {
     void ensureNamespaceLoaded('platform')
   }, [])
 
-  const sessionQuery = useAuthSession()
+  const { sessionLoading, platformRole, activeTenantId } = usePageSession(platformSession)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
     includeInactive: true,
@@ -246,11 +271,11 @@ export default function PlatformTenantsPage() {
     [t],
   )
 
-  if (sessionQuery.isLoading) {
+  if (sessionLoading) {
     return <PageLoader />
   }
 
-  if (sessionQuery.data?.platformRole !== 'SUPER_ADMIN') {
+  if (platformRole !== 'SUPER_ADMIN') {
     return <Navigate to='/dashboard' replace />
   }
 
@@ -462,6 +487,7 @@ export default function PlatformTenantsPage() {
             <TenantStatusRow
               tenant={detailTenant ?? selectedTenant}
               isPending={updateMutation.isPending}
+              activeTenantId={activeTenantId}
               onConfirm={handleStatusChange}
             />
           ) : null}

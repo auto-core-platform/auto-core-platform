@@ -93,9 +93,11 @@ export function AppRoutes() {
                       fallback={<Lazy.NotFoundPage />}
                       loadingFallback={<PageLoader />}
                     >
-                      <React.Suspense fallback={<PageLoader />}>
-                        <Lazy.PickerlDueList />
-                      </React.Suspense>
+                      <RequirePermission anyOf={['vehicle.pickerl.read']}>
+                        <React.Suspense fallback={<PageLoader />}>
+                          <Lazy.PickerlDueList />
+                        </React.Suspense>
+                      </RequirePermission>
                     </CapabilityGate>
                   }
                 />

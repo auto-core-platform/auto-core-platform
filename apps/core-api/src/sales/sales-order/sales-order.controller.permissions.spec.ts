@@ -1,0 +1,98 @@
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { describe, expect, it, jest } from '@jest/globals';
+import { OPERATION_TABLE } from '../../permissions/operation-table.js';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
+import { PermissionResolver } from '../../permissions/permission-resolver.js';
+import { SalesOrderController } from './sales-order.controller.js';
+
+type Handler = (...args: never[]) => unknown;
+type Route = { handler: string; method: string; path: string };
+
+const WRITES: Route[] = [
+  { handler: 'create', method: 'POST', path: '/api/sales-orders' },
+  { handler: 'update', method: 'PATCH', path: '/api/sales-orders/o1' },
+  { handler: 'remove', method: 'DELETE', path: '/api/sales-orders/o1' },
+  {
+    handler: 'createInvoice',
+    method: 'POST',
+    path: '/api/sales-orders/o1/create-invoice',
+  },
+  {
+    handler: 'releasePicks',
+    method: 'POST',
+    path: '/api/sales-orders/o1/release-picks',
+  },
+];
+
+const READS: Route[] = [
+  { handler: 'findAll', method: 'GET', path: '/api/sales-orders' },
+  {
+    handler: 'cappedCount',
+    method: 'GET',
+    path: '/api/sales-orders/capped-count',
+  },
+  { handler: 'findOne', method: 'GET', path: '/api/sales-orders/o1' },
+];
+
+function canActivate(role: string, route: Route): Promise<boolean> {
+  const resolver = new PermissionResolver({
+    tenantMember: {
+      findFirst: jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue({ role, demo_access_expires_at: null }),
+    },
+  } as never);
+  const context = {
+    getClass: () => SalesOrderController,
+    getHandler: () =>
+      (SalesOrderController.prototype as unknown as Record<string, Handler>)[
+        route.handler
+      ],
+    switchToHttp: () => ({
+      getRequest: () => ({
+        user: { userId: 'uid-1', tenantId: 'tenant-1', role },
+        method: route.method,
+        path: route.path,
+      }),
+    }),
+  } as unknown as ExecutionContext;
+  return new PermissionGuard(resolver).canActivate(context);
+}
+
+describe('SalesOrderController permissions (AUT-1614)', () => {
+  it('classifies every controller handler in the operation table', () => {
+    const handlers = Object.getOwnPropertyNames(
+      SalesOrderController.prototype,
+    ).filter((name) => name !== 'constructor');
+    const classified = handlers.filter(
+      (name) => `SalesOrderController.${name}` in OPERATION_TABLE,
+    );
+    const routed = [...WRITES, ...READS].map((r) => r.handler);
+    expect([...routed].sort()).toEqual([...classified].sort());
+  });
+
+  it.each(WRITES.map((r) => [r.handler, r] as const))(
+    'denies ACCOUNTING on %s with 403',
+    async (_name, route) => {
+      await expect(canActivate('ACCOUNTING', route)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
+
+  it.each(READS.map((r) => [r.handler, r] as const))(
+    'keeps ACCOUNTING read access on %s',
+    async (_name, route) => {
+      await expect(canActivate('ACCOUNTING', route)).resolves.toBe(true);
+    },
+  );
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'still allows %s on every write and read route',
+    async (role) => {
+      for (const route of [...WRITES, ...READS]) {
+        await expect(canActivate(role, route)).resolves.toBe(true);
+      }
+    },
+  );
+});
