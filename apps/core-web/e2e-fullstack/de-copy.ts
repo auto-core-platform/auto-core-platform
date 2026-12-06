@@ -25,6 +25,12 @@ export const DE_FULLSTACK_FINANCE = {
   finalizeCredit: financeDe.creditNotes.detail.finalizeDialog.confirm,
   print: financeDe.actions.print,
   finalizedToast: financeDe.creditNotes.detail.toast.finalized,
+  vendorsTitle: financeDe.vendors.list.title,
+  vendorCreate: financeDe.vendors.list.create,
+  vendorDialogTitle: financeDe.vendors.dialog.title,
+  vendorSave: financeDe.vendors.dialog.saveVendor,
+  vendorCreatedToast: financeDe.vendors.dialog.created,
+  vendorCreateFailed: financeDe.vendors.dialog.createFailed,
 } as const
 
 export const DE_FULLSTACK_CUSTOMERS = {

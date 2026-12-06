@@ -86,6 +86,7 @@ describe('VendorService', () => {
       await expect(
         service.create({ ...base, brandIds: [1, 2] }),
       ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
     });
   });
 
