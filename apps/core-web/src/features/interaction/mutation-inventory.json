@@ -692,6 +692,41 @@
       "sourceFile": "api/scanner-integrations.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
+    },
+    {
+      "operationId": "webhook-endpoint.create",
+      "owningHook": "useCreateWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating an endpoint enforces OWNER/ADMIN role and the public_api_write flag, validates the target URL against the SSRF policy, and returns the signing secret exactly once."
+    },
+    {
+      "operationId": "webhook-endpoint.rotate",
+      "owningHook": "useRotateWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Rotating generates and returns a new signing secret once and keeps the old one valid for an overlap window; only the server can confirm it."
+    },
+    {
+      "operationId": "webhook-endpoint.revoke",
+      "owningHook": "useRevokeWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Revoking is final and enforced by the server, which stops all deliveries and records an audit entry."
+    },
+    {
+      "operationId": "webhook-endpoint.enable",
+      "owningHook": "useEnableWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Re-enabling resumes queued deliveries; only the server knows whether the endpoint may be switched on again."
+    },
+    {
+      "operationId": "webhook-endpoint.testPing",
+      "owningHook": "useTestPingWebhookEndpoint",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
     }
   ]
 }

@@ -495,7 +495,12 @@
     "outstandingLabel": "Offen: {{amount}}",
     "suggestedLabel": "Vorschlag: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
-    "alternativeBadge": "Alternative {{index}}",
+    "confidence": {
+      "check": "Prüfen",
+      "weak": "Schwach"
+    },
+    "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
