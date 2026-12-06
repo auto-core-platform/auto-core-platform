@@ -781,7 +781,15 @@
     "registering": "Wird registriert…",
     "register": "Registrieren",
     "success": "Fahrzeug erfolgreich registriert",
-    "error": "Fahrzeug konnte nicht registriert werden"
+    "error": "Fahrzeug konnte nicht registriert werden",
+    "existingTitle": "Fahrzeug existiert bereits",
+    "existingHintLabel": "Hinweis zum Halterwechsel",
+    "existingHint": "Halter wechseln überschreibt Halter und Kennzeichen ab heute. Der bisherige Halter bleibt im Verlauf. Offene Vorgänge bleiben beim bisherigen Halter.",
+    "existingVehicle": "Fahrzeug",
+    "existingOwner": "Halter",
+    "existingOwnerLine": "Halter: {{name}}",
+    "useExisting": "Dieses Fahrzeug verwenden",
+    "changeOwner": "Halter wechseln"
   },
   "startService": {
     "title": "Service starten",

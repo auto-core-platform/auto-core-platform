@@ -6,6 +6,7 @@ import {
   ValidateIf,
   Min,
   IsEmail,
+  IsBoolean,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -73,4 +74,10 @@ export class RegisterIntakeDto {
   @IsString()
   @IsOptional()
   phone?: string;
+
+  // Explicit confirmation to hand an existing vehicle (same VIN) over to the given customer and plate.
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  confirmOwnerChange?: boolean;
 }

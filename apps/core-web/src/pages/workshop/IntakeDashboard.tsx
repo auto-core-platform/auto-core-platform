@@ -142,6 +142,7 @@ export function IntakeDashboard() {
         open={isRegisterOpen}
         onOpenChange={setIsRegisterOpen}
         defaultVin={search.length === 17 ? search : undefined}
+        onUseExistingVehicle={setSelectedVehicle}
       />
 
       {selectedVehicle && (

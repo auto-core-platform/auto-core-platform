@@ -128,6 +128,63 @@ describe('QuickRegisterDialog', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(qr.error))
   })
+
+  describe('existing VIN (409 VEHICLE_ALREADY_EXISTS)', () => {
+    const conflict = () =>
+      createHttpError('x', 409, {
+        code: 'VEHICLE_ALREADY_EXISTS',
+        vehicleId: 'v-golf',
+        plate: 'W-12345AB',
+        make: 'VW',
+        model: 'Golf VII',
+        ownerName: 'Max Mustermann',
+        ownerCustomerId: 'c-max',
+      })
+
+    function setup(onUse = vi.fn()) {
+      const mutate = vi.fn((data, opts) => {
+        if (data.confirmOwnerChange) opts.onSuccess()
+        else opts.onError(conflict())
+      })
+      ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        mutate,
+        isPending: false,
+      })
+      const onOpenChange = vi.fn()
+      render(<QuickRegisterDialog open onOpenChange={onOpenChange} onUseExistingVehicle={onUse} />)
+      fillRequired()
+      fireEvent.click(screen.getByRole('button', { name: qr.register }))
+      return { mutate, onUse, onOpenChange }
+    }
+
+    it('shows the existing vehicle with its owner before anything is changed', async () => {
+      const { mutate } = setup()
+
+      const panel = await screen.findByTestId('quick-register-existing')
+      expect(panel).toHaveTextContent('VW Golf VII, W-12345AB')
+      expect(panel).toHaveTextContent('Max Mustermann')
+      expect(mutate).toHaveBeenCalledTimes(1)
+      expect(mutate.mock.calls[0][0]).not.toHaveProperty('confirmOwnerChange')
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('uses the existing vehicle without a second request', async () => {
+      const { mutate, onUse } = setup()
+      fireEvent.click(await screen.findByRole('button', { name: qr.useExisting }))
+
+      expect(onUse).toHaveBeenCalledWith({ id: 'v-golf', description: 'VW Golf VII (W-12345AB)', customerId: 'c-max' })
+      expect(mutate).toHaveBeenCalledTimes(1)
+    })
+
+    it('changes the owner only on explicit confirmation', async () => {
+      const { mutate } = setup()
+      fireEvent.click(await screen.findByRole('button', { name: qr.changeOwner }))
+
+      await waitFor(() => expect(mutate).toHaveBeenCalledTimes(2))
+      expect(mutate.mock.calls[1][0]).toMatchObject({ confirmOwnerChange: true, vin: 'W0L0AHL4877000778' })
+      expect(toast.success).toHaveBeenCalledWith(qr.success)
+    })
+  })
 })
 
 describe('toRegisterPayload', () => {

@@ -68,6 +68,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
   'VENDOR_HAS_LINKED_RECORDS',
+  'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -623,6 +624,15 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Existing vehicle (same VIN) found during intake registration.
+  VEHICLE_ALREADY_EXISTS: [
+    'vehicleId',
+    'plate',
+    'make',
+    'model',
+    'ownerName',
+    'ownerCustomerId',
+  ],
   // Counts of records that block deleting a vendor (tenant-wide).
   VENDOR_HAS_LINKED_RECORDS: [
     'purchaseOrders',

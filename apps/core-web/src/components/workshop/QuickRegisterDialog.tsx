@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +10,7 @@ import { useRegisterIntake } from '../../api/workshop'
 import type { RegisterIntakePayload } from '../../api/types'
 import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
+import { QuickRegisterExistingVehicle, parseExistingVehicle, type ExistingVehicle } from './QuickRegisterExistingVehicle'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -16,6 +18,8 @@ interface QuickRegisterDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
     defaultVin?: string
+    /** Continues with the vehicle that already exists (e.g. starts the service for it). */
+    onUseExistingVehicle?: (vehicle: { id: string, description: string, customerId: string }) => void
 }
 
 /** Drops blank optional fields so the API never receives "" and coerces the year. */
@@ -60,7 +64,7 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
     else toast.error(t('quickRegister.error'))
 }
 
-export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickRegisterDialogProps) {
+export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
     const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
@@ -70,17 +74,44 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
     })
 
     const mutation = useRegisterIntake()
+    const [existing, setExisting] = useState<ExistingVehicle | null>(null)
+    const [pendingPayload, setPendingPayload] = useState<RegisterIntakePayload | null>(null)
 
-    const onSubmit = (data: RegisterIntakePayload) => {
-        mutation.mutate(toRegisterPayload(data), {
+    const submit = (payload: RegisterIntakePayload) => {
+        mutation.mutate(payload, {
             onSuccess: () => {
                 toast.success(t('quickRegister.success'))
                 onOpenChange(false)
                 reset()
+                setExisting(null)
             },
-            onError: (error) =>
+            onError: (error) => {
+                const found = parseExistingVehicle(error)
+                if (found) {
+                    setPendingPayload(payload)
+                    setExisting(found)
+                    return
+                }
                 reportRegisterError(error, t, () => setError('email', { type: 'server' }))
+            }
         })
+    }
+
+    const onSubmit = (data: RegisterIntakePayload) => {
+        setExisting(null)
+        submit(toRegisterPayload(data))
+    }
+
+    const useExisting = () => {
+        if (!existing) return
+        onUseExistingVehicle?.({
+            id: existing.vehicleId,
+            description: `${existing.make} ${existing.model} (${existing.plate})`,
+            customerId: existing.ownerCustomerId,
+        })
+        onOpenChange(false)
+        reset()
+        setExisting(null)
     }
 
     return (
@@ -180,6 +211,14 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
                     </div>
 
                 </form>
+                {existing && (
+                    <QuickRegisterExistingVehicle
+                        vehicle={existing}
+                        pending={mutation.isPending}
+                        onUse={useExisting}
+                        onChangeOwner={() => pendingPayload && submit({ ...pendingPayload, confirmOwnerChange: true })}
+                    />
+                )}
                 <DialogFooter>
                     <Button type="submit" form="quick-register-form" disabled={mutation.isPending}>
                         {mutation.isPending ? t('quickRegister.registering') : t('quickRegister.register')}

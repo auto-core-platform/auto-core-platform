@@ -10941,6 +10941,7 @@ export interface components {
             lastName?: string;
             email?: string;
             phone?: string;
+            confirmOwnerChange?: boolean;
         };
         VehicleListItemDto: {
             /**

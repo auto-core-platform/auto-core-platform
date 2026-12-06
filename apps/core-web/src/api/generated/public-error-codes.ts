@@ -509,6 +509,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "UNSUPPORTED_UNIT",
   "UPLOAD_ID_REUSED",
   "VAT_CONTAINER_UNSUPPORTED",
+  "VEHICLE_ALREADY_EXISTS",
   "VEHICLE_HAS_ACTIVE_ORDER",
   "VEHICLE_IDENTITY_MISMATCH",
   "VEHICLE_LISTING_CHANNEL_NOT_FOUND",
@@ -565,6 +566,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   TYRE_EVALUATION_DATE_INVALID: ["position"],
   TYRE_THRESHOLDS_INVALID: ["position"],
   TYRE_TREAD_INVALID: ["position"],
+  VEHICLE_ALREADY_EXISTS: ["vehicleId","plate","make","model","ownerName","ownerCustomerId"],
   VEHICLE_HAS_ACTIVE_ORDER: ["orderId","orderNumber"],
   VENDOR_HAS_LINKED_RECORDS: ["purchaseOrders","purchaseInvoices","vehiclePurchases","vendorArticles"],
 }

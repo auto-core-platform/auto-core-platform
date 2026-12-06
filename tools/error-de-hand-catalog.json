@@ -616,6 +616,7 @@
   "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
   "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
   "VENDOR_HAS_LINKED_RECORDS": "Lieferant kann nicht gelöscht werden. Verknüpft – Bestellungen: {{purchaseOrders}}, Eingangsrechnungen: {{purchaseInvoices}}, Fahrzeugankäufe: {{vehiclePurchases}}, Artikelzuordnungen: {{vendorArticles}}.",
+  "VEHICLE_ALREADY_EXISTS": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
   "VEHICLE_IDENTITY_MISMATCH": "Fahrzeugidentität stimmt nicht überein.",
   "VEHICLE_INVALID_VIN": "Die Fahrzeug-Identifizierungsnummer (FIN) muss genau 17 gültige Zeichen ohne I, O oder Q enthalten.",

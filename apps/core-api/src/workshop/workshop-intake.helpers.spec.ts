@@ -1001,6 +1001,7 @@ describe('workshop-intake.helpers', () => {
         customer: {
           findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }),
         },
+        vehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         $transaction: jest.fn().mockImplementation((cb) =>
           cb({
             ...ownerSyncMocks(),
