@@ -4,8 +4,6 @@
  * never add one. A new controller must use the PermissionGuard.
  */
 export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
-  'AccountingExportController',
-  'AccountingExportReadinessController',
   'AgentActionLogController',
   'AgentPolicyController',
   'AgentProposalController',
@@ -42,7 +40,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'LaborController',
   'LaborPackageController',
   'LegacyDocumentController',
-  'LegalEntityController',
   'LoanerBookingsController',
   'LoanerVehiclesController',
   'LocationController',
