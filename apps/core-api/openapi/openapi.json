@@ -26677,6 +26677,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceiveItemDto"
             }
+          },
+          "warehouseRootId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED)."
           }
         },
         "required": [

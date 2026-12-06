@@ -505,6 +505,7 @@
     "READY_EMAIL_NOT_APPLICABLE": "Dieser Auftrag nutzt keine Kunden-Abholbenachrichtigungen.",
     "READY_EMAIL_NOT_CONFIRMED": "Die Kunden-E-Mail muss für die Auftragskommunikation bestätigt sein, bevor die Abholbenachrichtigung gesendet wird.",
     "READY_EMAIL_NO_CUSTOMER": "Dem Werkstattauftrag fehlt ein Kunde für die Abholbenachrichtigung.",
+    "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
     "RECIPIENT_INVALID": "Der Empfänger ist keine einzelne einfache Adresse.",
     "RECIPIENT_MISSING": "Der Nachricht fehlt eine Empfängeradresse.",
     "REGISTRATION_EXTRACTION_UNAVAILABLE": "Das automatische Auslesen von Zulassungsscheinen ist derzeit nicht verfügbar.",
