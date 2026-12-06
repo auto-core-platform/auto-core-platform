@@ -569,7 +569,7 @@
     "STALE_CATALOG": "Die Katalogversion ist veraltet und muss erneut geprüft werden.",
     "STALE_UNSENT": "Die Mitteilung wurde nicht innerhalb des Sendezeitraums versendet.",
     "STATION_MISMATCH": "Station stimmt nicht überein.",
-    "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Am Platz {{locationName}} liegen nur {{available}} Stk. Die Korrektur würde den Bestand unter null bringen.",
+    "STOCK_ADJUST_INSUFFICIENT_ON_HAND": "Am Platz {{locationName}} liegen nur {{available}} Stk.",
     "STOCK_ADJUST_ZERO_QUANTITY": "Die Korrekturmenge darf nicht null sein.",
     "STOCK_LOCATION_NOT_STOCKABLE": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
     "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",

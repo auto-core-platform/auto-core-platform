@@ -295,7 +295,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
           statusCode: 400,
           code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
           message: 'Adjustment would take the bin below zero.',
-          locationName: 'Regal A, Fach 02',
+          locationName: 'Demo bin A1',
           available: '4',
         }),
       })
@@ -312,7 +312,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     await page.getByRole('option', { name: DE_ENUMS_SHRINKAGE }).click()
     await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click()
 
-    await expect(dialog.getByRole('alert')).toHaveText(/Am Platz Regal A, Fach 02 liegen nur 4 Stk\./)
+    await expect(dialog.getByRole('alert')).toHaveText(/Am Platz Demo bin A1 liegen nur 4 Stk\./)
     await expect(dialog).toBeVisible()
     expect(posts).toBe(1)
     expect(await pageOverflow(page)).toBe(0)

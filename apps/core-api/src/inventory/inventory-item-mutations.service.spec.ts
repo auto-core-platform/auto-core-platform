@@ -204,7 +204,7 @@ describe('InventoryItemMutationsService', () => {
     });
   });
 
-  it('rejects zero adjustment quantity with STOCK_ADJUST_ZERO_QUANTITY', async () => {
+  it('rejects zero adjustment quantity', async () => {
     const error = await service
       .adjustStock('item-1', {
         locationId: 'loc-1',
@@ -212,19 +212,10 @@ describe('InventoryItemMutationsService', () => {
         reason: StockAdjustmentReason.INVENTORY_COUNT,
       })
       .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
     expect((error as BadRequestException).getResponse()).toMatchObject({
       code: 'STOCK_ADJUST_ZERO_QUANTITY',
     });
-  });
-
-  it('rejects zero adjustment quantity', async () => {
-    await expect(
-      service.adjustStock('item-1', {
-        locationId: 'loc-1',
-        quantity: 0,
-        reason: StockAdjustmentReason.INVENTORY_COUNT,
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects OTHER adjustment reason when note is blank after trim', async () => {
