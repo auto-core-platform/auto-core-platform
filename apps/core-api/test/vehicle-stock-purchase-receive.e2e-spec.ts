@@ -206,6 +206,27 @@ describe('Vehicle stock trading (e2e)', () => {
         },
         role,
       );
+      // A member with an active site, so the role permission alone decides the response.
+      const site = await prisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId, code: 'MAIN' },
+        select: { id: true },
+      });
+      const member = await prisma.user.findFirstOrThrow({
+        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
+        select: { id: true },
+      });
+      await prisma.user.update({
+        where: { id: member.id },
+        data: { active_site_id: site.id },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: member.id,
+          site_id: site.id,
+          is_active: true,
+        },
+      });
 
       await request(app.getHttpServer())
         .post(`/api/vehicle-purchases/${createRes.body.id}/receive`)
