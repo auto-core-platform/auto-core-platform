@@ -29,6 +29,7 @@
     "test:e2e:benchmark": "node --max-old-space-size=6144 --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e-benchmark.json --ci --runInBand",
     "test:e2e:import-undo-20k": "cross-env IMPORT_UNDO_E2E_ROWS=20000 node --max-old-space-size=6144 --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --ci --runInBand test/import-undo.e2e-spec.ts",
     "typecheck:spec": "node ../../node_modules/@typescript/native/bin/tsc -p tsconfig.spec.json",
+    "e2e-fullstack:read-booking-otp": "tsx scripts/e2e-fullstack-read-booking-otp.ts",
     "e2e-fullstack:seed:ci": "node --max-old-space-size=6144 --experimental-vm-modules ../../node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --testPathPatterns=e2e-fullstack-seed.e2e-spec --ci --runInBand",
     "check:cloudrun-env": "tsx scripts/check-cloudrun-env-contract.ts",
     "lint:prisma-tenant": "tsx scripts/lint-prisma-tenant.ts prisma/schema.prisma",

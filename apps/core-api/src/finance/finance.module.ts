@@ -1,5 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
+import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import { FinanceController } from './finance.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { DunningEnabledGuard } from './dunning/dunning-enabled.guard.js';
@@ -11,7 +12,12 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
 @Module({
   imports: [PrismaModule, AccountingExportModule],
   controllers: [FinanceController, DunningSettingsController],
-  providers: [FinanceService, DunningSettingsService, DunningEnabledGuard],
+  providers: [
+    FinanceService,
+    CostBearerPayerService,
+    DunningSettingsService,
+    DunningEnabledGuard,
+  ],
   exports: [FinanceService, AccountingExportModule],
 })
 export class FinanceModule {}

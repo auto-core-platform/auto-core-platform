@@ -55,6 +55,7 @@ describe('McpReportReadService', () => {
         },
         by_source: [],
         by_revenue_group: [],
+        by_cost_bearer: [],
         invoice_count: 0,
       }),
     };

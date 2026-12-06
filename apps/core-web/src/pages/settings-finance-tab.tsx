@@ -23,6 +23,7 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog"
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
+import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 
 // Finance form state lives in the page (not in the tab) so unsaved edits survive a tab switch.
@@ -187,6 +188,7 @@ export function FinanceSettingsTab({
             </TabsList>
             <TabsContent value="fiscal" className="space-y-6">
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
+                {canEdit ? <SplitInvoicingSettings /> : null}
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">

@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { CostBearer, Prisma } from '@prisma/client';
 
 export type RevenueReportSource = 'workshop' | 'vehicle_sales' | 'other';
 
@@ -20,6 +20,8 @@ export type RevenueReportCore = {
   totals: RevenueReportAmounts;
   by_source: Array<RevenueReportAmounts & { source: RevenueReportSource }>;
   by_revenue_group: Array<RevenueReportAmounts & { name: string }>;
+  /** AUT-640: net/VAT/gross per cost bearer (customer, warranty, goodwill); only bearers with documents. */
+  by_cost_bearer: Array<RevenueReportAmounts & { cost_bearer: CostBearer }>;
   invoice_count: number;
 };
 
