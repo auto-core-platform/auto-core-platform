@@ -72,7 +72,8 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
-  stagingTotes: (id: string) => [...workshopKeys.all, 'staging-totes', id] as const,
+  stagingTotesAll: () => [...workshopKeys.all, 'staging-totes'] as const,
+  stagingTotes: (id: string) => [...workshopKeys.stagingTotesAll(), id] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
@@ -1001,7 +1002,7 @@ export const usePickWorkshopParts = () => {
     onSuccess: (_result, { orderId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
-      queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'staging-totes'] })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.stagingTotesAll() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },
