@@ -1253,7 +1253,6 @@
       "free": "Free",
       "busyBy": "Booked: {{customer}} until {{date}}",
       "busy": "Booked",
-      "busyBadge": "Booked",
       "maintenance": "In maintenance",
       "book": "Book",
       "bookAria": "Book {{name}}",
@@ -1261,7 +1260,8 @@
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
       "empty": "No loaner vehicles.",
-      "quickRange": "Quick range"
+      "quickRange": "Quick range",
+      "overdueAt": "Overdue at {{customer}} since {{date}}"
     }
   },
   "taskList": {

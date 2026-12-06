@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
@@ -64,7 +64,28 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     availabilityFree = true
   })
 
-  async function setupLoanerRoutes(page: import('@playwright/test').Page) {
+  async function mockShellRoutes(page: Page) {
+    for (const [path, json] of [
+      ['/api/me/sites', []],
+      ['/api/saved-views', { data: [] }],
+      ['/api/auth/scope-context', {}],
+      ['/api/workshop/orders', createMockListResponse([])],
+    ] as const) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+    }
+  }
+
+  async function mockBookingsList(page: Page, data: unknown[]) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+    })
+  }
+
+  async function setupLoanerRoutes(page: Page) {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback()
@@ -318,9 +339,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     { name: 'de-1280', width: 1280, height: 800 },
     { name: 'de-375', width: 375, height: 812 },
   ]) {
-    test(`free vehicle is booked from the availability view in few clicks (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`free vehicle is booked from the availability view in 5 clicks (${viewport.name})`, async ({ page }, testInfo) => {
       let bookingBody: Record<string, unknown> | undefined
+      let clicks = 0
+      const click = async (locator: Locator) => {
+        clicks += 1
+        await locator.click()
+      }
+      const errors = trackErrors(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const customer = createMockCustomer({ id: 'cust-pilot', first_name: 'Max', last_name: 'Mustermann' })
+      await mockShellRoutes(page)
       await setupLoanerRoutes(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
         if (route.request().method() !== 'POST') {
@@ -334,16 +363,23 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
           body: JSON.stringify({ ...mockBookings.data[0], id: 'booking-new' }),
         })
       })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/customers*'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ data: [], meta: { total: 0 } }),
+          body: JSON.stringify(createMockListResponse([customer])),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([])),
         })
       })
       await page.goto('/workshop/loaner-vehicles')
 
-      await page.getByRole('radio', { name: 'Morgen' }).click()
+      await click(page.getByRole('radio', { name: 'Morgen' }))
       const row = page.getByTestId('availability-row-loaner-1')
       await expect(row.getByText('Frei', { exact: true })).toBeVisible()
       await testInfo.attach(`loaner-availability-free-${viewport.name}`, {
@@ -351,48 +387,51 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         contentType: 'image/png',
       })
 
-      await page.getByRole('button', { name: 'Golf Ersatz buchen' }).click()
-      await expect(page.getByRole('dialog')).toBeVisible()
-      const from = await page.getByRole('dialog').getByLabel('Geplant von').inputValue()
-      const to = await page.getByRole('dialog').getByLabel('Geplant bis').inputValue()
-      expect(from.endsWith('T08:00')).toBe(true)
-      expect(to.endsWith('T17:00')).toBe(true)
+      await click(page.getByRole('button', { name: 'Golf Ersatz buchen' }))
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toBeVisible()
+      expect((await dialog.getByLabel('Geplant von').inputValue()).endsWith('T08:00')).toBe(true)
+      expect((await dialog.getByLabel('Geplant bis').inputValue()).endsWith('T17:00')).toBe(true)
       expect(bookingBody).toBeUndefined()
       await testInfo.attach(`loaner-availability-booking-prefilled-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+
+      await click(dialog.getByRole('combobox').first())
+      await click(page.getByRole('option', { name: /Max Mustermann/ }))
+      await click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+
+      await expect.poll(() => bookingBody?.loanerVehicleId).toBe('loaner-1')
+      expect(bookingBody?.customerId).toBe('cust-pilot')
+      // Local hours in the browser's time zone, the same one the date inputs use.
+      const localHours = (iso: unknown) => page.evaluate((value) => new Date(value).getHours(), String(iso))
+      expect(await localHours(bookingBody?.plannedFrom)).toBe(8)
+      expect(await localHours(bookingBody?.plannedTo)).toBe(17)
+      expect(clicks).toBeLessThanOrEqual(6)
+      await expect(page.getByText('Buchung angelegt')).toBeVisible()
+      await testInfo.attach(`loaner-availability-booked-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
     })
   }
 
   test('booked vehicle shows who and until when, without a Buchen button', async ({ page }, testInfo) => {
     availabilityFree = false
+    const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
+    await mockShellRoutes(page)
     await setupLoanerRoutes(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.fallback()
-        return
-      }
-      const tomorrow = new Date()
-      tomorrow.setDate(tomorrow.getDate() + 1)
-      tomorrow.setHours(8, 30, 0, 0)
-      const end = new Date(tomorrow)
-      end.setHours(19, 0, 0, 0)
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [
-            {
-              ...mockBookings.data[0],
-              plannedFrom: tomorrow.toISOString(),
-              plannedTo: end.toISOString(),
-            },
-          ],
-        }),
-      })
-    })
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    tomorrow.setHours(8, 30, 0, 0)
+    const end = new Date(tomorrow)
+    end.setHours(19, 0, 0, 0)
+    await mockBookingsList(page, [
+      { ...mockBookings.data[0], plannedFrom: tomorrow.toISOString(), plannedTo: end.toISOString() },
+    ])
     await page.goto('/workshop/loaner-vehicles')
 
     const row = page.getByTestId('availability-row-loaner-1')
@@ -402,9 +441,43 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
+  })
+
+  test('overdue loan counts as booked in the availability view', async ({ page }, testInfo) => {
+    availabilityFree = false
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockShellRoutes(page)
+    await setupLoanerRoutes(page)
+    const start = new Date()
+    start.setDate(start.getDate() - 5)
+    const due = new Date()
+    due.setDate(due.getDate() - 2)
+    await mockBookingsList(page, [
+      {
+        ...mockBookings.data[0],
+        status: 'HANDED_OVER',
+        plannedFrom: start.toISOString(),
+        plannedTo: due.toISOString(),
+        handedOverAt: start.toISOString(),
+      },
+    ])
+    await page.goto('/workshop/loaner-vehicles')
+
+    const row = page.getByTestId('availability-row-loaner-1')
+    await expect(row.getByText(/Überfällig bei Pilot Customer seit/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Golf Ersatz buchen' })).toHaveCount(0)
+    await testInfo.attach('loaner-availability-overdue-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
   })
 
   test('availability request failure shows an error', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockShellRoutes(page)
     await setupLoanerRoutes(page)
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'),
@@ -422,5 +495,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    // Only the intended 500 (and its browser console echo) may appear.
+    expect(
+      errors.filter((entry) => !entry.startsWith('500: ') && !entry.includes('status of 500')),
+    ).toEqual([])
   })
 })

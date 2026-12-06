@@ -47,9 +47,8 @@ export function findBlockingBooking(
     }
     return false
   })
-  return blocking.sort(
-    (a, b) => new Date(a.plannedFrom).getTime() - new Date(b.plannedFrom).getTime(),
-  )[0]
+  // The vehicle is busy until the last blocking booking ends.
+  return blocking.sort((a, b) => new Date(b.plannedTo).getTime() - new Date(a.plannedTo).getTime())[0]
 }
 
 export type AvailabilityPhase = 'invalid' | 'error' | 'loading' | 'empty' | 'list'
@@ -66,7 +65,7 @@ export function availabilityPhase(state: {
   return state.itemCount === 0 ? 'empty' : 'list'
 }
 
-type AvailabilityItemLike = { vehicle: { id: string }; available: boolean }
+type AvailabilityItemLike = { vehicle: { id: string; status?: string }; available: boolean }
 type AvailabilityData<T extends AvailabilityItemLike> = {
   from?: string
   to?: string
@@ -85,8 +84,23 @@ export function buildAvailabilityRows<T extends AvailabilityItemLike>(
     from: data?.from ? new Date(data.from) : fallback.from,
     to: data?.to ? new Date(data.to) : fallback.to,
   }
-  return (data?.data ?? []).map((item) => ({
-    item,
-    blocker: item.available ? undefined : findBlockingBooking(bookings, item.vehicle.id, window, asOf),
-  }))
+  return (data?.data ?? []).map((item) => {
+    const blocker = item.available ? undefined : findBlockingBooking(bookings, item.vehicle.id, window, asOf)
+    return { item, blocker, asOf }
+  })
+}
+
+export type AvailabilityKind = 'free' | 'reserved' | 'overdue' | 'maintenance' | 'busy'
+
+/** Why a row is free or booked: an overdue loan has no known end, so it is told apart from a reservation. */
+export function availabilityKind(
+  item: { available: boolean; vehicle: { status?: string } },
+  blocker: Pick<LoanerBooking, 'status' | 'plannedTo'> | undefined,
+  asOf: Date,
+): AvailabilityKind {
+  if (item.available) return 'free'
+  if (blocker) {
+    return blocker.status === 'HANDED_OVER' && new Date(blocker.plannedTo) <= asOf ? 'overdue' : 'reserved'
+  }
+  return item.vehicle.status === 'MAINTENANCE' ? 'maintenance' : 'busy'
 }

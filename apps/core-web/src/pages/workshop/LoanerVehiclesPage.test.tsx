@@ -207,7 +207,7 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getByRole('heading', { name: 'Ersatzfahrzeuge' })).toBeInTheDocument()
     expect(screen.getByText('1 überfällig')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Ersatzfahrzeug$/ })).toBeInTheDocument()
-    expect(screen.getAllByText('Golf Ersatz').length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('table')).getByText('Golf Ersatz')).toBeInTheDocument()
   })
 
   it('creates a booking with the expected payload', async () => {
@@ -314,6 +314,28 @@ describe('LoanerVehiclesPage', () => {
 
     const row = screen.getByTestId('availability-row-loaner-1')
     expect(within(row).getByText(/Belegt: Kunde bis/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
+  })
+
+  it('WHEN a handed-over loan is overdue THEN the row says overdue since, not a past end date as free', () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...handedOverBooking, plannedFrom: '2026-10-01T08:00:00.000Z', plannedTo: '2026-10-04T18:00:00.000Z' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    vi.mocked(loanerApi.useLoanerAvailability).mockReturnValue({
+      data: {
+        from: '2026-10-11T07:00:00.000Z',
+        to: '2026-10-11T16:00:00.000Z',
+        asOf: '2026-10-05T10:00:00.000Z',
+        data: [{ vehicle: mockFleetVehicle, available: false }],
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerAvailability>)
+    renderPage('/workshop/loaner-vehicles')
+
+    const row = screen.getByTestId('availability-row-loaner-1')
+    expect(within(row).getByText(/Überfällig bei Kunde seit/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Golf Ersatz buchen' })).not.toBeInTheDocument()
   })
 

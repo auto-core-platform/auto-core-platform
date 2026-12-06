@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
-import { availabilityPhase, buildAvailabilityRows, findBlockingBooking, loanerQuickRange } from './loaner-availability'
+import { availabilityKind, availabilityPhase, buildAvailabilityRows, findBlockingBooking, loanerQuickRange } from './loaner-availability'
 
 function booking(overrides: Partial<LoanerBooking>): LoanerBooking {
   return {
@@ -102,5 +102,37 @@ describe('buildAvailabilityRows', () => {
 
   it('WHEN there is no response THEN there are no rows', () => {
     expect(buildAvailabilityRows(undefined, [], window)).toEqual([])
+  })
+})
+
+describe('availabilityKind', () => {
+  const free = { available: true, vehicle: {} }
+  const busy = { available: false, vehicle: {} }
+  const handedOver = (plannedTo: string) => booking({ status: 'HANDED_OVER', plannedTo })
+  it.each([
+    ['free', free, undefined],
+    ['reserved', busy, booking({ status: 'RESERVED' })],
+    ['handed over, not yet due', busy, handedOver('2026-12-08T17:00:00.000Z')],
+    ['overdue', busy, handedOver('2026-12-05T17:00:00.000Z')],
+    ['maintenance', { available: false, vehicle: { status: 'MAINTENANCE' } }, undefined],
+    ['booked without a known booking', busy, undefined],
+  ] as const)('WHEN the vehicle is %s THEN the kind matches', (label, item, blocker) => {
+    const expected = {
+      free: 'free',
+      reserved: 'reserved',
+      'handed over, not yet due': 'reserved',
+      overdue: 'overdue',
+      maintenance: 'maintenance',
+      'booked without a known booking': 'busy',
+    }[label]
+    expect(availabilityKind(item, blocker, asOf)).toBe(expected)
+  })
+})
+
+describe('findBlockingBooking with several blockers', () => {
+  it('WHEN two bookings block THEN the one ending last is returned', () => {
+    const early = booking({ id: 'a', plannedTo: '2026-12-07T10:00:00.000Z' })
+    const late = booking({ id: 'b', plannedFrom: '2026-12-07T12:00:00.000Z', plannedTo: '2026-12-07T19:00:00.000Z' })
+    expect(findBlockingBooking([early, late], 'v1', window, asOf)).toBe(late)
   })
 })

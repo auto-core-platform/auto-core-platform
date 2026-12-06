@@ -13,15 +13,16 @@ import { createLoanerFleetActions, type LoanerActionContext } from '@/features/a
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNavigate } from 'react-router-dom'
 import type { LoanerAvailabilityResponse, LoanerBooking } from '@/api/loaner-vehicles'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   availabilityPhase,
+  availabilityKind,
   buildAvailabilityRows,
   loanerQuickRange,
+  type AvailabilityKind,
   type AvailabilityPhase,
 } from './loaner-availability'
 
@@ -33,26 +34,29 @@ type AvailabilityItem = LoanerAvailabilityResponse['data'][number]
 
 function useAvailabilityStatusText() {
   const { t } = useTranslation('workshop')
-  return (item: AvailabilityItem, blocker: LoanerBooking | undefined) => {
-    if (item.available) return t('loaner.availability.free')
-    if (blocker) {
-      return t('loaner.availability.busyBy', {
-        customer: getLoanerBookingCustomerLabel(blocker),
-        date: formatDateTime(blocker.plannedTo),
-      })
+  return (item: AvailabilityItem, blocker: LoanerBooking | undefined, asOf: Date) => {
+    const customer = blocker ? getLoanerBookingCustomerLabel(blocker) : ''
+    const date = blocker ? formatDateTime(blocker.plannedTo) : ''
+    const texts: Record<AvailabilityKind, string> = {
+      free: t('loaner.availability.free'),
+      reserved: t('loaner.availability.busyBy', { customer, date }),
+      overdue: t('loaner.availability.overdueAt', { customer, date }),
+      maintenance: t('loaner.availability.maintenance'),
+      busy: t('loaner.availability.busy'),
     }
-    if (item.vehicle.status === 'MAINTENANCE') return t('loaner.availability.maintenance')
-    return t('loaner.availability.busy')
+    return texts[availabilityKind(item, blocker, asOf)]
   }
 }
 
 function AvailabilityRow({
   item,
   blocker,
+  asOf,
   onBook,
 }: {
   item: AvailabilityItem
   blocker: LoanerBooking | undefined
+  asOf: Date
   onBook: () => void
 }) {
   const { t } = useTranslation('workshop')
@@ -73,9 +77,7 @@ function AvailabilityRow({
       label={t('loaner.availability.book')}
       aria-label={t('loaner.availability.bookAria', { name: item.vehicle.displayName })}
     />
-  ) : (
-    <Badge variant='secondary'>{t('loaner.availability.busyBadge')}</Badge>
-  )
+  ) : null
   return (
     <li
       data-testid={`availability-row-${item.vehicle.id}`}
@@ -83,7 +85,7 @@ function AvailabilityRow({
     >
       <div className='min-w-0'>
         <p className='font-medium'>{item.vehicle.displayName}</p>
-        <p className='text-sm text-muted-foreground'>{statusText(item, blocker)}</p>
+        <p className='text-sm text-muted-foreground'>{statusText(item, blocker, asOf)}</p>
       </div>
       {action}
     </li>
@@ -130,11 +132,12 @@ function AvailabilityList({
     empty: <AvailabilityMessage text={t('loaner.availability.empty')} />,
     list: (
       <ul className='space-y-2' aria-label={t('loaner.availability.title')}>
-        {rows.map(({ item, blocker }) => (
+        {rows.map(({ item, blocker, asOf }) => (
           <AvailabilityRow
             key={item.vehicle.id}
             item={item}
             blocker={blocker}
+            asOf={asOf}
             onBook={() => onBook(item.vehicle.id, range)}
           />
         ))}

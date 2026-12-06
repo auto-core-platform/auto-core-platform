@@ -1253,7 +1253,6 @@
       "free": "Frei",
       "busyBy": "Belegt: {{customer}} bis {{date}}",
       "busy": "Belegt",
-      "busyBadge": "Belegt",
       "maintenance": "In Wartung",
       "book": "Buchen",
       "bookAria": "{{name}} buchen",
@@ -1261,7 +1260,8 @@
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
       "empty": "Keine Ersatzfahrzeuge.",
-      "quickRange": "Schnellwahl"
+      "quickRange": "Schnellwahl",
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
     }
   },
   "taskList": {
