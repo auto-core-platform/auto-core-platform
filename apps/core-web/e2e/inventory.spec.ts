@@ -131,6 +131,48 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
 });
 
 /**
+ * AUT-1458: the brand picker in "Lagerartikel anlegen" lives in the `settings` namespace, which the
+ * inventory route does not load. Fresh page loads must still show translated copy, never raw keys.
+ */
+test.describe('Inventory — brand picker copy (AUT-1458)', () => {
+  const COPY = {
+    de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, placeholder: 'Marke wählen…', search: 'Marke suchen…', empty: 'Keine Marke gefunden.' },
+    en: { addTrigger: 'Item', placeholder: 'Select brand...', search: 'Search brand...', empty: 'No brand found.' },
+  } as const;
+
+  for (const language of ['de', 'en'] as const) {
+    test(`WHEN the add-item dialog opens on a fresh /inventory load (${language}) THEN the brand picker is translated`, async ({
+      page,
+    }, testInfo) => {
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      });
+      await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      });
+      await page.goto('/inventory');
+      await page.locator('[data-table-row="true"]').first().waitFor();
+
+      await page.getByRole('button', { name: COPY[language].addTrigger }).click();
+      const dialog = page.getByRole('dialog');
+      const trigger = dialog.getByRole('combobox');
+      await expect(trigger).toHaveText(COPY[language].placeholder);
+
+      await trigger.click();
+      await expect(page.getByPlaceholder(COPY[language].search)).toBeVisible();
+      await expect(page.getByText(COPY[language].empty)).toBeVisible();
+      await expect(page.locator('body')).not.toContainText('brands.combobox');
+      await testInfo.attach(`aut-1458-brand-picker-${language}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+});
+
+/**
  * Infinite-scroll pilot (AUT-890, ADR-0035): the parts list scrolls in blocks of 50 on the cursor sorts (sku, name,
  * price), shows a capped match count and stops at 2,000 loaded rows. Demo data only, every API response is mocked.
  */
