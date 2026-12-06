@@ -34,18 +34,19 @@ interface QuickRegisterCustomerMatchProps {
     onChoose: (choice: CustomerMatchChoice) => void
 }
 
-/** Asks whether to use the customer behind the email or create a new one; scrolls itself into view and takes focus. */
+/** Asks whether to use the customer behind the email or create a new one; scrolls the whole prompt into view and focuses the first button. */
 export function QuickRegisterCustomerMatch({ candidate, disabled, onChoose }: QuickRegisterCustomerMatchProps) {
     const { t } = useTranslation('workshop')
+    const containerRef = useRef<HTMLDivElement>(null)
     const useExistingRef = useRef<HTMLButtonElement>(null)
     useEffect(() => {
         if (!candidate) return
-        useExistingRef.current?.scrollIntoView?.({ block: 'nearest' })
+        containerRef.current?.scrollIntoView?.({ block: 'start' })
         useExistingRef.current?.focus({ preventScroll: true })
     }, [candidate])
     if (!candidate) return null
     return (
-        <div role="alert" data-testid="customer-match" className="space-y-2 rounded-md border border-warning/50 p-3 text-sm">
+        <div ref={containerRef} role="alert" data-testid="customer-match" className="scroll-mt-16 space-y-2 rounded-md border border-warning/50 p-3 text-sm">
             <p className="font-medium">{t('quickRegister.match.title')}</p>
             <p>{candidate.phone ? `${candidate.name}, ${candidate.phone}` : candidate.name}</p>
             <div className="flex flex-col gap-2 sm:flex-row">

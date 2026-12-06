@@ -43,10 +43,10 @@ test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
     const { dialog, copy } = await submitWithSharedEmail(page, 'de')
 
     const match = dialog.getByTestId('customer-match')
-    await expect(match).toBeInViewport()
-    await expect(match).toContainText('Max Mustermann, +43 664 1234567')
-    await expect(match.getByRole('button', { name: copy.match.useExisting })).toBeInViewport()
-    await expect(match.getByRole('button', { name: copy.match.createNew })).toBeInViewport()
+    await expect(match.getByText(copy.match.title)).toBeInViewport({ ratio: 1 })
+    await expect(match.getByText('Max Mustermann, +43 664 1234567')).toBeInViewport({ ratio: 1 })
+    await expect(match.getByRole('button', { name: copy.match.useExisting })).toBeInViewport({ ratio: 1 })
+    await expect(match.getByRole('button', { name: copy.match.createNew })).toBeInViewport({ ratio: 1 })
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('customerId')
     await expect(dialog.getByLabel(copy.firstName, { exact: true })).toHaveValue('Susanne')
@@ -98,8 +98,9 @@ test.describe('AUT-1943: EN', () => {
     const { dialog, copy } = await submitWithSharedEmail(page, 'en')
 
     const match = dialog.getByTestId('customer-match')
-    await expect(match.getByRole('button', { name: copy.match.useExisting })).toBeInViewport()
-    await expect(match).toContainText(copy.match.title)
+    await expect(match.getByText(copy.match.title)).toBeInViewport({ ratio: 1 })
+    await expect(match.getByText('Max Mustermann, +43 664 1234567')).toBeInViewport({ ratio: 1 })
+    await expect(match.getByRole('button', { name: copy.match.useExisting })).toBeInViewport({ ratio: 1 })
     expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
     await testInfo.attach('quick-register-email-match-en-375', {
       body: await page.screenshot(),
