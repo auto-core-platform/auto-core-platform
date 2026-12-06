@@ -175,7 +175,8 @@
     "unassigned": "Unassigned",
     "reassign": {
       "title": "Reassign",
-      "hint": "Mechanic or bay inactive or unknown."
+      "hintAria": "About Reassign",
+      "info": "Mechanic or bay inactive or unknown."
     },
     "emptyColumn": "No orders",
     "emptyResources": {

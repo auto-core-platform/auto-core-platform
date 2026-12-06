@@ -175,7 +175,8 @@
     "unassigned": "Nicht zugewiesen",
     "reassign": {
       "title": "Neu zuweisen",
-      "hint": "Mechaniker oder Hebebühne inaktiv oder unbekannt."
+      "hintAria": "Hinweis zu „Neu zuweisen“",
+      "info": "Mechaniker oder Hebebühne inaktiv oder unbekannt."
     },
     "emptyColumn": "Keine Aufträge",
     "emptyResources": {

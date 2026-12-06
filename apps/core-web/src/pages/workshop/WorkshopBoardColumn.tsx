@@ -2,6 +2,7 @@ import { useDroppable } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -49,7 +50,7 @@ export function WorkshopBoardColumn({
       data-testid={`board-column-${boardColumnTestId(id)}`}
       className={`${workshopBoardColumnClassName} ${
         isReassign
-          ? 'border-warning/40 bg-warning/10'
+          ? 'border-2 border-foreground/40'
           : isOver
             ? 'border-muted-foreground/60 bg-muted'
             : 'border-border'
@@ -57,15 +58,16 @@ export function WorkshopBoardColumn({
     >
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
         <span className="text-sm font-semibold text-foreground">{label}</span>
+        {isReassign && (
+          <InfoHint label={t('board.reassign.hintAria')} side="bottom">
+            {t('board.reassign.info')}
+          </InfoHint>
+        )}
         {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
         <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
           {orders.length}
         </span>
       </div>
-
-      {isReassign && (
-        <p className="px-3 pt-2 text-xs text-muted-foreground">{t('board.reassign.hint')}</p>
-      )}
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => (
