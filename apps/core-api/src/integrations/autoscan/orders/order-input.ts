@@ -7,10 +7,11 @@ import { orderRefusal } from './order-errors.js';
 export function readQuantity(
   request: Record<string, unknown>,
   key: string,
+  invalid: () => Error = () => orderRefusal('INVALID_QUANTITY'),
 ): Prisma.Decimal {
   const text = readString(request, key)?.trim().replace(',', '.');
   if (!text || !/^\d+(\.\d+)?$/.test(text)) {
-    throw orderRefusal('INVALID_QUANTITY');
+    throw invalid();
   }
   return new Prisma.Decimal(text).toDecimalPlaces(3);
 }

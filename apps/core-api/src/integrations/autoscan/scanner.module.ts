@@ -1,8 +1,14 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createArticleHandlers } from './articles/article-handlers.js';
+import { createTransferHandlers } from './articles/transfer-handlers.js';
+import { ScannerTransferService } from './articles/scanner-transfer.service.js';
+import { InventoryModule } from '../../inventory/inventory.module.js';
 import { createDepotHandlers } from './depot/depot-handlers.js';
 import { ScannerDepotReadService } from './depot/depot-read.service.js';
 import { ScannerDepotWriteService } from './depot/depot-write.service.js';
+import { createInventoryHandlers } from './inventory/inventory-handlers.js';
+import { ScannerInventoryReadService } from './inventory/inventory-read.service.js';
+import { ScannerInventoryWriteService } from './inventory/inventory-write.service.js';
 import { createOrderHandlers } from './orders/order-handlers.js';
 import { ScannerOrderReadService } from './orders/order-read.service.js';
 import { ScannerOrderWriteService } from './orders/order-write.service.js';
@@ -39,6 +45,7 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     PrismaModule,
     CommonModule,
     AuditModule,
+    InventoryModule,
     TyreStorageModule,
     WorkshopModule,
   ],
@@ -48,33 +55,44 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     AutoscanSoapService,
     ScannerLocaleService,
     ScannerArticleReadService,
+    ScannerTransferService,
     ScannerDepotReadService,
     ScannerDepotWriteService,
     ScannerOrderReadService,
     ScannerOrderWriteService,
+    ScannerInventoryReadService,
+    ScannerInventoryWriteService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
       useFactory: (
         runner: ScannerSiteRunner,
         reader: ScannerArticleReadService,
+        transfers: ScannerTransferService,
         depotReader: ScannerDepotReadService,
         depotWriter: ScannerDepotWriteService,
         orderReader: ScannerOrderReadService,
         orderWriter: ScannerOrderWriteService,
+        inventoryReader: ScannerInventoryReadService,
+        inventoryWriter: ScannerInventoryWriteService,
         locales: ScannerLocaleService,
       ): ScannerOperationHandler[] => [
         ...createArticleHandlers(runner, reader),
+        ...createTransferHandlers(runner, reader, transfers),
         ...createDepotHandlers(runner, depotReader, depotWriter),
         ...createOrderHandlers(runner, orderReader, orderWriter, locales),
+        ...createInventoryHandlers(runner, inventoryReader, inventoryWriter),
       ],
       inject: [
         ScannerSiteRunner,
         ScannerArticleReadService,
+        ScannerTransferService,
         ScannerDepotReadService,
         ScannerDepotWriteService,
         ScannerOrderReadService,
         ScannerOrderWriteService,
+        ScannerInventoryReadService,
+        ScannerInventoryWriteService,
         ScannerLocaleService,
       ],
     },

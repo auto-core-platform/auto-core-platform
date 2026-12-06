@@ -40,6 +40,22 @@
       "sequence": ["StatusCode", "Message", "DisplayMessage", "Articles"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage", "Articles"]
     },
+    "TransferArticleResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
+    "UpdateStorageForArticleResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
+    "RemoveStorageAssignmentFromArticleResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
+    "RemoveArticleFromStorageResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
     "GetStorageInfoResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage", "StorageInfo"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage", "StorageInfo"]
@@ -628,6 +644,183 @@
       "mandatory": ["StatusCode", "Message", "DisplayMessage"]
     },
     "FinishCustomerOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "InventoryAcquisitionLineItem": {
+      "sequence": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Article",
+        "Id",
+        "StorageCode",
+        "DescriptiveStorageCode",
+        "StorageName",
+        "IsAcquired",
+        "Lot",
+        "AdditionalInfo"
+      ],
+      "mandatory": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Article",
+        "Id",
+        "StorageCode",
+        "DescriptiveStorageCode",
+        "StorageName",
+        "IsAcquired",
+        "AdditionalInfo"
+      ],
+      "children": {
+        "Article": "LineItemArticleInfo"
+      }
+    },
+    "ArrayOfInventoryAcquisitionLineItem": {
+      "sequence": ["InventoryAcquisitionLineItem"],
+      "mandatory": ["InventoryAcquisitionLineItem"],
+      "children": {
+        "InventoryAcquisitionLineItem": "InventoryAcquisitionLineItem"
+      }
+    },
+    "InventoryAcquisition": {
+      "sequence": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "Description",
+        "AcquisitionDate",
+        "PersonTakingInventory",
+        "SupportsInit",
+        "SupportsAddLineItem",
+        "InventoryAcquisitionLineItems"
+      ],
+      "mandatory": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "Description",
+        "AcquisitionDate",
+        "PersonTakingInventory",
+        "SupportsInit",
+        "SupportsAddLineItem",
+        "InventoryAcquisitionLineItems"
+      ],
+      "children": {
+        "InventoryAcquisitionLineItems": "ArrayOfInventoryAcquisitionLineItem"
+      }
+    },
+    "InventoryAcquisitionSummary": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "Description",
+        "AcquisitionDate",
+        "PersonTakingInventory",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit"
+      ],
+      "mandatory": [
+        "Number",
+        "DescriptiveNumber",
+        "Description",
+        "AcquisitionDate",
+        "PersonTakingInventory",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit"
+      ]
+    },
+    "ArrayOfInventoryAcquisitionSummary": {
+      "sequence": ["InventoryAcquisitionSummary"],
+      "mandatory": ["InventoryAcquisitionSummary"],
+      "children": {
+        "InventoryAcquisitionSummary": "InventoryAcquisitionSummary"
+      }
+    },
+    "GetInventoryAcquisitionResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "InventoryAcquisition"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "InventoryAcquisition"
+      ],
+      "children": {
+        "InventoryAcquisition": "InventoryAcquisition"
+      }
+    },
+    "InitInventoryAcquisitionResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "InventoryAcquisition"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "InventoryAcquisition"
+      ],
+      "children": {
+        "InventoryAcquisition": "InventoryAcquisition"
+      }
+    },
+    "GetInventoryAcquisitionSummariesResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "InventoryAcquisitionSummaries"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "InventoryAcquisitionSummaries"
+      ],
+      "children": {
+        "InventoryAcquisitionSummaries": "ArrayOfInventoryAcquisitionSummary"
+      }
+    },
+    "AddInventoryAcquisitionLineItemResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "LineItem"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "LineItem"],
+      "children": {
+        "LineItem": "InventoryAcquisitionLineItem"
+      }
+    },
+    "UpdateInventoryAcquisitionLineItemResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "RelatedLineItems"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "RelatedLineItems"
+      ],
+      "children": {
+        "LineItem": "InventoryAcquisitionLineItem",
+        "RelatedLineItems": "ArrayOfInventoryAcquisitionLineItem"
+      }
+    },
+    "FinishInventoryAcquisitionResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage"]
     }

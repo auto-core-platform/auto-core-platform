@@ -46,6 +46,7 @@ export class WebhookSenderService {
     secrets: readonly string[],
     body: string,
     now: Date = new Date(),
+    messageId: string = `msg_${randomUUID()}`,
   ): Promise<WebhookSendResult> {
     const target = checkWebhookUrl(rawUrl);
     if (!target.ok) {
@@ -61,7 +62,7 @@ export class WebhookSenderService {
       return address;
     }
 
-    const signature = signWebhook(secrets, `msg_${randomUUID()}`, now, body);
+    const signature = signWebhook(secrets, messageId, now, body);
     try {
       const { status } = await this.network.post({
         address,

@@ -1,4 +1,4 @@
-export type ServiceJobPolicy = 'workshop-estimate-decided';
+export type ServiceJobPolicy = 'workshop-estimate-decided' | 'webhook-fanout';
 
 export type TenantAuthenticatedUser = {
   userId: string;
