@@ -2,11 +2,43 @@ import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import {
-  resolvePickLineError,
-  type PickLineError,
-  type WorkshopRequiredPartLine,
-} from '@/features/workshop/pick-utils'
+import { normalizeApiError } from '@/api/api-error'
+import type { WorkshopRequiredPartLine } from '@/features/workshop/pick-utils'
+
+export interface PickLineError {
+  lineId: string
+  /** Whole units that can still be picked; null when the server did not say or nothing is left. */
+  available: number | null
+}
+
+const PICK_LINE_ERROR_CODES = new Set([
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_STAGING_INCOMPLETE',
+  'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+])
+
+/** Maps a coded pick failure to the drawer row it concerns (by line id, else by part number). */
+function resolvePickLineError(
+  error: unknown,
+  lines: WorkshopRequiredPartLine[],
+): PickLineError | null {
+  const normalized = normalizeApiError(error)
+  if (!normalized?.code || !PICK_LINE_ERROR_CODES.has(normalized.code)) return null
+  const { lineId, itemNo, available } = normalized.params
+  const line = lines.find(
+    (candidate) =>
+      candidate.workshopTaskLineItemId === lineId || (!lineId && candidate.itemNo === itemNo),
+  )
+  if (!line) return null
+  // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
+  // available quantity cannot be attributed to one line, so mark the row but do not offer a quantity.
+  const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
+  const whole = Math.floor(Number(available))
+  return {
+    lineId: line.workshopTaskLineItemId,
+    available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,
+  }
+}
 
 export interface PickFailureContext {
   error: unknown

@@ -10,11 +10,11 @@ const lines = [
 ]
 const apiError = (status: number, body: Record<string, unknown>) => ({ response: { status, data: body } })
 
-function setup(error: unknown) {
+function setup(error: unknown, candidates: typeof lines = lines) {
   const context = {
     error,
     orderId: 'order-1',
-    lines,
+    lines: candidates,
     texts: { conflict: 'conflict', notFound: 'notFound', failed: 'failed' },
     queryClient: { invalidateQueries: vi.fn() } as unknown as PickFailureContext['queryClient'],
     onClose: vi.fn(),
@@ -51,5 +51,37 @@ describe('handlePickFailure', () => {
     const context = setup(apiError(422, { code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE' }))
     expect(context.onLineError).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('marking the failed line', () => {
+  function lineErrorOf(body: Record<string, unknown>, candidates: typeof lines) {
+    const context = { ...setup(apiError(422, body), candidates) }
+    const [call] = context.onLineError.mock.calls
+    return call ? { lineId: call[0].lineId, available: call[0].available } : null
+  }
+
+  it('marks the line and offers the reserved quantity', () => {
+    expect(
+      lineErrorOf({ code: 'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED', lineId: 'line-1', itemNo: 'OIL-1', requested: '2', available: '1' }, lines),
+    ).toEqual({ lineId: 'line-1', available: 1 })
+  })
+
+  it('finds the line by part number when only the stock is short', () => {
+    expect(
+      lineErrorOf({ code: 'WORKSHOP_PICK_INSUFFICIENT_STOCK', itemNo: 'OIL-1', requested: '2', available: '0' }, lines),
+    ).toEqual({ lineId: 'line-1', available: null })
+  })
+
+  it('offers no quantity when several lines share the short part', () => {
+    const twoLines = [...lines, { ...lines[0], workshopTaskLineItemId: 'line-2' }]
+    expect(
+      lineErrorOf({ code: 'WORKSHOP_PICK_INSUFFICIENT_STOCK', itemNo: 'OIL-1', requested: '2', available: '1' }, twoLines),
+    ).toEqual({ lineId: 'line-1', available: null })
+  })
+
+  it('ignores other errors and unknown lines', () => {
+    expect(lineErrorOf({ code: 'HTTP_422' }, lines)).toBeNull()
+    expect(lineErrorOf({ code: 'WORKSHOP_PICK_STAGING_INCOMPLETE', lineId: 'other', itemNo: 'X' }, lines)).toBeNull()
   })
 })

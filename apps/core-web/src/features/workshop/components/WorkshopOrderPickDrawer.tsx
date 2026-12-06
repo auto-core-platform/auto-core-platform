@@ -42,7 +42,7 @@ import {
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
-import type { PickLineError } from '@/features/workshop/pick-utils'
+import type { PickLineError } from '@/features/workshop/pick-failure'
 import {
   getRequiredPartLines,
   getTotalRequiredQuantity,

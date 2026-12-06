@@ -3,7 +3,6 @@ import type {
   WorkshopOrderStatus,
 } from '@/api/types'
 import { i18n } from '@/lib/i18n'
-import { normalizeApiError } from '@/api/api-error'
 
 export const PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES = new Set<WorkshopOrderStatus>([
   'INTAKE',
@@ -88,39 +87,4 @@ export function hasOpenPickQuantity(order: WorkshopOrder | null | undefined): bo
 
 export function getTotalRequiredQuantity(lines: WorkshopRequiredPartLine[]): number {
   return lines.reduce((sum, line) => sum + line.requiredQuantity, 0)
-}
-
-export interface PickLineError {
-  lineId: string
-  /** Whole units that can still be picked; null when the server did not say or nothing is left. */
-  available: number | null
-}
-
-const PICK_LINE_ERROR_CODES = new Set([
-  'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
-  'WORKSHOP_PICK_STAGING_INCOMPLETE',
-  'WORKSHOP_PICK_INSUFFICIENT_STOCK',
-])
-
-/** Maps a coded pick failure to the drawer row it concerns (by line id, else by part number). */
-export function resolvePickLineError(
-  error: unknown,
-  lines: WorkshopRequiredPartLine[],
-): PickLineError | null {
-  const normalized = normalizeApiError(error)
-  if (!normalized?.code || !PICK_LINE_ERROR_CODES.has(normalized.code)) return null
-  const { lineId, itemNo, available } = normalized.params
-  const line = lines.find(
-    (candidate) =>
-      candidate.workshopTaskLineItemId === lineId || (!lineId && candidate.itemNo === itemNo),
-  )
-  if (!line) return null
-  // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
-  // available quantity cannot be attributed to one line, so mark the row but do not offer a quantity.
-  const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
-  const whole = Math.floor(Number(available))
-  return {
-    lineId: line.workshopTaskLineItemId,
-    available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,
-  }
 }
