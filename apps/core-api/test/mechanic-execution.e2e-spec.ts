@@ -531,7 +531,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
   it('POST /tasks/:taskId/parts links a known part number to the catalog article', async () => {
     const sku = `OF-LINK-${Date.now()}`;
-    const article = await basePrisma.catalogItem.create({
+    const article = await prisma.catalogItem.create({
       data: {
         tenant_id: tenantId,
         sku,
@@ -549,7 +549,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body.partExecutionStatus).toBe('PENDING_PICK');
     expect(res.body.itemNo).toBe(sku);
     expect(res.body).not.toHaveProperty('unitPrice');
-    const line = await basePrisma.workshopTaskLineItem.findUniqueOrThrow({
+    const line = await prisma.workshopTaskLineItem.findUniqueOrThrow({
       where: { id: res.body.id },
     });
     expect(line.catalog_item_id).toBe(article.id);
