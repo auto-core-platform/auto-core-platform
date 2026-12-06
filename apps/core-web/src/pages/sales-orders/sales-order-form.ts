@@ -31,3 +31,26 @@ export type SalesOrderPayload = {
 export function calculateOrderTotal(items: SalesOrderItemForm[]) {
   return items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
 }
+
+export type SalesOrderLineErrorKey = 'descriptionRequired' | 'quantityPositive' | 'priceNegative'
+
+export interface SalesOrderLineErrors {
+  description?: SalesOrderLineErrorKey
+  quantity?: SalesOrderLineErrorKey
+  unit_price?: SalesOrderLineErrorKey
+}
+
+/** Mirrors the API rules: description not blank, quantity > 0, unit price >= 0. */
+export function getLineErrors(item: SalesOrderItemForm): SalesOrderLineErrors {
+  const errors: SalesOrderLineErrors = {}
+  if (String(item.description ?? '').trim() === '') errors.description = 'descriptionRequired'
+  const quantity = Number(item.quantity)
+  if (!Number.isFinite(quantity) || quantity <= 0) errors.quantity = 'quantityPositive'
+  const price = Number(item.unit_price)
+  if (!Number.isFinite(price) || price < 0) errors.unit_price = 'priceNegative'
+  return errors
+}
+
+export function hasInvalidLines(items: SalesOrderItemForm[]): boolean {
+  return items.some((item) => Object.keys(getLineErrors(item)).length > 0)
+}

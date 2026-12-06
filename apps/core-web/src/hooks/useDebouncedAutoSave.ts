@@ -5,7 +5,7 @@ import { getErrorMessage, isAbortError } from '@/lib/error-utils'
 
 export const DOCUMENT_AUTOSAVE_DEBOUNCE_MS = 750
 
-export type DocumentSaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+export type DocumentSaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'invalid'
 
 export type DebouncedAutoSaveTriggerOptions = {
   immediate?: boolean
@@ -108,6 +108,12 @@ export function useDebouncedAutoSave<TSnapshot>({
     setSaveStatus('saved')
   }, [])
 
+  /** Input is not saveable: drop any pending save and show "not saved" instead of a stale "saved". */
+  const markInvalid = useCallback(() => {
+    clearPendingSave()
+    setSaveStatus('invalid')
+  }, [clearPendingSave])
+
   return {
     saveStatus,
     triggerAutoSave,
@@ -115,5 +121,6 @@ export function useDebouncedAutoSave<TSnapshot>({
     abortInFlightSave,
     markIdle,
     markSaved,
+    markInvalid,
   }
 }

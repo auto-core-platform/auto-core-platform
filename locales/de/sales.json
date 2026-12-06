@@ -211,7 +211,12 @@
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
-      "rowNumber": "#"
+      "rowNumber": "#",
+      "errors": {
+        "descriptionRequired": "Beschreibung fehlt",
+        "quantityPositive": "Menge muss größer als 0 sein",
+        "priceNegative": "Preis darf nicht negativ sein"
+      }
     }
   },
   "invoiceEditor": {

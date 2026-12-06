@@ -16,7 +16,7 @@ import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, InventoryItem } from '@/api/types'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, type SalesOrderForm } from './sales-order-form'
+import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 
@@ -33,6 +33,13 @@ function LineRow({
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
+  const errors = getLineErrors(form.watch(`items.${index}`))
+  const fieldError = (key: keyof typeof errors) =>
+    errors[key] ? (
+      <p role="alert" className="mt-1 text-xs text-destructive">
+        {t(`orders.create.errors.${errors[key]}`)}
+      </p>
+    ) : null
   const label = description
     ? t('orders.create.lineNamed', { description, index: index + 1 })
     : t('orders.create.lineLabel', { index: index + 1 })
@@ -41,20 +48,36 @@ function LineRow({
     <TableRow>
       <TableCell className="text-muted-foreground">{index + 1}</TableCell>
       <TableCell>
-        <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => <Input {...field} />} />
+        <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
+            <>
+              <Input {...field} aria-invalid={Boolean(errors.description)} />
+              {fieldError('description')}
+            </>
+          )}
+        />
       </TableCell>
       <TableCell>
         <FormField
           control={form.control}
           name={`items.${index}.quantity`}
-          render={({ field }) => <Input type="number" min="1" {...field} />}
+          render={({ field }) => (
+            <>
+              <Input type="number" min="0.001" step="any" {...field} aria-invalid={Boolean(errors.quantity)} />
+              {fieldError('quantity')}
+            </>
+          )}
         />
       </TableCell>
       <TableCell>
         <FormField
           control={form.control}
           name={`items.${index}.unit_price`}
-          render={({ field }) => <Input type="number" step="0.01" {...field} />}
+          render={({ field }) => (
+            <>
+              <Input type="number" step="0.01" min="0" {...field} aria-invalid={Boolean(errors.unit_price)} />
+              {fieldError('unit_price')}
+            </>
+          )}
         />
       </TableCell>
       <TableCell className="font-medium">

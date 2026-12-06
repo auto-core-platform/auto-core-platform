@@ -262,3 +262,53 @@ test.describe('Sales order editor save (AUT-1202)', () => {
     })
   })
 })
+
+test.describe('Sales order line validation (AUT-1616)', () => {
+  test.use({ viewport: PHONE })
+
+  for (const scenario of [
+    { name: 'quantity', value: '-3', error: deSales.orders.create.errors.quantityPositive, shot: 'sales-order-line-quantity-invalid-de-375' },
+    { name: 'price', value: '-10', error: deSales.orders.create.errors.priceNegative, shot: 'sales-order-line-price-invalid-de-375' },
+  ]) {
+    test(`invalid ${scenario.name} shows a field error and sends no PATCH at 375px`, async ({ page }, testInfo) => {
+      const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+      const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
+      const patchBodies: unknown[] = []
+      const saved = () => ({
+        ...createMockSalesOrder({ id: 'so-edit-1', order_number: 'SO-2026-0600', status: 'DRAFT', customer }),
+        items: [{ id: 'line-1' }],
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+        route.fulfill({ json: createMockListResponse([customer]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+        route.fulfill({ json: createMockListResponse([part]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 201, json: saved() })
+          : route.fulfill({ json: createMockListResponse([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-edit-1'), async (route) => {
+        if (route.request().method() === 'PATCH') patchBodies.push(route.request().postDataJSON())
+        await route.fulfill({ json: saved() })
+      })
+
+      await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+      await page.getByRole('combobox').first().click()
+      await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+      const created = page.waitForResponse((res) => res.request().method() === 'POST')
+      await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+      await page.getByRole('option', { name: /OIL-1/ }).click()
+      await created
+
+      const input = page.locator('input[type="number"]').nth(scenario.name === 'quantity' ? 0 : 1)
+      await input.fill(scenario.value)
+      await expect(page.getByRole('alert').filter({ hasText: scenario.error })).toBeVisible()
+      await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+      await page.waitForTimeout(1500)
+      expect(patchBodies).toHaveLength(0)
+      await testInfo.attach(scenario.shot, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
