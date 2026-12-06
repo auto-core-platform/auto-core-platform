@@ -133,6 +133,7 @@
     "DEFAULT_LOCATION_HOLDS_STOCK": "The default bin still holds stock of this item.",
     "DEVICE_BINDING_MISMATCH": "Device binding mismatch.",
     "DRY_RUN_NOT_SUPPORTED": "Dry run not supported.",
+    "DUNNING_BLOCK_REASON_REQUIRED": "A dunning block requires a reason.",
     "DUPLICATE_CUSTOMER": "Duplicate customer.",
     "DUPLICATE_VEHICLE": "Duplicate vehicle.",
     "DURATION_REQUIRED": "A duration is required for this service.",

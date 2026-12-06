@@ -44,6 +44,7 @@ import { createVehiclePickerlContactAction, createVehicleRowActions } from './ve
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
+import { createInventoryCountCreateAction, createInventoryCountDetailActions } from './inventory-count-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
 import { createTyrePrepareActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
@@ -177,6 +178,8 @@ describe('entity action registry helpers', () => {
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
+      createInventoryCountCreateAction(passthroughT as TFunction<'inventory'>),
+      ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),

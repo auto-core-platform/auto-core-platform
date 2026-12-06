@@ -536,6 +536,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.vehicleParty.deleteMany({});
   await tenantPrisma.vehicleNotice.deleteMany({});
   await tenantPrisma.pickerlContactLog.deleteMany({});
+  await tenantPrisma.customerDunningBlock.deleteMany({});
+  await tenantPrisma.invoiceDunningState.deleteMany({});
   await tenantPrisma.customerNote.deleteMany({});
   await tenantPrisma.vehicleInspectionRecord.deleteMany({});
   await tenantPrisma.inspectionExchangeEvent.deleteMany({});
@@ -743,6 +745,10 @@ export async function cleanupTestTenantGraph(
   }
   await prisma.$executeRawUnsafe(
     `DELETE FROM import_sources WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM domain_event_consumer_progress WHERE tenant_id = $1`,
     tenantId,
   );
   await prisma.tenant.deleteMany({ where: { id: tenantId } });
