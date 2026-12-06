@@ -38643,6 +38643,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stock item of a new PART line (from the line search). Omit for a free-text part."
+          },
           "standardAw": {
             "type": "number",
             "minimum": 0

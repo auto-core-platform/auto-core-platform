@@ -23,6 +23,7 @@ import {
   executeTaskUpdateTransaction,
   handleTaskLineItemsError,
   recalculateAndApplyOrderStatus,
+  validateCatalogItemIds,
   validateLaborOperationIds,
   validateTaskForLineItemReplacement,
 } from './workshop-task.helpers.js';
@@ -207,6 +208,7 @@ export async function runWorkshopTaskLineItemReplacement(
     taskId,
   });
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
+  await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
 
   try {
     await deps.prisma.$transaction(async (tx) => {

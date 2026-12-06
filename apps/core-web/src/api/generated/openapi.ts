@@ -11579,6 +11579,11 @@ export interface components {
             grossUnitPrice?: number | null;
             /** Format: uuid */
             laborOperationId?: string;
+            /**
+             * Format: uuid
+             * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
+             */
+            catalogItemId?: string;
             standardAw?: number;
             actualHours?: number;
             internalCostRate?: number;

@@ -93,6 +93,38 @@ export async function validateLaborOperationIds(
   }
 }
 
+export async function validateCatalogItemIds(
+  prisma: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): Promise<void> {
+  const catalogItemIds = [
+    ...new Set(
+      items
+        .filter((i) => !i.id && i.type === WorkshopLineItemType.PART)
+        .map((i) => i.catalogItemId)
+        .filter((id): id is string => !!id),
+    ),
+  ];
+
+  if (catalogItemIds.length === 0) {
+    return;
+  }
+
+  const foundCount = await prisma.catalogItem.count({
+    where: {
+      id: { in: catalogItemIds },
+      tenant_id: tenantId,
+    },
+  });
+
+  if (foundCount !== catalogItemIds.length) {
+    throw new BadRequestException(
+      'Invalid catalogItemId: one or more stock items were not found within this tenant scope',
+    );
+  }
+}
+
 export interface IncrementTaskLineItemsVersionParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
@@ -466,12 +498,20 @@ export function buildNewTaskLineItemRecord(
 ): Prisma.WorkshopTaskLineItemCreateManyInput {
   const lineType = resolveWorkshopLineItemType(item.type);
   const isLabor = lineType === WorkshopLineItemType.LABOR;
+  const catalogItemId =
+    lineType === WorkshopLineItemType.PART
+      ? (item.catalogItemId ?? null)
+      : null;
   return {
     id: item.id ?? randomUUID(),
     tenant_id: tenantId,
     workshop_task_id: taskId,
     type: lineType,
-    part_execution_status: partExecutionStatusForNewLine(lineType),
+    catalog_item_id: catalogItemId,
+    part_execution_status: partExecutionStatusForNewLine(
+      lineType,
+      catalogItemId,
+    ),
     item_no: item.itemNo,
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),

@@ -30,6 +30,7 @@ import {
   resolveDefaultTaskScheduledDate,
   resolveOrderStatusConflict,
   updateExistingTaskLineItems,
+  validateCatalogItemIds,
 } from './workshop-task.helpers.js';
 
 describe('workshop-task.helpers', () => {
@@ -163,6 +164,90 @@ describe('workshop-task.helpers', () => {
       expect(record.type).toBe(WorkshopLineItemType.FEE);
       expect(record.part_execution_status).toBeNull();
       expect(record.labor_operation_id).toBeNull();
+    });
+
+    it('links a part from the line search to its stock item and queues it for picking', () => {
+      const record = buildNewTaskLineItemRecord('ten-1', 'task-1', {
+        type: WorkshopLineItemType.PART,
+        itemNo: 'BP-1014-ZF',
+        description: 'ZF · Brake Pads',
+        qty: 2,
+        unitPrice: 74,
+        catalogItemId: 'cat-1',
+      });
+
+      expect(record.catalog_item_id).toBe('cat-1');
+      expect(record.part_execution_status).toBe(
+        WorkshopPartLineExecutionStatus.PENDING_PICK,
+      );
+    });
+
+    it('keeps a free-text part without stock link and pick status', () => {
+      const record = buildNewTaskLineItemRecord('ten-1', 'task-1', {
+        type: WorkshopLineItemType.PART,
+        itemNo: 'FREE',
+        description: 'Freitext',
+        qty: 1,
+        unitPrice: 5,
+      });
+
+      expect(record.catalog_item_id).toBeNull();
+      expect(record.part_execution_status).toBeNull();
+    });
+
+    it('ignores a stock link on non-part lines', () => {
+      const record = buildNewTaskLineItemRecord('ten-1', 'task-1', {
+        type: WorkshopLineItemType.FEE,
+        itemNo: 'LEIH',
+        description: 'Leihwagen',
+        qty: 1,
+        unitPrice: 45,
+        catalogItemId: 'cat-1',
+      });
+
+      expect(record.catalog_item_id).toBeNull();
+    });
+  });
+
+  describe('validateCatalogItemIds', () => {
+    const partItem = {
+      type: WorkshopLineItemType.PART,
+      itemNo: 'BP',
+      description: 'Pads',
+      qty: 1,
+      unitPrice: 1,
+      catalogItemId: 'cat-1',
+    };
+
+    it('counts stock items within the tenant scope', async () => {
+      const count = jest.fn().mockResolvedValue(1);
+      await validateCatalogItemIds(
+        { catalogItem: { count } } as never,
+        'ten-1',
+        [partItem],
+      );
+      expect(count).toHaveBeenCalledWith({
+        where: { id: { in: ['cat-1'] }, tenant_id: 'ten-1' },
+      });
+    });
+
+    it('rejects a stock item outside the tenant', async () => {
+      const count = jest.fn().mockResolvedValue(0);
+      await expect(
+        validateCatalogItemIds({ catalogItem: { count } } as never, 'ten-1', [
+          partItem,
+        ]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('skips the lookup for free-text parts', async () => {
+      const count = jest.fn();
+      await validateCatalogItemIds(
+        { catalogItem: { count } } as never,
+        'ten-1',
+        [{ ...partItem, catalogItemId: undefined }],
+      );
+      expect(count).not.toHaveBeenCalled();
     });
   });
 

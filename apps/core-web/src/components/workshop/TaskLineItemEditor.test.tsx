@@ -130,6 +130,59 @@ describe('TaskLineItemEditor labor metadata', () => {
     ).toBeInTheDocument()
   })
 
+  it('stages a searched part with its stock item and marks lines without one as free text', async () => {
+    vi.useFakeTimers()
+    await changeUiLanguage('de')
+    const onLineItemsChange = vi.fn()
+    ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (query: string) => ({
+        data: {
+          labor: [],
+          parts: query.length >= 2
+            ? [
+                {
+                  id: 'cat-1',
+                  supplierPartNumber: 'BP-1014-ZF',
+                  brand: 'ZF',
+                  description: 'Brake Pads',
+                  retailPrice: 74,
+                  quantityOnHand: 14,
+                },
+              ]
+            : [],
+        },
+        isFetching: false,
+      }),
+    )
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'p-free', type: 'PART', itemNo: 'FREE', description: 'Dichtung', qty: 1, unitPrice: 5 },
+          { id: 'p-stock', type: 'PART', itemNo: 'STK', description: 'Filter', qty: 1, unitPrice: 9, catalogItemId: 'cat-2' },
+        ]}
+        readOnly={false}
+        onLineItemsChange={onLineItemsChange}
+      />,
+    )
+
+    expect(screen.getAllByText(tle.freeText)).toHaveLength(1)
+
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+      target: { value: 'BP-1014' },
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    fireEvent.click(screen.getByText(/BP-1014-ZF/))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+    expect(onLineItemsChange).toHaveBeenCalledTimes(1)
+    const items = onLineItemsChange.mock.calls[0][0]
+    expect(items.at(-1)).toMatchObject({ itemNo: 'BP-1014-ZF', catalogItemId: 'cat-1' })
+  })
+
   it('includes FEE lines in the task total footer', async () => {
     await changeUiLanguage('en')
     render(
