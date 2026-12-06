@@ -10,6 +10,10 @@ import { formatTenantMemberRole } from '@/lib/i18n'
 
 import { getDisplayName, getSelectableRoles, type TeamMemberAccess } from '@/access/team-member-access'
 
+export function isInvitePending(member: TenantMember) {
+  return member.isActive && member.invitationStatus === 'INVITED'
+}
+
 type TeamMemberSheetContentProps = {
   member: TenantMember
   access: TeamMemberAccess
@@ -17,6 +21,8 @@ type TeamMemberSheetContentProps = {
   isPending: boolean
   onRoleChange: (role: TenantMemberRole) => void
   onToggleActive: () => void
+  onResend: () => void
+  isResending: boolean
 }
 
 export function TeamMemberSheetContent({
@@ -26,6 +32,8 @@ export function TeamMemberSheetContent({
   isPending,
   onRoleChange,
   onToggleActive,
+  onResend,
+  isResending,
 }: TeamMemberSheetContentProps) {
   const { t } = useTranslation('settings')
 
@@ -63,7 +71,16 @@ export function TeamMemberSheetContent({
 
       <div className='space-y-2'>
         <Label>{t('team.sheet.status')}</Label>
-        <StatusBadge status={member.isActive ? 'ACTIVE' : 'INACTIVE'} />
+        {isInvitePending(member) ? (
+          <>
+            <StatusBadge status='PENDING' label={t('team.status.invited')} />
+            <Button variant='outline' className='min-h-11' onClick={onResend} disabled={isResending}>
+              {t('team.sheet.resendInvite')}
+            </Button>
+          </>
+        ) : (
+          <StatusBadge status={member.isActive ? 'ACTIVE' : 'INACTIVE'} />
+        )}
       </div>
 
       <SheetFooter>
