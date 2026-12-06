@@ -39,7 +39,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { TenantStatusAction } from './TenantStatusAction'
+import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 
 type TenantFormState = {
   name: string

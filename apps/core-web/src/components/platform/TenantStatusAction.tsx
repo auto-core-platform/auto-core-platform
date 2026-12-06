@@ -41,9 +41,9 @@ export function TenantStatusAction({ tenant, isPending, onConfirm }: TenantStatu
   }
 
   const count = tenant.memberCount
-  let description = t('tenants.activate.description')
-  if (needsName) description = t('tenants.deactivate.description', { count })
-  else if (deactivating) description = t('tenants.deactivate.descriptionNoMembers')
+  let consequence = t('tenants.activate.consequence')
+  if (needsName) consequence = t('tenants.deactivate.consequence', { count })
+  else if (deactivating) consequence = t('tenants.deactivate.consequenceNoMembers')
 
   return (
     <>
@@ -62,10 +62,10 @@ export function TenantStatusAction({ tenant, isPending, onConfirm }: TenantStatu
             <DialogTitle>{deactivating
                 ? t('tenants.deactivate.title', { name: tenant.name })
                 : t('tenants.activate.title', { name: tenant.name })}</DialogTitle>
-            <DialogDescription>
-              {description}
-            </DialogDescription>
+            <DialogDescription className='sr-only'>{t('tenants.statusDialog.srDescription')}</DialogDescription>
           </DialogHeader>
+
+          <p className='text-sm'>{consequence}</p>
 
           {needsName ? (
             <div className='space-y-2'>

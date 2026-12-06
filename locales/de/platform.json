@@ -41,20 +41,21 @@
     "deactivate": {
       "button": "Mandant deaktivieren…",
       "title": "„{{name}}“ deaktivieren?",
-      "description_one": "1 Mitglied wird sofort abgemeldet und kann sich nicht mehr anmelden.",
-      "description_other": "Alle {{count}} Mitglieder werden sofort abgemeldet und können sich nicht mehr anmelden.",
+      "consequence_one": "1 Mitglied wird sofort abgemeldet und kann sich nicht mehr anmelden.",
+      "consequence_other": "Alle {{count}} Mitglieder werden sofort abgemeldet und können sich nicht mehr anmelden.",
       "confirmLabel": "Zur Bestätigung „{{name}}“ eintippen",
       "confirm": "Deaktivieren",
-      "descriptionNoMembers": "Der Mandant hat keine Mitglieder. Er wird gesperrt."
+      "consequenceNoMembers": "Der Mandant hat keine Mitglieder. Er wird gesperrt."
     },
     "activate": {
       "button": "Mandant aktivieren",
       "title": "„{{name}}“ aktivieren?",
-      "description": "Der Mandant ist danach wieder nutzbar.",
+      "consequence": "Der Mandant ist danach wieder nutzbar.",
       "confirm": "Aktivieren"
     },
     "statusDialog": {
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "srDescription": "Bestätigung für Aktivierung oder Deaktivierung des Mandanten."
     }
   }
 }

@@ -41,20 +41,21 @@
     "deactivate": {
       "button": "Deactivate tenant…",
       "title": "Deactivate “{{name}}”?",
-      "description_one": "1 member is signed out immediately and can no longer sign in.",
-      "description_other": "All {{count}} members are signed out immediately and can no longer sign in.",
+      "consequence_one": "1 member is signed out immediately and can no longer sign in.",
+      "consequence_other": "All {{count}} members are signed out immediately and can no longer sign in.",
       "confirmLabel": "Type “{{name}}” to confirm",
       "confirm": "Deactivate",
-      "descriptionNoMembers": "The tenant has no members. It will be locked."
+      "consequenceNoMembers": "The tenant has no members. It will be locked."
     },
     "activate": {
       "button": "Activate tenant",
       "title": "Activate “{{name}}”?",
-      "description": "The tenant is usable again afterwards.",
+      "consequence": "The tenant is usable again afterwards.",
       "confirm": "Activate"
     },
     "statusDialog": {
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "srDescription": "Confirmation for activating or deactivating the tenant."
     }
   }
 }
