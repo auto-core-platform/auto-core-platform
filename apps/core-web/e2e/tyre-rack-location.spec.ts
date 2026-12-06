@@ -15,8 +15,8 @@ const FORM = DE_SETTINGS.storageLocations.form
 type Created = Record<string, unknown>
 
 /** In-memory location store: POST adds a location, the flat list and the tree return what was created. */
-async function mockLocations(page: Page) {
-  const locations: Array<Record<string, unknown>> = []
+async function mockLocations(page: Page, initial: Array<Record<string, unknown>> = []) {
+  const locations: Array<Record<string, unknown>> = [...initial]
   const created: Created[] = []
   await mockSettingsBootstrap(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations/tree'), (route) =>
@@ -107,6 +107,39 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     await expect(page.getByRole('option', { name: /Reifenregal A/ })).toBeVisible()
     await expect(dialog.getByTestId('no-rack-hint')).toHaveCount(0)
     await testInfo.attach('aut-2088-einlagern-rack-option-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
+  test('WHEN a Kundenlager is created THEN the Umlagern rack select of a stored set offers it next to no hint (de, 1280)', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const { created } = await mockLocations(page, [{ id: 'loc-old', code: 'RL-OLD', name: 'Altes Regal', type: 'customer_storage' }])
+    await mockTyreStorageList(page)
+    const storedSet = {
+      id: 'tyre-set-2', number: 'TS-000099', customerId: 'cust-1', vehicleId: 'veh-1', siteId: 'site-1', locationId: 'loc-old',
+      locationCode: 'RL-OLD', label: 'Winter 17"', season: 'WINTER', tyreCount: 4, rimType: 'ALLOY', dotCodes: [],
+      status: 'IN_STORAGE', storedSince: '2026-01-01', binLabel: null, customerName: 'Demo Kunde', vehiclePlate: 'W-TEST-1', events: [],
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-2'), (route) => route.fulfill({ json: storedSet }))
+
+    await page.goto('/settings/locations')
+    await page.getByLabel(FORM.name, { exact: true }).fill('Reifenregal A')
+    await page.getByLabel(FORM.code, { exact: true }).fill('RL-A')
+    await page.getByRole('combobox', { name: FORM.type }).click()
+    await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.customer_storage }).click()
+    await page.getByRole('button', { name: FORM.submit }).click()
+    await expect.poll(() => created.length).toBe(1)
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-2')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.move, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: ACTION.location }).click()
+    await expect(page.getByRole('option', { name: /Reifenregal A/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /Altes Regal/ })).toHaveCount(0)
+    await expect(dialog.getByTestId('no-rack-hint')).toHaveCount(0)
+    await testInfo.attach('aut-2088-umlagern-rack-option-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(flowErrors.consoleErrors).toEqual([])
     expect(flowErrors.failedResponses).toEqual([])
   })
