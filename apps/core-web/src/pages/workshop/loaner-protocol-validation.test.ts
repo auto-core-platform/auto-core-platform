@@ -13,7 +13,13 @@ describe("validateLoanerProtocol", () => {
   });
   it("rejects fuel out of range and negative km", () => {
     expect(validateLoanerProtocol({ odometer: "-1", fuel: "101" })).toEqual({
-      odometer: "odometerRequired",
+      odometer: "odometerInvalid",
+      fuel: "fuelRange",
+    });
+  });
+  it("rejects decimal km and decimal fuel", () => {
+    expect(validateLoanerProtocol({ odometer: "1.5", fuel: "50.5" })).toEqual({
+      odometer: "odometerInvalid",
       fuel: "fuelRange",
     });
   });

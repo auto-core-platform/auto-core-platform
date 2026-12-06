@@ -1,5 +1,5 @@
 export type LoanerProtocolErrors = {
-  odometer?: "odometerRequired";
+  odometer?: "odometerRequired" | "odometerInvalid";
   fuel?: "fuelRequired" | "fuelRange";
   licence?: "licenceRequired";
 };
@@ -18,11 +18,13 @@ export function validateLoanerProtocol(input: {
 }): LoanerProtocolErrors {
   const errors: LoanerProtocolErrors = {};
   const odometer = parseRequiredNumber(input.odometer);
-  if (odometer === null || odometer < 0) errors.odometer = "odometerRequired";
+  if (input.odometer.trim() === "") errors.odometer = "odometerRequired";
+  else if (odometer === null || odometer < 0 || !Number.isInteger(odometer))
+    errors.odometer = "odometerInvalid";
   const fuel = parseRequiredNumber(input.fuel);
   if (fuel === null)
     errors.fuel = input.fuel.trim() === "" ? "fuelRequired" : "fuelRange";
-  else if (fuel < 0 || fuel > 100) errors.fuel = "fuelRange";
+  else if (fuel < 0 || fuel > 100 || !Number.isInteger(fuel)) errors.fuel = "fuelRange";
   if (input.licenceChecked === false) errors.licence = "licenceRequired";
   return errors;
 }
