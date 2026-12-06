@@ -26,7 +26,7 @@ describe('api-error decoder', () => {
     [409, 'LOANER_BOOKING_OVERLAP', { bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' }, 'Der Wagen ist von 07.12.2026 08:30 bis 07.12.2026 19:00 bereits gebucht.'],
     [400, 'LOANER_ODOMETER_IN_INVALID', { minOdometer: '18450' }, 'Der Kilometerstand muss mindestens 18450 sein (Stand bei Übergabe).'],
     [409, 'LOANER_VEHICLE_ON_LOAN', {}, 'Der Wagen ist noch auf einer anderen Buchung verliehen.'],
-    [403, 'LOANER_FORBIDDEN_WRITE', {}, 'Ihre Rolle darf Ersatzwagen und Buchungen nicht ändern.'],
+    [403, 'LOANER_FORBIDDEN_WRITE', {}, 'Ihre Rolle darf Ersatzfahrzeuge und Buchungen nicht ändern.'],
   ])('shows loaner code %s %s with its details instead of the generic copy', (status, code, params, expected) => {
     const error = { response: { status, data: { code, message: 'ignored', params } } }
     expect(normalizeApiError(error)?.code).toBe(code)

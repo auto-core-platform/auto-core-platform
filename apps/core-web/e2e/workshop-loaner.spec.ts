@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   const mockFleet = [
@@ -57,6 +58,20 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   }
 
   async function setupLoanerRoutes(page: import('@playwright/test').Page) {
+    await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], total: 0, page: 1, pageSize: 50 }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback()
@@ -91,6 +106,38 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         body: JSON.stringify(mockBookings),
       })
     })
+  }
+
+
+  /** Collects browser errors so a test can assert nothing beyond the intended mocked 4xx appeared. */
+  function trackBrowserErrors(page: import('@playwright/test').Page, intendedStatus: number) {
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return
+      const text = message.text()
+      if (text.includes('Failed to load resource') && text.includes(`status of ${intendedStatus}`)) return
+      problems.push(`console: ${text}`)
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+    return problems
+  }
+
+  async function expectMountedToast(page: import('@playwright/test').Page, text: string) {
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: text })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-front', 'true')
+    return toast
+  }
+
+  async function attachToastShots(
+    page: import('@playwright/test').Page,
+    testInfo: import('@playwright/test').TestInfo,
+    toast: import('@playwright/test').Locator,
+    name: string,
+  ) {
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`${name}-toast`, { body: await toast.screenshot(), contentType: 'image/png' })
   }
 
   test('Loaner page renders fleet table and create action', async ({ page }) => {
@@ -207,6 +254,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
   })
   test('hand-over on a vehicle still on loan names the cause (AUT-1995)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 409)
     await setupLoanerRoutes(page)
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
@@ -230,16 +278,14 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
 
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'noch auf einer anderen Buchung verliehen' })
-    await expect(toast).toBeVisible()
+    const toast = await expectMountedToast(page, 'noch auf einer anderen Buchung verliehen')
     await expect(page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.')).toHaveCount(0)
-    await testInfo.attach('loaner-handover-on-loan-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
+    await attachToastShots(page, testInfo, toast, 'loaner-handover-on-loan-de')
+    expect(problems).toEqual([])
   })
 
   test('return below the handover reading names the minimum odometer (AUT-1995)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 400)
     const handedOver = {
       ...mockBookings.data[0],
       status: 'HANDED_OVER',
@@ -282,12 +328,51 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Tankfüllung (%)').fill('70')
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
 
-    await expect(
-      page.locator('[data-sonner-toast]').filter({ hasText: 'mindestens 18450 sein' }),
-    ).toBeVisible()
-    await testInfo.attach('loaner-return-odometer-minimum-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    const toast = await expectMountedToast(page, 'mindestens 18450 sein')
+    await attachToastShots(page, testInfo, toast, 'loaner-return-odometer-minimum-de')
+    expect(problems).toEqual([])
+  })
+
+  test('booking an already reserved vehicle names the booked period (AUT-1995)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 409)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ id: 'cust-pilot', type: 'PRIVATE', first_name: 'Pilot', last_name: 'Customer' }],
+          total: 1,
+          page: 1,
+          pageSize: 10,
+        }),
+      })
     })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 409,
+          message: 'The loaner vehicle already has an overlapping active booking.',
+          code: 'LOANER_BOOKING_OVERLAP',
+          params: { bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' },
+        }),
+      })
+    })
+
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Buchung', exact: true }).click()
+    await page.getByText('Kunde wählen').click()
+    await page.getByRole('option', { name: /Pilot Customer/ }).click()
+    await page.getByRole('button', { name: 'Buchung anlegen' }).click()
+
+    const toast = await expectMountedToast(page, 'Der Wagen ist von 07.12.2026 08:30 bis 07.12.2026 19:00 bereits gebucht.')
+    await attachToastShots(page, testInfo, toast, 'loaner-booking-overlap-period-de')
+    expect(problems).toEqual([])
   })
 })

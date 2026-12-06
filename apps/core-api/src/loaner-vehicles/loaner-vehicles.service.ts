@@ -401,6 +401,17 @@ export class LoanerVehiclesService {
       ? await this.resolveInternalUserId(authUser.userId, input.tenantId)
       : null;
 
+    // The transaction is aborted after a constraint error, so look up the conflicting period up front.
+    const conflict = await this.findOverlappingPeriod(tx, {
+      tenantId: input.tenantId,
+      vehicleId: input.loanerVehicleId,
+      from: plannedFrom,
+      to: plannedTo,
+    });
+    if (conflict) {
+      throw loanerOverlapException(conflict);
+    }
+
     try {
       const created = await tx.loanerBooking.create({
         data: {
@@ -416,7 +427,7 @@ export class LoanerVehiclesService {
       });
       return created;
     } catch (error) {
-      // The transaction is aborted after the constraint error, so name the requested period.
+      // A race past the pre-check cannot be looked up in the aborted transaction.
       this.rethrowLoanerBookingCreateError(error, {
         from: plannedFrom,
         to: plannedTo,
@@ -496,13 +507,15 @@ export class LoanerVehiclesService {
     } catch (error) {
       this.rethrowLoanerConstraintIfNeeded(
         error,
-        await this.resolveOverlapPeriod(error, this.prisma, {
-          tenantId,
-          vehicleId: existing.loaner_vehicle_id,
-          from: plannedFrom,
-          to: plannedTo,
-          excludeBookingId: id,
-        }),
+        this.isLoanerOverlapError(error)
+          ? await this.resolveOverlapPeriod(error, this.prisma, {
+              tenantId,
+              vehicleId: existing.loaner_vehicle_id,
+              from: plannedFrom,
+              to: plannedTo,
+              excludeBookingId: id,
+            })
+          : undefined,
       );
       throw error;
     }
@@ -825,6 +838,34 @@ export class LoanerVehiclesService {
     this.rethrowLoanerConstraintIfNeeded(error);
   }
 
+  /** The period of an active booking that overlaps the requested range, if any. */
+  private async findOverlappingPeriod(
+    client: Pick<PrismaService, 'loanerBooking'>,
+    input: {
+      tenantId: string;
+      vehicleId: string;
+      from: Date;
+      to: Date;
+      excludeBookingId?: string;
+    },
+  ): Promise<LoanerOverlapPeriod | undefined> {
+    const other = await client.loanerBooking.findFirst({
+      where: {
+        tenant_id: input.tenantId,
+        loaner_vehicle_id: input.vehicleId,
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+        planned_from: { lt: input.to },
+        planned_to: { gt: input.from },
+        ...(input.excludeBookingId && { id: { not: input.excludeBookingId } }),
+      },
+      orderBy: { planned_from: 'asc' },
+      select: { planned_from: true, planned_to: true },
+    });
+    return other
+      ? { from: other.planned_from, to: other.planned_to }
+      : undefined;
+  }
+
   /** @internal exposed for unit tests */
   async resolveOverlapPeriod(
     error: unknown,
@@ -843,21 +884,12 @@ export class LoanerVehiclesService {
     ) {
       return undefined;
     }
-    const other = await client.loanerBooking.findFirst({
-      where: {
-        tenant_id: input.tenantId,
-        loaner_vehicle_id: input.vehicleId,
-        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
-        planned_from: { lt: input.to },
-        planned_to: { gt: input.from },
-        ...(input.excludeBookingId && { id: { not: input.excludeBookingId } }),
-      },
-      orderBy: { planned_from: 'asc' },
-      select: { planned_from: true, planned_to: true },
-    });
-    return other
-      ? { from: other.planned_from, to: other.planned_to }
-      : { from: input.from, to: input.to };
+    return (
+      (await this.findOverlappingPeriod(client, input)) ?? {
+        from: input.from,
+        to: input.to,
+      }
+    );
   }
 
   /** @internal exposed for unit tests */
