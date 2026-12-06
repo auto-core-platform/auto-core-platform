@@ -29,26 +29,18 @@ afterEach(() => {
 })
 
 describe('useDataTableUrl.updateSearch', () => {
-  it('WHEN the list is still the current page THEN the search params are written to its URL', () => {
+  it.each([
+    ['WHEN the list is still the current page THEN the search params are written to its URL', null, '/finance/credit-notes?sortField=date'],
+    ['WHEN the browser path changed after the list rendered THEN the deferred update is dropped', '/sales/invoices', '/finance/credit-notes'],
+  ])('%s', (_name, navigatedTo, expectedUrl) => {
     window.history.replaceState(null, '', '/finance/credit-notes')
     render(
       <MemoryRouter initialEntries={['/finance/credit-notes']}>
         <Harness />
       </MemoryRouter>,
     )
+    if (navigatedTo) window.history.pushState(null, '', navigatedTo)
     act(() => captured.current?.updateSearch(addSort))
-    expect(screen.getByTestId('url')).toHaveTextContent('/finance/credit-notes?sortField=date')
-  })
-
-  it('WHEN the browser path changed after the list rendered THEN the deferred update is dropped', () => {
-    window.history.replaceState(null, '', '/finance/credit-notes')
-    render(
-      <MemoryRouter initialEntries={['/finance/credit-notes']}>
-        <Harness />
-      </MemoryRouter>,
-    )
-    window.history.pushState(null, '', '/sales/invoices')
-    act(() => captured.current?.updateSearch(addSort))
-    expect(screen.getByTestId('url')).toHaveTextContent(/^\/finance\/credit-notes$/)
+    expect(screen.getByTestId('url').textContent).toBe(expectedUrl)
   })
 })
