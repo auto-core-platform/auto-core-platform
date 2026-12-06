@@ -849,6 +849,13 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('blocks the receipt while the warehouses are still loading', () => {
+      asMock(locationsApi.useLocations).mockReturnValue({ data: undefined, isLoading: true })
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
+    })
+
     it('hides the warehouse choice and sends none when the site has one warehouse', () => {
       succeedWith(receiveMutate)
       const dialog = openDialog()

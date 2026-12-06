@@ -4,6 +4,7 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import deCommon from "../../../locales/de/common.json" with { type: "json" };
 import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockScopeContextHandshake } from "./utils/scope-context-handshake";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { expectNoPageScroll, PHONE_WIDTHS } from "./utils/phone-layout";
 import {
@@ -488,8 +489,20 @@ test.describe("Blueprint: Purchase Order Detail", () => {
         ],
       });
       let receiveBody: { warehouseRootId?: string } | null = null;
+      // Console errors, page errors and HTTP >= 400 from open until the success toast.
+      const flowErrors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") flowErrors.push(`console: ${message.text()}`);
+      });
+      page.on("pageerror", (error) => flowErrors.push(`pageerror: ${error.message}`));
+      page.on("response", (response) => {
+        if (response.status() >= 400) flowErrors.push(`${response.status()} ${response.url()}`);
+      });
       const json = (body: unknown) => (route: import("@playwright/test").Route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      await mockScopeContextHandshake(page);
+      await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), json([]));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
         receiveBody = route.request().postDataJSON();
@@ -530,6 +543,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await confirm.click();
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
       expect(receiveBody).toMatchObject({ warehouseRootId: "wh-parts" });
+      expect(flowErrors).toEqual([]);
     });
   }
 

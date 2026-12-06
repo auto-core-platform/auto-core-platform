@@ -281,7 +281,7 @@ function ReceiveGoodsDialog({
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={needsWarehouse && !warehouseId}
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId)}
             className="max-sm:min-h-11"
           />
         </DialogFooter>
