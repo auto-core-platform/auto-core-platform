@@ -763,6 +763,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "emailInvalid": "Valid email address required",
     "yearInvalid": "Valid year required",
     "registering": "Registering...",
     "register": "Register",
