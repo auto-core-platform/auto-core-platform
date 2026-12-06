@@ -479,7 +479,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
   // ─── Parts Request ────────────────────────────────────────────────────────
 
-  it('POST /tasks/:taskId/parts creates a free-text part line without pick status', async () => {
+  it('POST /tasks/:taskId/parts creates a REQUESTED free-text part line', async () => {
     const res = await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -493,13 +493,13 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body.itemNo).toBe('OIL-FILTER-001');
     expect(res.body.description).toBe('Oil filter 2.0 TDI');
     expect(res.body.qty).toBe(1);
-    expect(res.body.partExecutionStatus).toBeNull();
+    expect(res.body.partExecutionStatus).toBe('REQUESTED');
     // No pricing/cost in response
     expect(res.body).not.toHaveProperty('unitPrice');
     expect(res.body).not.toHaveProperty('lineTotal');
   });
 
-  it('GET /queue lists a free-text part line with null partExecutionStatus', async () => {
+  it('GET /queue lists a free-text part line with REQUESTED status', async () => {
     const createRes = await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -525,8 +525,35 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(partLine).toMatchObject({
       description: 'Gasket for queue visibility',
       qty: 1,
-      partExecutionStatus: null,
+      partExecutionStatus: 'REQUESTED',
     });
+  });
+
+  it('POST /tasks/:taskId/parts links a known part number to the catalog article', async () => {
+    const sku = `OF-LINK-${Date.now()}`;
+    const article = await basePrisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku,
+        name: 'Oil filter catalog',
+        retail_price: 12.5,
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: sku.toLowerCase(), description: 'filter', qty: 1 })
+      .expect(201);
+
+    expect(res.body.partExecutionStatus).toBe('PENDING_PICK');
+    expect(res.body.itemNo).toBe(sku);
+    expect(res.body).not.toHaveProperty('unitPrice');
+    const line = await basePrisma.workshopTaskLineItem.findUniqueOrThrow({
+      where: { id: res.body.id },
+    });
+    expect(line.catalog_item_id).toBe(article.id);
+    expect(Number(line.unit_price)).toBe(12.5);
   });
 
   it('POST /tasks/:taskId/parts rejects missing required fields with 400', async () => {
