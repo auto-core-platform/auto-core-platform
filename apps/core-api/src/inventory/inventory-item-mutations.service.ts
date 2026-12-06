@@ -176,6 +176,7 @@ export class InventoryItemMutationsService {
         tenantId,
         itemId,
         dto,
+        authorizedSiteIds,
       );
       const auto = await this.resolveAutomaticAdjustmentCost(
         tx,
@@ -563,6 +564,7 @@ export class InventoryItemMutationsService {
     tenantId: string,
     itemId: string,
     dto: AdjustInventoryStockDto,
+    authorizedSiteIds: readonly string[],
   ): Promise<void> {
     if (dto.quantity >= 0) return;
     const stock = await tx.inventoryStock.findFirst({
@@ -570,6 +572,7 @@ export class InventoryItemMutationsService {
         tenant_id: tenantId,
         catalog_item_id: itemId,
         location_id: dto.locationId,
+        site_id: { in: [...authorizedSiteIds] },
       },
       select: { quantity_on_hand: true, location: { select: { name: true } } },
     });
@@ -578,7 +581,11 @@ export class InventoryItemMutationsService {
     const location =
       stock?.location ??
       (await tx.storageLocation.findFirst({
-        where: { tenant_id: tenantId, id: dto.locationId },
+        where: {
+          tenant_id: tenantId,
+          id: dto.locationId,
+          site_id: { in: [...authorizedSiteIds] },
+        },
         select: { name: true },
       }));
     throw new BadRequestException({
