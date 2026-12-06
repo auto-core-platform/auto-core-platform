@@ -148,6 +148,7 @@ test.describe('Sites settings (AUT-1641)', () => {
 
   test('WHEN the creation fails on the server THEN an error toast shows and the dialog stays open', async (
     { page },
+    testInfo,
   ) => {
     await openSites(page, { postResponse: { status: 500, body: { statusCode: 500, message: 'boom' } } })
     await page.getByRole('button', { name: deSettings.sites.createButton }).click()
@@ -157,6 +158,7 @@ test.describe('Sites settings (AUT-1641)', () => {
     await dialog.getByRole('button', { name: deSettings.sites.dialog.create }).click()
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await shot(page, testInfo, 'site-create-failed-de-1280')
   })
 
   test('WHEN there are no sites THEN the create button is still offered', async ({ page }, testInfo) => {
@@ -217,10 +219,11 @@ test.describe('Sites settings (AUT-1641)', () => {
     await shot(page, testInfo, 'site-create-dialog-de-375')
   })
 
-  test('WHEN a non-admin opens the sites page THEN no write action is offered', async ({ page }) => {
+  test('WHEN a non-admin opens the sites page THEN no write action is offered', async ({ page }, testInfo) => {
     await openSites(page, { role: 'ACCOUNTING' })
     await expect(page.getByRole('button', { name: deSettings.sites.createButton })).toHaveCount(0)
     await expect(page.getByRole('button', { name: deSettings.sites.edit })).toHaveCount(0)
     await expect(page).not.toHaveURL(/\/settings\/sites/)
+    await shot(page, testInfo, 'sites-non-admin-no-write-de-1280')
   })
 })
