@@ -32,6 +32,7 @@ import {
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
   loanerOdometerInInvalidException,
+  type LoanerOverlapPeriod,
   loanerOverlapException,
   loanerReturnBeforeHandoverException,
   loanerVehicleOnLoanException,
@@ -335,7 +336,15 @@ export class LoanerVehiclesService {
       });
       return mapLoanerBooking(created);
     } catch (error) {
-      this.rethrowLoanerBookingCreateError(error);
+      this.rethrowLoanerBookingCreateError(
+        error,
+        await this.resolveOverlapPeriod(error, this.prisma, {
+          tenantId,
+          vehicleId: dto.loanerVehicleId,
+          from: plannedFrom,
+          to: plannedTo,
+        }),
+      );
       throw error;
     }
   }
@@ -405,6 +414,17 @@ export class LoanerVehiclesService {
       ? await this.resolveInternalUserId(authUser.userId, input.tenantId)
       : null;
 
+    // The transaction is aborted after a constraint error, so look up the conflicting period up front.
+    const conflict = await this.findOverlappingPeriod(tx, {
+      tenantId: input.tenantId,
+      vehicleId: input.loanerVehicleId,
+      from: plannedFrom,
+      to: plannedTo,
+    });
+    if (conflict) {
+      throw loanerOverlapException(conflict);
+    }
+
     try {
       const created = await tx.loanerBooking.create({
         data: {
@@ -420,7 +440,11 @@ export class LoanerVehiclesService {
       });
       return created;
     } catch (error) {
-      this.rethrowLoanerBookingCreateError(error);
+      // A race past the pre-check cannot be looked up in the aborted transaction.
+      this.rethrowLoanerBookingCreateError(error, {
+        from: plannedFrom,
+        to: plannedTo,
+      });
       throw error;
     }
   }
@@ -542,7 +566,18 @@ export class LoanerVehiclesService {
       });
       return mapLoanerBooking(updated);
     } catch (error) {
-      this.rethrowLoanerConstraintIfNeeded(error);
+      this.rethrowLoanerConstraintIfNeeded(
+        error,
+        this.isLoanerOverlapError(error)
+          ? await this.resolveOverlapPeriod(error, this.prisma, {
+              tenantId,
+              vehicleId: existing.loaner_vehicle_id,
+              from: plannedFrom,
+              to: plannedTo,
+              excludeBookingId: id,
+            })
+          : undefined,
+      );
       throw error;
     }
   }
@@ -725,7 +760,7 @@ export class LoanerVehiclesService {
       existing.odometer_out != null &&
       dto.odometerIn < existing.odometer_out
     ) {
-      throw loanerOdometerInInvalidException();
+      throw loanerOdometerInInvalidException(existing.odometer_out);
     }
 
     const now = getLoanerNow();
@@ -864,10 +899,67 @@ export class LoanerVehiclesService {
     this.rethrowLoanerConstraintIfNeeded(error);
   }
 
+  /** The period of an active booking that overlaps the requested range, if any. */
+  private async findOverlappingPeriod(
+    client: Pick<PrismaService, 'loanerBooking'>,
+    input: {
+      tenantId: string;
+      vehicleId: string;
+      from: Date;
+      to: Date;
+      excludeBookingId?: string;
+    },
+  ): Promise<LoanerOverlapPeriod | undefined> {
+    const other = await client.loanerBooking.findFirst({
+      where: {
+        tenant_id: input.tenantId,
+        loaner_vehicle_id: input.vehicleId,
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+        planned_from: { lt: input.to },
+        planned_to: { gt: input.from },
+        ...(input.excludeBookingId && { id: { not: input.excludeBookingId } }),
+      },
+      orderBy: { planned_from: 'asc' },
+      select: { planned_from: true, planned_to: true },
+    });
+    return other
+      ? { from: other.planned_from, to: other.planned_to }
+      : undefined;
+  }
+
   /** @internal exposed for unit tests */
-  rethrowLoanerConstraintIfNeeded(error: unknown): void {
+  async resolveOverlapPeriod(
+    error: unknown,
+    client: Pick<PrismaService, 'loanerBooking'>,
+    input: {
+      tenantId: string;
+      vehicleId: string;
+      from: Date;
+      to: Date;
+      excludeBookingId?: string;
+    },
+  ): Promise<LoanerOverlapPeriod | undefined> {
+    if (
+      !this.isLoanerOverlapError(error) &&
+      !this.isLoanerSerializationConflict(error)
+    ) {
+      return undefined;
+    }
+    return (
+      (await this.findOverlappingPeriod(client, input)) ?? {
+        from: input.from,
+        to: input.to,
+      }
+    );
+  }
+
+  /** @internal exposed for unit tests */
+  rethrowLoanerConstraintIfNeeded(
+    error: unknown,
+    overlapPeriod?: LoanerOverlapPeriod,
+  ): void {
     if (this.isLoanerOverlapError(error)) {
-      throw loanerOverlapException();
+      throw loanerOverlapException(overlapPeriod);
     }
     if (this.isLoanerVehicleOnLoanError(error)) {
       throw loanerVehicleOnLoanException();
@@ -875,15 +967,22 @@ export class LoanerVehiclesService {
   }
 
   /** @internal exposed for unit tests */
-  rethrowLoanerBookingCreateError(error: unknown): void {
-    if (
+  rethrowLoanerBookingCreateError(
+    error: unknown,
+    overlapPeriod?: LoanerOverlapPeriod,
+  ): void {
+    if (this.isLoanerSerializationConflict(error)) {
+      throw loanerOverlapException(overlapPeriod);
+    }
+    this.rethrowLoanerConstraintIfNeeded(error, overlapPeriod);
+  }
+
+  private isLoanerSerializationConflict(error: unknown): boolean {
+    return (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2034' &&
       error.meta?.modelName === 'LoanerBooking'
-    ) {
-      throw loanerOverlapException();
-    }
-    this.rethrowLoanerConstraintIfNeeded(error);
+    );
   }
 
   /** @internal exposed for unit tests */
@@ -1037,11 +1136,10 @@ export class LoanerVehiclesService {
       orderBy: [{ planned_from: 'asc' }],
     });
     if (next) {
-      throw loanerOverlapException({
-        customer: next.customer,
-        plannedFrom: next.planned_from,
-        plannedTo: next.planned_to,
-      });
+      throw loanerOverlapException(
+        { from: next.planned_from, to: next.planned_to },
+        next.customer,
+      );
     }
   }
 

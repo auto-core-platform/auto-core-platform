@@ -26,15 +26,13 @@ describe('LoanerVehiclesService', () => {
   });
 
   it('names customer and period of the conflicting follow-up booking', () => {
-    const error = loanerOverlapException({
-      customer: {
-        first_name: 'Pilot',
-        last_name: 'Customer',
-        company_name: null,
+    const error = loanerOverlapException(
+      {
+        from: new Date('2026-10-13T08:00:00.000Z'),
+        to: new Date('2026-10-15T18:00:00.000Z'),
       },
-      plannedFrom: new Date('2026-10-13T08:00:00.000Z'),
-      plannedTo: new Date('2026-10-15T18:00:00.000Z'),
-    });
+      { first_name: 'Pilot', last_name: 'Customer', company_name: null },
+    );
     expect(error.getResponse()).toMatchObject({
       code: LOANER_BOOKING_OVERLAP,
       conflict: {
@@ -94,6 +92,199 @@ describe('LoanerVehiclesService', () => {
     expect(() => service.rethrowLoanerBookingCreateError(error)).toThrow(
       ConflictException,
     );
+  });
+
+  it('names the conflicting booking period in the overlap response', async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      planned_from: new Date('2026-12-07T07:30:00.000Z'),
+      planned_to: new Date('2026-12-07T18:00:00.000Z'),
+    });
+    const error = new Error('loaner_bookings_no_active_overlap');
+    const period = await service.resolveOverlapPeriod(
+      error,
+      { loanerBooking: { findFirst } } as never,
+      {
+        tenantId: 't1',
+        vehicleId: 'lv-1',
+        from: new Date('2026-12-07T06:00:00.000Z'),
+        to: new Date('2026-12-07T09:00:00.000Z'),
+        excludeBookingId: 'b-self',
+      },
+    );
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { not: 'b-self' } }),
+      }),
+    );
+    try {
+      service.rethrowLoanerBookingCreateError(error, period);
+      fail('expected throw');
+    } catch (thrown) {
+      expect((thrown as ConflictException).getResponse()).toMatchObject({
+        code: LOANER_BOOKING_OVERLAP,
+        bookedFrom: '07.12.2026 08:30',
+        bookedTo: '07.12.2026 19:00',
+      });
+    }
+  });
+
+  describe('overlap wiring', () => {
+    const overlapError = new Error('loaner_bookings_no_active_overlap');
+    const other = {
+      planned_from: new Date('2026-12-07T07:30:00.000Z'),
+      planned_to: new Date('2026-12-07T18:00:00.000Z'),
+    };
+
+    // The overdue gate looks up HANDED_OVER bookings; only the overlap lookup finds `other`.
+    const bookingLookup = jest.fn(
+      async (args: { where: { status?: unknown } }) =>
+        args.where.status === 'HANDED_OVER' ? null : other,
+    );
+
+    function build(prisma: unknown) {
+      return new LoanerVehiclesService(
+        prisma as never,
+        {
+          getTenantId: jest.fn().mockResolvedValue('t1'),
+          getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+        } as never,
+        { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { assertWriteAccess: jest.fn() } as never,
+      );
+    }
+
+    it('names the conflicting period when createBooking hits the constraint', async () => {
+      const prisma = {
+        loanerVehicle: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({
+              id: 'lv-1',
+              active: true,
+              status: 'AVAILABLE',
+            }),
+        },
+        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
+        loanerBooking: {
+          create: jest.fn().mockRejectedValue(overlapError),
+          findFirst: bookingLookup,
+        },
+      };
+      await expect(
+        build(prisma).createBooking({
+          loanerVehicleId: 'lv-1',
+          customerId: 'c1',
+          plannedFrom: '2026-12-07T06:00:00.000Z',
+          plannedTo: '2026-12-07T09:00:00.000Z',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          bookedFrom: '07.12.2026 08:30',
+          bookedTo: '07.12.2026 19:00',
+        },
+      });
+    });
+
+    it('excludes the booking itself when updateBooking hits the constraint', async () => {
+      const lookup = jest
+        .fn()
+        .mockResolvedValueOnce({
+          id: 'b1',
+          loaner_vehicle_id: 'lv-1',
+          planned_from: new Date('2026-12-07T06:00:00.000Z'),
+          planned_to: new Date('2026-12-07T09:00:00.000Z'),
+        })
+        .mockResolvedValue(other);
+      const prisma = {
+        loanerBooking: { findFirst: lookup },
+        $transaction: jest.fn().mockRejectedValue(overlapError),
+      };
+      await expect(
+        build(prisma).updateBooking('b1', { notes: 'x' }),
+      ).rejects.toMatchObject({ response: { bookedFrom: '07.12.2026 08:30' } });
+      expect(lookup).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: { not: 'b1' } }),
+        }),
+      );
+    });
+
+    it('throws the real period from the pre-check in the transactional create', async () => {
+      const tx = {
+        loanerVehicle: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({
+              id: 'lv-1',
+              active: true,
+              status: 'AVAILABLE',
+            }),
+        },
+        customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
+        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'o1' }) },
+        loanerBooking: {
+          findFirst: bookingLookup,
+          create: jest.fn(),
+        },
+      };
+      await expect(
+        build({}).createReservedBookingInTransaction(tx as never, {
+          tenantId: 't1',
+          siteId: 'site-1',
+          loanerVehicleId: 'lv-1',
+          customerId: 'c1',
+          workshopOrderId: 'o1',
+          plannedFrom: '2026-12-07T06:00:00.000Z',
+          plannedTo: '2026-12-07T09:00:00.000Z',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          bookedFrom: '07.12.2026 08:30',
+          bookedTo: '07.12.2026 19:00',
+        },
+      });
+      expect(tx.loanerBooking.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('skips the overlap lookup for unrelated errors', async () => {
+    const findFirst = jest.fn();
+    await expect(
+      service.resolveOverlapPeriod(
+        new Error('boom'),
+        { loanerBooking: { findFirst } } as never,
+        {
+          tenantId: 't1',
+          vehicleId: 'lv-1',
+          from: new Date(),
+          to: new Date(),
+        },
+      ),
+    ).resolves.toBeUndefined();
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('names the minimum odometer when the return reading is below the handover reading', async () => {
+    const prisma = {
+      loanerBooking: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'b1',
+          odometer_out: 18450,
+          loaner_vehicle: { site_id: 'site-1' },
+        }),
+      },
+    };
+    const returnService = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('t1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertWriteAccess: jest.fn() } as never,
+    );
+    await expect(
+      returnService.returnBooking('b1', { odometerIn: 18000 } as never),
+    ).rejects.toMatchObject({
+      response: { code: 'LOANER_ODOMETER_IN_INVALID', minOdometer: '18450' },
+    });
   });
 
   it('lists overdue bookings against injected clock', async () => {
