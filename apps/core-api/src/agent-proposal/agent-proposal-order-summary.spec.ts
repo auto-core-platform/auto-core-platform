@@ -14,6 +14,8 @@ const privateCustomer = {
 const baseOrder = {
   id: 'wo-1',
   order_number: ' WO-2026-0001 ',
+  customer_id: 'cu-1',
+  vehicle_id: 've-1',
   customer: privateCustomer,
   vehicle: { plate: ' W 123 ', year: 2019, make: 'Audi', model: 'A4' },
 };
@@ -23,7 +25,9 @@ describe('toWorkshopOrderSummary', () => {
     expect(toWorkshopOrderSummary(baseOrder)).toEqual({
       id: 'wo-1',
       order_number: 'WO-2026-0001',
+      customer_id: 'cu-1',
       customer_name: 'Ada Lovelace',
+      vehicle_id: 've-1',
       vehicle_registration: 'W 123',
       vehicle_description: '2019 Audi A4',
     });
@@ -40,7 +44,9 @@ describe('toWorkshopOrderSummary', () => {
     expect(summary).toEqual({
       id: 'wo-1',
       order_number: null,
+      customer_id: null,
       customer_name: null,
+      vehicle_id: 've-1',
       vehicle_registration: null,
       vehicle_description: '2019',
     });

@@ -93,7 +93,8 @@
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
-    "noVehicleForService": "Kein Fahrzeug vorhanden. Legen Sie zuerst ein Fahrzeug an, um einen Werkstattauftrag zu erstellen.",
+    "addVehicle": "Fahrzeug",
+    "noVehicleForService": "Kein Fahrzeug vorhanden. Ihre Rolle darf keine Fahrzeuge anlegen.",
     "tabs": {
       "activity": "Verlauf",
       "overview": "Übersicht",
@@ -272,6 +273,11 @@
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
       "save": "Speichern"
+    },
+    "priceGroup": {
+      "label": "Preisgruppe",
+      "none": "Keine",
+      "inactiveSuffix": "inaktiv"
     }
   },
   "activity": {

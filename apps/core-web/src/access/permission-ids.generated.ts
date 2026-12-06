@@ -130,6 +130,7 @@ export type PermissionId =
   | 'invoice.settlement.record'
   | 'labor.category.manage'
   | 'labor.operation.manage'
+  | 'labor.price_group.manage'
   | 'labor.read'
   | 'legacy_document.hold.manage'
   | 'legacy_document.read'

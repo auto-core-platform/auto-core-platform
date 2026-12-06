@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { serializeField, serializeGroup } from '../soap/soap-response.js';
+import { workshopContractNumber } from '../orders/order-number.js';
 import type {
   ScannerArticle,
   ScannerArticleView,
@@ -62,7 +63,10 @@ export function serializeArticleWithStock(view: ScannerArticleView): string {
       'CustomerOrderReservations',
       view.reservations.map((r, index) =>
         serializeGroup('CustomerOrderReservation', [
-          serializeField('CustomerOrderNumber', `W:${r.orderNumber}`),
+          serializeField(
+            'CustomerOrderNumber',
+            workshopContractNumber(r.orderNumber),
+          ),
           serializeField('CustomerName', r.customerName),
           serializeField('Quantity', quantity(r.quantity)),
           serializeField('Unit', view.unit),

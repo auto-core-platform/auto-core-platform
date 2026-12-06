@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import {
   getScopeContextDigest,
   isScopeContextQuarantined,
+  isScopeHandshakeBlocking,
   isScopeExplicitRefreshRequired,
   subscribeScopeContextClient,
   scopeContextReadyForCursorList,
@@ -26,4 +27,8 @@ export function useScopeExplicitRefreshRequired(): boolean {
 
 export function useScopeContextQuarantined(): boolean {
   return useSyncExternalStore(subscribeScopeContextClient, isScopeContextQuarantined, isScopeContextQuarantined)
+}
+
+export function useScopeHandshakeBlocking(): boolean {
+  return useSyncExternalStore(subscribeScopeContextClient, isScopeHandshakeBlocking, isScopeHandshakeBlocking)
 }

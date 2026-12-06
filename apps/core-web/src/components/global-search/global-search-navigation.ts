@@ -71,14 +71,25 @@ export function getSettingsSection(
 
   return {
     heading: i18n.t('nav:modules.settings'),
-    items: getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled)
-      .map((tab) => ({
+    items: [
+      ...getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled).map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
         label: i18n.t(`settings:${SETTINGS_TAB_LABEL_KEYS[tab]}`),
         description: i18n.t('nav:modules.settings'),
-      }))
-      .filter((item) => !linked.has(item.href)),
+      })),
+      // Section inside the labor tab; owners and admins maintain price groups.
+      ...(canManage
+        ? [
+            {
+              href: `${getSettingsSectionPath('labor')}#price-groups`,
+              icon: Settings,
+              label: i18n.t('settings:labor.priceGroups.title'),
+              description: i18n.t('nav:modules.settings'),
+            },
+          ]
+        : []),
+    ].filter((item) => !linked.has(item.href)),
   }
 }
 

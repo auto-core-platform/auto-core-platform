@@ -25,7 +25,10 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
-import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
+import {
+  stubFirebaseAdminAuthForCustomClaimsE2e,
+  stubFirebaseVerifyIdTokenInvalidE2e,
+} from './helpers/firebase-auth-e2e-mocks.js';
 import {
   cleanupE2eTenantGraph,
   teardownTestApp,
@@ -193,6 +196,7 @@ describe('scope context (AUT-937 e2e)', () => {
     const handshakeRes = await handshake(techToken).expect(HttpStatus.OK);
     const scopeContext = handshakeRes.body.scopeContext as string;
 
+    stubFirebaseVerifyIdTokenInvalidE2e();
     await request(app.getHttpServer())
       .get('/api/inventory')
       .query({ pagination: 'cursor', limit: '10' })

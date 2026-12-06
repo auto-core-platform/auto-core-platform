@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Controller, Get, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -33,9 +35,7 @@ describe('configureHttpSecurity', () => {
       expect(response.status).toBe(200);
       expect(response.headers['x-powered-by']).toBeUndefined();
       expect(response.headers['x-frame-options']).toBe('SAMEORIGIN');
-      expect(response.headers['referrer-policy']).toBe(
-        'no-referrer',
-      );
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
       expect(response.headers['content-security-policy']).toContain(
         "default-src 'self'",
       );
@@ -45,7 +45,7 @@ describe('configureHttpSecurity', () => {
             get(name: string): unknown;
           }
         ).get('trust proxy'),
-      ).toBe(true);
+      ).toBe(1);
     } finally {
       await app.close();
     }
@@ -77,4 +77,23 @@ describe('configureHttpSecurity', () => {
       await app.close();
     }
   });
+
+  it('never configures trust proxy as true anywhere in src', () => {
+    const offenders = listSourceFiles(join(import.meta.dirname, '../..'))
+      .filter((file) => !file.endsWith('.spec.ts'))
+      .filter((file) =>
+        /trust proxy['"]\s*(,\s*true|\))/.test(readFileSync(file, 'utf8')),
+      );
+    expect(offenders).toEqual([]);
+  });
 });
+
+function listSourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return listSourceFiles(path);
+    }
+    return entry.name.endsWith('.ts') ? [path] : [];
+  });
+}

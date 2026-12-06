@@ -10,7 +10,7 @@ import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
 
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
+import { canCreateVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -99,6 +99,7 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canOpenCustomer, Plus),
     salesOrder,
     startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canOpenCustomer, Wrench),
+    addVehicle: dialogAction(ids.customerAddVehicle, t('detail.addVehicle'), customerPath, canCreateVehicle, Plus, 'vehicles'),
     grant: dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
   }

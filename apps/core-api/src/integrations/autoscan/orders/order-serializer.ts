@@ -1,0 +1,192 @@
+import { Prisma } from '@prisma/client';
+import { serializeField, serializeGroup } from '../soap/soap-response.js';
+import { workshopContractNumber } from './order-number.js';
+import type {
+  OrderJobView,
+  OrderLineView,
+  OrderStorageView,
+  OrderView,
+} from './order-view.js';
+
+/** Contract quantities are decimals with the 3 places of `Decimal(10,3)`. */
+const quantity = (value: Prisma.Decimal): string => value.toFixed(3);
+
+/** Localized notice texts, resolved by the handler from the linked user's language. */
+export type OrderTexts = {
+  noticeTitle(article: string): string;
+  noticeDetails(quantity: string, unit: string): string;
+  summaryTitle(): string;
+};
+
+const job = (view: OrderJobView) =>
+  serializeGroup('CustomerOrderJob', [
+    serializeField('Number', view.id),
+    serializeField('DescriptiveNumber', String(view.sequence)),
+    serializeField('Name', view.title),
+  ]);
+
+/** `LineItem` then `CustomerOrderLineItem` fields in WSDL order. */
+function lineItemFields(order: OrderView, line: OrderLineView): string[] {
+  const jobView = order.jobs.find((j) => j.id === line.jobId);
+  return [
+    serializeField('TargetQuantity', quantity(line.target)),
+    serializeField('ActualQuantity', quantity(line.actual)),
+    serializeField('QuantityPerUnit', '1'),
+    serializeField('Unit', line.unit),
+    serializeField('Id', line.id),
+    serializeField('Number', line.sku),
+    jobView ? job(jobView) : serializeGroup('CustomerOrderJob', []),
+    serializeField('ReferenceNumber', ''),
+    serializeField('AdditionalInfo', ''),
+  ];
+}
+
+/** `UpdateCustomerOrderLineItem`'s `LineItem`: the base `CustomerOrderLineItem`. */
+export function serializeLineItem(
+  order: OrderView,
+  line: OrderLineView,
+): string {
+  return serializeGroup('LineItem', lineItemFields(order, line));
+}
+
+/** WSDL `LineItemStorageInfo`: a bin with the quantity that can be taken from it. */
+const storageInfo = (s: OrderStorageView, unit: string) =>
+  serializeGroup('LineItemStorageInfo', [
+    serializeField('Code', s.code),
+    serializeField('DescriptiveCode', s.code),
+    serializeField('Name', s.name),
+    serializeField('Quantity', quantity(s.quantity)),
+    serializeField('Unit', unit),
+  ]);
+
+/** The article fields of a line item's `LineItemArticleInfo`. */
+export type LineArticle = {
+  sku: string;
+  externalArticleId: string | null;
+  name: string;
+  unit: string;
+  ean: string | null;
+  oemNumbers: string[];
+};
+
+/** `ArticleBase` of a line's article, then the bins it can be taken from (`LineItemArticleInfo`). */
+export function serializeLineArticle(
+  line: LineArticle,
+  actualStorages: readonly string[],
+): string {
+  const codes = [line.ean, ...line.oemNumbers, line.sku].filter(
+    (c): c is string => !!c,
+  );
+  return serializeGroup('Article', [
+    serializeField('Number', line.sku),
+    serializeField('DescriptiveNumber', line.externalArticleId ?? line.sku),
+    serializeField('ManufacturerArticleNumber', line.oemNumbers[0] ?? ''),
+    serializeField('Name', line.name),
+    serializeField('MakeCode', ''),
+    serializeField('Unit', line.unit),
+    serializeGroup(
+      'Codes',
+      [...new Set(codes)].map((value) =>
+        serializeGroup('Code', [
+          serializeField('Value', value),
+          serializeField('QuantityPerUnit', '1'),
+        ]),
+      ),
+    ),
+    serializeGroup('CustomerOrderReservations', []),
+    serializeGroup('TargetStorageCodes', []),
+    serializeGroup('LotTracking', [
+      serializeField('ExpirationDateMode', 'None'),
+    ]),
+    serializeGroup('Images', []),
+    serializeGroup('ActualStorages', actualStorages),
+  ]);
+}
+
+function articleLineItem(order: OrderView, line: OrderLineView): string {
+  return serializeGroup('CustomerOrderArticleLineItem', [
+    ...lineItemFields(order, line),
+    serializeGroup(
+      'ActualStorageCodes',
+      line.actualStorageCodes.map((code) => serializeField('string', code)),
+    ),
+    serializeGroup(
+      'StoragesToPickFrom',
+      line.storages.map((s) => storageInfo(s, line.unit)),
+    ),
+    serializeLineArticle(
+      line,
+      line.storages.map((s) => storageInfo(s, line.unit)),
+    ),
+  ]);
+}
+
+/** Lines whose reservation waits for a requisition: shown, not issuable. */
+const waiting = (order: OrderView) =>
+  order.lines.filter((line) => line.awaiting.gt(0));
+
+function notices(order: OrderView, texts: OrderTexts): string {
+  return serializeGroup(
+    'Notices',
+    waiting(order).map((line) =>
+      serializeGroup('DocumentNotice', [
+        serializeField('Priority', 'Warning'),
+        serializeField('Title', texts.noticeTitle(line.name)),
+        serializeField(
+          'Details',
+          texts.noticeDetails(quantity(line.awaiting), line.unit),
+        ),
+      ]),
+    ),
+  );
+}
+
+/** WSDL `CustomerOrder`. Labour lines are not sent (ADR-0044 section 10). */
+export function serializeCustomerOrder(
+  order: OrderView,
+  texts: OrderTexts,
+): string {
+  return serializeGroup('CustomerOrder', [
+    serializeField('Id', order.id),
+    serializeField('Number', workshopContractNumber(order.orderNumber)),
+    serializeField('DescriptiveNumber', order.orderNumber),
+    serializeField('CustomerName', order.customerName),
+    serializeField('OrderDate', order.createdAt.toISOString()),
+    serializeGroup(
+      'CustomerOrderArticleLineItems',
+      order.lines.map((line) => articleLineItem(order, line)),
+    ),
+    serializeGroup('CustomerOrderLaborLineItems', []),
+    serializeGroup('CustomerOrderJobs', order.jobs.map(job)),
+    serializeField('RequiresArticleAddingConfirmation', 'false'),
+    serializeGroup('AttributeFields', []),
+    notices(order, texts),
+  ]);
+}
+
+/** WSDL `CustomerOrderSummary` of one order. */
+export function serializeSummary(order: OrderView, texts: OrderTexts): string {
+  const units = new Set(order.lines.map((line) => line.unit));
+  const total = (pick: (line: OrderLineView) => Prisma.Decimal) =>
+    order.lines.reduce(
+      (sum, line) => sum.add(pick(line)),
+      new Prisma.Decimal(0),
+    );
+  return serializeGroup('CustomerOrderSummary', [
+    serializeField('Number', workshopContractNumber(order.orderNumber)),
+    serializeField('DescriptiveNumber', order.orderNumber),
+    serializeField('CustomerName', order.customerName),
+    serializeField('OrderDate', order.createdAt.toISOString()),
+    serializeField('ActualQuantity', quantity(total((l) => l.actual))),
+    serializeField('TargetQuantity', quantity(total((l) => l.target))),
+    serializeField('Unit', units.size === 1 ? [...units][0] : ''),
+    ...(waiting(order).length > 0
+      ? [
+          serializeGroup('NoticeSummary', [
+            serializeField('Priority', 'Warning'),
+            serializeField('Title', texts.summaryTitle()),
+          ]),
+        ]
+      : []),
+  ]);
+}

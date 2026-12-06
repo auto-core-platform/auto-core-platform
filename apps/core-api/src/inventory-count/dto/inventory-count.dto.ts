@@ -1,0 +1,102 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { InventoryCountScope } from '@prisma/client';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+export class CreateInventoryCountDto {
+  @ApiProperty({ enum: InventoryCountScope })
+  @IsEnum(InventoryCountScope)
+  scope!: InventoryCountScope;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+
+  @ApiPropertyOptional({
+    description: 'Root location of a WAREHOUSE / LOCATION_SUBTREE scope.',
+  })
+  @IsOptional()
+  @IsUUID()
+  rootLocationId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Catalog items of an ITEM_LIST scope.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  itemIds?: string[];
+
+  @ApiProperty({
+    example: '2027-01-31',
+    description:
+      'Informational stocktake date (YYYY-MM-DD); posting is dated now.',
+  })
+  @IsISO8601({ strict: true })
+  effectiveDate!: string;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  blindCount?: boolean;
+}
+
+export class AddInventoryCountLineDto {
+  @ApiProperty()
+  @IsUUID()
+  catalogItemId!: string;
+
+  @ApiProperty()
+  @IsUUID()
+  locationId!: string;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  addedOnScanner?: boolean;
+}
+
+export class AddInventoryCountLinesDto {
+  @ApiProperty({ type: [AddInventoryCountLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => AddInventoryCountLineDto)
+  lines!: AddInventoryCountLineDto[];
+}
+
+export class WriteInventoryCountEntryDto {
+  @ApiProperty({ example: 8, minimum: 0 })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  quantity!: number;
+
+  @ApiPropertyOptional({
+    description: 'autoscan InstallationId for scanner entries.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  installationId?: string;
+}

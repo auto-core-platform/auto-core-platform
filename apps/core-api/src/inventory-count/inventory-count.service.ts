@@ -1,0 +1,418 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AuditLogAction,
+  InventoryCountScope,
+  InventoryCountStatus,
+  Prisma,
+} from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { STOCK_ENABLED_LOCATION_TYPES } from '../inventory/ledger.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import type {
+  AddInventoryCountLinesDto,
+  CreateInventoryCountDto,
+  WriteInventoryCountEntryDto,
+} from './dto/inventory-count.dto.js';
+import type { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import {
+  markCounterFinished,
+  recordCountEntry,
+} from './inventory-count-entry.js';
+import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
+import { InventoryCountPostingService } from './inventory-count-posting.service.js';
+import { snapshotCountScope } from './inventory-count-scope.helpers.js';
+import {
+  INVENTORY_COUNT_INCLUDE,
+  serializeInventoryCount,
+} from './inventory-count-serializer.js';
+import {
+  invalidCountState,
+  type CountAccess,
+  transitionInventoryCount,
+} from './inventory-count-transitions.js';
+
+import Decimal = Prisma.Decimal;
+
+const { OPEN, COUNTING, DRAFT, COMPLETED, CANCELLED } = InventoryCountStatus;
+
+/** Scope and its root / item inputs must agree (shape only, no database). */
+function assertScopeShape(dto: CreateInventoryCountDto): void {
+  const needsRoot =
+    dto.scope === InventoryCountScope.WAREHOUSE ||
+    dto.scope === InventoryCountScope.LOCATION_SUBTREE;
+  if (needsRoot !== Boolean(dto.rootLocationId)) {
+    throw new BadRequestException(
+      'rootLocationId is required for, and only allowed on, warehouse and location subtree counts.',
+    );
+  }
+  const hasItems = (dto.itemIds?.length ?? 0) > 0;
+  if ((dto.scope === InventoryCountScope.ITEM_LIST) !== hasItems) {
+    throw new BadRequestException(
+      'itemIds are required for, and only allowed on, an item list count.',
+    );
+  }
+}
+
+@Injectable()
+export class InventoryCountService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantContextService)
+    private readonly tenantContext: TenantContextService,
+    @Inject(SiteContextService)
+    private readonly siteContext: SiteContextService,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(InventoryCountPostingService)
+    private readonly posting: InventoryCountPostingService,
+  ) {}
+
+  async list(): Promise<InventoryCountResponseDto[]> {
+    const { tenantId, siteId } = await this.access();
+    const counts = await this.prisma.inventoryCount.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+    return counts.map((count) =>
+      serializeInventoryCount({ ...count, lines: [] }),
+    );
+  }
+
+  async detail(id: string): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    return this.load(this.prisma, access, id);
+  }
+
+  async create(
+    dto: CreateInventoryCountDto,
+  ): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    const userId = await this.resolveUserId();
+    await this.assertScopeInputs(access, dto);
+    const id = await this.prisma.$transaction(async (tx) => {
+      const countNumber = await allocateInventoryCountNumber(
+        tx,
+        access.tenantId,
+      );
+      const created = await tx.inventoryCount.create({
+        data: {
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          count_number: countNumber,
+          description: dto.description?.trim() || null,
+          scope: dto.scope,
+          root_location_id: dto.rootLocationId ?? null,
+          item_ids: dto.itemIds ?? [],
+          effective_date: new Date(dto.effectiveDate.slice(0, 10)),
+          blind_count: dto.blindCount ?? false,
+          created_by_user_id: userId,
+        },
+        select: { id: true },
+      });
+      await this.auditCount(tx, created.id, 'inventory_count.create', {
+        countNumber,
+      });
+      return created.id;
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  async open(id: string): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    await this.prisma.$transaction(async (tx) => {
+      await transitionInventoryCount(tx, access, id, [DRAFT], OPEN, {
+        opened_at: new Date(),
+      });
+      const count = await tx.inventoryCount.findFirstOrThrow({
+        where: { id, tenant_id: access.tenantId, site_id: access.siteId },
+      });
+      const seeds = await snapshotCountScope(tx, {
+        tenantId: access.tenantId,
+        siteId: count.site_id,
+        scope: count.scope,
+        rootLocationId: count.root_location_id,
+        itemIds: count.item_ids,
+      });
+      await tx.inventoryCountLine.createMany({
+        data: seeds.map((seed) => ({
+          tenant_id: access.tenantId,
+          count_id: id,
+          site_id: count.site_id,
+          catalog_item_id: seed.catalogItemId,
+          location_id: seed.locationId,
+          expected_qty_snapshot: seed.expectedQty,
+        })),
+      });
+      await this.auditCount(tx, id, 'inventory_count.open', {
+        lines: seeds.length,
+      });
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  async addLines(
+    id: string,
+    dto: AddInventoryCountLinesDto,
+  ): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    await this.prisma.$transaction(async (tx) => {
+      const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
+      await this.assertLineTargets(tx, access, dto);
+      const stocks = await tx.inventoryStock.findMany({
+        where: {
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          catalog_item_id: { in: dto.lines.map((line) => line.catalogItemId) },
+          location_id: { in: dto.lines.map((line) => line.locationId) },
+        },
+      });
+      const onHand = new Map(
+        stocks.map((stock) => [
+          `${stock.catalog_item_id}|${stock.location_id}`,
+          stock.quantity_on_hand,
+        ]),
+      );
+      await tx.inventoryCountLine.createMany({
+        skipDuplicates: true,
+        data: dto.lines.map((line) => ({
+          tenant_id: access.tenantId,
+          count_id: count.id,
+          site_id: access.siteId,
+          catalog_item_id: line.catalogItemId,
+          location_id: line.locationId,
+          expected_qty_snapshot:
+            onHand.get(`${line.catalogItemId}|${line.locationId}`) ??
+            new Decimal(0),
+          added_on_scanner: line.addedOnScanner ?? false,
+        })),
+      });
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  async writeEntry(
+    id: string,
+    lineId: string,
+    dto: WriteInventoryCountEntryDto,
+  ): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    const userId = await this.resolveUserId();
+    await this.prisma.$transaction(async (tx) => {
+      const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
+      const line = await tx.inventoryCountLine.findFirst({
+        where: { id: lineId, count_id: count.id, tenant_id: access.tenantId },
+        select: { id: true },
+      });
+      if (!line) {
+        throw new NotFoundException(`Inventory count line ${lineId} not found`);
+      }
+      if (count.status === OPEN) {
+        await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
+      }
+      await recordCountEntry(tx, access, {
+        lineId: line.id,
+        quantity: new Decimal(dto.quantity),
+        userId,
+        installationId: dto.installationId ?? null,
+      });
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  /** Marks the caller as finished; the count status does not change. */
+  async finishCounter(id: string): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    const userId = await this.resolveUserId();
+    if (!userId) {
+      throw new ForbiddenException('A counter session needs a user.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const count = await this.requireStatus(tx, access, id, [OPEN, COUNTING]);
+      await markCounterFinished(tx, count, userId);
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  async complete(id: string): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    await this.prisma.$transaction(async (tx) => {
+      await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
+        completed_at: new Date(),
+      });
+      await this.auditCount(tx, id, 'inventory_count.complete', {});
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  async post(id: string): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    const userId = await this.resolveUserId();
+    await this.posting.post(access, id, userId);
+    return this.load(this.prisma, access, id);
+  }
+
+  async cancel(id: string): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    await this.prisma.$transaction(async (tx) => {
+      await transitionInventoryCount(
+        tx,
+        access,
+        id,
+        [DRAFT, OPEN, COUNTING, COMPLETED],
+        CANCELLED,
+        { cancelled_at: new Date() },
+      );
+      await this.auditCount(tx, id, 'inventory_count.cancel', {});
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  private async access(): Promise<CountAccess> {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    return { tenantId, siteId };
+  }
+
+  private async resolveUserId(): Promise<string | null> {
+    const uid = this.tenantContext.getAuthenticatedUser()?.userId;
+    const user = uid
+      ? await this.prisma.user.findFirst({
+          where: { firebaseUid: uid },
+          select: { id: true },
+        })
+      : null;
+    return user?.id ?? null;
+  }
+
+  private async load(
+    client: Prisma.TransactionClient | PrismaService,
+    access: CountAccess,
+    id: string,
+  ): Promise<InventoryCountResponseDto> {
+    const count = await client.inventoryCount.findFirst({
+      where: { id, tenant_id: access.tenantId, site_id: access.siteId },
+      include: INVENTORY_COUNT_INCLUDE,
+    });
+    if (!count) {
+      throw new NotFoundException(`Inventory count ${id} not found`);
+    }
+    return serializeInventoryCount(count);
+  }
+
+  private async requireStatus(
+    tx: Prisma.TransactionClient,
+    access: CountAccess,
+    id: string,
+    allowed: readonly InventoryCountStatus[],
+  ) {
+    const count = await tx.inventoryCount.findFirst({
+      where: { id, tenant_id: access.tenantId, site_id: access.siteId },
+    });
+    if (!count) {
+      throw new NotFoundException(`Inventory count ${id} not found`);
+    }
+    if (!allowed.includes(count.status)) {
+      throw invalidCountState(count.status);
+    }
+    return count;
+  }
+
+  private async assertScopeInputs(
+    access: CountAccess,
+    dto: CreateInventoryCountDto,
+  ): Promise<void> {
+    assertScopeShape(dto);
+    if (dto.rootLocationId) {
+      await this.assertRootLocation(access, dto.rootLocationId);
+    }
+    if (dto.itemIds?.length) {
+      await this.assertItemsExist(access, dto.itemIds);
+    }
+  }
+
+  private async assertRootLocation(
+    access: CountAccess,
+    rootLocationId: string,
+  ): Promise<void> {
+    const root = await this.prisma.storageLocation.findFirst({
+      where: {
+        id: rootLocationId,
+        tenant_id: access.tenantId,
+        site_id: access.siteId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    if (!root) {
+      throw new BadRequestException('rootLocationId not found on this site.');
+    }
+  }
+
+  private async assertItemsExist(
+    access: CountAccess,
+    itemIds: readonly string[],
+  ): Promise<void> {
+    const found = await this.prisma.catalogItem.count({
+      where: { tenant_id: access.tenantId, id: { in: [...itemIds] } },
+    });
+    if (found !== itemIds.length) {
+      throw new BadRequestException('One or more items do not exist.');
+    }
+  }
+
+  private async assertLineTargets(
+    tx: Prisma.TransactionClient,
+    access: CountAccess,
+    dto: AddInventoryCountLinesDto,
+  ): Promise<void> {
+    const itemIds = [...new Set(dto.lines.map((line) => line.catalogItemId))];
+    const locationIds = [...new Set(dto.lines.map((line) => line.locationId))];
+    const [items, locations] = await Promise.all([
+      tx.catalogItem.count({
+        where: { tenant_id: access.tenantId, id: { in: itemIds } },
+      }),
+      tx.storageLocation.count({
+        where: {
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          deletedAt: null,
+          id: { in: locationIds },
+          type: { in: [...STOCK_ENABLED_LOCATION_TYPES] },
+        },
+      }),
+    ]);
+    if (items !== itemIds.length || locations !== locationIds.length) {
+      throw new BadRequestException(
+        'Every line needs an existing item and a stock bin on this site.',
+      );
+    }
+  }
+
+  private async auditCount(
+    tx: Prisma.TransactionClient,
+    id: string,
+    source: string,
+    after: Record<string, unknown>,
+  ): Promise<void> {
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'INVENTORY_COUNT',
+        entityId: id,
+        action: AuditLogAction.UPDATE,
+        source,
+        after,
+      },
+      tx,
+    );
+  }
+}

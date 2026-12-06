@@ -4,9 +4,9 @@ import type { AgentPolicyConditions } from './agent-policy.types.js';
 
 export function mergeAgentPolicyConditions(
   platform: AgentPolicyConditions,
-  override?: AgentPolicyConditions,
+  override?: AgentPolicyConditions | null,
 ): AgentPolicyConditions {
-  if (override === undefined) {
+  if (override === undefined || override === null) {
     return { ...platform };
   }
 

@@ -52,6 +52,9 @@
   .header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 24px; border-bottom: 2px solid #e5e7eb; padding-bottom: 16px; }
   .badge-jobcard { background: #1e40af; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
 
+  .scanner-barcode { margin-top: 10px; }
+  .scanner-barcode-text { font-family: monospace; font-size: 11px; margin-top: 2px; }
+
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
 
   .vehicle-stats { display: flex; gap: 16px; margin-top: 8px; }
@@ -83,6 +86,11 @@
     <div>
       <h1>Arbeitskarte</h1>
       <div style="color: #6b7280; margin-top: 4px;">Auftrag: WO-PDF-42</div>
+      
+    <div class="scanner-barcode" data-testid="workshop-order-barcode">
+      <svg xmlns="http://www.w3.org/2000/svg" class="barcode" role="img" viewBox="0 0 176 1" preserveAspectRatio="none" shape-rendering="crispEdges" width="281.6" height="40"><rect width="176" height="1" fill="#fff"/><g fill="#000"><rect x="10" y="0" width="2" height="1"/><rect x="13" y="0" width="1" height="1"/><rect x="16" y="0" width="1" height="1"/><rect x="21" y="0" width="3" height="1"/><rect x="25" y="0" width="1" height="1"/><rect x="29" y="0" width="2" height="1"/><rect x="32" y="0" width="3" height="1"/><rect x="37" y="0" width="1" height="1"/><rect x="40" y="0" width="2" height="1"/><rect x="43" y="0" width="3" height="1"/><rect x="47" y="0" width="1" height="1"/><rect x="51" y="0" width="2" height="1"/><rect x="54" y="0" width="1" height="1"/><rect x="58" y="0" width="3" height="1"/><rect x="62" y="0" width="2" height="1"/><rect x="65" y="0" width="1" height="1"/><rect x="68" y="0" width="2" height="1"/><rect x="71" y="0" width="3" height="1"/><rect x="76" y="0" width="3" height="1"/><rect x="80" y="0" width="3" height="1"/><rect x="84" y="0" width="2" height="1"/><rect x="87" y="0" width="1" height="1"/><rect x="89" y="0" width="2" height="1"/><rect x="94" y="0" width="1" height="1"/><rect x="98" y="0" width="1" height="1"/><rect x="102" y="0" width="2" height="1"/><rect x="107" y="0" width="1" height="1"/><rect x="109" y="0" width="1" height="1"/><rect x="112" y="0" width="2" height="1"/><rect x="115" y="0" width="3" height="1"/><rect x="120" y="0" width="2" height="1"/><rect x="124" y="0" width="1" height="1"/><rect x="127" y="0" width="3" height="1"/><rect x="131" y="0" width="2" height="1"/><rect x="135" y="0" width="3" height="1"/><rect x="140" y="0" width="1" height="1"/><rect x="142" y="0" width="2" height="1"/><rect x="145" y="0" width="2" height="1"/><rect x="150" y="0" width="2" height="1"/><rect x="153" y="0" width="2" height="1"/><rect x="158" y="0" width="3" height="1"/><rect x="162" y="0" width="1" height="1"/><rect x="164" y="0" width="2" height="1"/></g></svg>
+      <div class="scanner-barcode-text">W:WO-PDF-42</div>
+    </div>
     </div>
     <div>
       <span class="badge-jobcard">Internes Dokument</span>
