@@ -48,8 +48,6 @@
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
       "leaveDaysPlaceholder": "z. B. 25 (Standard-Arbeitstag)",
-      "leaveMin": "Urlaub (Min.)",
-      "leaveMinPlaceholder": "Server-Standard (25 × Ø-Arbeitstag)",
       "create": "Anlegen",
       "saving": "Speichern…"
     },

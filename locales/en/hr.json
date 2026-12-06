@@ -48,8 +48,6 @@
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
       "leaveDaysPlaceholder": "e.g. 25 (uses default workday length)",
-      "leaveMin": "Leave (min)",
-      "leaveMinPlaceholder": "Server default (25 × avg workday)",
       "create": "Create",
       "saving": "Saving..."
     },
