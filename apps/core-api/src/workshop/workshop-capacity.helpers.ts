@@ -7,7 +7,11 @@ import type {
   WorkshopCapacityOrderStatus,
 } from './dto/workshop-capacity.dto.js';
 import type { EffectiveHours } from './workshop-planner.hours.js';
-import { formatLocalDate, parseHhMm } from './workshop-planner.time.js';
+import {
+  addIsoDays,
+  formatLocalDate,
+  parseHhMm,
+} from './workshop-planner.time.js';
 
 export const CAPACITY_DAY_COUNT = 7;
 
@@ -20,7 +24,12 @@ export type CapacityOrderRow = {
   /** Site-local day the order's planned hours count against. */
   localDate: string;
   plate: string | null;
+  /** Share of the order's labor hours that falls on `localDate`. */
   plannedLaborHours: Prisma.Decimal;
+  /** 1-based position among the days the order occupies. */
+  dayIndex: number;
+  /** Number of days the order occupies (1 for single-day orders). */
+  dayCount: number;
   scheduledStartAt: Date | null;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
@@ -36,6 +45,7 @@ export type CapacitySourceOrder = {
   status: string;
   bay_id: string | null;
   scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
   vehicle: { plate: string | null };
   /** LABOR line items only; the query filters the type. */
   tasks: { line_items: { quantity: Prisma.Decimal }[] }[];
@@ -46,6 +56,8 @@ export type CapacityWindow = {
   /** Site-local date of "now". */
   today: string;
   dates: readonly string[];
+  /** Opening hours of any site-local date (also days outside the week). */
+  hoursFor: (date: string) => EffectiveHours;
 };
 
 const ZERO = new Prisma.Decimal(0);
@@ -137,6 +149,8 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     occupancyKind: order.occupancyKind,
     plate: order.plate,
     plannedLaborHours: roundHours(order.plannedLaborHours),
+    dayIndex: order.dayIndex,
+    dayCount: order.dayCount,
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
     carriedOverFrom: order.carriedOverFrom,
   };
@@ -156,39 +170,94 @@ function cellKey(bayId: string, date: string): string {
   return `${bayId}|${date}`;
 }
 
-/** Maps an order to its bay/day row; null when it has no bay or falls outside the week. */
-export function toCapacityOrderRow(
+/** Upper bound for the day walk, guards against corrupt end timestamps. */
+const MAX_ORDER_SPAN_DAYS = 60;
+
+/**
+ * Maps an order to its bay/day rows. Multi-day orders spread their hours over
+ * the open days between start and end, weighted by each day's opening window;
+ * closed days and holidays get no share. Only rows inside the week are returned.
+ */
+export function toCapacityOrderRows(
   order: CapacitySourceOrder,
   week: CapacityWindow,
-): CapacityOrderRow | null {
+): CapacityOrderRow[] {
   if (!order.bay_id) {
-    return null;
+    return [];
   }
   // Walk-ins without a planned time occupy the bay today, as on the planner.
   // Active orders whose planned day has passed (still on the floor, or overdue)
   // are carried over to today while the shown week contains it.
   const scheduled = order.scheduled_start_at;
-  const plannedDate = scheduled
+  const startDate = scheduled
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
+  const dates = occupiedDates(startDate, order, week);
+  const total = sumPlannedLaborHours(order.tasks);
+  // Active orders whose last planned day has passed (still on the floor, or
+  // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
-    plannedDate < week.today && week.dates.includes(week.today);
-  const localDate = carriedOver ? week.today : plannedDate;
-  if (!week.dates.includes(localDate)) {
-    return null;
+    dates[dates.length - 1] < week.today && week.dates.includes(week.today);
+  const shares = carriedOver
+    ? [{ date: week.today, hours: total }]
+    : spreadAcrossDays(total, dates, week);
+  return shares
+    .map((share, index) => ({ ...share, dayIndex: index + 1 }))
+    .filter((share) => week.dates.includes(share.date))
+    .map((share) => ({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      status: order.status as WorkshopCapacityOrderStatus,
+      occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
+      bayId: order.bay_id as string,
+      localDate: share.date,
+      plate: order.vehicle.plate,
+      plannedLaborHours: share.hours,
+      dayIndex: share.dayIndex,
+      dayCount: shares.length,
+      scheduledStartAt: scheduled,
+      carriedOverFrom: carriedOver ? startDate : null,
+    }));
+}
+
+/** Local dates from start to end (inclusive); a single day without a later end. */
+function occupiedDates(
+  startDate: string,
+  order: CapacitySourceOrder,
+  week: CapacityWindow,
+): string[] {
+  const start = order.scheduled_start_at;
+  const end = order.scheduled_end_at;
+  const endDate =
+    start && end && end > start
+      ? formatLocalDate(new Date(end.getTime() - 1), week.timezone)
+      : startDate;
+  const dates = [startDate];
+  let cursor = startDate;
+  while (cursor < endDate && dates.length < MAX_ORDER_SPAN_DAYS) {
+    cursor = addIsoDays(cursor, 1);
+    dates.push(cursor);
   }
-  return {
-    orderId: order.id,
-    orderNumber: order.order_number,
-    status: order.status as WorkshopCapacityOrderStatus,
-    occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
-    bayId: order.bay_id,
-    localDate,
-    plate: order.vehicle.plate,
-    plannedLaborHours: sumPlannedLaborHours(order.tasks),
-    scheduledStartAt: scheduled,
-    carriedOverFrom: carriedOver ? plannedDate : null,
-  };
+  return dates;
+}
+
+/** Splits `total` over the open dates by opening window; falls back to the start day. */
+function spreadAcrossDays(
+  total: Prisma.Decimal,
+  dates: string[],
+  week: CapacityWindow,
+): { date: string; hours: Prisma.Decimal }[] {
+  const weighted = dates
+    .map((date) => ({ date, weight: openWindowHours(week.hoursFor(date)) }))
+    .filter((day) => day.weight.greaterThan(ZERO));
+  if (weighted.length <= 1) {
+    return [{ date: weighted[0]?.date ?? dates[0], hours: total }];
+  }
+  const weightSum = weighted.reduce((sum, day) => sum.plus(day.weight), ZERO);
+  return weighted.map((day) => ({
+    date: day.date,
+    hours: total.mul(day.weight).div(weightSum),
+  }));
 }
 
 function sumPlannedLaborHours(

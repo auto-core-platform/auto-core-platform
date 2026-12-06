@@ -793,7 +793,12 @@
     "registering": "Registering...",
     "register": "Register",
     "success": "Vehicle registered successfully",
-    "error": "Failed to register vehicle"
+    "error": "Failed to register vehicle",
+    "match": {
+      "title": "Customer with this email exists",
+      "useExisting": "Use this customer",
+      "createNew": "Create new anyway"
+    }
   },
   "startService": {
     "title": "Start service",
@@ -886,6 +891,7 @@
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {
+      "day": "Day {{index}}/{{count}}",
       "starts": "Starts {{time}}",
       "onFloor": "Already on the floor",
       "noPlate": "No plate",

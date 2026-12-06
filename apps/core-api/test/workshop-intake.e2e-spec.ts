@@ -513,6 +513,65 @@ describe('Workshop Intake Module (e2e)', () => {
 
     expect(res.body.vin).toBe('NEWVIN123');
   });
+
+  it('/api/workshop/register (POST) - 403 for a role without register permission', async () => {
+    await request(app.getHttpServer())
+      .post('/api/workshop/register')
+      .set('Authorization', `Bearer ${techAuthToken}`)
+      .send({
+        vin: 'TECHVIN403',
+        plate: 'T-403',
+        make: 'Fiat',
+        model: 'Punto',
+        year: 2015,
+        firstName: 'Tech',
+        lastName: 'Denied',
+        email: 'tech-denied@test.com',
+      })
+      .expect(403);
+  });
+
+  it('/api/workshop/register (POST) - AUT-1943: shared email under another name needs an explicit choice', async () => {
+    const owner = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        email: 'aut1943-max@example.at',
+        phone: '+43 664 1234567',
+        type: 'PRIVATE',
+      },
+    });
+    const body = {
+      vin: 'AUT1943VIN000001',
+      plate: 'W-1943',
+      make: 'Fiat',
+      model: 'Punto',
+      year: 2015,
+      firstName: 'Susanne',
+      lastName: 'Andere',
+      email: 'aut1943-max@example.at',
+      phone: '0699 1111111',
+    };
+    const post = (extra: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...body, ...extra });
+
+    const conflict = await post({}).expect(409);
+    expect(conflict.body).toMatchObject({
+      code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+      candidateCustomerId: owner.id,
+      candidateName: 'Max Mustermann',
+    });
+    expect(await prisma.vehicle.count({ where: { vin: body.vin } })).toBe(0);
+
+    const created = await post({ createNewCustomer: true }).expect(201);
+    expect(created.body.customer.first_name).toBe('Susanne');
+    expect(created.body.customer.id).not.toBe(owner.id);
+    expect(created.body.customer.email).toBeNull();
+  });
 });
 
 describe('Workshop intake — registration document (AUT-537)', () => {
