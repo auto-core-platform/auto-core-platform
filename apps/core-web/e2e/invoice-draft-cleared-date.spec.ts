@@ -1,0 +1,80 @@
+import { expect, test, type Page } from '@playwright/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+
+/** AUT-1584: clearing the invoice or due date on a draft shows a field error instead of the crash page. */
+const INVOICE_ID = 'inv-draft-1584'
+
+const draft = {
+  id: INVOICE_ID,
+  status: 'DRAFT',
+  sales_order_id: 'so-1584',
+  customer_id: 'cust-1584',
+  customer: {
+    id: 'cust-1584',
+    type: 'PRIVATE',
+    first_name: 'Jane',
+    last_name: 'Doe',
+    email: 'jane@example.com',
+    block_level: 'NONE',
+  },
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '100.00',
+  total_tax: '20.00',
+  total_gross: '120.00',
+  items: [
+    { id: 'line-1', description: 'Bremsbeläge', quantity: '1', unit_price: '100', tax_rate: '20', line_total: '100' },
+  ],
+}
+
+async function mockJson(page: Page, path: string, body: unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+}
+
+async function openDraft(page: Page, locale: 'de' | 'en') {
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  await page.addInitScript(([key, lang]) => localStorage.setItem(key, lang), [UI_LANGUAGE_STORAGE_KEY, locale])
+  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, draft)
+  await mockJson(page, '/api/sales-orders/so-1584', { id: 'so-1584', status: 'CONFIRMED', items: [] })
+  await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+  const copy = locale === 'de' ? deSales : enSales
+  await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+  return { copy, pageErrors }
+}
+
+test.describe('Invoice draft date fields (AUT-1584)', () => {
+  for (const [locale, width] of [['de', 375], ['de', 1280], ['en', 375]] as const) {
+    for (const [label, field] of [['due date', 'dueDate'], ['invoice date', 'invoiceDate']] as const) {
+      test(`WHEN the ${label} is cleared at ${width}px (${locale}) THEN a field error shows and finalize is disabled`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 })
+        const { copy, pageErrors } = await openDraft(page, locale)
+
+        await page.getByLabel(copy.invoices.draft[field], { exact: true }).fill('')
+
+        await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
+        await expect(page.getByRole('alert').filter({ hasText: copy.invoices.draft.dateRequired })).toBeVisible()
+        await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
+        expect(pageErrors).toEqual([])
+        if (width < 600) {
+          // The header's finalize button overflows on a phone independently of this ticket, so only the date fields are measured.
+          for (const name of [copy.invoices.draft.invoiceDate, copy.invoices.draft.dueDate]) {
+            const box = (await page.getByLabel(name, { exact: true }).boundingBox())!
+            expect(box.x + box.width, name).toBeLessThanOrEqual(width)
+            expect(box.height, name).toBeGreaterThanOrEqual(44)
+          }
+        }
+        await testInfo.attach(`invoice-draft-${field}-cleared-${locale}-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+  }
+})

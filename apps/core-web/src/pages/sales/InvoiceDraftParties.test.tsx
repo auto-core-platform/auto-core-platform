@@ -58,10 +58,28 @@ describe('InvoiceDraftParties', () => {
     const editor = editorWith()
     render(<InvoiceDraftParties editor={editor} />)
 
-    fireEvent.change(screen.getByDisplayValue('2026-09-21'), { target: { value: '2026-09-25' } })
-    fireEvent.change(screen.getByDisplayValue('2026-10-05'), { target: { value: '2026-10-20' } })
+    fireEvent.change(screen.getByDisplayValue('21.09.2026'), { target: { value: '25.09.2026' } })
+    fireEvent.change(screen.getByDisplayValue('05.10.2026'), { target: { value: '20.10.2026' } })
 
-    expect(editor.setDate).toHaveBeenCalledWith(new Date('2026-09-25'))
-    expect(editor.setDueDate).toHaveBeenCalledWith(new Date('2026-10-20'))
+    expect(editor.setDate).toHaveBeenCalledWith(new Date(2026, 8, 25))
+    expect(editor.setDueDate).toHaveBeenCalledWith(new Date(2026, 9, 20))
+    expect(screen.queryByText(deSales.invoices.draft.dateRequired)).not.toBeInTheDocument()
+  })
+
+  it('keeps the page alive when a date is cleared and reports it to the editor', () => {
+    const editor = editorWith()
+    render(<InvoiceDraftParties editor={editor} />)
+
+    fireEvent.change(screen.getByDisplayValue('21.09.2026'), { target: { value: '' } })
+    fireEvent.change(screen.getByDisplayValue('05.10.2026'), { target: { value: '' } })
+
+    expect(editor.setDate).toHaveBeenCalledWith(null)
+    expect(editor.setDueDate).toHaveBeenCalledWith(null)
+  })
+
+  it('shows a field error for an empty date', () => {
+    render(<InvoiceDraftParties editor={editorWith({ dueDate: null })} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateRequired)
   })
 })
