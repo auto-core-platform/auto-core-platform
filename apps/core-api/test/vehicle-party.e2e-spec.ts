@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -580,6 +581,175 @@ describe('Vehicle parties (e2e)', () => {
         .post(`/api/vehicles/${vehicleA.id}/parties`)
         .send({ customer_id: customerB.id, role: 'DRIVER' })
         .expect(404);
+    });
+  });
+
+  describe('legacy vehicle: customer_id without an OWNER row (AUT-1752)', () => {
+    const backfillSql = readFileSync(
+      new URL(
+        '../prisma/migrations/20261206140000_aut1752_backfill_owner_parties/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+
+    it('an owner change keeps the previous customer as ended owner in the history and on the customer', async () => {
+      const alice = await newCustomer(tenantA, 'Alice');
+      const bob = await newCustomer(tenantA, 'Bob');
+      const vehicle = await newVehicle(tenantA, alice.id);
+
+      await api(tenantA)
+        .patch(`/api/vehicles/${vehicle.id}`)
+        .send({ customer_id: bob.id })
+        .expect(200);
+
+      const parties = await api(tenantA)
+        .get(`/api/vehicles/${vehicle.id}/parties`)
+        .expect(200);
+      const owners = parties.body.data.filter(
+        (party: { role: string }) => party.role === 'OWNER',
+      );
+      expect(owners).toHaveLength(2);
+      expect(
+        owners.find(
+          (party: { customer_id: string }) => party.customer_id === alice.id,
+        ),
+      ).toMatchObject({ valid_from: null, valid_to: today, is_active: false });
+      expect(
+        owners.find(
+          (party: { customer_id: string }) => party.customer_id === bob.id,
+        ),
+      ).toMatchObject({ valid_to: null, is_active: true });
+
+      const aliceDetail = await api(tenantA)
+        .get(`/api/customers/${alice.id}`)
+        .expect(200);
+      expect(aliceDetail.body.vehicle_parties).toEqual([
+        expect.objectContaining({
+          role: 'OWNER',
+          is_active: false,
+          valid_to: today,
+          vehicle: expect.objectContaining({ id: vehicle.id }),
+        }),
+      ]);
+    });
+
+    it('keeps the legacy contact after earlier PREVIOUS_OWNER history, starting where it ends', async () => {
+      const alice = await newCustomer(tenantA, 'Alice');
+      const bob = await newCustomer(tenantA, 'Bob');
+      const older = await newCustomer(tenantA, 'Older');
+      const vehicle = await newVehicle(tenantA, alice.id);
+      await tenantA.prisma.vehicleParty.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          vehicle_id: vehicle.id,
+          customer_id: older.id,
+          role: 'PREVIOUS_OWNER',
+          valid_from: new Date(`${yearAgo}T00:00:00.000Z`),
+          valid_to: new Date(`${monthAgo}T00:00:00.000Z`),
+          source: 'LEGACY_IMPORT',
+        },
+      });
+
+      await api(tenantA)
+        .patch(`/api/vehicles/${vehicle.id}`)
+        .send({ customer_id: bob.id })
+        .expect(200);
+
+      const rows = await tenantA.prisma.vehicleParty.findMany({
+        where: {
+          tenant_id: tenantA.tenantId,
+          vehicle_id: vehicle.id,
+          customer_id: alice.id,
+        },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.valid_from?.toISOString().slice(0, 10)).toBe(monthAgo);
+      expect(rows[0]?.valid_to?.toISOString().slice(0, 10)).toBe(today);
+    });
+
+    it('the backfill adds an open OWNER per tenant only to vehicles without owner history', async () => {
+      const aliceA = await newCustomer(tenantA, 'AliceA');
+      const aliceB = await newCustomer(tenantB, 'AliceB');
+      const olderA = await newCustomer(tenantA, 'OlderA');
+      const bare = await newVehicle(tenantA, aliceA.id);
+      const bareOtherTenant = await newVehicle(tenantB, aliceB.id);
+      const withoutContact = await newVehicle(tenantA);
+      const withPrevious = await newVehicle(tenantA, aliceA.id);
+      const withEndedOwner = await newVehicle(tenantA, aliceA.id);
+      const withFutureEnd = await newVehicle(tenantA, aliceA.id);
+      const withOwner = await newVehicle(tenantA);
+      const addRow = (
+        vehicleId: string,
+        role: 'OWNER' | 'PREVIOUS_OWNER',
+        validTo: string | null,
+      ) =>
+        tenantA.prisma.vehicleParty.create({
+          data: {
+            tenant_id: tenantA.tenantId,
+            vehicle_id: vehicleId,
+            customer_id: olderA.id,
+            role,
+            valid_from: new Date(`${yearAgo}T00:00:00.000Z`),
+            valid_to: validTo ? new Date(`${validTo}T00:00:00.000Z`) : null,
+          },
+        });
+      await addRow(withPrevious.id, 'PREVIOUS_OWNER', monthAgo);
+      await addRow(withEndedOwner.id, 'OWNER', monthAgo);
+      const future = new Date(Date.now() + 30 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      await addRow(withFutureEnd.id, 'OWNER', future);
+      await addRow(withOwner.id, 'OWNER', null);
+
+      // Scoped to this suite's tenants so parallel suites on the shared database are not touched.
+      const scoped = backfillSql.replace(
+        'WHERE v."customer_id" IS NOT NULL',
+        `WHERE v."tenant_id" IN ('${tenantA.tenantId}', '${tenantB.tenantId}') AND v."customer_id" IS NOT NULL`,
+      );
+      expect(scoped).not.toBe(backfillSql);
+      await basePrisma.$executeRawUnsafe(scoped);
+
+      const created = async (
+        prisma: typeof tenantA.prisma,
+        tenantId: string,
+        vehicleId: string,
+      ) =>
+        prisma.vehicleParty.findMany({
+          where: { tenant_id: tenantId, vehicle_id: vehicleId },
+        });
+      const bareRows = await created(tenantA.prisma, tenantA.tenantId, bare.id);
+      expect(bareRows).toEqual([
+        expect.objectContaining({
+          tenant_id: tenantA.tenantId,
+          customer_id: aliceA.id,
+          role: 'OWNER',
+          valid_from: null,
+          valid_to: null,
+          source: 'LEGACY_IMPORT',
+        }),
+      ]);
+      expect(
+        await created(tenantB.prisma, tenantB.tenantId, bareOtherTenant.id),
+      ).toEqual([
+        expect.objectContaining({
+          tenant_id: tenantB.tenantId,
+          customer_id: aliceB.id,
+        }),
+      ]);
+      expect(
+        await created(tenantA.prisma, tenantA.tenantId, withoutContact.id),
+      ).toHaveLength(0);
+      for (const untouched of [
+        withPrevious,
+        withEndedOwner,
+        withFutureEnd,
+        withOwner,
+      ]) {
+        expect(
+          await created(tenantA.prisma, tenantA.tenantId, untouched.id),
+        ).toHaveLength(1);
+      }
     });
   });
 });

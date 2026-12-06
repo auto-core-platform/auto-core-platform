@@ -70,6 +70,55 @@ describe('setOwnerInTx', () => {
     });
   });
 
+  it.each([
+    ['PREVIOUS_OWNER', 'PREVIOUS_OWNER'],
+    ['an ended OWNER', 'OWNER'],
+  ])(
+    'starts the archived legacy contact where prior %s history ends',
+    async (_label, role) => {
+      const tx = buildTx([]);
+      const history = row({
+        id: 'p-old',
+        customer_id: 'cust-old',
+        role,
+        valid_from: day('2015-01-01'),
+        valid_to: day('2019-01-01'),
+      });
+      tx.vehicleParty.findMany
+        .mockResolvedValueOnce([history])
+        .mockResolvedValueOnce([history]);
+      tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+      await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+      expect(tx.vehicleParty.create).toHaveBeenNthCalledWith(1, {
+        data: expect.objectContaining({
+          customer_id: 'cust-a',
+          role: 'OWNER',
+          valid_from: day('2019-01-01'),
+          valid_to: day('2026-11-01'),
+          source: 'LEGACY_IMPORT',
+        }),
+      });
+      expect(tx.vehicleParty.create).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('skips the legacy contact when prior history already ends today', async () => {
+    const tx = buildTx([]);
+    const history = row({
+      role: 'OWNER',
+      customer_id: 'cust-old',
+      valid_to: day('2026-11-01'),
+    });
+    tx.vehicleParty.findMany.mockResolvedValue([history]);
+    tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+    await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+    expect(tx.vehicleParty.create).toHaveBeenCalledTimes(1);
+  });
+
   it('does not archive a legacy contact when there is none', async () => {
     const tx = buildTx([]);
 
