@@ -115,50 +115,42 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
     await testInfo.attach('einbuchen-failed-row-unchanged-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  const corrections = [
-    {
-      action: 'Korrigieren',
-      attachment: 'korrigieren-row-status-updated-de-1280',
-      run: async (page: Page) => {
-        await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click();
-        await page.getByRole('combobox').first().click();
-        await page.getByRole('option', { name: BIN_NAME }).click();
-        await page.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-2');
-        await page.getByRole('combobox').nth(1).click();
-        await page.getByRole('option', { name: 'Bruch/Beschädigung' }).click();
-        await page.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click();
-        await expect(page.getByText(DE_INVENTORY.dialogs.adjustStock.success)).toBeVisible();
-      },
-      booking: { startsIn: 'in' } as Booking,
-      expectRow: async (row: ReturnType<Page['locator']>) => {
-        await expect(row).toContainText(OUT_OF_STOCK);
-      },
-    },
-    {
-      action: 'Gegenbuchung',
-      attachment: 'gegenbuchung-row-status-updated-de-1280',
-      run: async (page: Page) => {
-        await page.getByTestId('inventory-ledger-table').getByRole('button', { name: DE_INVENTORY.ledger.reverseAction }).click();
-        await page.getByRole('alertdialog').getByRole('button', { name: DE_INVENTORY.ledger.reverseAction }).click();
-        await expect(page.getByTestId('inventory-ledger-table').getByText(DE_INVENTORY.ledger.reversedBadge)).toBeVisible();
-      },
-      booking: { startsIn: 'out', reversible: true } as Booking,
-      expectRow: async (row: ReturnType<Page['locator']>) => {
-        await expect(row).not.toContainText(OUT_OF_STOCK);
-        await expect(row).toContainText(BIN_NAME);
-      },
-    },
-  ];
-
-  for (const c of corrections) {
-    test(`WHEN ${c.action} in the detail and Zurück zum Lager THEN the row shows the new stock state`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
-      await openLedger(page, c.booking);
-      await c.run(page);
-      const row = await backToList(page);
-      await c.expectRow(row);
-      expect(errors).toEqual([]);
-      await testInfo.attach(c.attachment, { body: await page.screenshot(), contentType: 'image/png' });
-    });
+  async function adjustStock(page: Page) {
+    await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click();
+    await page.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: BIN_NAME }).click();
+    await page.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-2');
+    await page.getByRole('combobox').nth(1).click();
+    await page.getByRole('option', { name: 'Bruch/Beschädigung' }).click();
+    await page.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click();
+    await expect(page.getByText(DE_INVENTORY.dialogs.adjustStock.success)).toBeVisible();
   }
+
+  async function reverseBooking(page: Page) {
+    const ledger = page.getByTestId('inventory-ledger-table');
+    await ledger.getByRole('button', { name: DE_INVENTORY.ledger.reverseAction }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: DE_INVENTORY.ledger.reverseAction }).click();
+    await expect(ledger.getByText(DE_INVENTORY.ledger.reversedBadge)).toBeVisible();
+  }
+
+  test('WHEN Korrigieren in the detail and Zurück zum Lager THEN the row shows Nicht auf Lager', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await openLedger(page, { startsIn: 'in' });
+    await adjustStock(page);
+    const row = await backToList(page);
+    await expect(row).toContainText(OUT_OF_STOCK);
+    expect(errors).toEqual([]);
+    await testInfo.attach('korrigieren-row-status-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN Gegenbuchung in the detail and Zurück zum Lager THEN the row shows Auf Lager and the Lagerort', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await openLedger(page, { startsIn: 'out', reversible: true });
+    await reverseBooking(page);
+    const row = await backToList(page);
+    await expect(row).not.toContainText(OUT_OF_STOCK);
+    await expect(row).toContainText(BIN_NAME);
+    expect(errors).toEqual([]);
+    await testInfo.attach('gegenbuchung-row-status-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
 });
