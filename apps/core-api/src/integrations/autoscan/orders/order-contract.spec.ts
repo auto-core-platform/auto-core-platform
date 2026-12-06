@@ -19,6 +19,9 @@ const texts: OrderTexts = {
   noticeTitle: (article) => `Not received: ${article}`,
   noticeDetails: (quantity, unit) => `${quantity} ${unit} on order`,
   summaryTitle: () => 'Parts not received',
+  shortTitle: (article) => `Not complete: ${article}`,
+  shortDetails: (quantity, unit) => `${quantity} ${unit} missing`,
+  shortSummary: () => 'Parts missing',
 };
 
 const line = (overrides: Partial<OrderLineView> = {}): OrderLineView => ({
@@ -40,6 +43,7 @@ const line = (overrides: Partial<OrderLineView> = {}): OrderLineView => ({
 });
 
 const order = (lines: OrderLineView[]): OrderView => ({
+  kind: 'workshop',
   id: 'order-1',
   orderNumber: 'WO-2026-0001',
   status: 'IN_PROGRESS',
@@ -83,6 +87,65 @@ describe('customer order responses conform to the WSDL types (AUT-1201)', () => 
       expect(xml).toContain('<ActualQuantity>2.000</ActualQuantity>');
     },
   );
+
+  it('a started sales order with a short line conforms and carries S: numbers and notices', () => {
+    const sales: OrderView = {
+      ...order([
+        line({
+          jobId: '',
+          actual: D(1),
+          target: D(3),
+          actualStorageCodes: ['KOM'],
+        }),
+      ]),
+      kind: 'sales',
+      orderNumber: 'SO-2026-0007',
+      status: 'IN_PROGRESS',
+      stagingLocationId: null,
+      jobs: [],
+    };
+    const xml = serializeResult('GetCustomerOrder', base, [
+      serializeCustomerOrder(sales, texts),
+    ]);
+    const summaries = serializeResult('GetCustomerOrderSummaries', base, [
+      '<Type>PartSalesOrder</Type>',
+      '<DescriptiveType>Sales order</DescriptiveType>',
+      `<CustomerOrderSummaries>${serializeSummary(sales, texts)}</CustomerOrderSummaries>`,
+    ]);
+
+    expectConforms(
+      resultOf(xml, 'GetCustomerOrder'),
+      'GetCustomerOrderResponse',
+    );
+    expectConforms(
+      resultOf(summaries, 'GetCustomerOrderSummaries'),
+      'GetCustomerOrderSummariesResponse',
+    );
+    expect(xml).toContain('<Number>S:SO-2026-0007</Number>');
+    expect(xml).toContain(
+      '<DescriptiveNumber>SO-2026-0007</DescriptiveNumber>',
+    );
+    expect(xml).toContain('<string>KOM</string>');
+    expect(xml).toContain(
+      '<Title>Not complete: Oil filter &amp; &lt;seal&gt;</Title>',
+    );
+    expect(xml).toContain('<Details>2.000 pcs missing</Details>');
+    expect(summaries).toContain('<Title>Parts missing</Title>');
+  });
+
+  it('a confirmed sales order shows no notice before it is started', () => {
+    const sales: OrderView = {
+      ...order([line({ actual: D(0) })]),
+      kind: 'sales',
+      status: 'CONFIRMED',
+    };
+
+    const xml = serializeResult('GetCustomerOrder', base, [
+      serializeCustomerOrder(sales, texts),
+    ]);
+
+    expect(xml).not.toContain('<DocumentNotice>');
+  });
 
   it('GetCustomerOrder without lines is an empty order', () => {
     const xml = serializeResult('GetCustomerOrder', base, [
