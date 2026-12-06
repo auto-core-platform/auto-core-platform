@@ -751,16 +751,6 @@ export class MechanicExecutionService {
           part_execution_status: true,
         },
       });
-      // A requested catalog part holds an OPEN ON_HAND reservation from the start when the site has the stock.
-      if (task.workshop_order.site_id) {
-        await reserveNewPartLines(
-          tx,
-          this.atp,
-          tenantId,
-          task.workshop_order.site_id,
-          [created],
-        );
-      }
       await this.notificationOutbox.enqueueInTx(
         tx,
         buildPartRequestedNotification({
@@ -776,6 +766,8 @@ export class MechanicExecutionService {
       );
       const siteId = task.workshop_order.site_id;
       if (siteId) {
+        // A requested catalog part holds an OPEN ON_HAND reservation from the start when the site has the stock.
+        await reserveNewPartLines(tx, this.atp, tenantId, siteId, [created]);
         // Advisors and parts clerks who switched the event on get a push (ADR-0033).
         pushRowIds = await this.pushNotifier.enqueueInTx(tx, {
           tenantId,

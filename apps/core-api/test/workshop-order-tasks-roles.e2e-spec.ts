@@ -589,32 +589,22 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         qty: quantity,
         unitPrice: 25,
       });
+      const replaceItems = (version: number, items: unknown[]) =>
+        api()
+          .patch(
+            `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
+          )
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ expectedLineItemsVersion: version, items })
+          .expect(200);
 
-      await api()
-        .patch(
-          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
-        )
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ expectedLineItemsVersion: line.version, items: [lineItem(3)] })
-        .expect(200);
+      await replaceItems(line.version, [lineItem(3)]);
       expect(await reservedAt(stock.catalogItemId)).toBe(3);
 
-      await api()
-        .patch(
-          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
-        )
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ expectedLineItemsVersion: line.version + 1, items: [lineItem(2)] })
-        .expect(200);
+      await replaceItems(line.version + 1, [lineItem(2)]);
       expect(await reservedAt(stock.catalogItemId)).toBe(2);
 
-      await api()
-        .patch(
-          `/api/workshop/orders/${line.orderId}/tasks/${line.taskId}/line-items`,
-        )
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ expectedLineItemsVersion: line.version + 2, items: [] })
-        .expect(200);
+      await replaceItems(line.version + 2, []);
 
       expect(await reservedAt(stock.catalogItemId)).toBe(0);
       const reservations = await reservationsOf(line.lineId);

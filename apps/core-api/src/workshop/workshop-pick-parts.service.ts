@@ -186,21 +186,15 @@ export class WorkshopPickPartsService {
 
   /** Fehlmenge per pickable line of the order at the active site, before anyone picks (read only). */
   async getPickAvailability(orderId: string) {
-    const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
-    const order = await this.prisma.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true },
-    });
-    if (!order) {
-      throw new NotFoundException(`Workshop order ${orderId} not found`);
-    }
     const lines = await calculatePickAvailability(
       this.prisma,
-      tenantId,
-      siteId,
-      order.id,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+      orderId,
     );
+    if (!lines) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
     return { lines };
   }
 

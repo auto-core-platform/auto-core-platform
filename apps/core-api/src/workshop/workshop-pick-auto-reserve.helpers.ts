@@ -9,6 +9,7 @@ import {
 } from '@prisma/client';
 import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
 import { assertLineAllocationFits } from '../parts-requisition/parts-requisition-lifecycle.validation.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type {
   LockRowsFn,
@@ -27,7 +28,12 @@ type StockCandidate = {
 };
 
 /** Quantity of the OPEN reservations that is not yet staged to a tote. */
-function openUnstaged(reservations: readonly ReservationSlice[]): Decimal {
+function openUnstaged(
+  reservations: readonly Pick<
+    ReservationSlice,
+    'status' | 'quantity' | 'quantity_received'
+  >[],
+): Decimal {
   return reservations
     .filter((reservation) => reservation.status === PartsReservationStatus.OPEN)
     .reduce(
@@ -280,11 +286,18 @@ export type PickAvailabilityLine = {
  * stock at the active site's bins covers. Mirrors what `reserveMissingPickQuantities` would do at pick time.
  */
 export async function calculatePickAvailability(
-  tx: Prisma.TransactionClient,
+  tx: Prisma.TransactionClient | PrismaService,
   tenantId: string,
   siteId: string,
   orderId: string,
-): Promise<PickAvailabilityLine[]> {
+): Promise<PickAvailabilityLine[] | null> {
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    select: { id: true },
+  });
+  if (!order) {
+    return null;
+  }
   const lines = await tx.workshopTaskLineItem.findMany({
     where: {
       tenant_id: tenantId,
@@ -331,15 +344,7 @@ export async function calculatePickAvailability(
       new Decimal(0),
     );
     const remaining = Decimal.max(line.quantity.sub(received), new Decimal(0));
-    const covered = line.parts_reservations
-      .filter(
-        (reservation) => reservation.status === PartsReservationStatus.OPEN,
-      )
-      .reduce(
-        (sum, reservation) =>
-          sum.add(reservation.quantity.sub(reservation.quantity_received)),
-        new Decimal(0),
-      );
+    const covered = openUnstaged(line.parts_reservations);
     const free = freeByItem.get(catalogItemId) as Decimal;
     // Free stock is shared by every line of the same article on the order.
     const fromStock = Decimal.min(Decimal.max(remaining.sub(covered), 0), free);
