@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityOrder } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatChipTime, formatHours } from '@/features/workshop/capacity/capacity-format'
+import { formatIsoDateOnly } from '@/lib/format'
 
 type CapacityOrderChipProps = {
   order: WorkshopCapacityOrder
@@ -15,6 +16,12 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
   const title = startsAt
     ? t('capacity.chip.starts', { time: startsAt })
     : t('capacity.chip.onFloor')
+
+  const carriedOverLabel = order.carriedOverFrom
+    ? t(order.status === 'SCHEDULED' ? 'capacity.chip.overdueSince' : 'capacity.chip.occupiedSince', {
+        date: formatIsoDateOnly(order.carriedOverFrom),
+      })
+    : null
 
   return (
     <Link
@@ -37,6 +44,14 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
           </span>
         ) : null}
       </span>
+      {carriedOverLabel ? (
+        <span
+          data-testid="capacity-chip-carried-over"
+          className="text-xs font-medium text-warning"
+        >
+          {carriedOverLabel}
+        </span>
+      ) : null}
     </Link>
   )
 }

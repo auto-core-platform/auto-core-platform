@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { VehicleSale } from '@/api/vehicle-stock'
 import type {
   Customer,
@@ -89,8 +90,13 @@ export function getWorkshopOrderTotal(order: VehicleWorkshopOrderSummary) {
   }, 0)
 }
 
+/** Page title; falls back to the plate, then `fallback`, when make/model/year are unknown. */
+export function getVehicleTitle(vehicle: VehicleDetailResponse, fallback: string) {
+  return formatVehicleLabel(vehicle) || vehicle.plate || fallback
+}
+
 export function getVehicleDescription(vehicle: VehicleDetailResponse) {
-  const base = `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+  const base = formatVehicleLabel(vehicle)
   return vehicle.plate ? `${base} (${vehicle.plate})` : base
 }
 

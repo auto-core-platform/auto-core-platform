@@ -31,6 +31,8 @@ export type CapacityOrderRow = {
   /** Number of days the order occupies (1 for single-day orders). */
   dayCount: number;
   scheduledStartAt: Date | null;
+  /** Site-local day of the planned start when the order was carried over to today. */
+  carriedOverFrom: string | null;
 };
 
 export type CapacityBayInput = { id: string; name: string; sortOrder: number };
@@ -150,6 +152,7 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     dayIndex: order.dayIndex,
     dayCount: order.dayCount,
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
+    carriedOverFrom: order.carriedOverFrom,
   };
 }
 
@@ -183,15 +186,21 @@ export function toCapacityOrderRows(
     return [];
   }
   // Walk-ins without a planned time occupy the bay today, as on the planner.
+  // Active orders whose planned day has passed (still on the floor, or overdue)
+  // are carried over to today while the shown week contains it.
   const scheduled = order.scheduled_start_at;
   const startDate = scheduled
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
-  const shares = spreadAcrossDays(
-    sumPlannedLaborHours(order.tasks),
-    occupiedDates(startDate, order, week),
-    week,
-  );
+  const dates = occupiedDates(startDate, order, week);
+  const total = sumPlannedLaborHours(order.tasks);
+  // Active orders whose last planned day has passed (still on the floor, or
+  // overdue) are carried over to today while the shown week contains it.
+  const carriedOver =
+    dates[dates.length - 1] < week.today && week.dates.includes(week.today);
+  const shares = carriedOver
+    ? [{ date: week.today, hours: total }]
+    : spreadAcrossDays(total, dates, week);
   return shares
     .map((share, index) => ({ ...share, dayIndex: index + 1 }))
     .filter((share) => week.dates.includes(share.date))
@@ -207,6 +216,7 @@ export function toCapacityOrderRows(
       dayIndex: share.dayIndex,
       dayCount: shares.length,
       scheduledStartAt: scheduled,
+      carriedOverFrom: carriedOver ? startDate : null,
     }));
 }
 
