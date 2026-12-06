@@ -1990,7 +1990,6 @@ model ScannerInstallation {
   storage_mappings ScannerStorageMapping[]
   request_logs     ScannerRequestLog[]
   writes           ScannerWrite[]
-  receipts         ScannerReceipt[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, integration_id, installation_id])
@@ -2104,8 +2103,8 @@ model ScannerReceipt {
   id                      String              @id @default(uuid())
   tenant_id               String
   tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  /// Plain id without a foreign key: receipts outlive the removal of the device (the reversal cap needs them).
   scanner_installation_id String
-  installation            ScannerInstallation @relation(fields: [tenant_id, scanner_installation_id], references: [tenant_id, id], onDelete: Cascade)
   user_id                 String
   user                    User                @relation(fields: [user_id], references: [id])
   purchase_order_item_id  String

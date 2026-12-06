@@ -24,9 +24,6 @@ CREATE INDEX "scanner_receipts_tenant_id_scanner_installation_id_idx" ON "scanne
 ALTER TABLE "scanner_receipts" ADD CONSTRAINT "scanner_receipts_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "scanner_receipts" ADD CONSTRAINT "scanner_receipts_tenant_id_scanner_installation_id_fkey" FOREIGN KEY ("tenant_id", "scanner_installation_id") REFERENCES "scanner_installations"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "scanner_receipts" ADD CONSTRAINT "scanner_receipts_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey

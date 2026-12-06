@@ -589,7 +589,6 @@ VALUES
   ('scanner_installations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_integrations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_receipts', 'purchase_order_items', 'tenant_id,purchase_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
-  ('scanner_receipts', 'scanner_installations', 'tenant_id,scanner_installation_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('scanner_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_receipts', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('scanner_request_logs', 'scanner_installations', 'tenant_id,scanner_installation_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),

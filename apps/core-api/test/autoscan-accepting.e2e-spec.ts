@@ -93,7 +93,13 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(receipts[0].quantity.toString()).toBe('2');
     expect(receipts[0].target_location_id).toBe(world.bins['R-12']);
     expect(receipts[0].unit_cost.toString()).toBe('4.5');
-    expect(receipts[0].user_id).toBeTruthy();
+    expect(receipts[0].user_id).toBe(
+      (
+        await world.tp().scannerUserLink.findFirstOrThrow({
+          where: { scanner_user_id: world.userId },
+        })
+      ).user_id,
+    );
     expect(receipts[0].scanner_installation_id).toBe(
       world.scanner.installationRowId,
     );
@@ -136,6 +142,41 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(stock.site_id).toBe(world.siteId);
     expect(stock.location.site_id).toBe(world.siteId);
     expect(Number(stock.quantity_on_hand)).toBe(1);
+  });
+
+  it('2c: removing the installation keeps its ScannerReceipt rows', async () => {
+    const own = await seedAcceptingWorld(
+      app,
+      prisma,
+      'autoscan-accepting-swap',
+    );
+    try {
+      const part = await seedArticle(own);
+      const order = await seedPurchaseOrder(own, [
+        { itemId: part.id, quantity: 2 },
+      ]);
+      await own.call('UpdateAcceptedArticleQuantityForLineItem', {
+        ArticleAcceptingContainerId: order.id,
+        ArticleAcceptingLineItemId: order.itemIds[0],
+        QuantityDifference: '1',
+      });
+      await own.tp().scannerWrite.deleteMany({});
+      await own.tp().scannerStorageMapping.deleteMany({});
+      await own.tp().scannerRequestLog.deleteMany({});
+      await own.tp().scannerInstallation.delete({
+        where: { id: own.scanner.installationRowId },
+      });
+
+      const kept = await own.tp().scannerReceipt.findMany({
+        where: { purchase_order_item_id: order.itemIds[0] },
+      });
+      expect(kept).toHaveLength(1);
+      expect(kept[0].scanner_installation_id).toBe(
+        own.scanner.installationRowId,
+      );
+    } finally {
+      await cleanupTestTenantGraph(prisma, own.tenant.tenantId);
+    }
   });
 
   it('2b: the article scan resolves a scanned successor to the ordered line', async () => {
