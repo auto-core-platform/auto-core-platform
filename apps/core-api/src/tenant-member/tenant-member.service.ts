@@ -34,6 +34,7 @@ import {
 import {
   membershipAuditActor,
   membershipAuditSnapshot,
+  platformMembershipAuditActor,
   recordTenantMemberAudit,
 } from './tenant-member.audit.js';
 import {
@@ -102,10 +103,11 @@ export class TenantMemberService {
     tenantId: string,
     dto: InviteTenantMemberDto,
   ) {
-    const actor = membershipAuditActor(
+    const actor = platformMembershipAuditActor(
       this.tenantContext.getAuthenticatedUser(),
+      tenantId,
     );
-    return this.inviteIntoTenant(tenantId, dto, { ...actor, tenantId });
+    return this.inviteIntoTenant(tenantId, dto, actor);
   }
 
   private async inviteIntoTenant(

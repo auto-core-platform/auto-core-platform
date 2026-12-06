@@ -24,6 +24,23 @@ export function membershipAuditActor(
   };
 }
 
+/** Actor for a platform admin writing into an explicit tenant they are not a member of. */
+export function platformMembershipAuditActor(
+  user: AuthenticatedUser | undefined,
+  tenantId: string,
+): AuditActorContext {
+  if (!user) {
+    throw new InternalServerErrorException(
+      'Authenticated user missing. Is the JwtAuthGuard applied?',
+    );
+  }
+  return {
+    tenantId,
+    user,
+    requestMeta: TenantContextStorage.getRequestMeta(),
+  };
+}
+
 /** Membership columns only. The API include of `user` is not part of the history row. */
 export function membershipAuditSnapshot(row: object): Record<string, unknown> {
   return Object.fromEntries(
