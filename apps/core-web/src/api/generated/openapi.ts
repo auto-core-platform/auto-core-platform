@@ -27637,6 +27637,13 @@ export interface operations {
                     "application/json": components["schemas"]["OpenVehicleNoticesResponseDto"];
                 };
             };
+            /** @description Role may not plan open campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     VehicleNoticeController_list: {
