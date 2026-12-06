@@ -1227,6 +1227,7 @@
     },
     "fieldError": {
       "odometerRequired": "Odometer missing",
+      "odometerInvalid": "Odometer invalid",
       "fuelRequired": "Fuel level missing",
       "fuelRange": "Fuel level: 0–100%",
       "licenceRequired": "Driver licence must be confirmed"

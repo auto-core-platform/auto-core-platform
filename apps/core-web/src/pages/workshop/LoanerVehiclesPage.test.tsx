@@ -241,36 +241,11 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('WHEN hand-over km, fuel are empty THEN field errors show together and nothing is sent (empty is not 0)', async () => {
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
-    fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
-    fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
-
-    expect(screen.getByText('Kilometerstand fehlt')).toBeInTheDocument()
-    expect(screen.getByText('Tankfüllung fehlt')).toBeInTheDocument()
-    expect(screen.getByLabelText('Kilometerstand')).toHaveAttribute('aria-invalid', 'true')
-    expect(handOverMutate).not.toHaveBeenCalled()
-  })
-
   it('WHEN hand-over is empty THEN km, fuel and licence errors are reported together', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
     expect(screen.getAllByRole('alert')).toHaveLength(3)
-  })
-
-  it('WHEN return km, fuel are empty THEN field errors show and nothing is sent', () => {
-    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
-      data: { data: [handedOverBooking] },
-      isLoading: false,
-    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
-    expect(screen.getByText('Kilometerstand fehlt')).toBeInTheDocument()
-    expect(screen.getByText('Tankfüllung fehlt')).toBeInTheDocument()
-    expect(returnMutate).not.toHaveBeenCalled()
   })
 
   it('submits return with odometer and fuel payload', async () => {

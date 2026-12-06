@@ -1227,6 +1227,7 @@
     },
     "fieldError": {
       "odometerRequired": "Kilometerstand fehlt",
+      "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",
       "fuelRange": "Tankfüllung: 0–100 %",
       "licenceRequired": "Führerschein muss bestätigt werden"

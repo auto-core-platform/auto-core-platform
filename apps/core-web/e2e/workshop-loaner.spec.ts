@@ -1,5 +1,20 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: import('@playwright/test').Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
 
 test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   const mockFleet = [
@@ -57,6 +72,13 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   }
 
   async function setupLoanerRoutes(page: import('@playwright/test').Page) {
+    await mockScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: { data: [], total: 0 } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
       if (route.request().method() !== 'GET') {
         await route.fallback()
@@ -165,6 +187,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('hand-over with empty km and fuel shows field errors and sends no request', async ({ page }, testInfo) => {
     let requests = 0
+    const problems = watchForErrors(page)
     await setupLoanerRoutes(page)
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
@@ -181,6 +204,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
     await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
     expect(requests).toBe(0)
+    expect(problems).toEqual([])
     await testInfo.attach('loaner-handover-empty-fields-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -188,12 +212,16 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   })
 
   test('hand-over empty fields at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Übergabe' }).click()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    await expect(page.getByText('Führerschein muss bestätigt werden')).toBeVisible()
+    expect(problems).toEqual([])
     await testInfo.attach('loaner-handover-empty-fields-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -201,6 +229,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   })
 
   test('return with empty km and fuel shows field errors', async ({ page }, testInfo) => {
+    let requests = 0
+    const problems = watchForErrors(page)
     const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: 80, driverLicenceChecked: true }
     await setupLoanerRoutes(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
@@ -210,11 +240,20 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       }
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
     })
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return'),
+      async (route) => {
+        requests += 1
+        await route.fallback()
+      },
+    )
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await page.getByRole('button', { name: 'Rückgabe' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
     await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    expect(requests).toBe(0)
+    expect(problems).toEqual([])
     await testInfo.attach('loaner-return-empty-fields-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
