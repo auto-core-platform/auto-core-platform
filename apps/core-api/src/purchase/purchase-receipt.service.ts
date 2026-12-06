@@ -181,15 +181,15 @@ export class PurchaseReceiptService {
     siteId: string,
     warehouseRootId?: string,
   ): Promise<StorageLocation | null> {
-    const scope = {
-      tenant_id: tenantId,
-      site_id: siteId,
-      type: LocationType.warehouse,
-      deletedAt: null,
-    };
     if (warehouseRootId) {
       const chosen = await tx.storageLocation.findFirst({
-        where: { ...scope, id: warehouseRootId },
+        where: {
+          id: warehouseRootId,
+          tenant_id: tenantId,
+          site_id: siteId,
+          type: LocationType.warehouse,
+          deletedAt: null,
+        },
       });
       if (!chosen) {
         throw new NotFoundException('Warehouse not found in the receipt site');
@@ -197,7 +197,12 @@ export class PurchaseReceiptService {
       return chosen;
     }
     const candidates = await tx.storageLocation.findMany({
-      where: scope,
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        type: LocationType.warehouse,
+        deletedAt: null,
+      },
       orderBy: [{ code: 'asc' }, { id: 'asc' }],
       take: 2,
     });
