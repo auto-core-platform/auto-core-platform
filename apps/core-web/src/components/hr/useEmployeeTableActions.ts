@@ -9,7 +9,7 @@ import type {
   useUpdateEmployee,
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 
@@ -207,10 +207,40 @@ export function useEmployeeTableActions({
 
         toast.success(hrT('employees.toast.deactivated'))
       } catch (error: unknown) {
-        toast.error(getErrorMessage(error, hrT('employees.toast.deleteFailed')))
+        // 409: the employee still has orders, attendance, leave or other records and stays deactivated.
+        toast.error(
+          getErrorStatus(error) === 409
+            ? hrT('employees.toast.deleteBlocked')
+            : getErrorMessage(error, hrT('employees.toast.deleteFailed')),
+        )
       }
     },
     [deleteMutation],
+  )
+
+  const handleDeactivate = React.useCallback(
+    async (id: string) => {
+      try {
+        await updateMutation.mutateAsync({ id, data: { isActive: false } })
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
+        return
+      }
+      toast.success(hrT('employees.toast.deactivated'), {
+        action: {
+          label: hrT('employees.toast.undo'),
+          onClick: () => {
+            void runUpdate(
+              id,
+              { isActive: true },
+              hrT('employees.toast.activated'),
+              hrT('employees.toast.updateStatusFailed'),
+            ).catch(() => undefined)
+          },
+        },
+      })
+    },
+    [runUpdate, updateMutation],
   )
 
   const handleSaveAllowanceDays = React.useCallback(async () => {
@@ -322,6 +352,7 @@ export function useEmployeeTableActions({
     handleAccountChange,
     handleCreate,
     handleDelete,
+    handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
   }

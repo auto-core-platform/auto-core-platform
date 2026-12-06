@@ -143,7 +143,7 @@ describe('Dry-run support on state-changing endpoints (e2e)', () => {
 
       const vinSuffix = Math.floor(100000 + Math.random() * 900000);
       const vehiclePayload = {
-        vin: `WAUZZZ8V${vinSuffix}`,
+        vin: `WAUZZZ8V${vinSuffix}000`,
         make: 'Audi',
         model: 'A3',
         year: 2022,

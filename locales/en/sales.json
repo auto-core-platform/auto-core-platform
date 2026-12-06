@@ -110,6 +110,7 @@
       "emailLabel": "Email: {{email}}",
       "invoiceDate": "Invoice Date",
       "dueDate": "Due Date",
+      "dateRequired": "Date required",
       "subtotal": "Subtotal",
       "taxVat": "Tax (VAT)",
       "total": "Total",
@@ -213,7 +214,19 @@
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "removeLineAria": "Remove {{label}}",
       "totalAmount": "Total Amount:",
-      "rowNumber": "#"
+      "rowNumber": "#",
+      "errors": {
+        "descriptionRequired": "Description required",
+        "quantityPositive": "Quantity must be greater than 0",
+        "priceNegative": "Price must not be negative"
+      },
+      "customerRequired": "Please select a customer",
+      "leave": {
+        "title": "Discard entries?",
+        "message": "The entered lines are not saved yet.",
+        "stay": "Stay",
+        "discard": "Discard"
+      }
     }
   },
   "invoiceEditor": {

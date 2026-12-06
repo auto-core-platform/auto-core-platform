@@ -58,7 +58,7 @@ export async function createCompletedWorkshopOrder(
       make: 'Skoda',
       model: 'Octavia',
       year: 2019,
-      vin: `WVWE2EFULLSTK${Date.now().toString().slice(-8)}`,
+      vin: `WVWE2E${Date.now().toString().slice(-11)}`,
       plate: `W-965-${Date.now().toString().slice(-4)}`,
     },
   })

@@ -88,27 +88,6 @@ describe('PurchaseInvoiceLifecycleService', () => {
     });
   });
 
-  describe('pay', () => {
-    it('should throw BadRequestException if invoice is not in POSTED status or not found', async () => {
-      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
-
-      await expect(service.pay('t-1', 'inv-1')).rejects.toThrow(
-        'Failed to pay: Invoice not found or not in POSTED status',
-      );
-    });
-
-    it('should successfully transition invoice to PAID when POSTED', async () => {
-      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
-
-      const result = await service.pay('t-1', 'inv-1');
-      expect(result).toEqual({ success: true });
-      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
-        where: { id: 'inv-1', tenant_id: 't-1', status: PurchaseInvoiceStatus.POSTED },
-        data: { status: PurchaseInvoiceStatus.PAID },
-      });
-    });
-  });
-
   describe('remove', () => {
     it('should throw BadRequestException if invoice is not locked in DRAFT status', async () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });

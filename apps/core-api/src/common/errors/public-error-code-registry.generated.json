@@ -807,6 +807,10 @@
       "public": true,
       "params": []
     },
+    "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_PATH_DISABLED": {
       "public": true,
       "params": []
@@ -1438,6 +1442,21 @@
     "INVENTORY_COUNT_INVALID_STATE": {
       "public": true,
       "params": []
+    },
+    "INVENTORY_COUNT_OVERLAP": {
+      "public": true,
+      "params": [
+        "countNumber",
+        "countId"
+      ]
+    },
+    "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
     },
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
       "public": true,
@@ -2079,6 +2098,30 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []
@@ -2121,6 +2164,10 @@
     },
     "RECEIPT_WAREHOUSE_REQUIRED": {
       "public": true,
+      "params": []
+    },
+    "RECEIVABLES_EXPORT_TOO_LARGE": {
+      "public": false,
       "params": []
     },
     "RECIPIENT_INVALID": {
@@ -2247,6 +2294,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "SALES_PICK_EXCEEDS_LINE": {
       "public": true,
       "params": []
@@ -2352,6 +2403,14 @@
       "params": []
     },
     "SETTLEMENT_NOT_IN_SLICE": {
+      "public": true,
+      "params": []
+    },
+    "SITE_CODE_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "SITE_DEACTIVATION_BLOCKED": {
       "public": true,
       "params": []
     },
@@ -2774,6 +2833,10 @@
       "params": []
     },
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_VIN_INVALID": {
       "public": false,
       "params": []
     },
