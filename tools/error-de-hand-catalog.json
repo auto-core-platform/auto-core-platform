@@ -201,6 +201,7 @@
   "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Eine Verkürzung der gesetzlichen Gewährleistungsfrist setzt einen Verbraucherkauf voraus.",
   "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",
   "GUARDED_REQUEST_INVALID": "Die geschützte Preisänderung ist ungültig.",
+  "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
   "HUMAN_ONLY_EXCLUDED": "Diese Aktion bleibt bei einer Person und wird nicht vorgeschlagen.",
   "IDEMPOTENCY_KEY_EXPIRED": "Der Vorgangsschlüssel ist abgelaufen.",
   "IDEMPOTENCY_KEY_REUSED": "Der Vorgangsschlüssel wurde mit anderen Daten wiederverwendet.",
