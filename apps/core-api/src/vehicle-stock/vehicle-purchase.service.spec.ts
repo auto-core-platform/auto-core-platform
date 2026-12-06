@@ -428,6 +428,9 @@ describe('VehiclePurchaseService', () => {
       });
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
         plate: 'OLD-1',
         inventory_role: VehicleInventoryRole.CUSTOMER,
         stock_status: VehicleStockStatus.IN_STOCK,
@@ -458,6 +461,39 @@ describe('VehiclePurchaseService', () => {
       });
     });
 
+    it('refuses to receive over a known vehicle with a different year unless confirmed', async () => {
+      prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
+      prisma.vehiclePurchase.findFirst.mockResolvedValue({
+        ...defaultDraftPurchase,
+        year: 2026,
+      });
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: vehicleId,
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        plate: 'NEW-1',
+        inventory_role: VehicleInventoryRole.CUSTOMER,
+        stock_status: VehicleStockStatus.IN_STOCK,
+      });
+      prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
+      prisma.vehiclePurchase.update.mockResolvedValue({
+        id: purchaseId,
+        vehicle_id: vehicleId,
+      });
+
+      await expect(service.receive(purchaseId)).rejects.toMatchObject({
+        response: { code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS' },
+      });
+      expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+
+      await service.receive(purchaseId, true);
+      expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: vehicleId, tenant_id: tenantId }),
+        data: expect.objectContaining({ year: 2026 }),
+      });
+    });
+
     it('does not clear identity fields when receiving a purchase with an equivalent normalized plate', async () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehiclePurchase.findFirst.mockResolvedValue({
@@ -466,6 +502,9 @@ describe('VehiclePurchaseService', () => {
       });
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
         plate: ' pl-1 ',
         inventory_role: VehicleInventoryRole.CUSTOMER,
         stock_status: VehicleStockStatus.IN_STOCK,

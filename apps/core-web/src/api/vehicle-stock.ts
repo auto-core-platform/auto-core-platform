@@ -489,9 +489,15 @@ export function useReceiveVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleStockKeys.all, 'purchase', 'receive'],
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, confirmStockDataOverwrite }: { id: string; confirmStockDataOverwrite?: boolean }) => {
       const response = await fetchWithAuth(`/api/vehicle-purchases/${id}/receive`, {
         method: 'POST',
+        ...(confirmStockDataOverwrite
+          ? {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ confirm_stock_data_overwrite: true }),
+            }
+          : {}),
       })
       if (!response.ok) await parseError(response, 'Failed to receive vehicle')
       return response.json() as Promise<VehiclePurchase>

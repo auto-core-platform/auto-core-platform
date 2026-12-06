@@ -561,6 +561,7 @@
   "TYRE_RECEIPT_FROZEN": "Der Einlagerungsschein wurde bereits erstellt. Eine Unterschrift ist nur vor der Erstellung möglich; für eine spätere Unterschrift ist ein neuer Einlagerungsvorgang nötig.",
   "TYRE_RECEIPT_LEGAL_TEXT_MISSING": "Die Rechtstexte für den Einlagerungsschein sind nicht eingerichtet. Bitte wenden Sie sich an den Support.",
   "TYRE_RECEIPT_SIGNATURE_INVALID": "Das Unterschriftsbild ist ungültig. Bitte unterschreiben Sie erneut.",
+  "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": "Die Ankaufsdaten weichen vom bekannten Fahrzeug ab. Bitte bestätigen Sie die Änderungen.",
   "HR_ATTENDANCE_LATER_EVENT_EXISTS": "Es gibt bereits eine spätere Stempelung. Bitte informieren Sie Ihre Vorgesetzten.",
   "TYRE_PREPARATION_CHANGED": "Die Bereitstellung wurde inzwischen geändert. Bitte Seite neu laden.",
   "TYRE_PREPARE_NO_WORKING_DAY": "Es wurde kein Arbeitstag gefunden. Bitte prüfen Sie die Öffnungszeiten und Feiertage.",
