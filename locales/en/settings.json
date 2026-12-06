@@ -79,7 +79,9 @@
       "title": "Fiscal Control",
       "lockDate": "Lock Date",
       "lockDateHint": "Transactions on or before this date cannot be modified.",
-      "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date."
+      "lockDateCannotRewind": "The lock date cannot be cleared or moved to an earlier date.",
+      "lockDateNotPast": "The lock date must be before today.",
+      "previousMonthEnd": "End of last month"
     },
     "invoicing": {
       "title": "Invoice Numbering",
@@ -94,6 +96,7 @@
     "lockDialog": {
       "title": "Confirm Fiscal Lock",
       "description": "Setting the lock date or moving it to a later date will permanently prevent modifications to all transactions on or before that date. This may affect finalized reports. Are you sure?",
+      "lockedUntil": "All postings up to and including {{date}} will be locked permanently.",
       "confirm": "Confirm Lock"
     },
     "splitInvoicing": {

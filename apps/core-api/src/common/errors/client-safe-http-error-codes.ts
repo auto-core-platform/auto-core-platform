@@ -260,6 +260,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_RECONCILIATION_CONFLICT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
+  'FISCAL_LOCK_DATE_MUST_BE_PAST',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',

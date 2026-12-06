@@ -43,17 +43,22 @@ export function autoDotDate(text: string): string {
   return digits.length === 2 || digits.length === 4 ? `${dotted}.` : dotted
 }
 
-function isInvalidDateDraft(draft: string, minDate?: string): boolean {
-  if (draft === '') return false
+type DraftState = 'ok' | 'invalid' | 'outOfRange'
+
+function draftState(draft: string, minDate?: string, maxDate?: string): DraftState {
+  if (draft === '') return 'ok'
   const parsed = parseDisplayDate(draft)
-  if (parsed === null) return true
-  return Boolean(minDate && parsed < minDate)
+  if (parsed === null) return 'invalid'
+  return (minDate && parsed < minDate) || (maxDate && parsed > maxDate) ? 'outOfRange' : 'ok'
 }
 
-function parseDisabledBefore(minDate?: string): { before: Date } | undefined {
-  if (!minDate) return undefined
-  const parsed = parseISO(minDate)
-  return isValid(parsed) ? { before: parsed } : undefined
+function parseDisabledDays(minDate?: string, maxDate?: string): Array<{ before: Date } | { after: Date }> | undefined {
+  const min = minDate ? parseISO(minDate) : undefined
+  const max = maxDate ? parseISO(maxDate) : undefined
+  const days: Array<{ before: Date } | { after: Date }> = []
+  if (min && isValid(min)) days.push({ before: min })
+  if (max && isValid(max)) days.push({ after: max })
+  return days.length > 0 ? days : undefined
 }
 
 interface DateFieldProps {
@@ -62,6 +67,8 @@ interface DateFieldProps {
   onChange: (iso: string) => void
   /** Optional minimum ISO `yyyy-MM-dd` date; earlier dates are disabled in the calendar and rejected on input. */
   minDate?: string
+  /** Optional maximum ISO `yyyy-MM-dd` date; later dates are disabled in the calendar and rejected on input. */
+  maxDate?: string
   id?: string
   className?: string
   disabled?: boolean
@@ -74,6 +81,7 @@ export function DateField({
   value,
   onChange,
   minDate,
+  maxDate,
   id,
   className,
   disabled,
@@ -89,12 +97,13 @@ export function DateField({
   }, [value])
 
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const isInvalid = isInvalidDateDraft(draft, minDate)
+  const state = draftState(draft, minDate, maxDate)
+  const isInvalid = state !== 'ok'
 
   // Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date unnoticed.
   React.useEffect(() => {
-    inputRef.current?.setCustomValidity(isInvalid ? t('dateField.invalid') : '')
-  }, [isInvalid, t])
+    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
+  }, [state, t])
 
   const handleChange = (rawText: string) => {
     const isIsoPaste = /^\d{4}-\d{2}-\d{2}$/.test(rawText)
@@ -108,7 +117,7 @@ export function DateField({
   }
 
   const selected = value ? parseISO(value) : undefined
-  const disabledBefore = parseDisabledBefore(minDate)
+  const disabledDays = parseDisabledDays(minDate, maxDate)
 
   return (
     // On a phone the calendar button sits inside the field, so the date text keeps the whole width of a half-width filter.
@@ -154,7 +163,7 @@ export function DateField({
             mode="single"
             required
             locale={deAT}
-            disabled={disabledBefore}
+            disabled={disabledDays}
             selected={selected && isValid(selected) ? selected : undefined}
             defaultMonth={selected && isValid(selected) ? selected : undefined}
             onSelect={(date) => {

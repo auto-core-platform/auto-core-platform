@@ -79,7 +79,9 @@
       "title": "Fiskalsteuerung",
       "lockDate": "Sperrdatum",
       "lockDateHint": "Buchungen an oder vor diesem Datum können nicht mehr geändert werden.",
-      "lockDateCannotRewind": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden."
+      "lockDateCannotRewind": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
+      "lockDateNotPast": "Das Sperrdatum muss vor heute liegen.",
+      "previousMonthEnd": "Ende Vormonat"
     },
     "invoicing": {
       "title": "Rechnungsnummern",
@@ -94,6 +96,7 @@
     "lockDialog": {
       "title": "Fiskalsperre bestätigen",
       "description": "Wenn Sie das Sperrdatum setzen oder auf ein späteres Datum verschieben, können Buchungen bis einschließlich diesem Datum dauerhaft nicht mehr geändert werden. Das kann abgeschlossene Auswertungen betreffen. Möchten Sie fortfahren?",
+      "lockedUntil": "Alle Buchungen bis einschließlich {{date}} werden dauerhaft gesperrt.",
       "confirm": "Sperre bestätigen"
     },
     "splitInvoicing": {

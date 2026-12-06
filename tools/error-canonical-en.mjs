@@ -101,6 +101,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
+  FISCAL_LOCK_DATE_MUST_BE_PAST:
+    'The fiscal lock date must be before today.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:

@@ -427,7 +427,8 @@
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
-    "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben."
+    "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
     "generationFailed": "PDF-Erstellung fehlgeschlagen",

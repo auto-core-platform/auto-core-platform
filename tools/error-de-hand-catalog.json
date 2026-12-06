@@ -197,6 +197,7 @@
   "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
   "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt.",
   "FISCAL_LOCK_DATE_CANNOT_REWIND": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
+  "FISCAL_LOCK_DATE_MUST_BE_PAST": "Das Sperrdatum muss vor dem heutigen Tag liegen.",
   "FISCAL_RECEIPT_ENV_MISMATCH": "Fiskalbeleg passt nicht zur Umgebung.",
   "FISCAL_RECEIPT_UNKNOWN": "Fiskalbeleg unbekannt.",
   "FISCAL_REGISTER_LEGAL_ENTITY_MISMATCH": "Fiskalregister passt nicht zur Rechtseinheit.",
