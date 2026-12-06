@@ -242,8 +242,10 @@
       "from": "Von",
       "to": "Bis",
       "submit": "Serie anlegen",
-      "created": "{{count}} Behälter angelegt",
-      "failed": "{{count}} bereits angelegt.",
+      "created_one": "{{count}} Behälter angelegt",
+      "created_other": "{{count}} Behälter angelegt",
+      "failed_one": "{{count}} bereits angelegt.",
+      "failed_other": "{{count}} bereits angelegt.",
       "errors": {
         "invalidRange": "Ungültiger Nummernkreis",
         "tooMany": "Maximal {{max}} pro Serie",
