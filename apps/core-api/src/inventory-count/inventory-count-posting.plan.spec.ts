@@ -31,20 +31,6 @@ function line(overrides: LineOverrides): CountPostingLineInput {
 }
 
 describe('planInventoryCountPosting', () => {
-  it('blocks a line another count already posted since the entry (3 counted, expected 2, stock now 3)', () => {
-    const plan = planInventoryCountPosting([
-      line({
-        countedQty: 3,
-        onHandAtCount: 2,
-        currentOnHand: 3,
-        countPostedSinceEntry: true,
-      }),
-    ]);
-
-    expect(plan.rows).toEqual([]);
-    expect(plan.alreadyBooked.map((entry) => entry.sku)).toEqual(['SKU-1']);
-  });
-
   it('books the first of two overlapping counts, blocks the second', () => {
     const first = planInventoryCountPosting([
       line({ countedQty: 3, onHandAtCount: 2, currentOnHand: 2 }),

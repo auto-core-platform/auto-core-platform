@@ -361,7 +361,7 @@
     "INVALID_MEASUREMENT_PAYLOAD": "Invalid measurement payload.",
     "INVALID_PAGINATION": "Invalid pagination.",
     "INVENTORY_COUNT_INVALID_STATE": "The current stocktake status does not allow this action.",
-    "INVENTORY_COUNT_OVERLAP": "{{countNumber}} already counts these bins. Complete or cancel that stocktake first.",
+    "INVENTORY_COUNT_OVERLAP": "{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.",
     "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.",
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.",
     "INVENTORY_REVISION_CONFLICT": "Inventory revision conflict.",

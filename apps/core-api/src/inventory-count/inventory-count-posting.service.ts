@@ -101,6 +101,8 @@ async function lockStockRowsInOrder(
   );
 }
 
+const INVENTORY_COUNT_REASON = StockAdjustmentReason.INVENTORY_COUNT;
+
 @Injectable()
 export class InventoryCountPostingService {
   constructor(
@@ -173,6 +175,27 @@ export class InventoryCountPostingService {
         tx,
       );
     }, POSTING_TRANSACTION_OPTIONS);
+  }
+
+  /**
+   * Manual corrections may use the INVENTORY_COUNT reason too; only moves
+   * referencing another count of this site are stocktake postings.
+   */
+  private async otherCountNumbers(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    countId: string,
+    needed: boolean,
+  ): Promise<Set<string>> {
+    if (!needed) {
+      return new Set();
+    }
+    const others = await tx.inventoryCount.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, id: { not: countId } },
+      select: { count_number: true },
+    });
+    return new Set(others.map((other) => other.count_number));
   }
 
   private async loadPostingInputs(
@@ -257,8 +280,16 @@ export class InventoryCountPostingService {
               seq: true,
               quantity: true,
               reason: true,
+              reference_id: true,
             },
           });
+    const otherCountNumbers = await this.otherCountNumbers(
+      tx,
+      tenantId,
+      siteId,
+      countId,
+      laterMoves.some((move) => move.reason === INVENTORY_COUNT_REASON),
+    );
     const movesByKey = new Map<string, typeof laterMoves>();
     for (const move of laterMoves) {
       const key = `${move.item_id}|${move.location_id}`;
@@ -292,7 +323,8 @@ export class InventoryCountPostingService {
         countPostedSinceEntry: moves.some(
           (move) =>
             move.seq > latest.ledger_seq_at_count &&
-            move.reason === StockAdjustmentReason.INVENTORY_COUNT,
+            move.reason === INVENTORY_COUNT_REASON &&
+            otherCountNumbers.has(move.reference_id ?? ''),
         ),
         currentOnHand,
         currentReserved: stock?.quantity_reserved ?? new Decimal(0),
