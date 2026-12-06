@@ -806,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List legal entities (OWNER/ADMIN, includes inactive by default) */
+        /** List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default) */
         get: operations["LegalEntityController_listLegalEntities"];
         put?: never;
         /** Create a legal entity (OWNER/ADMIN) */
@@ -842,7 +842,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a legal entity (OWNER/ADMIN) */
+        /** Get a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getLegalEntity"];
         put?: never;
         post?: never;

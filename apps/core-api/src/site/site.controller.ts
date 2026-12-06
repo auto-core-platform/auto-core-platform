@@ -1,3 +1,4 @@
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   Body,
   Controller,
@@ -7,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiOkResponse,
@@ -33,6 +35,7 @@ import {
 import { SiteService } from './site.service.js';
 
 @ApiTags('legal-entities')
+@UseGuards(PermissionGuard)
 @Controller('legal-entities')
 export class LegalEntityController {
   constructor(private readonly siteService: SiteService) {}

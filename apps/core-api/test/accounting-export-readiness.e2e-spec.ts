@@ -367,10 +367,10 @@ describe('Accounting export readiness (e2e)', () => {
       .set('Authorization', `Bearer ${token}`);
   }
 
-  function previewRequest() {
+  function previewRequest(token = authTokenA) {
     return request(app.getHttpServer())
       .post('/api/finance/accounting-exports/preview')
-      .set('Authorization', `Bearer ${authTokenA}`)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         legalEntityId: deEntityId,
         dateFrom: '2026-03-01',
@@ -588,15 +588,7 @@ describe('Accounting export readiness (e2e)', () => {
     const readiness = await readinessRequest({}, token).expect(200);
     expect(readiness.body.summary.documentCount).toBeGreaterThan(0);
 
-    await request(app.getHttpServer())
-      .post('/api/finance/accounting-exports/preview')
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        legalEntityId: deEntityId,
-        dateFrom: '2026-03-01',
-        dateTo: '2026-03-31',
-      })
-      .expect(200);
+    await previewRequest(token).expect(200);
 
     const noSite = await seedAdminWithoutSiteAccess(
       'aut1289-acc-nosite',

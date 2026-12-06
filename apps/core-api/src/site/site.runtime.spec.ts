@@ -91,7 +91,7 @@ describe('SiteService behavior', () => {
   });
 
   describe('listLegalEntities (read authz, ruling 53)', () => {
-    it('includes inactive rows by default and requires OWNER/ADMIN', async () => {
+    it('includes inactive rows by default', async () => {
       harness.prisma.legalEntity.findMany.mockResolvedValue([
         { id: 'le-active', is_active: true, country_iso: 'AT' },
         { id: 'le-inactive', is_active: false, country_iso: 'DE' },
@@ -118,16 +118,6 @@ describe('SiteService behavior', () => {
         expect.objectContaining({
           where: expect.objectContaining({ is_active: true }),
         }),
-      );
-    });
-
-    it('forbids non-admins', async () => {
-      harness.tenantContext.getAuthenticatedUser.mockReturnValue({
-        ...adminUser,
-        role: 'SALES',
-      });
-      await expect(service.listLegalEntities()).rejects.toBeInstanceOf(
-        ForbiddenException,
       );
     });
   });
