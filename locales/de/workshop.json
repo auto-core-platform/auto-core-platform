@@ -771,6 +771,7 @@
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
     "previousMonth": "(Vormonat {{value}})",
+    "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Workshop-Daten für diesen Monat.",
     "reportLink": "Zum Workshop-Bericht"
   },
@@ -800,7 +801,12 @@
     "existingOwner": "Halter",
     "existingOwnerLine": "Halter: {{name}}",
     "useExisting": "Dieses Fahrzeug verwenden",
-    "changeOwner": "Halter wechseln"
+    "changeOwner": "Halter wechseln",
+    "match": {
+      "title": "Kunde mit dieser E-Mail vorhanden",
+      "useExisting": "Diesen Kunden verwenden",
+      "createNew": "Trotzdem neu anlegen"
+    }
   },
   "startService": {
     "title": "Service starten",

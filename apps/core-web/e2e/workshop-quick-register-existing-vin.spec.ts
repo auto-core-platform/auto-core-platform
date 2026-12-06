@@ -1,9 +1,24 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { openQuickRegisterDialog as openDialog, watchForErrors } from './helpers/quick-register'
+import { openQuickRegisterDialog, watchForErrors } from './helpers/quick-register'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const qr = deWorkshop.quickRegister
+/** The one expected 409 of the flow and the browser's console line for that same request. */
+const EXPECTED_409 = [/^409: .*\/api\/workshop\/register/, /^console: .*409/]
+
+async function openDialog(page: Page) {
+  return openQuickRegisterDialog(page, deWorkshop.intakeDashboard.quickRegister, {
+    [qr.vin]: 'W0L0AHL4877000778',
+    [qr.plate]: 'W-778NEU',
+    [qr.make]: 'Opel',
+    [qr.model]: 'Astra',
+    [qr.firstName]: 'Erika',
+    [qr.lastName]: 'Neukundin',
+    [qr.phone]: '0676 5550001',
+  })
+}
+
 const EXISTING = {
   code: 'VEHICLE_ALREADY_EXISTS',
   message: 'A vehicle with this VIN already exists.',
@@ -17,9 +32,6 @@ const EXISTING = {
 
 test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
   test.use({ viewport: { width: 375, height: 812 } })
-
-  /** The 409 is the expected answer; the browser's own log line for it is not an error of the flow. */
-  const unexpected = (problems: string[]) => problems.filter((p) => !p.includes('409'))
 
   async function submitWithExistingVin(page: Page, bodies: Record<string, unknown>[]) {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
@@ -39,10 +51,10 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
 
   test('shows the existing vehicle with owner and changes nothing', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
-    const problems = watchForErrors(page)
+    const problems = watchForErrors(page, EXPECTED_409)
     await submitWithExistingVin(page, bodies)
 
-    expect(unexpected(problems), 'console, page and network errors').toEqual([])
+    expect(problems, 'console, page and network errors').toEqual([])
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('confirmOwnerChange')
     await expect(page.getByRole('button', { name: qr.useExisting })).toBeVisible()
@@ -55,13 +67,13 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
 
   test('uses the existing vehicle and continues with the service dialog', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
-    const problems = watchForErrors(page)
+    const problems = watchForErrors(page, EXPECTED_409)
     await submitWithExistingVin(page, bodies)
     await page.getByRole('button', { name: qr.useExisting }).click()
 
     await expect(page.getByRole('heading', { name: deWorkshop.startService.title })).toBeVisible()
     expect(bodies).toHaveLength(1)
-    expect(unexpected(problems), 'console, page and network errors').toEqual([])
+    expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('quick-register-existing-vin-use-vehicle-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -70,14 +82,14 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
 
   test('changes the owner only after explicit confirmation', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
-    const problems = watchForErrors(page)
+    const problems = watchForErrors(page, EXPECTED_409)
     await submitWithExistingVin(page, bodies)
     await page.getByRole('button', { name: qr.changeOwner }).click()
 
     const toast = page.getByText(qr.success)
     await expect(toast).toBeVisible()
     await expect(toast).toHaveCSS('opacity', '1')
-    expect(unexpected(problems), 'console, page and network errors').toEqual([])
+    expect(problems, 'console, page and network errors').toEqual([])
     expect(bodies).toHaveLength(2)
     expect(bodies[1]).toMatchObject({ confirmOwnerChange: true })
     await testInfo.attach('quick-register-existing-vin-owner-changed-de-375', {

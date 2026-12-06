@@ -17,6 +17,7 @@ vi.mock('@/auth/AuthProvider', () => ({
 
 const updateMutateAsync = vi.fn()
 const inviteMutateAsync = vi.fn()
+const resendMutateAsync = vi.fn()
 
 const tenantMembersResult = {
   data: {
@@ -39,6 +40,7 @@ const tenantMembersResult = {
 
 vi.mock('@/api/tenant-members', () => ({
   useTenantMembers: vi.fn(() => tenantMembersResult),
+  useResendTenantMemberInvite: () => ({ mutateAsync: resendMutateAsync, isPending: false }),
   useInviteTenantMember: () => ({ mutateAsync: inviteMutateAsync, isPending: false }),
   useUpdateTenantMember: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
 }))
@@ -55,7 +57,7 @@ vi.mock('@/components/data-table/DataTable', () => ({
     data,
     rowBehaviour,
   }: {
-    data: Array<{ id: string; email: string }>
+    data: Array<{ id: string; email: string; invitationStatus?: string | null }>
     rowBehaviour?: { onRowClick?: (row: { id: string; email: string }) => void }
   }) => (
     <div>
@@ -77,6 +79,7 @@ describe('TeamSettingsTab', () => {
     vi.clearAllMocks()
     updateMutateAsync.mockReset()
     inviteMutateAsync.mockReset()
+    resendMutateAsync.mockReset()
     authState.email = 'admin@autocore.test'
     authState.role = 'ADMIN'
     tenantMembersResult.data.data[0].role = 'TECH'
@@ -191,5 +194,52 @@ describe('TeamSettingsTab', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.roleFailed)
     })
+  })
+
+  async function submitInvite() {
+    render(
+      <MemoryRouter>
+        <TeamSettingsTab />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteButton }))
+    fireEvent.change(await screen.findByLabelText(deSettings.team.inviteDialog.email), {
+      target: { value: 'Neu@Autocore.test' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.team.inviteDialog.submit }))
+  }
+
+  const invited = { id: 'member-2', email: 'neu@autocore.test', invitationStatus: 'INVITED' }
+  const LINK = 'https://auth.example/reset?oobCode=abc'
+
+  it('copies the link and confirms with a toast', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    inviteMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true, inviteLink: LINK })
+
+    await submitInvite()
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.inviteSuccess.copyLink }))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(LINK))
+    expect(toast.success).toHaveBeenCalledWith(deSettings.team.inviteSuccess.copied)
+  })
+
+  it('reports a failed copy with a toast', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    inviteMutateAsync.mockResolvedValueOnce({ ...invited, emailSent: true, inviteLink: LINK })
+
+    await submitInvite()
+    fireEvent.click(await screen.findByRole('button', { name: deSettings.team.inviteSuccess.copyLink }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.inviteSuccess.copyFailed))
+  })
+
+  it('shows the invite failure message and keeps the form', async () => {
+    inviteMutateAsync.mockRejectedValueOnce(new Error('boom'))
+
+    await submitInvite()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSettings.team.toast.inviteFailed))
+    expect(screen.getByLabelText(deSettings.team.inviteDialog.email)).toBeInTheDocument()
   })
 })

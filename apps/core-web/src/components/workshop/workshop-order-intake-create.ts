@@ -1,5 +1,6 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { WorkshopOrder } from '@/api/types'
+import { customerMatchFromError, type CustomerMatchCandidate, type CustomerMatchChoice } from './QuickRegisterCustomerMatch'
 import type { DataTablePendingRowMeta } from '@/components/data-table/data-table-states'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 import {
@@ -135,6 +136,8 @@ type IntakeCreateDeps = {
   isCurrentAttempt: () => boolean
   formSignature: string
   messages: IntakeCreateMessages
+  /** Set when the advisor answered the email-match prompt (AUT-1943). */
+  customerChoice?: CustomerMatchChoice
   registerVehicle: (payload: ReturnType<typeof buildRegisterPayload>) => Promise<ExistingVehicle>
   createOrder: CreateOrderFn
   pendingCallbacks: PendingCallbacks
@@ -145,6 +148,7 @@ type IntakeCreateDeps = {
     /** The VIN already belongs to this vehicle: the dialog can continue with it instead of registering. */
     onVehicleExists: (vehicleId: string) => void
     onConflict: (conflict: ExistingOrderConflict) => void
+    onCustomerMatch: (candidate: CustomerMatchCandidate) => void
     onPendingFailed: (localId: string, failure: PendingOrderFailure) => void
   }
 }
@@ -155,6 +159,11 @@ export async function submitWorkshopIntakeOrder(deps: IntakeCreateDeps): Promise
     vehicle = await resolveIntakeVehicle(deps)
   } catch (error) {
     // Registering the vehicle failed before any order exists: report it, create nothing, leave the dialog open.
+    const candidate = customerMatchFromError(error)
+    if (candidate) {
+      deps.notify.onCustomerMatch(candidate)
+      return
+    }
     const existing = parseExistingVehicle(error)
     if (existing) deps.notify.onVehicleExists(existing.vehicleId)
     deps.notify.toastError(getErrorMessage(error, deps.messages.createFailed))
@@ -183,7 +192,7 @@ async function registeredVehicleForIntake(deps: IntakeCreateDeps): Promise<Exist
     return undefined
   }
   const vehicle = await deps.registerVehicle(
-    buildRegisterPayload(deps.newVehicle, deps.newCustomer, deps.customerMode, deps.selectedCustomer?.id),
+    { ...buildRegisterPayload(deps.newVehicle, deps.newCustomer, deps.customerMode, deps.selectedCustomer?.id), ...deps.customerChoice },
   )
   if (!vehicle.customer?.id) {
     deps.notify.toastError(deps.messages.noCustomerLinked)

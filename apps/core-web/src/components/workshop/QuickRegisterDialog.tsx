@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -6,11 +5,11 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { useRegisterIntake } from '../../api/workshop'
 import type { RegisterIntakePayload } from '../../api/types'
 import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
-import { QuickRegisterExistingVehicle, parseExistingVehicle, type ExistingVehicle } from './QuickRegisterExistingVehicle'
+import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
+import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -73,54 +72,35 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
         }
     })
 
-    const mutation = useRegisterIntake()
-    const [existing, setExisting] = useState<ExistingVehicle | null>(null)
+    const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
+        watch,
+        onRegistered: () => {
+            onOpenChange(false)
+            reset()
+        },
+        onOtherError: (error) => reportRegisterError(error, t, () => setError('email', { type: 'server' })),
+    })
 
-    // The panel names the vehicle of the submitted values: any edit (or closing) withdraws it.
-    useEffect(() => {
-        const subscription = watch(() => setExisting(null))
-        return () => subscription.unsubscribe()
-    }, [watch])
+    const onSubmit = (data: RegisterIntakePayload) => {
+        clearMatch()
+        submit(toRegisterPayload(data))
+    }
+
     const handleOpenChange = (next: boolean) => {
-        if (!next) setExisting(null)
+        if (!next) clearMatch()
         onOpenChange(next)
     }
 
-    const submit = (payload: RegisterIntakePayload) => {
-        mutation.mutate(payload, {
-            onSuccess: () => {
-                toast.success(t('quickRegister.success'))
-                onOpenChange(false)
-                reset()
-                setExisting(null)
-            },
-            onError: (error) => {
-                const found = parseExistingVehicle(error)
-                if (found) {
-                    setExisting(found)
-                    return
-                }
-                reportRegisterError(error, t, () => setError('email', { type: 'server' }))
-            }
-        })
-    }
-
-    const onSubmit = (data: RegisterIntakePayload) => {
-        setExisting(null)
-        submit(toRegisterPayload(data))
-    }
-    const onConfirmOwnerChange = (data: RegisterIntakePayload) => submit({ ...toRegisterPayload(data), confirmOwnerChange: true })
-
     const useExisting = () => {
-        if (!existing) return
+        if (!existingVehicle) return
         onUseExistingVehicle?.({
-            id: existing.vehicleId,
-            description: `${existing.make} ${existing.model} (${existing.plate})`,
-            customerId: existing.ownerCustomerId,
+            id: existingVehicle.vehicleId,
+            description: `${existingVehicle.make} ${existingVehicle.model} (${existingVehicle.plate})`,
+            customerId: existingVehicle.ownerCustomerId,
         })
         onOpenChange(false)
         reset()
-        setExisting(null)
+        clearMatch()
     }
 
     return (
@@ -129,12 +109,13 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                 <DialogHeader>
                     <DialogTitle>{t('quickRegister.title')}</DialogTitle>
                 </DialogHeader>
-                {existing && (
+                <QuickRegisterCustomerMatch candidate={candidate} disabled={isPending} onChoose={choose} />
+                {existingVehicle && (
                     <QuickRegisterExistingVehicle
-                        vehicle={existing}
-                        pending={mutation.isPending}
+                        vehicle={existingVehicle}
+                        pending={isPending}
                         onUse={useExisting}
-                        onChangeOwner={handleSubmit(onConfirmOwnerChange)}
+                        onChangeOwner={confirmOwnerChange}
                     />
                 )}
                 <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -229,8 +210,8 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
 
                 </form>
                 <DialogFooter>
-                    <Button type="submit" form="quick-register-form" disabled={mutation.isPending}>
-                        {mutation.isPending ? t('quickRegister.registering') : t('quickRegister.register')}
+                    <Button type="submit" form="quick-register-form" disabled={isPending}>
+                        {isPending ? t('quickRegister.registering') : t('quickRegister.register')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

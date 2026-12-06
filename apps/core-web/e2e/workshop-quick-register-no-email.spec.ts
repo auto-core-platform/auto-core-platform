@@ -1,9 +1,21 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { openQuickRegisterDialog as openDialog, watchForErrors } from './helpers/quick-register'
+import { openQuickRegisterDialog, watchForErrors } from './helpers/quick-register'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const qr = deWorkshop.quickRegister
+
+async function openDialog(page: Page) {
+  return openQuickRegisterDialog(page, deWorkshop.intakeDashboard.quickRegister, {
+    [qr.vin]: 'W0L0AHL4877000778',
+    [qr.plate]: 'W-778NEU',
+    [qr.make]: 'Opel',
+    [qr.model]: 'Astra',
+    [qr.firstName]: 'Erika',
+    [qr.lastName]: 'Neukundin',
+    [qr.phone]: '0676 5550001',
+  })
+}
 
 test.describe('AUT-1941: Schnellanlage ohne E-Mail', () => {
   test.use({ viewport: { width: 375, height: 812 } })

@@ -46,6 +46,12 @@ export class RegisterIntakeDto {
   @IsOptional()
   customerId?: string;
 
+  /** Skip the email match and create a new customer even if the email exists (AUT-1943). */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  createNewCustomer?: boolean;
+
   @ApiPropertyOptional()
   @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
   @IsString()

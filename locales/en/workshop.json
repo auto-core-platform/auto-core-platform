@@ -771,6 +771,7 @@
     "utilisation": "Utilisation",
     "productivity": "Productivity",
     "previousMonth": "(prev. month {{value}})",
+    "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
   },
@@ -800,7 +801,12 @@
     "existingOwner": "Owner",
     "existingOwnerLine": "Owner: {{name}}",
     "useExisting": "Use this vehicle",
-    "changeOwner": "Change owner"
+    "changeOwner": "Change owner",
+    "match": {
+      "title": "Customer with this email exists",
+      "useExisting": "Use this customer",
+      "createNew": "Create new anyway"
+    }
   },
   "startService": {
     "title": "Start service",

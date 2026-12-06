@@ -37,6 +37,11 @@ import { PageLoader } from '@/components/ui/PageLoader'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
+import {
+  QuickRegisterCustomerMatch,
+  type CustomerMatchCandidate,
+  type CustomerMatchChoice,
+} from './QuickRegisterCustomerMatch'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import {
@@ -88,6 +93,7 @@ export function WorkshopOrderIntakeDialog({
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('50')
   const [notes, setNotes] = useState('')
+  const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
   )
@@ -185,9 +191,12 @@ export function WorkshopOrderIntakeDialog({
   }
 
   const formSignature = JSON.stringify([newVehicle, newCustomer, customerMode, selectedCustomer?.id ?? null])
+  // Editing the form drops the email-match prompt, so a retry never resends stale values.
+  useEffect(() => setCustomerMatch(null), [formSignature])
 
-  async function handleCreateOrder() {
+  async function handleCreateOrder(customerChoice?: CustomerMatchChoice) {
     setExistingOrderConflict(null)
+    setCustomerMatch(null)
     attemptRef.current += 1
     const attempt = attemptRef.current
     await submitWorkshopIntakeOrder({
@@ -201,6 +210,7 @@ export function WorkshopOrderIntakeDialog({
       pickerlMode,
       isCurrentAttempt: () => attempt === attemptRef.current,
       formSignature,
+      customerChoice,
       messages: {
         selectVehicle: t('orderIntake.toastSelectVehicle'),
         selectCustomer: t('orderIntake.toastSelectCustomer'),
@@ -218,6 +228,7 @@ export function WorkshopOrderIntakeDialog({
         toastError: (message) => toast.error(message),
         onVehicleExists: setFoundVehicleId,
         onConflict: setExistingOrderConflict,
+        onCustomerMatch: setCustomerMatch,
         onPendingFailed: (localId, failure) => onPendingOrderFailed?.(localId, failure),
       },
     })
@@ -337,6 +348,12 @@ export function WorkshopOrderIntakeDialog({
             />
           ) : null}
 
+          <QuickRegisterCustomerMatch
+            candidate={customerMatch}
+            disabled={createOrder.isPending || registerIntake.isPending}
+            onChoose={handleCreateOrder}
+          />
+
           {activeConflict ? (
             <Alert>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -365,7 +382,7 @@ export function WorkshopOrderIntakeDialog({
             pending={createOrder.isPending || registerIntake.isPending}
             label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
             disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
-            onClick={handleCreateOrder}
+            onClick={() => handleCreateOrder()}
           />
         </DialogFooter>
           </>

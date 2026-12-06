@@ -35,6 +35,7 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
       toastError: vi.fn(),
       onVehicleExists: vi.fn(),
       onConflict: vi.fn(),
+      onCustomerMatch: vi.fn(),
       onPendingFailed: vi.fn(),
     },
     ...overrides,
@@ -93,6 +94,7 @@ describe('submitWorkshopIntakeOrder', () => {
         toastError: vi.fn(),
         onVehicleExists: vi.fn(),
         onConflict: vi.fn(),
+        onCustomerMatch: vi.fn(),
         onPendingFailed,
       },
     })
@@ -175,10 +177,45 @@ describe('submitWorkshopIntakeOrder', () => {
         onPendingOrder: vi.fn(),
         onPendingOrderSettled: () => { throw new Error('settle handler broke') },
       },
-      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onPendingFailed },
+      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onCustomerMatch: vi.fn(), onPendingFailed },
     })
 
     await submitWorkshopIntakeOrder(input).catch(() => undefined)
     expect(onPendingFailed).not.toHaveBeenCalled()
+  })
+
+  describe('email match on a new customer (AUT-1943)', () => {
+    const matchError = {
+      status: 409,
+      data: {
+        code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+        candidateCustomerId: 'c-max',
+        candidateName: 'Max Mustermann',
+      },
+    }
+    const newCustomerDeps = (overrides: Parameters<typeof deps>[0] = {}) =>
+      deps({
+        activeTab: 'new-vehicle',
+        customerMode: 'new',
+        newVehicle: { ...emptyVehicleForm(), vin: 'V1', plate: 'P1', make: 'Fiat', model: 'Punto', year: '2015' },
+        newCustomer: { ...emptyCustomerForm(), firstName: 'Susanne', lastName: 'Andere', email: 'max@example.at' },
+        ...overrides,
+      })
+
+    it('hands the candidate to the prompt instead of a dead-end toast, creating no order', async () => {
+      const input = newCustomerDeps({ registerVehicle: vi.fn().mockRejectedValue(matchError) })
+      await submitWorkshopIntakeOrder(input)
+      expect(input.notify.onCustomerMatch).toHaveBeenCalledWith({ id: 'c-max', name: 'Max Mustermann', phone: undefined })
+      expect(input.notify.toastError).not.toHaveBeenCalled()
+      expect(input.createOrder).not.toHaveBeenCalled()
+    })
+
+    it('sends the advisor choice with the register payload on retry', async () => {
+      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-max' } })
+      await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { createNewCustomer: true } }))
+      expect(registerVehicle).toHaveBeenCalledWith(expect.objectContaining({ createNewCustomer: true, firstName: 'Susanne' }))
+      await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max' } }))
+      expect(registerVehicle).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'c-max' }))
+    })
   })
 })

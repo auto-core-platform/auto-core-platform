@@ -202,6 +202,40 @@ export async function resolveIntakeVehicle(
   });
 }
 
+const EMAIL_MATCH_CODE = 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH';
+
+interface EmailMatchCandidate {
+  id: string;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+}
+
+function sameText(a: string | null | undefined, b: string | null | undefined) {
+  return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+}
+
+function isSameCustomerName(
+  customer: EmailMatchCandidate,
+  dto: RegisterIntakeDto,
+): boolean {
+  return (
+    sameText(customer.first_name, dto.firstName) &&
+    sameText(customer.last_name, dto.lastName)
+  );
+}
+
+/** The email belongs to a customer with another name: the client must pick explicitly (AUT-1943). */
+function emailMatchConflict(customer: EmailMatchCandidate): ConflictException {
+  return new ConflictException({
+    code: EMAIL_MATCH_CODE,
+    message: 'A customer with this email already exists under another name.',
+    candidateCustomerId: customer.id,
+    candidateName: `${customer.first_name} ${customer.last_name}`.trim(),
+    ...(customer.phone ? { candidatePhone: customer.phone } : {}),
+  });
+}
+
 export async function computeCustomerId(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
@@ -217,12 +251,20 @@ export async function computeCustomerId(
     return dto.customerId;
   }
 
+  let email = dto.email;
   if (dto.email) {
     const existingCustomer = await prisma.customer.findFirst({
       where: { tenant_id: tenantId, email: dto.email },
     });
     if (existingCustomer) {
-      return existingCustomer.id;
+      if (dto.createNewCustomer) {
+        // The email is unique per tenant: the new customer is created without it.
+        email = undefined;
+      } else if (isSameCustomerName(existingCustomer, dto)) {
+        return existingCustomer.id;
+      } else {
+        throw emailMatchConflict(existingCustomer);
+      }
     }
   }
 
@@ -231,7 +273,7 @@ export async function computeCustomerId(
       tenant_id: tenantId,
       first_name: dto.firstName || '',
       last_name: dto.lastName || '',
-      email: dto.email,
+      email,
       phone: dto.phone,
       type: 'PRIVATE',
     }),
