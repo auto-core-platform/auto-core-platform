@@ -2157,6 +2157,74 @@
         ]
       }
     },
+    "/api/purchase-invoices/duplicate-check": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_duplicateCheck",
+        "parameters": [
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorInvoiceNumber",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "duplicate"
+                  ],
+                  "properties": {
+                    "duplicate": {
+                      "nullable": true,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "vendorInvoiceNumber"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "vendorInvoiceNumber": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Existing bill of the vendor with the same vendor bill number",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/capped-count": {
       "get": {
         "operationId": "PurchaseInvoiceController_cappedCount",
@@ -3585,6 +3653,15 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -3738,6 +3815,15 @@
             "name": "search",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
             "schema": {
               "type": "string"
             }
@@ -26115,8 +26201,7 @@
           },
           "cost_price": {
             "type": "number",
-            "nullable": false,
-            "description": "Purchase cost (EK), null when unknown"
+            "nullable": true
           },
           "vendor_costs": {
             "type": "array",
@@ -26153,7 +26238,6 @@
           "name",
           "brand",
           "price",
-          "cost_price",
           "status",
           "quantity_available",
           "warehouse_location",
@@ -26385,8 +26469,7 @@
           },
           "cost_price": {
             "type": "number",
-            "nullable": true,
-            "description": "Purchase cost (EK), null when unknown"
+            "nullable": true
           },
           "vendor_costs": {
             "type": "array",
@@ -41551,13 +41634,18 @@
               "CANCELLED"
             ],
             "nullable": true
+          },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "True while this part line is not yet issued and blocks completing the task."
           }
         },
         "required": [
           "id",
           "type",
           "description",
-          "qty"
+          "qty",
+          "blocksCompletion"
         ]
       },
       "MechanicTaskDetailDto": {
@@ -41620,6 +41708,10 @@
             "type": "string",
             "nullable": true
           },
+          "blockedByParts": {
+            "type": "boolean",
+            "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -41645,6 +41737,7 @@
           "odometer",
           "vehicle",
           "sequence",
+          "blockedByParts",
           "lineItems",
           "createdAt",
           "updatedAt"
@@ -53632,12 +53725,17 @@
           "siteId": {
             "type": "string",
             "nullable": true
+          },
+          "emailDeliveryAvailable": {
+            "type": "boolean",
+            "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
           }
         },
         "required": [
           "enabled",
           "publicSlug",
-          "siteId"
+          "siteId",
+          "emailDeliveryAvailable"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -53906,6 +54004,10 @@
             "type": "number",
             "description": "How long a verified hold lasts, in hours"
           },
+          "emailDeliveryAvailable": {
+            "type": "boolean",
+            "description": "False while no email can be sent: the confirmation code would not reach the customer"
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -53922,6 +54024,7 @@
           "maxDaysAhead",
           "minLeadHours",
           "holdTtlHours",
+          "emailDeliveryAvailable",
           "appointmentTypes"
         ]
       },

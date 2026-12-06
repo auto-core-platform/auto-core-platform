@@ -58,6 +58,13 @@
         "EXPIRED": "The reservation has expired.",
         "ONLINE_BOOKING_DISABLED": "Online booking is currently unavailable."
       }
+    },
+    "otp": {
+      "subject": "Your confirmation code for {{workshop}}",
+      "intro": "Your confirmation code for the appointment request at {{workshop}} is:",
+      "code": "{{code}}",
+      "validity": "The code is valid for {{minutes}} minutes.",
+      "ignore": "If you did not request an appointment, ignore this email."
     }
   }
 }

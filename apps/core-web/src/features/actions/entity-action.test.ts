@@ -212,6 +212,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).edit,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),

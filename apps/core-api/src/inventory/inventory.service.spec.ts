@@ -161,6 +161,7 @@ describe('InventoryService', () => {
           brand: { name: 'Brand 1' },
           brand_id: 1,
           retail_price: 100,
+          cost_price: 40,
           defaultLocations: [],
           stocks: [
             {
@@ -199,7 +200,7 @@ describe('InventoryService', () => {
             brand: 'Brand 1',
             brand_id: 1,
             price: 100,
-            cost_price: null,
+            cost_price: 40,
             vendor_costs: [],
             status: 'IN_STOCK',
             quantity_available: 8,

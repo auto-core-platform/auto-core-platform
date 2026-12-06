@@ -261,7 +261,8 @@
         "switchHere": "Hier weitermachen",
         "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
-        "complete": "Abschließen"
+        "complete": "Abschließen",
+        "completeBlocked": "Erst Teile ausgeben lassen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -277,6 +278,9 @@
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
         "qty": "Menge {{qty}}",
+        "open": "Offen",
+        "blockedHintLabel": "Hinweis zu offenen Teilen",
+        "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
         "status": {
           "REQUESTED": "Angefordert",
           "PENDING_PICK": "Angefordert",
@@ -763,6 +767,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "required": "Pflichtfeld",
+    "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
     "yearInvalid": "Gültiges Baujahr erforderlich",
     "registering": "Wird registriert…",
     "register": "Registrieren",
@@ -1859,6 +1864,10 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "emailUnavailable": {
+      "title": "Online-Buchung derzeit nicht möglich",
+      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+    },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {

@@ -1398,6 +1398,7 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
         draft_number: string;
         status: InvoiceStatus;
         date: Date;
+        due_date: Date;
         customer_id: string;
         tenant_id: string;
       }> = {},
@@ -1837,6 +1838,78 @@ describe('List cursor foundation (AUT-888 e2e)', () => {
           .expect(403);
       },
     );
+
+    // AUT-1585: the status filter runs in the database query, scoped to the tenant.
+    describe('status filter', () => {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+
+      async function seedStatusInvoices() {
+        const now = Date.now();
+        await prisma.invoice.createMany({
+          data: [
+            invoiceRow({ invoice_number: 'ST-DRAFT', status: InvoiceStatus.DRAFT }),
+            invoiceRow({
+              invoice_number: 'ST-LATE',
+              status: InvoiceStatus.ISSUED,
+              due_date: new Date(now - 10 * DAY_MS),
+            }),
+            invoiceRow({
+              invoice_number: 'ST-OPEN',
+              status: InvoiceStatus.ISSUED,
+              due_date: new Date(now + 10 * DAY_MS),
+            }),
+            invoiceRow({
+              invoice_number: 'ST-PAID-LATE',
+              status: InvoiceStatus.PAID,
+              due_date: new Date(now - 10 * DAY_MS),
+            }),
+          ],
+        });
+        const otherPrisma = createTenantAwarePrisma(
+          app.get(PrismaService),
+          otherTenantId,
+        );
+        const other = await otherPrisma.customer.create({
+          data: { tenant_id: otherTenantId, first_name: 'Erika', last_name: 'Musterfrau' },
+        });
+        await otherPrisma.invoice.create({
+          data: invoiceRow({
+            tenant_id: otherTenantId,
+            customer_id: other.id,
+            invoice_number: 'ST-OTHER-DRAFT',
+            status: InvoiceStatus.DRAFT,
+          }),
+        });
+      }
+
+      const numbers = (res: { body: { data: { invoice_number: string }[] } }) =>
+        res.body.data.map((row) => row.invoice_number).sort();
+
+      it.each([
+        ['DRAFT', ['ST-DRAFT']],
+        ['DRAFT,ISSUED', ['ST-DRAFT', 'ST-LATE', 'ST-OPEN']],
+        ['OVERDUE', ['ST-LATE']],
+      ])('WHEN status=%s THEN only matching invoices of the own tenant come back, list and count', async (status, expected) => {
+        await seedStatusInvoices();
+
+        const list = await listInvoiceCursor({ status }).expect(200);
+        const count = await request(app.getHttpServer())
+          .get('/api/sales/invoices/capped-count')
+          .query({ status })
+          .set('Authorization', `Bearer ${authToken}`)
+          .set(SCOPE_CONTEXT_HEADER, listContext.scopeContext)
+          .expect(200);
+
+        expect(numbers(list)).toEqual(expected);
+        expect(count.body.count).toBe(expected.length);
+      });
+
+      it('WHEN status is unknown THEN the API answers 400 LIST_STATUS_INVALID', async () => {
+        const res = await listInvoiceCursor({ status: 'BOGUS' }).expect(400);
+
+        expect(res.body.code).toBe('LIST_STATUS_INVALID');
+      });
+    });
 
     it('WHEN the list is requested without cursor mode THEN the unpaged array contract is unchanged', async () => {
       await prisma.invoice.createMany({ data: [invoiceRow({ invoice_number: 'ARR-1' })] });

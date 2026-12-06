@@ -61,12 +61,7 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   price!: number;
 
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    required: false,
-    description: 'Purchase cost (EK), null when unknown',
-  })
+  @ApiProperty({ type: Number, required: false, nullable: true })
   cost_price?: number | null;
 
   @ApiProperty({ type: [InventoryVendorCostDto], required: false })
@@ -88,10 +83,8 @@ export class InventoryItemResponseDto {
   revision!: number;
 }
 
-export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
-  @ApiProperty({ type: Number, nullable: false, required: true })
-  declare cost_price: number;
-}
+/** Detail always carries `cost_price` (0 when unset); the list returns null when unset. */
+export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {}
 
 export class InventoryTransactionItemDto {
   @ApiProperty()

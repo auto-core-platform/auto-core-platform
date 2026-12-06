@@ -189,6 +189,7 @@
   "E_RECEIPT_NOT_FOUND": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
   "FIRST_AID_KIT": "Verbandkasten.",
   "ACP_RKSV_UNAVAILABLE": "ACP RKSV (fiskaly) ist in dieser Umgebung noch nicht verfügbar.",
+  "PURCHASE_ORDER_COMPLETED_READ_ONLY": "Diese Bestellung ist abgeschlossen und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung beim Lieferanten an.",
   "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
   "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
   "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
@@ -595,6 +596,7 @@
   "VEHICLE_EQUIPMENT_OPTION_INVALID": "Mindestens eine Ausstattungsoption ist unbekannt oder inaktiv.",
   "VEHICLE_FIRST_REGISTRATION_DATE_FUTURE": "Erstzulassungsdatum des Fahrzeugs liegt in der Zukunft.",
   "VEHICLE_FIRST_REGISTRATION_DATE_INVALID": "Erstzulassungsdatum des Fahrzeugs ist ungültig.",
+  "MECHANIC_TASK_PARTS_OPEN": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
   "LEAVE_END_BEFORE_START": "Ende liegt vor Beginn.",
   "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",
   "LEAVE_NO_WORKDAYS": "Keine Arbeitstage im Zeitraum.",
@@ -697,5 +699,9 @@
   "IDEMPOTENCY_KEY_REQUIRED": "Der Wiederholschutz-Schlüssel fehlt oder ist keine gültige UUID.",
   "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
   "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
-  "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv."
+  "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
+  "INVOICE_ITEM_DESCRIPTION_REQUIRED": "Jede Position braucht eine Beschreibung.",
+  "INVOICE_ITEM_QUANTITY_INVALID": "Die Menge einer Position muss größer als null sein.",
+  "INVOICE_TOTAL_NEGATIVE": "Der Rechnungsbetrag darf nicht negativ sein. Bitte eine Gutschrift verwenden.",
+  "PURCHASE_INVOICE_DUPLICATE_NUMBER": "Zu diesem Lieferanten gibt es bereits eine Rechnung mit dieser Rechnungsnummer."
 }

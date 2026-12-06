@@ -277,6 +277,13 @@
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
       "lineActionsHeader": "Aktionen für Position",
+      "editOrder": "Bestellung ändern",
+      "readOnlyCompleted": "Nur lesbar",
+      "editOrderConfirm": {
+        "title": "Bestellung ändern?",
+        "warning": "Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.",
+        "confirm": "Ändern"
+      },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
         "invalidQuantity": "Ungültige Menge",
@@ -333,6 +340,8 @@
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
       "vendorBillPlaceholder": "VND-2026-…",
+      "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
+      "duplicateBillOpen": "Rechnung öffnen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "vendorRequired": "Lieferant ist erforderlich",
@@ -347,6 +356,9 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "suggestionCost": "EK {{amount}}",
+      "suggestionCostUnknown": "EK unbekannt",
+      "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",

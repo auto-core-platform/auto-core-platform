@@ -58,6 +58,13 @@
         "EXPIRED": "Die Reservierung ist abgelaufen.",
         "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist derzeit nicht verfügbar."
       }
+    },
+    "otp": {
+      "subject": "Ihr Bestätigungscode für {{workshop}}",
+      "intro": "Ihr Bestätigungscode für die Terminanfrage bei {{workshop}} lautet:",
+      "code": "{{code}}",
+      "validity": "Der Code ist {{minutes}} Minuten gültig.",
+      "ignore": "Wenn Sie keine Terminanfrage gestellt haben, ignorieren Sie diese E-Mail."
     }
   }
 }

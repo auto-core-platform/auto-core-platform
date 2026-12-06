@@ -98,7 +98,7 @@ export function transformInventoryListItem(
     brand: item.brand?.name || '',
     brand_id: item.brand_id,
     price: Number(item.retail_price),
-    cost_price: item.cost_price ? Number(item.cost_price) : null,
+    cost_price: item.cost_price == null ? null : Number(item.cost_price),
     vendor_costs: toVendorCosts(item.vendorArticles),
     status,
     quantity_available: available,

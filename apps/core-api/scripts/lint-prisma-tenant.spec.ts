@@ -112,6 +112,28 @@ describe('lintPrismaSiteScopeSchema', () => {
     ).toThrow(/workshopOrder\.findMany.*active site/);
   });
 
+  it('accepts a tenant-only query with a site-scope-exempt reason on the previous line', () => {
+    expect(() =>
+      lintPrismaSiteScopeQueries([
+        {
+          path: 'customer.service.ts',
+          content: `// site-scope-exempt: customers are tenant-wide\nprisma.salesOrder.count({ where: { tenant_id: tenantId } })`,
+        },
+      ]),
+    ).not.toThrow();
+  });
+
+  it('rejects a site-scope-exempt marker without a reason', () => {
+    expect(() =>
+      lintPrismaSiteScopeQueries([
+        {
+          path: 'customer.service.ts',
+          content: `// site-scope-exempt:\nprisma.salesOrder.count({ where: { tenant_id: tenantId } })`,
+        },
+      ]),
+    ).toThrow(/salesOrder\.count.*active site/);
+  });
+
   it('does not accept a file-level site context call as query scope', () => {
     expect(() =>
       lintPrismaSiteScopeQueries([

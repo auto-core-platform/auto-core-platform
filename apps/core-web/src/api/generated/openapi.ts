@@ -606,6 +606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/duplicate-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Existing bill of the vendor with the same vendor bill number */
+        get: operations["PurchaseInvoiceController_duplicateCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/capped-count": {
         parameters: {
             query?: never;
@@ -8052,8 +8069,7 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
-            /** @description Purchase cost (EK), null when unknown */
-            cost_price: number;
+            cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
@@ -8125,7 +8141,6 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
-            /** @description Purchase cost (EK), null when unknown */
             cost_price?: number | null;
             vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
@@ -12360,6 +12375,8 @@ export interface components {
             qty: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            /** @description True while this part line is not yet issued and blocks completing the task. */
+            blocksCompletion: boolean;
         };
         MechanicTaskDetailDto: {
             taskId: string;
@@ -12377,6 +12394,8 @@ export interface components {
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */
+            blockedByParts: boolean;
             lineItems: components["schemas"]["MechanicTaskLineItemDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -16145,6 +16164,8 @@ export interface components {
             enabled: boolean;
             publicSlug: string | null;
             siteId: string | null;
+            /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
+            emailDeliveryAvailable: boolean;
         };
         UpdateOnlineBookingSettingsDto: {
             enabled?: boolean;
@@ -16223,6 +16244,8 @@ export interface components {
             minLeadHours: number;
             /** @description How long a verified hold lasts, in hours */
             holdTtlHours: number;
+            /** @description False while no email can be sent: the confirmation code would not reach the customer */
+            emailDeliveryAvailable: boolean;
             appointmentTypes: components["schemas"]["PublicAppointmentTypeDto"][];
         };
         PublicSlotDto: {
@@ -18374,6 +18397,34 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_duplicateCheck: {
+        parameters: {
+            query: {
+                excludeId?: string;
+                vendorId: string;
+                vendorInvoiceNumber: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        duplicate: {
+                            id: string;
+                            vendorInvoiceNumber: string;
+                        } | null;
+                    };
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
@@ -19250,6 +19301,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `invoice_number` or `date` (default). */
                 sortField?: "invoice_number" | "date";
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -19368,6 +19421,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
+                /** @description Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only. */
+                status?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;
