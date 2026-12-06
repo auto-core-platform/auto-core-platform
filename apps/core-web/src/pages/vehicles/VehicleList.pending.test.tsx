@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 
 import { fetchWithAuth } from '@/api/client'
+import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { deVehicles } from '@/test/de-vehicles'
@@ -43,12 +44,12 @@ function newGate(): Gate {
 /** A non-cursor sort keeps the paged offset list whose refetch lifecycle these tests cover (AUT-957). */
 const OFFSET_LIST = '/vehicles?sortField=customer&sortDirection=asc'
 
-function renderList() {
+function renderList(entry = OFFSET_LIST) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SavedViewsProvider userKey="test-user">
         <DashboardWidgetsProvider userKey="test-user">
-          <MemoryRouter initialEntries={[OFFSET_LIST]}>
+          <MemoryRouter initialEntries={[entry]}>
             <Routes>
               <Route path="/vehicles" element={<VehicleList />} />
             </Routes>
@@ -85,6 +86,9 @@ beforeEach(() => {
       return server.gate ? server.gate.promise : httpResponse(201, serverVehicle('srv-1'))
     }
     server.gets += 1
+    if (!target.includes('sortField=customer')) {
+      return httpResponse(200, { data: server.vehicles, meta: { hasNextPage: false, nextCursor: null } })
+    }
     return httpResponse(200, { data: server.vehicles, meta: { total: server.vehicles.length, page: 1, pageSize: 10, pageCount: 1 } })
   })
 })
@@ -152,5 +156,27 @@ describe('VehicleList create behind a pending row (ADR-0036 R1)', () => {
     await screen.findByText('Skoda Octavia')
     expect(screen.queryByText(deVehicles.shared.unassigned)).not.toBeInTheDocument()
     expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  // AUT-1742: the default (cursor) list never refetches after the create on its own, so the create reloads it.
+  it('turns the placeholder into the server row in the cursor list without a manual refresh', async () => {
+    const restoreLayout = mockListLayout()
+    renderList('/vehicles')
+    await waitFor(() => expect(server.gets).toBe(1))
+    server.gate = newGate()
+
+    await submitVehicle()
+    expect(pendingRows()).toHaveLength(1)
+
+    server.vehicles = [serverVehicle('srv-1')]
+    server.gate.resolve(httpResponse(201, serverVehicle('srv-1')))
+
+    await waitFor(() => expect(pendingRows()).toHaveLength(0), { timeout: 2000 })
+    expect(server.gets).toBeGreaterThan(1)
+    expect(bodyRows()).toHaveLength(1)
+    expect(bodyRows()[0]).not.toHaveAttribute('aria-disabled', 'true')
+    expect(bodyRows()[0]).toHaveTextContent('Skoda Octavia')
+    restoreLayout()
+    await settleVirtualizerTimers()
   })
 })
