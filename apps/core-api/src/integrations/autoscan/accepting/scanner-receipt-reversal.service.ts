@@ -26,6 +26,7 @@ import {
   determineReceivedReservationStatus,
   isAllocatedReservation,
 } from '../../../purchase/purchase-receipt.helpers.js';
+import { lowerReceived, notYetStored } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
   allocateReversal,
@@ -88,11 +89,13 @@ export class ScannerReceiptReversalService {
       line.catalog_item_id,
       receipts,
     );
+    const putaway = await notYetStored(tx, tenantId, lineId);
     const cap = reversalCap({
       receipts,
       freeByBin,
       notInvoiced: line.quantity_received.sub(line.quantity_invoiced),
       staged: reservation ? reservation.quantity_staged : null,
+      notStored: putaway ? putaway.open : null,
     });
     if (request.quantity.gt(cap)) {
       throw acceptingRefusal('REVERSAL_ABOVE_CAP');
@@ -115,6 +118,13 @@ export class ScannerReceiptReversalService {
       })),
     });
     await this.lowerReceived(tx, tenantId, line, request.quantity);
+    if (putaway) {
+      // What came out of the receiving bin is no longer waiting to be put away.
+      const fromBin = parts
+        .filter((part) => part.receipt.locationId === putaway.receivingBinId)
+        .reduce((sum, part) => sum.add(part.quantity), new Decimal(0));
+      await lowerReceived(tx, tenantId, lineId, fromBin);
+    }
     if (reservation) {
       await this.undoStaging(tx, tenantId, reservation, request.quantity);
     }

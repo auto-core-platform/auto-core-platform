@@ -27,6 +27,9 @@ describe('capacity-format', () => {
     expect(
       describeCellHours({ capacityHours: 0, bookedHours: 0, freeHours: 0, isOverbooked: false }),
     ).toBe(i18n.t('capacity.cell.closed', { ns: 'workshop' }))
+    expect(
+      describeCellHours({ capacityHours: 0, bookedHours: 2, freeHours: 0, isOverbooked: true }, 2),
+    ).toBe(i18n.t('capacity.cell.closedWithOrdersMany', { ns: 'workshop', count: 2 }))
   })
 
   it('shows a planned start in the site timezone and nothing for unscheduled work', () => {

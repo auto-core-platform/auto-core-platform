@@ -416,7 +416,12 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
-    "dealerStock": "Dealer stock"
+    "dealerStock": "Dealer stock",
+    "scheduleOverdueMinutes": "Overdue by {{count}} min",
+    "scheduleOverdueHours": "Overdue by {{count}} h",
+    "scheduleOverdueDays": "Overdue by {{count}} d",
+    "scheduleStartMissed": "Start missed",
+    "scheduleWindowAria": "Scheduled {{window}}"
   },
   "planner": {
     "viewMode": {
@@ -870,6 +875,8 @@
     },
     "cell": {
       "closed": "Closed",
+      "closedWithOrdersOne": "Closed, {{count}} order scheduled",
+      "closedWithOrdersMany": "Closed, {{count}} orders scheduled",
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
@@ -1699,7 +1706,6 @@
     "vin": "VIN {{vin}}",
     "freeOfCharge": "This estimate is free of charge.",
     "lineItemsAria": "Line items",
-    "gross": "(gross)",
     "net": "(net)",
     "totalNet": "Net total",
     "tax": "VAT",

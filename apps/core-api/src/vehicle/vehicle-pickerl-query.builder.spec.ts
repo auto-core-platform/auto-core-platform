@@ -5,6 +5,64 @@ describe('VehiclePickerlQueryBuilder', () => {
   const tenantId = 'tenant-1';
   const today = new Date('2026-10-13T12:00:00.000Z');
 
+  describe('search (AUT-1804)', () => {
+    it('adds no search clause for blank input', () => {
+      expect(VehiclePickerlQueryBuilder.buildSearchWhere('   ')).toBeNull();
+      const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { search: '' },
+        today,
+      );
+      expect(where.AND).toBeUndefined();
+    });
+
+    it('normalises the plate and keeps the tenant scope and window OR intact', () => {
+      const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { window: 30, search: 'w pk 20' },
+        today,
+      );
+      expect(where.tenant_id).toBe(tenantId);
+      const withoutSearch = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { window: 30 },
+        today,
+      ).where;
+      expect(where.OR).toEqual(withoutSearch.OR);
+      expect(JSON.stringify(where.AND)).toContain(
+        '"plate_normalized":{"contains":"WPK20"}',
+      );
+    });
+
+    it('requires every name word to hit a customer name column', () => {
+      const where = VehiclePickerlQueryBuilder.buildSearchWhere('Mustermann Max');
+      const json = JSON.stringify(where);
+      expect(json).toContain('"contains":"Mustermann"');
+      expect(json).toContain('"contains":"Max"');
+      expect(json).not.toContain('phone_digits');
+    });
+
+    it('requires every word to hit make or model ("VW Golf")', () => {
+      const json = JSON.stringify(
+        VehiclePickerlQueryBuilder.buildSearchWhere('VW Golf'),
+      );
+      expect(json).toContain('{"make":{"contains":"VW","mode":"insensitive"}}');
+      expect(json).toContain('{"model":{"contains":"Golf","mode":"insensitive"}}');
+    });
+
+    it('skips the phone branch for short digit input', () => {
+      const json = JSON.stringify(
+        VehiclePickerlQueryBuilder.buildSearchWhere('4312'),
+      );
+      expect(json).not.toContain('phone_digits');
+    });
+
+    it('searches phone digits only for phone-like input', () => {
+      const where = VehiclePickerlQueryBuilder.buildSearchWhere('+43 1 234 56');
+      expect(JSON.stringify(where)).toContain('"phone_digits":{"contains":"0123456"}');
+    });
+  });
+
   describe('buildCustomerWhere', () => {
     it('scopes customer vehicles to the tenant without a window', () => {
       const { where, windowEndDate } = VehiclePickerlQueryBuilder.buildCustomerWhere(

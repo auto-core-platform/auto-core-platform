@@ -29,7 +29,8 @@
       "color": "Color",
       "status": "Status",
       "rowIndicator": "Vehicle"
-    }
+    },
+    "openRecallBadge": "Recall open"
   },
   "stockDetail": {
     "loading": "Loading stock vehicle...",
@@ -80,7 +81,14 @@
     "receiveFailed": "Receive failed",
     "saveFailed": "Failed to save",
     "selectVendor": "Select vendor...",
-    "receivedSuccess": "Vehicle received into stock"
+    "receivedSuccess": "Vehicle received into stock",
+    "yearRequired": "Enter the year",
+    "diff": {
+      "title": "Known vehicle will be overwritten",
+      "change": "{{current}} → {{incoming}}",
+      "confirm": "Overwrite and receive",
+      "cancel": "Cancel"
+    }
   },
   "sale": {
     "title": "Vehicle sale",
@@ -171,7 +179,8 @@
       "missingHandover": "Warning: handover date is missing.",
       "missingFirstRegistration": "Warning: first registration is missing.",
       "irreversible": "The invoice cannot be changed afterwards.",
-      "confirmLabel": "Confirm and issue"
+      "confirmLabel": "Confirm and issue",
+      "openRecall": "Warning: open recall."
     }
   },
   "reports": {

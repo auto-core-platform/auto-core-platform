@@ -147,6 +147,18 @@ describe('workshop-pdf.layout', () => {
       expect(html).toContain('80%');
     });
 
+    it('AUT-1882: prints dashes instead of 0 for an unknown year', () => {
+      const html = buildWorkshopVehicleSection(
+        { make: '', model: '', year: 0, vin: null, plate: null },
+        null,
+        null,
+        escapeHtml,
+        enCopy,
+      );
+      expect(html).not.toContain('(0)');
+      expect(html).toContain('(—)');
+    });
+
     it('renders dashes when make/model or stats are missing', () => {
       const html = buildWorkshopVehicleSection(
         { make: '', model: '', year: 2021, vin: null, plate: null },

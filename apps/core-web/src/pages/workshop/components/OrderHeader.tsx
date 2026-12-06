@@ -19,6 +19,8 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -39,7 +41,7 @@ function getCustomerName(order: WorkshopOrder, dealerStockLabel: string) {
 }
 
 function getVehicleLabel(order: WorkshopOrder) {
-  return `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`
+  return formatVehicleLabel(order.vehicle)
 }
 
 function OrderTopBarLoanerBadge({ order }: { order: WorkshopOrder }) {
@@ -405,6 +407,7 @@ export function CustomerVehicleInfo({
         </CardHeader>
         <CardContent className='space-y-3 text-sm'>
           <div className='font-medium'>{getVehicleLabel(order)}</div>
+          <VehicleIncompleteNotice vehicle={order.vehicle} />
           <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
             <div>
               <div className='text-muted-foreground'>{t('orderHeader.vin')}</div>
