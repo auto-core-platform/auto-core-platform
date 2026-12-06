@@ -1,5 +1,10 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
+import {
+  PlannerSlotsQueryDto,
+  PlannerSlotsResponseDto,
+} from './dto/workshop-planner-slots.dto.js';
 import {
   PlannerGridResponseDto,
   PlannerQueryDto,
@@ -7,6 +12,7 @@ import {
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop/planner')
 export class WorkshopPlannerController {
   constructor(private readonly plannerService: WorkshopPlannerService) {}
@@ -16,5 +22,12 @@ export class WorkshopPlannerController {
   @ApiOkResponse({ type: PlannerGridResponseDto })
   getPlanner(@Query() query: PlannerQueryDto) {
     return this.plannerService.getPlanner(query);
+  }
+
+  @Get('slots')
+  @ApiOperation({ operationId: 'WorkshopPlannerController_listNextSlots' })
+  @ApiOkResponse({ type: PlannerSlotsResponseDto })
+  listNextSlots(@Query() query: PlannerSlotsQueryDto) {
+    return this.plannerService.findNextSlots(query);
   }
 }

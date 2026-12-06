@@ -67,6 +67,19 @@ Mit **Schlüssel erneuern** entstehen neue Zugangsdaten (wieder einmalig sichtba
 
 **Lesen ohne Benutzer** erlaubt Leseaktionen ohne verknüpften Benutzer. Standard: aus.
 
+## Wareneingangsplatz und Einlagerung
+
+Standard: Ware wird beim Wareneingang direkt auf den Standardplatz des Artikels gebucht. Es gibt nichts einzulagern, das Modul **Einlagerung** bleibt aus.
+
+Wer eine Wareneingangszone will, trägt je Zuordnung einen **Wareneingangsplatz** ein (ein Platz vom Typ *Platz*, Code `WE`; Auftragskisten sind nicht erlaubt). Dann gilt:
+
+- Die Annahme bucht freien Bestand auf `WE`. Dort ist die Ware sofort verkäuflich.
+- Pro Bestellposition entsteht eine offene Einlagerposition. Reservierte Positionen gehen weiter direkt in die Auftragskiste.
+- Am Scanner zeigt **Einlagerung** die offenen Positionen je Bestellung, mit dem Standardplatz als Vorschlag. Weniger als offen einlagern ist möglich, mehr nicht.
+- Eine Rücknahme im Wareneingang ist auf die noch nicht eingelagerte Menge begrenzt.
+
+Voraussetzungen: Modul **Einlagerung** einschalten, Benutzer mit Berechtigung zum Umlagern, in autoscan `StartArticleStoringAfterFinish = true`.
+
 ## Nach einem Timeout
 
 autoscan sendet eine Buchung nur einmal und zeigt bei einem Timeout nur seine eigene Meldung. ACP hat die Buchung möglicherweise schon verarbeitet.

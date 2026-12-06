@@ -15,6 +15,8 @@ function watchForErrors(page: import('@playwright/test').Page) {
   })
   return problems
 }
+import { trackErrors } from './utils/track-errors'
+import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
 
 test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   const mockFleet = [
@@ -303,4 +305,84 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
   })
+
+  for (const viewport of [
+    { name: 'de-1280', width: 1280, height: 800 },
+    { name: 'de-375', width: 375, height: 812 },
+  ]) {
+    test(`booking an overdue loaner vehicle shows the overdue error (${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const customer = createMockCustomer({ id: 'cust-pilot', first_name: 'Max', last_name: 'Mustermann' })
+      let postBody: Record<string, unknown> | undefined
+      const errors = trackErrors(page)
+      for (const [path, json] of [
+        ['/api/me/sites', []],
+        ['/api/saved-views', { data: [] }],
+        ['/api/auth/scope-context', {}],
+      ] as const) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+      }
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([customer])),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([])),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        postBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            code: 'LOANER_VEHICLE_OVERDUE',
+            message: 'This loaner vehicle is overdue and has not been returned yet.',
+          }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Buchung', exact: true }).click()
+      await page.getByRole('combobox').first().click()
+      await page.getByRole('option', { name: /Max Mustermann/ }).click()
+      await page.getByLabel('Geplant von').fill('2026-12-07T08:00')
+      await page.getByLabel('Geplant bis').fill('2026-12-07T17:00')
+      await page.getByRole('button', { name: 'Buchung anlegen' }).click()
+
+      await expect.poll(() => postBody?.loanerVehicleId).toBe('loaner-1')
+      const toast = page.locator('[data-sonner-toast]').filter({
+        hasText: 'Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben',
+      })
+      await expect(toast).toBeVisible()
+      await expect(page.getByText('Buchung angelegt')).toHaveCount(0)
+      // Close the dialog so the settled toast is not hidden behind the overlay.
+      await page.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.waitForTimeout(600)
+      await expect(toast).toBeInViewport({ ratio: 1 })
+      // Only the intended 409 (and its browser console echo) may appear.
+      expect(
+        errors.filter((entry) => !entry.startsWith('409: ') && !entry.includes('status of 409')),
+      ).toEqual([])
+      await testInfo.attach(`loaner-booking-overdue-error-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

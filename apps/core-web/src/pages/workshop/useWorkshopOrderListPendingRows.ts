@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -33,7 +34,7 @@ export function useWorkshopOrderListRows(
       id: order.id,
       orderNo: order.order_number ?? order.id,
       customer: getWorkshopCustomerDisplayName(order),
-      vehicle: `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`,
+      vehicle: `${formatVehicleLabel(order.vehicle)}`,
       openedAt: formatDate(order.createdAt),
       status: order.status,
     }))
