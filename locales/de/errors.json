@@ -207,6 +207,7 @@
     "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Eine Verkürzung der gesetzlichen Gewährleistungsfrist setzt einen Verbraucherkauf voraus.",
     "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",
     "GUARDED_REQUEST_INVALID": "Die geschützte Preisänderung ist ungültig.",
+    "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
     "HTTP_400": "Die Anfrage konnte nicht verarbeitet werden.",
     "HTTP_401": "Bitte melden Sie sich an.",
     "HTTP_403": "Sie haben keine Berechtigung für diese Aktion.",

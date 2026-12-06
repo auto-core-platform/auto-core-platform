@@ -207,6 +207,7 @@
     "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Shortening the statutory warranty period requires a consumer purchase.",
     "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": "First registration must be more than one year before handover.",
     "GUARDED_REQUEST_INVALID": "Guarded request invalid.",
+    "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "The time is in the future.",
     "HTTP_400": "The request could not be processed.",
     "HTTP_401": "Authentication is required.",
     "HTTP_403": "You do not have permission for this action.",

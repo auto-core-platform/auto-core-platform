@@ -39,7 +39,8 @@
     "notifications": "Control email and system notifications.",
     "onlineBooking": "Online appointments for customers.",
     "tyreStorage": "QR scan, prepare list, storage receipt.",
-    "scanner": "Set up the autoscan scanner integration."
+    "scanner": "Set up the autoscan scanner integration.",
+    "webhooks": "Manage webhook endpoints for events."
   },
   "tabs": {
     "finance": "Finance",
@@ -63,7 +64,8 @@
     "customFields": "Custom fields",
     "onlineBooking": "Online booking",
     "tyreStorage": "Tyre storage",
-    "scanner": "Scanner (autoscan)"
+    "scanner": "Scanner (autoscan)",
+    "webhooks": "Webhooks"
   },
   "employees": {
     "createButton": "+ Employee"
@@ -1899,5 +1901,74 @@
     "summerMonth": "Summer: month",
     "winterDay": "Winter: day",
     "winterMonth": "Winter: month"
+  },
+  "webhooks": {
+    "createButton": "+ Webhook",
+    "loadFailed": "Webhooks could not be loaded",
+    "retry": "Try again",
+    "emptyState": "No webhooks yet.",
+    "unknownCreator": "Unknown creator",
+    "allEvents": "All events",
+    "infoLabel": "About webhooks",
+    "info": "We send signed HTTPS requests (port 443) to your URL. Private and local targets are refused. You see the secret only once.",
+    "state": {
+      "enabled": "Active",
+      "disabled": "Paused",
+      "revoked": "Revoked"
+    },
+    "rotationActive": "Old secret valid",
+    "actions": {
+      "rotate": "Rotate secret",
+      "revoke": "Revoke",
+      "testPing": "Test ping",
+      "enable": "Enable"
+    },
+    "createDialog": {
+      "title": "New webhook",
+      "name": "Name",
+      "namePlaceholder": "ERP link",
+      "url": "URL",
+      "urlPlaceholder": "https://partner.example.com/hooks",
+      "events": "Events (optional)",
+      "eventsPlaceholder": "appointment.created, …",
+      "creating": "Creating…",
+      "submit": "Create webhook",
+      "nameRequired": "Enter a name.",
+      "urlRequired": "Enter a URL."
+    },
+    "secretDialog": {
+      "createdTitle": "New webhook secret",
+      "rotatedTitle": "Secret rotated",
+      "label": "Secret",
+      "copy": "Copy",
+      "done": "Done"
+    },
+    "revokeDialog": {
+      "title": "Revoke webhook?",
+      "description": "“{{name}}” stops receiving events. This cannot be undone.",
+      "confirm": "Revoke"
+    },
+    "rotateDialog": {
+      "title": "Rotate secret?",
+      "description": "A new secret is created for “{{name}}”.",
+      "confirm": "Rotate"
+    },
+    "toast": {
+      "createFailed": "Webhook could not be created",
+      "rotateFailed": "Secret could not be rotated",
+      "revoked": "Webhook revoked",
+      "revokeFailed": "Webhook could not be revoked",
+      "copied": "Secret copied",
+      "copyFailed": "Copy failed",
+      "pingDelivered": "Test ping delivered",
+      "pingFailed": "Test ping failed",
+      "enabled": "Webhook enabled",
+      "enableFailed": "Webhook could not be enabled"
+    },
+    "disabledReason": {
+      "AUTH_FAILURES": "Paused: endpoint rejected our signature",
+      "ENDPOINT_GONE": "Paused: endpoint no longer exists",
+      "REPEATED_FAILURES": "Paused: repeated delivery failures"
+    }
   }
 }
