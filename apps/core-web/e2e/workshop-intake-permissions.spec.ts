@@ -11,7 +11,12 @@ const SEARCH_RESULT = {
         customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster' },
       },
     ],
-    customers: [],
+    customers: [
+      {
+        id: 'cus-1', first_name: 'Anna', last_name: 'Muster', email: 'anna@example.com',
+        vehicles: [{ id: 'veh-2', make: 'VW', model: 'Golf', plate: 'W-2' }],
+      },
+    ],
   },
 }
 
@@ -35,15 +40,18 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await expect(page.getByText('Skoda Octavia')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Service', exact: true })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN accounting opens the intake on a phone THEN the page has no create actions', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await open(page, ['customer.read', 'workshop.order.read'], { width: 375, height: 800 })
     await expect(page.getByText('Skoda Octavia')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
+    expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-accounting-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -52,6 +60,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await open(page, ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create'])
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Service starten' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Service', exact: true })).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-sales-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

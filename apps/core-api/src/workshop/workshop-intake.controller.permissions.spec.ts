@@ -1,45 +1,65 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
-import { OPERATION_TABLE } from '../permissions/operation-table.js';
+import { ApiRootModule } from '../api-root.module.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { listRegisteredRoutes } from '../permissions/route-inventory.js';
 import { WorkshopController } from './workshop.controller.js';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
 
 type Handler = (...args: never[]) => unknown;
-type Route = {
-  controller: typeof WorkshopController | typeof WorkshopOrdersController;
+type Controller = typeof WorkshopController | typeof WorkshopOrdersController;
+
+const BACK_OFFICE = ['OWNER', 'ADMIN', 'SALES'];
+const WITH_DEMO = [...BACK_OFFICE, 'DEMO'];
+const WITH_ACCOUNTING = [...WITH_DEMO, 'ACCOUNTING'];
+const ALL_ROLES = [...WITH_ACCOUNTING, 'TECH'];
+
+type Row = {
+  controller: Controller;
   handler: string;
   method: string;
   path: string;
+  allowed: string[];
 };
 
-const WRITES: Route[] = [
-  {
-    controller: WorkshopController,
-    handler: 'register',
-    method: 'POST',
-    path: '/api/workshop/register',
-  },
-  {
-    controller: WorkshopOrdersController,
-    handler: 'create',
-    method: 'POST',
-    path: '/api/workshop/orders',
-  },
+const ROUTES: Row[] = [
+  { controller: WorkshopController, handler: 'register', method: 'POST', path: '/api/workshop/register', allowed: BACK_OFFICE },
+  { controller: WorkshopController, handler: 'search', method: 'GET', path: '/api/workshop/search', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopController, handler: 'getBoardResources', method: 'GET', path: '/api/workshop/resources', allowed: WITH_DEMO },
+  { controller: WorkshopController, handler: 'getBoardActive', method: 'GET', path: '/api/workshop/board/active', allowed: WITH_DEMO },
+  { controller: WorkshopController, handler: 'assignBoard', method: 'PATCH', path: '/api/workshop/board/assign', allowed: BACK_OFFICE },
+  { controller: WorkshopOrdersController, handler: 'create', method: 'POST', path: '/api/workshop/orders', allowed: WITH_DEMO },
+  { controller: WorkshopOrdersController, handler: 'cappedCount', method: 'GET', path: '/api/workshop/orders/capped-count', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopOrdersController, handler: 'findAll', method: 'GET', path: '/api/workshop/orders', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopOrdersController, handler: 'findOne', method: 'GET', path: '/api/workshop/orders/o1', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopOrdersController, handler: 'updateOrder', method: 'PATCH', path: '/api/workshop/orders/o1', allowed: WITH_DEMO },
+  { controller: WorkshopOrdersController, handler: 'undoOrderNotes', method: 'POST', path: '/api/workshop/orders/o1/notes/undo', allowed: WITH_DEMO },
+  { controller: WorkshopOrdersController, handler: 'createInvoiceFromOrder', method: 'POST', path: '/api/workshop/orders/o1/create-invoice', allowed: BACK_OFFICE },
 ];
 
-const SEARCH: Route = {
-  controller: WorkshopController,
-  handler: 'search',
-  method: 'GET',
-  path: '/api/workshop/search',
-};
+const CASES = ROUTES.flatMap((route) =>
+  ALL_ROLES.map((role) => ({
+    name: `${route.controller.name}.${route.handler}`,
+    route,
+    role,
+    allowed: route.allowed.includes(role),
+  })),
+);
 
-function canActivate(role: string, route: Route): Promise<boolean> {
-  const findFirst = jest
-    .fn<(args: { where: { tenant_id?: string } }) => Promise<object | null>>()
-    .mockResolvedValue({ role, demo_access_expires_at: null });
+const MEMBER_TENANT = 'tenant-1';
+
+function canActivate(
+  role: string,
+  route: Row,
+  requestTenant = MEMBER_TENANT,
+): { result: Promise<boolean>; findFirst: jest.Mock } {
+  // The member exists in tenant-1 only: any other tenant_id resolves to no membership.
+  const findFirst = jest.fn(async (args: { where: { tenant_id: string } }) =>
+    args.where.tenant_id === MEMBER_TENANT
+      ? { role, demo_access_expires_at: null }
+      : null,
+  );
   const resolver = new PermissionResolver({
     tenantMember: { findFirst },
   } as never);
@@ -51,52 +71,58 @@ function canActivate(role: string, route: Route): Promise<boolean> {
       ],
     switchToHttp: () => ({
       getRequest: () => ({
-        user: { userId: 'uid-1', tenantId: 'tenant-1', role },
+        user: { userId: 'uid-1', tenantId: requestTenant, role },
         method: route.method,
         path: route.path,
       }),
     }),
   } as unknown as ExecutionContext;
-  return new PermissionGuard(resolver).canActivate(context);
+  return {
+    result: new PermissionGuard(resolver).canActivate(context),
+    findFirst: findFirst as unknown as jest.Mock,
+  };
 }
 
-describe('Workshop intake permissions (AUT-1959)', () => {
-  it('classifies every intake handler in the operation table', () => {
-    for (const route of [...WRITES, SEARCH]) {
-      expect(
-        `${route.controller.name}.${route.handler}` in OPERATION_TABLE,
-      ).toBe(true);
+describe('Workshop intake and order permissions (AUT-1959)', () => {
+  it('registers the PermissionGuard on every route of both controllers', () => {
+    const routes = listRegisteredRoutes(ApiRootModule).filter(
+      (route) =>
+        route.id.startsWith('WorkshopController.') ||
+        route.id.startsWith('WorkshopOrdersController.'),
+    );
+    expect(routes).toHaveLength(ROUTES.length);
+    for (const route of routes) {
+      expect(route.guardTypes).toContain(PermissionGuard);
     }
   });
 
-  it.each(WRITES.map((r) => [r.handler, r] as const))(
-    'denies ACCOUNTING on %s with 403',
-    async (_name, route) => {
-      await expect(canActivate('ACCOUNTING', route)).rejects.toThrow(
-        ForbiddenException,
-      );
+  it.each(CASES.map((c) => [c.name, c.role, c.allowed, c] as const))(
+    '%s as %s: allowed=%s',
+    async (_name, _role, allowed, c) => {
+      const { result } = canActivate(c.role, c.route);
+      if (allowed) {
+        await expect(result).resolves.toBe(true);
+      } else {
+        await expect(result).rejects.toThrow(ForbiddenException);
+      }
     },
   );
 
-  it.each(WRITES.map((r) => [r.handler, r] as const))(
-    'denies TECH on %s with 403',
-    async (_name, route) => {
-      await expect(canActivate('TECH', route)).rejects.toThrow(
-        ForbiddenException,
-      );
-    },
-  );
-
-  it('keeps ACCOUNTING read access on search', async () => {
-    await expect(canActivate('ACCOUNTING', SEARCH)).resolves.toBe(true);
+  it('scopes the membership lookup to the request tenant', async () => {
+    const { result, findFirst } = canActivate('SALES', ROUTES[0]);
+    await expect(result).resolves.toBe(true);
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: MEMBER_TENANT }),
+      }),
+    );
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES'])(
-    'still allows %s on register, create and search',
-    async (role) => {
-      for (const route of [...WRITES, SEARCH]) {
-        await expect(canActivate(role, route)).resolves.toBe(true);
-      }
+  it.each(ROUTES.map((r) => [`${r.controller.name}.${r.handler}`, r] as const))(
+    'denies a SALES member of another tenant on %s',
+    async (_name, route) => {
+      const { result } = canActivate('SALES', route, 'tenant-2');
+      await expect(result).rejects.toThrow(ForbiddenException);
     },
   );
 });
