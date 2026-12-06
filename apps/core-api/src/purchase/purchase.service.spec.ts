@@ -113,7 +113,7 @@ describe('PurchaseService', () => {
 
   const mockLedgerService = {
     recordTransaction: jest.fn(),
-    recordTransactions: jest.fn(),
+    recordTransactions: jest.fn().mockResolvedValue([]),
   };
 
   const mockTenantContextService = {
