@@ -747,6 +747,9 @@ async function setupQuickAdd(
     // The unmocked background endpoints answer 502 from the dev proxy; only app errors count.
     if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(`console: ${m.text()}`);
   });
+  page.on("response", (r) => {
+    if (r.status() >= 400 && (r.url().includes("/api/purchase-orders") || r.url().includes("/api/inventory"))) errors.push(`http ${r.status()}: ${r.url()}`);
+  });
   page.on("requestfailed", (r) => {
     if (r.url().includes("/api/purchase-orders") || r.url().includes("/api/inventory")) errors.push(`requestfailed: ${r.url()}`);
   });
@@ -804,10 +807,14 @@ test("AUT-1552: WHEN a part is quick-added THEN the vendor purchase price (EK) i
 test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fehlt, a toast explains and nothing is added", async ({ page }, testInfo) => {
   const { search, errors, posts } = await setupQuickAdd(page, oilFilter({ cost_price: null, vendor_costs: [] }));
   await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.unitCostMissing)).toBeVisible();
+  await testInfo.attach("purchase-order-quick-add-ek-missing-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   await search.press("Enter");
   await page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton }).click();
-  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.unitCostMissing)).toBeVisible();
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: DE_FINANCE.purchaseOrders.detail.toast.unitCostMissing });
+  await expect(toast).toHaveAttribute("data-mounted", "true");
+  await expect(toast).toBeVisible();
+  await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   expect(posts).toEqual([]);
-  await testInfo.attach("purchase-order-quick-add-ek-missing-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   expect(errors).toEqual([]);
 });
