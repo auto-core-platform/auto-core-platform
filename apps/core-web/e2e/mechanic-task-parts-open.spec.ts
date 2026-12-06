@@ -49,7 +49,30 @@ function detail(lineItems: unknown[], blockedByParts: boolean) {
   }
 }
 
+/** Console errors, page errors, failed requests and 4xx/5xx responses, minus an explicitly allowed intended refusal. */
+function collectProblems(page: Page, allowed?: { status: number; urlPart: string }) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    if (allowed && message.text().includes(`status of ${allowed.status}`)) return
+    problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() < 400) return
+    if (allowed && response.status() === allowed.status && response.url().includes(allowed.urlPart)) return
+    problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
 async function mockApis(page: Page, task: () => unknown) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v1/notices'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(task())))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
     route.fulfill(json({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
@@ -66,6 +89,7 @@ for (const viewport of [
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
     test('open part is marked and Abschließen is disabled before tapping', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
       await mockApis(page, () => detail([openLine, issuedLine], true))
       await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
 
@@ -76,6 +100,7 @@ for (const viewport of [
       await expect(page.getByRole('button', { name: taskDetailText.parts.blockedHintLabel })).toBeVisible()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
+      expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-open-disabled-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
@@ -83,12 +108,14 @@ for (const viewport of [
     })
 
     test('all parts issued: Abschließen is enabled and nothing is marked open', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
       await mockApis(page, () => detail([issuedLine], false))
       await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
 
       await expect(page.getByText('Engine oil 5W-30')).toBeVisible()
       await expect(completeButton(page)).toBeEnabled()
       await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(0)
+      expect(problems, 'console, page and request errors').toEqual([])
       await testInfo.attach(`mechanic-parts-issued-enabled-de-${viewport.name}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
@@ -101,6 +128,7 @@ test.describe('Mechanic task completion refused by the server (AUT-1479)', () =>
   test.use({ viewport: { width: 375, height: 812 } })
 
   test('stale detail: 409 names the open part and the task reloads as blocked', async ({ page }, testInfo) => {
+    const problems = collectProblems(page, { status: 409, urlPart: `/api/mechanic/tasks/${TASK_ID}/complete` })
     let reloaded = false
     await mockApis(page, () => (reloaded ? detail([openLine], true) : detail([{ ...openLine, blocksCompletion: false }], false)))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/complete`), (route) => {
@@ -125,6 +153,7 @@ test.describe('Mechanic task completion refused by the server (AUT-1479)', () =>
     await expect(page.getByText(expected)).toBeVisible()
     await expect(completeButton(page)).toBeDisabled()
     await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
+    expect(problems, 'only the intended 409 on complete is allowed').toEqual([])
     await testInfo.attach('mechanic-parts-open-409-toast-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
