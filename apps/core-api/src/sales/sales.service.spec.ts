@@ -260,6 +260,7 @@ describe('SalesService', () => {
           'INVOICE_ITEM_QUANTITY_INVALID',
         );
       }
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
     });
 
     it('rejects a negative invoice total on PATCH', async () => {

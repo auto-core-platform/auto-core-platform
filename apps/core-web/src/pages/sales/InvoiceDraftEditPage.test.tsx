@@ -219,45 +219,6 @@ describe('InvoiceDraftEditPage autosave', () => {
     )
   })
 
-  it('marks a quantity <= 0 line, keeps finalize locked and does not autosave (AUT-1583)', async () => {
-    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
-    asMock(salesApi.useUpdateInvoice).mockReturnValue({
-      mutateAsync: updateMutation,
-      isPending: false,
-    })
-
-    renderPage()
-    await screen.findByDisplayValue('Brake pads')
-    const qty = document.querySelectorAll<HTMLInputElement>('input[type="number"]')[0]
-    fireEvent.change(qty, { target: { value: '-2' } })
-
-    expect(await screen.findByText(invoiceEditor.lineItemsTable.errors.quantity)).toBeInTheDocument()
-    expect(qty).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
-
-    await new Promise((resolve) => {
-      setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
-    })
-    expect(updateMutation).not.toHaveBeenCalled()
-  })
-
-  it('marks a whitespace-only description and a negative total (AUT-1583)', async () => {
-    asMock(salesApi.useUpdateInvoice).mockReturnValue({
-      mutateAsync: vi.fn().mockResolvedValue(mockInvoice),
-      isPending: false,
-    })
-
-    renderPage()
-    fireEvent.change(await screen.findByDisplayValue('Brake pads'), { target: { value: '   ' } })
-    expect(await screen.findByText(invoiceEditor.lineItemsTable.errors.description)).toBeInTheDocument()
-
-    fireEvent.change(document.querySelector<HTMLInputElement>('input[step="0.01"]')!, {
-      target: { value: '-50' },
-    })
-    expect(await screen.findByText(invoiceEditor.lineItemsTable.errors.totalNegative)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
-  })
-
   it('does not PATCH an unchanged draft on open', async () => {
     const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
     asMock(salesApi.useUpdateInvoice).mockReturnValue({

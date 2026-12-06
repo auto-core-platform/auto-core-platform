@@ -1,0 +1,147 @@
+import { jest } from '@jest/globals';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { UserRecord } from 'firebase-admin/auth';
+import { TenantMemberRole } from '@prisma/client';
+import { AuthService } from '../src/auth/auth.service.js';
+import { getFirebaseAdminAuth } from '../src/auth/firebase-admin.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  cleanupTestUsers,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestPlatformAdmin,
+  createTestTenant,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
+import { cleanupE2eTenantGraph, teardownTestApp } from './test-lifecycle.js';
+
+describe('platform tenant first-admin invite (AUT-1502)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let authService: AuthService;
+  let target: TestTenantResult;
+  let platformAdmin: Awaited<ReturnType<typeof createTestPlatformAdmin>>;
+  const invitedUserIds: string[] = [];
+
+  beforeAll(async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    app = await createE2eApp();
+    prisma = app.get(PrismaService);
+    authService = app.get(AuthService);
+  });
+
+  beforeEach(async () => {
+    target = await createTestTenant(prisma, 'platform-invite');
+    platformAdmin = await createTestPlatformAdmin(prisma);
+  });
+
+  afterEach(async () => {
+    await cleanupTestUsers(prisma, [platformAdmin.userId]);
+    await cleanupE2eTenantGraph(prisma, target.tenantId);
+    await prisma.user.deleteMany({ where: { id: { in: invitedUserIds.splice(0) } } });
+  });
+
+  afterAll(async () => {
+    await teardownTestApp(app, prisma);
+  });
+
+  const platformToken = () =>
+    authService.createTestToken({
+      sub: platformAdmin.firebaseUid,
+      email: platformAdmin.email,
+      platformRole: 'SUPER_ADMIN',
+    });
+
+  async function listedMemberCount(): Promise<number> {
+    const { slug } = await prisma.tenant.findFirstOrThrow({
+      where: { id: target.tenantId },
+      select: { slug: true },
+    });
+    const list = await request(app.getHttpServer())
+      .get('/api/platform/tenants')
+      .query({ search: slug, includeInactive: true })
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .expect(200);
+    const row = (list.body.data as { id: string; memberCount: number }[]).find(
+      (tenant) => tenant.id === target.tenantId,
+    );
+    return row?.memberCount ?? -1;
+  }
+
+  function stubNewFirebaseUser(email: string) {
+    const firebaseAuth = getFirebaseAdminAuth();
+    jest
+      .spyOn(firebaseAuth, 'getUserByEmail')
+      .mockRejectedValue({ code: 'auth/user-not-found' });
+    jest.spyOn(firebaseAuth, 'createUser').mockResolvedValue({
+      uid: `platform-invite-uid-${Date.now()}`,
+      email,
+      emailVerified: true,
+    } as UserRecord);
+  }
+
+  it('invites a first admin into a tenant the super admin is not a member of', async () => {
+    const email = `platform-invite-${Date.now()}@example.com`;
+    stubNewFirebaseUser(email);
+    const countBefore = await listedMemberCount();
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ email, role: TenantMemberRole.ADMIN })
+      .expect(201);
+    invitedUserIds.push(response.body.userId as string);
+
+    const membership = await createTenantAwarePrisma(
+      prisma,
+      target.tenantId,
+    ).tenantMember.findFirstOrThrow({
+      where: { user_id: response.body.userId as string },
+    });
+    expect(membership.tenant_id).toBe(target.tenantId);
+    expect(membership.role).toBe(TenantMemberRole.ADMIN);
+
+    expect(await listedMemberCount()).toBe(countBefore + 1);
+  });
+
+  it('rejects a tenant admin who is not a platform super admin with 403', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set('Authorization', `Bearer ${createTestAuthToken(authService, target)}`)
+      .send({ email: 'nobody@example.com', role: TenantMemberRole.ADMIN })
+      .expect(403);
+  });
+
+  it('rejects roles other than OWNER and ADMIN with 400', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ email: 'nobody@example.com', role: TenantMemberRole.TECH })
+      .expect(400);
+  });
+
+  it('answers PLATFORM_TENANT_NOT_FOUND for an unknown tenant', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/platform/tenants/00000000-0000-4000-8000-000000000000/members/invite')
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ email: 'nobody@example.com', role: TenantMemberRole.ADMIN })
+      .expect(404);
+    expect(response.body.code).toBe('PLATFORM_TENANT_NOT_FOUND');
+  });
+
+  it('answers PLATFORM_TENANT_INACTIVE for an inactive tenant', async () => {
+    await prisma.tenant.update({
+      where: { id: target.tenantId },
+      data: { is_active: false },
+    });
+    const response = await request(app.getHttpServer())
+      .post(`/api/platform/tenants/${target.tenantId}/members/invite`)
+      .set('Authorization', `Bearer ${platformToken()}`)
+      .send({ email: 'nobody@example.com', role: TenantMemberRole.ADMIN })
+      .expect(409);
+    expect(response.body.code).toBe('PLATFORM_TENANT_INACTIVE');
+  });
+});

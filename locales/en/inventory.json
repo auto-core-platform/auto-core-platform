@@ -459,7 +459,6 @@
     "list": {
       "title": "Tyre storage",
       "description": "Customer tyre sets, storage locations, and seasonal swap planning (manual outreach only).",
-      "selectCustomerToCreate": "Select a customer in filters to create a set from this page",
       "filters": {
         "plateVin": "Plate / VIN",
         "searchPlateVin": "Plate, VIN, TS no.",
@@ -538,11 +537,8 @@
     },
     "form": {
       "editTitle": "Edit tyre set",
-      "createTitle": "+ Tyre set",
       "label": "Label",
       "season": "Season",
-      "storageLocation": "Storage location",
-      "optionalOnCreate": "Optional on create",
       "binLabel": "Bin label",
       "dimension": "Dimension",
       "dimensionPlaceholder": "245/45 R18",
@@ -566,7 +562,7 @@
       "title": "Tyre storage",
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
-      "addSet": "Add set",
+      "addSet": "Store tyre set",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
     },
@@ -634,6 +630,40 @@
         "confirm": "Switch",
         "cancel": "Cancel"
       }
+    },
+    "einlagern": {
+      "title": "Store tyre set",
+      "titleExisting": "Check in",
+      "stepsAria": "Steps",
+      "steps": {
+        "set": "Set",
+        "measurement": "Measurement",
+        "storage": "Storage"
+      },
+      "next": "Next",
+      "customer": "Customer",
+      "vehicle": "Vehicle",
+      "vehiclePlaceholder": "Select vehicle",
+      "noVehicle": "No vehicles",
+      "label": "Name",
+      "season": "Season",
+      "seasonPlaceholder": "Select season",
+      "plannedSwapOn": "Planned swap",
+      "rack": "Rack",
+      "bin": "Bin",
+      "odometer": "Odometer",
+      "order": "Workshop order",
+      "submit": "Check in",
+      "success": "Tyre set stored",
+      "discard": {
+        "title": "Discard entries?",
+        "body": "Unsaved entries will be lost.",
+        "keep": "Cancel",
+        "confirm": "Discard"
+      },
+      "lastMeasurement": "Last measurement: {{date}}",
+      "noMeasurement": "No measurement yet",
+      "required": "Required"
     }
   }
 }

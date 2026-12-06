@@ -8,6 +8,7 @@ import {
   Patch,
   Delete,
   Headers,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -34,7 +35,9 @@ import {
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 
+@UseGuards(PermissionGuard)
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
   constructor(

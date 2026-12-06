@@ -23,13 +23,40 @@ const draft = {
   ],
 }
 
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
 async function openDraft(page: Page, lang: 'de' | 'en', width: number) {
   const patches: string[] = []
+  const problems = watchForErrors(page)
   await page.addInitScript(
     ([key, value]) => window.localStorage.setItem(key, value),
     [UI_LANGUAGE_STORAGE_KEY, lang] as const,
   )
   await page.setViewportSize({ width, height: 900 })
+  // Background shell calls have no backend in this spec.
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
     if (route.request().method() === 'PATCH') {
       patches.push(route.request().postData() ?? '')
@@ -45,7 +72,7 @@ async function openDraft(page: Page, lang: 'de' | 'en', width: number) {
   )
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
   await expect(page.locator('input[type="number"]').first()).toBeVisible()
-  return patches
+  return { patches, problems }
 }
 
 const locales = [
@@ -56,13 +83,14 @@ const locales = [
 test.describe('Invoice draft editor line validation (AUT-1583)', () => {
   for (const { lang, copy, width } of locales) {
     test(`${lang} ${width}px: quantity -2 shows a field error, finalize stays locked, nothing is saved`, async ({ page }, testInfo) => {
-      const patches = await openDraft(page, lang, width)
+      const { patches, problems } = await openDraft(page, lang, width)
       await page.locator('input[type="number"]').first().fill('-2')
 
       await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.quantity)).toBeVisible()
       await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
       await page.waitForTimeout(1500)
       expect(patches).toEqual([])
+      expect(problems).toEqual([])
       await testInfo.attach(`invoice-draft-quantity-error-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -70,9 +98,13 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
     })
 
     test(`${lang} ${width}px: whitespace description and negative total are flagged`, async ({ page }, testInfo) => {
-      const patches = await openDraft(page, lang, width)
+      const { patches, problems } = await openDraft(page, lang, width)
       await page.getByPlaceholder(copy.invoiceEditor.lineItemsTable.descriptionPlaceholder).fill('   ')
       await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.description)).toBeVisible()
+      await testInfo.attach(`invoice-draft-description-error-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
 
       await page.getByPlaceholder(copy.invoiceEditor.lineItemsTable.descriptionPlaceholder).fill('Brake pads')
       await page.locator('input[step="0.01"]').first().fill('-50')
@@ -80,6 +112,7 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
       await page.waitForTimeout(1500)
       expect(patches).toEqual([])
+      expect(problems).toEqual([])
       await testInfo.attach(`invoice-draft-negative-total-${lang}-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
