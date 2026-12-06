@@ -63,7 +63,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'VehicleListingController',
   'VehicleListingExportController',
   'VehicleMediaController',
-  'VehicleNoticeController',
   'VehicleNovaController',
   'VehiclePartyController',
   'VehiclePickerlDueController',

@@ -1,5 +1,6 @@
 import {
   IsInt,
+  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -8,16 +9,24 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  TrimText,
+  TrimTextToNull,
+} from '../../common/validation/trimmed-text.js';
 import { VehicleRegulatoryFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
 export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @ApiProperty({ required: false })
+  @TrimText()
   @IsString()
+  @IsNotEmpty()
   @IsOptional()
   make?: string;
 
   @ApiProperty({ required: false })
+  @TrimText()
   @IsString()
+  @IsNotEmpty()
   @IsOptional()
   model?: string;
 
@@ -28,20 +37,23 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @IsOptional()
   year?: number;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ type: String, required: false, nullable: true })
+  @TrimTextToNull()
   @IsString()
   @IsOptional()
-  engine_code?: string;
+  engine_code?: string | null;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ type: String, required: false, nullable: true })
+  @TrimTextToNull()
   @IsString()
   @IsOptional()
-  vin?: string;
+  vin?: string | null;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ type: String, required: false, nullable: true })
+  @TrimTextToNull()
   @IsString()
   @IsOptional()
-  plate?: string;
+  plate?: string | null;
 
   @ApiProperty({
     type: String,

@@ -72,6 +72,7 @@ describe('VehiclePersistenceService', () => {
         vehicle: {
           create: jest.fn().mockResolvedValue({ id: 'vehicle-1', tenant_id: tenantId }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
           findFirstOrThrow: jest.fn().mockResolvedValue({ id: 'vehicle-1', customer: { id: 'cust-1' } }),
         },
         vehicleParty: {
