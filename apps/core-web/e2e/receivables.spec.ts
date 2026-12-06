@@ -4,7 +4,13 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
-import { e2eActiveScopeContextDigest, ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import {
+  E2E_SCOPE_CONTEXT,
+  e2eActiveScopeContextDigest,
+  ensureDefaultScopeContextHandshake,
+  mockScopeContextHandshake,
+} from './utils/scope-context-handshake'
+import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval'
 
 const t = deFinance.receivables
 const CUSTOMER_A = '11111111-1111-4111-8111-111111111111'
@@ -92,9 +98,13 @@ function customersOf(rows: Row[]) {
 
 type Requests = { list: URL[]; summary: URL[]; csv: URL[] }
 
-async function mockReceivables(page: Page, options: { rows?: Row[]; failList?: boolean } = {}): Promise<Requests> {
+async function mockReceivables(
+  page: Page,
+  options: { rows?: Row[]; failList?: boolean; handshakePost?: () => typeof E2E_SCOPE_CONTEXT } = {},
+): Promise<Requests> {
   const requests: Requests = { list: [], summary: [], csv: [] }
-  await ensureDefaultScopeContextHandshake(page)
+  if (options.handshakePost) await mockScopeContextHandshake(page, { onPost: options.handshakePost })
+  else await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const source = options.rows ?? ROWS
   const pick = (params: URLSearchParams) => (options.rows ? source : filtered(params))
@@ -170,7 +180,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     // 700,00 + 49,50: the header is the summary's figure for the same filter.
     await expect(page.getByTestId('receivables-total-outstanding')).toContainText('749,50')
     await page.mouse.move(0, 0)
-    await page.waitForTimeout(400)
+    await expect(page.getByTestId('receivables-bucket-DAYS_1_30')).toHaveAttribute('aria-pressed', 'true')
     expect(requests.summary.at(-1)?.searchParams.get('bucket')).toBe('DAYS_1_30')
     await attach(page, testInfo, 'receivables-bucket-filter-de-1280')
   })
@@ -195,6 +205,25 @@ test.describe('Receivables page (AUT-1076)', () => {
     expect(last?.searchParams.get('overdueOnly')).toBe('true')
     expect(last?.searchParams.get('sortField')).toBe('outstanding')
     await attach(page, testInfo, 'receivables-url-filter-sort-de-1280')
+  })
+
+  test('a scope switch clears the list', async ({ page }, testInfo) => {
+    let handshakes = 0
+    await mockReceivables(page, {
+      handshakePost: () => {
+        handshakes += 1
+        return handshakes === 1
+          ? E2E_SCOPE_CONTEXT
+          : { scopeContext: 'e2e-scope-context-token-v2', scopeContextDigest: 'e2e-scope-context-digest-v2', continuityDigest: 'e2e-continuity' }
+      },
+    })
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await page.waitForTimeout(REALTIME_RESYNC_MIN_INTERVAL_MS + 500)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect.poll(() => handshakes).toBeGreaterThanOrEqual(2)
+    await expect(page.getByText('RE-1001')).toHaveCount(0)
+    await attach(page, testInfo, 'receivables-tenant-switch-de-1280')
   })
 
   test('the CSV download carries the active filter', async ({ page }, testInfo) => {
@@ -295,7 +324,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await page.getByTestId('receivables-bucket-DAYS_1_30').click()
     await expect(page.getByText('RE-1003')).toHaveCount(0)
     await page.mouse.move(0, 0)
-    await page.waitForTimeout(400)
+    await expect(page.getByTestId('receivables-bucket-DAYS_1_30')).toHaveAttribute('aria-pressed', 'true')
     await attach(page, testInfo, 'receivables-bucket-filter-de-390')
   })
 

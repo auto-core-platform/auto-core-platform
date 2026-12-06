@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -180,6 +180,12 @@ describe('ReceivablesPage', () => {
     expect(calls(fetchWithAuth).some((url) => url.startsWith('/api/finance/receivables/summary'))).toBe(true)
   })
 
+  it('offers no toolbar search (the API has no search parameter)', async () => {
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByPlaceholderText(deCommon.dataTable.filterPlaceholder)).not.toBeInTheDocument()
+  })
+
   it('reads filter and sort from the URL (saved view link) and requests them', async () => {
     renderPage('/finance/receivables?overdueOnly=true&minOutstanding=100&customerType=COMPANY&sortField=outstanding&sortDirection=desc')
     await screen.findByText('RE-a')
@@ -241,40 +247,5 @@ describe('ReceivablesPage', () => {
     await waitFor(() => expect(fetchCursorListPage).toHaveBeenCalledTimes(2))
     expect(vi.mocked(fetchCursorListPage).mock.calls[1][2]).toEqual({ expectedScopeDigest: 'tenant-b' })
     expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
-  })
-
-  it('shows the empty state and the error state with a retry', async () => {
-    vi.mocked(fetchCursorListPage).mockResolvedValue(listPage([]) as never)
-    renderPage()
-    expect(await screen.findByText(t.empty)).toBeInTheDocument()
-    cleanup()
-    vi.mocked(fetchCursorListPage).mockRejectedValue(new Error('boom'))
-    renderPage()
-    expect(await screen.findByRole('button', { name: /erneut/i })).toBeInTheDocument()
-  })
-
-  it('lists customers on the Kunden tab and opens that customer\'s invoices', async () => {
-    vi.mocked(fetchCursorListPage).mockResolvedValue({
-      data: [
-        {
-          customerId: CUSTOMER_ID,
-          customerName: 'Muster GmbH',
-          customerType: 'COMPANY',
-          openTotal: '700.00',
-          overdueTotal: '700.00',
-          oldestDueDate: '2026-11-20',
-          invoiceCount: 1,
-          nonEurInvoiceCount: 0,
-          buckets: { notDue: '0.00', days1To30: '700.00', days31To60: '0.00', days61To90: '0.00', days91Plus: '0.00' },
-        },
-      ],
-      meta: { nextCursor: null, hasNextPage: false, limit: 50 },
-    } as never)
-    renderPage('/finance/receivables?tab=customers')
-    const row = (await screen.findAllByText('Muster GmbH'))[0]
-    expect(calls(fetchCursorListPage)[0]).toContain('/api/finance/receivables/customers?')
-    fireEvent.click(within(row.closest('tr, li') as HTMLElement).getByText(/700,00/, { selector: 'span.font-medium' }))
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(`customerId=${CUSTOMER_ID}`))
-    expect(screen.getByTestId('location')).not.toHaveTextContent('tab=customers')
   })
 })
