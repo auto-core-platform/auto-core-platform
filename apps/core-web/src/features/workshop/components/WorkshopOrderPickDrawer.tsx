@@ -11,7 +11,7 @@ import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -142,9 +142,13 @@ function PickLineErrorNotice({
     <div role='alert' className='mt-1 flex flex-col items-end gap-1 text-right text-xs text-destructive'>
       <span>{message}</span>
       {available !== null ? (
-        <Button type='button' variant='outline' size='sm' className='min-h-11 sm:min-h-8' onClick={onUseAvailable}>
+        <button
+          type='button'
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 sm:min-h-8')}
+          onClick={onUseAvailable}
+        >
           {t('pick.drawer.useAvailable', { available })}
-        </Button>
+        </button>
       ) : null}
     </div>
   )
