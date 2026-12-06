@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
@@ -7,6 +8,7 @@ import {
 describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
   let suite: Awaited<ReturnType<typeof createVehicleStockSuite>>;
   let golfId: string;
+  let scopeContext: string;
 
   beforeAll(async () => {
     suite = await createVehicleStockSuite();
@@ -22,6 +24,11 @@ describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
       },
     });
     golfId = golf.id;
+    const handshake = await request(suite.app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .expect(200);
+    scopeContext = (handshake.body as { scopeContext: string }).scopeContext;
   });
 
   afterAll(async () => {
@@ -29,10 +36,14 @@ describe('Vehicle list search normalises plate and VIN (e2e, AUT-1743)', () => {
   });
 
   async function ids(query: string, token = suite.authToken) {
-    const res = await request(suite.app.getHttpServer())
+    const req = request(suite.app.getHttpServer())
       .get(`/api/vehicles?${query}`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(200);
+      .set('Authorization', `Bearer ${token}`);
+    const res = await (
+      query.includes('pagination=cursor')
+        ? req.set(SCOPE_CONTEXT_HEADER, scopeContext)
+        : req
+    ).expect(200);
     return (res.body.data as Array<{ id: string }>).map((v) => v.id);
   }
 
