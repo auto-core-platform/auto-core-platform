@@ -32,11 +32,11 @@ let listed: InventoryItem[]
 let showCreatedInList: boolean
 
 /** The cursor list (default sort) with its create, rendered as plain rows: the DataTable virtualises in jsdom. */
-function Harness() {
+function Harness({ refreshOverride }: { refreshOverride?: () => Promise<void> }) {
   const list = useInventoryListState({ page: 1, pageSize: 10, filters: [] } as never, {})
   const infinite = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
   const { refresh } = useInfiniteListRefresh(infinite)
-  const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refresh)
+  const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshOverride ?? refresh)
   return (
     <div>
       <button type="button" onClick={() => pending.submit({ sku: serverItem.sku, name: serverItem.name } as never)}>
@@ -53,12 +53,12 @@ function Harness() {
   )
 }
 
-function renderHarness() {
+function renderHarness(refreshOverride?: () => Promise<void>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Harness />
+        <Harness refreshOverride={refreshOverride} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -98,15 +98,20 @@ describe('inventory create in the cursor list (AUT-1462)', () => {
     expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(0)
   })
 
-  it('never keeps a confirmed placeholder when the list does not show the new row', async () => {
+  it('drops a confirmed placeholder after the bound when the list is never reloaded', async () => {
     showCreatedInList = false
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    await startCreate()
+    renderHarness(async () => undefined)
+    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
+    act(() => screen.getByRole('button', { name: 'create' }).click())
     await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(SETTLED_PENDING_ROW_MAX_MS + 100)
+      await vi.advanceTimersByTimeAsync(SETTLED_PENDING_ROW_MAX_MS - 500)
+    })
+    expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
     })
     expect(document.querySelectorAll('li[data-pending="true"]')).toHaveLength(0)
-    expect(screen.queryByText('pending:Pending-Test')).toBeNull()
   })
 })

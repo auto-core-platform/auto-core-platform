@@ -64,15 +64,21 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     [buildRow, create, describeError, onCreated, patch],
   )
 
-  const hasSettled = entries.some(({ settled }) => settled !== undefined)
+  const oldestSettledAt = entries.reduce<number | undefined>(
+    (oldest, { settled }) => (settled && (oldest === undefined || settled.settledAt < oldest) ? settled.settledAt : oldest),
+    undefined,
+  )
   useEffect(() => {
-    if (!hasSettled) return
-    const timer = setTimeout(() => {
-      const cutoff = Date.now() - SETTLED_PENDING_ROW_MAX_MS
-      setEntries((current) => current.filter(({ settled }) => !settled || settled.settledAt > cutoff))
-    }, SETTLED_PENDING_ROW_MAX_MS)
+    if (oldestSettledAt === undefined) return
+    const timer = setTimeout(
+      () => {
+        const cutoff = Date.now() - SETTLED_PENDING_ROW_MAX_MS
+        setEntries((current) => current.filter(({ settled }) => !settled || settled.settledAt > cutoff))
+      },
+      Math.max(0, oldestSettledAt + SETTLED_PENDING_ROW_MAX_MS - Date.now()),
+    )
     return () => clearTimeout(timer)
-  }, [entries, hasSettled])
+  }, [oldestSettledAt])
 
   const dismiss = useCallback((localId: string) => {
     setEntries((current) => current.filter((entry) => entry.row.id !== localId))
