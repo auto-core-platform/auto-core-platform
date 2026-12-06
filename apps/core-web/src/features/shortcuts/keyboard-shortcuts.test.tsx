@@ -31,6 +31,10 @@ import {
 } from './single-key-shortcuts-setting'
 import { useRegistryRowShortcuts } from './use-registry-row-shortcuts'
 
+const accessMock = vi.hoisted(() => ({ role: 'SALES' as FixtureRole | 'ACCOUNTING' }))
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessMock.role) }))
+
 beforeEach(() => {
   window.localStorage.clear()
   bindSingleKeyShortcutsUser('test-user')
@@ -425,6 +429,30 @@ describe('GlobalShortcutLayer', () => {
 })
 
 describe('GlobalShortcutLayer navigation sequences', () => {
+  it('does not open /vehicles on G V without vehicle.read (ACCOUNTING)', () => {
+    accessMock.role = 'ACCOUNTING'
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route
+            path="*"
+            element={
+              <>
+                <GlobalShortcutLayer />
+                <LocationDisplay />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    pressKey(document, 'g')
+    pressKey(document, 'v')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('/vehicles')
+    accessMock.role = 'SALES'
+  })
+
   it('navigates to customers and vehicles', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
