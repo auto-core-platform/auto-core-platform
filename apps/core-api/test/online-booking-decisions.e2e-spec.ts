@@ -60,6 +60,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   let techToken: string;
   let notifier: ReturnType<typeof spyOnNotifications>;
   let dayCounter = 0;
+  let phoneCounter = 1000000;
 
   const headers = (token: string) => ({
     Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
@@ -118,7 +119,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         // Unique per request: customers created by earlier accepts must not match later requests by phone.
         phone:
           options.phone ??
-          `+43 660 ${Math.floor(1000000 + Math.random() * 8999999)}`,
+          `+43 660 ${(phoneCounter += 1)}`,
         vehicle_label: 'VW Golf',
         message: 'Brake noise',
         locale: 'de',

@@ -128,6 +128,32 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('lists the customer candidates of a 409 and accepts with the chosen customerId', async () => {
+    mockList({ data: [request] })
+    const conflict = Object.assign(new Error('x'), {
+      status: 409,
+      data: {
+        code: 'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
+        candidates: [
+          { id: 'c-1', firstName: 'Susi', lastName: 'Sorglos', email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
+        ],
+      },
+    })
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({}))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
+    const picker = await screen.findByTestId('booking-request-candidates')
+    expect(picker.textContent).toContain('Susi Sorglos')
+    expect(toast.error).not.toHaveBeenCalled()
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: copy.candidateConfirm })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(within(picker).getByRole('radio'))
+    fireEvent.click(confirm)
+    await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: { customerId: 'c-1' } }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(copy.accepted))
+  })
+
   it('rejects with the preselected reason', async () => {
     mockList({ data: [request] })
     const { reject } = mockMutations()

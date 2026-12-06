@@ -7,7 +7,9 @@ import {
   BOOKING_REQUEST_REJECT_REASONS,
   useAcceptBookingRequest,
   useBookingRequests,
+  getCustomerCandidates,
   useRejectBookingRequest,
+  type BookingCustomerCandidate,
   type BookingRequestItem,
   type BookingRequestRejectReason,
 } from '@/api/online-booking'
@@ -162,14 +164,59 @@ function RequestList({
   )
 }
 
+function CandidatePicker({
+  candidates,
+  selectedId,
+  onSelect,
+}: {
+  candidates: BookingCustomerCandidate[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <fieldset className="space-y-2" data-testid="booking-request-candidates">
+      <legend className="text-sm font-medium">{t('bookingRequests.candidatesTitle')}</legend>
+      <p className="text-sm text-muted-foreground">{t('bookingRequests.candidatesHint')}</p>
+      {candidates.map((candidate) => (
+        <label
+          key={candidate.id}
+          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-2 text-sm has-[:checked]:border-primary"
+        >
+          <input
+            type="radio"
+            name="booking-request-customer"
+            className="mt-1"
+            checked={selectedId === candidate.id}
+            onChange={() => onSelect(candidate.id)}
+          />
+          <span className="min-w-0 break-words">
+            {candidate.firstName} {candidate.lastName}
+            {candidate.blockLevel !== 'NONE' ? ` · ${t('bookingRequests.candidateBlocked')}` : ''}
+            <span className="block text-muted-foreground">
+              {[candidate.email, candidate.phone].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 function AcceptDialog({
   target,
   pending,
+  candidates,
+  selectedId,
+  onSelect,
   onCancel,
   onConfirm,
 }: {
   target: RequestItem | undefined
   pending: boolean
+  candidates: BookingCustomerCandidate[]
+  selectedId: string | null
+  onSelect: (id: string) => void
   onCancel: () => void
   onConfirm: () => void
 }) {
@@ -184,12 +231,19 @@ function AcceptDialog({
             {target ? bookingRequestLabel(target) : ''}
           </p>
         </DialogHeader>
+        {candidates.length > 0 ? (
+          <CandidatePicker candidates={candidates} selectedId={selectedId} onSelect={onSelect} />
+        ) : null}
         <DialogFooter className="gap-2">
           <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
             {t('bookingRequests.cancel')}
           </Button>
-          <Button className="max-md:min-h-11" disabled={pending} onClick={onConfirm}>
-            {t('bookingRequests.acceptConfirm')}
+          <Button
+            className="max-md:min-h-11"
+            disabled={pending || (candidates.length > 0 && selectedId === null)}
+            onClick={onConfirm}
+          >
+            {candidates.length > 0 ? t('bookingRequests.candidateConfirm') : t('bookingRequests.acceptConfirm')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -259,6 +313,8 @@ export default function BookingRequestsPage() {
   const accept = useAcceptBookingRequest()
   const reject = useRejectBookingRequest()
   const [acceptId, setAcceptId] = useState<string | null>(null)
+  const [candidates, setCandidates] = useState<BookingCustomerCandidate[]>([])
+  const [customerId, setCustomerId] = useState<string | null>(null)
   const [rejectId, setRejectId] = useState<string | null>(null)
   const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
 
@@ -284,12 +340,31 @@ export default function BookingRequestsPage() {
   const acceptTarget = items.find((item) => item.id === acceptId)
   const rejectTarget = items.find((item) => item.id === rejectId)
 
-  const confirmAccept = () =>
-    runDecision(acceptTarget, (id) => accept.mutateAsync({ id }), {
-      ok: t('bookingRequests.accepted'),
-      failed: t('bookingRequests.acceptFailed'),
-      done: () => setAcceptId(null),
-    })
+  const closeAccept = () => {
+    setAcceptId(null)
+    setCandidates([])
+    setCustomerId(null)
+  }
+  // A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
+  const confirmAccept = async () => {
+    if (!acceptTarget) return
+    try {
+      await accept.mutateAsync(
+        customerId ? { id: acceptTarget.id, data: { customerId } } : { id: acceptTarget.id },
+      )
+      toast.success(t('bookingRequests.accepted'))
+      closeAccept()
+    } catch (error: unknown) {
+      const found = getCustomerCandidates(error)
+      if (found.length > 0) {
+        setCandidates(found)
+        setCustomerId(null)
+        return
+      }
+      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')))
+      closeAccept()
+    }
+  }
   const confirmReject = () =>
     runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
       ok: t('bookingRequests.rejected'),
@@ -322,7 +397,10 @@ export default function BookingRequestsPage() {
       <AcceptDialog
         target={acceptTarget}
         pending={accept.isPending}
-        onCancel={() => setAcceptId(null)}
+        candidates={candidates}
+        selectedId={customerId}
+        onSelect={setCustomerId}
+        onCancel={closeAccept}
         onConfirm={() => void confirmAccept()}
       />
       <RejectDialog
