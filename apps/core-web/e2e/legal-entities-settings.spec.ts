@@ -471,12 +471,16 @@ test.describe('Legal entities seller settings', () => {
       });
     });
 
-    test('WHEN a field is invalid THEN leaving the page asks for confirmation', async ({ page }) => {
+    test('WHEN a field is invalid THEN leaving the page asks for confirmation', async ({ page }, testInfo) => {
       await openForm(page, () => ({ status: 200, body: {} }));
 
       await page.getByLabel(f.iban).click();
       await page.keyboard.type('AT61 1904 3002 3457 3200');
       await expect(page.locator('#seller-iban-error')).toBeVisible();
+      await testInfo.attach('legal-entity-leave-guard-invalid-iban-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
 
       const dialogPromise = page.waitForEvent('dialog');
       await page.close({ runBeforeUnload: true });
