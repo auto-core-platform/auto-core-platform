@@ -11,6 +11,7 @@ type DemoOrder = {
   plate: string
   hours: number
   start: string
+  carriedOverFrom?: string
 }
 
 const WEEK_DAYS = [
@@ -46,6 +47,10 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
     ],
   },
   'Bay 3': {
+    '2026-10-14': [
+      { id: 'demo-205', number: 'WO-DEMO-205', status: 'IN_PROGRESS', plate: 'S 666 RT', hours: 3, start: '2026-10-09T06:00:00.000Z', carriedOverFrom: '2026-10-09' },
+      { id: 'demo-206', number: 'WO-DEMO-206', status: 'SCHEDULED', plate: 'T 777 UV', hours: 1, start: '2026-10-13T06:00:00.000Z', carriedOverFrom: '2026-10-13' },
+    ],
     '2026-10-18': [
       { id: 'demo-302', number: 'WO-DEMO-302', status: 'SCHEDULED', plate: 'S 666 TU', hours: 2, start: '2026-10-18T08:00:00.000Z' },
     ],
@@ -72,6 +77,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number]) {
       plate: order.plate,
       plannedLaborHours: order.hours,
       scheduledStartAt: order.start,
+      carriedOverFrom: order.carriedOverFrom ?? null,
     })),
   }
 }
@@ -159,6 +165,42 @@ test.describe('Workshop capacity week board', () => {
 
     await testInfo.attach('workshop-capacity-sunday-conflict-de', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('shows carried-over orders on today with an overdue or occupied marker', async ({ page }, testInfo) => {
+    const requested: string[] = []
+    await setupCapacityRoutes(page, requested)
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    const markers = page.getByTestId('capacity-chip-carried-over')
+    await expect(markers).toHaveCount(2)
+    await expect(page.getByText('Überfällig seit 13.10.2026', { exact: true })).toBeVisible()
+    await expect(page.getByText('Belegt seit 09.10.2026', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: /WO-DEMO-205/ })).toBeVisible()
+
+    await testInfo.attach('workshop-capacity-carried-over-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('shows carried-over orders at 375px width', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupCapacityRoutes(page, [])
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    const overdue = page.getByText('Überfällig seit 13.10.2026', { exact: true })
+    await expect(overdue).toBeVisible()
+    // Centre today's Bay 3 chip so it is clear of the bottom nav in the viewport shot.
+    await overdue.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
+    await expect(overdue).toBeInViewport({ ratio: 1 })
+
+    await testInfo.attach('workshop-capacity-carried-over-de-375', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })

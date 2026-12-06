@@ -10934,6 +10934,11 @@ export interface components {
             plannedLaborHours: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /**
+             * Format: date
+             * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
+             */
+            carriedOverFrom: string | null;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */
@@ -12459,6 +12464,10 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -24637,7 +24646,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

@@ -81,7 +81,14 @@
     "receiveFailed": "Einbuchung fehlgeschlagen",
     "saveFailed": "Speichern fehlgeschlagen",
     "selectVendor": "Lieferant wählen…",
-    "receivedSuccess": "Fahrzeug in den Bestand eingebucht"
+    "receivedSuccess": "Fahrzeug in den Bestand eingebucht",
+    "yearRequired": "Baujahr angeben",
+    "diff": {
+      "title": "Bekanntes Fahrzeug wird überschrieben",
+      "change": "{{current}} → {{incoming}}",
+      "confirm": "Überschreiben und einbuchen",
+      "cancel": "Abbrechen"
+    }
   },
   "sale": {
     "title": "Fahrzeugverkauf",

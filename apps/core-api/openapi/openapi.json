@@ -11742,6 +11742,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveVehiclePurchaseDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -36291,6 +36301,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "carriedOverFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor)."
           }
         },
         "required": [
@@ -36298,7 +36314,8 @@
           "orderNumber",
           "status",
           "occupancyKind",
-          "plannedLaborHours"
+          "plannedLaborHours",
+          "carriedOverFrom"
         ]
       },
       "WorkshopCapacityCellDto": {
@@ -41889,6 +41906,15 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          }
+        }
+      },
+      "ReceiveVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "confirm_stock_data_overwrite": {
+            "type": "boolean",
+            "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
           }
         }
       },

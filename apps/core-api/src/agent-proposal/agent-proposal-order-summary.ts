@@ -1,3 +1,4 @@
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import { CustomerType } from '@prisma/client';
 import type { AgentProposalWorkshopOrderSummaryDto } from './dto/agent-proposal.dto.js';
 
@@ -27,7 +28,7 @@ export function toWorkshopOrderSummary(
   order: WorkshopOrderSummarySource,
 ): AgentProposalWorkshopOrderSummaryDto {
   const vehicleDescription = [
-    String(order.vehicle.year),
+    knownVehicleYear(order.vehicle.year)?.toString() ?? '',
     order.vehicle.make,
     order.vehicle.model,
   ]

@@ -103,6 +103,7 @@ function useVehicleListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('list.columns.year')} />
         ),
+        cell: ({ row }) => (row.original.year > 0 ? row.original.year : ''),
       },
       {
         accessorKey: 'vin',
