@@ -229,7 +229,12 @@ export function OnlineBookingSettingsTab() {
       </div>
       {!settings.emailDeliveryAvailable && (
         <Alert data-testid="online-booking-email-off">
-          <AlertDescription>{t('settings:onlineBooking.emailOff')}</AlertDescription>
+          <AlertDescription className="flex items-center gap-1">
+            {t('settings:onlineBooking.emailOff')}
+            <InfoHint label={t('settings:onlineBooking.emailOffHint')}>
+              {t('settings:onlineBooking.emailOffHint')}
+            </InfoHint>
+          </AlertDescription>
         </Alert>
       )}
       {settings.enabled && (

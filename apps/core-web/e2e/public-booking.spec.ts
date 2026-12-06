@@ -123,6 +123,17 @@ async function useEnglish(page: Page) {
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
 }
 
+/** Collects what the "no new console or network errors" criterion forbids. */
+function watchBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  return errors
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -189,6 +200,7 @@ test.describe('Public booking page /book/<slug>', () => {
   test('without outgoing email the page says so instead of promising a code', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockBookingApi(page, { emailDeliveryAvailable: false })
+    const errors = watchBrowserErrors(page)
     await page.goto(`/book/${SLUG}`)
 
     const notice = page.getByTestId('booking-email-unavailable')
@@ -197,6 +209,7 @@ test.describe('Public booking page /book/<slug>', () => {
     await expect(page.getByRole('button', { name: deWorkshop.publicBooking.submit, exact: true })).toHaveCount(0)
     await expect(page.getByText(/Code gesendet/)).toHaveCount(0)
     await expectNoHorizontalOverflow(page)
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'booking-email-unavailable-de-375')
   })
 
@@ -204,9 +217,11 @@ test.describe('Public booking page /book/<slug>', () => {
     await useEnglish(page)
     await page.setViewportSize({ width: 375, height: 800 })
     await mockBookingApi(page, { emailDeliveryAvailable: false })
+    const errors = watchBrowserErrors(page)
     await page.goto(`/book/${SLUG}`)
 
     await expect(page.getByTestId('booking-email-unavailable')).toContainText(enWorkshop.publicBooking.emailUnavailable.title)
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'booking-email-unavailable-en-375')
   })
 
@@ -256,6 +271,7 @@ test.describe('Public booking page /book/<slug>', () => {
     test(`verified submit creates a hold and shows success without an order number at ${viewport.label}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const state = await mockBookingApi(page)
+      const errors = watchBrowserErrors(page)
       await page.goto(`/book/${SLUG}`)
       await completeBooking(page, deWorkshop.publicBooking)
       await page.getByRole('button', { name: deWorkshop.publicBooking.verify, exact: true }).click()
@@ -268,6 +284,7 @@ test.describe('Public booking page /book/<slug>', () => {
       expect(state.verifyCalls).toHaveLength(1)
       expect(state.verifyCalls[0].key).toMatch(/^[A-Za-z0-9_-]{8,80}$/)
       expect(state.forbidden).toEqual([])
+      expect(errors).toEqual([])
       await attach(page, testInfo, `booking-success-de-${viewport.label}`)
     })
   }

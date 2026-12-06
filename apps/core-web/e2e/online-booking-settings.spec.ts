@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
@@ -66,6 +67,22 @@ async function setFlags(page: Page, flags: { enabled: boolean; role?: string }) 
   }, flags)
 }
 
+/**
+ * Collects page errors, failed requests and failing online-booking calls. Unmocked shell endpoints answer 502 in this
+ * mocked suite, so only the endpoints of this feature are judged here; the full-stack flow covers the whole page.
+ */
+function watchBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/online-booking') && response.status() >= 400) {
+      errors.push(`${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -114,12 +131,15 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await setFlags(page, { enabled: false })
     await mockSettingsBootstrap(page)
     await mockOnlineBooking(page, { enabled: false, emailDeliveryAvailable: false })
+    const errors = watchBrowserErrors(page)
 
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/settings/online-booking')
     await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeVisible()
-    await expect(page.getByTestId('online-booking-email-off')).toContainText('E-Mail-Versand ist aus')
+    await expect(page.getByTestId('online-booking-email-off')).toContainText('E-Mail-Versand aus – Kunden erhalten keinen Code')
+    await expect(page.getByRole('button', { name: deSettings.onlineBooking.emailOffHint })).toBeVisible()
     await expectNoOverflow(page)
+    expect(errors).toEqual([])
     await attach(page, testInfo, 'online-booking-email-off-warning-de-375')
   })
 

@@ -74,7 +74,7 @@ describe('OnlineBookingSettingsTab', () => {
     serve({ enabled: false, publicSlug: null, emailDeliveryAvailable: false })
     renderTab()
 
-    expect(await screen.findByTestId('online-booking-email-off')).toHaveTextContent('E-Mail-Versand ist aus')
+    expect(await screen.findByTestId('online-booking-email-off')).toHaveTextContent('E-Mail-Versand aus – Kunden erhalten keinen Code')
   })
 
   it('shows no email warning while sending works', async () => {
