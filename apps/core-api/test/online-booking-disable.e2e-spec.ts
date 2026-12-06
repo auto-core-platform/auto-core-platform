@@ -37,6 +37,7 @@ describe('Online booking switch-off closes open requests (AUT-1877 e2e)', () => 
     ids: { tenantId: string; siteId: string; typeId: string; bayId: string },
     status: 'HELD' | 'PENDING_VERIFICATION',
     dayOffset: number,
+    email?: string,
   ): Promise<string> {
     const id = randomUUID();
     const held = status === 'HELD';
@@ -50,8 +51,8 @@ describe('Online booking switch-off closes open requests (AUT-1877 e2e)', () => 
         status,
         appointment_type_id: ids.typeId,
         customer_name: 'Max Muster',
-        email: `kunde-${id.slice(0, 8)}@example.com`,
-        email_normalized: `kunde-${id.slice(0, 8)}@example.com`,
+        email: email ?? `kunde-${id.slice(0, 8)}@example.com`,
+        email_normalized: email ?? `kunde-${id.slice(0, 8)}@example.com`,
         plate: 'W 1 AA',
         plate_normalized: 'W1AA',
         locale: 'de',
@@ -238,5 +239,47 @@ describe('Online booking switch-off closes open requests (AUT-1877 e2e)', () => 
       .set(salesHeaders)
       .expect(200);
     expect(settings.body.openRequestCount).toBe(1);
+  });
+
+  it('WHEN one customer holds two requests THEN both close but exactly one closing mail is queued', async () => {
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: true },
+    });
+    const email = 'doppelt@example.com';
+    const first = await seed(
+      prisma,
+      { tenantId, siteId, typeId, bayId },
+      'HELD',
+      20,
+      email,
+    );
+    const second = await seed(
+      prisma,
+      { tenantId, siteId, typeId, bayId },
+      'HELD',
+      21,
+      email,
+    );
+    await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(headers)
+      .send({ enabled: false })
+      .expect(200);
+    const rows = await prisma.workshopBookingRequest.findMany({
+      where: { id: { in: [first, second] } },
+    });
+    expect(rows.map((row) => row.reason)).toEqual([
+      'ONLINE_BOOKING_DISABLED',
+      'ONLINE_BOOKING_DISABLED',
+    ]);
+    const mails = await prisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: tenantId,
+        event_type: 'ONLINE_BOOKING_REJECTED',
+        source_entity_id: { in: [first, second] },
+      },
+    });
+    expect(mails).toHaveLength(1);
   });
 });

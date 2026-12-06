@@ -148,10 +148,16 @@ export class OnlineBookingService {
   ): Promise<OnlineBookingEmailResult[]> {
     const open = await tx.workshopBookingRequest.findMany({
       where: { tenant_id: tenantId, status: { in: OPEN_STATUSES } },
-      select: { id: true, site_id: true },
+      select: {
+        id: true,
+        site_id: true,
+        email_normalized: true,
+        verified_at: true,
+      },
       orderBy: { id: 'asc' },
     });
     const mails: OnlineBookingEmailResult[] = [];
+    const mailed = new Set<string>();
     const now = new Date();
     for (const row of open) {
       const closed = await tx.workshopBookingRequest.updateMany({
@@ -169,6 +175,9 @@ export class OnlineBookingService {
         },
       });
       if (closed.count === 0) continue;
+      // One closing mail per customer (email), however many requests they held; the text names no appointment.
+      if (!row.verified_at || mailed.has(row.email_normalized)) continue;
+      mailed.add(row.email_normalized);
       mails.push(
         await this.notifications.enqueueRejectedInTx(tx, {
           tenantId,
