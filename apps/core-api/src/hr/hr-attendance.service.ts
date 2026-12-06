@@ -8,6 +8,9 @@ import {
   AttendanceEvent,
   AttendanceEventSource,
   AttendanceEventType,
+  LaborPauseReason,
+  Prisma,
+  WorkshopTaskStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -28,6 +31,12 @@ import {
   PunchResponseDto,
 } from './dto/hr-clock.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+
+const STOPS_LABOR_TIME: AttendanceEventType[] = [
+  AttendanceEventType.CLOCK_OUT,
+  AttendanceEventType.PAUSE,
+  AttendanceEventType.DOCTOR,
+];
 
 export const ALLOWED_NEXT: Record<AttendanceState, AttendanceEventType[]> = {
   CLOCKED_OUT: [AttendanceEventType.CLOCK_IN],
@@ -137,6 +146,37 @@ export class HrAttendanceService {
     };
   }
 
+  /**
+   * AUT-1478: attendance and order time must not diverge. Leaving, pausing or
+   * going to the doctor closes the employee's open labor entries at the punch
+   * time; the task becomes PAUSED and stays resumable.
+   */
+  private async closeOpenLaborEntries(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    employeeId: string,
+    endedAt: Date,
+  ): Promise<void> {
+    const openEntries = await tx.laborEntry.findMany({
+      where: { tenant_id: tenantId, employee_id: employeeId, ended_at: null },
+      select: { id: true, workshop_task_id: true },
+    });
+    for (const entry of openEntries) {
+      await tx.laborEntry.updateMany({
+        where: { id: entry.id, tenant_id: tenantId, ended_at: null },
+        data: { ended_at: endedAt, pause_reason: LaborPauseReason.OTHER },
+      });
+      await tx.workshopTask.updateMany({
+        where: {
+          id: entry.workshop_task_id,
+          tenant_id: tenantId,
+          status: WorkshopTaskStatus.IN_PROGRESS,
+        },
+        data: { status: WorkshopTaskStatus.PAUSED },
+      });
+    }
+  }
+
   async punchMe(
     type: AttendanceEventType,
     note?: string,
@@ -163,13 +203,18 @@ export class HrAttendanceService {
           );
         }
 
+        const occurredAt = new Date();
+        if (STOPS_LABOR_TIME.includes(type)) {
+          await this.closeOpenLaborEntries(tx, tenantId, me.id, occurredAt);
+        }
+
         return tx.attendanceEvent.create({
           data: {
             tenant_id: tenantId,
             employee_id: me.id,
             type,
             source: AttendanceEventSource.SELF,
-            occurred_at: new Date(),
+            occurred_at: occurredAt,
             note: note ?? null,
           },
         });

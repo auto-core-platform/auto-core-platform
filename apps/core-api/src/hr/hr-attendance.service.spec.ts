@@ -28,6 +28,8 @@ describe('HrAttendanceService', () => {
     leaveRequest: {
       aggregate: jest.Mock;
     };
+    laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
+    workshopTask: { updateMany: jest.Mock };
   };
   let identity: {
     resolveMe: jest.Mock;
@@ -58,6 +60,11 @@ describe('HrAttendanceService', () => {
       leaveRequest: {
         aggregate: jest.fn(),
       },
+      laborEntry: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     identity = {
       resolveMe: jest.fn().mockResolvedValue({
@@ -83,6 +90,81 @@ describe('HrAttendanceService', () => {
     }).compile();
 
     service = module.get<HrAttendanceService>(HrAttendanceService);
+  });
+
+  describe('punchMe closes open labor time (AUT-1478)', () => {
+    const created = (type: AttendanceEventType) => ({
+      id: 'evt-x',
+      tenant_id: 'tenant-1',
+      employee_id: 'emp-1',
+      type,
+      source: AttendanceEventSource.SELF,
+      occurred_at: new Date(),
+      note: null,
+      createdAt: new Date(),
+    });
+
+    it.each([
+      AttendanceEventType.CLOCK_OUT,
+      AttendanceEventType.PAUSE,
+      AttendanceEventType.DOCTOR,
+    ])('%s closes the open labor entry tenant-scoped and pauses the task', async (type) => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(created(type));
+      prisma.laborEntry.findMany.mockResolvedValue([
+        { id: 'le-1', workshop_task_id: 'task-1' },
+      ]);
+
+      await service.punchMe(type);
+
+      expect(prisma.laborEntry.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', employee_id: 'emp-1', ended_at: null },
+        }),
+      );
+      const update = prisma.laborEntry.updateMany.mock.calls[0][0];
+      expect(update.where).toEqual({
+        id: 'le-1',
+        tenant_id: 'tenant-1',
+        ended_at: null,
+      });
+      expect(update.data.ended_at).toEqual(
+        prisma.attendanceEvent.create.mock.calls[0][0].data.occurred_at,
+      );
+      expect(prisma.workshopTask.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-1', id: 'task-1' }),
+          data: { status: 'PAUSED' },
+        }),
+      );
+    });
+
+    it('CLOCK_OUT without open labor entry writes no labor updates', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue({
+        type: AttendanceEventType.CLOCK_IN,
+      });
+      prisma.attendanceEvent.create.mockResolvedValue(
+        created(AttendanceEventType.CLOCK_OUT),
+      );
+
+      await service.punchMe(AttendanceEventType.CLOCK_OUT);
+
+      expect(prisma.laborEntry.updateMany).not.toHaveBeenCalled();
+      expect(prisma.workshopTask.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('CLOCK_IN never touches labor entries', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.attendanceEvent.create.mockResolvedValue(
+        created(AttendanceEventType.CLOCK_IN),
+      );
+
+      await service.punchMe(AttendanceEventType.CLOCK_IN);
+
+      expect(prisma.laborEntry.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('punchMe & State Transitions', () => {
