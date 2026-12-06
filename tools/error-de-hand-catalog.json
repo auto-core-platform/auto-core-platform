@@ -407,6 +407,7 @@
   "LISTING_VEHICLE_NOT_IN_STOCK": "Der Fahrzeugbestandsstatus muss IN_STOCK sein, um ein Inserat zu aktivieren.",
   "LISTING_VEHICLE_NOT_USED": "Das Fahrzeug muss Händler-Gebrauchtwagenbestand sein, um ein Inserat zu aktivieren.",
   "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",
+  "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": "Ihr eigener Mandant kann nicht deaktiviert werden. Sie würden sich aussperren.",
   "LOCALE_UNSUPPORTED": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
   "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",
   "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margenregelung: Verkäuferland wird nicht unterstützt.",
