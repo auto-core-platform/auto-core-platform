@@ -10,6 +10,7 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
+import { useEstimateApprovalContext } from './useEstimateApprovalGate'
 
 interface UseWorkshopTaskActionsOptions {
   order: WorkshopOrder
@@ -33,6 +34,7 @@ export function useWorkshopTaskActions({
   clearTaskLineItemOverrides,
   pickerl,
 }: UseWorkshopTaskActionsOptions) {
+  const estimateGate = useEstimateApprovalContext()
   const { t } = useTranslation('workshop')
   const createTask = useCreateWorkshopTask()
   const deleteTask = useDeleteWorkshopTask()
@@ -67,7 +69,7 @@ export function useWorkshopTaskActions({
     }
   }
 
-  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus) => {
+  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
     const saved = await runUpdateWorkshopOrderTaskStatus(
@@ -77,6 +79,15 @@ export function useWorkshopTaskActions({
       updateTask.mutateAsync,
       t,
       task?.status,
+      estimateGate && {
+        reason,
+        // The order cannot be completed without an approved estimate: ask once, then repeat with the reason.
+        onNotApproved: (estimateNumber) =>
+          estimateGate.request({
+            estimateNumber,
+            resume: (reasonText) => changeTaskStatus(taskId, status, reasonText),
+          }),
+      },
     )
     if (!saved) return
     if (status === 'DONE' && task?.title === PICKERL_TASK_TITLE && pickerl.canManagePickerl) {

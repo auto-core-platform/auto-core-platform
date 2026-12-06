@@ -1369,7 +1369,11 @@
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
-    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen)."
+    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "orderClosedNote": {
+      "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
+      "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
+    }
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",
@@ -1957,5 +1961,14 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen"
+  },
+  "estimateGate": {
+    "title": "KVA {{number}} nicht freigegeben",
+    "recordApproval": "Freigabe erfassen",
+    "proceedWithoutApproval": "Ohne Freigabe fortfahren",
+    "confirmProceed": "Fortfahren",
+    "cancel": "Abbrechen",
+    "reasonLabel": "Grund",
+    "reasonPlaceholder": "Warum ohne Freigabe?"
   }
 }

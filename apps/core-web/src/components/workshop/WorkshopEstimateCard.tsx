@@ -1,3 +1,4 @@
+import { ESTIMATE_CARD_ELEMENT_ID } from '@/features/workshop/estimate-not-approved'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
@@ -372,6 +373,7 @@ function VersionTotal({ version, liveDraftTotal }: { version: WorkshopEstimateVe
 }
 
 function SendVersionButton({
+  visible,
   canSend,
   busy,
   actions,
@@ -380,6 +382,8 @@ function SendVersionButton({
   access,
   onSend,
 }: {
+  /** Only the newest draft of an order that can still send is offered (AUT-2023). */
+  visible: { isDraft: boolean; isLatest: boolean; orderClosed: boolean }
   canSend: boolean
   busy: boolean
   actions: WorkOrderEstimateActionDefinition[]
@@ -396,6 +400,7 @@ function SendVersionButton({
     }),
     [onSend, runContext],
   )
+  if (!visible.isDraft || !visible.isLatest || visible.orderClosed) return null
   return (
     <RegistryActionByIdButton
       definitions={actions}
@@ -460,6 +465,8 @@ interface VersionRowProps {
   isLatest: boolean
   liveDraftTotal: string | null
   canSend: boolean
+  /** AUT-2023: a completed or invoiced order can no longer send its estimate, so the send button is not offered. */
+  orderClosed: boolean
   busy: boolean
   isDownloading: boolean
   isDownloadBusy: boolean
@@ -518,6 +525,7 @@ function VersionRow({
   isLatest,
   liveDraftTotal,
   canSend,
+  orderClosed,
   busy,
   isDownloading,
   isDownloadBusy,
@@ -545,17 +553,16 @@ function VersionRow({
 
       <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4'>
         <VersionTotal version={version} liveDraftTotal={liveDraftTotal} />
-        {isDraft && isLatest && (
-          <SendVersionButton
-            canSend={canSend}
-            busy={busy}
-            actions={actions}
-            actionRecord={actionRecord}
-            runContext={runContext}
-            access={access}
-            onSend={onSend}
-          />
-        )}
+        <SendVersionButton
+          visible={{ isDraft, isLatest, orderClosed }}
+          canSend={canSend}
+          busy={busy}
+          actions={actions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
+          onSend={onSend}
+        />
         {isLatest && (
           <RegistryActionByIdButton
             definitions={actions}
@@ -592,6 +599,7 @@ interface EstimateVersionsProps {
   latest: WorkshopEstimateVersionSummary | null
   liveDraftTotal: string | null
   canEdit: boolean
+  orderStatus: string
   sendEnabled: boolean
   sendFeatureEnabled: boolean
   customerSendBlockerCount: number
@@ -604,6 +612,26 @@ interface EstimateVersionsProps {
   onRecordDecision: (version: WorkshopEstimateVersionSummary) => void
   onSend: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
+}
+
+/** AUT-2023: an open estimate of a completed or invoiced order stays unsent; the card says why. */
+function EstimateOrderClosedNote({
+  latest,
+  orderStatus,
+  orderClosed,
+}: {
+  latest: WorkshopEstimateVersionSummary | null
+  orderStatus: string
+  orderClosed: boolean
+}) {
+  const { t } = useTranslation('workshop')
+  if (!orderClosed || (latest?.status !== 'DRAFT' && latest?.status !== 'SENT')) return null
+  const key = orderStatus === 'INVOICED' ? 'invoiced' : 'completed'
+  return (
+    <p className='text-sm text-muted-foreground' data-testid='estimate-order-closed-note'>
+      {t(`estimateCard.orderClosedNote.${key}`)}
+    </p>
+  )
 }
 
 function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean; blockerCount: number }) {
@@ -631,6 +659,7 @@ function EstimateVersions({
   latest,
   liveDraftTotal,
   canEdit,
+  orderStatus,
   sendEnabled,
   sendFeatureEnabled,
   customerSendBlockerCount,
@@ -646,10 +675,12 @@ function EstimateVersions({
 }: EstimateVersionsProps) {
   const newestFirst = [...versions].reverse()
   const latestIsDraft = latest?.status === 'DRAFT'
+  const orderClosed = !canEdit
 
   return (
     <>
-      {latestIsDraft && (
+      <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
+      {latestIsDraft && !orderClosed && (
         <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={customerSendBlockerCount} />
       )}
 
@@ -662,6 +693,7 @@ function EstimateVersions({
               isLatest={version.id === latest?.id}
               liveDraftTotal={liveDraftTotal}
               canSend={canEdit && sendEnabled && version.id === latest?.id && !busy}
+              orderClosed={orderClosed}
               busy={busy}
               onRecordDecision={() => onRecordDecision(version)}
               isDownloading={downloadingVersionId === version.id}
@@ -982,7 +1014,7 @@ export function WorkshopEstimateCard({
   })
 
   return (
-    <Card className='min-w-0 max-w-full'>
+    <Card id={ESTIMATE_CARD_ELEMENT_ID} className='min-w-0 max-w-full'>
       <EstimateHeader
         estimate={estimate}
         latest={latest}
@@ -1029,6 +1061,7 @@ export function WorkshopEstimateCard({
           latest={latest}
           liveDraftTotal={liveDraftTotal}
           canEdit={canEdit}
+          orderStatus={orderStatus}
           sendEnabled={sendEnabled}
           sendFeatureEnabled={sendFeatureEnabled}
           customerSendBlockerCount={customerSendBlockers.length}

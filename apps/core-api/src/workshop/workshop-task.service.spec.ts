@@ -110,6 +110,84 @@ describe('WorkshopTaskService', () => {
     });
   });
 
+  describe('estimate approval gate (AUT-2023)', () => {
+    beforeEach(() => {
+      mockPrisma.workshopTask.findFirst.mockResolvedValue({
+        id: 't-1',
+        status: WorkshopTaskStatus.IN_PROGRESS,
+        workshop_order_id: 'wo-1',
+        workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+      });
+      mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTask.findMany.mockResolvedValue([
+        { status: WorkshopTaskStatus.DONE },
+      ]);
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        status: WorkshopOrderStatus.IN_PROGRESS,
+      });
+      mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopEstimate.findFirst.mockResolvedValue({
+        estimate_number: 'KV-2026-0004',
+        versions: [{ status: 'DRAFT' }],
+      });
+      mockPrisma.auditLog.findFirst.mockResolvedValue(null);
+      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    });
+
+    afterEach(() => {
+      mockPrisma.workshopEstimate.findFirst.mockReset();
+      mockPrisma.auditLog.findFirst.mockReset();
+      mockPrisma.workshopTask.findFirst.mockReset();
+      mockPrisma.workshopTask.updateMany.mockReset();
+      mockPrisma.workshopTask.findMany.mockReset();
+      mockPrisma.workshopOrder.findFirst.mockReset();
+      mockPrisma.workshopOrder.updateMany.mockReset();
+    });
+
+    it('refuses to finish the last task while the estimate is a draft', async () => {
+      await expect(
+        service.updateTask('wo-1', 't-1', {
+          status: WorkshopTaskStatus.DONE,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'WORKSHOP_ESTIMATE_NOT_APPROVED',
+          estimateNumber: 'KV-2026-0004',
+          estimateStatus: 'DRAFT',
+        },
+      });
+      expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('completes with a reason and keeps reason and user in the audit trail', async () => {
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+        estimateOverrideReason: 'Kunde telefonisch einverstanden',
+      });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: '00000000-0000-0000-0000-000000000001',
+          entity_type: 'WorkshopOrder',
+          entity_id: 'wo-1',
+          after: expect.objectContaining({
+            reason: 'Kunde telefonisch einverstanden',
+          }),
+        }),
+      });
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalled();
+    });
+
+    it('does not ask while other tasks are still open', async () => {
+      mockPrisma.workshopTask.findMany.mockResolvedValue([
+        { status: WorkshopTaskStatus.IN_PROGRESS },
+      ]);
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+      });
+      expect(mockPrisma.workshopEstimate.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
   it('closes the campaign notice when the last task completes the order', async () => {
     const planned = {
       id: 'n-1',

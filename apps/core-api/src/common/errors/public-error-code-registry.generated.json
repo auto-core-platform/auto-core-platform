@@ -2962,6 +2962,13 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "estimateStatus"
+      ]
+    },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": false,
       "params": []

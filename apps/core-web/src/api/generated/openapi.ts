@@ -9459,6 +9459,8 @@ export interface components {
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
+            /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -11569,6 +11571,8 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */

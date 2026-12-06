@@ -21,6 +21,10 @@ import {
   assertOrderEditable,
   deriveOrderStatus,
 } from './workshop-order.helpers.js';
+import {
+  assertEstimateApprovedOrAcknowledged,
+  type EstimateGateActor,
+} from './workshop-estimate-approval-gate.js';
 import { formatLocalDate, parseLocalDate } from './workshop-planner.time.js';
 import { isTaskBlockedByParts } from '../parts-requisition/parts-requisition.helpers.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
@@ -688,6 +692,41 @@ export function applyDerivedOrderStatusWithStockPrep(
   });
 }
 
+/** AUT-2023: finishing the last open task completes the order, which needs an approved estimate. */
+async function assertEstimateGateWhenLastTaskDone(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    orderId: string;
+    taskId: string;
+    currentStatus: WorkshopTaskStatus;
+    overrideReason?: string;
+    actor?: EstimateGateActor;
+  },
+): Promise<void> {
+  const { tenantId, orderId, taskId, currentStatus } = params;
+  if (currentStatus === WorkshopTaskStatus.DONE) {
+    return;
+  }
+  const others = await tx.workshopTask.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      id: { not: taskId },
+    },
+    select: { status: true },
+  });
+  if (others.some((other) => other.status !== WorkshopTaskStatus.DONE)) {
+    return;
+  }
+  await assertEstimateApprovedOrAcknowledged(tx, {
+    tenantId,
+    orderId,
+    overrideReason: params.overrideReason,
+    actor: params.actor,
+  });
+}
+
 export async function executeTaskUpdateTransaction(params: {
   tx: Prisma.TransactionClient;
   tenantId: string;
@@ -695,6 +734,7 @@ export async function executeTaskUpdateTransaction(params: {
   orderId: string;
   taskId: string;
   dto: UpdateWorkshopTaskDto;
+  actor?: EstimateGateActor;
   applyDerivedStatus: (
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -702,8 +742,16 @@ export async function executeTaskUpdateTransaction(params: {
     nextOrderStatus: WorkshopOrderStatus,
   ) => Promise<boolean>;
 }) {
-  const { tx, tenantId, siteId, orderId, taskId, dto, applyDerivedStatus } =
-    params;
+  const {
+    tx,
+    tenantId,
+    siteId,
+    orderId,
+    taskId,
+    dto,
+    actor,
+    applyDerivedStatus,
+  } = params;
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_tasks',
@@ -721,6 +769,14 @@ export async function executeTaskUpdateTransaction(params: {
 
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
+    await assertEstimateGateWhenLastTaskDone(tx, {
+      tenantId,
+      orderId,
+      taskId,
+      currentStatus: task.status,
+      overrideReason: dto.estimateOverrideReason,
+      actor,
+    });
   }
   await assertNoticeTaskTitleKept(tx, tenantId, orderId, task.title, dto.title);
   await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.costBearer]);

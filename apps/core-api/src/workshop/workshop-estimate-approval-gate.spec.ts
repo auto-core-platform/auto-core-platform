@@ -1,0 +1,103 @@
+import { ConflictException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import {
+  assertEstimateApprovedOrAcknowledged,
+  ESTIMATE_NOT_APPROVED_CODE,
+  ESTIMATE_OVERRIDE_AUDIT_SOURCE,
+} from './workshop-estimate-approval-gate.js';
+
+type Version = { status: string };
+
+function buildTx(options: {
+  versions?: Version[] | null;
+  acknowledged?: boolean;
+}) {
+  const auditCreate = jest.fn().mockResolvedValue({});
+  const estimateFind = jest.fn().mockResolvedValue(
+    options.versions === null || options.versions === undefined
+      ? null
+      : { estimate_number: 'KV-2026-0004', versions: options.versions },
+  );
+  const auditFind = jest
+    .fn()
+    .mockResolvedValue(options.acknowledged ? { id: 'audit-1' } : null);
+  const tx = {
+    workshopEstimate: { findFirst: estimateFind },
+    auditLog: { findFirst: auditFind, create: auditCreate },
+  } as unknown as Prisma.TransactionClient;
+  return { tx, estimateFind, auditFind, auditCreate };
+}
+
+const base = { tenantId: 'tenant-1', orderId: 'order-1' };
+
+describe('assertEstimateApprovedOrAcknowledged', () => {
+  it('passes orders without an estimate', async () => {
+    const { tx, estimateFind } = buildTx({ versions: null });
+    await expect(
+      assertEstimateApprovedOrAcknowledged(tx, base),
+    ).resolves.toBeUndefined();
+    expect(estimateFind).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', workshop_order_id: 'order-1' },
+      }),
+    );
+  });
+
+  it('passes when a version was approved', async () => {
+    const { tx, auditCreate } = buildTx({
+      versions: [{ status: 'SENT' }, { status: 'APPROVED' }],
+    });
+    await assertEstimateApprovedOrAcknowledged(tx, base);
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it.each(['DRAFT', 'SENT', 'DECLINED'])(
+    'blocks a %s estimate without reason and names it',
+    async (status) => {
+      const { tx, auditCreate } = buildTx({ versions: [{ status }] });
+      const error = await assertEstimateApprovedOrAcknowledged(tx, {
+        ...base,
+        overrideReason: '   ',
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: ESTIMATE_NOT_APPROVED_CODE,
+        estimateNumber: 'KV-2026-0004',
+        estimateStatus: status,
+      });
+      expect(auditCreate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('records reason and user in the audit trail when proceeding', async () => {
+    const { tx, auditCreate } = buildTx({ versions: [{ status: 'DRAFT' }] });
+    await assertEstimateApprovedOrAcknowledged(tx, {
+      ...base,
+      overrideReason: ' Kunde mündlich einverstanden ',
+      actor: { userId: 'user-1', email: 'a@example.test', role: 'SALES' },
+    });
+    expect(auditCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        entity_type: 'WorkshopOrder',
+        entity_id: 'order-1',
+        actor_user_id: 'user-1',
+        source: ESTIMATE_OVERRIDE_AUDIT_SOURCE,
+        after: {
+          reason: 'Kunde mündlich einverstanden',
+          estimate_number: 'KV-2026-0004',
+          estimate_status: 'DRAFT',
+        },
+      }),
+    });
+  });
+
+  it('does not ask again once a reason was recorded for the order', async () => {
+    const { tx, auditCreate } = buildTx({
+      versions: [{ status: 'SENT' }],
+      acknowledged: true,
+    });
+    await assertEstimateApprovedOrAcknowledged(tx, base);
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+});
