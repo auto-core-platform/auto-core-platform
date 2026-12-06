@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -28,7 +29,7 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
   let vendorId: string;
   let invoiceId: string;
   const bearers = {} as Record<
-    'OWNER' | 'SALES' | 'ACCOUNTING' | 'TECH',
+    'OWNER' | 'ADMIN' | 'SALES' | 'ACCOUNTING' | 'TECH',
     string
   >;
 
@@ -67,8 +68,13 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
     tenant = await createTestTenant(basePrisma, 'aut1520');
     prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
     bearers.OWNER = `Bearer ${createTestAuthToken(authService, tenant)}`;
-    for (const role of ['SALES', 'ACCOUNTING', 'TECH'] as TenantMemberRole[]) {
-      bearers[role as 'SALES' | 'ACCOUNTING' | 'TECH'] =
+    for (const role of [
+      'ADMIN',
+      'SALES',
+      'ACCOUNTING',
+      'TECH',
+    ] as TenantMemberRole[]) {
+      bearers[role as 'ADMIN' | 'SALES' | 'ACCOUNTING' | 'TECH'] =
         await createMemberBearer(basePrisma, authService, tenant, role);
     }
     vendorId = (
@@ -136,13 +142,19 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
     });
   });
 
-  describe.each(['OWNER', 'SALES'] as const)('role %s', (role) => {
+  describe.each(['OWNER', 'ADMIN', 'SALES'] as const)('role %s', (role) => {
     it('lists and reads invoices', async () => {
       const auth = bearers[role];
       await call('get', `${BILLS}?status=DRAFT&page=1`, auth).expect(200);
-      await call('get', `${BILLS}/capped-count`, auth).expect((r) => {
-        expect(r.status).not.toBe(403);
-      });
+      const handshake = await request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set('Authorization', auth)
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(`${BILLS}/capped-count`)
+        .set('Authorization', auth)
+        .set(SCOPE_CONTEXT_HEADER, handshake.body.scopeContext as string)
+        .expect(200);
       await call('get', `${BILLS}/${invoiceId}`, auth).expect(200);
     });
 
@@ -157,6 +169,52 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
       const id = created.body.id as string;
       await call('patch', `${BILLS}/${id}/post`, auth).expect(200);
       await call('patch', `${BILLS}/${id}/pay`, auth).expect(200);
+    });
+
+    it('updates an invoice', async () => {
+      const auth = bearers[role];
+      const created = await call(
+        'post',
+        BILLS,
+        auth,
+        body(`upd-${role}`),
+      ).expect(201);
+      await call(
+        'patch',
+        `${BILLS}/${created.body.id}`,
+        auth,
+        body(`upd2-${role}`),
+      ).expect(200);
+    });
+
+    it('removes a line from an invoice', async () => {
+      const auth = bearers[role];
+      const two = {
+        ...body(`line-${role}`),
+        items: [
+          { description: 'a', quantity: 1, unitPrice: 1 },
+          { description: 'b', quantity: 1, unitPrice: 2 },
+        ],
+      };
+      const created = await call('post', BILLS, auth, two).expect(201);
+      const lineId = created.body.lines[0].id as string;
+      await call(
+        'delete',
+        `${BILLS}/${created.body.id}/lines/${lineId}`,
+        auth,
+      ).expect(200);
+    });
+
+    it('deletes a draft invoice', async () => {
+      const auth = bearers[role];
+      const created = await call(
+        'post',
+        BILLS,
+        auth,
+        body(`del-${role}`),
+      ).expect(201);
+      await call('delete', `${BILLS}/${created.body.id}`, auth).expect(200);
+      await call('get', `${BILLS}/${created.body.id}`, auth).expect(404);
     });
 
     it('reads unbilled receipts', async () => {
