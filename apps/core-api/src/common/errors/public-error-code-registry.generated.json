@@ -363,6 +363,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_DATE_IN_FUTURE": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_LIMIT_EXCEEDED": {
       "public": false,
       "params": []
@@ -808,6 +812,10 @@
       "params": []
     },
     "GUARDED_REQUEST_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,
       "params": []
     },
@@ -2015,6 +2023,10 @@
     },
     "READY_EMAIL_NO_CUSTOMER": {
       "public": false,
+      "params": []
+    },
+    "RECEIPT_WAREHOUSE_REQUIRED": {
+      "public": true,
       "params": []
     },
     "RECIPIENT_INVALID": {
