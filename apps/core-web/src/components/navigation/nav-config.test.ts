@@ -53,9 +53,7 @@ const UNGATED_ROUTES = [
   '/sales-orders',
   '/sales/invoices',
   '/workshop/orders',
-  '/workshop/board',
   '/workshop/planner',
-  '/workshop/capacity',
   '/workshop/loaner-vehicles',
   '/workshop/tyre-storage',
   '/inventory',
@@ -89,6 +87,9 @@ type RoleCase = {
 
 /** `/vehicles` follows `vehicle.read`: ACCOUNTING and TECH do not hold it (AUT-1757). */
 const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
+
+/** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
+const WORKSHOP_BOARD_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 
 const ROLE_CASES: RoleCase[] = [
   {
@@ -230,7 +231,8 @@ describe('nav config: visibility per role (ticket table)', () => {
     })
 
     const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
-    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...vehicles, ...roleCase.gated].sort())
+    const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
+    expect([...visible].sort()).toEqual([...UNGATED_ROUTES, ...vehicles, ...board, ...roleCase.gated].sort())
   })
 
   it('hides the Fahrzeuge entry from ACCOUNTING', () => {
@@ -241,6 +243,17 @@ describe('nav config: visibility per role (ticket table)', () => {
     })
 
     expect(visible).not.toContain('/vehicles')
+  })
+
+  it('hides Werkstattboard and Werkstattkapazität from ACCOUNTING', () => {
+    const visible = visibleRoutes({
+      access: accessForRole('ACCOUNTING'),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    expect(visible).not.toContain('/workshop/board')
+    expect(visible).not.toContain('/workshop/capacity')
   })
 
   it('hides a group whose entries are all hidden for the role', () => {
