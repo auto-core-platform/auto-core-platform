@@ -333,6 +333,118 @@ describe('Pickerl Due (e2e)', () => {
     expect(res.text).toContain(`'=injection@test.com`); // Neutralized CSV injection
   });
 
+  describe('search over all pages (AUT-1804)', () => {
+    const searchPrefix = 'W-PS';
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const searchCustomer = await basePrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'PRIVATE',
+            first_name: 'Max',
+            last_name: 'Suchtreffer',
+            phone: '+43 660 7770001',
+            email: 'max.suchtreffer@test.local',
+          },
+        });
+        for (let i = 0; i < 30; i += 1) {
+          const plate = `${searchPrefix}${String(i).padStart(2, '0')}`;
+          await basePrisma.vehicle.create({
+            data: {
+              tenant_id: tenantId,
+              customer_id: i === 29 ? searchCustomer.id : undefined,
+              make: 'VW',
+              model: 'Search',
+              year: 2020,
+              plate,
+              plate_normalized: plate.replace(/-/g, ''),
+              inventory_role: 'CUSTOMER',
+              first_registration_date: FIXTURE_FIRST_REGISTRATION,
+            },
+          });
+        }
+      });
+    });
+
+    afterAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await basePrisma.vehicle.deleteMany({
+          where: { tenant_id: tenantId, plate: { startsWith: searchPrefix } },
+        });
+        await basePrisma.customer.deleteMany({
+          where: { tenant_id: tenantId, last_name: 'Suchtreffer' },
+        });
+      });
+    });
+
+    const search = (term: string, extra = '') =>
+      request(app.getHttpServer())
+        .get(
+          `/api/vehicles/pickerl-due?search=${encodeURIComponent(term)}${extra}`,
+        )
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+    it('finds a plate that lies beyond page 1 and reports a single page', async () => {
+      const unfiltered = await search('');
+      expect(unfiltered.body.meta.pageCount).toBeGreaterThan(1);
+
+      const res = await search('W-PS29');
+      expect(res.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS29',
+      ]);
+      expect(res.body.meta).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+    });
+
+    it('normalises the plate ("w ps 07") and matches customer words in any order', async () => {
+      const plate = await search('w ps 07');
+      expect(plate.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS07',
+      ]);
+      const name = await search('Suchtreffer Max');
+      expect(name.body.data.map((v: { plate: string }) => v.plate)).toEqual([
+        'W-PS29',
+      ]);
+    });
+
+    it('matches phone digits and email', async () => {
+      const phone = await search('0660 777 0001');
+      expect(phone.body.meta.total).toBe(1);
+      const email = await search('max.suchtreffer@');
+      expect(email.body.meta.total).toBe(1);
+    });
+
+    it('combines with status and window filters and returns no rows for a miss', async () => {
+      const unknown = await search('W-PS29', '&status=UNKNOWN');
+      expect(unknown.body.meta.total).toBe(1);
+      const overdue = await search('W-PS29', '&status=OVERDUE');
+      expect(overdue.body.meta.total).toBe(0);
+      const window30 = await search('W-PS29', '&window=30');
+      expect(window30.body.meta.total).toBe(0);
+      const miss = await search('NOPE-NOT-HERE');
+      expect(miss.body.data).toEqual([]);
+    });
+
+    it('applies the search to the CSV export', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-PS29')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(res.text).toContain('W-PS29');
+      expect(res.text).not.toContain('W-PS28');
+      expect(res.text).not.toContain('W-OVERDUE');
+    });
+
+    it('does not leak other tenants through search', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due?search=W-OTHER')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(res.body.data).toEqual([]);
+    });
+  });
+
   it('POST /vehicles/:id/pickerl-contacts returns 403 for TECH role', async () => {
     await request(app.getHttpServer())
       .post(`/api/vehicles/${someVehicleId}/pickerl-contacts`)

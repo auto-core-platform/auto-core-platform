@@ -26,6 +26,7 @@ export const DE_VEHICLES = {
   pickerlDue: {
     title: vehiclesDe.pickerlDue.title,
     exportCsv: vehiclesDe.pickerlDue.exportCsv,
+    searchPlaceholder: vehiclesDe.pickerlDue.searchPlaceholder,
     createOrder: vehiclesDe.pickerlDue.createOrder,
   },
   gewaehrleistungDue: {

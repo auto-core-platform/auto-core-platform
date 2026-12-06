@@ -3,6 +3,12 @@ import type {
   PickerlDueListExportQueryDto,
   PickerlDueListQueryDto,
 } from './dto/pickerl-due-list.dto.js';
+import { normalizePhone } from '../customer/customer-phone.util.js';
+import {
+  customerNameTermWhere,
+  splitSearchTerms,
+} from '../workshop/workshop-customer-name-search.helpers.js';
+import { normalizePlate } from './vehicle-plate.util.js';
 import {
   compareUtcDates,
   endOfMonthUtc,
@@ -37,7 +43,47 @@ export class VehiclePickerlQueryBuilder {
       where.OR = this.buildWindowBranches(query, today, windowEndDate);
     }
 
+    const searchWhere = this.buildSearchWhere(query.search);
+    if (searchWhere) {
+      where.AND = [searchWhere];
+    }
+
     return { where, windowEndDate };
+  }
+
+  /**
+   * Server-side search over all candidates (AUT-1804): normalised plate ("w pk 20" finds W-PK20), VIN,
+   * customer name (every word must hit a name column, any order), phone digits and email.
+   */
+  static buildSearchWhere(
+    search: string | undefined,
+  ): Prisma.VehicleWhereInput | null {
+    const text = search?.trim();
+    if (!text) {
+      return null;
+    }
+    const or: Prisma.VehicleWhereInput[] = [];
+    const plateNormalized = normalizePlate(text);
+    if (plateNormalized) {
+      or.push({ plate_normalized: { contains: plateNormalized } });
+    }
+    or.push({ plate: { contains: text, mode: 'insensitive' } });
+    const vinCompact = text.replace(/\s+/g, '');
+    or.push({ vin: { contains: vinCompact, mode: 'insensitive' } });
+
+    const terms = splitSearchTerms(text);
+    const customer: Prisma.CustomerWhereInput[] = [
+      { AND: terms.map(customerNameTermWhere) },
+      { email: { contains: text, mode: 'insensitive' } },
+    ];
+    if (/^[\d\s+/().-]+$/.test(text)) {
+      const digits = normalizePhone(text);
+      if (digits) {
+        customer.push({ phone_digits: { contains: digits } });
+      }
+    }
+    or.push({ customer: { OR: customer } });
+    return { OR: or };
   }
 
   static isWithinWindow(

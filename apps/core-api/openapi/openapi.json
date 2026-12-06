@@ -16036,6 +16036,16 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Searches all matches: plate (normalised), VIN, customer name, phone, email.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -16104,6 +16114,16 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Searches all matches: plate (normalised), VIN, customer name, phone, email.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           },
           {

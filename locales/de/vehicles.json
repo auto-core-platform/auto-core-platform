@@ -145,7 +145,6 @@
     "statusDueSoon": "Bald fällig",
     "statusOverdue": "Überfällig",
     "statusUnknown": "Unbekannt",
-    "searchLoadedRows": "Suche in geladenen Zeilen…",
     "vehicleRowAria": "Fahrzeug {{plate}}",
     "columns": {
       "plate": "Kennzeichen",
