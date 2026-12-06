@@ -23,6 +23,7 @@ import { DomainEventStoreService } from '../domain-event-store/domain-event-stor
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   partyWriteContext,
   setOwnerInTx,
@@ -454,9 +455,12 @@ export class OnlineBookingDecisionService {
     const created = await tx.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: request.vehicle_label ?? 'Unknown',
-        model: request.vehicle_label ?? 'Unknown',
-        year: request.scheduled_start_at.getUTCFullYear(),
+        // AUT-1882: the customer's free text is not a make/model/year. Leave
+        // them empty (year 0) so the vehicle reads as "incomplete" until the
+        // Serviceberater completes it; never invent placeholder data.
+        make: '',
+        model: '',
+        year: UNKNOWN_VEHICLE_YEAR,
         plate: request.plate,
         plate_normalized: normalizePlate(request.plate),
       },

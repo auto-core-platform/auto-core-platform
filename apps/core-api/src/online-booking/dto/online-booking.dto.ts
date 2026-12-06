@@ -26,6 +26,12 @@ export class OnlineBookingSettingsResponseDto {
   @ApiProperty()
   enabled!: boolean;
 
+  @ApiProperty({
+    description:
+      'Requests in HELD or PENDING_VERIFICATION; switching off closes them',
+  })
+  openRequestCount!: number;
+
   @ApiProperty({ nullable: true, type: String })
   publicSlug!: string | null;
 

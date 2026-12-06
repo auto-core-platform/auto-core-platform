@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -54,7 +55,7 @@ export default function WorkshopPickList() {
         id: order.id,
         orderNo: order.order_number ?? order.id,
         customer: getWorkshopCustomerDisplayName(order),
-        vehicle: `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`,
+        vehicle: `${formatVehicleLabel(order.vehicle)}`,
         openedAt: formatDate(order.createdAt),
         status: order.status,
         partLines: requiredPartLines.length,

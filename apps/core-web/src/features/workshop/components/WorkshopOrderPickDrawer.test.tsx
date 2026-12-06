@@ -58,6 +58,7 @@ describe('WorkshopOrderPickDrawer', () => {
       ],
       isLoading: false,
     })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
     mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   })
 

@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { WorkshopOrder } from '@/api/types'
 import type { DataTablePendingRowMeta } from '@/components/data-table/data-table-states'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
@@ -54,7 +55,7 @@ export function buildWorkshopOrderPendingListRow(
     createPayload,
     orderNo: '',
     customer: getWorkshopCustomerDisplayName({ customer: vehicle.customer } as WorkshopOrder),
-    vehicle: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+    vehicle: `${formatVehicleLabel(vehicle)}`,
     openedAt: '',
     status: 'SCHEDULED',
   }

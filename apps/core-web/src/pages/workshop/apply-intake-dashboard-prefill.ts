@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { Vehicle } from '@/api/types'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
@@ -34,7 +35,7 @@ export function applyIntakeDashboardPrefill({
     if (!customerId) return 'pending'
     setSelectedVehicle({
       id: vehicle.id,
-      description: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+      description: `${formatVehicleLabel(vehicle)}`,
       customerId,
     })
     return 'applied'

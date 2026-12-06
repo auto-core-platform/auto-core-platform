@@ -150,8 +150,9 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
             <div className='min-w-0'>
               <p className='break-words font-medium'>{line.description}</p>
               <p className='text-xs text-slate-500'>
-                {formatQuantity(line.quantity)} × {formatMoney(line.unit_price)}
-                {showGross ? ` ${t('publicEstimateApproval.gross')}` : ` ${t('publicEstimateApproval.net')}`}
+                {showGross
+                  ? formatQuantity(line.quantity)
+                  : `${formatQuantity(line.quantity)} × ${formatMoney(line.unit_price)} ${t('publicEstimateApproval.net')}`}
               </p>
             </div>
             <span className='shrink-0 tabular-nums'>{formatMoney(showGross ? line.gross : line.net)}</span>
