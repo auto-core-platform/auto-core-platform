@@ -262,7 +262,7 @@ function SuggestionCard({
       </div>
 
       {otherInvoice ? (
-        <p className="mt-2 text-sm font-medium text-destructive" role="alert" data-reference-conflict>
+        <p className="mt-2 text-sm font-medium text-destructive" role="status" data-reference-conflict>
           {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
         </p>
       ) : null}

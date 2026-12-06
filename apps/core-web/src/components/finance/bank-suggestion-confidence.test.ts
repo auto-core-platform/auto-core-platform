@@ -20,34 +20,39 @@ function suggestion(invoiceNumber: string, codes: string[]): BankSuggestion {
 }
 
 describe('assessBankSuggestion', () => {
-  it('rates invoice number in reference without conflict as SURE', () => {
-    const result = assessBankSuggestion(suggestion('RE-2026-0042', ['INVOICE_NO_IN_REFERENCE']), 'Rechnung RE-2026-0042')
-    expect(result).toEqual({ confidence: 'SURE', hasReferenceConflict: false })
+  it.each([
+    ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'Rechnung RE-2026-0042', 'SURE', false],
+    ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0042 Auftrag WO-2026-0017', 'SURE', false],
+    ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'Anzahlung KV-2026-0012 / RE-2026-0042', 'SURE', false],
+    ['RE-1', ['AMOUNT_EXACT', 'NAME_SIMILAR'], 'Danke', 'CHECK', false],
+    ['RE-1', ['AMOUNT_EXACT', 'IBAN_SEEN_BEFORE'], null, 'CHECK', false],
+    ['RE-1', ['NAME_SIMILAR'], 'Anzahlung Winterreifen', 'WEAK', false],
+    ['RE-1', ['AMOUNT_EXACT'], 'Werkstatt Danke', 'WEAK', false],
+    ['RE-2026-0010', ['NAME_SIMILAR'], 'RE-2026-0009 Anzahlung', 'WEAK', true],
+    ['RE-2026-0010', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0010 und RE-2026-0009', 'WEAK', true],
+  ])('%s %j with reference %j -> %s (conflict %s)', (number, codes, reference, confidence, conflict) => {
+    expect(assessBankSuggestion(suggestion(number, codes), reference)).toEqual({
+      confidence,
+      hasReferenceConflict: conflict,
+    })
   })
 
-  it('rates amount plus name or IBAN as CHECK', () => {
-    expect(assessBankSuggestion(suggestion('RE-1', ['AMOUNT_EXACT', 'NAME_SIMILAR']), 'Danke').confidence).toBe('CHECK')
-    expect(assessBankSuggestion(suggestion('RE-1', ['AMOUNT_EXACT', 'IBAN_SEEN_BEFORE']), null).confidence).toBe('CHECK')
-  })
-
-  it('rates name-only or amount-only as WEAK', () => {
-    expect(assessBankSuggestion(suggestion('RE-1', ['NAME_SIMILAR']), 'Anzahlung Winterreifen').confidence).toBe('WEAK')
-    expect(assessBankSuggestion(suggestion('RE-1', ['AMOUNT_EXACT']), 'Werkstatt Danke').confidence).toBe('WEAK')
-  })
-
-  it('flags a different invoice number in the reference as conflict and WEAK', () => {
-    const result = assessBankSuggestion(suggestion('RE-2026-0010', ['NAME_SIMILAR']), 'RE-2026-0009 Anzahlung')
-    expect(result).toEqual({ confidence: 'WEAK', hasReferenceConflict: true })
+  it('names the conflicting invoice number', () => {
     expect(findOtherInvoiceNumber('RE-2026-0009 Anzahlung', 'RE-2026-0010')).toBe('RE-2026-0009')
   })
 })
 
 describe('canConfirmWithEnter', () => {
-  it('blocks weak suggestions unless explicitly selected', () => {
-    const weak = { confidence: 'WEAK' as const, hasReferenceConflict: false }
-    expect(canConfirmWithEnter(weak, false)).toBe(false)
-    expect(canConfirmWithEnter(weak, true)).toBe(true)
-    expect(canConfirmWithEnter({ confidence: 'CHECK', hasReferenceConflict: false }, false)).toBe(true)
+  it.each([
+    ['WEAK', false, false],
+    ['WEAK', true, true],
+    ['CHECK', false, true],
+    ['SURE', false, true],
+  ] as const)('%s explicit=%s -> %s', (confidence, explicit, expected) => {
+    expect(canConfirmWithEnter({ confidence, hasReferenceConflict: false }, explicit)).toBe(expected)
+  })
+
+  it('never confirms without a suggestion', () => {
     expect(canConfirmWithEnter(null, true)).toBe(false)
   })
 })

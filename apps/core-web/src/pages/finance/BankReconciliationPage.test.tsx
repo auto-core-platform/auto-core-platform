@@ -336,7 +336,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     expect(await screen.findByText('RE-2026-0010')).toBeInTheDocument()
     expect(screen.queryByText(deFinance.bankReconciliation.topSuggestionBadge)).not.toBeInTheDocument()
     expect(screen.getByText(deFinance.bankReconciliation.confidence.weak)).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('RE-2026-0009')
+    expect(screen.getByRole('status')).toHaveTextContent('RE-2026-0009')
 
     fireEvent.keyDown(document, { key: 'Enter' })
     expect(infoSpy).toHaveBeenCalledWith(
