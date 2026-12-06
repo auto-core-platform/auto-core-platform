@@ -40,7 +40,7 @@ describe('WorkshopKpiDashboardWidget', () => {
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
     expect(screen.queryAllByText('Workshop diesen Monat')).toHaveLength(0)
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.anything(), false)
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.anything(), false, { cardTimeout: true })
   })
 
   it('shows an error with retry, not the empty text, when loading fails', async () => {
@@ -72,5 +72,25 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
+  })
+
+  it('WHEN only the previous month fails THEN a hint with a retry for just that query is shown', () => {
+    const refetch = vi.fn()
+    const previousRefetch = vi.fn()
+    const totals = { utilisation_percent: '80', productivity_percent: '90' }
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useWorkshopKpiReport)
+      .mockReturnValue({ isLoading: false, isError: false, data: { totals }, refetch } as never)
+      .mockReturnValueOnce({ isLoading: false, isError: false, data: { totals }, refetch } as never)
+      .mockReturnValueOnce({ isLoading: false, isError: true, data: undefined, refetch: previousRefetch } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(screen.getByText('Vormonat konnte nicht geladen werden')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(previousRefetch).toHaveBeenCalledTimes(1)
+    expect(refetch).not.toHaveBeenCalled()
   })
 })

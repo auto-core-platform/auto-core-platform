@@ -194,10 +194,8 @@ export async function fetchWidgetRows(apiUrl: string, sourceKey: string): Promis
     const rows = extractRows(payload)
     return { rows, total: extractTotal(payload, rows.length) }
   } catch (error: unknown) {
-    if (isAbortError(error)) {
-      console.warn(`Fetch for widget ${sourceKey} timed out after 10s`)
-      return { rows: [], total: 0 }
-    }
+    // A timeout is a load failure (error state with retry), never "no data".
+    if (isAbortError(error)) throw new Error(`Fetch for widget ${sourceKey} timed out after 10s`, { cause: error })
     throw error
   } finally {
     clearTimeout(timeoutId)
