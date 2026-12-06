@@ -668,6 +668,35 @@ describe('Vehicle parties (e2e)', () => {
       expect(rows[0]?.valid_to?.toISOString().slice(0, 10)).toBe(today);
     });
 
+    it('an explicitly ended owner who is still the main contact gets no second period on the next change', async () => {
+      const alice = await newCustomer(tenantA, 'Alice');
+      const bob = await newCustomer(tenantA, 'Bob');
+      const vehicle = await newVehicle(tenantA);
+      const created = await api(tenantA)
+        .post(`/api/vehicles/${vehicle.id}/parties`)
+        .send({ customer_id: alice.id, role: 'OWNER', valid_from: yearAgo })
+        .expect(201);
+      await api(tenantA)
+        .patch(`/api/vehicles/${vehicle.id}/parties/${created.body.id}`)
+        .send({ valid_to: monthAgo })
+        .expect(200);
+
+      await api(tenantA)
+        .patch(`/api/vehicles/${vehicle.id}`)
+        .send({ customer_id: bob.id })
+        .expect(200);
+
+      const aliceRows = await tenantA.prisma.vehicleParty.findMany({
+        where: {
+          tenant_id: tenantA.tenantId,
+          vehicle_id: vehicle.id,
+          customer_id: alice.id,
+        },
+      });
+      expect(aliceRows).toHaveLength(1);
+      expect(aliceRows[0]?.valid_to?.toISOString().slice(0, 10)).toBe(monthAgo);
+    });
+
     it('the backfill adds an open OWNER per tenant only to vehicles without owner history', async () => {
       const aliceA = await newCustomer(tenantA, 'AliceA');
       const aliceB = await newCustomer(tenantB, 'AliceB');

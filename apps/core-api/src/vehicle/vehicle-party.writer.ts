@@ -289,18 +289,19 @@ async function handOverOwner(
   }
 }
 
-/** The day the last OWNER or PREVIOUS_OWNER row ended; the legacy contact starts there. */
-function latestOwnerSlotEnd(intervals: PartyInterval[]): string | null {
-  const ends = intervals
+/** The OWNER or PREVIOUS_OWNER row that ended last; the legacy contact starts where it ends. */
+function latestOwnerSlotRow(intervals: PartyInterval[]): PartyInterval | null {
+  const ended = intervals
     .filter(
       (row) =>
-        row.role === VehiclePartyRole.OWNER ||
-        row.role === VehiclePartyRole.PREVIOUS_OWNER,
+        (row.role === VehiclePartyRole.OWNER ||
+          row.role === VehiclePartyRole.PREVIOUS_OWNER) &&
+        row.valid_to !== null,
     )
-    .map((row) => row.valid_to)
-    .filter((end): end is string => end !== null)
-    .sort();
-  return ends.at(-1) ?? null;
+    .sort((left, right) =>
+      (left.valid_to ?? '').localeCompare(right.valid_to ?? ''),
+    );
+  return ended.at(-1) ?? null;
 }
 
 /**
@@ -323,7 +324,12 @@ async function archiveLegacyContact(
     return;
   }
   const intervals = timeline.map(toPartyInterval);
-  const legacyStart = latestOwnerSlotEnd(intervals);
+  const lastEnded = latestOwnerSlotRow(intervals);
+  // The contact is only left over from an owner that was ended explicitly: no second period.
+  if (lastEnded?.customer_id === previous) {
+    return;
+  }
+  const legacyStart = lastEnded?.valid_to ?? null;
   if (legacyStart !== null && legacyStart >= ctx.today) {
     return;
   }

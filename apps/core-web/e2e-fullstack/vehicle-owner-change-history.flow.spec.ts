@@ -45,9 +45,10 @@ test.describe('Full-stack vehicle owner change on a legacy vehicle (AUT-1752)', 
     await dialog.getByRole('button', { name: vehiclesDe.detail.changeCustomerDialog.save }).click()
     expect((await saved).ok()).toBeTruthy()
 
-    await page.getByRole('button', { name: 'Verlauf (1)' }).click()
+    await page.getByRole('button', { name: vehiclesDe.parties.historyToggle.replace('{{count}}', '1') }).click()
     const history = page.getByRole('row', { name: new RegExp(fixture.legacyPreviousCustomerLabel) })
     await expect(history).toBeVisible()
+    await history.scrollIntoViewIfNeeded()
     await expect(page.getByText(vehiclesDe.parties.historyEmpty)).toHaveCount(0)
     await testInfo.attach('vehicle-parties-history-previous-customer-de', {
       body: await page.screenshot(),

@@ -104,6 +104,27 @@ describe('setOwnerInTx', () => {
     },
   );
 
+  it.each(['OWNER', 'PREVIOUS_OWNER'])(
+    'does not invent a second period when the ended %s row belongs to the same customer',
+    async (role) => {
+      const tx = buildTx([]);
+      const history = row({
+        role,
+        customer_id: 'cust-a',
+        valid_to: day('2026-10-01'),
+      });
+      tx.vehicleParty.findMany.mockResolvedValue([history]);
+      tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+      await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+      expect(tx.vehicleParty.create).toHaveBeenCalledTimes(1);
+      expect(tx.vehicleParty.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ customer_id: 'cust-b' }),
+      });
+    },
+  );
+
   it('skips the legacy contact when prior history already ends today', async () => {
     const tx = buildTx([]);
     const history = row({
