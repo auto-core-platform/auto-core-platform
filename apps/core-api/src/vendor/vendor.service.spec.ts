@@ -85,6 +85,25 @@ describe('VendorService', () => {
     await expect(service.remove('v-1')).rejects.toThrow(BadRequestException);
   });
 
+  it('counts links tenant-wide (no site filter) and reports kind and count', async () => {
+    mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+    mockPrisma.purchaseOrder.count.mockResolvedValue(2);
+    mockPrisma.purchaseInvoice.count.mockResolvedValue(0);
+    mockPrisma.vehiclePurchase.count.mockResolvedValue(1);
+    mockPrisma.vendorArticle.count.mockResolvedValue(0);
+
+    await expect(service.remove('v-1')).rejects.toThrow(
+      '2 purchase order(s), 1 vehicle purchase(s)',
+    );
+    expect(mockPrisma.purchaseOrder.count).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', vendor_id: 'v-1' },
+    });
+    expect(mockPrisma.vehiclePurchase.count).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', vendor_id: 'v-1' },
+    });
+    expect(mockPrisma.vendor.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('blocks delete when vendor articles are linked', async () => {
     mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.purchaseOrder.count.mockResolvedValue(0);
@@ -102,7 +121,10 @@ describe('VendorService', () => {
 
   describe('getArticles', () => {
     it('returns vendor articles with tenant and vendor scoping', async () => {
-      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1', tenant_id: 'tenant-1' });
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        tenant_id: 'tenant-1',
+      });
       mockPrisma.vendorArticle.findMany.mockResolvedValue([
         {
           id: 'va-1',
@@ -139,7 +161,9 @@ describe('VendorService', () => {
 
     it('throws not found when vendor does not exist for tenant', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue(null);
-      await expect(service.getArticles('missing')).rejects.toThrow(NotFoundException);
+      await expect(service.getArticles('missing')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

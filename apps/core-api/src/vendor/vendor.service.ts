@@ -177,7 +177,6 @@ export class VendorService {
 
   async remove(id: string): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
     });
@@ -185,34 +184,40 @@ export class VendorService {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
 
+    // Vendors are tenant-wide: links are counted across all sites.
     const [
       purchaseOrdersCount,
       purchaseInvoicesCount,
       vehiclePurchasesCount,
       vendorArticlesCount,
     ] = await Promise.all([
+      // site-scope-exempt: vendors are tenant-wide, so delete checks span all sites
       this.prisma.purchaseOrder.count({
-        where: { tenant_id: tenantId, site_id: siteId, vendor_id: id },
+        where: { tenant_id: tenantId, vendor_id: id },
       }),
       this.prisma.purchaseInvoice.count({
         where: { tenant_id: tenantId, vendor_id: id },
       }),
+      // site-scope-exempt: vendors are tenant-wide, so delete checks span all sites
       this.prisma.vehiclePurchase.count({
-        where: { tenant_id: tenantId, site_id: siteId, vendor_id: id },
+        where: { tenant_id: tenantId, vendor_id: id },
       }),
       this.prisma.vendorArticle.count({
         where: { tenant_id: tenantId, vendor_id: id },
       }),
     ]);
 
-    if (
-      purchaseOrdersCount > 0 ||
-      purchaseInvoicesCount > 0 ||
-      vehiclePurchasesCount > 0 ||
-      vendorArticlesCount > 0
-    ) {
+    const links = [
+      [purchaseOrdersCount, 'purchase order(s)'],
+      [purchaseInvoicesCount, 'purchase invoice(s)'],
+      [vehiclePurchasesCount, 'vehicle purchase(s)'],
+      [vendorArticlesCount, 'vendor article mapping(s)'],
+    ]
+      .filter(([count]) => (count as number) > 0)
+      .map(([count, label]) => `${count} ${label}`);
+    if (links.length > 0) {
       throw new BadRequestException(
-        'Vendor cannot be deleted because purchase orders, purchase invoices, vehicle purchases, or vendor article mappings are linked.',
+        `Vendor cannot be deleted because it is linked to: ${links.join(', ')}.`,
       );
     }
 
