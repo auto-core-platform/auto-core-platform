@@ -14,8 +14,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
-
-jest.setTimeout(60000);
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 
 const STOCK = '/api/vehicle-stock';
 const YEAR = new Date().getUTCFullYear();
@@ -43,6 +42,7 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
   };
 
   beforeAll(async () => {
+    stubFirebaseAdminAuthForCustomClaimsE2e();
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -70,21 +70,37 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     await teardownTestApp(app);
   });
 
-  const denied: Array<
-    [string, 'get' | 'post' | 'patch', string, Record<string, unknown>?]
-  > = [
-    ['list', 'get', `${STOCK}?page=1`],
-    ['capped count', 'get', `${STOCK}/capped-count`],
-    ['stock age report', 'get', `${STOCK}/reports/stock-age`],
-    ['margin report', 'get', MARGIN],
-    ['gewaehrleistung due', 'get', `${STOCK}/gewaehrleistung-due`],
-    ['detail', 'get', `${STOCK}/${VEHICLE_ID}`],
-    ['patch', 'patch', `${STOCK}/${VEHICLE_ID}`, {}],
-    ['move site', 'post', `${STOCK}/${VEHICLE_ID}/move-site`, {}],
+  const denied: Array<{
+    name: string;
+    method: 'get' | 'post' | 'patch';
+    url: string;
+    body?: Record<string, unknown>;
+  }> = [
+    { name: 'list', method: 'get', url: `${STOCK}?page=1` },
+    { name: 'capped count', method: 'get', url: `${STOCK}/capped-count` },
+    {
+      name: 'stock age report',
+      method: 'get',
+      url: `${STOCK}/reports/stock-age`,
+    },
+    { name: 'margin report', method: 'get', url: MARGIN },
+    {
+      name: 'gewaehrleistung due',
+      method: 'get',
+      url: `${STOCK}/gewaehrleistung-due`,
+    },
+    { name: 'detail', method: 'get', url: `${STOCK}/${VEHICLE_ID}` },
+    { name: 'patch', method: 'patch', url: `${STOCK}/${VEHICLE_ID}`, body: {} },
+    {
+      name: 'move site',
+      method: 'post',
+      url: `${STOCK}/${VEHICLE_ID}/move-site`,
+      body: {},
+    },
   ];
 
   describe.each(['ACCOUNTING', 'TECH'] as const)('role %s', (role) => {
-    it.each(denied)('refuses %s with 403', async (_n, method, url, body) => {
+    it.each(denied)('refuses $name with 403', async ({ method, url, body }) => {
       const res = await call(method, url, bearers[role], body).expect(403);
       expect(res.body).toMatchObject({ statusCode: 403 });
     });
@@ -92,9 +108,11 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
 
   it('keeps access for OWNER per operation table', async () => {
     await call('get', `${STOCK}?page=1`, bearers.OWNER).expect(200);
-    await call('get', `${STOCK}/gewaehrleistung-due`, bearers.OWNER).expect(
-      200,
-    );
+    await call(
+      'get',
+      `${STOCK}/gewaehrleistung-due?endsWithinDays=30`,
+      bearers.OWNER,
+    ).expect(200);
     await call('get', MARGIN, bearers.OWNER).expect(200);
   });
 });
