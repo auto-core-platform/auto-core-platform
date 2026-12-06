@@ -159,6 +159,20 @@
         "saved": "Gespeichert",
         "error": "Speichern fehlgeschlagen"
       }
+    },
+    "confirm": {
+      "title": "Rechnung ausstellen?",
+      "vehicle": "Fahrzeug",
+      "tradeIn": "Inzahlungnahme",
+      "warranty": "Gewährleistung",
+      "warrantyWithGuarantee": "gesetzlich + {{months}} Monate Garantie",
+      "warrantyConsumer": "gesetzlich (Verbraucher)",
+      "warrantyStatutory": "gesetzlich",
+      "none": "–",
+      "missingHandover": "Warnung: Übergabedatum fehlt.",
+      "missingFirstRegistration": "Warnung: Erstzulassung fehlt.",
+      "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
+      "confirmLabel": "Ausstellen bestätigen"
     }
   },
   "reports": {

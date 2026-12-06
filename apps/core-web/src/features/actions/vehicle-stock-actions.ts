@@ -58,6 +58,8 @@ export type VehicleSaleActionRecord = {
   isFinalizing: boolean
   isDownloading: boolean
   isSaving: boolean
+  /** Pre-built summary lines for the finalize confirmation. */
+  confirmSummary?: string
 }
 
 export type VehicleSaleActionContext = {
@@ -246,6 +248,11 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     isEnabled: (record) =>
       Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving,
     whenUnavailable: 'disable',
+    confirm: (record) => ({
+      title: t('sale.confirm.title'),
+      description: record.confirmSummary ?? t('sale.confirm.irreversible'),
+      confirmLabel: t('sale.confirm.confirmLabel'),
+    }),
     run: (_record, { onFinalize }) => onFinalize(),
   }
 

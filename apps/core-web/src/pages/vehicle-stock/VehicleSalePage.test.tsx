@@ -1,3 +1,4 @@
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -90,6 +91,20 @@ function asMock(fn: unknown) {
   return fn as ReturnType<typeof vi.fn>
 }
 
+/** Finalize opens a confirmation first; the sale is only invoiced after it is confirmed. */
+function openFinalizeConfirm() {
+  fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+}
+
+function confirmFinalize() {
+  fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.confirm.confirmLabel }))
+}
+
+function clickFinalizeAndConfirm() {
+  openFinalizeConfirm()
+  confirmFinalize()
+}
+
 describe('VehicleSalePage NoVA preview boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -108,6 +123,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     sessionCapabilities.value = enabled === null ? null : { nova: enabled, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
       </MemoryRouter>,
     )
@@ -124,6 +140,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
   it('keeps the margin-sale update payload unchanged when the NoVA preview is used', async () => {
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -169,6 +186,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
 
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -178,7 +196,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     fireEvent.change(screen.getByLabelText(deVehicleStock.sale.handoverDate), {
       target: { value: '2026-10-08' },
     })
-    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+    clickFinalizeAndConfirm()
 
     await act(async () => {
       await Promise.resolve()
@@ -206,6 +224,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
 
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
           <Route path="/sales/invoices/:id" element={<h1>Invoice route</h1>} />
@@ -215,7 +234,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     const finalizeButton = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
     expect(finalizeButton).not.toHaveAttribute('aria-busy', 'true')
 
-    fireEvent.click(finalizeButton)
+    clickFinalizeAndConfirm()
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
 
     expect(finalizeSale).toHaveBeenCalledTimes(1)
@@ -246,6 +265,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
 
     const { rerender } = render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -258,6 +278,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     renderedSale = { ...renderedSale, sale_price: 14500 }
     rerender(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -287,6 +308,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
 
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -327,7 +349,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
       await Promise.resolve()
     })
     expect(finalizeButton).toBeEnabled()
-    fireEvent.click(finalizeButton)
+    clickFinalizeAndConfirm()
     await act(async () => { await Promise.resolve() })
     expect(finalizeSale).toHaveBeenCalledWith('sale-1')
   })
@@ -335,6 +357,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
   it('defaults a private buyer to consumer and requires explicit agreement for shortening', () => {
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -362,6 +385,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     } })
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -380,6 +404,7 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     } })
     render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -414,6 +439,7 @@ describe('VehicleSalePage Kaufvertrag PDF and Garantie', () => {
   function renderSalePage(path = '/vehicle-stock/sales/sale-1') {
     return render(
       <MemoryRouter initialEntries={[path]}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -631,6 +657,7 @@ describe('VehicleSalePage trade-in', () => {
   function renderSalePage() {
     return render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -724,8 +751,9 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.change(screen.getByLabelText(ti.model), { target: { value: 'Octavia' } })
     fireEvent.change(screen.getByLabelText(ti.year), { target: { value: '2016' } })
 
+    openFinalizeConfirm()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+      confirmFinalize()
       await vi.advanceTimersByTimeAsync(0)
     })
 
@@ -743,8 +771,9 @@ describe('VehicleSalePage trade-in', () => {
 
     fireEvent.change(screen.getByLabelText(ti.allowanceLabel), { target: { value: '5000' } })
 
+    openFinalizeConfirm()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+      confirmFinalize()
       await vi.advanceTimersByTimeAsync(0)
     })
 
@@ -769,8 +798,9 @@ describe('VehicleSalePage trade-in', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: ti.remove }))
     })
+    openFinalizeConfirm()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+      confirmFinalize()
       await vi.advanceTimersByTimeAsync(0)
     })
     expect(finalizeSale).not.toHaveBeenCalled()
@@ -801,8 +831,9 @@ describe('VehicleSalePage trade-in', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: ti.remove }))
     })
+    openFinalizeConfirm()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+      confirmFinalize()
       await vi.advanceTimersByTimeAsync(0)
     })
     await act(async () => {
@@ -874,6 +905,7 @@ describe('VehicleSalePage Gewährleistung after invoicing', () => {
   function renderSalePage() {
     return render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -962,6 +994,7 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
   function renderSalePage() {
     return render(
       <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
         <Routes>
           <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
         </Routes>
@@ -1054,8 +1087,9 @@ describe('VehicleSalePage Gewährleistung save feedback', () => {
     )
     renderSalePage()
 
+    openFinalizeConfirm()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }))
+      confirmFinalize()
       await vi.advanceTimersByTimeAsync(0)
     })
 

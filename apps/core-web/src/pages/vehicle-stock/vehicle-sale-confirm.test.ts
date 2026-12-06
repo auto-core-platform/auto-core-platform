@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
+import { buildVehicleSaleConfirmSummary, type VehicleSaleConfirmInput } from './vehicle-sale-confirm'
+
+const t = ((key: string, opts?: Record<string, unknown>) => {
+  const value = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], deVehicleStock)
+  return String(value).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(opts?.[name]))
+}) as Parameters<typeof buildVehicleSaleConfirmSummary>[0]
+
+const complete: VehicleSaleConfirmInput = {
+  vehicle: { year: 2019, make: 'VW', model: 'Golf', first_registration_date: '2019-03-01' },
+  customer: { first_name: 'Susi', last_name: 'Sorglos', company_name: null },
+  price: 24990,
+  handoverDate: '2026-12-10',
+  buyerIsConsumer: true,
+  garantieMonths: 12,
+  tradeIn: { make: 'Skoda', model: 'Octavia', purchase_price: 5000 },
+}
+
+describe('buildVehicleSaleConfirmSummary', () => {
+  it('lists vehicle, buyer, price, tax mode, trade-in, warranty and handover', () => {
+    const text = buildVehicleSaleConfirmSummary(t, complete)
+    expect(text).toContain('2019 VW Golf')
+    expect(text).toContain('Susi Sorglos')
+    expect(text).toContain('24.990')
+    expect(text).toContain(deVehicleStock.sale.preview.taxModeMarginScheme)
+    expect(text).toContain('Skoda Octavia')
+    expect(text).toContain('12 Monate Garantie')
+    expect(text).toContain(deVehicleStock.sale.confirm.irreversible)
+    expect(text).not.toContain(deVehicleStock.sale.confirm.missingHandover)
+    expect(text).not.toContain(deVehicleStock.sale.confirm.missingFirstRegistration)
+  })
+
+  it('warns about a missing handover date and first registration', () => {
+    const text = buildVehicleSaleConfirmSummary(t, {
+      ...complete,
+      handoverDate: '',
+      tradeIn: null,
+      garantieMonths: null,
+      vehicle: { ...complete.vehicle!, first_registration_date: null },
+    })
+    expect(text).toContain(deVehicleStock.sale.confirm.missingHandover)
+    expect(text).toContain(deVehicleStock.sale.confirm.missingFirstRegistration)
+    expect(text).toContain(deVehicleStock.sale.confirm.warrantyConsumer)
+  })
+})
