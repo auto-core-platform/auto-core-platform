@@ -426,6 +426,8 @@ test.describe('AUT-952: Kompakte Texte — no repeated OK badges or explanatory 
 
   // Scenario 5
   test('WHEN KVA, capacity, vehicles, transfers, invoices, export-ready and vehicle-data are opened at 375px in DE and EN THEN no explanatory subtitle is shown', async ({ page }) => {
+    // 14 page loads (7 pages x DE/EN) take ~33s on a loaded runner; the default 30s limit is too tight.
+    test.slow()
     await page.setViewportSize({ width: 375, height: 667 })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
       route.fulfill(json({ data: [], meta: { page_size: 25, next_cursor: null } })),
