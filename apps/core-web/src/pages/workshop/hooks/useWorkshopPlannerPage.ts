@@ -24,6 +24,7 @@ export function useWorkshopPlannerPage() {
     openings: query.openings,
     holidays: query.holidays,
     plannerTimezone: query.plannerTimezone,
+    bays: query.bays,
     performReschedule,
   })
 

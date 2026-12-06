@@ -228,7 +228,7 @@ export function PlannerDayGrid({
                     key={slot.start.toISOString()}
                     bayId={bay.id}
                     slot={slot}
-                    isPast={isPastPlannerSlot(slot.end, now)}
+                    isPast={isPastPlannerSlot(slot.start, now)}
                     onSlotClick={onSlotClick}
                   />
                 ))}

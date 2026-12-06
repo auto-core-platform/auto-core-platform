@@ -16,10 +16,42 @@ import {
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 
-export function loanerOverlapException(): ConflictException {
+export interface LoanerOverlapPeriod {
+  from: Date;
+  to: Date;
+}
+
+const LOANER_DISPLAY_TIME_ZONE = 'Europe/Vienna';
+
+const loanerPeriodFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: LOANER_DISPLAY_TIME_ZONE,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Locale-neutral `dd.MM.yyyy HH:mm` in the workshop time zone, used as client copy parameter. */
+export function formatLoanerPeriodBound(value: Date): string {
+  const parts = Object.fromEntries(
+    loanerPeriodFormat.formatToParts(value).map((p) => [p.type, p.value]),
+  );
+  return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
+}
+
+/** The body carries the booked period so the client copy can name it. */
+export function loanerOverlapException(
+  period?: LoanerOverlapPeriod,
+): ConflictException {
   return new ConflictException({
     code: LOANER_BOOKING_OVERLAP,
     message: 'The loaner vehicle already has an overlapping active booking.',
+    ...(period && {
+      bookedFrom: formatLoanerPeriodBound(period.from),
+      bookedTo: formatLoanerPeriodBound(period.to),
+    }),
   });
 }
 
@@ -38,11 +70,14 @@ export function loanerReturnBeforeHandoverException(): BadRequestException {
   });
 }
 
-export function loanerOdometerInInvalidException(): BadRequestException {
+export function loanerOdometerInInvalidException(
+  minOdometer?: number,
+): BadRequestException {
   return new BadRequestException({
     code: LOANER_ODOMETER_IN_INVALID,
     message:
       'Return odometer must be greater than or equal to handover odometer.',
+    ...(minOdometer !== undefined && { minOdometer: String(minOdometer) }),
   });
 }
 

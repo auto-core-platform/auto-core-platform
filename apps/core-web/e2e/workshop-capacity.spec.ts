@@ -94,7 +94,27 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number]) {
   }
 }
 
-function buildWeek(weekStart: string) {
+const UNASSIGNED_ORDER: DemoOrder = {
+  id: 'demo-901',
+  number: 'WO-DEMO-901',
+  status: 'INTAKE',
+  plate: 'W 901 XY',
+  hours: 0.4,
+  start: '2026-10-14T07:00:00.000Z',
+}
+
+function formatHoursDe(hours: number): string {
+  return `${String(Math.round(hours * 100) / 100).replace('.', ',')} h`
+}
+
+function dayBookedHours(weekDate: string): number {
+  return Object.values(DEMO_ORDERS).reduce(
+    (sum, byDay) => sum + (byDay[weekDate] ?? []).reduce((daySum, order) => daySum + order.hours, 0),
+    0,
+  )
+}
+
+function buildWeek(weekStart: string, withUnassigned = true) {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
     date: addDays(weekStart, index),
@@ -105,14 +125,37 @@ function buildWeek(weekStart: string) {
     timezone: 'Europe/Vienna',
     today: '2026-10-14',
     weekStart,
-    days: days.map(({ date, isClosed, openTime, closeTime, capacityHours, holidayName }) => ({
+    days: days.map(({ date, isClosed, openTime, closeTime, capacityHours, holidayName }, dayIndex) => ({
       date,
       isClosed,
       openTime,
       closeTime,
       capacityHours,
+      bookedHours: dayBookedHours(WEEK_DAYS[dayIndex].date) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
       holidayName,
     })),
+    unassigned: days.map((day, dayIndex) => {
+      const orders = withUnassigned && dayIndex === 2 ? [UNASSIGNED_ORDER] : []
+      return {
+        date: day.date,
+        capacityHours: 0,
+        bookedHours: orders.reduce((sum, order) => sum + order.hours, 0),
+        freeHours: 0,
+        isOverbooked: false,
+        orders: orders.map((order) => ({
+          orderId: order.id,
+          orderNumber: order.number,
+          status: order.status,
+          occupancyKind: 'BOOKING',
+          plate: order.plate,
+          plannedLaborHours: order.hours,
+          scheduledStartAt: order.start,
+          carriedOverFrom: null,
+          dayIndex: 1,
+          dayCount: 1,
+        })),
+      }
+    }),
     bays: ['Bay 1', 'Bay 2', 'Bay 3'].map((name, index) => ({
       id: `bay-demo-${index + 1}`,
       name,
@@ -127,7 +170,7 @@ function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-async function setupCapacityRoutes(page: Page, requestedUrls: string[]) {
+async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
     const url = new URL(route.request().url())
     requestedUrls.push(url.search)
@@ -135,7 +178,7 @@ async function setupCapacityRoutes(page: Page, requestedUrls: string[]) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildWeek(weekStart)),
+      body: JSON.stringify(buildWeek(weekStart, withUnassigned)),
     })
   })
 }
@@ -148,7 +191,7 @@ test.describe('Workshop capacity week board', () => {
     await corePage.navigate('/workshop/capacity')
 
     await expect(page.getByRole('heading', { name: C.page.title, exact: true })).toBeVisible()
-    await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', 'Bay 3'])
+    await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2', 'Bay 3'])
     await expect(page.getByText(C.cell.free.replace('{{hours}}', '3 h'), { exact: true })).toBeVisible()
     await expect(page.getByText(C.cell.fullyBooked, { exact: true })).toBeVisible()
     await expect(
@@ -160,6 +203,39 @@ test.describe('Workshop capacity week board', () => {
     await expect(chip).toHaveAttribute('href', '/workshop/orders/demo-101')
 
     await testInfo.attach('workshop-capacity-week', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('shows orders without a bay in their own row at the top', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [])
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    const row = page.getByTestId('capacity-unassigned-row')
+    await expect(row.getByRole('rowheader')).toHaveText(C.weekGrid.unassigned)
+    await expect(row.getByRole('link', { name: /WO-DEMO-901/ })).toHaveAttribute(
+      'href',
+      '/workshop/orders/demo-901',
+    )
+    await expect(page.getByText(C.weekGrid.dayBooked.replace('{{hours}}', formatHoursDe(dayBookedHours('2026-10-14') + UNASSIGNED_ORDER.hours)), { exact: true })).toBeVisible()
+
+    await testInfo.attach('capacity-unassigned-row-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('shows no unassigned row when every order has a bay', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [], false)
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', 'Bay 3'])
+    await expect(page.getByTestId('capacity-unassigned-row')).toHaveCount(0)
+
+    await testInfo.attach('capacity-no-unassigned-row-de-desktop', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })

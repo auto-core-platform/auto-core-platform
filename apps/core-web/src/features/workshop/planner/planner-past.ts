@@ -8,12 +8,12 @@ export function isPastPlannerDate(date: string, now: Date, timezone: string): bo
   return date < formatLocalDate(now, timezone)
 }
 
-/** True for a day-view slot that has already ended: it takes no drop and no booking. */
-export function isPastPlannerSlot(slotEnd: Date, now: Date): boolean {
-  return slotEnd.getTime() <= now.getTime()
-}
-
 /** True when a start lies before "now minus tolerance", i.e. the API would reject it. */
 export function isStartInPast(startIso: string, now: Date): boolean {
   return Date.parse(startIso) < now.getTime() - PLANNER_PAST_TOLERANCE_MS
+}
+
+/** True for a day-view slot the API would reject: same rule as the drop guard, so greying and drops agree. */
+export function isPastPlannerSlot(slotStart: Date, now: Date): boolean {
+  return isStartInPast(slotStart.toISOString(), now)
 }

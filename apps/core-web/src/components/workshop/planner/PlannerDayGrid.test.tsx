@@ -83,4 +83,32 @@ describe('PlannerDayGrid', () => {
     fireEvent.click(last)
     expect(onSlotClick).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    ['10:40Z, running slot started 10 min ago stays open', '2026-12-06T10:40:00.000Z', undefined],
+    ['10:50Z, running slot started 20 min ago is greyed like the drop guard', '2026-12-06T10:50:00.000Z', 'true'],
+  ])('%s (AUT-2062)', (_label, nowIso, expectedPast) => {
+    const date = '2026-12-06'
+    const timezone = 'Europe/Vienna'
+    const hours = { isClosed: false, openTime: '07:30', closeTime: '17:00' }
+    const slots = buildSlots(hours, 60, timezone, date)
+    render(
+      <MemoryRouter>
+        <PlannerDayGrid
+          bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+          date={date}
+          timezone={timezone}
+          hours={hours}
+          slots={slots}
+          bookings={[]}
+          onSlotClick={() => undefined}
+          now={new Date(nowIso)}
+        />
+      </MemoryRouter>,
+    )
+
+    // The slot 11:30 Vienna starts at 10:30Z.
+    const running = screen.getByTestId('planner-slot-bay-2__2026-12-06T10:30:00.000Z')
+    expect(running.dataset.past).toBe(expectedPast)
+  })
 })
