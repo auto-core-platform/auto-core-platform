@@ -504,6 +504,7 @@
     "PUBLIC_API_SITE_INVALID": "The site is missing or not active.",
     "PUBLIC_API_SLOT_UNAVAILABLE": "No bay is free for the requested time.",
     "PUBLIC_API_WRITE_DISABLED": "Public API write access is not enabled for this tenant.",
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "The quantity of a line with a purchase order item must be greater than 0.",
     "PUSH_MESSAGE_REJECTED": "The push provider rejected the message as invalid",
     "PUSH_PROVIDER_UNAVAILABLE": "Push provider unavailable.",
     "READY_EMAIL_BLOCKED": "The ready notice cannot be sent until customer contact details are complete.",

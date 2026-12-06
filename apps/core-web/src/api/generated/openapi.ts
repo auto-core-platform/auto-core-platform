@@ -1907,6 +1907,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_searchCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/confirm": {
         parameters: {
             query?: never;
@@ -7669,6 +7685,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scanner-integrations/duplicate-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_listDuplicateWrites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scanner-integrations/{id}/requests": {
         parameters: {
             query?: never;
@@ -9943,6 +9975,17 @@ export interface components {
         };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+        };
+        BankCandidateDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            customerName: string;
+            outstandingAmount: string;
+            suggestedAmount: string;
+        };
+        BankCandidatesDto: {
+            data: components["schemas"]["BankCandidateDto"][];
         };
         ConfirmBankAllocationDto: {
             /** Format: uuid */
@@ -16989,6 +17032,29 @@ export interface components {
              */
             userId: string;
         };
+        ScannerDuplicateWriteEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            operation: string;
+            userEmail: string;
+            /** Format: uuid */
+            catalogItemId: string;
+            articleNumber: string;
+            articleName: string;
+            quantity: string;
+            /** Format: date-time */
+            committedAt: string;
+            /** Format: date-time */
+            earlierCommittedAt: string | null;
+            /** Format: uuid */
+            movementGroupId: string | null;
+        };
+        ScannerDuplicateWritePageResponseDto: {
+            data: components["schemas"]["ScannerDuplicateWriteEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
         ScannerRequestLogEntryResponseDto: {
             /** Format: uuid */
             id: string;
@@ -20731,6 +20797,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankSuggestionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_searchCandidates: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCandidatesDto"];
                 };
             };
         };
@@ -32087,6 +32176,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_listDuplicateWrites: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerDuplicateWritePageResponseDto"];
                 };
             };
         };

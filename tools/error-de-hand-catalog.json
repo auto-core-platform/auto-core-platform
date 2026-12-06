@@ -504,6 +504,7 @@
   "SCANNER_STORAGE_UNKNOWN": "Der Lagerort ist dem Scanner nicht zugeordnet.",
   "SCANNER_SITE_NOT_ALLOWED": "Der zugeordnete Benutzer hat keinen Zugriff auf den Standort dieses Lagerorts.",
   "SCANNER_USER_NOT_LINKED": "Dieser Scanner-Benutzer ist keinem aktiven Benutzer zugeordnet.",
+  "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": "Die Menge einer Position mit Bestellbezug muss größer als 0 sein.",
   "WEBHOOK_URL_NOT_ALLOWED": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
   "WEBHOOK_ENDPOINT_REVOKED": "Dieser Webhook-Endpunkt wurde widerrufen.",
   "EMPLOYEE_USER_ALREADY_LINKED": "Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.",

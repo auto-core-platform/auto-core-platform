@@ -428,6 +428,7 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
         ['post', `${base}/rotate`],
         ['post', `${base}/revoke`],
         ['get', `${base}/requests`],
+        ['get', '/scanner-integrations/duplicate-writes'],
         ['post', `${base}/installations`, { installationId: randomUUID() }],
         ['delete', `${base}/installations/${uuid}`],
         [
@@ -442,7 +443,7 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
     };
 
     it('covers every route of the controller', () => {
-      expect(routes(randomUUID())).toHaveLength(13);
+      expect(routes(randomUUID())).toHaveLength(14);
     });
 
     it.each([

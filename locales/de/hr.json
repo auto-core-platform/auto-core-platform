@@ -198,7 +198,9 @@
       "notePlaceholder": "Optionale Notiz",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
-      "saving": "Speichern…"
+      "saving": "Speichern…",
+      "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
+      "holidaysSetup": "Feiertage einrichten"
     },
     "grid": {
       "employee": "Mitarbeiter",
