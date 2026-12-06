@@ -806,7 +806,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List legal entities (OWNER/ADMIN, includes inactive by default) */
+        /** List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default) */
         get: operations["LegalEntityController_listLegalEntities"];
         put?: never;
         /** Create a legal entity (OWNER/ADMIN) */
@@ -842,7 +842,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a legal entity (OWNER/ADMIN) */
+        /** Get a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getLegalEntity"];
         put?: never;
         post?: never;
@@ -1982,6 +1982,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dunning/customers/{customerId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DunningBlockController_setCustomerBlock"];
+        post?: never;
+        delete: operations["DunningBlockController_clearCustomerBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dunning/invoices/{invoiceId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DunningBlockController_setInvoiceBlock"];
+        post?: never;
+        delete: operations["DunningBlockController_clearInvoiceBlock"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9985,6 +10017,19 @@ export interface components {
             data: components["schemas"]["BankTransactionItemDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        /** @enum {string} */
+        DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: Record<string, never> | null;
+        };
+        DunningBlockStateDto: {
+            blocked: boolean;
+            reason: components["schemas"]["DunningBlockReason"] | null;
+            /** @description YYYY-MM-DD */
+            blockUntil: Record<string, never> | null;
+        };
         CreateBrandDto: {
             name: string;
             isVehicleMake: boolean;
@@ -14452,8 +14497,9 @@ export interface components {
             id: string;
             quantity: string;
             countedAt: string;
-            countedByUserId?: Record<string, never> | null;
-            installationId?: Record<string, never> | null;
+            countedByUserId?: string | null;
+            countedByUserName?: string | null;
+            installationId?: string | null;
             ledgerSeqAtCount: string;
         };
         InventoryCountLineResponseDto: {
@@ -14464,19 +14510,21 @@ export interface components {
             locationId: string;
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
-            expectedQtySnapshot?: Record<string, never> | null;
+            expectedQtySnapshot?: string | null;
+            /** @description Catalog cost price; values the difference. */
+            unitCost?: string | null;
             addedOnScanner: boolean;
-            countedQty?: Record<string, never> | null;
+            countedQty?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
             id: string;
             countNumber: string;
             siteId: string;
-            description?: Record<string, never> | null;
+            description?: string | null;
             /** @enum {string} */
             scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
-            rootLocationId?: Record<string, never> | null;
+            rootLocationId?: string | null;
             itemIds: string[];
             effectiveDate: string;
             blindCount: boolean;
@@ -14484,11 +14532,13 @@ export interface components {
             status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
             version: number;
             finishedCounterIds: string[];
-            openedAt?: Record<string, never> | null;
-            completedAt?: Record<string, never> | null;
-            postedAt?: Record<string, never> | null;
-            cancelledAt?: Record<string, never> | null;
+            openedAt?: string | null;
+            completedAt?: string | null;
+            postedAt?: string | null;
+            cancelledAt?: string | null;
             createdAt: string;
+            lineCount: number;
+            countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
         };
         CreateInventoryCountDto: {
@@ -20767,6 +20817,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListBankTransactionsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_setCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDunningBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_clearCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_setInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDunningBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_clearInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
                 };
             };
         };

@@ -33,7 +33,6 @@ export class LegalEntityService {
    * caller explicitly passes `includeInactive=false`.
    */
   async listLegalEntities(includeInactive = true) {
-    assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const entities = await this.prisma.legalEntity.findMany({
       where: {
@@ -47,7 +46,6 @@ export class LegalEntityService {
   }
 
   async getLegalEntity(id: string) {
-    assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const entity = await this.prisma.legalEntity.findFirst({
       where: { id, tenant_id: tenantId },

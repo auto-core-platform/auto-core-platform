@@ -9,9 +9,16 @@ export const INVENTORY_COUNT_INCLUDE = {
   lines: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
-      catalog_item: { select: { sku: true, name: true } },
+      catalog_item: { select: { sku: true, name: true, cost_price: true } },
       location: { select: { code: true } },
-      entries: { orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }] },
+      entries: {
+        orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          counted_by: {
+            select: { firstName: true, lastName: true, email: true },
+          },
+        },
+      },
     },
   },
 } satisfies Prisma.InventoryCountInclude;
@@ -32,6 +39,15 @@ function isExpectedHidden(count: InventoryCountWithLines): boolean {
   );
 }
 
+function userLabel(user: {
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+}): string {
+  const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+  return name || user.email;
+}
+
 function serializeEntry(
   entry: LineRow['entries'][number],
 ): InventoryCountEntryResponseDto {
@@ -40,6 +56,7 @@ function serializeEntry(
     quantity: entry.quantity.toString(),
     countedAt: entry.counted_at.toISOString(),
     countedByUserId: entry.counted_by_user_id,
+    countedByUserName: entry.counted_by ? userLabel(entry.counted_by) : null,
     installationId: entry.installation_id,
     ledgerSeqAtCount: entry.ledger_seq_at_count.toString(),
   };
@@ -59,14 +76,22 @@ function serializeLine(
     expectedQtySnapshot: hideExpected
       ? null
       : line.expected_qty_snapshot.toString(),
+    unitCost: line.catalog_item.cost_price?.toString() ?? null,
     addedOnScanner: line.added_on_scanner,
     countedQty: line.counted_qty?.toString() ?? null,
     entries: line.entries.map(serializeEntry),
   };
 }
 
+/** Line totals of a list row, whose lines are not loaded. */
+export interface InventoryCountProgress {
+  lineCount: number;
+  countedLineCount: number;
+}
+
 export function serializeInventoryCount(
   count: InventoryCountWithLines,
+  progress?: InventoryCountProgress,
 ): InventoryCountResponseDto {
   const hideExpected = isExpectedHidden(count);
   return {
@@ -87,6 +112,10 @@ export function serializeInventoryCount(
     postedAt: count.posted_at?.toISOString() ?? null,
     cancelledAt: count.cancelled_at?.toISOString() ?? null,
     createdAt: count.createdAt.toISOString(),
+    lineCount: progress?.lineCount ?? count.lines.length,
+    countedLineCount:
+      progress?.countedLineCount ??
+      count.lines.filter((line) => line.counted_qty !== null).length,
     lines: count.lines.map((line) => serializeLine(line, hideExpected)),
   };
 }
