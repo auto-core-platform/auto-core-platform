@@ -156,15 +156,16 @@ function usePagedTenants(
 function TenantStatusRow({
   tenant,
   isPending,
-  isOwnTenant,
+  activeTenantId,
   onConfirm,
 }: {
   tenant: PlatformTenant
   isPending: boolean
-  isOwnTenant: boolean
+  activeTenantId: string | undefined
   onConfirm: (nextIsActive: boolean) => Promise<boolean>
 }) {
   const { t } = useTranslation('platform')
+  const isOwnTenant = tenant.id === activeTenantId
   return (
     <div className='mt-6 flex items-center justify-between gap-3 border-t border-border pt-4'>
       <div className='flex items-center gap-2'>
@@ -470,7 +471,7 @@ export default function PlatformTenantsPage() {
             <TenantStatusRow
               tenant={detailTenant ?? selectedTenant}
               isPending={updateMutation.isPending}
-              isOwnTenant={(detailTenant ?? selectedTenant).id === sessionQuery.data?.activeTenant?.id}
+              activeTenantId={sessionQuery.data?.activeTenant?.id}
               onConfirm={handleStatusChange}
             />
           ) : null}
