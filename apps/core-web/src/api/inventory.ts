@@ -202,7 +202,8 @@ export function useInventoryItemBySku(sku?: string, itemId?: string) {
  * membership change). A failed read leaves the invalidation marker, i.e. "Liste aktualisieren".
  */
 async function syncInventoryListRow(queryClient: QueryClient, itemId: string) {
-    await queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+    // Not awaited: an active detail refetch started here is shared with the fetchQuery below instead of read twice.
+    void queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
     try {
         const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
         const row: Record<string, unknown> = { ...detail }

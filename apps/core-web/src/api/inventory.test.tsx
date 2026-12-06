@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { act } from '@testing-library/react'
 import {
   inventoryKeys,
   isInventoryCursorSort,
@@ -137,19 +136,23 @@ describe('inventory list row after a stock booking', () => {
     return { queryClient, cursorKey, wrapper }
   }
 
-  const bookings = [
-    ['receive', () => useReceiveInventoryStock('item-1'), { locationId: 'l1', quantity: 2 }],
-    ['move', () => useMoveInventoryStock('item-1'), { fromLocationId: 'l1', toLocationId: 'l2', quantity: 1, setAsDefault: true }],
-    ['adjust', () => useAdjustInventoryStock('item-1'), { locationId: 'l1', quantity: 1, reason: 'FOUND' }],
-    ['reverse', () => useReverseInventoryTransaction('item-1'), 'tx-1'],
-    ['item edit', () => useUpdateInventoryItem('item-1'), { sku: 'AF-1018-MER', name: 'Luftfilter', cost_price: 4, retail_price: 10 }],
-  ] as const
+  const bookings: Array<[string, () => { mutateAsync: () => Promise<unknown> }]> = [
+    ['receive', () => bind(useReceiveInventoryStock('item-1'), { locationId: 'l1', quantity: 2 })],
+    ['move', () => bind(useMoveInventoryStock('item-1'), { fromLocationId: 'l1', toLocationId: 'l2', quantity: 1, setAsDefault: true })],
+    ['adjust', () => bind(useAdjustInventoryStock('item-1'), { locationId: 'l1', quantity: 1, reason: 'FOUND' })],
+    ['reverse', () => bind(useReverseInventoryTransaction('item-1'), 'tx-1')],
+    ['item edit', () => bind(useUpdateInventoryItem('item-1'), { sku: 'AF-1018-MER', name: 'Luftfilter', cost_price: 4, retail_price: 10 })],
+  ]
 
-  it.each(bookings)('%s patches the row in the cursor list without a list refetch', async (_name, useHook, input) => {
+  function bind<TVars>(mutation: { mutateAsync: (vars: TVars) => Promise<unknown> }, vars: TVars) {
+    return { mutateAsync: () => mutation.mutateAsync(vars) }
+  }
+
+  it.each(bookings)('%s patches the row in the cursor list without a list refetch', async (_name, useHook) => {
     const { queryClient, cursorKey, wrapper } = setup()
-    const { result } = renderHook(useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, { wrapper })
+    const { result } = renderHook(useHook, { wrapper })
     await act(async () => {
-      await result.current.mutateAsync(input)
+      await result.current.mutateAsync()
     })
     const data = queryClient.getQueryData<{ pages: Array<{ data: InventoryItem[] }> }>(cursorKey)
     const [row, other] = data!.pages[0].data

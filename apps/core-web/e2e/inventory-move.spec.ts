@@ -5,6 +5,8 @@ import { DE_COMMON } from './helpers/de-common';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { createMockInventoryItem } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
+import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
+import { trackErrors } from './utils/track-errors';
 
 const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
@@ -137,6 +139,8 @@ test.describe('Umlagern list refresh at 1280px', () => {
 
   test('WHEN a move sets the default bin THEN the row shows the new Standardplatz without a reload', async ({ page }, testInfo) => {
     const bodies: unknown[] = [];
+    const errors = trackErrors(page);
+    await mockInventoryPageChrome(page);
     await openParts(page, bodies);
     let moved = false;
     page.on('request', (request) => {
@@ -160,6 +164,7 @@ test.describe('Umlagern list refresh at 1280px', () => {
     await expect(dialog).toBeHidden();
     await expect(firstRow).toContainText('Fach B2');
     await expect(firstRow).not.toContainText('Fach A1');
+    expect(errors).toEqual([]);
     await testInfo.attach('umlagern-row-default-bin-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
