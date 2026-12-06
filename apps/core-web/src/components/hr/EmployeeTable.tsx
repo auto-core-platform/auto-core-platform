@@ -32,7 +32,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -390,6 +390,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
+  // Open state is separate so the employee name stays in the text while the dialog animates closed.
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
@@ -699,6 +701,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                   destructive: true,
                   onClick: () => {
                     setDeleteTarget(row)
+                    setDeleteOpen(true)
                   },
                 },
           ],
@@ -706,7 +709,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         {...tableState}
       />
 
-      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('employees.deleteDialog.title')}</AlertDialogTitle>
@@ -717,9 +720,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction
+              className={buttonVariants({ variant: 'destructive' })}
               onClick={() => {
                 if (deleteTarget) void handleDelete(deleteTarget.id)
-                setDeleteTarget(null)
+                setDeleteOpen(false)
               }}
             >
               {t('employees.deletePermanently')}

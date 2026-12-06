@@ -215,6 +215,41 @@ describe('useEmployeeTableActions hook', () => {
     expect(mutateAsync).toHaveBeenCalledWith('emp-1')
   })
 
+  it('explains a delete blocked by linked records (409) instead of the generic conflict text', async () => {
+    const deleteMutateAsync = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('Conflict'), { status: 409, data: { message: 'Conflict' } }))
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const { result } = renderHook(() =>
+      useEmployeeTableActions({
+        createMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useCreateEmployee>,
+        updateMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useUpdateEmployee>,
+        deleteMutation: { mutateAsync: deleteMutateAsync, isPending: false } as unknown as ReturnType<
+          typeof useDeleteEmployee
+        >,
+        patchLeaveBalanceMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<
+          typeof usePatchLeaveBalance
+        >,
+        hasHrEditAccess: true,
+        selectedEmployee: null,
+        setSelectedEmployee: vi.fn(),
+        formState: { name: '', role: 'MECHANIC', sortOrder: '0', motherLanguageCode: '', hiredOn: '', annualLeaveDays: '' },
+        setFormState: vi.fn(),
+        onCreateOpenChange: vi.fn(),
+        sheetAllowanceDays: '',
+        sheetAvgMinutes: 480,
+        carryoverMinutes: '0',
+        setCarryoverMinutes: vi.fn(),
+      }),
+    )
+
+    await act(async () => {
+      await result.current.handleDelete('emp-2')
+    })
+
+    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.toast.deleteBlocked)
+  })
+
   function renderAccountHook(updateMutateAsync: ReturnType<typeof vi.fn>, setSelectedEmployee = vi.fn()) {
     return renderHook(() =>
       useEmployeeTableActions({

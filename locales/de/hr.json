@@ -103,6 +103,7 @@
       "updateHireDateFailed": "Eintrittsdatum konnte nicht aktualisiert werden",
       "updateLeaveAllowanceFailed": "Urlaubsanspruch konnte nicht aktualisiert werden",
       "deleteFailed": "Mitarbeiter konnte nicht gelöscht werden",
+      "deleteBlocked": "Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert",
       "updateCarryoverFailed": "Urlaubsübertrag konnte nicht aktualisiert werden",
       "accountLinked": "Benutzerkonto verknüpft",
       "accountUnlinked": "Benutzerkonto entfernt",
