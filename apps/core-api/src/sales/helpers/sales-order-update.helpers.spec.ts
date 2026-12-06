@@ -446,6 +446,31 @@ describe('sales-order-update.helpers', () => {
       );
     });
 
+    it('re-checks on the row that no invoice exists when items, customer or vehicle change (AUT-1613)', async () => {
+      // An invoice committed after the pre-check: the guarded write matches no row.
+      tx.salesOrder.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        persistSalesOrderUpdate(tx as never, {
+          id: 'so-1',
+          tenantId: 'tenant-1',
+          currentStatus: SalesOrderStatus.COMPLETED,
+          fieldData: { customer_id: 'cust-2' },
+          touchesContent: true,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
+      });
+      expect(tx.salesOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { not: SalesOrderStatus.INVOICED },
+            invoice: { is: null },
+          }),
+        }),
+      );
+    });
+
     it('updates fields without status when status is unchanged', async () => {
       tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
 

@@ -44,6 +44,7 @@ import {
   reconcileSalesOrderItems,
   sumSalesOrderItemTotals,
   assertSalesOrderContentEditable,
+  touchesSalesOrderContent,
 } from '../helpers/sales-order-update.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
@@ -376,6 +377,7 @@ export class SalesOrderService {
         fieldData,
         currentSiteId: persistedSiteId,
         isRetargeting,
+        touchesContent: touchesSalesOrderContent(order, updateDto),
       });
 
       if (replacement) {

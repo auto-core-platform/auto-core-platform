@@ -57,6 +57,26 @@ export function assertSalesOrderStatusTransition(
 
 export const SALES_ORDER_INVOICED_LOCKED_CODE = 'SALES_ORDER_INVOICED_LOCKED';
 
+function invoicedLockedConflict(): ConflictException {
+  return new ConflictException({
+    code: SALES_ORDER_INVOICED_LOCKED_CODE,
+    message:
+      'An invoiced sales order cannot change items, customer or vehicle.',
+  });
+}
+
+/** True when the update changes items, customer or vehicle (the parts an invoice freezes). */
+export function touchesSalesOrderContent(
+  order: { customer_id: string; vehicle_id: string | null },
+  dto: { items?: unknown; customer_id?: string; vehicle_id?: string },
+): boolean {
+  return (
+    dto.items !== undefined ||
+    (dto.customer_id !== undefined && dto.customer_id !== order.customer_id) ||
+    (dto.vehicle_id !== undefined && dto.vehicle_id !== order.vehicle_id)
+  );
+}
+
 /** Once invoiced (or linked to an invoice), only notes may change: items, customer and vehicle are frozen. */
 export function assertSalesOrderContentEditable(
   order: {
@@ -72,17 +92,8 @@ export function assertSalesOrderContentEditable(
   },
 ): void {
   const locked = order.status === SalesOrderStatus.INVOICED || !!order.invoice;
-  if (!locked) return;
-  const touchesContent =
-    dto.items !== undefined ||
-    (dto.customer_id !== undefined && dto.customer_id !== order.customer_id) ||
-    (dto.vehicle_id !== undefined && dto.vehicle_id !== order.vehicle_id);
-  if (touchesContent) {
-    throw new ConflictException({
-      code: SALES_ORDER_INVOICED_LOCKED_CODE,
-      message:
-        'An invoiced sales order cannot change items, customer or vehicle.',
-    });
+  if (locked && touchesSalesOrderContent(order, dto)) {
+    throw invoicedLockedConflict();
   }
 }
 
@@ -387,8 +398,14 @@ export async function persistSalesOrderUpdate(
     fieldData: Prisma.SalesOrderUncheckedUpdateManyInput;
     currentSiteId?: string | null;
     isRetargeting?: boolean;
+    /** The update changes items, customer or vehicle: the write re-checks that no invoice exists. */
+    touchesContent?: boolean;
   },
 ): Promise<void> {
+  // Re-checked on the row itself: an invoice created after the pre-check must not see its order change.
+  const notInvoiced: Prisma.SalesOrderWhereInput = params.touchesContent
+    ? { status: { not: SalesOrderStatus.INVOICED }, invoice: { is: null } }
+    : {};
   const statusChanging =
     params.nextStatus !== undefined &&
     params.nextStatus !== params.currentStatus;
@@ -400,9 +417,10 @@ export async function persistSalesOrderUpdate(
       from: params.currentStatus,
       to: params.nextStatus!,
       extraData: params.fieldData,
-      ...(params.currentSiteId
-        ? { extraWhere: { site_id: params.currentSiteId } }
-        : {}),
+      extraWhere: {
+        ...notInvoiced,
+        ...(params.currentSiteId ? { site_id: params.currentSiteId } : {}),
+      },
       conflictMessage:
         'Sales order status changed concurrently. Please refresh and try again.',
     });
@@ -412,6 +430,7 @@ export async function persistSalesOrderUpdate(
   const whereClause: Prisma.SalesOrderWhereInput = {
     id: params.id,
     tenant_id: params.tenantId,
+    ...notInvoiced,
   };
   if (params.isRetargeting) {
     whereClause.status = SalesOrderStatus.DRAFT;
@@ -431,6 +450,7 @@ export async function persistSalesOrderUpdate(
         'Sales order state or site changed concurrently. Please refresh.',
       );
     }
+    if (params.touchesContent) throw invoicedLockedConflict();
     throw new NotFoundException('Sales order not found');
   }
 }
