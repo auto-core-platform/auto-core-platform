@@ -104,7 +104,7 @@ for (const viewport of viewports) {
 
       await editButton.click();
       const dialog = page.getByRole("alertdialog");
-      await expect(dialog.getByText(detail.editOrderConfirm.description)).toBeVisible();
+      await expect(dialog.getByText(detail.editOrderConfirm.warning)).toBeVisible();
       await testInfo.attach(`po-sent-edit-confirm-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",

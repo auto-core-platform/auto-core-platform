@@ -52,7 +52,7 @@ export function PurchaseOrderEditGate({
               {t("purchaseOrders.detail.editOrderConfirm.title")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("purchaseOrders.detail.editOrderConfirm.description")}
+              {t("purchaseOrders.detail.editOrderConfirm.warning")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

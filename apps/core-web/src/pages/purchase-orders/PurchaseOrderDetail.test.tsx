@@ -601,7 +601,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
       fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
       const dialog = within(screen.getByRole('alertdialog'))
-      expect(dialog.getByText(detail.editOrderConfirm.description)).toBeInTheDocument()
+      expect(dialog.getByText(detail.editOrderConfirm.warning)).toBeInTheDocument()
       expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
       fireEvent.click(dialog.getByRole('button', { name: detail.editOrderConfirm.confirm }))
 
