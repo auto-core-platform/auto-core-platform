@@ -1191,6 +1191,9 @@
     "cancelBooking": "Stornieren",
     "overdueTitle": "Überfällige Rückgaben",
     "overdueUntil": "{{customer}} · bis {{date}}",
+    "notPickedUpTitle": "Nicht abgeholt",
+    "notPickedUpSince": "{{customer}} · seit {{date}}",
+    "noShow": "Nicht erschienen",
     "addDialogTitle": "Ersatzfahrzeug hinzufügen",
     "searchVehicle": "Fahrzeug suchen",
     "searchVehiclePlaceholder": "Kennzeichen, FIN, Modell…",
@@ -1231,7 +1234,9 @@
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
-      "cancelFailed": "Stornieren fehlgeschlagen"
+      "cancelFailed": "Stornieren fehlgeschlagen",
+      "noShowRecorded": "Nicht erschienen erfasst",
+      "noShowFailed": "Erfassen fehlgeschlagen"
     }
   },
   "taskList": {
@@ -1805,6 +1810,11 @@
     "loanerCancelConfirmDescription": "Die Buchung für {{customer}} wird storniert. Das Ersatzfahrzeug ist danach wieder frei.",
     "loanerCancelConfirm": "Buchung stornieren",
     "loanerCancelKeep": "Buchung behalten",
+    "loanerNoShow": "Buchung als nicht erschienen markieren",
+    "loanerNoShowConfirmTitle": "Als nicht erschienen markieren?",
+    "loanerNoShowConfirmDescription": "Die Buchung für {{customer}} wird als nicht erschienen erfasst. Das Ersatzfahrzeug ist danach wieder frei.",
+    "loanerNoShowConfirm": "Nicht erschienen",
+    "loanerNoShowKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",

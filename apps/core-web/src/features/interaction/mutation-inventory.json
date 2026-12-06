@@ -582,6 +582,13 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "loaner.noShow",
+      "owningHook": "useNoShowLoanerBooking",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Marking a reservation as no-show only succeeds while the booking is still reserved, sets NO_SHOW and frees the loaner vehicle on the server."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",

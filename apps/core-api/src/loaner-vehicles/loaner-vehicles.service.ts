@@ -24,7 +24,6 @@ import type {
   LoanerAvailabilityQueryDto,
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
-import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { getLoanerNow } from './loaner-clock.js';
 import {
   loanerAlreadyReturnedException,
@@ -715,7 +714,29 @@ export class LoanerVehiclesService {
     return mapLoanerBooking(updated);
   }
 
+  /** Handed-over loaners whose planned return has passed. */
   async listOverdue(asOfRaw?: string) {
+    return this.listBookingsDueBy(
+      asOfRaw,
+      LoanerBookingStatus.HANDED_OVER,
+      'planned_to',
+    );
+  }
+
+  /** Reservations whose planned pickup has passed without a hand-over. */
+  async listNotPickedUp(asOfRaw?: string) {
+    return this.listBookingsDueBy(
+      asOfRaw,
+      LoanerBookingStatus.RESERVED,
+      'planned_from',
+    );
+  }
+
+  private async listBookingsDueBy(
+    asOfRaw: string | undefined,
+    status: LoanerBookingStatus,
+    dueField: 'planned_from' | 'planned_to',
+  ) {
     this.authorization.assertReadAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
@@ -727,11 +748,11 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         loaner_vehicle: { site_id: siteId },
-        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
-        planned_to: { lt: asOf },
+        status,
+        [dueField]: { lt: asOf },
       },
       include: LOANER_BOOKING_INCLUDE,
-      orderBy: [{ planned_to: 'asc' }],
+      orderBy: [{ [dueField]: 'asc' }],
     });
 
     return {
@@ -743,6 +764,8 @@ export class LoanerVehiclesService {
   /**
    * Overdue loaner rows for the supervision triage inbox across every site
    * the caller may operate on. Does not require an active session site.
+   * Overdue returns (handed over, `planned_to` passed) and not-picked-up
+   * reservations (`planned_from` passed) are told apart by `reason`.
    */
   async listOverdueTriageCandidates(
     tenantId: string,
@@ -757,29 +780,42 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         loaner_vehicle: { site_id: { in: [...siteIds] } },
-        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
-        planned_to: { lt: asOf },
         returned_at: null,
+        OR: [
+          {
+            status: LoanerBookingStatus.HANDED_OVER,
+            planned_to: { lt: asOf },
+          },
+          {
+            status: LoanerBookingStatus.RESERVED,
+            planned_from: { lt: asOf },
+          },
+        ],
       },
       select: {
         id: true,
+        status: true,
         createdAt: true,
+        planned_from: true,
         planned_to: true,
         loaner_vehicle: { select: { site_id: true } },
       },
       orderBy: [{ planned_to: 'asc' }],
     });
 
-    return rows.map((row) => ({
-      kind: 'OVERDUE_LOANER' as const,
-      entity_id: row.id,
-      site_id: row.loaner_vehicle.site_id,
-      reason: 'LOANER_RETURN_OVERDUE',
-      created_at: row.createdAt,
-      due_at: row.planned_to,
-      record_link: '/workshop/loaner-vehicles',
-      allowed_action: 'OPEN_RECORD' as const,
-    }));
+    return rows.map((row) => {
+      const notPickedUp = row.status === LoanerBookingStatus.RESERVED;
+      return {
+        kind: 'OVERDUE_LOANER' as const,
+        entity_id: row.id,
+        site_id: row.loaner_vehicle.site_id,
+        reason: notPickedUp ? 'LOANER_NOT_PICKED_UP' : 'LOANER_RETURN_OVERDUE',
+        created_at: row.createdAt,
+        due_at: notPickedUp ? row.planned_from : row.planned_to,
+        record_link: '/workshop/loaner-vehicles',
+        allowed_action: 'OPEN_RECORD' as const,
+      };
+    });
   }
 
   /** @internal exposed for unit tests */

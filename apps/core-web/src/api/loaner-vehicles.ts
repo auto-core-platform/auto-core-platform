@@ -60,6 +60,7 @@ export const loanerKeys = {
     [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
+  notPickedUp: (asOf?: string) => [...loanerKeys.all, 'not-picked-up', asOf ?? ''] as const,
 }
 
 export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = true }: { enabled?: boolean } = {}) {
@@ -178,6 +179,26 @@ export function useCancelLoanerBooking() {
   });
 }
 
+export function useNoShowLoanerBooking() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'no-show'],
+    mutationFn: async (id: string) => {
+      return fetchJsonWithAuth<LoanerBooking>(
+        `${LOANER_BOOKINGS_API}/${id}/no-show`,
+        "Failed to record no-show",
+        {
+          method: "POST",
+        },
+      );
+    },
+    onSuccess: (booking) => {
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+      queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
+    },
+  });
+}
+
 export function useHandOverLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -244,6 +265,23 @@ export function useOverdueLoanerBookings(asOf?: string) {
           ? `${LOANER_BOOKINGS_API}/overdue?${query}`
           : `${LOANER_BOOKINGS_API}/overdue`,
         "Failed to fetch overdue loaner bookings",
+      );
+    },
+  });
+}
+
+export function useNotPickedUpLoanerBookings(asOf?: string) {
+  return useQuery<LoanerBookingListResponse>({
+    queryKey: loanerKeys.notPickedUp(asOf),
+    queryFn: async () => {
+      const params = new URLSearchParams()
+      if (asOf) params.set('asOf', asOf)
+      const query = params.toString()
+      return fetchJsonWithAuth(
+        query
+          ? `${LOANER_BOOKINGS_API}/not-picked-up?${query}`
+          : `${LOANER_BOOKINGS_API}/not-picked-up`,
+        "Failed to fetch not picked up loaner bookings",
       );
     },
   });

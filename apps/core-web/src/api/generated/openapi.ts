@@ -3231,6 +3231,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/not-picked-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_notPickedUp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}": {
         parameters: {
             query?: never;
@@ -24164,6 +24180,28 @@ export interface operations {
         };
     };
     LoanerBookingsController_overdue: {
+        parameters: {
+            query?: {
+                /** @description Evaluation timestamp for overdue detection (defaults to server now). */
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerBookingListResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerBookingsController_notPickedUp: {
         parameters: {
             query?: {
                 /** @description Evaluation timestamp for overdue detection (defaults to server now). */

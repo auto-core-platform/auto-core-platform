@@ -11167,6 +11167,38 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/not-picked-up": {
+      "get": {
+        "operationId": "LoanerBookingsController_notPickedUp",
+        "parameters": [
+          {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Evaluation timestamp for overdue detection (defaults to server now).",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}": {
       "get": {
         "operationId": "LoanerBookingsController_getOne",

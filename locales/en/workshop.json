@@ -1191,6 +1191,9 @@
     "cancelBooking": "Cancel",
     "overdueTitle": "Overdue returns",
     "overdueUntil": "{{customer}} · until {{date}}",
+    "notPickedUpTitle": "Not picked up",
+    "notPickedUpSince": "{{customer}} · since {{date}}",
+    "noShow": "No-show",
     "addDialogTitle": "Add loaner vehicle",
     "searchVehicle": "Search vehicle",
     "searchVehiclePlaceholder": "Plate, VIN, model…",
@@ -1231,7 +1234,9 @@
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
-      "cancelFailed": "Cancellation failed"
+      "cancelFailed": "Cancellation failed",
+      "noShowRecorded": "No-show recorded",
+      "noShowFailed": "Recording failed"
     }
   },
   "taskList": {
@@ -1805,6 +1810,11 @@
     "loanerCancelConfirmDescription": "The booking for {{customer}} is cancelled. The loaner vehicle is free again afterwards.",
     "loanerCancelConfirm": "Cancel booking",
     "loanerCancelKeep": "Keep booking",
+    "loanerNoShow": "Mark loaner booking as no-show",
+    "loanerNoShowConfirmTitle": "Mark as no-show?",
+    "loanerNoShowConfirmDescription": "The booking for {{customer}} is recorded as no-show. The loaner vehicle is free again afterwards.",
+    "loanerNoShowConfirm": "No-show",
+    "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
     "bookingRequestReject": "Reject booking request",

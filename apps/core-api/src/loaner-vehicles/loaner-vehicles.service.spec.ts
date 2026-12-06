@@ -84,8 +84,8 @@ describe('LoanerVehiclesService', () => {
             customer_id: 'cust-1',
             planned_from: new Date('2026-10-01T08:00:00.000Z'),
             planned_to: new Date('2026-10-04T08:00:00.000Z'),
-            status: LoanerBookingStatus.RESERVED,
-            handed_over_at: null,
+            status: LoanerBookingStatus.HANDED_OVER,
+            handed_over_at: new Date('2026-10-01T08:30:00.000Z'),
             returned_at: null,
             odometer_out: null,
             odometer_in: null,
@@ -138,11 +138,101 @@ describe('LoanerVehiclesService', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           planned_to: { lt: fixedNow },
-          status: { in: ['RESERVED', 'HANDED_OVER'] },
+          status: LoanerBookingStatus.HANDED_OVER,
         }),
       }),
     );
     expect(getLoanerNow().toISOString()).toBe(fixedNow.toISOString());
+  });
+
+  it('lists not-picked-up reservations by planned pickup, not by planned return', async () => {
+    const fixedNow = new Date('2026-10-05T12:00:00.000Z');
+    setLoanerNowForTests(fixedNow);
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const notPickedUpService = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await notPickedUpService.listNotPickedUp();
+
+    expect(result.asOf).toBe(fixedNow.toISOString());
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          loaner_vehicle: { site_id: 'site-1' },
+          status: LoanerBookingStatus.RESERVED,
+          planned_from: { lt: fixedNow },
+        }),
+      }),
+    );
+  });
+
+  it('tells overdue returns and not-picked-up reservations apart in the triage candidates', async () => {
+    const asOf = new Date('2026-10-05T12:00:00.000Z');
+    const created = new Date('2026-09-30T08:00:00.000Z');
+    const prisma = {
+      loanerBooking: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'handed',
+            status: LoanerBookingStatus.HANDED_OVER,
+            createdAt: created,
+            planned_from: new Date('2026-10-01T08:00:00.000Z'),
+            planned_to: new Date('2026-10-04T08:00:00.000Z'),
+            loaner_vehicle: { site_id: 'site-1' },
+          },
+          {
+            id: 'reserved',
+            status: LoanerBookingStatus.RESERVED,
+            createdAt: created,
+            planned_from: new Date('2026-10-02T08:00:00.000Z'),
+            planned_to: new Date('2026-10-06T08:00:00.000Z'),
+            loaner_vehicle: { site_id: 'site-1' },
+          },
+        ]),
+      },
+    };
+    const triageService = new LoanerVehiclesService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const rows = await triageService.listOverdueTriageCandidates(
+      'tenant-1',
+      ['site-1'],
+      asOf,
+    );
+
+    expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
+      ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
+      ['reserved', 'LOANER_NOT_PICKED_UP', new Date('2026-10-02T08:00:00.000Z')],
+    ]);
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          loaner_vehicle: { site_id: { in: ['site-1'] } },
+          OR: [
+            {
+              status: LoanerBookingStatus.HANDED_OVER,
+              planned_to: { lt: asOf },
+            },
+            {
+              status: LoanerBookingStatus.RESERVED,
+              planned_from: { lt: asOf },
+            },
+          ],
+        }),
+      }),
+    );
   });
 
   it('marks vehicles unavailable when an active booking overlaps the window', async () => {
