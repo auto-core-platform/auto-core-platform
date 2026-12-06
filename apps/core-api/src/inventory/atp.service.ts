@@ -21,6 +21,8 @@ type AtpTransactionClient = PrismaService | Prisma.TransactionClient;
 export interface AtpMutationParams {
   stockId: string;
   quantity: DecimalQuantity;
+  /** Site of the stock when it is not the active site (pick release of an order from another authorized site). */
+  siteId?: string;
 }
 
 export interface SaleAtpMutationParams extends AtpMutationParams {
@@ -95,7 +97,7 @@ export class AtpService {
     prismaVal?: Prisma.TransactionClient,
   ): Promise<void> {
     const quantity = this.parsePositiveQuantity(params.quantity);
-    const context = await this.getRequestContext();
+    const context = await this.getRequestContext(params.siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await this.findMutationStock(tx, params.stockId, context);
 
@@ -132,7 +134,7 @@ export class AtpService {
     prismaVal?: Prisma.TransactionClient,
   ): Promise<void> {
     const quantity = this.parsePositiveQuantity(params.quantity);
-    const context = await this.getRequestContext();
+    const context = await this.getRequestContext(params.siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await this.findMutationStock(tx, params.stockId, context);
 
@@ -207,8 +209,9 @@ export class AtpService {
   async reconcileStock(
     stockId: string,
     prismaVal?: Prisma.TransactionClient,
+    siteId?: string,
   ): Promise<void> {
-    const context = await this.getRequestContext();
+    const context = await this.getRequestContext(siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await tx.inventoryStock.findFirst({
       where: this.buildStockWhere(stockId, context),
@@ -253,10 +256,13 @@ export class AtpService {
       select: { quantity: true, quantity_received: true },
     });
 
-    const reservedBySlices = activeReservations.reduce(
+    const reservedByWorkshop = activeReservations.reduce(
       (sum, reservation) =>
         sum.add(this.getRemainingReservationCommitment(reservation)),
       new Prisma.Decimal(0),
+    );
+    const reservedBySlices = reservedByWorkshop.add(
+      await this.sumOpenSalesPicks(tx, context, stock),
     );
     const cachedReserved = new Prisma.Decimal(stock.quantity_reserved);
 
@@ -274,6 +280,30 @@ export class AtpService {
         `Inventory reservation invariant failed for stock ${stock.id}`,
       );
     }
+  }
+
+  /** Open sales picks (ADR-0044 section 10) hold stock reserved on the pick location. */
+  private async sumOpenSalesPicks(
+    tx: AtpTransactionClient,
+    context: AtpRequestContext,
+    stock: { location_id: string; catalog_item_id: string },
+  ): Promise<Prisma.Decimal> {
+    const totals = await tx.salesOrderItemPick.aggregate({
+      where: {
+        tenant_id: context.tenantId,
+        site_id: context.siteId,
+        pick_location_id: stock.location_id,
+        catalog_item_id: stock.catalog_item_id,
+      },
+      _sum: {
+        quantity: true,
+        released_quantity: true,
+        consumed_quantity: true,
+      },
+    });
+    return new Prisma.Decimal(totals._sum.quantity ?? 0)
+      .sub(totals._sum.released_quantity ?? 0)
+      .sub(totals._sum.consumed_quantity ?? 0);
   }
 
   calculateAtp(stock: AtpStockInput, context: AtpContext): AtpTotals {
@@ -327,9 +357,11 @@ export class AtpService {
     );
   }
 
-  private async getRequestContext(): Promise<AtpRequestContext> {
+  private async getRequestContext(
+    siteOverride?: string,
+  ): Promise<AtpRequestContext> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
+    const siteId = siteOverride ?? (await this.siteContext.getSiteId());
     return { tenantId, siteId };
   }
 

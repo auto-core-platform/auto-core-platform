@@ -2672,7 +2672,7 @@
             }
           }
         },
-        "summary": "List legal entities (OWNER/ADMIN, includes inactive by default)",
+        "summary": "List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default)",
         "tags": [
           "legal-entities"
         ]
@@ -2803,7 +2803,7 @@
             }
           }
         },
-        "summary": "Get a legal entity (OWNER/ADMIN)",
+        "summary": "Get a legal entity (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "legal-entities"
         ]
@@ -7112,6 +7112,47 @@
             "description": ""
           }
         },
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/release-picks": {
+      "post": {
+        "operationId": "SalesOrderController_releasePicks",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseSalesOrderPicksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSalesOrderPicksResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Kommissionierung zurücksetzen (order or line)",
         "tags": [
           "SalesOrder"
         ]
@@ -33306,6 +33347,11 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "picked_quantity": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Picked quantity still reserved on the pick location."
           }
         },
         "required": [
@@ -33509,6 +33555,28 @@
             "format": "uuid"
           }
         }
+      },
+      "ReleaseSalesOrderPicksDto": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Line to reset; without it every line of the order is reset."
+          }
+        }
+      },
+      "ReleaseSalesOrderPicksResponseDto": {
+        "type": "object",
+        "properties": {
+          "released_quantity": {
+            "type": "string",
+            "example": "3.000"
+          }
+        },
+        "required": [
+          "released_quantity"
+        ]
       },
       "PublicEstimateDecision": {
         "type": "string",

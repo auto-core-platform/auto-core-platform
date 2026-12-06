@@ -5,8 +5,9 @@ import { DataTableToolbar } from './data-table-toolbar'
 import type { DataTableViewModel } from './use-data-table-view-model'
 import type { DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import type { DataTableEmptyState } from './data-table-states'
+import type { DataTableExportAll } from './data-table-props'
 
-type DataTableSurfaceExtras = {
+type DataTableSurfaceExtras<TData extends object> = {
   searchColumn?: string
   searchPlaceholder?: string
   saveViewTitle?: string
@@ -14,13 +15,14 @@ type DataTableSurfaceExtras = {
   enableCsvExport?: boolean
   csvFileName?: string
   enableMobileCsvExport?: boolean
+  exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
   emptyState?: DataTableEmptyState
   onRetry?: () => void
   onScopeRefresh?: () => Promise<void>
 }
 
-export type DataTableSurfaceProps<TData extends object> = DataTableViewModel<TData> & DataTableSurfaceExtras
+export type DataTableSurfaceProps<TData extends object> = DataTableViewModel<TData> & DataTableSurfaceExtras<TData>
 
 export function DataTableSurface<TData extends object>({
   searchColumn,
@@ -30,6 +32,7 @@ export function DataTableSurface<TData extends object>({
   enableCsvExport,
   csvFileName,
   enableMobileCsvExport,
+  exportAllRows,
   toolbarFilters,
   emptyState,
   onRetry,
@@ -51,6 +54,7 @@ export function DataTableSurface<TData extends object>({
           enableCsvExport={enableCsvExport}
           csvFileName={csvFileName}
           enableMobileCsvExport={enableMobileCsvExport}
+          exportAllRows={exportAllRows}
           toolbarFilters={toolbarFilters}
           getRoot={() => rootRef.current}
           isLoading={presentation.showFirstLoadSkeleton}

@@ -215,6 +215,25 @@ describe('sales-order-update.helpers', () => {
       expect(tx.salesOrderItem.createMany).not.toHaveBeenCalled();
     });
 
+    it('releases every pick of a line whose article is swapped', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
+      const release = jest.fn();
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [{ ...make('keep', 3), catalog_item_id: 'item-2' }],
+        releaseLines: release,
+      });
+
+      expect(release).toHaveBeenCalledWith(tx, [
+        expect.objectContaining({
+          id: 'keep',
+          nextQuantity: new Prisma.Decimal(0),
+        }),
+      ]);
+    });
+
     it('rejects an id that belongs to another order with 422', async () => {
       tx.salesOrderItem.findMany.mockResolvedValue([]);
 

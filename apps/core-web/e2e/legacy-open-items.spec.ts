@@ -101,6 +101,30 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-overdue-filter-de-1280')
   })
 
+  test('shows no overdue badge on a past-due credit and keeps it out of the overdue filter', async ({ page }, testInfo) => {
+    const credit = {
+      ...ITEMS[1],
+      id: 'oi-4',
+      doc_no: 'GS-A-0101',
+      due_date: '2026-10-15',
+      original_amount: '-120.00',
+      remaining_amount: '-120.00',
+    }
+    await mockOpenItems(page, [ITEMS[0], credit])
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.filter({ hasText: 'OLD-001' }).getByText(deFinance.legacyOpenItems.overdue)).toBeVisible()
+    await expect(rows.filter({ hasText: 'GS-A-0101' }).getByText(deFinance.legacyOpenItems.overdue)).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-credit-not-overdue-de-1280')
+
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
+    await expect(rows).toHaveCount(1)
+    await expect(rows.getByText('OLD-001')).toBeVisible()
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
+    await attach(page, testInfo, 'legacy-open-items-credit-overdue-filter-de-1280')
+  })
+
   test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')
@@ -170,21 +194,33 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByRole('option', { name: new RegExp(deFinance.legacyOpenItems.export) })).toBeVisible()
   })
 
-  test('shows the net open amount badge on the customer detail', async ({ page }, testInfo) => {
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-      route.fulfill({
-        json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }),
-      }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
-      route.fulfill({
-        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', count: 2, overdue_count: 1, net_open_amount: '58.00', currency: 'EUR' },
-      }),
-    )
-    await page.goto(`/customers/${CUSTOMER_ID}`)
-    const badge = page.getByTestId('legacy-open-items-badge')
-    await expect(badge).toContainText(deCustomers.detail.legacyOpenItems.split('{{')[0].trim())
-    await expect(badge).toContainText('58,00')
-    await attach(page, testInfo, 'legacy-open-items-customer-badge-de-1280')
-  })
+  const BADGE_CASES = [
+    { name: 'red for an overdue receivable', summary: { count: 2, overdue_count: 1, net_open_amount: '58.00' }, amount: '58,00', destructive: true, shot: 'legacy-open-items-customer-badge-de-1280' },
+    { name: 'neutral for a credit-only customer', summary: { count: 1, overdue_count: 0, net_open_amount: '-120.00' }, amount: '120,00', destructive: false, shot: 'legacy-open-items-customer-badge-credit-de-1280' },
+  ]
+  for (const badgeCase of BADGE_CASES) {
+    test(`shows the net open amount badge on the customer detail: ${badgeCase.name}`, async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({
+          json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
+        route.fulfill({
+          json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', ...badgeCase.summary },
+        }),
+      )
+      await page.goto(`/customers/${CUSTOMER_ID}`)
+      const badge = page.getByTestId('legacy-open-items-badge')
+      await expect(badge).toContainText(deCustomers.detail.legacyOpenItems.split('{{')[0].trim())
+      await expect(badge).toContainText(badgeCase.amount)
+      if (badgeCase.destructive) {
+        await expect(badge).toHaveClass(/bg-destructive/)
+      } else {
+        await expect(badge).toHaveClass(/bg-secondary/)
+        await expect(badge).not.toHaveClass(/bg-destructive/)
+      }
+      await attach(page, testInfo, badgeCase.shot)
+    })
+  }
 })
