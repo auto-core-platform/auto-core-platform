@@ -599,7 +599,13 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
         amount: null,
       }
     : null
-  return { manual, selectSuggestion, confirmTarget: manual.pick ? manual.target : suggestionTarget }
+  return {
+    manual,
+    selectSuggestion,
+    confirmTarget: manual.pick ? manual.target : suggestionTarget,
+    // A manual pick is always an explicit choice, so the weak-suggestion Enter gate does not apply.
+    canEnterConfirm: manual.pick ? true : data.canEnterConfirm,
+  }
 }
 
 export function useBankReconciliationReview(onTriggerUpload: () => void) {
@@ -612,7 +618,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
 
   const data = useBankTransactionData(statusFilter, isUnmatchedView, selectedTxId)
   const undo = useBankReconciliationUndo(setSelectedTxId)
-  const { manual, selectSuggestion, confirmTarget } = useBankConfirmTarget(data)
+  const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({
     transactions: data.transactions,
     selectedTx: data.selectedTx,
@@ -626,7 +632,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     selectedTx: data.selectedTx,
     suggestionsCount: data.suggestions.length,
     hasSuggestion: Boolean(confirmTarget),
-    canEnterConfirm: manual.pick ? true : data.canEnterConfirm,
+    canEnterConfirm,
     isUnmatchedView,
     canManageReconciliation,
     setSelectedTxId,
