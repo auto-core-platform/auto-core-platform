@@ -9,21 +9,21 @@ export type BankSuggestionAssessment = {
 }
 
 const DOCUMENT_NUMBER_PATTERN = /([A-Z]{1,5})-\d{4}-\d{3,}/giu
-/** Number prefixes of other documents (work order, estimate, sales/purchase order, credit note, ...). */
-const NON_INVOICE_PREFIXES = new Set(['WO', 'KV', 'SO', 'CN', 'PO', 'IV'])
 
-function hasReason(suggestion: BankSuggestion, code: string): boolean {
-  return suggestion.reasons.some((reason) => reason.code === code)
-}
-
+/**
+ * A token only conflicts when it has the same number prefix as the suggested invoice
+ * (e.g. RE-); other documents (work order, vehicle sale, ...) use their own prefixes.
+ */
 export function findOtherInvoiceNumber(
   referenceText: string | null | undefined,
   invoiceNumber: string,
 ): string | null {
-  const mentioned = Array.from(referenceText?.matchAll(DOCUMENT_NUMBER_PATTERN) ?? [])
+  const ownPrefix = new RegExp(DOCUMENT_NUMBER_PATTERN.source, 'iu').exec(invoiceNumber)?.[1]
+  if (!ownPrefix) return null
   const own = invoiceNumber.toLowerCase()
-  const other = mentioned.find(
-    ([number, prefix]) => number.toLowerCase() !== own && !NON_INVOICE_PREFIXES.has(prefix.toUpperCase()),
+  const other = Array.from(referenceText?.matchAll(DOCUMENT_NUMBER_PATTERN) ?? []).find(
+    ([number, prefix]) =>
+      number.toLowerCase() !== own && prefix.toUpperCase() === ownPrefix.toUpperCase(),
   )
   return other?.[0] ?? null
 }

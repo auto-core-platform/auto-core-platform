@@ -24,6 +24,8 @@ describe('assessBankSuggestion', () => {
     ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'Rechnung RE-2026-0042', 'SURE', false],
     ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'RE-2026-0042 Auftrag WO-2026-0017', 'SURE', false],
     ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'Anzahlung KV-2026-0012 / RE-2026-0042', 'SURE', false],
+    ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'Kaufvertrag VS-2026-0003 RE-2026-0042', 'SURE', false],
+    ['RE-2026-0042', ['INVOICE_NO_IN_REFERENCE'], 'VP-2026-0001 TR-2026-0002 RE-2026-0042', 'SURE', false],
     ['RE-1', ['AMOUNT_EXACT', 'NAME_SIMILAR'], 'Danke', 'CHECK', false],
     ['RE-1', ['AMOUNT_EXACT', 'IBAN_SEEN_BEFORE'], null, 'CHECK', false],
     ['RE-1', ['NAME_SIMILAR'], 'Anzahlung Winterreifen', 'WEAK', false],
