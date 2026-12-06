@@ -42,3 +42,10 @@ export function isNotificationSender(
 ): boolean {
   return (env.NOTIFICATION_EMAIL_MODE?.trim() ?? '') !== '';
 }
+
+/** False while NOTIFICATION_EMAIL_MODE is off: no mail leaves the system, so a customer-facing code would never arrive. */
+export function isEmailDeliveryAvailable(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return readNotificationDeliveryConfig(env).mode !== 'off';
+}

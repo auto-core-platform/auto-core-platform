@@ -1843,6 +1843,7 @@
   "onlineBooking": {
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
+    "emailOff": "E-Mail-Versand ist aus: Kunden erhalten keinen Bestätigungscode, Online-Buchung funktioniert nicht.",
     "loadFailed": "Online-Buchung konnte nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen.",
     "link": {

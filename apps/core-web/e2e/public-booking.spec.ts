@@ -24,6 +24,7 @@ const PROFILE = {
   maxDaysAhead: 42,
   minLeadHours: 24,
   holdTtlHours: 24,
+  emailDeliveryAvailable: true,
   appointmentTypes: TYPES,
 }
 const REQUEST_ID = '00000000-0000-4000-8000-0000000000c1'
@@ -37,6 +38,7 @@ const VIEWPORTS = [
 
 type MockOptions = {
   profileStatus?: number
+  emailDeliveryAvailable?: boolean
   slotCount?: number
   /** How many verify calls answer 409 ONLINE_BOOKING_SLOT_TAKEN before one succeeds. */
   slotTakenCount?: number
@@ -77,7 +79,7 @@ async function mockBookingApi(page: Page, options: MockOptions = {}): Promise<Mo
     if (path === '') {
       return options.profileStatus
         ? json(route, options.profileStatus, { code: 'ONLINE_BOOKING_NOT_FOUND' })
-        : json(route, 200, PROFILE)
+        : json(route, 200, { ...PROFILE, emailDeliveryAvailable: options.emailDeliveryAvailable ?? true })
     }
     if (path === '/slots') {
       slotsRequests += 1
@@ -183,6 +185,30 @@ test.describe('Public booking page /book/<slug>', () => {
       await attach(page, testInfo, `booking-types-slots-de-${viewport.label}`)
     })
   }
+
+  test('without outgoing email the page says so instead of promising a code', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockBookingApi(page, { emailDeliveryAvailable: false })
+    await page.goto(`/book/${SLUG}`)
+
+    const notice = page.getByTestId('booking-email-unavailable')
+    await expect(notice).toContainText(deWorkshop.publicBooking.emailUnavailable.title)
+    await expect(notice).toContainText(deWorkshop.publicBooking.emailUnavailable.body)
+    await expect(page.getByRole('button', { name: deWorkshop.publicBooking.submit, exact: true })).toHaveCount(0)
+    await expect(page.getByText(/Code gesendet/)).toHaveCount(0)
+    await expectNoHorizontalOverflow(page)
+    await attach(page, testInfo, 'booking-email-unavailable-de-375')
+  })
+
+  test('the email notice is translated in English', async ({ page }, testInfo) => {
+    await useEnglish(page)
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockBookingApi(page, { emailDeliveryAvailable: false })
+    await page.goto(`/book/${SLUG}`)
+
+    await expect(page.getByTestId('booking-email-unavailable')).toContainText(enWorkshop.publicBooking.emailUnavailable.title)
+    await attach(page, testInfo, 'booking-email-unavailable-en-375')
+  })
 
   test('submit bar is pinned inside the viewport at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 640 })

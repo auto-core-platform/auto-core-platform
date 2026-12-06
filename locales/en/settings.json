@@ -1843,6 +1843,7 @@
   "onlineBooking": {
     "enabled": "Online booking on",
     "enabledHint": "Customers book via the public link. Off by default.",
+    "emailOff": "Email sending is off: customers get no confirmation code, so online booking cannot work.",
     "loadFailed": "Could not load online booking.",
     "saveFailed": "Saving failed.",
     "link": {

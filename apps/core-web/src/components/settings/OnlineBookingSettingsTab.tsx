@@ -12,6 +12,7 @@ import {
   type AppointmentType,
 } from '@/api/online-booking'
 import { getErrorMessage } from '@/lib/error-utils'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -226,6 +227,11 @@ export function OnlineBookingSettingsTab() {
         <Label htmlFor="online-booking-enabled">{t('settings:onlineBooking.enabled')}</Label>
         <InfoHint label={t('settings:onlineBooking.enabledHint')}>{t('settings:onlineBooking.enabledHint')}</InfoHint>
       </div>
+      {!settings.emailDeliveryAvailable && (
+        <Alert data-testid="online-booking-email-off">
+          <AlertDescription>{t('settings:onlineBooking.emailOff')}</AlertDescription>
+        </Alert>
+      )}
       {settings.enabled && (
         <>
           {(settings.publicSlug || canManage) && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}

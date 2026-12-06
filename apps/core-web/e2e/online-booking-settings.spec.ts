@@ -26,7 +26,10 @@ async function mockSettingsBootstrap(page: Page) {
   })
 }
 
-async function mockOnlineBooking(page: Page, options: { enabled: boolean; types?: MockType[] }) {
+async function mockOnlineBooking(
+  page: Page,
+  options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean },
+) {
   const state = { enabled: options.enabled, types: [...(options.types ?? [])] }
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
@@ -40,6 +43,7 @@ async function mockOnlineBooking(page: Page, options: { enabled: boolean; types?
         enabled: state.enabled,
         siteId: state.enabled ? 'e2e-site-id' : null,
         publicSlug: state.enabled ? SLUG : null,
+        emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
       }),
     })
   })
@@ -104,6 +108,19 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(toggle).toBeVisible()
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-off-default-de-375')
+  })
+
+  test('AUT-1876: WHEN email sending is off THEN the tab warns before online booking is activated', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: false, emailDeliveryAvailable: false })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeVisible()
+    await expect(page.getByTestId('online-booking-email-off')).toContainText('E-Mail-Versand ist aus')
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-email-off-warning-de-375')
   })
 
   test('Scenario 3: WHEN the flag is turned on THEN slug and types show, and turning it off hides them again', async ({ page }, testInfo) => {

@@ -1858,6 +1858,10 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "emailUnavailable": {
+      "title": "Online-Buchung derzeit nicht möglich",
+      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+    },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {

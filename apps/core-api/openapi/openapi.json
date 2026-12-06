@@ -53531,12 +53531,17 @@
           "siteId": {
             "type": "string",
             "nullable": true
+          },
+          "emailDeliveryAvailable": {
+            "type": "boolean",
+            "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
           }
         },
         "required": [
           "enabled",
           "publicSlug",
-          "siteId"
+          "siteId",
+          "emailDeliveryAvailable"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -53805,6 +53810,10 @@
             "type": "number",
             "description": "How long a verified hold lasts, in hours"
           },
+          "emailDeliveryAvailable": {
+            "type": "boolean",
+            "description": "False while no email can be sent: the confirmation code would not reach the customer"
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -53821,6 +53830,7 @@
           "maxDaysAhead",
           "minLeadHours",
           "holdTtlHours",
+          "emailDeliveryAvailable",
           "appointmentTypes"
         ]
       },

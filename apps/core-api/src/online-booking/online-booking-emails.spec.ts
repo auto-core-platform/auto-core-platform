@@ -1,6 +1,7 @@
 import {
   ONLINE_BOOKING_REJECTION_REASONS,
   renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingOtpEmail,
   renderOnlineBookingRejectedEmail,
 } from './online-booking-emails.js';
 
@@ -119,5 +120,34 @@ describe('online booking emails', () => {
         reason: 'OTHER',
       }),
     ).toThrow();
+  });
+});
+
+describe('online booking code email', () => {
+  const otp = (locale: 'de' | 'en', code = '042137') =>
+    renderOnlineBookingOtpEmail({
+      recipientEmail: 'kunde@example.com',
+      locale,
+      workshop: WORKSHOP,
+      code,
+      validityMinutes: 10,
+    });
+
+  it.each(['de', 'en'] as const)(
+    'carries only the code, its validity and the workshop (%s)',
+    (locale) => {
+      const draft = otp(locale);
+      expect(draft.text).toContain('042137');
+      expect(draft.text).toContain('10');
+      expect(draft.subject).toContain('Werkstatt Muster');
+      expect(draft.subject).not.toContain('042137');
+      expect(draft.documentLocale).toBe(locale);
+      expect(draft.templateId).toBe('online_booking.otp');
+      expectNoMarketing(draft.text);
+    },
+  );
+
+  it('rejects a code that is not six digits', () => {
+    expect(() => otp('de', '12 34')).toThrow('six digits');
   });
 });
