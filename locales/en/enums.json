@@ -127,7 +127,9 @@
     "OUTCOME_UNAVAILABLE": "Outcome unknown",
     "FORBIDDEN": "Not permitted",
     "NOT_FOUND": "Not found",
-    "INVALID": "Invalid"
+    "INVALID": "Invalid",
+    "OPEN": "Open",
+    "COUNTING": "Counting"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"

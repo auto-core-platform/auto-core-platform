@@ -82,6 +82,7 @@ const LIST_SKELETON_ROUTE_PATHS = new Set<string>([
   APP_ROUTE_PATHS.purchaseBills,
   APP_ROUTE_PATHS.vendors,
   APP_ROUTE_PATHS.stockTransfers,
+  APP_ROUTE_PATHS.inventoryCounts,
   APP_ROUTE_PATHS.vehicleStock,
 ])
 
@@ -97,6 +98,7 @@ const DETAIL_SKELETON_ROUTE_PATTERNS = new Set<string>([
   APP_ROUTE_PATHS.vendorDetail,
   APP_ROUTE_PATHS.purchaseOrderDetail,
   APP_ROUTE_PATHS.stockTransferDetail,
+  APP_ROUTE_PATHS.inventoryCountDetail,
   APP_ROUTE_PATHS.purchaseBillDetail,
   APP_ROUTE_PATHS.salesInvoiceEdit,
   APP_ROUTE_PATHS.salesInvoiceDetail,

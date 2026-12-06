@@ -38,6 +38,11 @@ import {
 } from './hr-attendance-sequence.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
+/** Tolerance for clock skew between the client and the server. */
+const ATTENDANCE_FUTURE_TOLERANCE_MS = 2 * 60 * 1000;
+
+const ATTENDANCE_OCCURRED_AT_IN_FUTURE = 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE';
+
 export type AttendanceEventRow = AttendanceEvent & {
   corrections?: {
     voids_original: boolean;
@@ -349,6 +354,12 @@ export class HrAttendanceService {
       occurredAt = new Date(dto.occurredAt);
       if (isNaN(occurredAt.getTime())) {
         throw new BadRequestException('Invalid occurredAt timestamp');
+      }
+      if (occurredAt.getTime() > Date.now() + ATTENDANCE_FUTURE_TOLERANCE_MS) {
+        throw new BadRequestException({
+          code: ATTENDANCE_OCCURRED_AT_IN_FUTURE,
+          message: 'occurredAt must not be in the future',
+        });
       }
     }
     const note = dto.occurredAt ? requireNote(dto.note) : (dto.note ?? null);

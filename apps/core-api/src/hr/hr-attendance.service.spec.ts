@@ -344,6 +344,57 @@ describe('HrAttendanceService', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
+    describe('future occurredAt', () => {
+      beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-08-22T10:00:00Z'));
+        prisma.employee.findFirst.mockResolvedValue({ id: 'emp-2', is_active: true });
+        prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+        prisma.attendanceEvent.findMany.mockResolvedValue([]);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it('rejects occurredAt beyond the tolerance with a coded 400 and stores nothing', async () => {
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt: '2026-08-22T10:02:01Z',
+          note: 'x',
+        });
+        await expect(call).rejects.toBeInstanceOf(BadRequestException);
+        await expect(call).rejects.toMatchObject({
+          response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+        });
+        expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['2026-08-22T12:02:00+02:00', true],
+        ['2026-08-22T12:02:01+02:00', false],
+        ['2026-08-22T09:02:01-01:00', false],
+      ])('compares offset timestamp %s as an instant (accepted: %s)', async (occurredAt, accepted) => {
+        prisma.attendanceEvent.create.mockResolvedValue({
+          id: 'e1',
+          type: AttendanceEventType.CLOCK_IN,
+          source: 'MANAGER',
+          occurred_at: new Date(occurredAt),
+          note: 'x',
+        });
+        const call = service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+          occurredAt,
+          note: 'x',
+        });
+        if (accepted) {
+          await expect(call).resolves.toMatchObject({ event: { id: 'e1' } });
+        } else {
+          await expect(call).rejects.toMatchObject({
+            response: { code: 'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE' },
+          });
+          expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+        }
+      });
+    });
   });
 
   describe('getMeProfile', () => {

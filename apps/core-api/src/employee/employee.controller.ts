@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -16,6 +17,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { EmployeeRole } from '@prisma/client';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { EmployeeService } from './employee.service.js';
 import {
   CreateEmployeeDto,
@@ -28,6 +30,7 @@ import {
 
 @ApiTags('employees')
 @Controller('employees')
+@UseGuards(PermissionGuard)
 export class EmployeeController {
   constructor(private readonly employeeService: EmployeeService) {}
 

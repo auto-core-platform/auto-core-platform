@@ -272,6 +272,7 @@ describe('Inventory count (e2e)', () => {
     expect(res.body.code).toBe('INVENTORY_COUNT_POSTING_BELOW_RESERVED');
     expect(res.body.message).toContain('COUNT-PART-001');
     expect(res.body.message).toContain('BIN-COUNT-1');
+    expect(res.body.blockedLines).toBe('COUNT-PART-001 @ BIN-COUNT-1');
     expect(await countAdjustments()).toHaveLength(0);
     const detail = await http()
       .get(`/api/inventory-counts/${completed.id}`)
