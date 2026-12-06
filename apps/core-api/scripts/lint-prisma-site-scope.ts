@@ -157,6 +157,17 @@ function hasScopedWhere(queryBody: string, sourceContent = queryBody): boolean {
   return /\bwhere\s*:\s*\w*(?:site|authorized)\w*\b/.test(queryBody);
 }
 
+/**
+ * A query may opt out of the site-scope rule with a comment on the line right
+ * above it: `// site-scope-exempt: <reason>`. The reason is mandatory.
+ */
+function hasSiteScopeExemption(content: string, queryIndex: number): boolean {
+  const lineStart = content.lastIndexOf('\n', queryIndex - 1) + 1;
+  const previousLineStart = content.lastIndexOf('\n', lineStart - 2) + 1;
+  const previousLine = content.slice(previousLineStart, lineStart);
+  return /^\s*\/\/\s*site-scope-exempt:\s*\S/.test(previousLine);
+}
+
 const siteOwnedRelations = [
   'storage_locations',
   'inventory_stock',
@@ -196,6 +207,9 @@ export function lintPrismaSiteScopeQueries(
 
       const openingBraceIndex = (match.index ?? 0) + match[0].lastIndexOf('{');
       const callBody = findCallBody(sourceFile.content, openingBraceIndex);
+      if (hasSiteScopeExemption(sourceFile.content, match.index ?? 0)) {
+        continue;
+      }
       const hasSiteOwnedDelegate = siteOwnedDelegates.has(delegate);
       const hasSiteOwnedRelation = siteOwnedRelations.some((relation) =>
         new RegExp(`\\b${relation}\\s*:`).test(callBody),

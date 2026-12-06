@@ -142,11 +142,15 @@ async function getCustomerReferenceCounts(
     tyreSets,
     legacyDocuments,
   ] = await Promise.all([
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
     prisma.invoice.count({ where: tenantScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.workshopOrder.count({ where: tenantScoped }),
     prisma.vehicle.count({ where: tenantScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehiclePurchase.count({ where: tenantScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleSale.count({ where: tenantScoped }),
     prisma.customerContactPoint.count({ where: tenantScoped }),
     prisma.customerConsent.count({ where: tenantScoped }),
@@ -158,6 +162,7 @@ async function getCustomerReferenceCounts(
         retain_until: { gte: now },
       },
     }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.workshopOrder.count({
       where: {
         tenant_id: tenantId,
