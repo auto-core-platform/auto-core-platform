@@ -237,7 +237,7 @@ export function TaskLineItemEditor({
       description: `${part.brand} · ${part.description}`,
       unitPrice: part.retailPrice ?? 0,
       label: `${part.supplierPartNumber} · ${part.brand} · ${part.description}`,
-      catalogItemId: part.id,
+      catalogItemId: part.catalogItemId ?? undefined,
     })
     setSearchQuery(`${part.supplierPartNumber} · ${part.brand} · ${part.description}`)
     setDebouncedSearchQuery('')

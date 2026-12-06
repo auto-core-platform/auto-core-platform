@@ -142,6 +142,7 @@ describe('TaskLineItemEditor labor metadata', () => {
             ? [
                 {
                   id: 'cat-1',
+                  catalogItemId: 'cat-1',
                   supplierPartNumber: 'BP-1014-ZF',
                   brand: 'ZF',
                   description: 'Brake Pads',
@@ -181,6 +182,54 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(onLineItemsChange).toHaveBeenCalledTimes(1)
     const items = onLineItemsChange.mock.calls[0][0]
     expect(items.at(-1)).toMatchObject({ itemNo: 'BP-1014-ZF', catalogItemId: 'cat-1' })
+  })
+
+  it('stages a master-part hit without a stock link so it stays free text', async () => {
+    vi.useFakeTimers()
+    await changeUiLanguage('de')
+    const onLineItemsChange = vi.fn()
+    ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      (query: string) => ({
+        data: {
+          labor: [],
+          parts: query.length >= 2
+            ? [
+                {
+                  id: 'master-1',
+                  catalogItemId: null,
+                  supplierPartNumber: 'MP-77',
+                  brand: 'Bosch',
+                  description: 'Wiper',
+                  retailPrice: null,
+                  quantityOnHand: 0,
+                },
+              ]
+            : [],
+        },
+        isFetching: false,
+      }),
+    )
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[]}
+        readOnly={false}
+        onLineItemsChange={onLineItemsChange}
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+      target: { value: 'MP-77' },
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
+    fireEvent.click(screen.getByText(/MP-77/))
+    fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+    const items = onLineItemsChange.mock.calls[0][0]
+    expect(items[0]).toMatchObject({ itemNo: 'MP-77', catalogItemId: null })
   })
 
   it('includes FEE lines in the task total footer', async () => {

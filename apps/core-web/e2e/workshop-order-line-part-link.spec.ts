@@ -29,6 +29,7 @@ const searchResult = {
   parts: [
     {
       id: 'cat-bp-1014',
+      catalogItemId: 'cat-bp-1014',
       supplierPartNumber: 'BP-1014-ZF',
       oemNumber: null,
       brand: 'ZF',
@@ -46,6 +47,16 @@ for (const [lang, copy] of [['de', deWorkshop], ['en', enWorkshop]] as const) {
       ([key, value]) => window.localStorage.setItem(key, value),
       [UI_LANGUAGE_STORAGE_KEY, lang],
     )
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400 && /\/api\/(catalog\/search|workshop\/orders\/[^/]+(\/tasks\/[^/]+\/line-items)?)(\?|$)/.test(response.url())) {
+        failedResponses.push(`${response.status()} ${response.url()}`)
+      }
+    })
     let replaceBody: { items: Array<Record<string, unknown>> } | null = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
@@ -80,6 +91,9 @@ for (const [lang, copy] of [['de', deWorkshop], ['en', enWorkshop]] as const) {
 
     await expect.poll(() => replaceBody?.items.at(-1)?.catalogItemId).toBe('cat-bp-1014')
     expect(replaceBody?.items.find((item) => item.itemNo === 'FREI-1')?.catalogItemId).toBeUndefined()
+    expect(failedResponses).toEqual([])
+    // Unmocked side requests fail with a generic resource error; the flow's own calls are checked above.
+    expect(consoleErrors.filter((text) => !text.startsWith('Failed to load resource'))).toEqual([])
     await testInfo.attach(`aut-2022-part-linked-${lang}-375`, {
       body: await page.screenshot(),
       contentType: 'image/png',
