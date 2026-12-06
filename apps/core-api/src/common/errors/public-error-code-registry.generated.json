@@ -367,6 +367,10 @@
       "public": false,
       "params": []
     },
+    "CREDIT_NOTE_REASON_REQUIRED": {
+      "public": false,
+      "params": []
+    },
     "CRUISE_CONTROL": {
       "public": false,
       "params": []

@@ -94,6 +94,7 @@
     "CONTEXT_REQUIRED": "This list requires a current scope context.",
     "CONTRACT_VERSION_UNSUPPORTED": "This command schema version is not supported.",
     "CREDIT_LIMIT_EXCEEDED": "No remaining creditable amount is available for this line.",
+    "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
     "CRUISE_CONTROL": "Cruise control.",
     "CURRENCY_UNSUPPORTED": "Currency unsupported.",
     "CUSTOMER_BILL_TO_CHAIN": "The bill-to customer already has its own bill-to or is already a bill-to.",
