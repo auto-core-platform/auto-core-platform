@@ -25975,6 +25975,22 @@
           "location"
         ]
       },
+      "InventoryVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": "string"
+          },
+          "last_cost": {
+            "type": "number",
+            "description": "Latest supplier unit cost (net)"
+          }
+        },
+        "required": [
+          "vendor_id",
+          "last_cost"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -25997,6 +26013,17 @@
           "price": {
             "type": "number"
           },
+          "cost_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Purchase cost (EK), null when unknown"
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -26018,9 +26045,6 @@
           "revision": {
             "type": "integer",
             "format": "int64"
-          },
-          "cost_price": {
-            "type": "number"
           }
         },
         "required": [
@@ -26029,11 +26053,11 @@
           "name",
           "brand",
           "price",
+          "cost_price",
           "status",
           "quantity_available",
           "warehouse_location",
-          "revision",
-          "cost_price"
+          "revision"
         ]
       },
       "ReceiveInventoryStockDto": {
@@ -26258,6 +26282,17 @@
           },
           "price": {
             "type": "number"
+          },
+          "cost_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Purchase cost (EK), null when unknown"
+          },
+          "vendor_costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryVendorCostDto"
+            }
           },
           "status": {
             "type": "string",

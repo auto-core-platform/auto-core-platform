@@ -187,7 +187,9 @@ const boschPart = {
   id: 'catalog-2',
   name: 'Brake disc',
   sku: 'BRK-002',
-  price: 25,
+  price: 90,
+  cost_price: 25,
+  vendor_costs: [] as { vendor_id: string; last_cost: number }[],
   quantity_available: 4,
   brand: 'Bosch',
 }
@@ -718,6 +720,31 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(searchInput()).toHaveValue('')
       expect(qtyInput()).toHaveValue('1')
       expect(qtyInput()).toBeDisabled()
+    })
+
+    it('prefers the vendor price over the catalog cost and never sends the retail price', async () => {
+      setInventory([{ ...boschPart, vendor_costs: [{ vendor_id: 'vendor-1', last_cost: 17 }] }])
+      succeedWith(addMutate)
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText(/^EK .*17,00/)).toBeInTheDocument()
+      fireEvent.keyDown(searchInput(), { key: 'Enter' })
+      fireEvent.click(addButton())
+      expect(addMutate).toHaveBeenCalledWith(
+        { orderId: 'po-1', items: [{ catalogItemId: 'catalog-2', quantity: 1, unitCost: 17 }] },
+        expect.any(Object),
+      )
+    })
+
+    it('marks a part without any purchase cost and does not add it at retail price', async () => {
+      setInventory([{ ...boschPart, cost_price: null }])
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText(detail.unitCostMissing)).toBeInTheDocument()
+      fireEvent.keyDown(searchInput(), { key: 'Enter' })
+      fireEvent.click(addButton())
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.unitCostMissing)
+      expect(addMutate).not.toHaveBeenCalled()
     })
 
     it('confirms on Enter in the quantity field', async () => {

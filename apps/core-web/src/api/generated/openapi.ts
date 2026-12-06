@@ -8008,6 +8008,11 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryVendorCostDto: {
+            vendor_id: string;
+            /** @description Latest supplier unit cost (net) */
+            last_cost: number;
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             sku: string;
@@ -8015,6 +8020,9 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
+            /** @description Purchase cost (EK), null when unknown */
+            cost_price: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
@@ -8022,7 +8030,6 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
-            cost_price: number;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
@@ -8086,6 +8093,9 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             price: number;
+            /** @description Purchase cost (EK), null when unknown */
+            cost_price?: number | null;
+            vendor_costs?: components["schemas"]["InventoryVendorCostDto"][];
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;

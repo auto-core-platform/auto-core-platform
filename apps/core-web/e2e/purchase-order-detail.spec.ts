@@ -726,3 +726,41 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     });
   });
 });
+
+test("AUT-1552: WHEN a part is quick-added THEN the suggestion shows the purchase price (EK) and the line is sent with it, not the retail price", async ({ page }, testInfo) => {
+  const poId = "po-aut-1552";
+  const vendor = createMockVendor({
+    id: "vendor-1552",
+    name: "Nordteile",
+    supportedBrands: [{ id: 1, name: "Bosch" }],
+  });
+  const order = createMockPurchaseOrder({ id: poId, status: "DRAFT", vendor_id: vendor.id, vendor, items: [] });
+  const part = {
+    ...createMockInventoryItem({ id: "cat-oil", sku: "OF-1007-MAH", name: "Ölfilter", price: 67 }),
+    cost_price: 17,
+    vendor_costs: [],
+  };
+  const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  let addBody: { items: { unitCost: number }[] } | null = null;
+
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}/items`), async (route) => {
+    addBody = JSON.parse(route.request().postData() || "{}");
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(order) });
+  });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}`), json(order));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([vendor])));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([part])));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json([]));
+
+  await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${poId}`);
+  const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.detail.searchPartsPlaceholder);
+  await search.fill("OF-1007");
+  await expect(page.getByText(/^EK .*17,00/)).toBeVisible();
+  await expect(page.getByText(/67,00/)).toHaveCount(0);
+  await testInfo.attach("purchase-order-quick-add-ek-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+
+  await search.press("Enter");
+  await page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton }).click();
+  await expect.poll(() => addBody?.items[0]?.unitCost).toBe(17);
+});
