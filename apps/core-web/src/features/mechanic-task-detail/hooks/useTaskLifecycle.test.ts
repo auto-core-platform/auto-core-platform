@@ -179,6 +179,22 @@ describe('useTaskLifecycle', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/mechanic/queue')
     })
 
+    it('closes the confirmation dialog on success and keeps it open on failure', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
+      const { result } = setupHook()
+
+      act(() => result.current.setCompleteDialogOpen(true))
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+      expect(result.current.completeDialogOpen).toBe(true)
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+      expect(result.current.completeDialogOpen).toBe(false)
+    })
+
     it('drops the unsynced notes draft only once the server confirmed the completion', async () => {
       const onCompleted = vi.fn()
       mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})

@@ -382,6 +382,11 @@
         "uploaded": "Media uploaded successfully",
         "uploadFailed": "Upload failed",
         "storageFailed": "Upload to storage failed. Please retry."
+      },
+      "complete": {
+        "title": "Complete task?",
+        "message": "The task will be marked done and cannot be reopened.",
+        "confirm": "Yes, complete"
       }
     }
   },
