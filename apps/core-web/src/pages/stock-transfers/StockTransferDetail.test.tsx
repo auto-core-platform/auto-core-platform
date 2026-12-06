@@ -62,6 +62,8 @@ const emDash = deInventory.shared.emDash
 const baseLine: TransferLine = {
   id: 'line-1',
   catalogItemId: 'cat-1',
+  sku: null,
+  name: null,
   requestedQty: '5.000',
   approvedQty: '4.000',
   shippedQty: '0.000',
@@ -129,7 +131,11 @@ function setup(scenario: Scenario = {}) {
   const transfer: StockTransfer = {
     ...baseTransfer,
     ...scenario.transfer,
-    lines: scenario.lines ?? baseTransfer.lines,
+    // Part labels now come from the API on each line (AUT-1679).
+    lines: (scenario.lines ?? baseTransfer.lines).map((line) => {
+      const item = (scenario.catalog ?? inventoryItems).find((entry) => entry.id === line.catalogItemId)
+      return { ...line, sku: item?.sku ?? null, name: item?.name ?? null }
+    }),
   }
 
   apiMocks.useAccess.mockReturnValue(accessForRole(scenario.role === undefined ? 'ADMIN' : scenario.role))
@@ -144,7 +150,6 @@ function setup(scenario: Scenario = {}) {
   apiMocks.useMySites.mockReturnValue({
     data: (scenario.memberSiteIds ?? [FROM_SITE, TO_SITE]).map((id) => ({ id })),
   })
-  apiMocks.useInventory.mockReturnValue({ data: { data: scenario.catalog ?? inventoryItems } })
   apiMocks.useLocations.mockReturnValue({ data: locations })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
@@ -230,7 +235,7 @@ describe('StockTransferDetail', () => {
 
       expect(apiMocks.useStockTransfer).toHaveBeenCalledWith('transfer-1')
       expect(apiMocks.useApproveStockTransfer).toHaveBeenCalledWith('transfer-1')
-      expect(apiMocks.useInventory).toHaveBeenCalledWith({ pageSize: 200 })
+      expect(apiMocks.useInventory).not.toHaveBeenCalled()
     })
 
     it('renders number, status badge, request date and the back link', () => {
@@ -316,7 +321,7 @@ describe('StockTransferDetail', () => {
       expect(cells[5]).toHaveTextContent('n/a')
     })
 
-    it('falls back to the catalog item id and omits the name when the catalog is unknown', () => {
+    it('falls back to the catalog item id and omits the name when the line has no part label', () => {
       setup({ catalog: [] })
       renderPage()
 

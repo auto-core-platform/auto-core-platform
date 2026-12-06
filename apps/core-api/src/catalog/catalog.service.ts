@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { normalizeVehicleMakeAlias } from './vehicle-make-alias.util.js';
 import { buildMakeBrandWhere } from '../labor/labor-resolve.helpers.js';
 
 const SEARCH_LIMIT = 20;
@@ -38,13 +39,13 @@ function buildCatalogItemTextSearchFilter(
 }
 
 function buildFitmentFilter(
-  make: string,
+  makes: string[],
   model: string,
   year: number,
   engineCode?: string | null,
 ): Prisma.LaborFitmentWhereInput {
   return {
-    make: { equals: make, mode: Prisma.QueryMode.insensitive },
+    make: { in: makes, mode: Prisma.QueryMode.insensitive },
     model: { equals: model, mode: Prisma.QueryMode.insensitive },
     AND: [
       {
@@ -163,6 +164,22 @@ export class CatalogService {
     return workshopOrder.vehicle;
   }
 
+  /**
+   * Stored fitment makes that equal the vehicle make after alias normalization,
+   * the same comparison labor time resolution uses ("VW" / "Volkswagen" spellings).
+   */
+  private async resolvePartFitmentMakes(vehicleMake: string) {
+    const normalized = normalizeVehicleMakeAlias(vehicleMake);
+    const stored = await this.prisma.partFitment.findMany({
+      distinct: ['make'],
+      select: { make: true },
+    });
+    const matches = stored
+      .map((row) => row.make)
+      .filter((make) => normalizeVehicleMakeAlias(make) === normalized);
+    return matches.length > 0 ? matches : [vehicleMake];
+  }
+
   private async querySearchEntities(
     tenantId: string,
     query: string,
@@ -175,15 +192,9 @@ export class CatalogService {
     makeBrandId: number | null,
   ) {
     const makeWhere = buildMakeBrandWhere(makeBrandId);
-    const laborFitmentFilter: Prisma.LaborFitmentWhereInput =
-      buildFitmentFilter(
-        vehicle.make,
-        vehicle.model,
-        vehicle.year,
-        vehicle.engine_code,
-      );
+    const partMakes = await this.resolvePartFitmentMakes(vehicle.make);
     const partFitmentFilter: Prisma.PartFitmentWhereInput = buildFitmentFilter(
-      vehicle.make,
+      partMakes,
       vehicle.model,
       vehicle.year,
       vehicle.engine_code,
@@ -197,12 +208,6 @@ export class CatalogService {
           AND: [
             buildLaborTextSearchFilter(query),
             ...(makeWhere ? [makeWhere] : []),
-            {
-              OR: [
-                { fitments: { some: laborFitmentFilter } },
-                { fitments: { none: {} } },
-              ],
-            },
           ],
         },
         select: {
