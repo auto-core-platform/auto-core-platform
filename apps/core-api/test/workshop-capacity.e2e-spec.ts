@@ -154,6 +154,15 @@ describe('Workshop capacity week (e2e)', () => {
       laborHours: ['5'],
     });
 
+    // Friday before WEEK_START, still in progress.
+    await createOrder({
+      orderNumber: 'WO-CAP-CARRY',
+      bayId: bayTwoId,
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      scheduledStartAt: '2026-10-09T10:00:00.000Z',
+      laborHours: ['2', '0.5'],
+    });
+
     const secondLegalEntity = await prisma.legalEntity.create({
       data: {
         tenant_id: tenantId,
@@ -436,58 +445,55 @@ describe('Workshop capacity week (e2e)', () => {
     expect(serialized).not.toContain('WO-CAP-6');
   });
 
-  it('carries an in-progress order planned before this week over to today', async () => {
-    // Derived from the same clock the endpoint uses, so the test is time-stable.
-    const today = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Vienna',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-    const todayUtc = new Date(`${today}T00:00:00Z`);
-    const weekday = todayUtc.getUTCDay();
-    const monday = new Date(
-      todayUtc.getTime() - ((weekday + 6) % 7) * 86_400_000,
-    );
-    // Friday of the previous week, 10:00Z (11:00/12:00 in Vienna): same local day.
-    const lastFriday = new Date(
-      monday.getTime() - 3 * 86_400_000 + 10 * 3_600_000,
-    );
-    const plannedDay = lastFriday.toISOString().slice(0, 10);
-    await createOrder({
-      orderNumber: 'WO-CAP-CARRY',
-      bayId: bayTwoId,
-      status: WorkshopOrderStatus.IN_PROGRESS,
-      scheduledStartAt: lastFriday.toISOString(),
-      laborHours: ['2', '0.5'],
-    });
-
-    const week = await getWeek();
-    const serialized = JSON.stringify(week);
-    expect(serialized).not.toContain('WO-CAP-SITE2');
-    expect(serialized).not.toContain('WO-CAP-TENANT2');
-    expect(serialized).not.toContain('WO-CAP-5');
-    expect(serialized).not.toContain('WO-CAP-6');
-
-    if (weekday === 0) {
-      // Sunday is not a grid column (AUT-1898), so there is no cell to carry to.
-      expect(serialized).not.toContain('WO-CAP-CARRY');
-      return;
+  describe('with a pinned clock', () => {
+    function pinClock(now: string) {
+      jest.useFakeTimers({
+        now: new Date(now),
+        doNotFake: [
+          'nextTick',
+          'setImmediate',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'hrtime',
+          'performance',
+        ],
+      });
     }
-    const todayCell = cell(week, 'Bay 2', today);
-    const carried = todayCell.orders.find(
-      (order) => order.orderNumber === 'WO-CAP-CARRY',
-    );
-    expect(carried).toMatchObject({
-      plannedLaborHours: 2.5,
-      carriedOverFrom: plannedDay,
+
+    afterEach(() => {
+      jest.useRealTimers();
     });
-    const orderedHours = todayCell.orders.reduce(
-      (sum, order) => sum + order.plannedLaborHours,
-      0,
-    );
-    expect(todayCell.bookedHours).toBeCloseTo(orderedHours, 2);
-    expect(todayCell.bookedHours).toBeGreaterThanOrEqual(2.5);
+
+    it('carries an in-progress order planned before this week over to today', async () => {
+      pinClock('2026-10-14T10:00:00.000Z'); // Wednesday
+      const week = await getWeek();
+      const serialized = JSON.stringify(week);
+
+      const todayCell = cell(week, 'Bay 2', '2026-10-14');
+      expect(
+        todayCell.orders.find((order) => order.orderNumber === 'WO-CAP-CARRY'),
+      ).toMatchObject({
+        plannedLaborHours: 2.5,
+        carriedOverFrom: '2026-10-09',
+      });
+      // WO-CAP-3 (10 h, planned Tuesday) is carried over as well.
+      expect(todayCell.bookedHours).toBe(12.5);
+      expect(todayCell.isOverbooked).toBe(true);
+      expect(serialized).not.toContain('WO-CAP-SITE2');
+      expect(serialized).not.toContain('WO-CAP-TENANT2');
+      expect(serialized).not.toContain('WO-CAP-5');
+      expect(serialized).not.toContain('WO-CAP-6');
+    });
+
+    it('does not carry orders over on a Sunday, which is not a grid column', async () => {
+      pinClock('2026-10-18T10:00:00.000Z'); // Sunday (AUT-1898)
+      const week = await getWeek();
+
+      expect(week.today).toBe('2026-10-18');
+      expect(JSON.stringify(week)).not.toContain('WO-CAP-CARRY');
+    });
   });
 
   it('defaults to the Monday of the current week in the site timezone', async () => {
