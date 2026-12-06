@@ -4,6 +4,7 @@ import { DE_COMMON } from './helpers/de-common';
 import { DE_WORKSHOP } from './helpers/de-workshop';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
+import { trackFlowErrors } from './helpers/flow-errors';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -431,10 +432,12 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   });
 
   test('offers a tote created in Einstellungen → Lagerorte in the pick drawer at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
     await mockSettingsBootstrap(page);
     const locations: Array<Record<string, unknown>> = [
+      createMockStorageLocation({ id: 'wh-vie-01', code: 'WH-VIE-01', name: 'Lager Wien', type: 'warehouse' }),
       createMockStorageLocation({ id: 'loc-bin-001', code: 'BIN-001', name: 'Primary Bin 001', type: 'bin' }),
     ];
     // Registered last, so they win over the base mock: in-memory store that POST extends.
@@ -458,6 +461,10 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.staging_tote }).click();
     await page.getByRole('button', { name: form.submit }).click();
     await expect(page.getByText('TOTE-001', { exact: true })).toBeVisible();
+    expect(locations.find((entry) => entry.code === 'TOTE-001')).toMatchObject({
+      type: 'staging_tote',
+      parentId: 'wh-vie-01',
+    });
 
     await page.goto('/workshop/pick-list');
     await page.getByText(mockedOrder.order_number).first().click();
@@ -466,6 +473,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(option).toBeVisible();
     await option.click();
     await expect(page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]')).toContainText('TOTE-001');
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
     await testInfo.attach('pick-drawer-created-tote-selected-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

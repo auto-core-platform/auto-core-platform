@@ -182,7 +182,7 @@ function StorageLocationsTab() {
         } catch (error: unknown) {
             if (created > 0) refetch()
             const message = getErrorMessage(error, t('storageLocations.toast.createFailed'))
-            toast.error(created > 0 ? `${message} ${t('storageLocations.series.failed', { count: created })}` : message)
+            toast.error(created > 0 ? `${message}. ${t('storageLocations.series.failed', { count: created })}` : message)
         }
     }
 
@@ -225,6 +225,16 @@ function StorageLocationsTab() {
         return result
     }
     const flatLocations = tree ? flatten(tree) : []
+    const warehouses = flatLocations.filter(loc => loc.type === 'warehouse')
+    const toteNeedsParent = isTote && !newItem.parentId
+
+    // A staging tote needs a warehouse parent: preselect it when there is exactly one (also once the tree has loaded).
+    const onlyWarehouseId = warehouses.length === 1 ? warehouses[0].id : ''
+    React.useEffect(() => {
+        if (isTote && onlyWarehouseId) {
+            setNewItem(prev => (prev.type === 'staging_tote' && !prev.parentId ? { ...prev, parentId: onlyWarehouseId } : prev))
+        }
+    }, [isTote, onlyWarehouseId])
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -319,6 +329,10 @@ function StorageLocationsTab() {
                                 </Select>
                             </div>
 
+                            {toteNeedsParent && (
+                                <p className="text-sm text-muted-foreground">{t('storageLocations.form.toteParentRequired')}</p>
+                            )}
+
                             {isTote && (
                                 <div className="space-y-2">
                                     <label className="flex items-center gap-2 text-sm font-medium min-h-11">
@@ -359,7 +373,7 @@ function StorageLocationsTab() {
                                 </div>
                             )}
 
-                            <Button type="submit" className="w-full max-md:min-h-11" disabled={createMutation.isPending}>
+                            <Button type="submit" className="w-full max-md:min-h-11" disabled={createMutation.isPending || toteNeedsParent}>
                                 {createMutation.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
                                 {isTote && seriesEnabled ? t('storageLocations.series.submit') : t('storageLocations.form.submit')}
                             </Button>

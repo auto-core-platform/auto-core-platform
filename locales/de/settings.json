@@ -217,7 +217,8 @@
       "parent": "Übergeordneter Lagerort",
       "parentNone": "Keiner (Stamm)",
       "parentSelect": "Übergeordneten Ort wählen",
-      "submit": "Lagerort anlegen"
+      "submit": "Lagerort anlegen",
+      "toteParentRequired": "Lager als Übergeordneten Ort wählen."
     },
     "types": {
       "warehouse": "Lager",

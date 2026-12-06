@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
-import { accessState, authSessionResult, createLocationResult } from './SettingsPage.test.support.test'
+import { accessState, authSessionResult, createLocationResult, locationTreeResult } from './SettingsPage.test.support.test'
 
 function LocationProbe() {
   const location = useLocation()
@@ -144,6 +144,10 @@ describe('SettingsPage storage locations: Kundenlager (AUT-2088)', () => {
 })
 
 describe('SettingsPage storage locations: Bereitstellungsbehälter (AUT-2044)', () => {
+  const warehouse = (id: string) => ({ id, name: `Lager ${id}`, code: id.toUpperCase(), type: 'warehouse', children: [] })
+  beforeEach(() => { locationTreeResult.data = [warehouse('wh-1')] })
+  afterEach(() => { locationTreeResult.data = [] })
+
   const selectTote = async () => {
     const form = deSettings.storageLocations.form
     fireEvent.change(await screen.findByLabelText(form.name), { target: { value: 'Behälter' } })
@@ -159,7 +163,7 @@ describe('SettingsPage storage locations: Bereitstellungsbehälter (AUT-2044)', 
     await selectTote()
     fireEvent.click(screen.getByRole('button', { name: deSettings.storageLocations.form.submit }))
     await waitFor(() => expect(createLocationResult.mutateAsync).toHaveBeenCalledWith({
-      name: 'Behälter', code: 'TOTE', type: 'staging_tote', parentId: undefined,
+      name: 'Behälter', code: 'TOTE', type: 'staging_tote', parentId: 'wh-1',
     }))
   })
 
@@ -174,7 +178,7 @@ describe('SettingsPage storage locations: Bereitstellungsbehälter (AUT-2044)', 
     fireEvent.click(screen.getByRole('button', { name: series.submit }))
     await waitFor(() => expect(createLocationResult.mutateAsync).toHaveBeenCalledTimes(3))
     expect(createLocationResult.mutateAsync).toHaveBeenLastCalledWith({
-      name: 'Behälter 003', code: 'TOTE-003', type: 'staging_tote', parentId: undefined,
+      name: 'Behälter 003', code: 'TOTE-003', type: 'staging_tote', parentId: 'wh-1',
     })
   })
 
@@ -188,6 +192,17 @@ describe('SettingsPage storage locations: Bereitstellungsbehälter (AUT-2044)', 
     fireEvent.change(screen.getByLabelText(series.to), { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: series.submit }))
     await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(createLocationResult.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('blocks submit with a hint while several warehouses exist and none is chosen', async () => {
+    accessState.role = 'ADMIN'
+    locationTreeResult.data = [warehouse('wh-1'), warehouse('wh-2')]
+    createLocationResult.mutateAsync.mockReset().mockResolvedValue({})
+    renderSettingsRouter('/settings/locations')
+    await selectTote()
+    expect(screen.getByText(deSettings.storageLocations.form.toteParentRequired)).toBeVisible()
+    expect(screen.getByRole('button', { name: deSettings.storageLocations.form.submit })).toBeDisabled()
     expect(createLocationResult.mutateAsync).not.toHaveBeenCalled()
   })
 })
