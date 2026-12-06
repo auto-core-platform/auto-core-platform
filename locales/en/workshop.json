@@ -1957,5 +1957,15 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed"
+  },
+  "issueConfirm": {
+    "title": "Issue invoice?",
+    "description": "The invoice number is assigned permanently.",
+    "recipient": "Recipient",
+    "discount": "Discount",
+    "net": "Net",
+    "tax": "VAT",
+    "gross": "Gross",
+    "confirm": "Issue invoice"
   }
 }

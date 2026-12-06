@@ -26,6 +26,7 @@ import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailure
 import { WorkshopOrderUndoNotesAction } from "./components/WorkshopOrderUndoNotesAction";
 import { CheckoutFooter } from "./components/CheckoutFooter";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
+import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
@@ -219,6 +220,20 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       {fitment.modalProps && <FitmentSearchModal {...fitment.modalProps} />}
 
       <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
+
+      <IssueInvoiceConfirmDialog
+        open={checkout.isIssueConfirmOpen}
+        invoice={checkout.fetchedInvoice}
+        totals={{
+          discount: checkout.checkoutDiscountTotal,
+          net: checkout.checkoutNetTotal,
+          tax: checkout.checkoutTaxTotal,
+          gross: checkout.checkoutGrossTotal,
+        }}
+        isIssuing={checkout.issuePending}
+        onCancel={checkout.cancelIssueInvoice}
+        onConfirm={() => void checkout.confirmIssueInvoice()}
+      />
 
       <DeleteTaskDialog
         task={taskActions.taskPendingDelete}

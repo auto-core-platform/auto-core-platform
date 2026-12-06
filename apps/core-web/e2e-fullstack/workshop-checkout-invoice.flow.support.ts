@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { E2E_FULLSTACK_API_PORT } from '../../core-api/test/e2e-fullstack/constants.ts'
 import type { E2eFullstackFixture } from '../../core-api/test/e2e-fullstack/seed-fixture.ts'
 import { DE_FULLSTACK_WORKSHOP } from './de-copy.ts'
@@ -139,7 +139,7 @@ export async function createCheckoutDraftInvoice(page: Page) {
   })
 }
 
-export async function issueCheckoutDraftInvoice(page: Page) {
+export async function issueCheckoutDraftInvoice(page: Page, testInfo?: TestInfo) {
   const issueResponse = page.waitForResponse(
     (response) =>
       response.url().includes('/api/invoices/') &&
@@ -148,6 +148,14 @@ export async function issueCheckoutDraftInvoice(page: Page) {
     { timeout: 120_000 },
   )
   await page.getByRole('button', { name: DE_FULLSTACK_WORKSHOP.checkoutSummary.issue }).click()
+  // AUT-2024: the issue button only opens the confirmation; the dialog confirm sends PATCH /issue.
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByText(DE_FULLSTACK_WORKSHOP.issueConfirm.description)).toBeVisible()
+  await testInfo?.attach('workshop-issue-confirm-de', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+  await dialog.getByRole('button', { name: DE_FULLSTACK_WORKSHOP.issueConfirm.confirm }).click()
   const response = await issueResponse
   expect(response.ok()).toBeTruthy()
   const invoice = (await response.json()) as {

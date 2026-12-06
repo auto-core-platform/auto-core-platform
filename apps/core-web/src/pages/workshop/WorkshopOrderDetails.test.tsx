@@ -312,6 +312,13 @@ function setupDefaultMocks(orderOverride?: unknown) {
 // Test suite
 // --------------------------------------------------------------------------
 
+/** Issuing is irreversible: the first click only opens the confirmation, this clicks its confirm. */
+function confirmIssueInDialog() {
+  const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByText(deWorkshop.issueConfirm.description)).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.issueConfirm.confirm }));
+}
+
 describe("WorkshopOrderDetails Characterization", () => {
   let queryClient: QueryClient;
 
@@ -1459,6 +1466,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       view.rerender(orderRoute(search));
 
+      await screen.findByRole("alertdialog");
+      expect(issue).not.toHaveBeenCalled();
+      confirmIssueInDialog();
       await waitFor(() => expect(issue.mock.calls).toEqual([[invoiceId]]));
     });
 
@@ -1776,6 +1786,8 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
       fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
+      expect(mockIssue).not.toHaveBeenCalled();
+      confirmIssueInDialog();
 
       await waitFor(() => {
         expect(mockIssue).toHaveBeenCalledWith("inv-draft-1");
@@ -1833,6 +1845,8 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       // Issue invoice
       fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
+      expect(mockUpdateDiscount).not.toHaveBeenCalled();
+      confirmIssueInDialog();
 
       await waitFor(() => {
         expect(mockUpdateDiscount).toHaveBeenCalledWith(
@@ -1845,6 +1859,35 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
       });
       expect(mockIssue).toHaveBeenCalledWith("inv-draft-1");
+    });
+
+    // WHEN "Rechnung ausstellen" is clicked THEN a dialog names recipient and totals; Cancel issues nothing.
+    it("shows recipient and totals in the issue confirmation and issues nothing on cancel", () => {
+      setupDefaultMocks({ ...completedOrder, invoice: { id: "inv-draft-1" } });
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: {
+          id: "inv-draft-1",
+          status: "DRAFT",
+          items: [{ id: "line-1", unit_price: 100, qty: 1, tax_rate: 20 }],
+          customer: { type: "PRIVATE", first_name: "Erika", last_name: "Muster" },
+        },
+        isLoading: false,
+      });
+      const mockIssue = vi.fn();
+      asMock(invoicesApi.useIssueInvoice).mockReturnValue(createMutationMock({ mutateAsync: mockIssue }));
+
+      renderComponent();
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+      fireEvent.click(screen.getAllByText(checkoutSummaryCopy.issue)[0]);
+
+      const dialog = screen.getByRole("alertdialog");
+      const summary = within(dialog).getByTestId("issue-confirm-summary");
+      expect(within(summary).getByText("Erika Muster")).toBeInTheDocument();
+      expect(within(summary).getByText(deWorkshop.issueConfirm.gross)).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(mockIssue).not.toHaveBeenCalled();
     });
   });
 

@@ -29,7 +29,7 @@ type CheckoutState = Pick<
   | 'isCheckoutOpen'
   | 'setIsCheckoutOpen'
   | 'handleCreateDraftInCheckout'
-  | 'handleIssueInvoiceInCheckout'
+  | 'requestIssueInvoice'
   | 'handleReopenTask'
 >
 
@@ -85,7 +85,7 @@ export function useWorkOrderDetailActionBinding({
     isCheckoutOpen: checkout.isCheckoutOpen,
   }
 
-  const { setIsCheckoutOpen, handleCreateDraftInCheckout, handleIssueInvoiceInCheckout, handleReopenTask } =
+  const { setIsCheckoutOpen, handleCreateDraftInCheckout, requestIssueInvoice, handleReopenTask } =
     checkout
   const linkRunContext = useMemo<WorkOrderDetailActionContext>(
     () => ({
@@ -99,7 +99,7 @@ export function useWorkOrderDetailActionBinding({
         issueInvoice: () => {
           setIsCheckoutOpen(true)
           if (!isCustomerBlocked(customerBlockOf(order.customer).blockLevel)) {
-            void handleIssueInvoiceInCheckout()
+            requestIssueInvoice()
           }
         },
         reopenTask: handleReopenTask,
@@ -112,7 +112,7 @@ export function useWorkOrderDetailActionBinding({
     }),
     [
       handleCreateDraftInCheckout,
-      handleIssueInvoiceInCheckout,
+      requestIssueInvoice,
       handleReopenTask,
       navigate,
       order.customer,
