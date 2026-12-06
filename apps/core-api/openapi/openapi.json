@@ -36277,6 +36277,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "carriedOverFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor)."
           }
         },
         "required": [
@@ -36284,7 +36290,8 @@
           "orderNumber",
           "status",
           "occupancyKind",
-          "plannedLaborHours"
+          "plannedLaborHours",
+          "carriedOverFrom"
         ]
       },
       "WorkshopCapacityCellDto": {

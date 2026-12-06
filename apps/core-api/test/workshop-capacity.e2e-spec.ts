@@ -47,6 +47,7 @@ type CapacityWeek = {
         orderNumber: string;
         plate: string | null;
         plannedLaborHours: number;
+        carriedOverFrom: string | null;
       }>;
     }>;
   }>;
@@ -172,6 +173,15 @@ describe('Workshop capacity week (e2e)', () => {
       status: WorkshopOrderStatus.INTAKE,
       scheduledStartAt: `${WEEK_START}T07:00:00.000Z`,
       laborHours: ['0.4'],
+    });
+
+    // Friday before WEEK_START, still in progress.
+    await createOrder({
+      orderNumber: 'WO-CAP-CARRY',
+      bayId: bayTwoId,
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      scheduledStartAt: '2026-10-09T10:00:00.000Z',
+      laborHours: ['2', '0.5'],
     });
 
     const secondLegalEntity = await prisma.legalEntity.create({
@@ -481,6 +491,64 @@ describe('Workshop capacity week (e2e)', () => {
     expect(serialized).not.toContain('WO-CAP-TENANT2');
     expect(serialized).not.toContain('WO-CAP-5');
     expect(serialized).not.toContain('WO-CAP-6');
+  });
+
+  describe('with a pinned clock', () => {
+    function pinClock(now: string) {
+      jest.useFakeTimers({
+        now: new Date(now),
+        doNotFake: [
+          'nextTick',
+          'setImmediate',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'hrtime',
+          'performance',
+        ],
+      });
+    }
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('carries an in-progress order planned before this week over to today', async () => {
+      pinClock('2026-10-14T10:00:00.000Z'); // Wednesday
+      const week = await getWeek();
+      const serialized = JSON.stringify(week);
+
+      const todayCell = cell(week, 'Bay 2', '2026-10-14');
+      expect(
+        todayCell.orders.find((order) => order.orderNumber === 'WO-CAP-CARRY'),
+      ).toMatchObject({
+        plannedLaborHours: 2.5,
+        carriedOverFrom: '2026-10-09',
+      });
+      // WO-CAP-3 (10 h, planned Tuesday) is carried over as well.
+      expect(todayCell.bookedHours).toBe(12.5);
+      expect(todayCell.isOverbooked).toBe(true);
+      expect(serialized).not.toContain('WO-CAP-SITE2');
+      expect(serialized).not.toContain('WO-CAP-TENANT2');
+      expect(serialized).not.toContain('WO-CAP-5');
+      expect(serialized).not.toContain('WO-CAP-6');
+    });
+
+    it('carries an order over to a closed Sunday when that is today', async () => {
+      pinClock('2026-10-18T10:00:00.000Z'); // Sunday is a grid column (AUT-1898)
+      const week = await getWeek();
+
+      expect(week.today).toBe('2026-10-18');
+      const sunday = cell(week, 'Bay 2', '2026-10-18');
+      expect(
+        sunday.orders.find((order) => order.orderNumber === 'WO-CAP-CARRY'),
+      ).toMatchObject({
+        plannedLaborHours: 2.5,
+        carriedOverFrom: '2026-10-09',
+      });
+      expect(sunday.isOverbooked).toBe(true);
+    });
   });
 
   it('defaults to the Monday of the current week in the site timezone', async () => {

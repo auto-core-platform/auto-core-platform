@@ -10923,6 +10923,11 @@ export interface components {
             plannedLaborHours: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /**
+             * Format: date
+             * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
+             */
+            carriedOverFrom: string | null;
         };
         WorkshopCapacityCellDto: {
             /** Format: date */

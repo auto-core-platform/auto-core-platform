@@ -41,6 +41,15 @@ export class WorkshopCapacityOrderDto {
 
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   scheduledStartAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).',
+  })
+  carriedOverFrom!: string | null;
 }
 
 export class WorkshopCapacityDayDto {

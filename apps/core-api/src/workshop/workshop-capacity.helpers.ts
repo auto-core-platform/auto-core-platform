@@ -23,6 +23,8 @@ export type CapacityOrderRow = {
   plate: string | null;
   plannedLaborHours: Prisma.Decimal;
   scheduledStartAt: Date | null;
+  /** Site-local day of the planned start when the order was carried over to today. */
+  carriedOverFrom: string | null;
 };
 
 export type CapacityBayInput = { id: string; name: string; sortOrder: number };
@@ -165,6 +167,7 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     plate: order.plate,
     plannedLaborHours: roundHours(order.plannedLaborHours),
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
+    carriedOverFrom: order.carriedOverFrom,
   };
 }
 
@@ -188,10 +191,15 @@ export function toCapacityOrderRow(
   week: CapacityWindow,
 ): CapacityOrderRow | null {
   // Walk-ins without a planned time occupy the bay today, as on the planner.
+  // Active orders whose planned day has passed (still on the floor, or overdue)
+  // are carried over to today while the shown week contains it.
   const scheduled = order.scheduled_start_at;
-  const localDate = scheduled
+  const plannedDate = scheduled
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
+  const carriedOver =
+    plannedDate < week.today && week.dates.includes(week.today);
+  const localDate = carriedOver ? week.today : plannedDate;
   if (!week.dates.includes(localDate)) {
     return null;
   }
@@ -205,6 +213,7 @@ export function toCapacityOrderRow(
     plate: order.vehicle.plate,
     plannedLaborHours: sumPlannedLaborHours(order.tasks),
     scheduledStartAt: scheduled,
+    carriedOverFrom: carriedOver ? plannedDate : null,
   };
 }
 
