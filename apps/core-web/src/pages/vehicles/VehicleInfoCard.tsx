@@ -23,6 +23,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
 
 type VehicleInfoCardProps = {
@@ -81,7 +82,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     {
       field: 'year',
       label: t('detail.year'),
-      value: String(vehicle.year),
+      value: vehicle.year > 0 ? String(vehicle.year) : '',
       placeholder: t('detail.placeholders.year'),
       ariaLabel: t('detail.aria.year'),
     },
@@ -133,6 +134,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
         <CardTitle className='text-base font-semibold'>{t('detail.vehicleInfo')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-3 text-sm'>
+        <VehicleIncompleteNotice vehicle={vehicle} linkToVehicle={false} />
         <FieldSaveFailures
           failures={failures}
           message={(field) =>

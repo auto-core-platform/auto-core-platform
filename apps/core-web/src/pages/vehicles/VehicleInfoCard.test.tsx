@@ -44,6 +44,7 @@ vi.mock('./useVehicleDetailMutations', () => ({
 
 const vehicle = {
   id: 'veh-1',
+  year: 2018,
   make: 'Audi',
   model: 'A4',
   pickerl_due: null,
