@@ -8365,6 +8365,70 @@
         ]
       }
     },
+    "/api/workshop/planner/slots": {
+      "get": {
+        "operationId": "WorkshopPlannerController_listNextSlots",
+        "parameters": [
+          {
+            "name": "bayId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationMinutes",
+            "required": true,
+            "in": "query",
+            "description": "Wanted slot length. Rounded up to the site slot grid.",
+            "schema": {
+              "minimum": 15,
+              "maximum": 720,
+              "type": "number"
+            }
+          },
+          {
+            "name": "fromDate",
+            "required": false,
+            "in": "query",
+            "description": "First local day to search (site timezone). Defaults to today; slots in the past are never returned.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerSlotsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/capacity": {
       "get": {
         "operationId": "WorkshopController_getCapacityWeek",
@@ -36228,6 +36292,55 @@
           "bookings"
         ]
       },
+      "PlannerFreeSlotDto": {
+        "type": "object",
+        "properties": {
+          "bayId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bayName": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "bayId",
+          "bayName",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "PlannerSlotsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "description": "Searched length after rounding to the slot grid."
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerFreeSlotDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "durationMinutes",
+          "slots"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -38769,6 +38882,9 @@
             "type": "string",
             "nullable": true
           },
+          "mechanic_inactive": {
+            "type": "boolean"
+          },
           "period": {
             "type": "string"
           },
@@ -38810,6 +38926,7 @@
           "key",
           "mechanic_id",
           "mechanic_name",
+          "mechanic_inactive",
           "period",
           "available_hours",
           "clocked_hours",
