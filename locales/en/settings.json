@@ -935,7 +935,46 @@
       "added": "Site membership added",
       "addFailed": "Failed to add site membership",
       "removed": "Site membership removed",
-      "removeFailed": "Failed to remove site membership"
+      "removeFailed": "Failed to remove site membership",
+      "created": "Site created. Now assign members.",
+      "createFailed": "Could not create site",
+      "updated": "Site saved",
+      "updateFailed": "Could not save site",
+      "deactivated": "Site deactivated",
+      "reactivated": "Site activated",
+      "deactivateFailed": "Could not change status",
+      "codeTaken": "This code is already in use."
+    },
+    "createButton": "+ Site",
+    "edit": "Edit",
+    "deactivate": "Deactivate",
+    "reactivate": "Activate",
+    "dialog": {
+      "createTitle": "Create site",
+      "editTitle": "Edit site",
+      "legalEntity": "Legal entity",
+      "legalEntityPlaceholder": "Select legal entity",
+      "code": "Code",
+      "name": "Name",
+      "street": "Street",
+      "zip": "ZIP",
+      "city": "City",
+      "region": "State (holidays)",
+      "regionNone": "None",
+      "more": "More details",
+      "timezone": "Time zone",
+      "holidayCountry": "Holiday country",
+      "countryAt": "Austria",
+      "countryDe": "Germany",
+      "cancel": "Cancel",
+      "create": "Create",
+      "save": "Save",
+      "srSummary": "Then assign members."
+    },
+    "deactivateDialog": {
+      "title": "Deactivate {{name}}?",
+      "confirm": "Deactivate",
+      "consequence": "Not possible while open orders, transfers, stock or vehicles remain at the site."
     }
   },
   "bays": {

@@ -160,14 +160,14 @@ describe('site.validator', () => {
       ).toThrow(UnprocessableEntityException);
     });
 
-    it('throws ConflictException when deactivating site (ruling 41)', () => {
+    it('allows deactivating a site (guard runs in the lifecycle service)', () => {
       expect(() =>
         validateSiteUpdateInput(
           { isActive: false },
           { id: 's-1', is_active: true, legal_entity_id: 'le-1' },
           true,
         ),
-      ).toThrow(ConflictException);
+      ).not.toThrow();
     });
 
     it('passes for valid name update', () => {
