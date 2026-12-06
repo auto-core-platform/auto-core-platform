@@ -3,6 +3,7 @@ import { DE_WORKSHOP, workshopOrderAssignAria } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockBay, createMockEmployee } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
 
 /** AUT-1852: orders on an inactive/unknown resource must stay visible and reassignable. */
 test.describe('AUT-1852: Workshop board reassign column', () => {
@@ -36,6 +37,8 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await page.addInitScript((mode) => {
       window.localStorage.setItem('workshop-board-view-mode', mode)
     }, opts.viewMode ?? 'mechanic')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
       opts.resourcesStatus && opts.resourcesStatus !== 200
         ? route.fulfill({ status: opts.resourcesStatus, contentType: 'application/json', body: '{}' })
@@ -60,6 +63,7 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
   }
 
   test('WHEN a mechanic is inactive THEN their orders show in the Neu zuweisen column and card count equals board/active', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await setup(page)
     const reassign = page.getByTestId('board-column-reassign')
     await expect(reassign).toContainText(DE_WORKSHOP.board.reassign.title)
@@ -67,38 +71,48 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await expect(reassign).toContainText('WO-3')
     await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-4')
     await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(orders.length)
+    expect(errors).toEqual([])
     await testInfo.attach('aut-1852-reassign-mechanic-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the bay view is open THEN orders on an unknown bay show in Neu zuweisen and all cards are visible', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await setup(page, { viewMode: 'bay' })
     await expect(page.getByTestId('board-column-reassign')).toContainText('WO-2')
     await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(orders.length)
+    expect(errors).toEqual([])
     await testInfo.attach('aut-1852-reassign-bay-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN a card in Neu zuweisen is quick-assigned THEN it moves to the chosen mechanic', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await setup(page)
     const card = page.getByTestId('workshop-order-card-o3')
     await card.getByRole('button', { name: workshopOrderAssignAria('WO-3') }).click()
     await page.getByTestId(`assign-mechanic-${ACTIVE_ID}`).click()
     await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).toContainText('WO-3')
     await expect(page.getByTestId('board-column-reassign')).not.toContainText('WO-3')
+    expect(errors).toEqual([])
     await testInfo.attach('aut-1852-reassign-done-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the resources request fails THEN assigned orders stay visible in Neu zuweisen', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await setup(page, { resourcesStatus: 500 })
     await expect(page.getByTestId('board-column-reassign')).toContainText('WO-1')
     await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(orders.length)
+    // Only the deliberate 500 on the resources request (and the browser's console echo of it) is expected.
+    expect(errors.filter((e) => !e.includes('/api/workshop/resources') && !e.includes('status of 500'))).toEqual([])
     await testInfo.attach('aut-1852-reassign-resources-error-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the board is opened at 375px THEN the Neu zuweisen column fits without page scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
     await setup(page)
     await expect(page.getByTestId('board-column-reassign')).toBeVisible()
     await expectNoPageScroll(page)
+    expect(errors).toEqual([])
     await testInfo.attach('aut-1852-reassign-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
