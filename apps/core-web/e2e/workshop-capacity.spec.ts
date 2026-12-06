@@ -92,6 +92,17 @@ const UNASSIGNED_ORDER: DemoOrder = {
   start: '2026-10-14T07:00:00.000Z',
 }
 
+function formatHoursDe(hours: number): string {
+  return `${String(Math.round(hours * 100) / 100).replace('.', ',')} h`
+}
+
+function dayBookedHours(weekDate: string): number {
+  return Object.values(DEMO_ORDERS).reduce(
+    (sum, byDay) => sum + (byDay[weekDate] ?? []).reduce((daySum, order) => daySum + order.hours, 0),
+    0,
+  )
+}
+
 function buildWeek(weekStart: string, withUnassigned = true) {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
@@ -109,12 +120,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
       openTime,
       closeTime,
       capacityHours,
-      bookedHours:
-        Object.values(DEMO_ORDERS).reduce(
-          (sum, byDay) =>
-            sum + (byDay[WEEK_DAYS[dayIndex].date] ?? []).reduce((daySum, order) => daySum + order.hours, 0),
-          0,
-        ) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
+      bookedHours: dayBookedHours(WEEK_DAYS[dayIndex].date) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
       holidayName,
     })),
     unassigned: days.map((day, dayIndex) => {
@@ -200,7 +206,7 @@ test.describe('Workshop capacity week board', () => {
       'href',
       '/workshop/orders/demo-901',
     )
-    await expect(page.getByText(C.weekGrid.dayBooked.replace('{{hours}}', '2,4 h'), { exact: true })).toBeVisible()
+    await expect(page.getByText(C.weekGrid.dayBooked.replace('{{hours}}', formatHoursDe(dayBookedHours('2026-10-14') + UNASSIGNED_ORDER.hours)), { exact: true })).toBeVisible()
 
     await testInfo.attach('capacity-unassigned-row-de-desktop', {
       body: await page.screenshot({ fullPage: true }),
