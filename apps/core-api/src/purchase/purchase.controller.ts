@@ -64,6 +64,7 @@ export class PurchaseController {
     return this.purchaseService.receiveItems(
       orderId,
       receivePurchaseOrderDto.items,
+      receivePurchaseOrderDto.warehouseRootId,
     );
   }
 

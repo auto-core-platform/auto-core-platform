@@ -20,6 +20,7 @@ import {
 } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   bindStatusUpdateMany,
@@ -169,6 +170,53 @@ export class PurchaseReceiptService {
   ) {}
 
   /**
+   * Deterministic warehouse choice: the given root, else the only warehouse of
+   * the site. Several warehouses without an explicit choice are rejected
+   * instead of guessing (a special warehouse such as the tyre hotel must never
+   * receive parts by accident). Returns null when the site has no warehouse.
+   */
+  private async pickReceiptWarehouse(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    warehouseRootId?: string,
+  ): Promise<StorageLocation | null> {
+    if (warehouseRootId) {
+      const chosen = await tx.storageLocation.findFirst({
+        where: {
+          id: warehouseRootId,
+          tenant_id: tenantId,
+          site_id: siteId,
+          type: LocationType.warehouse,
+          deletedAt: null,
+        },
+      });
+      if (!chosen) {
+        throw new NotFoundException('Warehouse not found in the receipt site');
+      }
+      return chosen;
+    }
+    const candidates = await tx.storageLocation.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        type: LocationType.warehouse,
+        deletedAt: null,
+      },
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+      take: 2,
+    });
+    if (candidates.length > 1) {
+      throw new UnprocessableEntityException({
+        code: PURCHASE_ERROR_CODES.RECEIPT_WAREHOUSE_REQUIRED,
+        message:
+          'The site has several warehouses; warehouseRootId is required for the receipt.',
+      });
+    }
+    return candidates[0] ?? null;
+  }
+
+  /**
    * Resolves the warehouse and general bin of the receipt's own site
    * (optionally narrowed to a given warehouse root).
    * If either does not exist in that site, it is created automatically.
@@ -179,18 +227,14 @@ export class PurchaseReceiptService {
     siteId: string,
     warehouseRootId?: string,
   ): Promise<{ warehouse: StorageLocation; generalBin: StorageLocation }> {
-    let warehouse = await tx.storageLocation.findFirst({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        type: 'warehouse',
-        ...(warehouseRootId ? { id: warehouseRootId } : {}),
-      },
-    });
+    let warehouse: StorageLocation | null;
+    warehouse = await this.pickReceiptWarehouse(
+      tx,
+      tenantId,
+      siteId,
+      warehouseRootId,
+    );
 
-    if (!warehouse && warehouseRootId) {
-      throw new NotFoundException('Warehouse not found in the receipt site');
-    }
     if (!warehouse) {
       warehouse = await tx.storageLocation.create({
         data: {
@@ -239,6 +283,7 @@ export class PurchaseReceiptService {
   async receiveItems(
     orderId: string,
     receivedItems: IncomingReceiptItem[],
+    warehouseRootId?: string,
   ): Promise<PurchaseOrderWithItems> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -273,6 +318,7 @@ export class PurchaseReceiptService {
         tx,
         tenantId,
         siteId,
+        warehouseRootId,
       );
 
       const { ledgerEntries, affectedTaskIds } = await this.applyReceiptItems(

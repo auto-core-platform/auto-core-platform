@@ -26759,6 +26759,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceiveItemDto"
             }
+          },
+          "warehouseRootId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED)."
           }
         },
         "required": [
@@ -47319,6 +47324,11 @@
           "annualLeaveMinutes": {
             "type": "number",
             "minimum": 0
+          },
+          "annualLeaveDays": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Annual leave in working days; converted server-side with the average workday of the newly created work schedule. Ignored when annualLeaveMinutes is set."
           }
         },
         "required": [

@@ -52,6 +52,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'COMMAND_ID_REUSED',
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
+  'HR_ATTENDANCE_LATER_EVENT_EXISTS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
@@ -120,6 +121,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
   'WEBHOOK_ENDPOINT_REVOKED',
+  'EMPLOYEE_USER_ALREADY_LINKED',
+  'EMPLOYEE_USER_NOT_TENANT_MEMBER',
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
   'WARRANTY_CLAIM_CLOSED',
@@ -144,6 +147,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_INVALID',
   'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
   'STOCK_MOVE_CROSS_SITE',
+  // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
+  'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+  'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_LOCATION_NOT_STOCKABLE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -157,6 +164,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
+  'LEAVE_END_BEFORE_START',
+  'LEAVE_SPANS_TWO_YEARS',
+  'LEAVE_NO_WORKDAYS',
+  'LEAVE_OVERLAP',
+  'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -254,6 +267,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_SERIALIZER_UNSUPPORTED',
   'ACP_RKSV_UNAVAILABLE',
   'FISCAL_PATH_DISABLED',
+  'RECEIPT_WAREHOUSE_REQUIRED',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -582,6 +596,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
   // Tells the client which undo gate refused, using a stable blocked-reason key.
@@ -594,6 +610,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the bin and its on-hand quantity so the client can say how much is left.
+  STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
     'sku',

@@ -16,6 +16,7 @@ export type TeamLeaveMonthGridProps = {
   leaveRequests: LeaveRequest[]
   canBook: boolean
   onEmptyCellClick: (employeeId: string, date: string) => void
+  onBookedCellClick: (booking: LeaveRequest) => void
 }
 
 function getMonthDays(month: string): string[] {
@@ -45,6 +46,7 @@ export function TeamLeaveMonthGrid({
   leaveRequests,
   canBook,
   onEmptyCellClick,
+  onBookedCellClick,
 }: TeamLeaveMonthGridProps) {
   const { t } = useTranslation('hr')
   useEffect(() => {
@@ -80,19 +82,21 @@ export function TeamLeaveMonthGrid({
 
               if (booking) {
                 return (
-                  <div
+                  <button
                     key={date}
+                    type='button'
                     data-testid={cellTestId}
-                    className='flex min-h-10 items-center justify-center border-b border-r bg-success/10 px-1'
+                    className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r bg-success/10 px-1 transition-colors hover:bg-success/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                     aria-label={t('leave.grid.cellAria', {
                       name: employee.name,
                       date,
                       status: bookedLabel,
                     })}
                     title={booking.note || t('leave.grid.bookedLeave')}
+                    onClick={() => onBookedCellClick(booking)}
                   >
                     <StatusBadge status='BOOKED' className='px-1 py-0.5 text-xs' />
-                  </div>
+                  </button>
                 )
               }
 

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryResponse, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
@@ -8,6 +8,7 @@ import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { parseHttpError } from '@/lib/error-utils'
+import { findRecordInCache, patchRecordInCache } from '@/lib/optimistic-record-patch'
 
 type InventoryApiResponse = {
     data: InventoryItem[]
@@ -195,6 +196,47 @@ export function useInventoryItemBySku(sku?: string, itemId?: string) {
     })
 }
 
+type ListSyncOptions = {
+    /** The edit can change sort position or search match (SKU, name, price), so every list holding the row stays flagged. */
+    reordersRows?: boolean
+}
+
+/** Search or Lagerort filter: a booking can add the item to, or drop it from, such a list. */
+function isNarrowedList(queryKey: readonly unknown[]): boolean {
+    const params = queryKey.find((part): part is { search?: string; location?: string } => typeof part === 'object' && part !== null)
+    return Boolean(params?.search || params?.location)
+}
+
+/**
+ * Cursor lists never refetch on invalidation (ADR-0035, `staleTime: 'static'`), so a stock booking would leave the row
+ * on its old status and location. Reads the item once and patches that row in the cached lists that hold it (field-only).
+ * Lists without the row are not touched. A list that was already outdated, is narrowed by search/Lagerort, or (for an
+ * item edit) may now sort differently stays flagged "Liste aktualisieren". A failed read keeps the flag everywhere.
+ */
+async function syncInventoryListRow(queryClient: QueryClient, itemId: string, { reordersRows = false }: ListSyncOptions = {}) {
+    const cache = queryClient.getQueryCache()
+    const listQueries = () => ['cursor-list', 'list'].flatMap((kind) => cache.findAll({ queryKey: [...inventoryKeys.all, kind] }))
+    const alreadyOutdated = new Set(listQueries().filter((q) => q.state.isInvalidated).map((q) => q.queryHash))
+    // Not awaited: an active detail refetch started here is shared with the fetchQuery below instead of read twice.
+    void queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+    try {
+        const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
+        const row: Record<string, unknown> = { ...detail }
+        delete row.cost_price
+        for (const query of listQueries()) {
+            if (!findRecordInCache(query.state.data, itemId)) continue
+            queryClient.setQueryData(query.queryKey, patchRecordInCache(query.state.data, itemId, row))
+        }
+        for (const query of listQueries()) {
+            if (alreadyOutdated.has(query.queryHash) || reordersRows || isNarrowedList(query.queryKey)) {
+                void queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true, refetchType: 'none' })
+            }
+        }
+    } catch {
+        // The row stays as loaded; the list is already flagged outdated by the invalidation above.
+    }
+}
+
 export function useReceiveInventoryStock(itemId: string) {
     const queryClient = useQueryClient()
     return useMutation({
@@ -209,9 +251,7 @@ export function useReceiveInventoryStock(itemId: string) {
                 throw await parseApiError(response, 'Failed to receive stock')
             }
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 
@@ -236,9 +276,7 @@ export function useMoveInventoryStock(itemId: string) {
                 throw await parseApiError(response, 'Failed to move stock')
             }
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 
@@ -294,9 +332,7 @@ export function useAdjustInventoryStock(itemId: string) {
                 throw await parseApiError(response, 'Failed to adjust stock')
             }
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 
@@ -315,7 +351,7 @@ export function useReverseInventoryTransaction(itemId: string) {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: inventoryKeys.history(itemId) })
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+            return syncInventoryListRow(queryClient, itemId)
         },
     })
 }
@@ -341,9 +377,7 @@ export function useUpdateInventoryItem(itemId: string) {
             }
             return response.json()
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId, { reordersRows: true }),
     })
 }
 

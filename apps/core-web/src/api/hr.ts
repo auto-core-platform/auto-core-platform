@@ -5,6 +5,7 @@ import type { HttpError } from '@/lib/error-utils'
 import { employeeKeys } from './employees'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
+import { mechanicQueueKeys } from './mechanic'
 import { workshopKeys } from './workshop'
 
 const HR_API = '/api/hr'
@@ -193,7 +194,13 @@ export function usePunchClock() {
       })
       return parseHrResponse<PunchResponse>(response)
     },
-    onSuccess: () => invalidateHrQueries(queryClient),
+    // AUT-1478: leaving/pausing closes open task time server-side.
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateHrQueries(queryClient),
+        queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
+      ])
+    },
   })
 }
 

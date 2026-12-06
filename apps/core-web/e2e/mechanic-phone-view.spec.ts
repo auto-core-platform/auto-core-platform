@@ -93,4 +93,51 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     expect(await chooser.element().getAttribute('accept')).toBe('image/*');
     await testInfo.attach('mechanic-task-375x812', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
+
+  for (const viewport of [PHONE, { width: 768, height: 1024 }]) {
+    test(`task detail ${viewport.width}px: Complete asks first, is 16px apart from Pause, sends nothing on cancel, no errors`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const problems: string[] = [];
+      page.on('console', (message) => {
+        // Resource-load failures are covered by the response/requestfailed listeners below (scoped to the mechanic API).
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`);
+      });
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+      page.on('requestfailed', (request) => {
+        if (request.url().includes('/api/mechanic/')) problems.push(`requestfailed: ${request.url()}`);
+      });
+      page.on('response', (response) => {
+        if (response.url().includes('/api/mechanic/') && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+      });
+
+      await mockMechanicApis(page);
+      let completeCalls = 0;
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/complete`), (route) => {
+        completeCalls += 1;
+        return route.fulfill(json({}));
+      });
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+      const pause = page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.header.pause });
+      const complete = page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.header.complete });
+      await expect(complete).toBeVisible();
+      const [pauseBox, completeBox] = await Promise.all([pause.boundingBox(), complete.boundingBox()]);
+      const sameRow = Math.abs(pauseBox!.y - completeBox!.y) < 4;
+      const gap = sameRow
+        ? Math.abs(completeBox!.x - (pauseBox!.x + pauseBox!.width))
+        : Math.abs(completeBox!.y - (pauseBox!.y + pauseBox!.height));
+      expect(gap).toBeGreaterThanOrEqual(15.5);
+      await testInfo.attach(`mechanic-task-actions-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await complete.click();
+      const copy = deWorkshop.mechanic.taskDetail.complete;
+      await expect(page.getByRole('alertdialog').getByText(copy.title)).toBeVisible();
+      await testInfo.attach(`mechanic-complete-confirm-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await page.getByRole('button', { name: deWorkshop.actions.cancel }).click();
+      await expect(page.getByRole('alertdialog')).toBeHidden();
+      expect(completeCalls).toBe(0);
+      expect(problems).toEqual([]);
+    });
+  }
 });
