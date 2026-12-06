@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { LoanerBookingStatus, Prisma } from '@prisma/client';
 import { LOANER_BOOKING_OVERLAP } from './loaner.constants.js';
 import { getLoanerNow, setLoanerNowForTests } from './loaner-clock.js';
+import { loanerOverlapException } from './loaner.errors.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 describe('LoanerVehiclesService', () => {
@@ -21,6 +22,26 @@ describe('LoanerVehiclesService', () => {
     setLoanerNowForTests(undefined);
   });
 
+  it('names customer and period of the conflicting follow-up booking', () => {
+    const error = loanerOverlapException({
+      customer: {
+        first_name: 'Pilot',
+        last_name: 'Customer',
+        company_name: null,
+      },
+      plannedFrom: new Date('2026-10-13T08:00:00.000Z'),
+      plannedTo: new Date('2026-10-15T18:00:00.000Z'),
+    });
+    expect(error.getResponse()).toMatchObject({
+      code: LOANER_BOOKING_OVERLAP,
+      conflict: {
+        customerLabel: 'Pilot Customer',
+        plannedFrom: '2026-10-13T08:00:00.000Z',
+        plannedTo: '2026-10-15T18:00:00.000Z',
+      },
+    });
+  });
+
   it('rejects invalid planned ranges', () => {
     const from = new Date('2026-10-10T10:00:00.000Z');
     const to = new Date('2026-10-10T09:00:00.000Z');
@@ -32,7 +53,9 @@ describe('LoanerVehiclesService', () => {
   it('detects postgres overlap errors', () => {
     expect(
       service.isLoanerOverlapError(
-        new Error('duplicate key violates exclusion constraint loaner_bookings_no_active_overlap'),
+        new Error(
+          'duplicate key violates exclusion constraint loaner_bookings_no_active_overlap',
+        ),
       ),
     ).toBe(true);
     expect(service.isLoanerOverlapError(new Error('23P01: exclusion'))).toBe(

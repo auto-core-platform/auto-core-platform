@@ -15,10 +15,33 @@ import {
   LOANER_VEHICLE_ON_LOAN,
 } from './loaner.constants.js';
 
-export function loanerOverlapException(): ConflictException {
+export type LoanerOverlapConflict = {
+  customer?: {
+    first_name: string;
+    last_name: string;
+    company_name: string | null;
+  } | null;
+  plannedFrom: Date;
+  plannedTo: Date;
+};
+
+export function loanerOverlapException(
+  conflict?: LoanerOverlapConflict,
+): ConflictException {
   return new ConflictException({
     code: LOANER_BOOKING_OVERLAP,
     message: 'The loaner vehicle already has an overlapping active booking.',
+    ...(conflict && {
+      conflict: {
+        customerLabel:
+          conflict.customer?.company_name ||
+          [conflict.customer?.first_name, conflict.customer?.last_name]
+            .filter(Boolean)
+            .join(' '),
+        plannedFrom: conflict.plannedFrom.toISOString(),
+        plannedTo: conflict.plannedTo.toISOString(),
+      },
+    }),
   });
 }
 

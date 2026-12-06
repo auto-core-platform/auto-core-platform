@@ -206,4 +206,95 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
   })
+
+  test.describe('extend a handed-over booking', () => {
+    const handedOver = {
+      ...mockBookings.data[0],
+      status: 'HANDED_OVER',
+      odometerOut: 15000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      handedOverAt: '2026-10-10T09:00:00.000Z',
+    }
+
+    async function setupHandedOver(page: import('@playwright/test').Page, overdue: boolean) {
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: overdue ? [handedOver] : [] }),
+        })
+      })
+    }
+
+    test('sends only plannedTo for +1 day (de, desktop)', async ({ page }, testInfo) => {
+      let patchBody: Record<string, unknown> | undefined
+      await setupHandedOver(page, false)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: patchBody.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: '+1 Tag' }).click()
+      await testInfo.attach('extend-dialog-plus-one-day-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
+
+      await expect.poll(() => patchBody?.plannedTo).toBe('2026-10-13T18:00:00.000Z')
+      expect(Object.keys(patchBody ?? {})).toEqual(['plannedTo'])
+    })
+
+    test('names the conflicting follow-up booking at 375px', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setupHandedOver(page, true)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            code: 'LOANER_BOOKING_OVERLAP',
+            message: 'overlap',
+            conflict: {
+              customerLabel: 'Next Customer',
+              plannedFrom: '2026-10-13T08:00:00.000Z',
+              plannedTo: '2026-10-15T18:00:00.000Z',
+            },
+          }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByText('Überfällige Rückgaben').locator('xpath=../..').getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: '+1 Tag' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
+
+      await expect(page.getByRole('alert').filter({ hasText: 'Überschneidung mit Next Customer' })).toBeVisible()
+      await testInfo.attach('extend-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
 })

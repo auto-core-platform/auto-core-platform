@@ -53,12 +53,26 @@ describe('loaner registry actions', () => {
   // Catches a booking action offered in a state the page hides it in (e.g. return before hand-over).
   it.each([
     ['RESERVED', [ENTITY_ACTION_IDS.loanerBookingHandOver, ENTITY_ACTION_IDS.loanerBookingCancel]],
-    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingProtocol]],
+    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingExtend, ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['RETURNED', [ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['CANCELLED', []],
   ] as const)('offers the page buttons of a %s booking', (status, offered) => {
     const enabled = bookingActions.filter((action) => action.isEnabled(recordOf(status))).map((action) => action.id)
     expect(enabled).toEqual(offered)
+  })
+
+  it('opens the extend dialog from the page and falls back to the loaner page from Cmd+K', () => {
+    const extend = vi.fn()
+    const navigate = vi.fn()
+    const onPage = find(ENTITY_ACTION_IDS.loanerBookingExtend, 'HANDED_OVER', { navigate, page: { extend } })
+    executeEntityAction(onPage!, recordOf('HANDED_OVER'), { navigate, page: { extend } })
+    expect(extend).toHaveBeenCalledWith('booking-HANDED_OVER')
+
+    const palette = find(ENTITY_ACTION_IDS.loanerBookingExtend, 'HANDED_OVER', { navigate })
+    executeEntityAction(palette!, recordOf('HANDED_OVER'), { navigate })
+    expect(navigate).toHaveBeenCalledWith(
+      expect.stringContaining('action=loanerBooking.extend.bookingHANDEDOVER'),
+    )
   })
 
   it('cancels only after the shared confirmation, from the page and from Cmd+K alike', () => {

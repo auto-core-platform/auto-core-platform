@@ -1231,7 +1231,19 @@
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
-      "cancelFailed": "Stornieren fehlgeschlagen"
+      "cancelFailed": "Stornieren fehlgeschlagen",
+      "extendSuccess": "Leihe verlängert",
+      "extendFailed": "Verlängern fehlgeschlagen"
+    },
+    "extend": "Verlängern",
+    "extendDialog": {
+      "title": "Leihe verlängern",
+      "newReturn": "Neues Rückgabedatum",
+      "plusOneDay": "+1 Tag",
+      "untilOrderEnd": "Bis Auftragsende",
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
+      "save": "Verlängern"
     }
   },
   "taskList": {
@@ -1808,7 +1820,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",

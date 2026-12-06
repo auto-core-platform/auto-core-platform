@@ -1231,7 +1231,19 @@
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
-      "cancelFailed": "Cancellation failed"
+      "cancelFailed": "Cancellation failed",
+      "extendSuccess": "Loan extended",
+      "extendFailed": "Extending failed"
+    },
+    "extend": "Extend",
+    "extendDialog": {
+      "title": "Extend loan",
+      "newReturn": "New return date",
+      "plusOneDay": "+1 day",
+      "untilOrderEnd": "Until order end",
+      "invalidDate": "Return must be after the start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})",
+      "save": "Extend"
     }
   },
   "taskList": {
@@ -1808,7 +1820,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
     "bookingRequestReject": "Reject booking request",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Extend loaner vehicle loan"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",

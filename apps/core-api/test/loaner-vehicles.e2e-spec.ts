@@ -1158,6 +1158,83 @@ describe('Loaner vehicles (e2e)', () => {
     });
   });
 
+  describe('extending a handed-over booking', () => {
+    async function createHandedOverBooking() {
+      const created = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerOut: 1000, fuelOut: 80, driverLicenceChecked: true })
+        .expect(201);
+      return created;
+    }
+
+    it('moves plannedTo and keeps plannedFrom and customer', async () => {
+      const created = await createHandedOverBooking();
+      const response = await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+        .expect(200);
+
+      expect(response.body.status).toBe('HANDED_OVER');
+      expect(response.body.plannedTo).toBe('2026-10-14T18:00:00.000Z');
+      expect(response.body.plannedFrom).toBe(created.plannedFrom);
+      expect(response.body.customerId).toBe(customerId);
+    });
+
+    it('rejects changes to plannedFrom, customer and notes', async () => {
+      const created = await createHandedOverBooking();
+      for (const body of [
+        { plannedFrom: '2026-10-09T08:00:00.000Z' },
+        { customerId },
+        { notes: 'changed' },
+      ]) {
+        await request(app.getHttpServer())
+          .patch(`/api/workshop/loaner-bookings/${created.id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body)
+          .expect(400);
+      }
+    });
+
+    it('reports customer and period of an overlapping follow-up booking', async () => {
+      const created = await createHandedOverBooking();
+      await createReservedBooking({
+        plannedFrom: '2026-10-13T08:00:00.000Z',
+        plannedTo: '2026-10-15T18:00:00.000Z',
+      });
+
+      const response = await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+        .expect(409);
+
+      expect(response.body.code).toBe(LOANER_BOOKING_OVERLAP);
+      expect(response.body.conflict).toEqual({
+        customerLabel: expect.any(String),
+        plannedFrom: '2026-10-13T08:00:00.000Z',
+        plannedTo: '2026-10-15T18:00:00.000Z',
+      });
+    });
+
+    it('does not extend a returned booking', async () => {
+      const created = await createHandedOverBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${created.id}/return`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerIn: 1100, fuelIn: 70 })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
+        .expect(400);
+    });
+  });
+
   it('marks a reserved booking as no-show', async () => {
     const created = await createReservedBooking();
     const response = await request(app.getHttpServer())
