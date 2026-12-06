@@ -56,6 +56,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderRecordTyreMeasurement: 'workOrder.recordTyreMeasurement',
   workOrderAssignMechanic: 'workOrder.assignMechanic',
   workOrderTaskState: 'workOrder.taskState',
+  workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workOrderReschedule: 'workOrder.reschedule',
   workOrderUndoNotes: 'workOrder.undoNotes',
   workOrderCheckout: 'workOrder.checkout',

@@ -19,6 +19,7 @@ import {
   effectiveLineCostBearer,
   resolveCostBearerPayer,
   splitLinesByCostBearer,
+  type CostBearerLineGroup,
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
 import {
@@ -34,24 +35,15 @@ export type SplitDraftInvoicesResult = NonNullable<DraftInvoice> & {
   internal_settlement: InternalSettlementSummary | null;
 };
 
-function groupKey(bearer: CostBearer, customerId: string): string {
-  return `${bearer}:${customerId}`;
-}
+type SplitParams = {
+  order: WorkshopOrderForDraftInvoice;
+  tenantId: string;
+  orderSiteId: string;
+  shopSupplies: ShopSuppliesSettings | null;
+};
 
-/**
- * AUT-640: one draft invoice per (cost bearer, payer). INTERNAL lines get no invoice, only a
- * settlement summary. Groups that already have an active invoice are not created twice.
- */
-export async function createSplitDraftInvoices(
-  tx: Prisma.TransactionClient,
-  params: {
-    order: WorkshopOrderForDraftInvoice;
-    tenantId: string;
-    orderSiteId: string;
-    shopSupplies: ShopSuppliesSettings | null;
-  },
-): Promise<SplitDraftInvoicesResult> {
-  const { order, tenantId, orderSiteId, shopSupplies } = params;
+/** The billable lines of the order, each tagged with its effective cost bearer and warranty claim. */
+function planSplit(order: WorkshopOrderForDraftInvoice) {
   const taggedLines = sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
     sortedBillableLinesOfTask(task).map((line) => ({
       ...line,
@@ -64,48 +56,85 @@ export async function createSplitDraftInvoices(
       'Cannot create invoice because no billable workshop lines exist on tasks',
     );
   }
-  const { groups, internalLines } = splitLinesByCostBearer(
-    withShopSupplies(taggedLines, shopSupplies),
-  );
-  if (groups.length === 0) {
+  const split = splitLinesByCostBearer(taggedLines);
+  if (split.groups.length === 0) {
     throw new BadRequestException(
       'Workshop order has only internal work: no invoice is created',
     );
   }
+  return split;
+}
 
-  // A cancelled invoice keeps its group: it is corrected by a credit note, never recycled.
-  const existing = new Set(
-    (order.invoices ?? []).map((invoice) =>
-      groupKey(invoice.cost_bearer, invoice.customer_id),
-    ),
+/**
+ * Shop supplies are the customer's surcharge: they are worked out on the customer group only
+ * (customer lines plus the customer share of goodwill lines), never on other cost bearers.
+ */
+function billableLinesOf(
+  group: CostBearerLineGroup,
+  shopSupplies: ShopSuppliesSettings | null,
+) {
+  return group.costBearer === CostBearer.CUSTOMER
+    ? withShopSupplies(group.lines, shopSupplies)
+    : group.lines;
+}
+
+async function createDraftForGroup(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+  group: CostBearerLineGroup,
+) {
+  const { order, tenantId, orderSiteId, shopSupplies } = params;
+  const payer =
+    group.costBearer === CostBearer.CUSTOMER
+      ? {
+          payerCustomerId: (order.bill_to_customer_id ?? order.customer_id)!,
+          laborHourlyRate: null,
+        }
+      : await resolveCostBearerPayer(
+          tx,
+          tenantId,
+          group.costBearer,
+          order.vehicle?.make_brand_id ?? null,
+        );
+  const lines = applyPayerLaborRate(
+    billableLinesOf(group, shopSupplies),
+    payer.laborHourlyRate,
   );
-  const customerPayerId = order.bill_to_customer_id ?? order.customer_id;
-  const brandId = order.vehicle?.make_brand_id ?? null;
+  return persistDraftInvoice(tx, {
+    order,
+    itemsData: lines.map((line, index) =>
+      buildDraftInvoiceLineItem(line, index, tenantId),
+    ),
+    totals: calculateInvoiceTotals(lines),
+    tenantId,
+    orderSiteId,
+    split: {
+      costBearer: group.costBearer,
+      payerCustomerId: payer.payerCustomerId,
+      warrantyClaimId: group.warrantyClaimId,
+    },
+  });
+}
+
+/**
+ * AUT-640: one draft invoice per (cost bearer, payer). INTERNAL lines get no invoice, only a
+ * settlement summary. A cost bearer that already has an invoice (a cancelled one included: it is
+ * corrected by a credit note, never recycled) is not invoiced again, even when bill-to or the payer
+ * changed.
+ */
+export async function createSplitDraftInvoices(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+): Promise<SplitDraftInvoicesResult> {
+  const { groups, internalLines } = planSplit(params.order);
+  const invoicedBearers = new Set(
+    (params.order.invoices ?? []).map((invoice) => invoice.cost_bearer),
+  );
 
   const created: NonNullable<DraftInvoice>[] = [];
   for (const group of groups) {
-    const payer =
-      group.costBearer === CostBearer.CUSTOMER
-        ? { payerCustomerId: customerPayerId!, laborHourlyRate: null }
-        : await resolveCostBearerPayer(tx, tenantId, group.costBearer, brandId);
-    if (existing.has(groupKey(group.costBearer, payer.payerCustomerId))) {
-      continue;
-    }
-    const lines = applyPayerLaborRate(group.lines, payer.laborHourlyRate);
-    const invoice = await persistDraftInvoice(tx, {
-      order,
-      itemsData: lines.map((line, index) =>
-        buildDraftInvoiceLineItem(line, index, tenantId),
-      ),
-      totals: calculateInvoiceTotals(lines),
-      tenantId,
-      orderSiteId,
-      split: {
-        costBearer: group.costBearer,
-        payerCustomerId: payer.payerCustomerId,
-        warrantyClaimId: group.warrantyClaimId,
-      },
-    });
+    if (invoicedBearers.has(group.costBearer)) continue;
+    const invoice = await createDraftForGroup(tx, params, group);
     if (invoice) created.push(invoice);
   }
   if (created.length === 0) {

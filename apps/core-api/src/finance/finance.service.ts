@@ -519,6 +519,7 @@ export class FinanceService {
         tax_mode: true,
         workshop_order_id: true,
         vehicle_sale_id: true,
+        cost_bearer: true,
         global_discount_type: true,
         global_discount_value: true,
         total_net: true,
@@ -565,6 +566,7 @@ export class FinanceService {
           select: {
             workshop_order_id: true,
             vehicle_sale_id: true,
+            cost_bearer: true,
             tax_mode: true,
             total_tax: true,
           },

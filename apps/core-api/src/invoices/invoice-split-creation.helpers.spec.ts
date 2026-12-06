@@ -3,6 +3,7 @@ import {
   CostBearer,
   InvoiceStatus,
   Prisma,
+  ShopSuppliesBase,
   WorkshopOrderStatus,
 } from '@prisma/client';
 import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
@@ -65,6 +66,7 @@ function setup(opts: {
   splitEnabled: boolean;
   order: ReturnType<typeof order>;
   payers?: Array<Record<string, unknown>>;
+  shopSupplies?: boolean;
 }) {
   let seq = 0;
   const tx = {
@@ -76,9 +78,19 @@ function setup(opts: {
         .mockResolvedValue({ split_invoicing_enabled: opts.splitEnabled }),
     },
     site: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'site-1',
+        legal_entity_id: 'le-1',
+        legal_entity: opts.shopSupplies
+          ? {
+              shop_supplies_enabled: true,
+              shop_supplies_percent: D(10),
+              shop_supplies_base: ShopSuppliesBase.BOTH,
+              shop_supplies_cap_net: null,
+              shop_supplies_revenue_group: null,
+            }
+          : null,
+      }),
     },
     legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
     costBearerPayer: {
@@ -298,6 +310,109 @@ describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
     });
     await expect(cancelled.run()).rejects.toThrow('already invoiced');
     expect(cancelled.tx.invoice.create).not.toHaveBeenCalled();
+  });
+
+  it('flag ON: shop supplies are charged on the customer group only, never for goodwill-only work', async () => {
+    const goodwillOnly = order({
+      tasks: [
+        {
+          id: 't1',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          cost_bearer: CostBearer.GOODWILL,
+          warranty_claim_id: null,
+          line_items: [lineItem('g1')],
+        },
+      ],
+    });
+    const only = setup({
+      splitEnabled: true,
+      order: goodwillOnly,
+      payers: [{ ...warrantyPayer, payer_customer_id: 'importer-1' }],
+      shopSupplies: true,
+    });
+    await only.run();
+    const bearers = only.tx.invoice.create.mock.calls.map(
+      ([arg]) => arg.data.cost_bearer,
+    );
+    expect(bearers).toEqual([CostBearer.GOODWILL]);
+
+    const mixed = setup({
+      splitEnabled: true,
+      order: order({
+        tasks: [
+          {
+            id: 't1',
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+            cost_bearer: CostBearer.CUSTOMER,
+            warranty_claim_id: null,
+            line_items: [lineItem('c1')],
+          },
+          {
+            id: 't2',
+            createdAt: new Date('2026-01-02T00:00:00Z'),
+            cost_bearer: CostBearer.WARRANTY,
+            warranty_claim_id: null,
+            line_items: [lineItem('w1')],
+          },
+        ],
+      }),
+      payers: [warrantyPayer],
+      shopSupplies: true,
+    });
+    await mixed.run();
+    const [customerCall, warrantyCall] = mixed.tx.invoice.create.mock.calls.map(
+      ([arg]) => arg.data,
+    );
+    // 100 net + 10 % shop supplies on the customer invoice; the warranty invoice has none.
+    expect(customerCall.total_net.toFixed(2)).toBe('110.00');
+    expect(warrantyCall.total_net.toFixed(2)).toBe('100.00');
+  });
+
+  it('flag ON: a changed bill-to or payer never invoices the same cost bearer twice', async () => {
+    const existing = [
+      {
+        id: 'inv-c',
+        invoice_number: null,
+        status: InvoiceStatus.DRAFT,
+        cost_bearer: CostBearer.CUSTOMER,
+        customer_id: 'cust-1',
+      },
+    ];
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: order({ invoices: existing, bill_to_customer_id: 'cust-2' }),
+    });
+    await expect(run()).rejects.toThrow('already invoiced');
+    expect(tx.invoice.create).not.toHaveBeenCalled();
+
+    // The warranty payer was reassigned after the warranty draft was made: still only one.
+    const reassigned = setup({
+      splitEnabled: true,
+      order: order({
+        invoices: [
+          ...existing,
+          {
+            id: 'inv-w',
+            invoice_number: null,
+            status: InvoiceStatus.DRAFT,
+            cost_bearer: CostBearer.WARRANTY,
+            customer_id: 'importer-1',
+          },
+        ],
+        tasks: [
+          {
+            id: 't2',
+            createdAt: new Date('2026-01-02T00:00:00Z'),
+            cost_bearer: CostBearer.WARRANTY,
+            warranty_claim_id: null,
+            line_items: [lineItem('w1')],
+          },
+        ],
+      }),
+      payers: [{ ...warrantyPayer, payer_customer_id: 'importer-2' }],
+    });
+    await expect(reassigned.run()).rejects.toThrow('already invoiced');
+    expect(reassigned.tx.invoice.create).not.toHaveBeenCalled();
   });
 
   it('flag OFF: exactly one customer invoice as before, no cost bearer columns written', async () => {

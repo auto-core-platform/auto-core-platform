@@ -43,34 +43,60 @@ describe('invoice-split.helpers', () => {
   });
 
   describe('splitGoodwillLine', () => {
-    it('splits 50/50 and the parts add up to the original quantity', () => {
+    it('splits 50/50 by amount and keeps quantity and price when the halves are cent-exact', () => {
       const { customer, goodwill } = splitGoodwillLine(
         line('g', {
           cost_bearer: CostBearer.GOODWILL,
           customer_share_pct: 50,
-          quantity: new Prisma.Decimal('3'),
+          quantity: new Prisma.Decimal('2'),
+          unit_price: new Prisma.Decimal('100'),
         }) as SplitLine,
       );
-      expect(new Prisma.Decimal(customer!.quantity).toFixed(3)).toBe('1.500');
-      expect(new Prisma.Decimal(goodwill!.quantity).toFixed(3)).toBe('1.500');
+      expect(new Prisma.Decimal(customer!.quantity).toFixed(3)).toBe('2.000');
+      expect(new Prisma.Decimal(customer!.unit_price!).toFixed(2)).toBe(
+        '50.00',
+      );
+      expect(new Prisma.Decimal(goodwill!.unit_price!).toFixed(2)).toBe(
+        '50.00',
+      );
       expect(customer!.cost_bearer).toBe(CostBearer.CUSTOMER);
       expect(goodwill!.cost_bearer).toBe(CostBearer.GOODWILL);
     });
 
-    it('keeps the total when the share does not divide evenly (rounding)', () => {
-      const quantity = new Prisma.Decimal('1');
+    it.each([
+      ['3', '99.99', '50'],
+      ['1', '100', '33.33'],
+      ['0.333', '19.99', '66.67'],
+      ['7', '13.37', '12.5'],
+    ])(
+      'the two parts add up exactly to the line net (qty %s x %s at %s %%)',
+      (qty, price, share) => {
+        const original = line('g', {
+          cost_bearer: CostBearer.GOODWILL,
+          customer_share_pct: share,
+          quantity: new Prisma.Decimal(qty),
+          unit_price: new Prisma.Decimal(price),
+        });
+        const { customer, goodwill } = splitGoodwillLine(original as SplitLine);
+        const lineNet = (l: { quantity: unknown; unit_price?: unknown }) =>
+          calculateInvoiceTotals([l as never]).totalNet;
+        const expected = lineNet(original);
+        expect(lineNet(customer!).add(lineNet(goodwill!)).toFixed(2)).toBe(
+          expected.toFixed(2),
+        );
+      },
+    );
+
+    it('drops the gross price of the parts because it belonged to the whole line', () => {
       const { customer, goodwill } = splitGoodwillLine(
         line('g', {
           cost_bearer: CostBearer.GOODWILL,
-          customer_share_pct: '33.33',
-          quantity,
+          customer_share_pct: 50,
+          gross_unit_price: new Prisma.Decimal('120'),
         }) as SplitLine,
       );
-      const sum = new Prisma.Decimal(customer!.quantity).add(
-        new Prisma.Decimal(goodwill!.quantity),
-      );
-      expect(sum.eq(quantity)).toBe(true);
-      expect(new Prisma.Decimal(customer!.quantity).toFixed(3)).toBe('0.333');
+      expect(customer!.gross_unit_price).toBeNull();
+      expect(goodwill!.gross_unit_price).toBeNull();
     });
 
     it('bills everything to goodwill without a share and to the customer at 100 %', () => {
@@ -137,9 +163,9 @@ describe('invoice-split.helpers', () => {
           ),
         new Prisma.Decimal(0),
       );
-      // 99.99 x 3 = 299.97 split into 1.5 + 1.5: each part is rounded to cents on its invoice.
+      // 99.99 x 3 = 299.97 is split by amount (149.99 + 149.98): the invoices add up exactly.
       expect(orderNet.toFixed(2)).toBe('445.47');
-      expect(perBearerNet.sub(orderNet).abs().lte(0.01)).toBe(true);
+      expect(perBearerNet.toFixed(2)).toBe(orderNet.toFixed(2));
       expect(split.groups.map((g) => g.costBearer)).toEqual([
         CostBearer.CUSTOMER,
         CostBearer.WARRANTY,
@@ -262,6 +288,17 @@ describe('invoice-split.helpers', () => {
       expect(new Prisma.Decimal(out[0].unit_price!).eq(80)).toBe(true);
       expect(new Prisma.Decimal(out[1].unit_price!).eq(100)).toBe(true);
       expect(new Prisma.Decimal(out[2].unit_price!).eq(100)).toBe(true);
+    });
+
+    it('drops the stale gross price of a replaced labor rate so net, VAT and gross agree', () => {
+      const [out] = applyPayerLaborRate(
+        [line('l', { gross_unit_price: new Prisma.Decimal('120') })],
+        new Prisma.Decimal(80),
+      );
+      expect(out.gross_unit_price).toBeNull();
+      const totals = calculateInvoiceTotals([out]);
+      expect(totals.totalNet.toFixed(2)).toBe('80.00');
+      expect(totals.totalGross.toFixed(2)).toBe('96.00');
     });
 
     it('is a no-op without a payer rate', () => {

@@ -10,6 +10,7 @@ import {
 } from './invoice-snapshot-v2-test-utils.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -167,6 +168,36 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     await asAdmin(api().patch('/api/finance/settings'))
       .send({ split_invoicing_enabled: true })
       .expect(403);
+  });
+
+  it('role matrix: the payer routes are closed to roles outside their permission', async () => {
+    const auth = app.get(AuthService);
+    const tenant = {
+      tenantId,
+      firebaseUid: 'unused',
+      email: 'unused@example.com',
+      role: 'ADMIN',
+    } as const;
+    const tech = await createMemberBearer(basePrisma, auth, tenant, 'TECH');
+    const sales = await createMemberBearer(basePrisma, auth, tenant, 'SALES');
+    const payload = { cost_bearer: 'WARRANTY', payer_customer_id: importerId };
+    const anyId = randomUUID();
+
+    await api()
+      .get('/api/finance/cost-bearer-payers')
+      .set('Authorization', tech)
+      .expect(403);
+    for (const bearer of [tech, sales]) {
+      await api()
+        .put('/api/finance/cost-bearer-payers')
+        .set('Authorization', bearer)
+        .send(payload)
+        .expect(403);
+      await api()
+        .delete(`/api/finance/cost-bearer-payers/${anyId}`)
+        .set('Authorization', bearer)
+        .expect(403);
+    }
   });
 
   it('customer + warranty + internal lines give two invoices and an internal summary; both issue with their own number', async () => {

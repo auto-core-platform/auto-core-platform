@@ -6,9 +6,8 @@ import { useUpdateWorkshopTask } from '@/api/workshop'
 import { useFinanceSettings } from '@/api/useFinance'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { TASK_COST_BEARERS as COST_BEARERS } from '@/features/actions/task-cost-bearer-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-
-const COST_BEARERS: CostBearer[] = ['CUSTOMER', 'WARRANTY', 'GOODWILL', 'INTERNAL']
 
 type TaskCostBearerControlProps = {
   workshopOrderId: string
@@ -25,7 +24,8 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
   const { data: settings } = useFinanceSettings()
   const updateTask = useUpdateWorkshopTask()
 
-  if (settings?.split_invoicing_enabled !== true) return null
+  const enabled = settings?.split_invoicing_enabled === true
+  if (!enabled) return null
 
   const change = async (costBearer: CostBearer) => {
     try {

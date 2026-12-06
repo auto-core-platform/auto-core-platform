@@ -116,7 +116,8 @@ describe('workshop estimate lines', () => {
       },
     ]);
     expect(lines.map((line) => line.id)).toEqual(['own', 'good']);
-    expect(lines[1].quantity.toFixed(3)).toBe('1.000');
+    // The customer share of 2 x 100 is 100 (split by amount, as on the invoice).
+    expect(lines[1].quantity.mul(lines[1].unit_price).toFixed(2)).toBe('100.00');
   });
 
   it('rounds the line tax half-up to cents', () => {

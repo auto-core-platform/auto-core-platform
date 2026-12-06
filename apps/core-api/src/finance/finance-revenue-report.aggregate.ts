@@ -1,4 +1,9 @@
-import { DiscountType, InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  CostBearer,
+  DiscountType,
+  InvoiceTaxMode,
+  Prisma,
+} from '@prisma/client';
 import { computeStandardInvoiceBilledLineAmounts } from '../invoices/invoice-snapshot-v2.js';
 import type {
   RevenueReportAmounts,
@@ -13,6 +18,8 @@ export type RevenueInvoiceRow = {
   tax_mode: InvoiceTaxMode;
   workshop_order_id: string | null;
   vehicle_sale_id: string | null;
+  /** AUT-640: who bears the invoice; absent on rows loaded before the split. */
+  cost_bearer?: CostBearer | null;
   global_discount_type: DiscountType | null;
   global_discount_value: Prisma.Decimal | null;
   total_net: Prisma.Decimal;
@@ -39,6 +46,7 @@ export type RevenueCreditNoteRow = {
   original_invoice: {
     workshop_order_id: string | null;
     vehicle_sale_id: string | null;
+    cost_bearer?: CostBearer | null;
     tax_mode: InvoiceTaxMode;
     total_tax: Prisma.Decimal;
   };
@@ -267,12 +275,15 @@ function applyInvoice(
   invoice: RevenueInvoiceRow,
   bySource: Map<RevenueReportSource, RevenueReportAmounts>,
   byGroup: Map<string, RevenueReportAmounts>,
+  byBearer: Map<CostBearer, RevenueReportAmounts>,
   options?: { legacyUndiscountedNet?: boolean },
 ): void {
   const source = classifyRevenueSource(invoice);
+  const bearer = invoice.cost_bearer ?? CostBearer.CUSTOMER;
   if (invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
     const document = marginDocumentAmounts(invoice);
     addToMap(bySource, source, document);
+    addToMap(byBearer, bearer, document);
     const primaryGroup = revenueGroupLabel(
       sortedItems(invoice.items)[0]?.revenue_group_name,
     );
@@ -293,18 +304,22 @@ function applyInvoice(
     addToMap(byGroup, revenueGroupLabel(item.revenue_group_name), line);
   }
   addToMap(bySource, source, document);
+  addToMap(byBearer, bearer, document);
 }
 
 function applyCreditNote(
   creditNote: RevenueCreditNoteRow,
   bySource: Map<RevenueReportSource, RevenueReportAmounts>,
   byGroup: Map<string, RevenueReportAmounts>,
+  byBearer: Map<CostBearer, RevenueReportAmounts>,
 ): void {
   const source = classifyRevenueSource(creditNote.original_invoice);
+  const bearer = creditNote.original_invoice.cost_bearer ?? CostBearer.CUSTOMER;
 
   if (creditNote.original_invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME) {
     const document = marginCreditNoteDocumentAmounts(creditNote);
     subtractFromMap(bySource, source, document);
+    subtractFromMap(byBearer, bearer, document);
     const primaryGroup = revenueGroupLabel(
       creditNote.items[0]?.original_invoice_item.revenue_group_name,
     );
@@ -323,6 +338,16 @@ function applyCreditNote(
     );
   }
   subtractFromMap(bySource, source, document);
+  subtractFromMap(byBearer, bearer, document);
+}
+
+function mapToBearerRows(
+  byBearer: Map<CostBearer, RevenueReportAmounts>,
+): RevenueReportCore['by_cost_bearer'] {
+  return Object.values(CostBearer).flatMap((cost_bearer) => {
+    const amounts = byBearer.get(cost_bearer);
+    return amounts ? [{ cost_bearer, ...amounts }] : [];
+  });
 }
 
 function mapToSourceRows(
@@ -360,12 +385,13 @@ export function aggregateRevenueReport(input: {
 }): RevenueReportCore {
   const bySource = new Map<RevenueReportSource, RevenueReportAmounts>();
   const byGroup = new Map<string, RevenueReportAmounts>();
+  const byBearer = new Map<CostBearer, RevenueReportAmounts>();
 
   for (const invoice of input.invoices) {
-    applyInvoice(invoice, bySource, byGroup, input.options);
+    applyInvoice(invoice, bySource, byGroup, byBearer, input.options);
   }
   for (const creditNote of input.creditNotes) {
-    applyCreditNote(creditNote, bySource, byGroup);
+    applyCreditNote(creditNote, bySource, byGroup, byBearer);
   }
 
   return {
@@ -374,6 +400,7 @@ export function aggregateRevenueReport(input: {
     totals: sumTotals(bySource),
     by_source: mapToSourceRows(bySource),
     by_revenue_group: mapToGroupRows(byGroup),
+    by_cost_bearer: mapToBearerRows(byBearer),
     invoice_count: input.invoices.length,
   };
 }
@@ -384,8 +411,9 @@ export function legacyAnalyticsByGroup(
 ): Map<string, Prisma.Decimal> {
   const byGroup = new Map<string, RevenueReportAmounts>();
   const bySource = new Map<RevenueReportSource, RevenueReportAmounts>();
+  const byBearer = new Map<CostBearer, RevenueReportAmounts>();
   for (const invoice of invoices) {
-    applyInvoice(invoice, bySource, byGroup, {
+    applyInvoice(invoice, bySource, byGroup, byBearer, {
       legacyUndiscountedNet: true,
     });
   }

@@ -9,7 +9,7 @@ type SplitSourceLine = DraftInvoiceLineItemInput & {
 };
 
 /** Lines of one invoice-to-be: one cost bearer, one warranty claim at most. */
-interface CostBearerLineGroup {
+export interface CostBearerLineGroup {
   costBearer: CostBearer;
   lines: DraftInvoiceLineItemInput[];
   warrantyClaimId: string | null;
@@ -21,7 +21,8 @@ interface CostBearerSplit {
   internalLines: DraftInvoiceLineItemInput[];
 }
 
-const QUANTITY_SCALE = 3;
+const CENTS = 2;
+const ROUND = Prisma.Decimal.ROUND_HALF_UP;
 
 /** True when any task or line carries a cost bearer other than CUSTOMER. */
 export function hasNonCustomerCostBearer(
@@ -60,31 +61,43 @@ function shareFraction(
 }
 
 /**
- * Splits a GOODWILL line into customer part and goodwill part by quantity.
- * The customer quantity is rounded to 3 decimals and the goodwill part is the remainder, so both
- * parts always add up to the original quantity (and, at the same unit price, to the original net).
+ * Splits a GOODWILL line into customer part and goodwill part by amount.
+ * The customer amount is the line net times the share, rounded to cents; the goodwill part is the
+ * remainder, so both parts always add up exactly to the original line net (no cent is lost to
+ * per-invoice rounding). A part keeps the original quantity and a cent-exact unit price when
+ * that is possible and is booked as quantity 1 at the part amount otherwise.
  */
 export function splitGoodwillLine<T extends SplitSourceLine>(
   line: T,
 ): { customer: T | null; goodwill: T | null } {
   const fraction = shareFraction(line);
   const quantity = new Prisma.Decimal(line.quantity);
-  const customerQty = quantity
-    .mul(fraction)
-    .toDecimalPlaces(QUANTITY_SCALE, Prisma.Decimal.ROUND_HALF_UP);
-  const goodwillQty = quantity.sub(customerQty);
-  const part = (qty: Prisma.Decimal, bearer: CostBearer): T | null =>
-    qty.gt(0)
-      ? {
-          ...line,
-          quantity: qty,
-          cost_bearer: bearer,
-          customer_share_pct: null,
-        }
-      : null;
+  const unitPrice = new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0);
+  const net = quantity.mul(unitPrice).toDecimalPlaces(CENTS, ROUND);
+  const customerNet = net.mul(fraction).toDecimalPlaces(CENTS, ROUND);
+  const goodwillNet = net.sub(customerNet);
+  const part = (amount: Prisma.Decimal, bearer: CostBearer): T | null => {
+    if (amount.lte(0)) return null;
+    const price = quantity.gt(0)
+      ? amount.div(quantity).toDecimalPlaces(CENTS, ROUND)
+      : amount;
+    const exact =
+      quantity.gt(0) &&
+      quantity.mul(price).toDecimalPlaces(CENTS, ROUND).eq(amount);
+    return {
+      ...line,
+      quantity: exact ? quantity : new Prisma.Decimal(1),
+      unit_price: exact ? price : amount,
+      unitPrice: undefined,
+      // The gross price belonged to the whole line; the part is priced from its net amount.
+      gross_unit_price: null,
+      cost_bearer: bearer,
+      customer_share_pct: null,
+    };
+  };
   return {
-    customer: part(customerQty, CostBearer.CUSTOMER),
-    goodwill: part(goodwillQty, CostBearer.GOODWILL),
+    customer: part(customerNet, CostBearer.CUSTOMER),
+    goodwill: part(goodwillNet, CostBearer.GOODWILL),
   };
 }
 
@@ -214,7 +227,13 @@ export function applyPayerLaborRate(
   if (!hourlyRate) return lines;
   return lines.map((line) =>
     line.type === 'LABOR' && !line.package_group_id
-      ? { ...line, unit_price: hourlyRate, unitPrice: undefined }
+      ? {
+          ...line,
+          unit_price: hourlyRate,
+          unitPrice: undefined,
+          // The gross price belonged to the old rate and would contradict the new net price.
+          gross_unit_price: null,
+        }
       : line,
   );
 }

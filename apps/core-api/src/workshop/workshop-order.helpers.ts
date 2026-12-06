@@ -38,18 +38,19 @@ export type WorkshopOrderInvoiceSummary = {
   cost_bearer?: CostBearer;
 };
 
-/** Deprecated single `invoice` of the API: the customer invoice, else the first active one. */
+/** Deprecated single `invoice` of the API: the customer invoice only (an active one first), never a warranty or goodwill invoice. */
 export function pickCustomerInvoice(
   invoices: WorkshopOrderInvoiceSummary[] | undefined,
 ): WorkshopOrderInvoiceSummary | null {
-  const list = invoices ?? [];
+  const customerInvoices = (invoices ?? []).filter(
+    (invoice) =>
+      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER,
+  );
   return (
-    list.find(
-      (invoice) =>
-        (invoice.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER &&
-        invoice.status !== InvoiceStatus.CANCELLED,
+    customerInvoices.find(
+      (invoice) => invoice.status !== InvoiceStatus.CANCELLED,
     ) ??
-    list[0] ??
+    customerInvoices[0] ??
     null
   );
 }

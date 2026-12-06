@@ -19,6 +19,7 @@ import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import type { LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
+import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   sanitizeActionIdSegment,
@@ -125,6 +126,12 @@ export function TaskList({
   }
   return (
     <>
+      <TaskCostBearerPaletteActions
+        workshopOrderId={sections.order.id}
+        orderLabel={sections.order.order_number ?? sections.order.id}
+        tasks={sections.tasks}
+        readOnly={sections.isLocked}
+      />
       <ReportedIssueCard
         order={sections.order}
         isLocked={sections.isLocked}
