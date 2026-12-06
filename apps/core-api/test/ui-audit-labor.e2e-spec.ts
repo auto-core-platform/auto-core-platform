@@ -160,53 +160,72 @@ describe('UI audit seed labor time for workshop KPIs (AUT-2087, e2e)', () => {
 
   const positive = (value: string | null) => Number(value ?? 0);
 
-  it.each([
-    ['previous month', 'main', PREVIOUS_MONTH, ['Florian Brandl']],
-    ['current week', 'main', CURRENT_WEEK, ['Florian Brandl']],
-    ['previous month', 'graz', PREVIOUS_MONTH, ['Stefan Wallner']],
-    ['current week', 'graz', CURRENT_WEEK, ['Stefan Wallner']],
-  ] as const)(
-    'shows utilisation, efficiency and sold hours > 0 per mechanic for the %s at %s',
-    async (_label, site, range, mechanics) => {
-      const { data } = await report(ctx.sites[site], range);
+  /** Every mechanic row has utilisation, efficiency and sold hours above zero. */
+  async function expectMechanicKpis(
+    site: 'main' | 'graz',
+    range: { from: string; to: string },
+    mechanics: string[],
+  ) {
+    const { data } = await report(ctx.sites[site], range);
+    expect(data.map((row) => row.mechanic_name)).toEqual(mechanics);
+    for (const row of data) {
+      expect(positive(row.utilisation_percent)).toBeGreaterThan(0);
+      expect(positive(row.productivity_percent)).toBeGreaterThan(0);
+      expect(positive(row.sold_hours)).toBeGreaterThan(0);
+    }
+  }
 
-      expect(data.map((row) => row.mechanic_name)).toEqual(mechanics);
-      for (const row of data) {
-        expect(positive(row.utilisation_percent)).toBeGreaterThan(0);
-        expect(positive(row.productivity_percent)).toBeGreaterThan(0);
-        expect(positive(row.sold_hours)).toBeGreaterThan(0);
-      }
-    },
-  );
+  /** The dashboard card reads the month totals of utilisation and efficiency. */
+  async function expectDashboardTotals(
+    site: 'main' | 'graz',
+    range: { from: string; to: string },
+  ) {
+    const { totals } = await report(ctx.sites[site], range);
+    expect(positive(totals.utilisation_percent)).toBeGreaterThan(0);
+    expect(positive(totals.productivity_percent)).toBeGreaterThan(0);
+  }
 
-  it.each(['main', 'graz'] as const)(
-    'gives the dashboard KPI card (current and previous month) values > 0 at %s',
-    async (site) => {
-      for (const range of [CURRENT_MONTH, PREVIOUS_MONTH]) {
-        const { totals } = await report(ctx.sites[site], range);
-        expect(positive(totals.utilisation_percent)).toBeGreaterThan(0);
-        expect(positive(totals.productivity_percent)).toBeGreaterThan(0);
-      }
-    },
-  );
-
-  it('writes nothing after the seed clock, and a second run adds nothing', async () => {
+  function kpiCounts() {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     const where = { tenant_id: tenant.tenantId };
-    const counts = () =>
-      Promise.all([
-        tenantPrisma.workshopOrder.count({
-          where: {
-            ...where,
-            site_id: { in: [ctx.sites.main, ctx.sites.graz] },
-          },
-        }),
-        tenantPrisma.invoice.count({ where }),
-        tenantPrisma.laborEntry.count({ where }),
-      ]);
-    const before = await counts();
-    expect(before.every((count) => count > 0)).toBe(true);
+    return Promise.all([
+      tenantPrisma.workshopOrder.count({
+        where: { ...where, site_id: { in: [ctx.sites.main, ctx.sites.graz] } },
+      }),
+      tenantPrisma.invoice.count({ where }),
+      tenantPrisma.laborEntry.count({ where }),
+    ]);
+  }
 
+  it('gives the Vienna mechanic KPIs > 0 for the previous month', async () => {
+    await expectMechanicKpis('main', PREVIOUS_MONTH, ['Florian Brandl']);
+  });
+
+  it('gives the Vienna mechanic KPIs > 0 for the current week', async () => {
+    await expectMechanicKpis('main', CURRENT_WEEK, ['Florian Brandl']);
+  });
+
+  it('gives Stefan Wallner at GRZ KPIs > 0 for the previous month', async () => {
+    await expectMechanicKpis('graz', PREVIOUS_MONTH, ['Stefan Wallner']);
+  });
+
+  it('gives Stefan Wallner at GRZ KPIs > 0 for the current week', async () => {
+    await expectMechanicKpis('graz', CURRENT_WEEK, ['Stefan Wallner']);
+  });
+
+  it('gives the dashboard KPI card totals > 0 for the current month at both sites', async () => {
+    await expectDashboardTotals('main', CURRENT_MONTH);
+    await expectDashboardTotals('graz', CURRENT_MONTH);
+  });
+
+  it('gives the dashboard KPI card totals > 0 for the previous month at both sites', async () => {
+    await expectDashboardTotals('main', PREVIOUS_MONTH);
+    await expectDashboardTotals('graz', PREVIOUS_MONTH);
+  });
+
+  it('writes no labor entry and no invoice after the seed clock', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const where = { tenant_id: tenant.tenantId };
     const latestEntry = await tenantPrisma.laborEntry.aggregate({
       where,
       _max: { ended_at: true },
@@ -221,8 +240,14 @@ describe('UI audit seed labor time for workshop KPIs (AUT-2087, e2e)', () => {
     expect(latestInvoice._max.date!.getTime()).toBeLessThanOrEqual(
       fixtureSeedClock.getTime(),
     );
+  });
+
+  it('adds no order, invoice or labor entry on a second run', async () => {
+    const before = await kpiCounts();
+    expect(before.every((count) => count > 0)).toBe(true);
 
     await seedLabor();
-    expect(await counts()).toEqual(before);
+
+    expect(await kpiCounts()).toEqual(before);
   });
 });
