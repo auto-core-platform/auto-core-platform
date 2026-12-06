@@ -807,6 +807,10 @@
       "public": true,
       "params": []
     },
+    "FISCAL_LOCK_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_PATH_DISABLED": {
       "public": true,
       "params": []
@@ -1438,6 +1442,21 @@
     "INVENTORY_COUNT_INVALID_STATE": {
       "public": true,
       "params": []
+    },
+    "INVENTORY_COUNT_OVERLAP": {
+      "public": true,
+      "params": [
+        "countNumber",
+        "countId"
+      ]
+    },
+    "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
     },
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
       "public": true,

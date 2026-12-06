@@ -85,6 +85,7 @@ export function createAcceptingHandlers(
   ) => {
     const { request } = call;
     const forLine = operation === 'UpdateAcceptedArticleQuantityForLineItem';
+    const difference = readDifference(request);
     const order = await reader.resolve(
       readReference(
         request,
@@ -92,7 +93,7 @@ export function createAcceptingHandlers(
         'ArticleAcceptingContainerNumber',
       ),
       target,
-      'write',
+      difference.isNegative() ? 'reverse' : 'write',
     );
     const lineId = forLine
       ? readString(request, 'ArticleAcceptingLineItemId')?.trim()
@@ -107,7 +108,7 @@ export function createAcceptingHandlers(
         lineId: lineId ?? null,
         articleNumber: readString(request, 'ArticleNumber'),
         lineIds: stringList(request, 'ArticleAcceptingLineItemIds'),
-        difference: readDifference(request),
+        difference,
       },
       {
         userId: userOf(call),

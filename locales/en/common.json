@@ -428,7 +428,8 @@
   "dateField": {
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
-    "invalid": "Please enter a valid date as DD.MM.YYYY."
+    "invalid": "Please enter a valid date as DD.MM.YYYY.",
+    "outOfRange": "The date is outside the allowed range."
   },
   "pdf": {
     "generationFailed": "PDF generation failed",

@@ -192,6 +192,7 @@ test.describe('Blueprint: Settings Page', () => {
     const corePage = new AutoCorePage(page, 'Settings');
     let currentSettings = createMockFinanceSettings({ lock_date: null });
     const patchPayloads: unknown[] = [];
+    await page.clock.setFixedTime(new Date('2026-12-06T10:00:00'));
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
       if (route.request().method() === 'PATCH') {
@@ -246,6 +247,56 @@ test.describe('Blueprint: Settings Page', () => {
         lock_date: '2026-10-31',
       }),
     ]);
+  });
+
+  test('Fiscal lock date today or later is rejected at the field, dialog names the date (AUT-1639)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Settings');
+    const patchPayloads: unknown[] = [];
+    await page.clock.setFixedTime(new Date('2026-12-06T10:00:00'));
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchPayloads.push(route.request().postDataJSON());
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockFinanceSettings({ lock_date: null })),
+      });
+    });
+
+    await corePage.navigate('/settings/finance');
+    const lockDateInput = page.getByRole('textbox', { name: DE_SETTINGS.finance.fiscal.lockDate });
+    await expect(lockDateInput).toBeVisible();
+
+    await lockDateInput.fill('31.12.2026');
+    await expect(page.getByRole('alert').filter({ hasText: DE_SETTINGS.finance.fiscal.lockDateNotPast })).toBeVisible();
+    await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    expect(patchPayloads).toHaveLength(0);
+    await testInfo.attach('fiscal-lock-future-date-error-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await testInfo.attach('fiscal-lock-future-date-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: DE_SETTINGS.finance.fiscal.previousMonthEnd }).click();
+    await expect(lockDateInput).toHaveValue('30.11.2026');
+    await page.getByRole('button', { name: DE_SETTINGS.finance.saveChanges }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('30.11.2026');
+    await testInfo.attach('fiscal-lock-dialog-names-date-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await dialog.getByRole('button', { name: DE_SETTINGS.finance.lockDialog.confirm }).click();
+    await expect(dialog).toBeHidden();
+    expect(patchPayloads).toEqual([expect.objectContaining({ lock_date: '2026-11-30' })]);
   });
 });
 

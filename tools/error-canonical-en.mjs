@@ -101,6 +101,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
+  FISCAL_LOCK_DATE_MUST_BE_PAST:
+    'The fiscal lock date must be before today.',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -373,6 +375,10 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  INVENTORY_COUNT_OVERLAP:
+    '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
+    'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   BRAND_LOGO_TOO_LARGE:

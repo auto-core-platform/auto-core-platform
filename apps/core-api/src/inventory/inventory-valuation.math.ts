@@ -153,6 +153,7 @@ function applyInboundValuationStep(
  * - Transfers never change the legal entity's average or valued quantity.
  * - Inbound bookings with a unit cost mix into the average (or restart if valued qty <= 0).
  * - Inbound bookings without a unit cost are reported as gaps and do not invent a cost.
+ * - Negative PURCHASE_RECEIPT bookings with a unit cost remove their value at that cost, so the average follows.
  * - Outbound bookings reduce valued quantity at the current average (clamped at 0, freezing the average)
  *   and stamp SALE_ISSUE / WORKSHOP_CONSUMPTION rows with the current average.
  */
@@ -193,14 +194,16 @@ export function applyValuationStep(
   const rawRemaining = current.valuedQuantity.add(quantity);
   const nextQty = rawRemaining.lte(0) ? ZERO : roundQuantity(rawRemaining);
   const unitCost = incomingCost !== null ? roundUnitCost(incomingCost) : null;
+  // A negative receipt (scanner receipt reversal) takes its units out at their own unit cost, like a reversal.
+  const removesAtOwnCost = booking.type === TransactionType.PURCHASE_RECEIPT;
   const averageUnitCost =
-    booking.type === TransactionType.ADJUSTMENT
+    booking.type === TransactionType.ADJUSTMENT || removesAtOwnCost
       ? computeOutboundAdjustmentAverage(
           current,
           quantity,
           unitCost,
           nextQty,
-          Boolean(booking.isReversal),
+          removesAtOwnCost || Boolean(booking.isReversal),
         )
       : current.averageUnitCost;
 
