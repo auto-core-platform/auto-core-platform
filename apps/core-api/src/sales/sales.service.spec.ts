@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   DiscountType,
@@ -140,6 +140,7 @@ describe('SalesService', () => {
       status: InvoiceStatus.DRAFT,
       date: new Date('2026-04-01'),
       items: [],
+      total_gross: new Prisma.Decimal('0'),
       sales_order_id: 'so-1',
       workshop_order_id: null,
       vehicle_sale_id: null,
@@ -173,6 +174,7 @@ describe('SalesService', () => {
       status: InvoiceStatus.DRAFT,
       date: new Date('2026-04-01'),
       items: [],
+      total_gross: new Prisma.Decimal('0'),
       sales_order_id: 'so-1',
       workshop_order_id: null,
       vehicle_sale_id: null,
@@ -212,6 +214,88 @@ describe('SalesService', () => {
     });
   });
 
+  describe('invoice line validation (AUT-1583)', () => {
+    const line = { quantity: 1, unitPrice: 50, taxRate: 20 };
+    const expectCode = async (promise: Promise<unknown>, code: string) => {
+      const error = await promise.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        code,
+      });
+    };
+
+    beforeEach(() => {
+      mockPrisma.invoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        status: InvoiceStatus.DRAFT,
+        global_discount_type: null,
+        global_discount_value: null,
+        items: [],
+      });
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
+      tx.invoice.updateMany.mockClear();
+    });
+
+    it('rejects a whitespace-only description on PATCH', async () => {
+      await expectCode(
+        service.updateDraft('inv-1', {
+          customerId: 'cust-1',
+          items: [{ ...line, description: '   ' }],
+        }),
+        'INVOICE_ITEM_DESCRIPTION_REQUIRED',
+      );
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects quantity <= 0 on PATCH', async () => {
+      for (const quantity of [0, -2]) {
+        await expectCode(
+          service.updateDraft('inv-1', {
+            customerId: 'cust-1',
+            items: [{ ...line, quantity, description: 'Labor' }],
+          }),
+          'INVOICE_ITEM_QUANTITY_INVALID',
+        );
+      }
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a negative invoice total on PATCH', async () => {
+      await expectCode(
+        service.updateDraft('inv-1', {
+          customerId: 'cust-1',
+          items: [{ ...line, unitPrice: -50, description: 'Labor' }],
+        }),
+        'INVOICE_TOTAL_NEGATIVE',
+      );
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('re-checks stored lines on finalize', async () => {
+      const draft = {
+        id: 'inv-1',
+        status: InvoiceStatus.DRAFT,
+        sales_order_id: 'so-1',
+        total_gross: new Prisma.Decimal('-60'),
+        items: [{ description: '  ', quantity: new Prisma.Decimal('1') }],
+      };
+      mockPrisma.invoice.findFirst.mockResolvedValue(draft);
+      await expectCode(
+        service.finalize('inv-1'),
+        'INVOICE_ITEM_DESCRIPTION_REQUIRED',
+      );
+
+      draft.items = [
+        { description: 'Labor', quantity: new Prisma.Decimal('1') },
+      ];
+      await expectCode(service.finalize('inv-1'), 'INVOICE_TOTAL_NEGATIVE');
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('Scenario 6: updateDraft keeps existing item discounts and includes them in totals', async () => {
     mockPrisma.invoice.findFirst.mockResolvedValue({
       id: 'inv-1',
@@ -230,7 +314,9 @@ describe('SalesService', () => {
       ],
     });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
-    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([{ id: 'wtl-1' }]);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      { id: 'wtl-1' },
+    ]);
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
     tx.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
 
@@ -285,7 +371,9 @@ describe('SalesService', () => {
       ],
     });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'cust-1' });
-    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([{ id: 'wtl-1' }]);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      { id: 'wtl-1' },
+    ]);
     tx.invoice.updateMany.mockResolvedValue({ count: 1 });
     tx.invoice.findFirst.mockResolvedValue({ id: 'inv-2', items: [] });
 

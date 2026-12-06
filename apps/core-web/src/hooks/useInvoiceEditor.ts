@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react'
 import { generateId } from '@/lib/id'
 import type { Customer } from '../api/types'
+import { invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
 export interface InvoiceEditorItem {
     id?: string
@@ -79,7 +80,7 @@ export function useInvoiceEditor() {
     }, [])
 
     const isValid = useMemo(() => {
-        return !!customer && !!date && !!dueDate && items.length > 0 && items.every(i => i.description.trim() !== '')
+        return !!customer && !!date && !!dueDate && items.length > 0 && items.every(i => !invoiceLineHasError(i)) && !invoiceTotalIsNegative(items)
     }, [customer, date, dueDate, items])
 
     return {

@@ -225,6 +225,11 @@
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
       "removeLineAria": "Position {{index}} entfernen",
+      "errors": {
+        "description": "Beschreibung fehlt",
+        "quantity": "Menge > 0",
+        "totalNegative": "Summe unter 0. Gutschrift verwenden."
+      },
       "addLine": "Position hinzufügen"
     },
     "finalizeDialog": {

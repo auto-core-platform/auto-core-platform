@@ -1443,6 +1443,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_ITEM_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
@@ -1453,6 +1461,10 @@
     },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": false,
+      "params": []
+    },
+    "INVOICE_TOTAL_NEGATIVE": {
+      "public": true,
       "params": []
     },
     "LABOR_CATEGORY_UNKNOWN": {
