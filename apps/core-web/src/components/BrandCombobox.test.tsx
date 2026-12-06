@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { BrandCombobox } from './BrandCombobox'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import deSettings from '../../../../locales/de/settings.json'
+import enSettings from '../../../../locales/en/settings.json'
 import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 
 const useBrandsMock = vi.hoisted(() => vi.fn())
@@ -19,23 +21,19 @@ describe('BrandCombobox (settings namespace not preloaded by the route)', () => 
     await ensureNamespaceLoaded('settings')
   })
 
-  it('shows the German placeholder, search and empty state instead of raw keys', async () => {
-    render(<BrandCombobox onChange={vi.fn()} />)
-
-    const trigger = (await screen.findByText('Marke wählen…')).closest('button') as HTMLElement
-    fireEvent.click(trigger)
-
-    await screen.findByPlaceholderText('Marke suchen…')
-    expect(await screen.findByText('Keine Marke gefunden.')).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/brands\.combobox/)
-  })
-
-  it('shows the English copy', async () => {
-    await changeUiLanguage('en')
+  it.each([
+    { language: 'de', copy: deSettings.brands.combobox },
+    { language: 'en', copy: enSettings.brands.combobox },
+  ] as const)('shows the $language placeholder, search and empty state instead of raw keys', async ({ language, copy }) => {
+    await changeUiLanguage(language)
     stripLazyNamespacesForTest()
     render(<BrandCombobox onChange={vi.fn()} />)
 
-    await screen.findByText('Select brand...')
+    const trigger = (await screen.findByText(copy.placeholder)).closest('button') as HTMLElement
+    fireEvent.click(trigger)
+
+    await screen.findByPlaceholderText(copy.search)
+    expect(await screen.findByText(copy.empty)).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/brands\.combobox/)
   })
 

@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
@@ -136,8 +138,8 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
  */
 test.describe('Inventory — brand picker copy (AUT-1458)', () => {
   const COPY = {
-    de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, placeholder: 'Marke wählen…', search: 'Marke suchen…', empty: 'Keine Marke gefunden.' },
-    en: { addTrigger: 'Item', placeholder: 'Select brand...', search: 'Search brand...', empty: 'No brand found.' },
+    de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, ...deSettings.brands.combobox },
+    en: { addTrigger: 'Item', ...enSettings.brands.combobox },
   } as const;
 
   for (const language of ['de', 'en'] as const) {
@@ -146,11 +148,28 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
     }, testInfo) => {
       await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
       await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), async (route) => {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+        await route.fulfill({
+          json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } },
+        });
       });
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+        route.fulfill({ json: priceDiscoveryPage([]) }),
+      );
       await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      });
+      const problems: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+      });
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+      page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+      page.on('response', (response) => {
+        if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
       });
       await page.goto('/inventory');
       await page.locator('[data-table-row="true"]').first().waitFor();
@@ -164,6 +183,7 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
       await expect(page.getByPlaceholder(COPY[language].search)).toBeVisible();
       await expect(page.getByText(COPY[language].empty)).toBeVisible();
       await expect(page.locator('body')).not.toContainText('brands.combobox');
+      expect(problems).toEqual([]);
       await testInfo.attach(`aut-1458-brand-picker-${language}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
