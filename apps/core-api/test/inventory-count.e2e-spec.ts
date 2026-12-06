@@ -302,6 +302,67 @@ describe('Inventory count (e2e)', () => {
     expect(await countAdjustments()).toHaveLength(0);
   });
 
+  it('AUT-2111: a second open count over the same bins is refused and names the other count', async () => {
+    await receive(2);
+    const first = await createCount();
+    const second = await createCount();
+    await act(first.id, 'open', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${second.id}/open`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_OVERLAP',
+      countNumber: first.countNumber,
+      countId: first.id,
+    });
+    expect((await act(second.id, 'cancel', 200)).status).toBe('CANCELLED');
+  });
+
+  it('AUT-2111: after the other count is cancelled the same bins can be counted', async () => {
+    await receive(2);
+    const first = await createCount();
+    const second = await createCount();
+    await act(first.id, 'open', 200);
+    await act(first.id, 'cancel', 200);
+
+    const opened = await act(second.id, 'open', 200);
+
+    expect(opened.status).toBe('OPEN');
+  });
+
+  it('AUT-2111: legacy overlapping counts (3 counted, expected 2) never book the difference twice', async () => {
+    await receive(2);
+    const first = await createCount();
+    const second = await createCount();
+    const openedFirst = await act(first.id, 'open', 200);
+    await enter(first.id, openedFirst.lines[0].id, 3);
+    await act(first.id, 'cancel', 200);
+    const openedSecond = await act(second.id, 'open', 200);
+    await enter(second.id, openedSecond.lines[0].id, 3);
+    // Data from before the open guard: both counts are live and completed.
+    await prisma.inventoryCount.updateMany({
+      where: { id: first.id, tenant_id: tenantId },
+      data: { status: 'COUNTING' },
+    });
+    await act(first.id, 'complete', 200);
+    await act(second.id, 'complete', 200);
+
+    await act(first.id, 'post', 200);
+    const res = await http()
+      .post(`/api/inventory-counts/${second.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+    });
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('3');
+    expect(await countAdjustments()).toHaveLength(1);
+  });
+
   it('scenario 6: two counts in a year are numbered IV-YYYY-0001 and IV-YYYY-0002', async () => {
     const year = new Date().getFullYear();
 

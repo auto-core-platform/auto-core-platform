@@ -27,24 +27,43 @@ import {
 
 import Decimal = Prisma.Decimal;
 
+function blockedPosting(
+  code: string,
+  message: string,
+  blocked: readonly CountPostingBlockedLine[],
+): UnprocessableEntityException {
+  const names = blocked.map((line) => `${line.sku} @ ${line.locationCode}`);
+  return new UnprocessableEntityException({
+    code,
+    message: `${message} ${names.join(', ')}.`,
+    sku: blocked[0].sku,
+    locationCode: blocked[0].locationCode,
+    blockedLines: names.join('; '),
+    lineIds: blocked.map((line) => line.lineId),
+  });
+}
+
 function blockedBelowReserved(
   countNumber: string,
   blocked: readonly CountPostingBlockedLine[],
 ): UnprocessableEntityException {
-  const first = blocked[0];
-  const names = blocked
-    .map((line) => `${line.sku} @ ${line.locationCode}`)
-    .join(', ');
-  return new UnprocessableEntityException({
-    code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
-    message: `Posting ${countNumber} would take on-hand below reserved for: ${names}.`,
-    sku: first.sku,
-    locationCode: first.locationCode,
-    blockedLines: blocked
-      .map((line) => `${line.sku} @ ${line.locationCode}`)
-      .join('; '),
-    lineIds: blocked.map((line) => line.lineId),
-  });
+  return blockedPosting(
+    'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
+    `Posting ${countNumber} would take on-hand below reserved for:`,
+    blocked,
+  );
+}
+
+/** Another stocktake already posted these bins after they were counted: posting would book the difference twice. */
+function alreadyBookedByOtherCount(
+  countNumber: string,
+  blocked: readonly CountPostingBlockedLine[],
+): UnprocessableEntityException {
+  return blockedPosting(
+    'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+    `Posting ${countNumber} would book the same difference twice, another stocktake already posted:`,
+    blocked,
+  );
 }
 
 /** A site-wide count posts hundreds of lines in one transaction. */
@@ -122,6 +141,9 @@ export class InventoryCountPostingService {
         count.site_id,
       );
       const plan = planInventoryCountPosting(inputs);
+      if (plan.alreadyBooked.length > 0) {
+        throw alreadyBookedByOtherCount(count.count_number, plan.alreadyBooked);
+      }
       if (plan.blocked.length > 0) {
         throw blockedBelowReserved(count.count_number, plan.blocked);
       }
@@ -234,6 +256,7 @@ export class InventoryCountPostingService {
               location_id: true,
               seq: true,
               quantity: true,
+              reason: true,
             },
           });
     const movesByKey = new Map<string, typeof laterMoves>();
@@ -252,6 +275,8 @@ export class InventoryCountPostingService {
         `${line.catalog_item_id}|${line.location_id}`,
       );
       const currentOnHand = stock?.quantity_on_hand ?? new Decimal(0);
+      const moves =
+        movesByKey.get(`${line.catalog_item_id}|${line.location_id}`) ?? [];
       return {
         lineId: line.id,
         itemId: line.catalog_item_id,
@@ -261,8 +286,13 @@ export class InventoryCountPostingService {
         countedQty: latest.quantity,
         onHandAtCount: onHandAtLedgerSeq(
           currentOnHand,
-          movesByKey.get(`${line.catalog_item_id}|${line.location_id}`) ?? [],
+          moves,
           latest.ledger_seq_at_count,
+        ),
+        countPostedSinceEntry: moves.some(
+          (move) =>
+            move.seq > latest.ledger_seq_at_count &&
+            move.reason === StockAdjustmentReason.INVENTORY_COUNT,
         ),
         currentOnHand,
         currentReserved: stock?.quantity_reserved ?? new Decimal(0),
