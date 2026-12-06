@@ -52,7 +52,8 @@ export function useFinanceSettingsForm() {
         }
     }, [settings])
 
-    const lockDateNotPast = isLockDateNotPast(formState.lock_date)
+    // A stored lock date that is already today or later (set before the API rule) stays valid while unchanged.
+    const lockDateNotPast = formState.lock_date !== initialLockDate && isLockDateNotPast(formState.lock_date)
 
     const handleSaveRequest = (e: React.FormEvent) => {
         e.preventDefault()
@@ -126,7 +127,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                             aria-label={t('finance.fiscal.lockDate')}
                             value={formState.lock_date}
                             minDate={form.initialLockDate || undefined}
-                            maxDate={latestLockDate()}
+                            maxDate={form.initialLockDate > latestLockDate() ? form.initialLockDate : latestLockDate()}
                             disabled={!canEdit}
                             onChange={(lockDate) => setFormState(prev => ({ ...prev, lock_date: lockDate }))}
                         />

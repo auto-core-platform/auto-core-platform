@@ -150,6 +150,34 @@ function assertValidLockDateTransition(
   }
 }
 
+/**
+ * Validates a lock date update: it must be before today (site time zone) unless
+ * it is the stored value sent back unchanged, and it may never rewind.
+ */
+async function assertLockDateUpdate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string | null,
+  existingLockDate: Date | null,
+  nextLockDate: string | null | undefined,
+): Promise<void> {
+  if (nextLockDate === undefined) {
+    return;
+  }
+  const unchanged =
+    existingLockDate !== null &&
+    nextLockDate !== null &&
+    new Date(nextLockDate).toISOString().slice(0, 10) ===
+      existingLockDate.toISOString().slice(0, 10);
+  if (!unchanged) {
+    assertLockDateBeforeToday(
+      nextLockDate,
+      await resolveSiteTimeZone(tx, tenantId, siteId),
+    );
+  }
+  assertValidLockDateTransition(existingLockDate, nextLockDate);
+}
+
 async function maybeAdvanceInvoiceSequence(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -230,10 +258,7 @@ export class FinanceService {
       });
     }
 
-    const activeSite =
-      data.next_invoice_number !== undefined || lock_date
-        ? ((await this.siteContext.tryGetSite?.()) ?? null)
-        : null;
+    const activeSite = (await this.siteContext.tryGetSite?.()) ?? null;
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
 
@@ -242,16 +267,13 @@ export class FinanceService {
         select: { lock_date: true, invoice_prefix: true },
       });
 
-      if (lock_date !== undefined) {
-        assertLockDateBeforeToday(
-          lock_date,
-          await resolveSiteTimeZone(tx, tenantId, activeSite?.id ?? null),
-        );
-        assertValidLockDateTransition(
-          currentSettings?.lock_date ?? null,
-          lock_date,
-        );
-      }
+      await assertLockDateUpdate(
+        tx,
+        tenantId,
+        activeSite?.id ?? null,
+        currentSettings?.lock_date ?? null,
+        lock_date,
+      );
 
       await maybeAdvanceInvoiceSequence(
         tx,

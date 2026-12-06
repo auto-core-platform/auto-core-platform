@@ -192,6 +192,7 @@ test.describe('Blueprint: Settings Page', () => {
     const corePage = new AutoCorePage(page, 'Settings');
     let currentSettings = createMockFinanceSettings({ lock_date: null });
     const patchPayloads: unknown[] = [];
+    await page.clock.setFixedTime(new Date('2026-12-06T10:00:00'));
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
       if (route.request().method() === 'PATCH') {

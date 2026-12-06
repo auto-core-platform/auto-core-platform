@@ -43,11 +43,13 @@ export function autoDotDate(text: string): string {
   return digits.length === 2 || digits.length === 4 ? `${dotted}.` : dotted
 }
 
-function isInvalidDateDraft(draft: string, minDate?: string, maxDate?: string): boolean {
-  if (draft === '') return false
+type DraftState = 'ok' | 'invalid' | 'outOfRange'
+
+function draftState(draft: string, minDate?: string, maxDate?: string): DraftState {
+  if (draft === '') return 'ok'
   const parsed = parseDisplayDate(draft)
-  if (parsed === null) return true
-  return Boolean((minDate && parsed < minDate) || (maxDate && parsed > maxDate))
+  if (parsed === null) return 'invalid'
+  return (minDate && parsed < minDate) || (maxDate && parsed > maxDate) ? 'outOfRange' : 'ok'
 }
 
 function parseDisabledDays(minDate?: string, maxDate?: string): Array<{ before: Date } | { after: Date }> | undefined {
@@ -95,12 +97,13 @@ export function DateField({
   }, [value])
 
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const isInvalid = isInvalidDateDraft(draft, minDate, maxDate)
+  const state = draftState(draft, minDate, maxDate)
+  const isInvalid = state !== 'ok'
 
   // Lets the browser block a form submit while the text is not a real date, so Submit never saves the previous date unnoticed.
   React.useEffect(() => {
-    inputRef.current?.setCustomValidity(isInvalid ? t('dateField.invalid') : '')
-  }, [isInvalid, t])
+    inputRef.current?.setCustomValidity(state === 'ok' ? '' : t(state === 'invalid' ? 'dateField.invalid' : 'dateField.outOfRange'))
+  }, [state, t])
 
   const handleChange = (rawText: string) => {
     const isIsoPaste = /^\d{4}-\d{2}-\d{2}$/.test(rawText)

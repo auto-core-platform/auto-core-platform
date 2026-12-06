@@ -118,13 +118,10 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
     fireEvent.change(lockDateInput, { target: { value: '31.10.2026' } })
     fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
 
-    const dialog = await screen.findByRole('alertdialog')
+    await screen.findByRole('alertdialog')
     expect(mockMutateAsync).not.toHaveBeenCalled()
 
-    fireEvent.click(
-      dialog.querySelector('button:last-child') ??
-        screen.getByRole('button', { name: deSettings.finance.lockDialog.confirm }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.lockDialog.confirm }))
 
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -170,12 +167,26 @@ describe('FinanceSettingsTab (AUT-1007 / AUT-1067)', () => {
     expect(screen.getByLabelText(deSettings.finance.fiscal.lockDate)).toHaveValue('30.11.2026')
     fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
 
-    const dialog = await screen.findByRole('alertdialog')
-    fireEvent.click(dialog.querySelector('button:last-child')!)
+    await screen.findByRole('alertdialog')
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.lockDialog.confirm }))
 
     await waitFor(() => {
       expect(mockMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ lock_date: '2026-11-30' }))
     })
+  })
+
+  it('keeps saving other settings when the stored lock_date is already today or later', async () => {
+    mockSettings.lock_date = '2026-12-31T00:00:00.000Z'
+    render(<FinanceTabHarness canEdit={true} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.prefix), { target: { value: 'RE-X-' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.finance.saveChanges }))
+
+    await waitFor(() => {
+      expect(mockMutateAsync).toHaveBeenCalledWith({ invoice_prefix: 'RE-X-', next_invoice_number: 1001 })
+    })
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('hides the quick pick when it would move an existing lock date back', () => {
