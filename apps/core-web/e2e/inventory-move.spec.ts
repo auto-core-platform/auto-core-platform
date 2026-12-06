@@ -5,6 +5,8 @@ import { DE_COMMON } from './helpers/de-common';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { createMockInventoryItem } from './utils/mock-factories';
 import { pageOverflow } from './utils/phone-layout';
+import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
+import { trackErrors } from './utils/track-errors';
 
 const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
@@ -129,5 +131,40 @@ test.describe('Umlagern states at 375px', () => {
     expect(bodies).toHaveLength(1);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('umlagern-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Umlagern list refresh at 1280px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('WHEN a move sets the default bin THEN the row shows the new Standardplatz without a reload', async ({ page }, testInfo) => {
+    const bodies: unknown[] = [];
+    const errors = trackErrors(page);
+    await mockInventoryPageChrome(page);
+    await openParts(page, bodies);
+    let moved = false;
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/api/inventory/item-0001/move')) moved = true;
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) =>
+      route.fulfill({
+        json: { ...items[0], cost_price: 5, default_location: moved ? 'Fach B2' : 'Fach A1', revision: 2 },
+      }),
+    );
+    const firstRow = page.locator('tr[data-table-row="true"]').first();
+    await expect(firstRow).toContainText('Fach A1');
+
+    const dialog = await selectFirstRow(page, false);
+    await pickBin(page, move.from, 'Fach A1');
+    await pickBin(page, move.to, 'Fach B2');
+    await dialog.getByLabel(move.quantity).fill('3');
+    await dialog.getByRole('checkbox', { name: move.setDefault }).click();
+    await dialog.getByRole('button', { name: move.submit }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(firstRow).toContainText('Fach B2');
+    await expect(firstRow).not.toContainText('Fach A1');
+    expect(errors).toEqual([]);
+    await testInfo.attach('umlagern-row-default-bin-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

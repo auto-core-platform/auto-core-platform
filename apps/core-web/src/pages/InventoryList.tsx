@@ -19,6 +19,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
+import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -50,7 +51,9 @@ export default function InventoryList() {
         search: queryParams.search ?? searchFromNameFilter,
         location: locationFilter,
     })
-    const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt)
+    const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
+    const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
+    const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
     const { data: locations } = useLocations()
 
     const warehouseLocations = React.useMemo(

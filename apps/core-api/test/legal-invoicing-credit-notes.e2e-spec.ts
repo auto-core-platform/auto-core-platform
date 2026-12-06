@@ -397,6 +397,45 @@ describe('Legal invoicing credit notes (e2e)', () => {
     },
   );
 
+  it('AUT-1335: rejects blank reason on create, update and finalize', async () => {
+    const invoice = await finalizeSalesInvoice();
+
+    const created = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: '   ',
+      mode: 'FULL',
+    }).expect(400);
+    expect(created.body.code).toBe('CREDIT_NOTE_REASON_REQUIRED');
+
+    const draft = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Valid reason',
+      mode: 'FULL',
+    }).expect(201);
+
+    const updated = await request(app.getHttpServer())
+      .patch(`/api/credit-notes/${draft.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ expectedVersion: 1, reason: '   ' })
+      .expect(400);
+    expect(updated.body.code).toBe('CREDIT_NOTE_REASON_REQUIRED');
+
+    await tenantPrisma.creditNote.updateMany({
+      where: { id: draft.body.id },
+      data: { reason: '' },
+    });
+    const finalized = await finalizeCredit(
+      draft.body.id,
+      'cn-blank-reason',
+    ).expect(400);
+    expect(finalized.body.code).toBe('CREDIT_NOTE_REASON_REQUIRED');
+
+    const stored = await tenantPrisma.creditNote.findFirstOrThrow({
+      where: { id: draft.body.id },
+    });
+    expect(stored.status).toBe('DRAFT');
+  });
+
   it('LI-07: assigns independent CN numbers and replays finalize idempotently', async () => {
     const invoice = await finalizeSalesInvoice();
 

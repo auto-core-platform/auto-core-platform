@@ -20,6 +20,10 @@ vi.mock('@/api/employees', () => ({
   useDeleteEmployee: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
+vi.mock('@/api/tenant-members', () => ({
+  useTenantMembers: () => ({ data: undefined, isLoading: false, isError: false }),
+}))
+
 vi.mock('@/api/hr', () => ({
   usePatchLeaveBalance: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEmployeeWorkSchedule: () => ({

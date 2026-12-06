@@ -10,6 +10,7 @@ import { DiagnosticsSection } from "./components/DiagnosticsSection";
 import { LaborItemsCard } from "./components/LaborItemsCard";
 import { MediaSection } from "./components/MediaSection";
 import { PartsSection } from "./components/PartsSection";
+import { CompleteTaskDialog } from "./components/CompleteTaskDialog";
 import { PauseTaskDialog } from "./components/PauseTaskDialog";
 import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
@@ -88,7 +89,7 @@ export function MechanicTaskDetailView({
             lifecycle.setSwitchDialogOpen(true);
           },
           onOpenPause: () => lifecycle.setPauseDialogOpen(true),
-          onComplete: () => void lifecycle.handleComplete(),
+          onComplete: () => lifecycle.setCompleteDialogOpen(true),
         }}
       />
 
@@ -178,6 +179,13 @@ export function MechanicTaskDetailView({
         onOpenChange={lifecycle.setSwitchDialogOpen}
         onSelectReason={lifecycle.setSelectedSwitchReason}
         onConfirm={() => void lifecycle.handleSwitchConfirm()}
+      />
+
+      <CompleteTaskDialog
+        open={lifecycle.completeDialogOpen}
+        pending={lifecycle.completeTask.isPending}
+        onOpenChange={lifecycle.setCompleteDialogOpen}
+        onConfirm={() => void lifecycle.handleComplete()}
       />
 
       <PauseTaskDialog
