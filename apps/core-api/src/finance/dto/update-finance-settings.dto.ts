@@ -43,4 +43,9 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   bank_reconciliation_enabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  dunning_enabled?: boolean;
 }

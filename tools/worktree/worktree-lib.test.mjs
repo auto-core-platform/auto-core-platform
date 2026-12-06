@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import path from 'node:path'
 
 import {
   allocatePortPair,
@@ -189,6 +190,82 @@ describe('ensureDatabase client selection (integration)', () => {
     assert.equal(result.created, true)
     assert.ok(calls.some((line) => line.includes('docker exec acp-worktrees-postgres')))
   })
+
+  it('Windows: uses psql.exe from PATH without a shell, so the SQL stays one argument', () => {
+    /** @type {{ command: string, args: string[], options?: { shell?: boolean } }[]} */
+    const calls = []
+    // Emulates cmd.exe: with shell: true the unquoted SQL is split and psql only sees its first word.
+    const run = (command, args, options) => {
+      calls.push({ command, args, options })
+      if (command === 'where' || command === 'which') return { status: 0, stdout: '' }
+      if (command === 'docker') return { status: 0, stdout: 'abc123\n' }
+      if (command === 'psql' && options?.shell) {
+        return { status: 1, stdout: '', stderr: 'ERROR:  syntax error at end of input\n' }
+      }
+      return { status: 0, stdout: '' }
+    }
+    const strategy = detectDatabaseClientStrategy(run)
+    assert.deepEqual(strategy, { client: 'psql' })
+
+    const result = ensureDatabase(
+      { pgHost: 'localhost', pgPort: 5433, pgUser: 'postgres', pgPassword: 'postgres' },
+      'acp_test',
+      { run, strategy },
+    )
+
+    assert.deepEqual(result, { created: true, client: 'psql' })
+    const psqlCalls = calls.filter((call) => call.command === 'psql')
+    assert.equal(psqlCalls.length, 2)
+    for (const call of psqlCalls) assert.ok(!call.options?.shell)
+    assert.equal(psqlCalls[1].args.at(-1), 'CREATE DATABASE "acp_test"')
+  })
+
+  it('names the stderr of the failed psql command in the error', () => {
+    const run = (command) =>
+      command === 'psql'
+        ? {
+            status: 2,
+            stdout: '',
+            stderr:
+              'psql: error: connection to server at "localhost" (::1), port 5433 failed: Connection refused\n',
+          }
+        : { status: 0, stdout: '' }
+    assert.throws(
+      () =>
+        ensureDatabase(
+          { pgHost: 'localhost', pgPort: 5433, pgUser: 'postgres', pgPassword: 'postgres' },
+          'acp_test',
+          { run, strategy: { client: 'psql' } },
+        ),
+      (error) => {
+        assert.match(error.message, /localhost:5433/)
+        assert.match(error.message, /\(::1\), port 5433 failed: Connection refused/)
+        assert.match(error.message, /--database-url/)
+        return true
+      },
+    )
+  })
+
+  it('names the container, not host:port, when docker exec fails', () => {
+    const run = (command) =>
+      command === 'docker'
+        ? { status: 1, stdout: '', stderr: 'Error response from daemon: container is not running' }
+        : { status: 0, stdout: '' }
+    assert.throws(
+      () =>
+        ensureDatabase(
+          { pgHost: 'localhost', pgPort: 5433, pgUser: 'postgres', pgPassword: 'postgres' },
+          'acp_test',
+          { run, strategy: { client: 'docker-exec', containerName: 'acp-worktrees-postgres' } },
+        ),
+      (error) => {
+        assert.match(error.message, /docker exec acp-worktrees-postgres/)
+        assert.doesNotMatch(error.message, /localhost:5433/)
+        assert.match(error.message, /container is not running/)
+        return true
+      },
+    )
+  })
 })
 
 describe('worktree CLI parsing', () => {
@@ -250,7 +327,7 @@ branch refs/heads/feature/a
     const git = () => '/repo/main'
     assert.equal(
       resolveWorktreeTargetPath('/repo', '.worktrees/a', '/repo/main', git),
-      '/repo/.worktrees/a',
+      path.resolve('/repo', '.worktrees/a'),
     )
   })
 })

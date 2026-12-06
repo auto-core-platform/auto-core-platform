@@ -10,7 +10,7 @@ import {
   ConflictError,
   NotFoundError,
 } from '../../../common/errors/application-errors.js';
-import { ScannerError } from '../scanner-errors.js';
+import { ScannerBusinessError, ScannerError } from '../scanner-errors.js';
 import { mapScannerFailure } from './scanner-failure.js';
 import { createIntegrationsTranslator } from '../../../common/i18n/integrations-i18n.js';
 
@@ -22,6 +22,55 @@ describe('mapScannerFailure', () => {
       statusCode: 'A30903',
       message: 'Module is not enabled.',
     });
+  });
+
+  it('keeps the own code of a business error and its display key', () => {
+    expect(
+      mapScannerFailure(
+        new ScannerBusinessError('A20602', 'Bin is occupied.'),
+        'DEPOT_ORDER',
+      ),
+    ).toEqual({
+      statusCode: 'A20602',
+      message: 'Bin is occupied.',
+      displayKey: 'scanner.errors.A20602',
+    });
+  });
+
+  it.each([
+    'A10602',
+    'A10603',
+    'A20602',
+    'A20603',
+    'A10702',
+    'A10703',
+    'A20702',
+    'A20703',
+    'A20704',
+    'A20705',
+    'A20706',
+    'A20707',
+    'A20708',
+  ])('has a German and an English display message for %s', (code) => {
+    for (const language of ['de', 'en'] as const) {
+      const text = createIntegrationsTranslator(language)(
+        `scanner.errors.${code}`,
+      );
+      expect(text).not.toBe(`scanner.errors.${code}`);
+      expect(text.length).toBeGreaterThan(5);
+    }
+  });
+
+  it.each([
+    'scanner.orders.serviceOrder',
+    'scanner.orders.salesOrder',
+    'scanner.orders.awaitingTitle',
+    'scanner.orders.awaitingDetails',
+    'scanner.orders.awaitingSummary',
+  ])('has a German and an English text for %s', (key) => {
+    for (const language of ['de', 'en'] as const) {
+      expect(createIntegrationsTranslator(language)(key)).not.toBe(key);
+    }
   });
 
   it('maps a 422 conflict to type 2 in the module context', () => {

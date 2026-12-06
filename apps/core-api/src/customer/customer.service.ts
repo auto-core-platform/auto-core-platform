@@ -31,6 +31,7 @@ import {
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
 import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
+import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import {
   assertCanEditCustomerBlock,
@@ -239,6 +240,11 @@ export class CustomerService {
       undefined,
       createCustomerDto.default_bill_to_customer_id,
     );
+    await assertCustomerPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      createCustomerDto.labor_price_group_id,
+    );
     const validatedCustomFields =
       createCustomerDto.custom_fields !== undefined && this.customFields
         ? await this.customFields.prepareEntityCustomFieldsWrite(
@@ -382,6 +388,12 @@ export class CustomerService {
       id,
       updateCustomerDto.default_bill_to_customer_id,
       existing.default_bill_to_customer_id,
+    );
+    await assertCustomerPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      updateCustomerDto.labor_price_group_id,
+      existing.labor_price_group_id,
     );
 
     const blockUpdate = resolveCustomerBlockUpdate(

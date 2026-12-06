@@ -16,7 +16,9 @@ import {
   useScopeContextQuarantined,
   useScopeContextReady,
   useScopeExplicitRefreshRequired,
+  useScopeHandshakeBlocking,
 } from '@/auth/use-scope-context-digest'
+import { retryScopeHandshake } from '@/auth/scope-context-client'
 import { infiniteListQueryOptions } from '@/lib/infinite-list-query'
 import type { components } from './generated/openapi'
 import { fetchCursorListCount, fetchCursorListPage } from './cursor-list-fetch'
@@ -250,9 +252,18 @@ function cursorFetchErrorMessage(error: unknown, t: TFunction<['common', 'errors
 function retryControls(
   list: RetryableQuery & { isFetchNextPageError: boolean },
   count: RetryableQuery,
-  gate: { retryBlocked: boolean; authBlocked: boolean; authErrorStatus: number | null },
+  gate: { retryBlocked: boolean; authBlocked: boolean; authErrorStatus: number | null; scopeFailed: boolean },
   t: TFunction<['common', 'errors']>,
 ) {
+  if (gate.scopeFailed) {
+    return {
+      isError: true,
+      onRetry: () => void retryScopeHandshake(),
+      isCountError: false,
+      retryCount: undefined,
+      fetchErrorMessage: t('common:dataTable.loading.scopeFailed'),
+    }
+  }
   if (gate.authBlocked) {
     const fetchErrorMessage =
       gate.authErrorStatus === 403
@@ -274,10 +285,21 @@ function retryControls(
   }
 }
 
+/** Before the first handshake, and while quarantined, the rows are not an empty result: keep the skeleton. A failed
+ * first handshake ends the wait with an error state instead. */
+function scopeWaitState(input: { enabled: boolean; scopeBlocked: boolean; scopeReady: boolean; quarantined: boolean }) {
+  const { enabled, scopeBlocked, scopeReady, quarantined } = input
+  return {
+    scopeFailed: enabled && scopeBlocked,
+    waitingForScope: enabled && !scopeBlocked && (!scopeReady || quarantined),
+  }
+}
+
 /** What the scope client and the recovery episode allow this list to fetch and show. */
 function useCursorListGate(semanticEpisodeKey: string, enabled: boolean) {
   const scopeReady = useScopeContextReady()
   const quarantined = useScopeContextQuarantined()
+  const scopeBlocked = useScopeHandshakeBlocking()
   const explicitRefreshRequired = useScopeExplicitRefreshRequired()
   const { offsetLatched: offsetLatch, authBlocked, authErrorStatus } = useEpisodeFlags(semanticEpisodeKey)
   const hidden = quarantined || authBlocked
@@ -286,11 +308,10 @@ function useCursorListGate(semanticEpisodeKey: string, enabled: boolean) {
     hidden,
     authBlocked,
     authErrorStatus,
+    ...scopeWaitState({ enabled, scopeBlocked, scopeReady, quarantined }),
     /** No retry controls: a retry would resend the same request. */
     retryBlocked: hidden || explicitRefreshRequired,
     queryEnabled: enabled && scopeReady && !offsetLatch && !hidden,
-    // Before the first handshake, and while quarantined, the rows are not an empty result: keep the skeleton.
-    waitingForScope: enabled && (!scopeReady || quarantined),
   }
 }
 

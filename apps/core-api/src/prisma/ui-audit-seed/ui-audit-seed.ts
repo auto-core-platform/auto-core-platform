@@ -1,0 +1,45 @@
+import type { INestApplicationContext } from '@nestjs/common';
+import { seedUiAuditAdminEmployee } from './ui-audit-admin-employee.js';
+import { seedUiAuditAgent } from './ui-audit-agent.js';
+import { seedUiAuditBank } from './ui-audit-bank.js';
+import { seedUiAuditBins } from './ui-audit-bins.js';
+import { loadUiAuditSeedContext, runAs } from './ui-audit-context.js';
+import { seedUiAuditMasterData } from './ui-audit-master-data.js';
+import { checkUiAuditMechanicQueue } from './ui-audit-mechanic.js';
+import { seedUiAuditHr } from './ui-audit-hr.js';
+import {
+  seedUiAuditLoaners,
+  seedUiAuditTyreSets,
+} from './ui-audit-loaner-tyre.js';
+import { seedUiAuditPurchasing } from './ui-audit-purchasing.js';
+import { seedUiAuditSales } from './ui-audit-sales.js';
+import { seedUiAuditVehicles } from './ui-audit-vehicles.js';
+import { seedUiAuditWorkshop } from './ui-audit-workshop.js';
+
+/**
+ * AUT-1232 UI audit demo seed: adds working data in typical states to `default-workshop`
+ * on top of `prisma db seed`. Every step is idempotent (fixed `UIA-` keys), so a second
+ * run adds nothing. See `apps/core-api/README.md` (UI audit seed) for when to run it.
+ */
+export async function runUiAuditSeed(
+  app: INestApplicationContext,
+  log: (line: string) => void = console.log,
+): Promise<void> {
+  const ctx = await loadUiAuditSeedContext(app, log);
+  // Steps run as the seed admin at site MAIN; steps for GRZ switch the site themselves.
+  await runAs(ctx, ctx.sites.main, async () => {
+    const master = await seedUiAuditMasterData(ctx);
+    const workshop = await seedUiAuditWorkshop(ctx, master);
+    await seedUiAuditSales(ctx, master);
+    await seedUiAuditPurchasing(ctx);
+    await seedUiAuditBins(ctx);
+    await seedUiAuditBank(ctx, workshop.orderIds['UIA-WO-07']);
+    await seedUiAuditLoaners(ctx, master, workshop.orderIds);
+    await seedUiAuditTyreSets(ctx, master);
+    await seedUiAuditHr(ctx, master);
+    await seedUiAuditAdminEmployee(ctx);
+    await seedUiAuditAgent(ctx, master, workshop.orderIds);
+    await seedUiAuditVehicles(ctx, master);
+    await checkUiAuditMechanicQueue(ctx, master.mechanicEmployeeId);
+  });
+}

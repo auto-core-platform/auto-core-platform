@@ -25,6 +25,23 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.webhookDelivery.deleteMany(),
   },
   {
+    table: 'inventory_count_entries',
+    clean: (p) => p.inventoryCountEntry.deleteMany(),
+  },
+  {
+    table: 'inventory_count_lines',
+    clean: (p) => p.inventoryCountLine.deleteMany(),
+  },
+  { table: 'inventory_counts', clean: (p) => p.inventoryCount.deleteMany() },
+  {
+    table: 'inventory_count_sequences',
+    clean: (p) => p.inventoryCountSequence.deleteMany(),
+  },
+  {
+    table: 'dunning_levels',
+    clean: (p) => p.dunningLevel.deleteMany(),
+  },
+  {
     table: 'catalog_item_default_locations',
     clean: (p) => p.catalogItemDefaultLocation.deleteMany(),
   },

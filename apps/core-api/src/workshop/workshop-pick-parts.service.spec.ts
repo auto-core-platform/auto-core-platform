@@ -214,6 +214,54 @@ describe('WorkshopPickPartsService', () => {
     expect(mockPrisma.storageLocation.findFirst).not.toHaveBeenCalled();
   });
 
+  it('pickPartsToTotals issues nothing when the line is already at its total', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      site_id: 'site-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      staging_location_id: 'tote-1',
+    });
+    mockPrisma.storageLocation.findFirst.mockResolvedValue({
+      id: 'tote-1',
+      type: 'staging_tote',
+      deletedAt: null,
+      site_id: 'site-1',
+    });
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'line-1',
+        workshop_task_id: 'task-1',
+        catalog_item_id: 'item-1',
+        quantity: new Prisma.Decimal(4),
+        part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      },
+    ]);
+    mockPrisma.partsReservation.findMany.mockResolvedValue([
+      {
+        id: 'reservation-1',
+        workshop_task_line_item_id: 'line-1',
+        quantity: new Prisma.Decimal(4),
+        quantity_received: new Prisma.Decimal(4),
+        quantity_staged: new Prisma.Decimal(4),
+        quantity_consumed: new Prisma.Decimal(0),
+        quantity_returned: new Prisma.Decimal(0),
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.STAGED,
+        location_id: 'bin-a',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      },
+    ]);
+
+    const result = await service.pickPartsToTotals(
+      'wo-1',
+      'tote-1',
+      new Map([['line-1', new Prisma.Decimal(4)]]),
+    );
+
+    expect(result.movedLines).toEqual([]);
+    expect(mockLedgerService.recordTransactions).not.toHaveBeenCalled();
+  });
+
   it('allocates from multiple source bins and records paired ledger transfers', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-1',

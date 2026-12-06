@@ -6,7 +6,7 @@ import {
 } from '../../../common/errors/application-errors.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
-import { collectScopeIds } from './storage-scope.js';
+import { loadScopeIds } from './storage-scope.js';
 
 /** Parts modules accept stock-enabled location types only (ADR-0044 section 4). */
 const STOCK_TYPES = ['bin', 'staging_tote'] as const;
@@ -74,7 +74,7 @@ function toArticle(row: ArticleRow): ScannerArticle {
   };
 }
 
-function customerName(customer: {
+export function customerName(customer: {
   company_name: string | null;
   first_name: string;
   last_name: string;
@@ -207,11 +207,7 @@ export class ScannerArticleReadService {
   }
 
   private async scope(target: ScannerSiteTarget): Promise<Set<string>> {
-    const locations = await this.prisma.storageLocation.findMany({
-      where: { site_id: target.siteId, deletedAt: null },
-      select: { id: true, parent_id: true },
-    });
-    return collectScopeIds(locations, target.warehouseLocationId);
+    return loadScopeIds(this.prisma, target.siteId, target.warehouseLocationId);
   }
 
   private async withStock(

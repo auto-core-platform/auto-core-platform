@@ -1,15 +1,10 @@
-import {
-  Inject,
-  Injectable,
-  ServiceUnavailableException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { getFirebaseAdminAuth } from '../firebase-admin.js';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 import type { TenantAuthenticatedUser } from '../types/authenticated-user.js';
 import { throwMappedFirebaseRevokeError } from './scope-context-idp-firebase-errors.js';
 import { buildContinuityDigest } from './scope-context-token.js';
-import { readScopeContextHmacSecrets } from './scope-context-secret.js';
+import { assertScopeContextConfigured } from './scope-context-secret.js';
 import { findValidatedActiveSiteIdForTenant } from './scope-context-active-site.js';
 import { EndedSessionLineageService } from './ended-session-lineage.service.js';
 import {
@@ -30,11 +25,7 @@ export class ScopeContextLogoutService {
     user: TenantAuthenticatedUser,
     bearerToken: string,
   ): Promise<void> {
-    try {
-      readScopeContextHmacSecrets();
-    } catch {
-      throw new ServiceUnavailableException('Scope context is not configured.');
-    }
+    assertScopeContextConfigured();
 
     const verified =
       await this.idpPort.verifyIdTokenWithRevocation(bearerToken);
