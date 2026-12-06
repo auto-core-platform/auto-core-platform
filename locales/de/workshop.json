@@ -375,6 +375,11 @@
         "uploaded": "Medien erfolgreich hochgeladen",
         "uploadFailed": "Hochladen fehlgeschlagen",
         "storageFailed": "Die Datei konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+      },
+      "complete": {
+        "title": "Aufgabe abschließen?",
+        "description": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
+        "confirm": "Ja, abschließen"
       }
     }
   },

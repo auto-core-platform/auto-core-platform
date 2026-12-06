@@ -93,4 +93,31 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     expect(await chooser.element().getAttribute('accept')).toBe('image/*');
     await testInfo.attach('mechanic-task-375x812', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
+
+  test('task detail: Complete asks first, is 16px apart from Pause and sends nothing on cancel', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    let completeCalls = 0;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/complete`), (route) => {
+      completeCalls += 1;
+      return route.fulfill(json({}));
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    const pause = page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.header.pause });
+    const complete = page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.header.complete });
+    const [pauseBox, completeBox] = await Promise.all([pause.boundingBox(), complete.boundingBox()]);
+    const sameRow = Math.abs(pauseBox!.y - completeBox!.y) < 4;
+    if (sameRow) {
+      expect(completeBox!.x - (pauseBox!.x + pauseBox!.width)).toBeGreaterThanOrEqual(16);
+    }
+
+    await complete.click();
+    const copy = deWorkshop.mechanic.taskDetail.complete;
+    await expect(page.getByRole('alertdialog').getByText(copy.title)).toBeVisible();
+    await testInfo.attach('mechanic-complete-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: deWorkshop.actions.cancel }).click();
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    expect(completeCalls).toBe(0);
+  });
 });
