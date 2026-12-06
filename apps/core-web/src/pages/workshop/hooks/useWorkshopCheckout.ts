@@ -14,6 +14,7 @@ import {
 } from './useWorkshopCheckout.helpers'
 import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
+import { buildIssueDialogProps, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutCapabilities } from './useWorkshopCheckout.logic'
 
 export interface UseWorkshopCheckoutOptions {
@@ -33,8 +34,7 @@ export function useWorkshopCheckout({
   const updateInvoiceDiscount = useUpdateInvoiceDiscount()
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
-  const [isIssueConfirmOpen, setIsIssueConfirmOpen] = useState(false)
-  const [isIssueConfirming, setIsIssueConfirming] = useState(false)
+  const issueConfirm = useIssueConfirmState()
   const discounts = useCheckoutDiscountDraft()
   const issueBlock = useCheckoutIssueOverride(order)
   const [checkoutInvoiceIdOverride, setCheckoutInvoiceIdOverride] = useState<
@@ -95,8 +95,8 @@ export function useWorkshopCheckout({
     activeInvoiceId,
     isInvoicedWithLinkedInvoice,
     setIsCheckoutOpen,
-    setIsIssueConfirmOpen,
-    setIsIssueConfirming,
+    setIsIssueConfirmOpen: issueConfirm.setIsOpen,
+    setIsIssueConfirming: issueConfirm.setIsConfirming,
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     orderId: order?.id,
@@ -178,8 +178,20 @@ export function useWorkshopCheckout({
     handleCheckoutAction: handlers.handleCheckoutAction,
     handleCreateDraftInCheckout: handlers.handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout: handlers.handleIssueInvoiceInCheckout,
-    isIssueConfirmOpen,
-    isIssueConfirming,
+    issueDialogProps: buildIssueDialogProps({
+      isOpen: issueConfirm.isOpen,
+      isConfirming: issueConfirm.isConfirming,
+      issuePending: issueInvoice.isPending,
+      invoice: fetchedInvoice,
+      totals: {
+        discount: checkoutDiscountTotal,
+        net: checkoutNetTotal,
+        tax: checkoutTaxTotal,
+        gross: checkoutGrossTotal,
+      },
+      onCancel: handlers.cancelIssueInvoice,
+      onConfirm: handlers.confirmIssueInvoice,
+    }),
     requestIssueInvoice: handlers.requestIssueInvoice,
     confirmIssueInvoice: handlers.confirmIssueInvoice,
     cancelIssueInvoice: handlers.cancelIssueInvoice,

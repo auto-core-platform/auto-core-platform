@@ -221,19 +221,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
       <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
-      <IssueInvoiceConfirmDialog
-        open={checkout.isIssueConfirmOpen}
-        invoice={checkout.fetchedInvoice}
-        totals={{
-          discount: checkout.checkoutDiscountTotal,
-          net: checkout.checkoutNetTotal,
-          tax: checkout.checkoutTaxTotal,
-          gross: checkout.checkoutGrossTotal,
-        }}
-        isIssuing={checkout.isIssueConfirming || checkout.issuePending}
-        onCancel={checkout.cancelIssueInvoice}
-        onConfirm={() => void checkout.confirmIssueInvoice()}
-      />
+      <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} />
 
       <DeleteTaskDialog
         task={taskActions.taskPendingDelete}
