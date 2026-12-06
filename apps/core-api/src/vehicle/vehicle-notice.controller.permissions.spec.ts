@@ -80,7 +80,7 @@ describe('Vehicle notice permissions (AUT-1799)', () => {
     },
   );
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING', 'DEMO'])(
+  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTING', 'DEMO'])(
     'keeps %s read access on the per-vehicle notices',
     async (role) => {
       await expect(canActivate(role, LIST)).resolves.toBe(true);
