@@ -338,6 +338,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleSaveAllowanceDays,
     handleSaveCarryover,
     handleAccountChange,
+    accountError,
   } = useEmployeeTableActions({
     createMutation,
     updateMutation,
@@ -783,6 +784,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                   accountLabels={accountLabels}
                   canEdit={hasHrEditAccess}
                   disabled={updateMutation.isPending}
+                  error={accountError}
                   onChange={handleAccountChange}
                 />
               </div>

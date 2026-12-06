@@ -16,6 +16,7 @@ type EmployeeAccountFieldProps = {
   accountLabels: Map<string, string>
   canEdit: boolean
   disabled: boolean
+  error?: string | null
   onChange: (userId: string | null) => void
 }
 
@@ -37,6 +38,7 @@ export function EmployeeAccountField({
   accountLabels,
   canEdit,
   disabled,
+  error,
   onChange,
 }: EmployeeAccountFieldProps) {
   const { t } = useTranslation('hr')
@@ -71,6 +73,11 @@ export function EmployeeAccountField({
           {currentText}
         </p>
       )}
+      {error ? (
+        <p className='text-xs text-destructive' role='alert' data-testid='employee-account-error'>
+          {error}
+        </p>
+      ) : null}
       {canEdit && membersFailed ? (
         <p className='text-xs text-destructive' role='alert'>
           {t('employees.account.loadFailed')}

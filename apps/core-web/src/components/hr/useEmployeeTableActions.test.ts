@@ -279,7 +279,8 @@ describe('useEmployeeTableActions hook', () => {
 
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { userId: 'user-1' } })
     expect(successSpy).toHaveBeenCalledWith(deHr.employees.toast.accountLinked)
-    expect(setSelectedEmployee).toHaveBeenCalled()
+    const updater = setSelectedEmployee.mock.calls[0][0] as (current: Employee | null) => Employee | null
+    expect(updater({ ...dummyEmployee, userId: null })?.userId).toBe('user-1')
   })
 
   it('shows the translated domain error when the account is already linked (409)', async () => {
@@ -296,6 +297,7 @@ describe('useEmployeeTableActions hook', () => {
 
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED))
     expect(setSelectedEmployee).not.toHaveBeenCalled()
+    expect(result.current.accountError).toContain(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED)
   })
 
   it('does nothing when the account did not change', async () => {

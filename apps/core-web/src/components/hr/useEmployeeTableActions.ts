@@ -313,9 +313,16 @@ export function useEmployeeTableActions({
     setSelectedEmployee,
   ])
 
+  const [accountError, setAccountError] = React.useState<string | null>(null)
+  const selectedId = selectedEmployee?.id
+  React.useEffect(() => {
+    setAccountError(null)
+  }, [selectedId])
+
   const handleAccountChange = React.useCallback(
     async (userId: string | null) => {
       if (!selectedEmployee || !hasHrEditAccess || (selectedEmployee.userId ?? null) === userId) return
+      setAccountError(null)
       try {
         await runUpdate(
           selectedEmployee.id,
@@ -324,8 +331,9 @@ export function useEmployeeTableActions({
           hrT('employees.toast.accountUpdateFailed'),
         )
         setSelectedEmployee((current) => (current?.id === selectedEmployee.id ? { ...current, userId } : current))
-      } catch {
-        // runUpdate already toasted
+      } catch (error: unknown) {
+        // runUpdate already toasted; the message also stays inline, a toast is easy to miss in a side sheet.
+        setAccountError(getErrorMessage(error, hrT('employees.toast.accountUpdateFailed')))
       }
     },
     [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
@@ -333,6 +341,7 @@ export function useEmployeeTableActions({
 
   return {
     runUpdate,
+    accountError,
     handleAccountChange,
     handleCreate,
     handleDelete,

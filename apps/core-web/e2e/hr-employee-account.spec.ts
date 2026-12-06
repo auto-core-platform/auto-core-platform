@@ -81,6 +81,20 @@ async function mockEmployees(page: Page, options: Options = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
 }
 
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
 async function openDetail(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 })
   await new AutoCorePage(page, '').navigate('/hr/employees')
@@ -96,6 +110,7 @@ async function openDetail(page: Page, width: number) {
 
 test.describe('Employee login account (AUT-1391)', () => {
   test('mechanic without account shows the hint, then links an account by name', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await mockEmployees(page)
     await openDetail(page, 1280)
 
@@ -112,9 +127,11 @@ test.describe('Employee login account (AUT-1391)', () => {
     await expect(page.getByTestId('employee-account-warning')).toHaveCount(0)
     await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
     await testInfo.attach('account-linked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems, 'console/network errors').toEqual([])
   })
 
   test('removes a linked account', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await mockEmployees(page)
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
@@ -126,6 +143,7 @@ test.describe('Employee login account (AUT-1391)', () => {
 
     await expect(page.getByText('Benutzerkonto entfernt')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toBeVisible()
+    expect(problems, 'console/network errors').toEqual([])
     await testInfo.attach('account-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -138,7 +156,9 @@ test.describe('Employee login account (AUT-1391)', () => {
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Eva Berger (eva.berger@example.com)' }).click()
 
-    await expect(page.getByText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')).toBeVisible()
+    const inlineError = page.getByTestId('employee-account-error')
+    await expect(inlineError).toHaveText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')
+    await expect(inlineError).toBeInViewport()
     await expect(page.getByText('already linked')).toHaveCount(0)
     await testInfo.attach('account-already-linked-error-de-1280', {
       body: await page.screenshot(),
