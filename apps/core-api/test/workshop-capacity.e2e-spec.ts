@@ -294,7 +294,9 @@ describe('Workshop capacity week (e2e)', () => {
     scheduledStartAt: string | null;
     laborHours: string[];
   }) {
-    const start = input.scheduledStartAt ? new Date(input.scheduledStartAt) : null;
+    const start = input.scheduledStartAt
+      ? new Date(input.scheduledStartAt)
+      : null;
     return prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
@@ -306,7 +308,9 @@ describe('Workshop capacity week (e2e)', () => {
         odometer: 1000,
         fuel_level: 50,
         scheduled_start_at: start,
-        scheduled_end_at: start ? new Date(start.getTime() + 60 * 60 * 1000) : null,
+        scheduled_end_at: start
+          ? new Date(start.getTime() + 60 * 60 * 1000)
+          : null,
         tasks: {
           create: [
             {
@@ -366,7 +370,9 @@ describe('Workshop capacity week (e2e)', () => {
       '2026-10-15',
       '2026-10-16',
       '2026-10-17',
-      '2026-10-18',
+      new Date(Date.parse(`${WEEK_START}T00:00:00Z`) + 6 * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
     ]);
     expect(week.days[0]).toMatchObject({ isClosed: false, capacityHours: 9.5 });
     expect(week.days[5]).toMatchObject({ isClosed: false, capacityHours: 4 });
