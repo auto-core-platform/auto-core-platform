@@ -198,6 +198,15 @@
       "droppedOn": "{{order}} was dropped on {{column}}.",
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
+    },
+    "handover": {
+      "title": "Hand over order in progress?",
+      "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
+      "descriptionNoTask": "{{from}} has started work. Hand over to {{to}}?",
+      "previousMechanic": "The previous mechanic",
+      "cancel": "Cancel",
+      "openOnly": "Open tasks only",
+      "all": "Hand over all"
     }
   },
   "mechanic": {
@@ -411,7 +420,8 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
-    "dealerStock": "Dealer stock"
+    "dealerStock": "Dealer stock",
+    "taskMechanics": "Tasks with: {{names}}"
   },
   "planner": {
     "viewMode": {

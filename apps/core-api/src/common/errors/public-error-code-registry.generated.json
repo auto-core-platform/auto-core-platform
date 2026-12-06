@@ -2884,6 +2884,10 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": false,
       "params": []

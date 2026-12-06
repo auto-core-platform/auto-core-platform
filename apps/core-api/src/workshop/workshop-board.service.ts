@@ -11,6 +11,12 @@ import { WorkshopOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import {
+  applyBoardHandover,
+  assertHandoverConfirmed,
+  findRunningBoardWork,
+  NO_RUNNING_BOARD_WORK,
+} from './workshop-board-handover.helpers.js';
 
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
@@ -205,6 +211,7 @@ export class WorkshopBoardService {
           id: task.id,
           title: task.title,
           status: task.status,
+          mechanicId: task.mechanic_id,
           lineItems: task.line_items.map((li) => ({
             id: li.id,
             type: li.type,
@@ -232,7 +239,7 @@ export class WorkshopBoardService {
 
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, mechanic_id: true },
     });
 
     if (!order) {
@@ -253,13 +260,30 @@ export class WorkshopBoardService {
       bayId: dto.bayId,
     });
 
+    const mechanicChanges =
+      dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
+    const running = mechanicChanges
+      ? await findRunningBoardWork(this.prisma, tenantId, order.id)
+      : NO_RUNNING_BOARD_WORK;
+    assertHandoverConfirmed(running, dto.handover);
+
     // Single-row update — last-write-wins (per ADR-0013)
-    const updateResult = await this.prisma.workshopOrder.updateMany({
-      where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
-      data: {
-        ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
-        ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
-      },
+    const updateResult = await this.prisma.$transaction(async (tx) => {
+      if (dto.handover) {
+        await applyBoardHandover(tx, {
+          tenantId,
+          handover: dto.handover,
+          running,
+          previousMechanicId: order.mechanic_id,
+        });
+      }
+      return tx.workshopOrder.updateMany({
+        where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
+        data: {
+          ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
+          ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
+        },
+      });
     });
 
     if (updateResult.count === 0) {

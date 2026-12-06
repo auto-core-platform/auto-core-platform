@@ -1,0 +1,26 @@
+import type { AssignBoardPayload, BoardOrder } from '@/api/workshop'
+
+export const BOARD_HANDOVER_CONFIRMATION_CODE = 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED'
+
+export type BoardHandoverMode = NonNullable<AssignBoardPayload['handover']>
+
+/** Started work that follows the order's mechanic and moves with the card. */
+export function findStartedTaskTitles(order: BoardOrder | undefined, payload: AssignBoardPayload): string[] {
+  if (!order || payload.mechanicId === undefined || payload.mechanicId === order.mechanicId) return []
+  return order.tasks
+    .filter((task) => task.status === 'IN_PROGRESS' && !task.mechanicId)
+    .map((task) => task.title)
+}
+
+/** Names of the mechanics that own tasks of this order other than the order's own mechanic. */
+export function findForeignTaskMechanicNames(
+  order: BoardOrder,
+  mechanicNameById: ReadonlyMap<string, string>,
+): string[] {
+  const names = new Set<string>()
+  for (const task of order.tasks) {
+    if (!task.mechanicId || task.mechanicId === order.mechanicId) continue
+    names.add(mechanicNameById.get(task.mechanicId) ?? task.mechanicId)
+  }
+  return [...names]
+}

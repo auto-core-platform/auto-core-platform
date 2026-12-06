@@ -11,6 +11,7 @@ export const DE_WORKSHOP = {
     assignError: deWorkshop.board.assignError,
     technicianAssigned: deWorkshop.orderDetail.toast.technicianAssigned,
     a11y: deWorkshop.board.a11y,
+    handover: deWorkshop.board.handover,
   },
   orderCard: deWorkshop.orderCard,
   mechanic: {

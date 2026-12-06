@@ -27,6 +27,8 @@ interface WorkshopOrderCardContentProps {
   /** A server-confirmed move is in flight: the card stays put, cannot be moved again and shows pending. */
   isMoving?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
+  /** Mechanics that own tasks of this order other than the order's own mechanic. */
+  taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   setNodeRef?: (element: HTMLElement | null) => void
   setActivatorNodeRef?: (element: HTMLElement | null) => void
@@ -61,6 +63,7 @@ export function WorkshopOrderCardContent({
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
+  taskMechanicNames = [],
   onQuickAssign,
   setNodeRef,
   setActivatorNodeRef,
@@ -116,6 +119,15 @@ export function WorkshopOrderCardContent({
           <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
         )}
       </p>
+
+      {taskMechanicNames.length > 0 ? (
+        <p
+          data-testid={`order-card-task-mechanics-${order.id}`}
+          className="text-xs text-muted-foreground break-words mt-1"
+        >
+          {t('orderCard.taskMechanics', { names: taskMechanicNames.join(', ') })}
+        </p>
+      ) : null}
 
       {/* Badges and quick assign */}
       <div className="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -174,6 +186,7 @@ interface WorkshopOrderCardProps {
   isPlaceholder?: boolean
   isMoving?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
+  taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
 }
 
@@ -182,6 +195,7 @@ export function WorkshopOrderCard({
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
+  taskMechanicNames = [],
   onQuickAssign,
 }: WorkshopOrderCardProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
@@ -195,6 +209,7 @@ export function WorkshopOrderCard({
       isPlaceholder={isPlaceholder}
       isMoving={isMoving}
       quickAssignTargets={quickAssignTargets}
+      taskMechanicNames={taskMechanicNames}
       onQuickAssign={onQuickAssign}
       setNodeRef={setNodeRef}
       setActivatorNodeRef={setActivatorNodeRef}

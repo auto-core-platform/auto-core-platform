@@ -832,6 +832,183 @@ test.describe('Blueprint: Workshop Board', () => {
     await expectNoPageScroll(page)
     await testInfo.attach('aut-953-board-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test.describe('Handover of an order with started work', () => {
+    const SECOND_MECHANIC_ID = 'emp-mech-002'
+    const STARTED_ORDER_ID = 'ws-board-started'
+    const startedOrder = {
+      ...mockOrder,
+      id: STARTED_ORDER_ID,
+      orderNumber: 'WO-2026-0004',
+      status: 'IN_PROGRESS',
+      tasks: [
+        { id: 'task-1', title: 'Ölservice', status: 'IN_PROGRESS', mechanicId: null, lineItems: [] },
+        { id: 'task-2', title: 'Bremsencheck', status: 'NOT_STARTED', mechanicId: SECOND_MECHANIC_ID, lineItems: [] },
+      ],
+    }
+
+    async function setupHandoverRoutes(
+      page: import('@playwright/test').Page,
+      assignResponse: (body: Record<string, unknown>) => { status: number; body: Record<string, unknown> },
+    ) {
+      const assignBodies: Record<string, unknown>[] = []
+      await page.addInitScript(() => window.localStorage.removeItem('workshop-board-view-mode'))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            mechanics: [
+              mockMechanic,
+              createMockEmployee({ id: SECOND_MECHANIC_ID, name: 'Florian Brandl', role: 'MECHANIC', isActive: true, sortOrder: 2 }),
+            ],
+            bays: [mockBay],
+          }),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [startedOrder] }) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
+        const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>
+        assignBodies.push(body)
+        const result = assignResponse(body)
+        return route.fulfill({
+          status: result.status,
+          contentType: 'application/json',
+          body: JSON.stringify(result.body),
+        })
+      })
+      return assignBodies
+    }
+
+    async function openAssignMenu(page: import('@playwright/test').Page) {
+      const card = page.getByTestId(`workshop-order-card-${STARTED_ORDER_ID}`)
+      await card.getByRole('button', { name: workshopOrderAssignAria('WO-2026-0004') }).click()
+      await page.getByTestId(`assign-mechanic-${SECOND_MECHANIC_ID}`).click()
+    }
+
+    const ok = (body: Record<string, unknown>) => ({
+      status: 200,
+      body: { id: body['orderId'], mechanicId: body['mechanicId'] ?? null, bayId: null, updatedAt: new Date().toISOString() },
+    })
+
+    test('WHEN a started order is moved THEN a dialog asks first, and Cancel sends nothing', async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      const bodies = await setupHandoverRoutes(page, ok)
+      await corePage.navigate('/workshop/board')
+
+      await openAssignMenu(page)
+
+      const dialog = page.getByTestId('board-handover-dialog')
+      await expect(dialog).toContainText('Alex Novak arbeitet an „Ölservice“')
+      await expect(dialog).toContainText('Florian Brandl')
+      await testInfo.attach('board-handover-dialog-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByTestId('board-handover-cancel').click()
+      await expect(dialog).toBeHidden()
+      expect(bodies).toHaveLength(0)
+      await expect(page.getByTestId('board-column-emp-mech-001')).toContainText('WO-2026-0004')
+    })
+
+    test('WHEN "Alles übergeben" is chosen THEN the order moves with handover ALL', async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      const bodies = await setupHandoverRoutes(page, ok)
+      await corePage.navigate('/workshop/board')
+
+      await openAssignMenu(page)
+      await page.getByTestId('board-handover-all').click()
+
+      await expect.poll(() => bodies.length).toBe(1)
+      expect(bodies[0]).toMatchObject({ orderId: STARTED_ORDER_ID, mechanicId: SECOND_MECHANIC_ID, handover: 'ALL' })
+      await testInfo.attach('board-handover-all-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN "Nur offene Aufgaben" is chosen THEN the order moves with handover OPEN_TASKS_ONLY', async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      const bodies = await setupHandoverRoutes(page, ok)
+      await corePage.navigate('/workshop/board')
+
+      await openAssignMenu(page)
+      await page.getByTestId('board-handover-open-only').click()
+
+      await expect.poll(() => bodies.length).toBe(1)
+      expect(bodies[0]).toMatchObject({ handover: 'OPEN_TASKS_ONLY', mechanicId: SECOND_MECHANIC_ID })
+      await testInfo.attach('board-handover-open-only-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN the server demands confirmation (open labor time) THEN the dialog opens and the retry carries the choice', async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      const bodies = await setupHandoverRoutes(page, (body) =>
+        body['handover']
+          ? ok(body)
+          : { status: 409, body: { code: 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED', message: 'confirm' } },
+      )
+      // The board data shows no started task: only the server knows about the open labor time.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [{ ...startedOrder, tasks: [] }] }),
+        }),
+      )
+      await corePage.navigate('/workshop/board')
+
+      await openAssignMenu(page)
+      await expect(page.getByTestId('board-handover-dialog')).toBeVisible()
+      expect(bodies).toHaveLength(1)
+
+      await page.getByTestId('board-handover-all').click()
+      await expect.poll(() => bodies.length).toBe(2)
+      expect(bodies[1]).toMatchObject({ handover: 'ALL' })
+      await testInfo.attach('board-handover-server-confirmation-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN a task belongs to another mechanic THEN the card names that mechanic', async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await setupHandoverRoutes(page, ok)
+      await corePage.navigate('/workshop/board')
+
+      await expect(page.getByTestId(`order-card-task-mechanics-${STARTED_ORDER_ID}`)).toHaveText(
+        'Aufgaben bei: Florian Brandl',
+      )
+      await testInfo.attach('board-card-task-mechanics-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN the handover dialog opens at 375px THEN it fits without page scroll and buttons are 44px high', async ({ page }, testInfo) => {
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await page.setViewportSize({ width: 375, height: 800 })
+      await setupHandoverRoutes(page, ok)
+      await corePage.navigate('/workshop/board')
+
+      await openAssignMenu(page)
+      await expect(page.getByTestId('board-handover-dialog')).toBeVisible()
+      for (const id of ['board-handover-cancel', 'board-handover-open-only', 'board-handover-all']) {
+        const box = await page.getByTestId(id).boundingBox()
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      }
+      await expectNoPageScroll(page)
+      await testInfo.attach('board-handover-dialog-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  })
 })
 
 test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {

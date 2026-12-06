@@ -22,6 +22,7 @@ import {
   WORKSHOP_BOARD_VIEW_MODE_KEY,
 } from './workshop-board-view-mode'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
+import { BoardHandoverDialog } from './BoardHandoverDialog'
 
 export default function WorkshopBoard() {
   const { t } = useTranslation('workshop')
@@ -38,8 +39,6 @@ export default function WorkshopBoard() {
 
   const { data: resourcesData, isLoading: resourcesLoading } = useWorkshopResources()
   const { data: boardData, isLoading: boardLoading } = useBoardActive()
-  const { assign: performBoardAssign, pendingMoves } = useWorkshopBoardAssignment(viewMode)
-
   const sensors = useDndSensors()
 
   const quickAssignTargets = React.useMemo(
@@ -56,6 +55,19 @@ export default function WorkshopBoard() {
   )
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
+
+  const mechanicNameById = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
+    [resourcesData],
+  )
+  const handoverContext = React.useMemo(() => ({ orders, mechanicNameById }), [orders, mechanicNameById])
+  const {
+    assign: performBoardAssign,
+    pendingMoves,
+    handoverRequest,
+    confirmHandover,
+    cancelHandover,
+  } = useWorkshopBoardAssignment(viewMode, handoverContext)
 
   const columns = React.useMemo(
     () => buildWorkshopBoardColumns(viewMode, resources, orders, t('board.unassigned')),
@@ -116,6 +128,7 @@ export default function WorkshopBoard() {
                   activeId={activeId}
                   quickAssignTargets={quickAssignTargets}
                   pendingMoves={pendingMoves}
+                  mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
                 />
               ))}
@@ -129,6 +142,8 @@ export default function WorkshopBoard() {
               ) : null}
             </DragOverlay>
           </DndContext>
+
+          <BoardHandoverDialog request={handoverRequest} onConfirm={confirmHandover} onCancel={cancelHandover} />
         </>
       )}
     </div>
