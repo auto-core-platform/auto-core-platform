@@ -14,6 +14,9 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+/** Any one-day window works for the 403 check; derive it from the clock instead of a calendar literal. */
+const PLANNER_FROM = new Date(new Date().setUTCHours(0, 0, 0, 0));
+
 describe('Workshop planner next free slots (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
@@ -114,7 +117,7 @@ describe('Workshop planner next free slots (e2e)', () => {
 
   it.each([
     '/api/workshop/planner/slots?durationMinutes=180',
-    '/api/workshop/planner?from=2026-12-07T00:00:00.000Z&to=2026-12-08T00:00:00.000Z',
+    `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
   ])('returns 403 on %s for a role without planner access', async (url) => {
     await request(app.getHttpServer())
       .get(url)
