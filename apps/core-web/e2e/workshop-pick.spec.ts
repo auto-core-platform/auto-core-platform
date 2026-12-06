@@ -126,6 +126,14 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123') {
     });
   });
 
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: [] }),
+    });
+  });
+
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
     await route.fulfill({
       status: 200,
