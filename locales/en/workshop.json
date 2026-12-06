@@ -891,6 +891,7 @@
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {
+      "day": "Day {{index}}/{{count}}",
       "starts": "Starts {{time}}",
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
