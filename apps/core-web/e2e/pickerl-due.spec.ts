@@ -485,3 +485,133 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     })
   })
 })
+
+test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
+  function localToday() {
+    const now = new Date()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${now.getFullYear()}-${month}-${day}`
+  }
+
+  async function openRecordDialog(
+    page: import('@playwright/test').Page,
+    nextSuggestion: Record<string, unknown> | null,
+    detailStatus = 200,
+  ) {
+    const plate = 'W-PK-SUGGEST'
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([
+          {
+            id: 'vehicle-suggest',
+            make: 'VW',
+            model: 'Golf',
+            plate,
+            customer: { id: 'customer-suggest', first_name: 'Alex', last_name: 'Test', type: 'PRIVATE' },
+            pickerl_due: { status: 'DUE_SOON', due_month: '2026-08', warnings: [] },
+          },
+        ], 1)),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-suggest'), async (route) => {
+      if (detailStatus !== 200) {
+        return route.fulfill({ status: detailStatus, contentType: 'application/json', body: '{}' })
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'vehicle-suggest', make: 'VW', model: 'Golf', plate,
+          pickerl_due: {
+            status: 'DUE_SOON', due_month: '2026-08', rule_id: 'm1-legacy-pre-2027', warnings: [],
+            last_inspected_on: null, next_suggestion: nextSuggestion,
+          },
+        }),
+      })
+    })
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByText(plate).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Pickerl erfasst' }).first().click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  }
+
+  test('vehicle older than the annual age is prefilled with inspection year + 1 and shows the reason', async ({ page }, testInfo) => {
+    await openRecordDialog(page, {
+      inspected_on: localToday(),
+      year: Number(localToday().slice(0, 4)) + 1,
+      month: Number(localToday().slice(5, 7)),
+      reason: 'ANNUAL_BY_VEHICLE_AGE',
+      interval_years: 1,
+      annual_from_age_years: 5,
+    })
+    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toHaveValue(String(Number(localToday().slice(0, 4)) + 1))
+    await expect(page.getByLabel('Monat (1–12)')).toHaveValue(String(Number(localToday().slice(5, 7))))
+    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveText('Fahrzeug ab 5 Jahren: jährlich')
+    await testInfo.attach('pickerl-record-annual-by-age-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('inspection inside the grace period keeps the plaque month', async ({ page }, testInfo) => {
+    await openRecordDialog(page, {
+      inspected_on: localToday(),
+      year: 2027,
+      month: 8,
+      reason: 'TOLERANCE_MONTH_KEPT',
+      interval_years: 1,
+      annual_from_age_years: null,
+    })
+    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toHaveValue('2027')
+    await expect(page.getByLabel('Monat (1–12)')).toHaveValue('8')
+    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveText('Innerhalb der Nachfrist: Monat bleibt 08')
+    await testInfo.attach('pickerl-record-tolerance-month-kept-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('prefill and reason stay usable at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openRecordDialog(page, {
+      inspected_on: localToday(),
+      year: 2027,
+      month: 8,
+      reason: 'TOLERANCE_MONTH_KEPT',
+      interval_years: 1,
+      annual_from_age_years: null,
+    })
+    await expect(page.getByTestId('pickerl-suggestion-reason')).toBeVisible()
+    const save = await page.getByRole('button', { name: 'Speichern' }).boundingBox()
+    expect(save?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('pickerl-record-suggestion-mobile-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('without a suggestion the dialog stays editable and shows no reason', async ({ page }, testInfo) => {
+    await openRecordDialog(page, null)
+    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveCount(0)
+    await page.getByLabel('Monat (1–12)').fill('3')
+    await expect(page.getByLabel('Monat (1–12)')).toHaveValue('3')
+    await testInfo.attach('pickerl-record-no-suggestion-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('failed vehicle load shows no reason and the values stay editable', async ({ page }, testInfo) => {
+    await openRecordDialog(page, null, 500)
+    await expect(page.getByTestId('pickerl-suggestion-reason')).toHaveCount(0)
+    await expect(page.getByLabel('Plakette Fälligkeit Jahr')).toBeEditable()
+    await testInfo.attach('pickerl-record-suggestion-load-failed-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

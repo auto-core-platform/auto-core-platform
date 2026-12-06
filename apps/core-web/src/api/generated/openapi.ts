@@ -9174,6 +9174,24 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @enum {string} */
+        PickerlSuggestionReason: "TOLERANCE_MONTH_KEPT" | "ANNUAL_BY_VEHICLE_AGE" | "INTERVAL_FROM_INSPECTION";
+        PickerlNextSuggestionDto: {
+            /**
+             * @description Inspection date (UTC)
+             * @example 2026-12-06
+             */
+            inspected_on: string;
+            /** @example 2027 */
+            year: number;
+            /** @example 8 */
+            month: number;
+            reason: components["schemas"]["PickerlSuggestionReason"];
+            /** @example 1 */
+            interval_years: number;
+            /** @example 5 */
+            annual_from_age_years: number | null;
+        };
         PickerlDueDto: {
             /**
              * @description Next due month as YYYY-MM
@@ -9188,6 +9206,8 @@ export interface components {
              * @example 2024-05-12
              */
             last_inspected_on: string | null;
+            /** @description Suggested plaque month for an inspection today (rule set, vehicle age, tolerance) */
+            next_suggestion?: components["schemas"]["PickerlNextSuggestionDto"] | null;
         };
         /** @enum {string} */
         VehiclePartyRole: "OWNER" | "DRIVER" | "USER" | "BILL_TO" | "LEASING" | "INSURANCE" | "WARRANTY_PROVIDER" | "SERVICE_CONTRACT" | "PREVIOUS_OWNER";
