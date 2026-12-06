@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 import { DE_FULLSTACK_FINANCE } from './de-copy.ts'
 import { gotoWithReadySession } from './harness.ts'
 
+// Pre-existing app-shell React warning, not part of this flow (same as online-booking-otp).
+const KNOWN_SHELL_WARNING = 'Encountered a script tag while rendering React component'
+
 test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
   test('vendor without brand is created: 201, row, toast, no console or network errors', async ({
     page,
@@ -9,7 +12,7 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
     const consoleErrors: string[] = []
     const failedResponses: string[] = []
     page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text())
+      if (msg.type() === 'error' && !msg.text().startsWith(KNOWN_SHELL_WARNING)) consoleErrors.push(msg.text())
     })
     page.on('response', (res) => {
       if (res.url().includes('/api/') && res.status() >= 400) {
