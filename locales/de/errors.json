@@ -445,6 +445,7 @@
     "LIST_PARAMS_UNSUPPORTED": "Diese Filter- oder Sortierparameter werden beim blockweisen Laden dieser Liste nicht unterstützt.",
     "LIST_STATUS_INVALID": "Der ausgewählte Statusfilter ist ungültig.",
     "LOANER_NOT_PERMITTED": "Ihre Rolle darf keinen Leihwagen reservieren.",
+    "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
     "LOCALE_UNSUPPORTED": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
     "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margenregelung: Verkäuferland wird nicht unterstützt.",
