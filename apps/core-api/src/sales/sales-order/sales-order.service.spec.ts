@@ -10,6 +10,7 @@ import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesOrderService } from './sales-order.service.js';
+import { SalesPickService } from './sales-pick.service.js';
 
 type FoundSalesOrder = Awaited<ReturnType<SalesOrderService['findOne']>>;
 
@@ -91,6 +92,9 @@ describe('SalesOrderService', () => {
       deleteMany: jest.fn(),
       updateMany: jest.fn(),
     },
+    salesOrderItemPick: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     vehicle: {
       findFirst: jest.fn(),
     },
@@ -115,6 +119,7 @@ describe('SalesOrderService', () => {
       create: jest.fn(),
       updateMany: jest.fn(),
       findFirst: jest.fn(),
+      deleteMany: jest.fn(),
     },
     salesOrderItem: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -125,6 +130,12 @@ describe('SalesOrderService', () => {
     customer: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
+  };
+
+  const mockSalesPicks = {
+    releaseForReductions: jest.fn().mockResolvedValue(undefined),
+    releaseForOrder: jest.fn().mockResolvedValue(undefined),
+    releasePicks: jest.fn(),
   };
 
   const mockFinance = {
@@ -147,6 +158,7 @@ describe('SalesOrderService', () => {
         SalesOrderService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: FinanceService, useValue: mockFinance },
+        { provide: SalesPickService, useValue: mockSalesPicks },
         {
           provide: TenantContextService,
           useValue: mockTenantContext,
@@ -274,6 +286,7 @@ describe('SalesOrderService', () => {
     };
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
+      items: [],
       vehicle,
     });
 
@@ -281,6 +294,75 @@ describe('SalesOrderService', () => {
 
     expect(result.vehicle).not.toHaveProperty('identity_resolution_generation');
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
+  });
+
+  it('reports the open picked quantity per line', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [{ id: 'item-1' }, { id: 'item-2' }],
+      vehicle: null,
+    });
+    mockPrisma.salesOrderItemPick.findMany.mockResolvedValueOnce([
+      {
+        sales_order_item_id: 'item-1',
+        quantity: new Prisma.Decimal(3),
+        released_quantity: new Prisma.Decimal(1),
+        consumed_quantity: new Prisma.Decimal(0),
+      },
+    ]);
+
+    const result = await service.findOne('so-1');
+
+    expect(result.items.map((item) => item.picked_quantity)).toEqual([
+      '2',
+      '0',
+    ]);
+  });
+
+  it('releases picks of lowered lines inside the update transaction', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    mockPrisma.catalogItem.count.mockResolvedValue(1);
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [],
+    });
+    transactionContext.salesOrderItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'item-1',
+        catalog_item_id: 'item-1',
+        description: 'Oil Filter',
+        quantity: new Prisma.Decimal(3),
+        unit_price: new Prisma.Decimal(10),
+        tax_rate: new Prisma.Decimal(20),
+      },
+    ]);
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+
+    await service.update('so-1', {
+      items: [
+        {
+          id: 'item-1',
+          catalog_item_id: 'item-1',
+          description: 'Oil Filter',
+          quantity: 1,
+          unit_price: 10,
+          tax_rate: 20,
+        },
+      ],
+    });
+
+    expect(mockSalesPicks.releaseForReductions).toHaveBeenCalledWith(
+      transactionContext,
+      [
+        expect.objectContaining({
+          id: 'item-1',
+          nextQuantity: new Prisma.Decimal(1),
+        }),
+      ],
+    );
   });
 
   it('confirms DRAFT sales order in the same transaction as invoice creation', async () => {
@@ -293,6 +375,7 @@ describe('SalesOrderService', () => {
             sales_order_id: 'so-1',
             catalog_item_id: 'cat-1',
             catalog_item: null,
+            picked_quantity: '0',
             description: 'Brake pads',
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal(10),
@@ -350,6 +433,7 @@ describe('SalesOrderService', () => {
             sales_order_id: 'so-1',
             catalog_item_id: 'cat-1',
             catalog_item: null,
+            picked_quantity: '0',
             description: 'Part 1',
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal('12.38'),
@@ -364,6 +448,7 @@ describe('SalesOrderService', () => {
             sales_order_id: 'so-1',
             catalog_item_id: 'cat-2',
             catalog_item: null,
+            picked_quantity: '0',
             description: 'Part 2',
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal('12.38'),
@@ -410,11 +495,19 @@ describe('SalesOrderService', () => {
     );
   });
 
-  it('deletes sales order only when it is DRAFT and has no invoice', async () => {
-    mockPrisma.salesOrder.deleteMany.mockResolvedValue({ count: 1 });
+  it('deletes sales order only when it is DRAFT and has no invoice, after releasing its picks', async () => {
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+    transactionContext.salesOrder.findFirst.mockResolvedValue({ id: 'so-1' });
+    transactionContext.salesOrder.deleteMany.mockResolvedValue({ count: 1 });
 
     await expect(service.remove('so-1')).resolves.toEqual({ id: 'so-1' });
-    expect(mockPrisma.salesOrder.deleteMany).toHaveBeenCalledWith({
+    expect(mockSalesPicks.releaseForOrder).toHaveBeenCalledWith(
+      transactionContext,
+      'so-1',
+    );
+    expect(transactionContext.salesOrder.deleteMany).toHaveBeenCalledWith({
       where: {
         id: 'so-1',
         tenant_id: 'tenant-1',
@@ -425,9 +518,13 @@ describe('SalesOrderService', () => {
   });
 
   it('blocks delete when atomic condition does not match', async () => {
-    mockPrisma.salesOrder.deleteMany.mockResolvedValue({ count: 0 });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
+    transactionContext.salesOrder.findFirst.mockResolvedValue(null);
     await expect(service.remove('so-1')).rejects.toThrow(BadRequestException);
-    expect(mockPrisma.salesOrder.deleteMany).toHaveBeenCalled();
+    expect(mockSalesPicks.releaseForOrder).not.toHaveBeenCalled();
+    expect(transactionContext.salesOrder.deleteMany).not.toHaveBeenCalled();
   });
 
   it('replaces items and recalculates total when update payload includes items', async () => {

@@ -815,6 +815,10 @@
       "public": true,
       "params": []
     },
+    "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
     "HTTP_400": {
       "public": true,
       "params": []
@@ -2131,6 +2135,26 @@
       "params": []
     },
     "RRP_MISSING_FOR_MARGIN_RULE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_EXCEEDS_LINE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_INVALID_QUANTITY": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_LINE_NOT_PICKABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PICK_ORDER_CLOSED": {
       "public": true,
       "params": []
     },
