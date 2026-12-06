@@ -206,6 +206,8 @@ test.describe('AUT-1253: dashboard card error states', () => {
 
   test('custom widget whose request hangs shows error with retry, not "no data"', async ({ page }, testInfo) => {
     test.setTimeout(60_000)
+    const tracker = trackUnexpectedErrors(page)
+    tracker.recovered()
     await seedWidget(page)
     await page.route(STOCK_AGE, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' } }) }),
@@ -220,6 +222,7 @@ test.describe('AUT-1253: dashboard card error states', () => {
     await expect(page.getByText(DE_COMMON.dashboard.noWidgetData)).toHaveCount(0)
     await grid.getByText(DE_COMMON.dashboard.loadWidgetFailed).scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-widget-timeout-error-de-desktop')
+    expect(tracker.errors).toEqual([])
   })
 
   test('stock-age card: loading shows no cost basis, a hanging request ends in error with retry', async ({ page }, testInfo) => {
@@ -249,12 +252,15 @@ test.describe('AUT-1253: dashboard card error states', () => {
 
     await expect(card.getByText(DE_COMMON.dashboard.cardLoadFailed)).toBeVisible({ timeout: 35_000 })
     await expect(card.getByText('€ 0,00')).toHaveCount(0)
+    await card.getByRole('button', { name: DE_COMMON.dashboard.retry }).scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'dashboard-stock-age-timeout-error-de-desktop')
 
     hanging = false
     tracker.recovered()
     await card.getByRole('button', { name: DE_COMMON.dashboard.retry }).click()
     await expect(card.getByText('4', { exact: true })).toBeVisible()
+    await card.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'dashboard-stock-age-timeout-recovered-de-desktop')
     expect(tracker.errors).toEqual([])
   })
 

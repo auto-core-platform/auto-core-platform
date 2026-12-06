@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 function AgedStockDashboardWidgetContent() {
   const { t } = useTranslation('vehicles')
   const navigate = useNavigate()
-  const { data, isLoading, isError, refetch } = useVehicleStockAgeReport({ bucket: 'over_90', page: 1, limit: 1 })
+  const { data, isLoading, isError, refetch } = useVehicleStockAgeReport({ bucket: 'over_90', page: 1, limit: 1 }, { cardTimeout: true })
 
   return (
     <Card

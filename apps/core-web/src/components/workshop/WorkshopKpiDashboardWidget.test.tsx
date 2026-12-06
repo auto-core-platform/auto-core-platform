@@ -40,7 +40,7 @@ describe('WorkshopKpiDashboardWidget', () => {
     render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
 
     expect(screen.queryAllByText('Workshop diesen Monat')).toHaveLength(0)
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.anything(), false)
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.anything(), false, { cardTimeout: true })
   })
 
   it('shows an error with retry, not the empty text, when loading fails', async () => {

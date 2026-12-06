@@ -111,8 +111,8 @@ export function WorkshopKpiDashboardWidget() {
   const session = useAuthSession()
   const siteId = session.data?.activeSiteId ?? sites.data?.[0]?.id ?? ''
   const canReadReport = can(useAccess(), 'report.workshop_kpi.read')
-  const current = useWorkshopKpiReport({ siteId, ...monthRange(0), groupBy: 'mechanic' }, canReadReport)
-  const previous = useWorkshopKpiReport({ siteId, ...monthRange(-1), groupBy: 'mechanic' }, canReadReport)
+  const current = useWorkshopKpiReport({ siteId, ...monthRange(0), groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
+  const previous = useWorkshopKpiReport({ siteId, ...monthRange(-1), groupBy: 'mechanic' }, canReadReport, { cardTimeout: true })
 
   if (!canReadReport || bundleStatus !== 'ready') {
     return null
