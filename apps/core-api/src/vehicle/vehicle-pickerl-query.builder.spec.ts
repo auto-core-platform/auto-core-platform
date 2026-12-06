@@ -1,3 +1,4 @@
+import { computePickerlDue } from './pickerl/compute-pickerl-due.js';
 import { VehiclePickerlQueryBuilder } from './vehicle-pickerl-query.builder.js';
 
 describe('VehiclePickerlQueryBuilder', () => {
@@ -55,7 +56,25 @@ describe('VehiclePickerlQueryBuilder', () => {
             },
           },
         },
+        {
+          inspection_records: { none: {} },
+          first_registration_date: { lte: new Date('2023-11-30T23:59:59.999Z') },
+        },
       ]);
+    });
+
+    it('keeps tenant scope and includes first-Pickerl candidates without inspection records', () => {
+      const { where } = VehiclePickerlQueryBuilder.buildCustomerWhere(
+        tenantId,
+        { window: 90 },
+        today,
+      );
+
+      expect(where.tenant_id).toBe(tenantId);
+      expect(where.OR).toContainEqual({
+        inspection_records: { none: {} },
+        first_registration_date: { lte: new Date('2024-01-31T23:59:59.999Z') },
+      });
     });
 
     it('also matches vehicles without any inspection record when filtering UNKNOWN', () => {
@@ -65,8 +84,48 @@ describe('VehiclePickerlQueryBuilder', () => {
         today,
       );
 
-      expect(where.OR).toHaveLength(3);
-      expect(where.OR?.[2]).toEqual({ inspection_records: { none: {} } });
+      expect(where.OR).toHaveLength(4);
+      expect(where.OR?.[3]).toEqual({ inspection_records: { none: {} } });
+    });
+  });
+
+  describe('first Pickerl without inspection record', () => {
+    it('keeps a vehicle with EZ 3 years and 1 month ago inside the 30-day window', () => {
+      const registration = new Date(Date.UTC(2023, 8, 10));
+      const due = computePickerlDue(
+        { first_registration_date: registration },
+        [],
+        today,
+      );
+      const { where, windowEndDate } =
+        VehiclePickerlQueryBuilder.buildCustomerWhere(
+          tenantId,
+          { window: 30 },
+          today,
+        );
+
+      expect(due.status).toBe('DUE_SOON');
+      expect(where.OR).toContainEqual({
+        inspection_records: { none: {} },
+        first_registration_date: { lte: expect.any(Date) as Date },
+      });
+      expect(
+        VehiclePickerlQueryBuilder.isWithinWindow(
+          due,
+          { window: 30 },
+          windowEndDate,
+        ),
+      ).toBe(true);
+    });
+
+    it('leaves vehicles without registration date to the UNKNOWN status', () => {
+      expect(
+        VehiclePickerlQueryBuilder.isWithinWindow(
+          { status: 'UNKNOWN', due_month: null },
+          { window: 30 },
+          new Date('2026-11-12T23:59:59.999Z'),
+        ),
+      ).toBe(false);
     });
   });
 
