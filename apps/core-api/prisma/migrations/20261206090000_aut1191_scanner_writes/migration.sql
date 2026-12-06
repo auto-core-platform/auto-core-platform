@@ -36,4 +36,4 @@ ALTER TABLE "scanner_writes" ADD CONSTRAINT "scanner_writes_tenant_id_scanner_in
 ALTER TABLE "scanner_writes" ADD CONSTRAINT "scanner_writes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "scanner_writes" ADD CONSTRAINT "scanner_writes_catalog_item_id_fkey" FOREIGN KEY ("catalog_item_id") REFERENCES "catalog_items"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "scanner_writes" ADD CONSTRAINT "scanner_writes_tenant_id_catalog_item_id_fkey" FOREIGN KEY ("tenant_id", "catalog_item_id") REFERENCES "catalog_items"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -2025,7 +2025,7 @@ model ScannerWrite {
   user                    User                @relation(fields: [user_id], references: [id])
   operation               String
   catalog_item_id         String
-  catalog_item            CatalogItem         @relation(fields: [catalog_item_id], references: [id])
+  catalog_item            CatalogItem         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
   /// Signed: the quantity added to the target (a transfer books its positive quantity).
   quantity                Decimal             @db.Decimal(10, 3)
   source_location_id      String?
