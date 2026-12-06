@@ -12,9 +12,15 @@ export function formatHours(value: number): string {
   return formatHoursValue(value)
 }
 
-export function describeCellHours(cell: CapacityCellHours): string {
-  if (cell.capacityHours === 0 && cell.bookedHours === 0) {
+export function describeCellHours(cell: CapacityCellHours, orderCount = 0): string {
+  if (cell.capacityHours === 0 && orderCount === 0) {
     return i18n.t('capacity.cell.closed', { ns: 'workshop' })
+  }
+  if (cell.capacityHours === 0) {
+    return i18n.t(
+      orderCount === 1 ? 'capacity.cell.closedWithOrdersOne' : 'capacity.cell.closedWithOrdersMany',
+      { ns: 'workshop', count: orderCount },
+    )
   }
   if (cell.isOverbooked) {
     const overBy = Math.round((cell.bookedHours - cell.capacityHours) * 100) / 100

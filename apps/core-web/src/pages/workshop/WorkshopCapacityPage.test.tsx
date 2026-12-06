@@ -24,6 +24,7 @@ const dayDefinitions = [
   { date: '2026-10-15', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
   { date: '2026-10-16', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
   { date: '2026-10-17', capacityHours: 4, openTime: '08:00', closeTime: '12:00' },
+  { date: '2026-10-18', capacityHours: 0, openTime: null, closeTime: null },
 ]
 
 function emptyCell(date: string, capacityHours: number) {
@@ -44,7 +45,7 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays()): WorkshopCapacityW
     weekStart: '2026-10-12',
     days: dayDefinitions.map((day) => ({
       date: day.date,
-      isClosed: false,
+      isClosed: day.capacityHours === 0,
       openTime: day.openTime,
       closeTime: day.closeTime,
       capacityHours: day.capacityHours,
@@ -97,6 +98,22 @@ function buildBays(): WorkshopCapacityBay[] {
       },
     ],
   }
+  const bay2Sunday = {
+    ...emptyCell('2026-10-18', 0),
+    bookedHours: 3,
+    isOverbooked: true,
+    orders: [
+      {
+        orderId: 'order-4',
+        orderNumber: 'WO-CAP-SUN',
+        status: 'SCHEDULED' as const,
+        occupancyKind: 'BOOKING' as const,
+        plate: 'W-SUN',
+        plannedLaborHours: 3,
+        scheduledStartAt: '2026-10-18T08:00:00.000Z',
+      },
+    ],
+  }
   return [
     {
       id: 'bay-1',
@@ -111,7 +128,11 @@ function buildBays(): WorkshopCapacityBay[] {
       name: 'Bay 2',
       sortOrder: 2,
       days: dayDefinitions.map((day) =>
-        day.date === '2026-10-13' ? bay2Tuesday : emptyCell(day.date, day.capacityHours),
+        day.date === '2026-10-13'
+          ? bay2Tuesday
+          : day.date === '2026-10-18'
+            ? bay2Sunday
+            : emptyCell(day.date, day.capacityHours),
       ),
     },
   ]
@@ -170,7 +191,7 @@ describe('WorkshopCapacityPage', () => {
     vi.clearAllMocks()
   })
 
-  it('renders bays as rows and the six working days as columns', () => {
+  it('renders bays as rows and all seven days as columns', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: cap.page.title })).toBeInTheDocument()
@@ -178,7 +199,20 @@ describe('WorkshopCapacityPage', () => {
       'Bay 1',
       'Bay 2',
     ])
-    expect(screen.getAllByRole('columnheader')).toHaveLength(7)
+    expect(screen.getAllByRole('columnheader')).toHaveLength(8)
+  })
+
+  it('shows a Sunday order and marks the closed day as a conflict', () => {
+    renderPage()
+
+    expect(screen.getByRole('link', { name: /WO-CAP-SUN/ })).toHaveAttribute(
+      'href',
+      '/workshop/orders/order-4',
+    )
+    const conflict = screen
+      .getByText(cap.cell.closedWithOrdersOne.replace('{{count}}', '1'))
+      .closest('[data-closed-conflict]')
+    expect(conflict).toHaveAttribute('data-closed-conflict', 'true')
   })
 
   it('shows the free hours per cell and links each order chip to the order', () => {
