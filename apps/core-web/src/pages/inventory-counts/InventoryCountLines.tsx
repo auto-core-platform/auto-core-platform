@@ -184,15 +184,15 @@ export function InventoryCountLines({ lines, actions }: { lines: InventoryCountL
       )}
       {view.pageCount > 1 ? (
         <div className="flex items-center justify-between gap-2">
-          <Button type="button" variant="outline" className="min-h-11" disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>
+          <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>
             {t('inventoryCounts.detail.previous')}
-          </Button>
+          </button>
           <span className="text-sm text-muted-foreground" data-testid="inventory-count-page">
             {t('inventoryCounts.detail.pageOf', { page: view.page + 1, total: view.pageCount })}
           </span>
-          <Button type="button" variant="outline" className="min-h-11" disabled={view.page >= view.pageCount - 1} onClick={() => setPage(view.page + 1)}>
+          <button type="button" className="inline-flex min-h-11 items-center rounded-md border border-input px-4 text-sm hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50" disabled={view.page >= view.pageCount - 1} onClick={() => setPage(view.page + 1)}>
             {t('inventoryCounts.detail.next')}
-          </Button>
+          </button>
         </div>
       ) : null}
     </div>
