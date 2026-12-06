@@ -1033,7 +1033,7 @@
     },
     "inviteDialog": {
       "title": "Mitglied einladen",
-      "description": "Eine Mandantenmitgliedschaft anlegen oder reaktivieren und die Benutzerrechte sofort synchronisieren.",
+      "description": "Die Person erhält eine E-Mail, um ihr Passwort festzulegen.",
       "email": "E-Mail",
       "emailPlaceholder": "techniker@autocore.com",
       "role": "Rolle",
@@ -1046,7 +1046,8 @@
       "roleAria": "Mandantenrolle des Mitglieds",
       "status": "Status",
       "deactivate": "Mitglied deaktivieren",
-      "reactivate": "Mitglied reaktivieren"
+      "reactivate": "Mitglied reaktivieren",
+      "resendInvite": "Einladung erneut senden"
     },
     "toast": {
       "invited": "Mitglied eingeladen",
@@ -1055,7 +1056,23 @@
       "deactivated": "Mitglied deaktiviert",
       "statusFailed": "Status des Mitglieds konnte nicht aktualisiert werden",
       "roleUpdated": "Rolle des Mitglieds aktualisiert",
-      "roleFailed": "Rolle des Mitglieds konnte nicht aktualisiert werden"
+      "roleFailed": "Rolle des Mitglieds konnte nicht aktualisiert werden",
+      "resent": "Einladung erneut gesendet",
+      "resentNoEmail": "Einladung erstellt, aber keine E-Mail versendet",
+      "resendFailed": "Einladung konnte nicht erneut gesendet werden"
+    },
+    "status": {
+      "invited": "Eingeladen"
+    },
+    "inviteSuccess": {
+      "sent": "Einladung an {{email}} gesendet.",
+      "notSent": "Keine E-Mail an {{email}} versendet. Link kopieren und selbst weitergeben.",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "copyFailed": "Link konnte nicht kopiert werden",
+      "close": "Schließen",
+      "added": "{{email}} wurde hinzugefügt.",
+      "noLink": "Keine E-Mail an {{email}} versendet. Bitte die Einladung erneut senden."
     }
   },
   "legalEntities": {

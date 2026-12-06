@@ -607,6 +607,7 @@
     "STOCK_MOVE_CROSS_SITE": "Both bins must belong to the same site.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Move quantity exceeds the free stock of the source bin.",
     "STOCK_MOVE_INVALID": "Move quantity must be greater than zero.",
+    "TENANT_MEMBER_INVITE_NOT_PENDING": "This member has already signed in. No new invitation is needed.",
     "TEXT_TOO_LONG": "The entered text is too long.",
     "TIME_CONTRADICTORY": "The specified times contradict each other. Please select one.",
     "TIME_IN_PAST": "The appointment date is in the past.",

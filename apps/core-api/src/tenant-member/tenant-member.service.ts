@@ -1,8 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -27,6 +30,15 @@ import {
   normalizeEmail,
 } from './tenant-member.invite.js';
 import { mapTenantMember } from './tenant-member.mapper.js';
+import {
+  invitationRoleLabel,
+  TenantInvitationService,
+  type InvitationDelivery,
+} from './tenant-member.invitation.js';
+import {
+  invitationStatusOf,
+  resolveInvitationStatuses,
+} from './tenant-member.invitation-status.js';
 import {
   buildTenantMemberListMeta,
   buildTenantMemberWhere,
@@ -59,6 +71,7 @@ export class TenantMemberService {
     private readonly tenantContext: TenantContextService,
     private readonly dashboardRealtime: DashboardRealtimeService,
     private readonly prisma: PrismaService,
+    private readonly invitations: TenantInvitationService,
   ) {}
 
   async findAll(query: ListTenantMembersQueryDto) {
@@ -79,8 +92,18 @@ export class TenantMemberService {
       this.systemPrisma.tenantMember.count({ where }),
     ]);
 
+    const statuses = await resolveInvitationStatuses(
+      this.getFirebaseAuth(),
+      memberships.map((membership) => membership.user.firebaseUid),
+    );
+
     return {
-      data: memberships.map((membership) => mapTenantMember(membership)),
+      data: memberships.map((membership) =>
+        mapTenantMember(
+          membership,
+          statuses.get(membership.user.firebaseUid ?? '') ?? null,
+        ),
+      ),
       meta: buildTenantMemberListMeta(total, page, limit),
     };
   }
@@ -92,7 +115,12 @@ export class TenantMemberService {
     const actor = membershipAuditActor(
       this.tenantContext.getAuthenticatedUser(),
     );
-    return this.inviteIntoTenant(tenantId, dto, actor);
+    return this.inviteIntoTenant(
+      tenantId,
+      dto,
+      actor,
+      this.tenantContext.getAuthenticatedUser()?.email ?? null,
+    );
   }
 
   /**
@@ -106,13 +134,83 @@ export class TenantMemberService {
     caller: AuthenticatedUser,
   ) {
     const actor = platformMembershipAuditActor(caller, tenantId);
-    return this.inviteIntoTenant(tenantId, dto, actor);
+    return this.inviteIntoTenant(tenantId, dto, actor, caller.email ?? null);
+  }
+
+  /** Sends the invitation again while the member has not signed in yet. */
+  async resendInvite(id: string) {
+    this.assertTenantAdminAccess();
+
+    const tenantId = this.tenantContext.getRequiredTenantId();
+    const membership = await this.findMembershipOrThrow(id, tenantId);
+    const firebaseUid = membership.user.firebaseUid;
+    const status = firebaseUid
+      ? await this.readInvitationStatus(firebaseUid)
+      : 'ACCEPTED';
+    if (status !== 'INVITED') {
+      throw new ConflictException({
+        code: 'TENANT_MEMBER_INVITE_NOT_PENDING',
+        message: 'The member has already signed in.',
+      });
+    }
+
+    const delivery = await this.deliverInvitation({
+      tenantId,
+      userId: membership.user_id,
+      email: membership.user.email,
+      role: membership.role,
+      inviterEmail: this.tenantContext.getAuthenticatedUser()?.email ?? null,
+      idempotencyKey: `tenant-invite:${membership.id}:${randomUUID()}`,
+    });
+    return { ...mapTenantMember(membership, 'INVITED'), ...delivery };
+  }
+
+  private async readInvitationStatus(firebaseUid: string) {
+    try {
+      return invitationStatusOf(
+        await this.getFirebaseAuth().getUser(firebaseUid),
+      );
+    } catch {
+      throw new ServiceUnavailableException(
+        'The sign-in status could not be read. Please try again.',
+      );
+    }
+  }
+
+  private async deliverInvitation(input: {
+    tenantId: string;
+    userId: string;
+    email: string;
+    role: string;
+    inviterEmail: string | null;
+    idempotencyKey: string;
+  }): Promise<InvitationDelivery> {
+    const tenant = await this.systemPrisma.tenant.findFirst({
+      where: { id: input.tenantId },
+      select: { name: true, default_locale: true },
+    });
+    const language = tenant?.default_locale ?? 'de';
+    const delivery = await this.invitations.deliver(this.getFirebaseAuth(), {
+      email: input.email,
+      tenantName: tenant?.name ?? '',
+      inviterLabel: input.inviterEmail ?? tenant?.name ?? '',
+      roleLabel: invitationRoleLabel(input.role, language),
+      language,
+      idempotencyKey: input.idempotencyKey,
+    });
+    // The link sets the account's password. An account that also belongs to other tenants must not
+    // hand that credential to this tenant's admin; they only get the e-mail.
+    const otherTenants = await this.systemPrisma.tenantMember.count({
+      where: { user_id: input.userId, tenant_id: { not: input.tenantId } },
+    });
+    return otherTenants === 0 ? delivery : { ...delivery, inviteLink: null };
   }
 
   private async inviteIntoTenant(
     tenantId: string,
     dto: InviteTenantMemberDto,
     actor: AuditActorContext,
+    inviterEmail: string | null,
   ) {
     const normalizedEmail = normalizeEmail(dto.email);
     const firebaseUser = await resolveFirebaseUser(
@@ -179,7 +277,21 @@ export class TenantMemberService {
     await this.syncUserClaims(userId);
     this.dashboardRealtime.emitClaimsUpdated(firebaseUser.uid);
 
-    return mapTenantMember(membership);
+    const status = invitationStatusOf(firebaseUser);
+    // A member who already signed in keeps their password: no invitation mail.
+    const delivery: InvitationDelivery =
+      status === 'INVITED'
+        ? await this.deliverInvitation({
+            tenantId,
+            userId,
+            email: resolvedEmail,
+            role: dto.role,
+            inviterEmail,
+            idempotencyKey: `tenant-invite:${membership.id}:${randomUUID()}`,
+          })
+        : { inviteLink: null, emailSent: false };
+
+    return { ...mapTenantMember(membership, status), ...delivery };
   }
 
   async update(id: string, dto: UpdateTenantMemberDto) {

@@ -1033,7 +1033,7 @@
     },
     "inviteDialog": {
       "title": "Invite Member",
-      "description": "Create or reactivate a tenant membership and synchronize the user claims immediately.",
+      "description": "The person receives an email to set their password.",
       "email": "Email",
       "emailPlaceholder": "tech@autocore.com",
       "role": "Role",
@@ -1046,7 +1046,8 @@
       "roleAria": "Tenant member role",
       "status": "Status",
       "deactivate": "Deactivate Member",
-      "reactivate": "Reactivate Member"
+      "reactivate": "Reactivate Member",
+      "resendInvite": "Resend invitation"
     },
     "toast": {
       "invited": "Member invited",
@@ -1055,7 +1056,23 @@
       "deactivated": "Member deactivated",
       "statusFailed": "Failed to update member status",
       "roleUpdated": "Member role updated",
-      "roleFailed": "Failed to update member role"
+      "roleFailed": "Failed to update member role",
+      "resent": "Invitation resent",
+      "resentNoEmail": "Invitation created, but no email sent",
+      "resendFailed": "Could not resend the invitation"
+    },
+    "status": {
+      "invited": "Invited"
+    },
+    "inviteSuccess": {
+      "sent": "Invitation sent to {{email}}.",
+      "notSent": "No email sent to {{email}}. Copy the link and share it yourself.",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Could not copy the link",
+      "close": "Close",
+      "added": "{{email}} was added.",
+      "noLink": "No email sent to {{email}}. Please resend the invitation."
     }
   },
   "legalEntities": {
