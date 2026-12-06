@@ -38,6 +38,20 @@ async function mockEmployees(page: Page, calls: string[], failDelete = false) {
   })
 }
 
+// The name cell is a button that opens the details sheet, and the table ignores right-clicks on buttons.
+// Desktop: right-click a plain cell (context menu items are buttons). Phone list: use the row actions menu.
+async function openRowMenu(page: Page, name: string) {
+  const row = page.getByRole('row').filter({ hasText: name })
+  if (await row.count()) {
+    await row.getByRole('cell').last().click({ button: 'right' })
+    return
+  }
+  await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: /Zeilenaktionen/ }).click()
+}
+
+const menuItem = (page: Page, name: string) =>
+  page.getByRole('menuitem', { name, exact: true }).or(page.getByRole('button', { name, exact: true }))
+
 for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
   test.describe(`Employee delete flow ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
@@ -47,9 +61,9 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockEmployees(page, calls)
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await page.getByText('Anna Aktiv').first().click({ button: 'right' })
-      await expect(page.getByRole('menuitem', { name: 'Löschen' })).toHaveCount(0)
-      await page.getByRole('menuitem', { name: 'Deaktivieren' }).click()
+      await openRowMenu(page, 'Anna Aktiv')
+      await expect(menuItem(page, 'Löschen')).toHaveCount(0)
+      await menuItem(page, 'Deaktivieren').click()
 
       await expect(page.getByText('Mitarbeiter deaktiviert')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
@@ -66,8 +80,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockEmployees(page, calls)
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await page.getByText('Ivo Inaktiv').first().click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Endgültig löschen' }).click()
+      await openRowMenu(page, 'Ivo Inaktiv')
+      await menuItem(page, 'Endgültig löschen').click()
 
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText('Ivo Inaktiv')
@@ -77,8 +91,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await dialog.getByRole('button', { name: 'Abbrechen' }).click()
       expect(calls.filter((c) => c.startsWith('DELETE'))).toHaveLength(0)
 
-      await page.getByText('Ivo Inaktiv').first().click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Endgültig löschen' }).click()
+      await openRowMenu(page, 'Ivo Inaktiv')
+      await menuItem(page, 'Endgültig löschen').click()
       await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click()
       await expect(page.getByText('Mitarbeiter gelöscht')).toBeVisible()
       expect(calls.filter((c) => c.startsWith('DELETE'))).toEqual(['DELETE /api/employees/e2'])
@@ -90,10 +104,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockEmployees(page, calls, true)
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await page.getByText('Ivo Inaktiv').first().click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Endgültig löschen' }).click()
+      await openRowMenu(page, 'Ivo Inaktiv')
+      await menuItem(page, 'Endgültig löschen').click()
       await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click()
-      await expect(page.getByText('Conflict').first()).toBeVisible()
+      // A 409 without a domain code shows the generic HTTP 409 copy (getErrorMessage), not the raw server message.
+      await expect(page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.').first()).toBeVisible()
       await testInfo.attach(`employee-delete-failed-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
