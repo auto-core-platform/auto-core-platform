@@ -254,6 +254,16 @@ function DataTableCsvExport<TData extends object>({
   )
 }
 
+function DataTableSavedViews({ title, getLayoutHref }: { title?: string; getLayoutHref?: () => string }) {
+  if (!title) return null
+  return (
+    <>
+      <SavedViewsMenu title={title} />
+      <SaveCurrentViewButton title={title} getHref={getLayoutHref} />
+    </>
+  )
+}
+
 function DataTableFilterReset<TData extends object>({ table }: { table: Table<TData> }) {
   const { t } = useTranslation('common')
   const { columnFilters, globalFilter } = table.getState()
@@ -305,12 +315,7 @@ export function DataTableToolbar<TData extends object>({
       </div>
       <div className="flex flex-wrap items-center gap-2" data-testid="data-table-toolbar-actions">
         {refreshIndicator}
-        {saveViewTitle && (
-          <>
-            <SavedViewsMenu title={saveViewTitle} />
-            <SaveCurrentViewButton title={saveViewTitle} getHref={getLayoutHref} />
-          </>
-        )}
+        <DataTableSavedViews title={saveViewTitle} getLayoutHref={getLayoutHref} />
         {dashboardSource && <AddToDashboardButton source={dashboardSource} />}
         {enableCsvExport && (
           <DataTableCsvExport
