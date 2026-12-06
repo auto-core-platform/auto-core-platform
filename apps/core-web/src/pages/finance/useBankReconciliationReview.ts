@@ -53,7 +53,11 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
     expectedVersion: tx.version,
     status: tx.status,
     remitterName: tx.remitter_name,
-    amount: tx.amount,
+    amount: tx.status === 'MATCHED' ? (tx.latest_allocation_amount ?? tx.amount) : tx.amount,
+    invoiceNumber:
+      tx.status === 'MATCHED' && tx.latest_allocation_amount
+        ? (tx.latest_allocation_invoice_number ?? undefined)
+        : undefined,
   }
 }
 

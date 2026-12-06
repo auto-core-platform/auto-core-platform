@@ -9935,6 +9935,9 @@ export interface components {
             allocated_amount: string;
             /** @example 47.40 */
             unallocated_amount: string;
+            /** @description Amount of the allocation an undo would reverse. */
+            latest_allocation_amount: string | null;
+            latest_allocation_invoice_number: string | null;
             createdAt: string;
         };
         ListBankTransactionsResponseDto: {

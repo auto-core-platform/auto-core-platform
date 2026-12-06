@@ -74,8 +74,20 @@ function toTransactionDto(row: {
   status: BankTransactionStatus;
   version: number;
   createdAt: Date;
-  payments: { amount: Prisma.Decimal }[];
+  payments: {
+    amount: Prisma.Decimal;
+    bank_confirm_version: number | null;
+    invoice: { invoice_number: string | null };
+  }[];
 }): BankTransactionItemDto {
+  const latest = row.payments.reduce<(typeof row.payments)[number] | null>(
+    (best, payment) =>
+      !best ||
+      (payment.bank_confirm_version ?? 0) > (best.bank_confirm_version ?? 0)
+        ? payment
+        : best,
+    null,
+  );
   const allocated = row.payments.reduce(
     (sum, payment) => sum.plus(payment.amount),
     new Prisma.Decimal(0),
@@ -101,6 +113,8 @@ function toTransactionDto(row: {
     version: row.version,
     allocated_amount: allocated.toFixed(2),
     unallocated_amount: row.amount.minus(allocated).toFixed(2),
+    latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
+    latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -257,7 +271,7 @@ export class BankReconciliationService {
     const includePartial =
       query.includePartial === true &&
       query.status === BankTransactionStatus.UNMATCHED;
-    const statusWhere = await this.statusWhere(query, tenantId, includePartial);
+    const statusWhere = this.statusWhere(query, includePartial);
     const baseWhere: Record<string, unknown> = {
       tenant_id: tenantId,
       ...statusWhere,
@@ -296,7 +310,11 @@ export class BankReconciliationService {
             include: {
               payments: {
                 where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
-                select: { amount: true },
+                select: {
+                  amount: true,
+                  bank_confirm_version: true,
+                  invoice: { select: { invoice_number: true } },
+                },
               },
             },
           }),
@@ -307,60 +325,17 @@ export class BankReconciliationService {
     );
   }
 
-  private async statusWhere(
+  private statusWhere(
     query: ListBankTransactionsQueryDto,
-    tenantId: string,
     includePartial: boolean,
-  ): Promise<Record<string, unknown>> {
+  ): Record<string, unknown> {
     if (!includePartial) return query.status ? { status: query.status } : {};
-    const partialIds = await this.partiallyAllocatedIds(
-      tenantId,
-      query.legal_entity_id,
-    );
     return {
       OR: [
         { status: BankTransactionStatus.UNMATCHED },
-        { id: { in: partialIds } },
+        { status: BankTransactionStatus.MATCHED, has_open_remainder: true },
       ],
     };
-  }
-
-  private async partiallyAllocatedIds(
-    tenantId: string,
-    legalEntityId: string | undefined,
-  ): Promise<string[]> {
-    const ownership = {
-      tenant_id: tenantId,
-      ...(legalEntityId ? { legal_entity_id: legalEntityId } : {}),
-    };
-    const sums = await this.prisma.payment.groupBy({
-      by: ['bank_transaction_id'],
-      where: {
-        tenant_id: tenantId,
-        ...SETTLED_BANK_PAYMENTS,
-        bank_transaction: {
-          ...ownership,
-          status: BankTransactionStatus.MATCHED,
-        },
-      },
-      _sum: { amount: true },
-    });
-    const ids = sums.flatMap(({ bank_transaction_id }) =>
-      bank_transaction_id ? [bank_transaction_id] : [],
-    );
-    if (!ids.length) return [];
-    const credits = await this.prisma.bankTransaction.findMany({
-      where: { ...ownership, id: { in: ids } },
-      select: { id: true, amount: true },
-    });
-    const allocated = new Map(
-      sums.map((row) => [row.bank_transaction_id, row._sum.amount]),
-    );
-    return credits
-      .filter(({ id, amount }) =>
-        amount.gt(allocated.get(id) ?? new Prisma.Decimal(0)),
-      )
-      .map(({ id }) => id);
   }
 
   private async buildIbanEntityMap(

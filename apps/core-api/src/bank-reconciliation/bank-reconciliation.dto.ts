@@ -107,6 +107,16 @@ export class BankTransactionItemDto {
   @ApiProperty({ example: '47.40' })
   unallocated_amount!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Amount of the allocation an undo would reverse.',
+  })
+  latest_allocation_amount!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  latest_allocation_invoice_number!: string | null;
+
   @ApiProperty()
   createdAt!: string;
 }

@@ -516,6 +516,7 @@
       "title": "Zuordnung rückgängig machen?",
       "ignoreTitle": "Ignorierung rückgängig machen?",
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
+      "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
       "confirm": "Rückgängig machen"
     },

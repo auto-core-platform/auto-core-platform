@@ -32822,6 +32822,15 @@
             "type": "string",
             "example": "47.40"
           },
+          "latest_allocation_amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Amount of the allocation an undo would reverse."
+          },
+          "latest_allocation_invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           }
@@ -32845,6 +32854,8 @@
           "version",
           "allocated_amount",
           "unallocated_amount",
+          "latest_allocation_amount",
+          "latest_allocation_invoice_number",
           "createdAt"
         ]
       },

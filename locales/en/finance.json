@@ -516,6 +516,7 @@
       "title": "Undo allocation?",
       "ignoreTitle": "Restore ignored transaction?",
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
+      "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
       "confirm": "Undo"
     },

@@ -407,6 +407,46 @@ function SuggestionsSection({
   )
 }
 
+function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+      <span>{t('bankReconciliation.shortcuts.navigate')}</span>
+      <span>{t('bankReconciliation.shortcuts.select')}</span>
+      <span>{t('bankReconciliation.shortcuts.confirm')}</span>
+      {canIgnore ? <span>{t('bankReconciliation.shortcuts.ignore')}</span> : null}
+    </div>
+  )
+}
+
+function IgnoreButton({
+  isIgnoring,
+  disabled,
+  onIgnore,
+}: {
+  isIgnoring: boolean
+  disabled: boolean
+  onIgnore: () => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <Button
+      variant="outline"
+      className="max-sm:min-h-11"
+      data-action-id={ENTITY_ACTION_IDS.bankTransactionIgnore}
+      disabled={disabled}
+      onClick={onIgnore}
+    >
+      {isIgnoring ? (
+        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+      ) : (
+        <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
+      )}
+      {isIgnoring ? t('bankReconciliation.actions.ignoring') : t('bankReconciliation.actions.ignore')}
+    </Button>
+  )
+}
+
 function DetailActionFooter({
   canIgnore,
   hasSelectedSuggestion,
@@ -426,31 +466,11 @@ function DetailActionFooter({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 max-sm:scroll-mb-24">
-      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-        <span>{t('bankReconciliation.shortcuts.navigate')}</span>
-        <span>{t('bankReconciliation.shortcuts.select')}</span>
-        <span>{t('bankReconciliation.shortcuts.confirm')}</span>
-        <span>{t('bankReconciliation.shortcuts.ignore')}</span>
-      </div>
+      <ShortcutHints canIgnore={canIgnore} />
 
       <div className="flex items-center gap-2">
         {canIgnore ? (
-          <Button
-            variant="outline"
-            className="max-sm:min-h-11"
-            data-action-id={ENTITY_ACTION_IDS.bankTransactionIgnore}
-            disabled={isIgnoring || isConfirming}
-            onClick={onIgnore}
-          >
-            {isIgnoring ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
-            )}
-            {isIgnoring
-              ? t('bankReconciliation.actions.ignoring')
-              : t('bankReconciliation.actions.ignore')}
-          </Button>
+          <IgnoreButton isIgnoring={isIgnoring} disabled={isIgnoring || isConfirming} onIgnore={onIgnore} />
         ) : null}
         <Button
           className="max-sm:min-h-11"
@@ -510,6 +530,7 @@ export type BankUndoDialogTarget = {
   status: 'MATCHED' | 'IGNORED'
   remitterName: string | null
   amount: string
+  invoiceNumber?: string
 }
 
 export function UndoBankTransactionDialog({
@@ -540,7 +561,13 @@ export function UndoBankTransactionDialog({
           <AlertDialogDescription>
             {isIgnored
               ? t('finance:bankReconciliation.undoDialog.ignoreMessage', { remitter, amount })
-              : t('finance:bankReconciliation.undoDialog.message', { remitter, amount })}
+              : target?.invoiceNumber
+                ? t('finance:bankReconciliation.undoDialog.allocationMessage', {
+                    remitter,
+                    amount,
+                    invoiceNumber: target.invoiceNumber,
+                  })
+                : t('finance:bankReconciliation.undoDialog.message', { remitter, amount })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

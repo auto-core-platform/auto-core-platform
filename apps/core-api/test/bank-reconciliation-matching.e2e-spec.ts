@@ -452,6 +452,98 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(find(after.body, transfer.id)).toBeUndefined();
     });
 
+    it('returns only the partial credit when many credits are fully allocated', async () => {
+      const full = [] as { id: string }[];
+      for (const n of ['A', 'B', 'C']) {
+        const invoice = await fixture.invoice(`RE-FULL-${n}`, 50);
+        const transfer = await fixture.transfer(`RE-FULL-${n}`, 50);
+        await confirm(transfer.id, invoice.id).expect(200);
+        full.push(transfer);
+      }
+      const invoice = await fixture.invoice('RE-ONLYPART', 30);
+      const partial = await fixture.transfer('RE-ONLYPART', 70);
+      await confirm(partial.id, invoice.id).expect(200);
+      const open = await listOpen().expect(200);
+      expect(find(open.body, partial.id)).toBeDefined();
+      for (const row of full) expect(find(open.body, row.id)).toBeUndefined();
+      for (const row of open.body.data as {
+        status: string;
+        unallocated_amount: string;
+      }[]) {
+        expect(
+          row.status === 'UNMATCHED' || Number(row.unallocated_amount) > 0,
+        ).toBe(true);
+      }
+    });
+
+    it('leaves out partial credits of another legal entity and another tenant', async () => {
+      const entity = await prisma.legalEntity.create({
+        data: {
+          tenant_id: fixture.ownership.tenant_id,
+          name: 'Other Entity GmbH',
+          country_iso: 'AT',
+          is_active: true,
+          address_street: 'Hauptstraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          vat_id: 'ATU99999999',
+          payment_terms_days: 14,
+          payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+        },
+      });
+      const ownTransfer = await fixture.transfer('RE-SCOPE-OWN', 100);
+      const statement = await prisma.bankStatementImport.create({
+        data: {
+          tenant_id: fixture.ownership.tenant_id,
+          legal_entity_id: entity.id,
+          receiving_iban: fixture.receivingIban,
+          file_name: 'other-entity.xml',
+          file_sha256: randomUUID(),
+        },
+      });
+      const otherEntityTx = await prisma.bankTransaction.create({
+        data: {
+          tenant_id: fixture.ownership.tenant_id,
+          legal_entity_id: entity.id,
+          import_id: statement.id,
+          receiving_iban: fixture.receivingIban,
+          booking_date: fixture.date,
+          amount: 100,
+          currency: 'EUR',
+          is_credit: true,
+          bank_ref: randomUUID(),
+          status: 'MATCHED',
+          has_open_remainder: true,
+        },
+      });
+      const otherTenant = await createTestTenant(base, 'bank-scope-other');
+      const otherPrisma = createTenantAwarePrisma(base, otherTenant.tenantId);
+      const otherFixture = await bankFixture(otherPrisma, otherTenant.tenantId);
+      const foreign = await otherFixture.transfer('RE-SCOPE-FOREIGN', 100);
+      await otherPrisma.bankTransaction.update({
+        where: { id: foreign.id },
+        data: { status: 'MATCHED', has_open_remainder: true },
+      });
+      await prisma.bankTransaction.update({
+        where: { id: ownTransfer.id },
+        data: { status: 'MATCHED', has_open_remainder: true },
+      });
+
+      const scoped = await listOpen().expect(200);
+      expect(find(scoped.body, ownTransfer.id)).toBeDefined();
+      expect(find(scoped.body, otherEntityTx.id)).toBeUndefined();
+      expect(find(scoped.body, foreign.id)).toBeUndefined();
+
+      const unscoped = await request(app.getHttpServer())
+        .get(
+          '/api/bank-reconciliation/transactions?status=UNMATCHED&includePartial=true&limit=100',
+        )
+        .set('Authorization', admin)
+        .expect(200);
+      expect(find(unscoped.body, otherEntityTx.id)).toBeDefined();
+      expect(find(unscoped.body, foreign.id)).toBeUndefined();
+    });
+
     it('undoes only the latest allocation of a partially allocated credit', async () => {
       const first = await fixture.invoice('RE-PUNDO-A', 80);
       const second = await fixture.invoice('RE-PUNDO-B', 40);
