@@ -1,3 +1,4 @@
+import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import type { DisplayLanguage } from '@prisma/client';
 import {
   createDocumentNumberFormatter,
@@ -133,7 +134,7 @@ export const buildWorkshopVehicleSection = (
   escape: EscapeHtml,
   copy: WorkshopPdfCopy,
 ): string => {
-  const makeModelYear = `${escape(vehicle?.make) || '—'} ${escape(vehicle?.model) || '—'} (${escape(vehicle?.year) || '—'})`;
+  const makeModelYear = `${escape(vehicle?.make) || '—'} ${escape(vehicle?.model) || '—'} (${escape(knownVehicleYear(vehicle?.year)) || '—'})`;
   const odometerDisplay = odometer != null ? `${escape(odometer)} km` : '—';
   const fuelDisplay = fuelLevel != null ? `${escape(fuelLevel)}%` : '—';
 
