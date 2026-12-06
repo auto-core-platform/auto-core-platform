@@ -163,6 +163,64 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test('hand-over with empty km and fuel shows field errors and sends no request', async ({ page }, testInfo) => {
+    let requests = 0
+    await setupLoanerRoutes(page)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
+      async (route) => {
+        requests += 1
+        await route.fallback()
+      },
+    )
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+
+    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    expect(requests).toBe(0)
+    await testInfo.attach('loaner-handover-empty-fields-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('hand-over empty fields at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await testInfo.attach('loaner-handover-empty-fields-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('return with empty km and fuel shows field errors', async ({ page }, testInfo) => {
+    const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: 80, driverLicenceChecked: true }
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    await testInfo.attach('loaner-return-empty-fields-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('return sends odometer payload', async ({ page }) => {
     let returnBody: Record<string, unknown> | undefined
     const handedOver = {

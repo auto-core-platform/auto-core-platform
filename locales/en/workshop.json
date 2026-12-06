@@ -1218,15 +1218,18 @@
       "customerRequired": "Customer is required",
       "bookingCreated": "Booking created",
       "bookingFailed": "Booking failed",
-      "odometerRequired": "Valid odometer reading required",
-      "fuelRange": "Fuel level must be between 0 and 100%",
-      "licenceRequired": "Driver licence must be confirmed",
       "handOverSuccess": "Handover logged",
       "handOverFailed": "Handover failed",
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed"
+    },
+    "fieldError": {
+      "odometerRequired": "Odometer missing",
+      "fuelRequired": "Fuel level missing",
+      "fuelRange": "Fuel level: 0–100%",
+      "licenceRequired": "Driver licence must be confirmed"
     }
   },
   "taskList": {

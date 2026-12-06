@@ -1218,15 +1218,18 @@
       "customerRequired": "Kunde ist erforderlich",
       "bookingCreated": "Buchung angelegt",
       "bookingFailed": "Buchung fehlgeschlagen",
-      "odometerRequired": "Gültiger Kilometerstand erforderlich",
-      "fuelRange": "Tankfüllung muss zwischen 0 und 100 % liegen",
-      "licenceRequired": "Führerschein muss bestätigt werden",
       "handOverSuccess": "Übergabe protokolliert",
       "handOverFailed": "Übergabe fehlgeschlagen",
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen"
+    },
+    "fieldError": {
+      "odometerRequired": "Kilometerstand fehlt",
+      "fuelRequired": "Tankfüllung fehlt",
+      "fuelRange": "Tankfüllung: 0–100 %",
+      "licenceRequired": "Führerschein muss bestätigt werden"
     }
   },
   "taskList": {
