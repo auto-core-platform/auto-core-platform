@@ -878,7 +878,9 @@
     "weekGrid": {
       "caption": "Geplante Arbeit pro Hebebühne und Tag in der gewählten Woche",
       "bay": "Hebebühne",
-      "today": "Heute"
+      "today": "Heute",
+      "unassigned": "Ohne Hebebühne",
+      "dayBooked": "{{hours}} gebucht"
     },
     "cell": {
       "closed": "Geschlossen",
@@ -888,6 +890,7 @@
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
       "meterLabel": "{{bay}} gebuchte Stunden",
+      "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}"
     },
     "chip": {

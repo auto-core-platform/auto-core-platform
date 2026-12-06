@@ -36397,6 +36397,11 @@
             "type": "number",
             "example": 9.5
           },
+          "bookedHours": {
+            "type": "number",
+            "example": 6.5,
+            "description": "Planned hours of all active orders that day, including orders without a bay."
+          },
           "holidayName": {
             "type": "string",
             "nullable": true
@@ -36405,7 +36410,8 @@
         "required": [
           "date",
           "isClosed",
-          "capacityHours"
+          "capacityHours",
+          "bookedHours"
         ]
       },
       "WorkshopCapacityOrderDto": {
@@ -36565,6 +36571,13 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityBayDto"
             }
+          },
+          "unassigned": {
+            "description": "Active orders without a bay, one cell per day (no capacity of their own).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityCellDto"
+            }
           }
         },
         "required": [
@@ -36572,7 +36585,8 @@
           "today",
           "weekStart",
           "days",
-          "bays"
+          "bays",
+          "unassigned"
         ]
       },
       "RegisterIntakeDto": {
