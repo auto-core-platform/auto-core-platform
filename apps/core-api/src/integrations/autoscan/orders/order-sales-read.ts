@@ -74,7 +74,7 @@ export async function loadSalesViews(
   take?: number,
 ): Promise<OrderView[]> {
   const rows = await prisma.salesOrder.findMany({
-    where: { ...where, ...salesVisible(target) },
+    where: { ...where, site_id: target.siteId, ...salesVisible(target) },
     select: salesSelect,
     orderBy: { createdAt: 'desc' },
     take: take ?? MAX_SUMMARIES,

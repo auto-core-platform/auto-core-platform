@@ -275,7 +275,7 @@ export class ScannerOrderReadService {
     target: ScannerSiteTarget,
   ): Promise<ResolvedOrder> {
     const row = await this.prisma.salesOrder.findFirst({
-      where: { id, ...salesVisible(target) },
+      where: { id, site_id: target.siteId, ...salesVisible(target) },
       select: { id: true },
     });
     if (!row) {
@@ -304,7 +304,11 @@ export class ScannerOrderReadService {
     target: ScannerSiteTarget,
   ): Promise<ResolvedOrder | null> {
     const row = await this.prisma.salesOrder.findFirst({
-      where: { order_number: number, ...salesVisible(target) },
+      where: {
+        order_number: number,
+        site_id: target.siteId,
+        ...salesVisible(target),
+      },
       select: { id: true },
     });
     return row ? { kind: 'sales', id: row.id } : null;
