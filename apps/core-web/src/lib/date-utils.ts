@@ -46,3 +46,12 @@ export function todayInputValue(now: Date = new Date()): string {
   const day = String(now.getDate()).padStart(2, '0')
   return `${now.getFullYear()}-${month}-${day}`
 }
+
+/**
+ * True when a `YYYY-MM-DD` value lies after the browser-local today. `max` only limits the picker, so typed
+ * values need this check. The API validates against the site time zone and stays authoritative (it can differ
+ * by one day near midnight).
+ */
+export function isFutureDateInput(value: string, now: Date = new Date()): boolean {
+  return value !== '' && value > todayInputValue(now)
+}

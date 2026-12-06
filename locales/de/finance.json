@@ -172,6 +172,7 @@
       "title": "Gutschrift",
       "description": "Kaufmännische Korrektur für Rechnung {{invoiceNumber}} anlegen. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
+      "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
       "modeFull": "Volle Gutschrift (verbleibende Positionen)",

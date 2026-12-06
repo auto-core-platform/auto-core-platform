@@ -171,6 +171,17 @@ describe('CreditNoteDetailPage', () => {
     expect(dateInput).toHaveAttribute('max', todayInputValue())
   })
 
+  it('AUT-1336: WHEN a future date is typed into the draft THEN a field hint is shown', () => {
+    renderPage()
+
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
+    fireEvent.change(dateInput, { target: { value: '2999-06-01' } })
+
+    expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
   // Regression: the loading state was a bare text block instead of a skeleton.
   it('WHEN the credit note is loading THEN a Skeleton is shown instead of the loading text', async () => {
     const { container } = renderPage(undefined, { data: undefined, isLoading: true, isError: false, error: null })

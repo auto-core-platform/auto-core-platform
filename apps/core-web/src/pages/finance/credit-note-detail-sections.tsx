@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { todayInputValue } from '@/lib/date-utils'
+import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
@@ -49,6 +49,7 @@ export function CreditNoteInfoCard({
 }) {
   const { t } = useTranslation('finance')
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
+  const dateInFuture = isFutureDateInput(draft.date)
 
   return (
     <Card>
@@ -73,6 +74,8 @@ export function CreditNoteInfoCard({
               type="date"
               max={todayInputValue()}
               value={draft.date}
+              aria-invalid={dateInFuture}
+              aria-describedby={dateInFuture ? 'credit-note-date-hint' : undefined}
               onChange={(event) => {
                 draft.setDate(event.target.value)
                 draft.queueAutoSave({ date: event.target.value })
@@ -81,6 +84,11 @@ export function CreditNoteInfoCard({
           ) : (
             <div className="font-medium">{formatDateShort(creditNote.date)}</div>
           )}
+          {canEditDraft && dateInFuture ? (
+            <p id="credit-note-date-hint" role="alert" className="text-xs text-destructive">
+              {t('creditNotes.createDialog.futureDateHint')}
+            </p>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="credit-note-reason">{t('columns.reason')}</Label>
