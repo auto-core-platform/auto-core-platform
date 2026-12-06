@@ -1,0 +1,104 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { CostBearer, Prisma } from '@prisma/client';
+import {
+  assertSplitInvoicingAllowedFor,
+  assertWarrantyClaimBelongsToOrder,
+  customerSharePctFor,
+  SPLIT_INVOICING_DISABLED_CODE,
+} from './workshop-cost-bearer.helpers.js';
+
+function txWith(flag: boolean | null, claim: unknown = null) {
+  return {
+    financeSettings: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          flag === null ? null : { split_invoicing_enabled: flag },
+        ),
+    },
+    warrantyClaim: { findFirst: jest.fn().mockResolvedValue(claim) },
+  } as unknown as Prisma.TransactionClient & {
+    financeSettings: { findFirst: jest.Mock };
+    warrantyClaim: { findFirst: jest.Mock };
+  };
+}
+
+describe('workshop-cost-bearer.helpers', () => {
+  describe('assertSplitInvoicingAllowedFor', () => {
+    it('lets CUSTOMER and empty bearers through without reading the flag', async () => {
+      const tx = txWith(false);
+      await assertSplitInvoicingAllowedFor(tx, 't', [
+        undefined,
+        null,
+        CostBearer.CUSTOMER,
+      ]);
+      expect(tx.financeSettings.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('rejects another bearer while the flag is OFF or the settings row is missing', async () => {
+      for (const flag of [false, null]) {
+        await expect(
+          assertSplitInvoicingAllowedFor(txWith(flag), 't', [
+            CostBearer.WARRANTY,
+          ]),
+        ).rejects.toMatchObject({
+          response: { code: SPLIT_INVOICING_DISABLED_CODE },
+        });
+      }
+      await expect(
+        assertSplitInvoicingAllowedFor(txWith(false), 't', [
+          CostBearer.INTERNAL,
+        ]),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('allows another bearer when the flag is ON', async () => {
+      await expect(
+        assertSplitInvoicingAllowedFor(txWith(true), 't', [
+          CostBearer.GOODWILL,
+        ]),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('assertWarrantyClaimBelongsToOrder', () => {
+    it('ignores an empty claim id', async () => {
+      const tx = txWith(true);
+      await assertWarrantyClaimBelongsToOrder(tx, 't', 'wo', null);
+      expect(tx.warrantyClaim.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('scopes the claim lookup to tenant and order and 404s a foreign claim', async () => {
+      const tx = txWith(true, null);
+      await expect(
+        assertWarrantyClaimBelongsToOrder(tx, 't', 'wo', 'claim-x'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(tx.warrantyClaim.findFirst).toHaveBeenCalledWith({
+        where: { id: 'claim-x', tenant_id: 't', workshop_order_id: 'wo' },
+        select: { id: true },
+      });
+    });
+
+    it('accepts a claim of the same order', async () => {
+      await expect(
+        assertWarrantyClaimBelongsToOrder(
+          txWith(true, { id: 'claim-1' }),
+          't',
+          'wo',
+          'claim-1',
+        ),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('customerSharePctFor', () => {
+    it('keeps the share for GOODWILL only', () => {
+      expect(customerSharePctFor(CostBearer.GOODWILL, 30)?.toFixed(2)).toBe(
+        '30.00',
+      );
+      expect(customerSharePctFor(CostBearer.WARRANTY, 30)).toBeNull();
+      expect(customerSharePctFor(CostBearer.GOODWILL, null)).toBeNull();
+      expect(customerSharePctFor(null, 30)).toBeNull();
+    });
+  });
+});

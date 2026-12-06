@@ -453,7 +453,13 @@ export class BankAllocationService {
         legal_entity_id: transfer.legal_entity_id,
         version: transfer.version,
       },
-      data: { status, version },
+      data: {
+        status,
+        version,
+        has_open_remainder:
+          status === BankTransactionStatus.MATCHED &&
+          unallocatedAmount(transfer, context.payments).gt(0),
+      },
     });
     if (updated.count !== 1) throw bankMatchConflict();
 

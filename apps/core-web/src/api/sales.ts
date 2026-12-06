@@ -13,7 +13,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
 /** Invoice list search and sort that the cursor endpoint takes (ADR-0035). */
-export type InvoiceCursorFilters = { search?: string }
+export type InvoiceCursorFilters = { search?: string; status?: string }
 export type InvoiceCursorParams = InvoiceCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
 export const invoiceKeys = {
@@ -46,6 +46,7 @@ export function isInvoiceCursorSort(sortField?: string): boolean {
 function invoiceCursorEpisodeKey(params: InvoiceCursorParams) {
     return JSON.stringify({
         search: params.search ?? '',
+        ...(params.status ? { status: params.status } : {}),
         sortField: params.sortField ?? '',
         sortDirection: params.sortDirection ?? '',
     })
@@ -56,7 +57,7 @@ export function useInvoiceCursorList(
     enabled: boolean,
     options?: { allowOffsetLatch?: boolean },
 ) {
-    const filters = { search: params.search }
+    const filters = { search: params.search, status: params.status }
     return useCursorList<Invoice>({
         enabled,
         allowOffsetLatch: options?.allowOffsetLatch,

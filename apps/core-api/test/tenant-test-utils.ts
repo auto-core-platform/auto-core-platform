@@ -525,6 +525,8 @@ export async function cleanupTestTenantGraph(
       });
     });
   });
+  await tenantPrisma.scannerReceiptReversal.deleteMany({});
+  await tenantPrisma.scannerReceipt.deleteMany({});
   await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
   await tenantPrisma.scannerStorageMapping.deleteMany({});
@@ -587,12 +589,12 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.workshopInspectionItem.deleteMany({});
   await tenantPrisma.workshopInspection.deleteMany({});
   await tenantPrisma.warrantyClaimLine.deleteMany({});
-  await tenantPrisma.warrantyClaim.deleteMany({});
   await tenantPrisma.workshopTaskLineItem.deleteMany({});
   await tenantPrisma.laborEntry.deleteMany({});
   await tenantPrisma.workshopVoiceNoteDraft.deleteMany({});
   await tenantPrisma.voiceNoteRateLimit.deleteMany({});
   await tenantPrisma.workshopTask.deleteMany({});
+  await tenantPrisma.warrantyClaim.deleteMany({});
   await tenantPrisma.loanerBooking.deleteMany({});
   await tenantPrisma.loanerVehicle.deleteMany({});
   await tenantPrisma.workshopEstimateApproval.deleteMany({});
@@ -668,6 +670,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.catalogOemConcern.deleteMany({});
   await tenantPrisma.vehicleMakeAlias.deleteMany({});
   await tenantPrisma.catalogProviderSettings.deleteMany({});
+  await tenantPrisma.costBearerPayer.deleteMany({});
   await tenantPrisma.customer.deleteMany({});
   await tenantPrisma.laborPriceGroup.deleteMany({});
   await tenantPrisma.inventoryPriceOperation.deleteMany({});

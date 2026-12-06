@@ -21,6 +21,8 @@ export const ORDER_REFUSALS = {
   NOT_ISSUABLE: ['A20706', 'The line has no reserved stock to issue.'],
   NO_TOTE: ['A20707', 'No free staging tote is available.'],
   DELIVER_ALL_SHORT: ['A20708', 'A line cannot be issued completely.'],
+  ADD_SALES_ARTICLE: ['A20709', 'Parts cannot be added to a sales order.'],
+  SALES_SHORT: ['A20710', 'Not enough free stock to pick this quantity.'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export function orderRefusal(

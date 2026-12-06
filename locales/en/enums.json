@@ -66,6 +66,9 @@
     "WAITING": "Waiting",
     "NO_PARTS": "No Parts",
     "REQUESTED": "Requested",
+    "PENDING_PICK": "To pick",
+    "STAGED": "Staged",
+    "CONSUMED": "Fitted",
     "APPROVED": "Approved",
     "SHIPPED": "Shipped",
     "REJECTED": "Rejected",
@@ -174,7 +177,8 @@
   "attendanceSource": {
     "SELF": "Self",
     "MANAGER": "Manager",
-    "AUTO_SHIFT_CLOSE": "Auto shift close"
+    "AUTO_SHIFT_CLOSE": "Auto shift close",
+    "CORRECTION": "Correction"
   },
   "agent": {
     "genericName": "Agent"

@@ -141,6 +141,25 @@ describe('mechanic phone bottom navigation', () => {
     expect(screen.getByRole('link', { name: 'Aufgaben' })).toHaveAttribute('href', '/mechanic/queue')
   })
 
+  it('stays visible on tablets (no md:hidden) and keeps 44px targets', () => {
+    mockMechanicApis([queueItem('t1', 'NOT_STARTED')])
+    renderMechanic()
+
+    const nav = screen.getByRole('navigation', { name: 'Schnellzugriff' })
+    expect(nav).not.toHaveClass('md:hidden')
+    expect(nav).toHaveAttribute('data-phone-nav', 'always')
+    for (const item of barItems()) {
+      expect(item.className).toMatch(/min-h-11|size-11/)
+    }
+  })
+
+  it('links back to the queue from a page outside the queue', () => {
+    mockMechanicApis([])
+    renderMechanic(vi.fn(), '/workshop/orders/o1')
+
+    expect(screen.getByRole('link', { name: 'Aufgaben' })).toHaveAttribute('href', '/mechanic/queue')
+  })
+
   it('opens the existing search palette from Search', () => {
     mockMechanicApis([])
     const { onOpenSearch } = renderMechanic()

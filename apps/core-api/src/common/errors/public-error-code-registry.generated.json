@@ -49,6 +49,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_EVENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_SEQUENCE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
       "params": []
@@ -363,6 +379,14 @@
       "public": true,
       "params": []
     },
+    "COST_BEARER_PAYER_AMBIGUOUS": {
+      "public": false,
+      "params": []
+    },
+    "COST_BEARER_PAYER_MISSING": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_DATE_IN_FUTURE": {
       "public": false,
       "params": []
@@ -548,6 +572,14 @@
       "params": []
     },
     "DURATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "EMPLOYEE_USER_ALREADY_LINKED": {
+      "public": true,
+      "params": []
+    },
+    "EMPLOYEE_USER_NOT_TENANT_MEMBER": {
       "public": true,
       "params": []
     },
@@ -772,6 +804,10 @@
       "params": []
     },
     "FISCAL_LOCK_DATE_CANNOT_REWIND": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_LOCK_DATE_MUST_BE_PAST": {
       "public": true,
       "params": []
     },
@@ -1407,6 +1443,21 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_COUNT_OVERLAP": {
+      "public": true,
+      "params": [
+        "countNumber",
+        "countId"
+      ]
+    },
+    "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
+    },
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
       "public": true,
       "params": [
@@ -1435,6 +1486,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_ITEM_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
@@ -1445,6 +1504,10 @@
     },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": false,
+      "params": []
+    },
+    "INVOICE_TOTAL_NEGATIVE": {
+      "public": true,
       "params": []
     },
     "LABOR_CATEGORY_UNKNOWN": {
@@ -1513,6 +1576,32 @@
     },
     "LEASE_EXPIRED": {
       "public": false,
+      "params": []
+    },
+    "LEAVE_END_BEFORE_START": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_INSUFFICIENT_BALANCE": {
+      "public": true,
+      "params": [
+        "requestedHours",
+        "remainingHours"
+      ]
+    },
+    "LEAVE_NO_WORKDAYS": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_OVERLAP": {
+      "public": true,
+      "params": [
+        "startOn",
+        "endOn"
+      ]
+    },
+    "LEAVE_SPANS_TWO_YEARS": {
+      "public": true,
       "params": []
     },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
@@ -1706,6 +1795,12 @@
     "MEASUREMENT_CONFLICT": {
       "public": true,
       "params": []
+    },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
     },
     "MESSAGE_INCOMPLETE": {
       "public": false,
@@ -1943,6 +2038,14 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
@@ -1980,6 +2083,18 @@
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
     },
@@ -2151,6 +2266,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "SALES_PICK_EXCEEDS_LINE": {
       "public": true,
       "params": []
@@ -2259,6 +2378,14 @@
       "public": true,
       "params": []
     },
+    "SITE_CODE_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "SITE_DEACTIVATION_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "SITE_MISMATCH": {
       "public": true,
       "params": []
@@ -2268,6 +2395,14 @@
       "params": []
     },
     "SOURCE_DOCUMENT_REQUIRED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_DISABLED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_USE_APP": {
       "public": false,
       "params": []
     },
@@ -2281,6 +2416,21 @@
     },
     "STATION_MISMATCH": {
       "public": false,
+      "params": []
+    },
+    "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
+    },
+    "STOCK_ADJUST_ZERO_QUANTITY": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_LOCATION_NOT_STOCKABLE": {
+      "public": true,
       "params": []
     },
     "STOCK_MOVE_CROSS_SITE": {

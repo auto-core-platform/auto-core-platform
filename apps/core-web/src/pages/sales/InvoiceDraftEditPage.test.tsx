@@ -716,18 +716,31 @@ describe('InvoiceDraftEditPage autosave', () => {
       renderPage()
 
       expect(
-        await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'yyyy-MM-dd')),
+        await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy')),
       ).toBeInTheDocument()
-      expect(screen.getByDisplayValue(format(new Date(mockInvoice.due_date), 'yyyy-MM-dd'))).toBeInTheDocument()
+      expect(screen.getByDisplayValue(format(new Date(mockInvoice.due_date), 'dd.MM.yyyy'))).toBeInTheDocument()
     })
 
     it('updates the invoice date field when another date is picked', async () => {
       renderPage()
 
-      const dateField = await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'yyyy-MM-dd'))
-      fireEvent.change(dateField, { target: { value: '2026-09-25' } })
+      const dateField = await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy'))
+      fireEvent.change(dateField, { target: { value: '25.09.2026' } })
 
-      expect(dateField).toHaveValue(format(new Date('2026-09-25'), 'yyyy-MM-dd'))
+      expect(dateField).toHaveValue('25.09.2026')
+    })
+
+    it.each([
+      ['invoice date', 'date'],
+      ['due date', 'due_date'],
+    ] as const)('keeps the page and disables finalize when the %s is cleared', async (_label, key) => {
+      renderPage()
+
+      const dateField = await screen.findByDisplayValue(format(new Date(mockInvoice[key]), 'dd.MM.yyyy'))
+      fireEvent.change(dateField, { target: { value: '' } })
+
+      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateRequired)
+      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
     })
 
     it('autosaves once a customer is picked on an otherwise complete draft', async () => {
@@ -1060,8 +1073,8 @@ describe('InvoiceDraftEditPage autosave', () => {
       mockUpdate(updateMutation)
 
       renderPage()
-      fireEvent.change(await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'yyyy-MM-dd')), {
-        target: { value: '2026-09-25' },
+      fireEvent.change(await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy')), {
+        target: { value: '25.09.2026' },
       })
       await waitForDebounce()
 
@@ -1077,11 +1090,11 @@ describe('InvoiceDraftEditPage autosave', () => {
       )
 
       renderPage()
-      fireEvent.change(await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'yyyy-MM-dd')), {
-        target: { value: '2026-09-25' },
+      fireEvent.change(await screen.findByDisplayValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy')), {
+        target: { value: '25.09.2026' },
       })
-      fireEvent.change(screen.getByDisplayValue(format(new Date(mockInvoice.due_date), 'yyyy-MM-dd')), {
-        target: { value: '2026-10-20' },
+      fireEvent.change(screen.getByDisplayValue(format(new Date(mockInvoice.due_date), 'dd.MM.yyyy')), {
+        target: { value: '20.10.2026' },
       })
       openFinalizeDialog()
       confirmFinalize()

@@ -5,6 +5,7 @@ import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import type {
   CatalogSearchResponse,
+  CostBearer,
   CreateWorkshopOrderPayload,
   LaborOperationSearchResponse,
   RegisterIntakePayload,
@@ -193,7 +194,7 @@ export function useUpdateWorkshopSettings() {
   })
 }
 
-export function useWorkshopHolidays(from?: string, to?: string) {
+export function useWorkshopHolidays(from?: string, to?: string, options?: { enabled?: boolean }) {
   const params = new URLSearchParams()
   if (from) params.set('from', from)
   if (to) params.set('to', to)
@@ -201,6 +202,7 @@ export function useWorkshopHolidays(from?: string, to?: string) {
 
   return useQuery<WorkshopHolidayListResponse>({
     queryKey: workshopKeys.holidays(from, to),
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       const response = await fetchWithAuth(
         `${WORKSHOP_API}/holidays${query ? `?${query}` : ''}`,
@@ -794,6 +796,7 @@ type UpdateWorkshopTaskVariables = {
   title?: string
   status?: WorkshopTaskStatus
   mechanicNotes?: string
+  costBearer?: CostBearer
 }
 
 function patchWorkshopOrderTask(
@@ -831,11 +834,11 @@ export const useUpdateWorkshopTask = () => {
   return useMutation({
     ...updateWorkshopTaskOptimistic,
     mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
-      const { orderId, taskId, title, status, mechanicNotes } = variables
+      const { orderId, taskId, title, status, mechanicNotes, costBearer } = variables
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, status, mechanicNotes }),
+        body: JSON.stringify({ title, status, mechanicNotes, costBearer }),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task')
@@ -845,6 +848,10 @@ export const useUpdateWorkshopTask = () => {
     },
     onSuccess: (_order, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      if (variables.costBearer !== undefined) {
+        queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
+        return
+      }
       if (variables.status === undefined) {
         const mergeNotes = (current: WorkshopOrder | undefined): WorkshopOrder | undefined => {
           if (!current) return current
@@ -988,7 +995,7 @@ export const useRegisterIntake = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      if (!response.ok) throw new Error('Failed to register intake')
+      if (!response.ok) await throwHttpError(response, i18n.t('quickRegister.error', { ns: 'workshop' }))
       return response.json()
     },
     onSuccess: () => {

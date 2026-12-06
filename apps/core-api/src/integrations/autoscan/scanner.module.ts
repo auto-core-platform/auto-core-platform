@@ -1,6 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createArticleHandlers } from './articles/article-handlers.js';
 import { createTransferHandlers } from './articles/transfer-handlers.js';
+import { ScannerWriteService } from './scanner-write.service.js';
+import { ScannerDuplicateWritesService } from './admin/scanner-duplicate-writes.service.js';
 import { ScannerTransferService } from './articles/scanner-transfer.service.js';
 import { InventoryModule } from '../../inventory/inventory.module.js';
 import { createDepotHandlers } from './depot/depot-handlers.js';
@@ -12,7 +14,14 @@ import { ScannerInventoryWriteService } from './inventory/inventory-write.servic
 import { createOrderHandlers } from './orders/order-handlers.js';
 import { ScannerOrderReadService } from './orders/order-read.service.js';
 import { ScannerOrderWriteService } from './orders/order-write.service.js';
+import { ScannerSalesOrderWriteService } from './orders/order-sales-write.service.js';
+import { SalesOrderModule } from '../../sales/sales-order/sales-order.module.js';
+import { PurchaseModule } from '../../purchase/purchase.module.js';
 import { WorkshopModule } from '../../workshop/workshop.module.js';
+import { createAcceptingHandlers } from './accepting/accepting-handlers.js';
+import { ScannerAcceptingReadService } from './accepting/accepting-read.service.js';
+import { ScannerAcceptingWriteService } from './accepting/accepting-write.service.js';
+import { ScannerReceiptReversalService } from './accepting/scanner-receipt-reversal.service.js';
 import { TyreStorageModule } from '../../tyre-storage/tyre-storage.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
@@ -48,6 +57,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     InventoryModule,
     TyreStorageModule,
     WorkshopModule,
+    PurchaseModule,
+    SalesOrderModule,
   ],
   controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
@@ -56,12 +67,18 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerLocaleService,
     ScannerArticleReadService,
     ScannerTransferService,
+    ScannerWriteService,
+    ScannerDuplicateWritesService,
     ScannerDepotReadService,
     ScannerDepotWriteService,
     ScannerOrderReadService,
     ScannerOrderWriteService,
+    ScannerSalesOrderWriteService,
     ScannerInventoryReadService,
     ScannerInventoryWriteService,
+    ScannerAcceptingReadService,
+    ScannerAcceptingWriteService,
+    ScannerReceiptReversalService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
@@ -75,6 +92,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         orderWriter: ScannerOrderWriteService,
         inventoryReader: ScannerInventoryReadService,
         inventoryWriter: ScannerInventoryWriteService,
+        acceptingReader: ScannerAcceptingReadService,
+        acceptingWriter: ScannerAcceptingWriteService,
         locales: ScannerLocaleService,
       ): ScannerOperationHandler[] => [
         ...createArticleHandlers(runner, reader),
@@ -82,6 +101,12 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         ...createDepotHandlers(runner, depotReader, depotWriter),
         ...createOrderHandlers(runner, orderReader, orderWriter, locales),
         ...createInventoryHandlers(runner, inventoryReader, inventoryWriter),
+        ...createAcceptingHandlers(
+          runner,
+          acceptingReader,
+          acceptingWriter,
+          locales,
+        ),
       ],
       inject: [
         ScannerSiteRunner,
@@ -93,6 +118,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         ScannerOrderWriteService,
         ScannerInventoryReadService,
         ScannerInventoryWriteService,
+        ScannerAcceptingReadService,
+        ScannerAcceptingWriteService,
         ScannerLocaleService,
       ],
     },

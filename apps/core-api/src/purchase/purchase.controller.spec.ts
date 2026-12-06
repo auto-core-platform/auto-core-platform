@@ -6,6 +6,7 @@ import {
   PATH_METADATA,
 } from '@nestjs/common/constants';
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseService } from './purchase.service.js';
@@ -73,7 +74,10 @@ describe('PurchaseController', () => {
         { provide: PurchaseService, useValue: service },
         { provide: PurchaseOrderListService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<PurchaseController>(PurchaseController);
     jest.clearAllMocks();

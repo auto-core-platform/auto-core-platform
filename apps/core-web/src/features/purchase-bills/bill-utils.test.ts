@@ -2,8 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
+  hasMissingUnitCost,
+  purchaseCostOf,
   calculateBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -155,6 +158,22 @@ describe('mapInvoiceLinesToBillLines', () => {
     ])
   })
 
+  it('converts a Decimal string tax rate from the API to a number', () => {
+    const mapped = mapInvoiceLinesToBillLines([
+      {
+        id: 'line-3',
+        purchase_invoice_id: 'bill-1',
+        description: 'Oil filter',
+        quantity: '6.00',
+        unit_price: '18.50',
+        tax_rate: '20' as unknown as number,
+        line_total: '111',
+      },
+    ])
+
+    expect(mapped[0]?.taxRate).toBe(20)
+  })
+
   it('marks lines without a purchase order item as manual', () => {
     const mapped = mapInvoiceLinesToBillLines([
       {
@@ -193,6 +212,19 @@ describe('buildInvoiceItems', () => {
       },
     ])
   })
+
+  it('sends only numbers even if a string slipped into the line', () => {
+    const [item] = buildInvoiceItems([
+      {
+        ...manualLine,
+        quantity: '6' as unknown as number,
+        unitCost: '18.5' as unknown as number,
+        taxRate: '20' as unknown as number,
+      },
+    ])
+
+    expect(item).toMatchObject({ quantity: 6, unitPrice: 18.5, taxRate: 20 })
+  })
 })
 
 describe('applyBillLineUpdates', () => {
@@ -211,5 +243,47 @@ describe('applyBillLineUpdates', () => {
       taxRate: -3,
     })
     expect(next).toMatchObject({ quantity: 0, unitCost: 0, taxRate: 0 })
+  })
+})
+
+describe('appendFreeTextLine', () => {
+  it('adds a manual line without article ids (qty 1, default VAT)', () => {
+    const next = appendFreeTextLine([manualLine], '  Fracht ')
+    expect(next).toHaveLength(2)
+    expect(next[1]).toMatchObject({
+      source: 'manual',
+      description: 'Fracht',
+      quantity: 1,
+      unitCost: 0,
+      taxRate: 20,
+    })
+    expect(next[1]?.catalogItemId).toBeUndefined()
+    expect(next[1]?.purchaseOrderItemId).toBeUndefined()
+    expect(buildInvoiceItems(next)[1]).toMatchObject({ description: 'Fracht', quantity: 1 })
+  })
+
+  it('ignores blank text', () => {
+    const lines = [manualLine]
+    expect(appendFreeTextLine(lines, '   ')).toBe(lines)
+  })
+})
+
+describe('purchaseCostOf', () => {
+  it('uses the purchase cost, never the retail price', () => {
+    expect(purchaseCostOf({ cost_price: 17 })).toBe(17)
+  })
+
+  it('returns 0 when the purchase cost is unknown', () => {
+    expect(purchaseCostOf({ cost_price: null })).toBe(0)
+    expect(purchaseCostOf({})).toBe(0)
+    expect(purchaseCostOf({ cost_price: 0 })).toBe(0)
+  })
+})
+
+describe('hasMissingUnitCost', () => {
+  it('flags manual lines without a purchase cost only', () => {
+    expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
+    expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
+    expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
   })
 })

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { MechanicTaskDetail } from '@/api/mechanic'
 
@@ -10,17 +11,82 @@ type PartLine = MechanicTaskDetail['lineItems'][number]
 type PartsSectionProps = {
   partItems: PartLine[]
   isDone: boolean
+  blockedByParts: boolean
   onRequestPart: () => void
+  onReceivePart: (lineItemId: string) => void
+  receivingLineId: string | null
 }
 
-export function PartsSection({ partItems, isDone, onRequestPart }: PartsSectionProps) {
+type PartLineRowProps = {
+  lineItem: PartLine
+  isDone: boolean
+  onReceivePart: (lineItemId: string) => void
+  receivingLineId: string | null
+}
+
+function PartLineRow({ lineItem, isDone, onReceivePart, receivingLineId }: PartLineRowProps) {
   const { t } = useTranslation('workshop')
+  const isStaged = lineItem.partExecutionStatus === 'STAGED'
+  const canReceive = isStaged && lineItem.blocksCompletion && !isDone
+  // A staged line is waiting for the handover, not for the parts desk: never show "Open" next to "Staged".
+  const showOpen = lineItem.blocksCompletion && !isDone && !isStaged
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+      <span className="text-sm font-medium">{lineItem.description}</span>
+      <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <span className="text-sm text-muted-foreground">
+          {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}
+        </span>
+        {showOpen ? (
+          <span className="text-xs font-medium text-warning">{t('mechanic.taskDetail.parts.open')}</span>
+        ) : null}
+        {lineItem.partExecutionStatus && (
+          <StatusBadge
+            status={lineItem.partExecutionStatus}
+            label={t(`mechanic.taskDetail.parts.status.${lineItem.partExecutionStatus}`)}
+          />
+        )}
+        {canReceive ? (
+          <Button
+            className="min-h-11"
+            disabled={receivingLineId !== null}
+            aria-label={t('mechanic.taskDetail.parts.receiveAria', { description: lineItem.description })}
+            onClick={() => onReceivePart(lineItem.id)}
+          >
+            {t('mechanic.taskDetail.parts.receive')}
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
+export function PartsSection({
+  partItems,
+  isDone,
+  blockedByParts,
+  onRequestPart,
+  onReceivePart,
+  receivingLineId,
+}: PartsSectionProps) {
+  const { t } = useTranslation('workshop')
+  // "Confirm receipt" only promises completion when nothing else (e.g. a pending pick) still blocks it.
+  const blockers = partItems.filter((lineItem) => lineItem.blocksCompletion)
+  const onlyStagedBlocks = blockers.length > 0 && blockers.every((lineItem) => lineItem.partExecutionStatus === 'STAGED')
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">{t('mechanic.taskDetail.parts.title')}</CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-base">{t('mechanic.taskDetail.parts.title')}</CardTitle>
+            {blockedByParts && !isDone ? (
+              <InfoHint label={t('mechanic.taskDetail.parts.blockedHintLabel')}>
+                {t(onlyStagedBlocks ? 'mechanic.taskDetail.parts.stagedHint' : 'mechanic.taskDetail.parts.blockedHint')}
+              </InfoHint>
+            ) : null}
+          </div>
           {!isDone && (
             <Button variant="outline" className="min-h-11 gap-1" onClick={onRequestPart}>
               <Plus className="h-3.5 w-3.5" />
@@ -35,17 +101,13 @@ export function PartsSection({ partItems, isDone, onRequestPart }: PartsSectionP
         ) : (
           <ul className="divide-y divide-border">
             {partItems.map((lineItem) => (
-              <li key={lineItem.id} className="flex items-center justify-between py-3">
-                <span className="text-sm font-medium">{lineItem.description}</span>
-                <div className="flex items-center gap-3 ml-4 shrink-0">
-                  <span className="text-sm text-muted-foreground">
-                    {t('mechanic.taskDetail.parts.qty', { qty: lineItem.qty })}
-                  </span>
-                  {lineItem.partExecutionStatus && (
-                    <StatusBadge status={lineItem.partExecutionStatus} />
-                  )}
-                </div>
-              </li>
+              <PartLineRow
+                key={lineItem.id}
+                lineItem={lineItem}
+                isDone={isDone}
+                onReceivePart={onReceivePart}
+                receivingLineId={receivingLineId}
+              />
             ))}
           </ul>
         )}

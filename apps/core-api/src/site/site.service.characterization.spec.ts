@@ -250,7 +250,7 @@ describe('SiteService characterization', () => {
 
       await expect(
         service.guardSiteDeactivation(TENANT_ID, 'site-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('rejects when on-hand or reserved stock exists', async () => {
@@ -260,7 +260,7 @@ describe('SiteService characterization', () => {
 
       await expect(
         service.guardSiteDeactivation(TENANT_ID, 'site-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('rejects when parked dealer vehicles exist', async () => {
@@ -270,7 +270,7 @@ describe('SiteService characterization', () => {
 
       await expect(
         service.guardSiteDeactivation(TENANT_ID, 'site-1'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('passes when no blocking inventory or transfers exist', async () => {

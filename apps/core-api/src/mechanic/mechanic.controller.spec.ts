@@ -21,6 +21,7 @@ import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { WorkshopInspectionService } from '../workshop/workshop-inspection.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
+import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
 
 const MECHANIC_ID = '11111111-1111-1111-1111-111111111111';
 const TASK_ID = '22222222-2222-2222-2222-222222222222';
@@ -57,10 +58,12 @@ describe('MechanicController', () => {
     bay: null,
     sequence: 1,
     scheduledDate: null,
+    blockedByParts: false,
     lineItems: [],
     createdAt: new Date(),
     updatedAt: new Date(),
   };
+  const mockPartHandover = { receiveStagedPart: jest.fn() };
   const mockInspectionService = {
     getTaskChecklist: jest.fn(),
     updateTaskChecklistForMechanic: jest.fn(),
@@ -80,6 +83,7 @@ describe('MechanicController', () => {
         { provide: MechanicVoiceNoteService, useValue: mockMechanicService },
         { provide: WorkshopInspectionService, useValue: mockInspectionService },
         { provide: MechanicFindingService, useValue: mockFindingService },
+        { provide: MechanicPartHandoverService, useValue: mockPartHandover },
       ],
     }).compile();
 
@@ -248,6 +252,24 @@ describe('MechanicController', () => {
       dto,
     );
     expect(result).toBe(expected);
+  });
+
+  it('receivePart books the staged line out, then returns the refreshed detail', async () => {
+    mockPartHandover.receiveStagedPart.mockResolvedValue(undefined);
+    mockMechanicService.getMechanicTaskDetail.mockResolvedValue(baseDetail);
+
+    const result = await controller.receivePart(TASK_ID, 'line-1');
+
+    expect(mockPartHandover.receiveStagedPart).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      TASK_ID,
+      'line-1',
+    );
+    expect(mockMechanicService.getMechanicTaskDetail).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      TASK_ID,
+    );
+    expect(result).toBe(baseDetail);
   });
 
   it('createMediaUploadPolicy calls resolveMechanic then createMediaUploadPolicy', async () => {

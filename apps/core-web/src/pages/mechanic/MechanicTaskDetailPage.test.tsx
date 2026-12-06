@@ -38,6 +38,7 @@ const baseTask: MechanicTaskDetail = {
   bay: null as { id: string; name: string } | null,
   sequence: 1,
   scheduledDate: null as string | null,
+  blockedByParts: false,
   lineItems: [],
   createdAt: '2026-04-28T10:00:00.000Z',
   updatedAt: '2026-04-28T10:00:00.000Z',
@@ -86,6 +87,7 @@ function setupDefaultMocks(task = makeTask()) {
     }),
   )
   asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+  asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useUploadVoiceNote).mockReturnValue(createMutationMock())
@@ -240,6 +242,40 @@ describe('MechanicTaskDetailPage', () => {
       expect(screen.getByRole('button', { name: /^Complete$/i })).toBeInTheDocument()
     })
 
+    it('disables "Complete" and marks the open part line while parts block completion', () => {
+      setupDefaultMocks(
+        makeTask({
+          taskStatus: 'IN_PROGRESS',
+          hasOpenLaborEntry: true,
+          blockedByParts: true,
+          lineItems: [
+            {
+              id: 'line-1',
+              type: 'PART',
+              description: 'Oil Filter',
+              qty: 2,
+              partExecutionStatus: 'PENDING_PICK',
+              blocksCompletion: true,
+            },
+            {
+              id: 'line-2',
+              type: 'PART',
+              description: 'Engine oil',
+              qty: 1,
+              partExecutionStatus: 'CONSUMED',
+              blocksCompletion: false,
+            },
+          ],
+        }),
+      )
+
+      renderDetailPage()
+
+      expect(screen.getByRole('button', { name: /^Complete$/i })).toBeDisabled()
+      expect(screen.getAllByText('Open')).toHaveLength(1)
+      expect(screen.getByRole('button', { name: 'Note on open parts' })).toBeInTheDocument()
+    })
+
     it('does not render action buttons for DONE task', () => {
       setupDefaultMocks(makeTask({ taskStatus: 'DONE' }))
 
@@ -305,6 +341,7 @@ describe('MechanicTaskDetailPage', () => {
               description: 'Oil Filter',
               qty: 1,
               partExecutionStatus: 'PENDING_PICK',
+              blocksCompletion: false,
             },
           ],
         }),
@@ -440,6 +477,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.usePauseTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -476,6 +514,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.usePauseTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -522,6 +561,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.usePauseTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -841,6 +881,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -880,6 +921,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -914,6 +956,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -945,6 +988,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -965,6 +1009,7 @@ describe('MechanicTaskDetailPage', () => {
       asMock(mechanicApi.useCompleteTask).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveDiagnostics).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+      asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
       asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
 
@@ -1028,6 +1073,7 @@ describe('MechanicTaskDetailPage', () => {
               description: 'Oil Filter',
               qty: 2,
               partExecutionStatus: 'PENDING_PICK',
+              blocksCompletion: false,
             },
           ],
         }),
@@ -1052,6 +1098,7 @@ describe('MechanicTaskDetailPage', () => {
       description: 'Oil Filter',
       qty: 2,
       partExecutionStatus: 'PENDING_PICK' as const,
+      blocksCompletion: false,
     }
 
     it.each([

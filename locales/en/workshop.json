@@ -160,7 +160,8 @@
     "onePoint": "1 value",
     "treadHigh": "Over 12 mm: please check",
     "unevenWear": "Uneven wear",
-    "footnote": "Rated by the lowest measured tread depth per wheel."
+    "footnote": "Rated by the lowest measured tread depth per wheel.",
+    "changeDetails": "change"
   },
   "board": {
     "title": "Workshop Board",
@@ -260,7 +261,8 @@
         "switchHere": "Switch Here",
         "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
-        "complete": "Complete"
+        "complete": "Complete",
+        "completeBlocked": "Parts must be issued first"
       },
       "vehicle": {
         "title": "Vehicle",
@@ -275,7 +277,24 @@
         "title": "Parts",
         "request": "Request Part",
         "empty": "No parts requested yet.",
-        "qty": "qty {{qty}}"
+        "qty": "qty {{qty}}",
+        "open": "Open",
+        "blockedHintLabel": "Note on open parts",
+        "blockedHint": "Completing is possible once all parts are issued. Inform the parts desk.",
+        "stagedHint": "Confirm staged parts with “Parts received”, then completing is possible.",
+        "receive": "Parts received",
+        "receiveAria": "Parts received: {{description}}",
+        "receiveToast": {
+          "success": "Parts booked as issued.",
+          "failed": "Could not issue the parts."
+        },
+        "status": {
+          "REQUESTED": "Requested",
+          "PENDING_PICK": "Requested",
+          "STAGED": "Staged",
+          "CONSUMED": "Issued",
+          "CANCELLED": "Cancelled"
+        }
       },
       "media": {
         "title": "Media",
@@ -375,6 +394,11 @@
         "uploaded": "Media uploaded successfully",
         "uploadFailed": "Upload failed",
         "storageFailed": "Upload to storage failed. Please retry."
+      },
+      "complete": {
+        "title": "Complete task?",
+        "message": "The task will be marked done and cannot be reopened.",
+        "confirm": "Yes, complete"
       }
     }
   },
@@ -694,7 +718,9 @@
       "technicianUnassigned": "Technician unassigned",
       "technicianAssignFailed": "Failed to assign technician",
       "vehicleIdentityResolved": "Vehicle identity resolved",
-      "vehicleIdentityResolveFailed": "Failed to resolve vehicle identity"
+      "vehicleIdentityResolveFailed": "Failed to resolve vehicle identity",
+      "costBearerUpdateFailed": "Could not change the cost bearer",
+      "invoicesCreated": "{{count}} invoices created"
     }
   },
   "estimateSend": {
@@ -750,6 +776,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "emailInvalid": "Valid email address required",
     "yearInvalid": "Valid year required",
     "registering": "Registering...",
     "register": "Register",
@@ -1226,7 +1253,9 @@
     "mechanicNotesPlaceholder": "Mechanic observations, measurements, and service notes...",
     "mechanicNotesEmpty": "Add mechanic notes",
     "mechanicNotesAria": "Mechanic notes",
-    "statusAria": "Task status"
+    "statusAria": "Task status",
+    "costBearer": "Cost bearer",
+    "costBearerHint": "The customer sees only their share. Warranty and goodwill go to the set payer."
   },
   "taskLineEditor": {
     "searchPlaceholder": "Search labor or part number...",
@@ -1846,6 +1875,10 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
+    "emailUnavailable": {
+      "title": "Online booking unavailable",
+      "body": "Confirmation codes cannot be sent right now. Please call us."
+    },
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {

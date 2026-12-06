@@ -238,7 +238,7 @@ describe('FinanceModule (e2e)', () => {
             description: 'Snapshot Item',
             quantity: 1,
             unit_price: 100,
-            tax_rate: 0,
+            tax_rate: 20,
           },
         ],
       })

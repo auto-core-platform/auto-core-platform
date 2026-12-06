@@ -12,6 +12,7 @@ export type RegisterPushDevicePayload = components['schemas']['RegisterPushDevic
 export const PUSH_USER_EVENT_TYPES = [
   'CUSTOMER_ESTIMATE_DECIDED',
   'WORKSHOP_TASK_WAITING_CUSTOMER',
+  'WORKSHOP_PART_REQUESTED',
 ] as const satisfies readonly PushUserEventType[]
 
 export const pushKeys = {

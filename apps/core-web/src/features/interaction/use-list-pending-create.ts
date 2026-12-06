@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { DataTablePendingRowMeta } from '@/components/data-table/data-table-states'
 import { getErrorStatus, getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -11,6 +11,9 @@ type Entry<TRow> = {
   /** Set once the server confirmed; the row stays until the list holds data fetched after this moment. */
   settled?: { serverId: string; settledAt: number }
 }
+
+/** A confirmed placeholder never outlives this: a list that does not reload on its own must not keep it loading. */
+export const SETTLED_PENDING_ROW_MAX_MS = 5000
 
 type Options<TPayload, TRow extends { id: string }> = {
   create: (payload: TPayload) => Promise<{ id: string }>
@@ -60,6 +63,22 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     },
     [buildRow, create, describeError, onCreated, patch],
   )
+
+  const oldestSettledAt = entries.reduce<number | undefined>(
+    (oldest, { settled }) => (settled && (oldest === undefined || settled.settledAt < oldest) ? settled.settledAt : oldest),
+    undefined,
+  )
+  useEffect(() => {
+    if (oldestSettledAt === undefined) return
+    const timer = setTimeout(
+      () => {
+        const cutoff = Date.now() - SETTLED_PENDING_ROW_MAX_MS
+        setEntries((current) => current.filter(({ settled }) => !settled || settled.settledAt > cutoff))
+      },
+      Math.max(0, oldestSettledAt + SETTLED_PENDING_ROW_MAX_MS - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [oldestSettledAt])
 
   const dismiss = useCallback((localId: string) => {
     setEntries((current) => current.filter((entry) => entry.row.id !== localId))

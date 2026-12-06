@@ -694,6 +694,20 @@
       "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
     },
     {
+      "operationId": "finance.costBearerPayer.upsert",
+      "owningHook": "useUpsertCostBearerPayer",
+      "sourceFile": "api/useCostBearerPayers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving a payer mapping can be rejected by the server (tenant checks, duplicate default or brand payer); the list shows only the server-confirmed result."
+    },
+    {
+      "operationId": "finance.costBearerPayer.delete",
+      "owningHook": "useDeleteCostBearerPayer",
+      "sourceFile": "api/useCostBearerPayers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Removing a payer mapping changes which customer future warranty or goodwill invoices go to; the list updates only after the server confirms."
+    },
+    {
       "operationId": "webhook-endpoint.create",
       "owningHook": "useCreateWebhookEndpoint",
       "sourceFile": "api/webhook-endpoints.ts",
@@ -727,6 +741,34 @@
       "sourceFile": "api/webhook-endpoints.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
+    },
+    {
+      "operationId": "hr.attendance.correctOrCancel",
+      "owningHook": "useAttendanceEventMutation",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
+    },
+    {
+      "operationId": "platform-tenant.inviteAdmin",
+      "owningHook": "useInvitePlatformTenantAdmin",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
+    },
+    {
+      "operationId": "settings.site.create",
+      "owningHook": "useCreateSite",
+      "sourceFile": "api/site-admin.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating a site is confirmed by the server (code uniqueness, legal entity state); the dialog stays open until the response and the list is refetched."
+    },
+    {
+      "operationId": "settings.site.update",
+      "owningHook": "useUpdateSite",
+      "sourceFile": "api/site-admin.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
     }
   ]
 }

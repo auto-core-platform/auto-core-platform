@@ -160,7 +160,8 @@
     "onePoint": "1 Wert",
     "treadHigh": "Über 12 mm: bitte prüfen",
     "unevenWear": "Ungleichmäßiger Verschleiß",
-    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad."
+    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
+    "changeDetails": "ändern"
   },
   "board": {
     "title": "Werkstattboard",
@@ -260,7 +261,8 @@
         "switchHere": "Hier weitermachen",
         "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
-        "complete": "Abschließen"
+        "complete": "Abschließen",
+        "completeBlocked": "Erst Teile ausgeben lassen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -275,7 +277,24 @@
         "title": "Teile",
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
-        "qty": "Menge {{qty}}"
+        "qty": "Menge {{qty}}",
+        "open": "Offen",
+        "blockedHintLabel": "Hinweis zu offenen Teilen",
+        "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
+        "stagedHint": "Bereitgelegte Teile mit „Teile erhalten“ bestätigen, dann ist Abschließen möglich.",
+        "receive": "Teile erhalten",
+        "receiveAria": "Teile erhalten: {{description}}",
+        "receiveToast": {
+          "success": "Teile als ausgegeben gebucht.",
+          "failed": "Teile konnten nicht ausgegeben werden."
+        },
+        "status": {
+          "REQUESTED": "Angefordert",
+          "PENDING_PICK": "Angefordert",
+          "STAGED": "Bereitgelegt",
+          "CONSUMED": "Ausgegeben",
+          "CANCELLED": "Storniert"
+        }
       },
       "media": {
         "title": "Medien",
@@ -375,6 +394,11 @@
         "uploaded": "Medien erfolgreich hochgeladen",
         "uploadFailed": "Hochladen fehlgeschlagen",
         "storageFailed": "Die Datei konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
+      },
+      "complete": {
+        "title": "Aufgabe abschließen?",
+        "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",
+        "confirm": "Ja, abschließen"
       }
     }
   },
@@ -694,7 +718,9 @@
       "technicianUnassigned": "Mechanikerzuweisung entfernt",
       "technicianAssignFailed": "Mechaniker konnte nicht zugewiesen werden",
       "vehicleIdentityResolved": "Fahrzeugidentität aktualisiert",
-      "vehicleIdentityResolveFailed": "Fahrzeugidentität konnte nicht aktualisiert werden"
+      "vehicleIdentityResolveFailed": "Fahrzeugidentität konnte nicht aktualisiert werden",
+      "costBearerUpdateFailed": "Kostenträger konnte nicht geändert werden",
+      "invoicesCreated": "{{count}} Rechnungen erstellt"
     }
   },
   "estimateSend": {
@@ -750,6 +776,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "required": "Pflichtfeld",
+    "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
     "yearInvalid": "Gültiges Baujahr erforderlich",
     "registering": "Wird registriert…",
     "register": "Registrieren",
@@ -1226,7 +1253,9 @@
     "mechanicNotesPlaceholder": "Beobachtungen, Messwerte und Servicenotizen…",
     "mechanicNotesEmpty": "Mechaniker-Notizen hinzufügen",
     "mechanicNotesAria": "Mechaniker-Notizen",
-    "statusAria": "Aufgabenstatus"
+    "statusAria": "Aufgabenstatus",
+    "costBearer": "Kostenträger",
+    "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger."
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -1846,6 +1875,10 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
+    "emailUnavailable": {
+      "title": "Online-Buchung derzeit nicht möglich",
+      "body": "Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an."
+    },
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {

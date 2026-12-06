@@ -51,6 +51,10 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
     superseded_by: {
       select: { id: true, sku: true },
     },
+    vendorArticles: {
+      where: { tenant_id: tenantId, last_cost: { not: null } },
+      select: { vendor_id: true, last_cost: true, updatedAt: true },
+    },
   } satisfies Prisma.CatalogItemInclude;
 }
 
@@ -89,6 +93,24 @@ interface InventoryContext {
   siteId: string;
 }
 
+const LOCATION_SUBTREE_MAX_DEPTH = 5;
+
+/**
+ * Matches a storage location by id or any ancestor within the depth cap
+ * (warehouse -> zone -> bin). A single relational filter: no per-level queries.
+ */
+function buildLocationSubtreeFilter(
+  locationId: string,
+): Prisma.StorageLocationWhereInput[] {
+  const filters: Prisma.StorageLocationWhereInput[] = [{ id: locationId }];
+  let parentChain: Prisma.StorageLocationWhereInput = { id: locationId };
+  for (let depth = 1; depth < LOCATION_SUBTREE_MAX_DEPTH; depth += 1) {
+    parentChain = { parent: parentChain };
+    filters.push(parentChain);
+  }
+  return filters;
+}
+
 function buildLegacyInventoryWhere(
   tenantId: string,
   siteId: string,
@@ -116,7 +138,7 @@ function buildLegacyInventoryWhere(
           tenant_id: tenantId,
           site_id: siteId,
           type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
-          name: { contains: params.location, mode: 'insensitive' },
+          OR: buildLocationSubtreeFilter(params.location),
         },
       },
     };

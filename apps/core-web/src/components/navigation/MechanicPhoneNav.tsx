@@ -31,6 +31,7 @@ export function MechanicPhoneNav({ onOpenSearch }: { onOpenSearch: () => void })
   return (
     <>
       <PhoneBottomNav
+        alwaysVisible
         start={[
           {
             id: 'my-tasks',

@@ -7,6 +7,11 @@ const OPEN_PAYMENT_STATES = ['PENDING', 'UNKNOWN', 'SETTLED', 'SETTLED_EXTERNAL'
 const OPEN_RECEIPT_STATES = ['PENDING', 'UNKNOWN']
 const CANCELLATION_BLOCKING_STATES = ['PENDING', 'UNKNOWN', 'SIGNED']
 
+/** Workshop invoices are ISSUED, sales-order (counter) invoices FINALIZED; both can be settled. */
+export function isSettleableStatus(status: string): boolean {
+  return status === 'ISSUED' || status === 'FINALIZED'
+}
+
 /** What the settlement actions offer for an invoice: record, reconcile or cancel a fiscal receipt. */
 export function settlementState(
   invoiceStatus: string,
@@ -26,7 +31,7 @@ export function settlementState(
   return {
     hasOpenReceipt,
     signedNormal,
-    showRecord: invoiceStatus === 'ISSUED' && canRecord && !nothingOutstanding,
+    showRecord: isSettleableStatus(invoiceStatus) && canRecord && !nothingOutstanding,
     showReconcile: Boolean(payment && hasOpenReceipt),
     showCancel: invoiceStatus === 'PAID' && Boolean(signedNormal) && !cancellationInFlight,
   }
@@ -40,5 +45,5 @@ export function settlementVisibility(
 ): 'hidden' | 'fiscalOff' | 'actions' {
   if (!canManage) return 'hidden'
   if (rksvMode === 'OFF' || rksvMode === 'UNKNOWN') return 'fiscalOff'
-  return invoiceStatus === 'ISSUED' || invoiceStatus === 'PAID' ? 'actions' : 'hidden'
+  return isSettleableStatus(invoiceStatus) || invoiceStatus === 'PAID' ? 'actions' : 'hidden'
 }

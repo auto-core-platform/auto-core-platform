@@ -2,10 +2,12 @@ import { test, expect } from '@playwright/test'
 import { DE_INVENTORY_TRANSACTION } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { pageOverflow } from './utils/phone-layout'
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories'
 
 const ITEM_ID = 'catalog-demo-1'
 const BIN_ID = 'bin-demo-1'
+const DE_ENUMS_SHRINKAGE = 'Schwund/Diebstahl'
 
 test.describe('Inventory item detail — receive flow (mocked)', () => {
   test('receive stock then shows a purchase receipt ledger row', async ({ page }) => {
@@ -275,6 +277,46 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     await expect(mobileList.getByText(/Bruch\/Beschädigung — Lagerbruch/).first()).toBeVisible()
 
     await testInfo.attach('bestandsbuch-valued-correction-reversal-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1444: WHEN a correction exceeds the bin stock THEN the field names the on-hand quantity at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const item = await setupLedgerMocks(page, { canOverrideValue: false })
+    let posts = 0
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjust`), async (route) => {
+      posts += 1
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 400,
+          code: 'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+          message: 'Adjustment would take the bin below zero.',
+          locationName: 'Demo bin A1',
+          available: '4',
+        }),
+      })
+    })
+    await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+    await page.waitForLoadState('networkidle')
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'Demo bin A1' }).click()
+    await dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-100')
+    await dialog.getByRole('combobox').nth(1).click()
+    await page.getByRole('option', { name: DE_ENUMS_SHRINKAGE }).click()
+    await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(/Am Platz Demo bin A1 liegen nur 4 Stk\./)
+    await expect(dialog).toBeVisible()
+    expect(posts).toBe(1)
+    expect(await pageOverflow(page)).toBe(0)
+    await testInfo.attach('stock-adjust-below-zero-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

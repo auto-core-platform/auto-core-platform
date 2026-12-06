@@ -1,4 +1,5 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
+import { generateId } from '@/lib/id'
 import type { BillLine, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -70,7 +71,8 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     description: line.description,
     quantity: parseFloat(line.quantity),
     unitCost: parseFloat(line.unit_price),
-    taxRate: line.tax_rate,
+    // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
+    taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
   }))
 }
 
@@ -78,9 +80,9 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
   return lines.map((line) => ({
     purchaseOrderItemId: line.purchaseOrderItemId,
     description: line.description.trim(),
-    quantity: line.quantity,
-    unitPrice: line.unitCost,
-    taxRate: line.taxRate,
+    quantity: Number(line.quantity),
+    unitPrice: Number(line.unitCost),
+    taxRate: Number(line.taxRate),
   }))
 }
 
@@ -93,4 +95,31 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
   if (nextLine.unitCost < 0) nextLine.unitCost = 0
   if (nextLine.taxRate < 0) nextLine.taxRate = 0
   return nextLine
+}
+
+export function appendFreeTextLine(currentLines: BillLine[], description: string): BillLine[] {
+  const trimmed = description.trim()
+  if (!trimmed) return currentLines
+  return [
+    ...currentLines,
+    {
+      tempId: generateId(),
+      source: 'manual',
+      description: trimmed,
+      quantity: 1,
+      unitCost: 0,
+      taxRate: DEFAULT_TAX_RATE,
+    },
+  ]
+}
+
+/** A manually added line without a purchase cost must be filled in before saving. */
+export function hasMissingUnitCost(lines: BillLine[]): boolean {
+  return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
+}
+
+/** Purchase cost (EK) of an inventory item; 0 = unknown (never fall back to the retail price). */
+export function purchaseCostOf(item: { cost_price?: number | null }): number {
+  const cost = Number(item.cost_price ?? 0)
+  return Number.isFinite(cost) && cost > 0 ? cost : 0
 }

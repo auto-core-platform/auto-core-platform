@@ -54,10 +54,9 @@ describe('supervision triage ordering', () => {
     });
 
     expect(compareSupervisionTriageCandidates(left, right)).toBeGreaterThan(0);
-    expect(sortSupervisionTriageCandidates([left, right]).map((r) => r.entity_id)).toEqual([
-      'a-proposal',
-      'b-proposal',
-    ]);
+    expect(
+      sortSupervisionTriageCandidates([left, right]).map((r) => r.entity_id),
+    ).toEqual(['a-proposal', 'b-proposal']);
   });
 
   it('paginates with a keyset cursor on the last row sort key', () => {
@@ -93,6 +92,38 @@ describe('supervision triage ordering', () => {
     ).toThrow(InvalidSupervisionTriageCursorError);
   });
 
+  it.each([
+    [
+      'garbage due_at',
+      { due_at: 'garbage', created_at: '2026-01-01T00:00:00.000Z' },
+    ],
+    ['empty due_at', { due_at: '', created_at: '2026-01-01T00:00:00.000Z' }],
+    [
+      'non-canonical due_at',
+      { due_at: '2026-03-01', created_at: '2026-01-01T00:00:00.000Z' },
+    ],
+    ['garbage created_at', { due_at: null, created_at: 'garbage' }],
+    ['empty created_at', { due_at: null, created_at: '' }],
+  ])(
+    'rejects cursor with %s even with same-kind candidates',
+    (_name, dates) => {
+      const raw = Buffer.from(
+        JSON.stringify({ kind: 'OVERDUE_LOANER', entity_id: 'l-1', ...dates }),
+        'utf8',
+      ).toString('base64url');
+      const rows = [
+        item({ kind: 'OVERDUE_LOANER', entity_id: 'l-1' }),
+        item({ kind: 'OVERDUE_LOANER', entity_id: 'l-2' }),
+      ];
+      expect(() => decodeSupervisionTriageCursor(raw)).toThrow(
+        InvalidSupervisionTriageCursorError,
+      );
+      expect(() => paginateSupervisionTriageCandidates(rows, 10, raw)).toThrow(
+        InvalidSupervisionTriageCursorError,
+      );
+    },
+  );
+
   it('round-trips keyset cursors through encode/decode', () => {
     const row = item({
       kind: 'PENDING_APPROVAL',
@@ -106,6 +137,16 @@ describe('supervision triage ordering', () => {
       due_at: '2026-03-01T00:00:00.000Z',
       created_at: '2026-02-01T00:00:00.000Z',
       entity_id: 'p-99',
+    });
+  });
+
+  it('round-trips cursors with null due_at', () => {
+    const raw = encodeSupervisionTriageCursor(
+      item({ kind: 'OVERDUE_LOANER', entity_id: 'l-5', due_at: null }),
+    );
+    expect(decodeSupervisionTriageCursor(raw)).toMatchObject({
+      due_at: null,
+      entity_id: 'l-5',
     });
   });
 });

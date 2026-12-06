@@ -7,6 +7,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   normalizeWorkshopOrder,
+  ORDER_INVOICE_SUMMARY_SELECT,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -52,7 +53,7 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
-  invoice: { select: { id: true, invoice_number: true } },
+  invoices: { select: ORDER_INVOICE_SUMMARY_SELECT },
   loaner_bookings: {
     where: {
       status: {

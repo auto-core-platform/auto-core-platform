@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -18,11 +19,15 @@ import {
 } from '@nestjs/swagger';
 import * as Sentry from '@sentry/node';
 import type { Readable } from 'node:stream';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PdfWorker } from '../common/pdf/index.js';
 import { InvoicesService } from './invoices.service.js';
 import { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js';
-import { InvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
+import {
+  CreateDraftInvoiceResponseDto,
+  InvoiceResponseDto,
+} from '../sales/dto/invoice-response.dto.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
@@ -65,6 +70,7 @@ function toPdfStreamableFile(pdf: InvoicePdfPayload): StreamableFile {
 }
 
 @Controller('invoices')
+@UseGuards(PermissionGuard)
 export class InvoicesController {
   private readonly logger = new Logger(InvoicesController.name);
 
@@ -74,7 +80,7 @@ export class InvoicesController {
   ) {}
 
   @Post('drafts')
-  @ApiCreatedResponse({ type: InvoiceResponseDto })
+  @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createDraft(@Body() dto: CreateDraftInvoiceDto) {
     return this.invoicesService.createDraftInvoice(dto.workshopOrderId);
   }

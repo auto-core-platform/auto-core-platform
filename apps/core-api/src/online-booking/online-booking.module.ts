@@ -9,10 +9,8 @@ import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 import { OnlineBookingController } from './online-booking.controller.js';
 import { OnlineBookingService } from './online-booking.service.js';
 import { OnlineBookingPublicController } from './online-booking-public.controller.js';
-import {
-  NoopOnlineBookingOtpDelivery,
-  OnlineBookingOtpDelivery,
-} from './online-booking-otp.js';
+import { OnlineBookingOtpDelivery } from './online-booking-otp.js';
+import { OutboxOnlineBookingOtpDelivery } from './online-booking-otp-delivery.service.js';
 import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from './online-booking-request-expiry.service.js';
 import { OnlineBookingRequestService } from './online-booking-request.service.js';
@@ -44,10 +42,9 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     OnlineBookingDecisionService,
     OnlineBookingRequestExpiryService,
     OnlineBookingNotificationService,
-    // The OTP mail is not part of N1-5 (confirmation and rejection only); this port stays unbound.
     {
       provide: OnlineBookingOtpDelivery,
-      useClass: NoopOnlineBookingOtpDelivery,
+      useClass: OutboxOnlineBookingOtpDelivery,
     },
   ],
   exports: [

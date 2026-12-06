@@ -93,6 +93,8 @@ export class SalesPickService {
         });
       }
       await this.lockLines(tx, scope, [item.id]);
+      // An invoice finalized while this pick waited for the line lock closes the order.
+      await this.loadOpenOrder(tx, scope, order.id);
 
       const pickedBefore = await this.openQuantityOfLine(tx, item.id);
       if (pickedBefore.add(quantity).gt(item.quantity)) {
@@ -102,63 +104,138 @@ export class SalesPickService {
         });
       }
 
-      const allocations = await this.allocate(
+      const picks = await this.pickLocked(
         tx,
         scope,
-        item.catalog_item_id,
+        { id: item.id, catalog_item_id: item.catalog_item_id },
         quantity,
         params.sourceLocationId,
       );
-      const pickLocationId = await this.ensurePickLocation(tx, scope);
-      const userId = await this.ledger.resolvePrincipalUserId(tx);
-      const picks: PickSalesOrderLineResult['picks'] = [];
-      for (const allocation of allocations) {
-        await this.stockMove.moveWithinSite(
-          {
-            itemId: item.catalog_item_id,
-            fromLocationId: allocation.locationId,
-            toLocationId: pickLocationId,
-            quantity: allocation.quantity,
-          },
-          tx,
-        );
-        const stockId = await this.findPickStockId(
-          tx,
-          scope.tenantId,
-          scope.siteId,
-          item.catalog_item_id,
-          pickLocationId,
-        );
-        await this.atp.reserveOnHand(
-          { stockId, quantity: allocation.quantity },
-          tx,
-        );
-        const created = await tx.salesOrderItemPick.create({
-          data: {
-            tenant_id: scope.tenantId,
-            site_id: scope.siteId,
-            sales_order_item_id: item.id,
-            catalog_item_id: item.catalog_item_id,
-            source_location_id: allocation.locationId,
-            pick_location_id: pickLocationId,
-            quantity: allocation.quantity,
-            user_id: userId,
-          },
-          select: { id: true },
-        });
-        picks.push({
-          id: created.id,
-          sourceLocationId: allocation.locationId,
-          quantity: allocation.quantity.toString(),
-        });
-        await this.atp.reconcileStock(stockId, tx);
-      }
       return {
         itemId: item.id,
         pickedQuantity: pickedBefore.add(quantity).toString(),
         picks,
       };
     });
+  }
+
+  /**
+   * Sets the picked total of lines to absolute quantities in one transaction (the scanner sends totals, not
+   * deltas): under the line locks the difference to the open picked quantity is picked, or the excess is
+   * released to the source bins. Any failing line rolls all back.
+   */
+  async setPickedTotals(
+    orderId: string,
+    totals: ReadonlyMap<string, Prisma.Decimal>,
+  ): Promise<void> {
+    const scope = await this.getScope();
+    await this.prisma.$transaction(async (tx) => {
+      await this.loadOpenOrder(tx, scope, orderId);
+      const lineIds = [...totals.keys()].sort();
+      const items = await tx.salesOrderItem.findMany({
+        where: {
+          id: { in: lineIds },
+          sales_order_id: orderId,
+          tenant_id: scope.tenantId,
+        },
+        select: { id: true, catalog_item_id: true, quantity: true },
+      });
+      if (items.length !== lineIds.length) {
+        throw new NotFoundException('Sales order item not found');
+      }
+      await this.lockLines(tx, scope, lineIds);
+      // An invoice finalized while this request waited for the line locks closes the order.
+      await this.loadOpenOrder(tx, scope, orderId);
+      for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
+        const total = new Decimal(totals.get(item.id) as Prisma.Decimal);
+        if (!item.catalog_item_id) {
+          throw new UnprocessableEntityException({
+            code: 'SALES_PICK_LINE_NOT_PICKABLE',
+            message: 'Only lines with an article can be picked.',
+          });
+        }
+        if (total.gt(item.quantity)) {
+          throw new UnprocessableEntityException({
+            code: 'SALES_PICK_EXCEEDS_LINE',
+            message: 'Pick quantity exceeds the ordered quantity.',
+          });
+        }
+        const before = await this.openQuantityOfLine(tx, item.id);
+        if (total.gt(before)) {
+          await this.pickLocked(
+            tx,
+            scope,
+            { id: item.id, catalog_item_id: item.catalog_item_id },
+            total.sub(before),
+            undefined,
+          );
+        } else if (total.lt(before)) {
+          await this.releaseLine(tx, scope, item.id, total);
+        }
+      }
+    });
+  }
+
+  /** Moves `quantity` of the line's article to the pick location and reserves it; the line is locked. */
+  private async pickLocked(
+    tx: Prisma.TransactionClient,
+    scope: SiteScope,
+    item: { id: string; catalog_item_id: string },
+    quantity: Prisma.Decimal,
+    sourceLocationId: string | undefined,
+  ): Promise<PickSalesOrderLineResult['picks']> {
+    const allocations = await this.allocate(
+      tx,
+      scope,
+      item.catalog_item_id,
+      quantity,
+      sourceLocationId,
+    );
+    const pickLocationId = await this.ensurePickLocation(tx, scope);
+    const userId = await this.ledger.resolvePrincipalUserId(tx);
+    const picks: PickSalesOrderLineResult['picks'] = [];
+    for (const allocation of allocations) {
+      await this.stockMove.moveWithinSite(
+        {
+          itemId: item.catalog_item_id,
+          fromLocationId: allocation.locationId,
+          toLocationId: pickLocationId,
+          quantity: allocation.quantity,
+        },
+        tx,
+      );
+      const stockId = await this.findPickStockId(
+        tx,
+        scope.tenantId,
+        scope.siteId,
+        item.catalog_item_id,
+        pickLocationId,
+      );
+      await this.atp.reserveOnHand(
+        { stockId, quantity: allocation.quantity },
+        tx,
+      );
+      const created = await tx.salesOrderItemPick.create({
+        data: {
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+          sales_order_item_id: item.id,
+          catalog_item_id: item.catalog_item_id,
+          source_location_id: allocation.locationId,
+          pick_location_id: pickLocationId,
+          quantity: allocation.quantity,
+          user_id: userId,
+        },
+        select: { id: true },
+      });
+      picks.push({
+        id: created.id,
+        sourceLocationId: allocation.locationId,
+        quantity: allocation.quantity.toString(),
+      });
+      await this.atp.reconcileStock(stockId, tx);
+    }
+    return picks;
   }
 
   /** "Kommissionierung zurücksetzen": one line, or every line of the order. */

@@ -42,6 +42,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_DISABLED',
   'ONLINE_BOOKING_NOT_FOUND',
   'ONLINE_BOOKING_SLUG_TAKEN',
+  'PLATFORM_TENANT_NOT_FOUND',
+  'PLATFORM_TENANT_INACTIVE',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -85,6 +87,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_502',
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
+  'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -102,6 +105,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PRISMA_P2025',
   'INVOICE_BRANDING_WRITER_DISABLED',
   'INVOICE_PAYMENT_TERMS_MISSING',
+  'INVOICE_ITEM_DESCRIPTION_REQUIRED',
+  'INVOICE_ITEM_QUANTITY_INVALID',
+  'INVOICE_TOTAL_NEGATIVE',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -120,7 +126,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
+  'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'WEBHOOK_ENDPOINT_REVOKED',
+  'EMPLOYEE_USER_ALREADY_LINKED',
+  'EMPLOYEE_USER_NOT_TENANT_MEMBER',
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
   'WARRANTY_CLAIM_CLOSED',
@@ -145,6 +154,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_INVALID',
   'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
   'STOCK_MOVE_CROSS_SITE',
+  // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
+  'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+  'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_LOCATION_NOT_STOCKABLE',
   // AS-5c sales picks (AUT-1203). The sales order screen shows the message inline.
   'SALES_PICK_INVALID_QUANTITY',
   'SALES_PICK_LINE_NOT_PICKABLE',
@@ -158,6 +171,17 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
+  'SITE_CODE_TAKEN',
+  'SITE_DEACTIVATION_BLOCKED',
+  // The mechanic task detail names the open part lines; the complete button is disabled with the same gate.
+  'MECHANIC_TASK_PARTS_OPEN',
+  // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
+  'LEAVE_END_BEFORE_START',
+  'LEAVE_SPANS_TWO_YEARS',
+  'LEAVE_NO_WORKDAYS',
+  'LEAVE_OVERLAP',
+  'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -179,6 +203,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_HAS_VEHICLE_PARTIES',
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
+  'ATTENDANCE_SEQUENCE_INVALID',
+  'ATTENDANCE_NOTE_REQUIRED',
+  'ATTENDANCE_EVENT_NOT_FOUND',
+  'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
@@ -236,6 +264,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'BANK_RECONCILIATION_CONFLICT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
+  'FISCAL_LOCK_DATE_MUST_BE_PAST',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -252,6 +281,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ACP_RKSV_UNAVAILABLE',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
+  'PURCHASE_ORDER_COMPLETED_READ_ONLY',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
   'SETTLEMENT_NOTHING_OUTSTANDING',
@@ -528,9 +558,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SAVED_VIEW_DUPLICATE',
   'SAVED_VIEW_INVALID',
   'ALREADY_IMPORTED',
+  // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
+  'PURCHASE_INVOICE_DUPLICATE_NUMBER',
   // Stocktake gates (AUT-1196).
   'INVENTORY_COUNT_INVALID_STATE',
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
+  // Overlapping stocktakes (AUT-2111).
+  'INVENTORY_COUNT_OVERLAP',
+  'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -580,6 +615,10 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
+  MECHANIC_TASK_PARTS_OPEN: ['parts'],
+  LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
   // Tells the client which undo gate refused, using a stable blocked-reason key.
@@ -592,8 +631,17 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the bin and its on-hand quantity so the client can say how much is left.
+  STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
+    'sku',
+    'locationCode',
+    'blockedLines',
+  ],
+  // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
+  INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
     'sku',
     'locationCode',
     'blockedLines',

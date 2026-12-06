@@ -14,6 +14,7 @@ export const DE_VEHICLES = {
     model: vehiclesDe.dialog.model,
     year: vehiclesDe.dialog.year,
     create: vehiclesDe.dialog.create,
+    saveFailed: vehiclesDe.dialog.saveFailed,
   },
   detail: {
     vehicleInfo: vehiclesDe.detail.vehicleInfo,

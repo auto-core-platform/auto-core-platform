@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { Employee } from '@/api/employees'
 import { useCreateEmployee, useDeleteEmployee, useEmployees, useUpdateEmployee } from '@/api/employees'
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
+import { useTenantMembers } from '@/api/tenant-members'
 import deHr from '../../../../../locales/de/hr.json'
 import { can } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
@@ -87,6 +88,10 @@ vi.mock('@/api/employees', () => ({
   useUpdateEmployee: vi.fn(),
 }))
 
+vi.mock('@/api/tenant-members', () => ({
+  useTenantMembers: vi.fn(),
+}))
+
 vi.mock('@/api/hr', () => ({
   usePatchLeaveBalance: vi.fn(),
   useEmployeeWorkSchedule: vi.fn(),
@@ -126,7 +131,25 @@ function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES') {
   )
 }
 
+const memberFixture = {
+  id: 'member-1',
+  tenantId: 'tenant-1',
+  userId: 'user-uuid-1',
+  email: 'ada@example.com',
+  firstName: 'Ada',
+  lastName: 'Lovelace',
+  role: 'TECH',
+  isActive: true,
+  createdAt: '2024-03-01T00:00:00.000Z',
+  updatedAt: '2024-03-01T00:00:00.000Z',
+}
+
 beforeEach(() => {
+  vi.mocked(useTenantMembers).mockReturnValue({
+    data: { data: [memberFixture], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } },
+    isLoading: false,
+    isError: false,
+  } as unknown as ReturnType<typeof useTenantMembers>)
   vi.mocked(useEmployees).mockReturnValue({
     data: {
       data: [employeeFixture],
@@ -182,7 +205,74 @@ describe('EmployeeTable', () => {
     expect(screen.getByLabelText(hireDateAria('Ada Lovelace'))).toHaveValue('2024-03-01')
     expect(screen.getByLabelText(leaveMinAria('Ada Lovelace'))).toHaveValue(HR_TEST_ANNUAL_LEAVE_MINUTES)
     expect(screen.getByText(/11330/)).toBeInTheDocument()
-    expect(screen.getByText('user-uuid-1')).toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace (ada@example.com)')).toBeInTheDocument()
+    expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
+  })
+
+  it('shows a visible hint for a mechanic without a linked account', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, userId: null }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText(deHr.employees.notLinked)).toBeInTheDocument()
+    expect(screen.getByTestId('employee-account-row-warning')).toHaveTextContent(deHr.employees.account.mechanicShort)
+  })
+
+  it('does not load accounts for roles without HR edit access and never shows a UUID', () => {
+    vi.mocked(useTenantMembers).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useTenantMembers>)
+    renderEmployeeTable('SALES')
+
+    expect(vi.mocked(useTenantMembers)).toHaveBeenCalledWith(expect.anything(), { enabled: false })
+    expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.account.linked)).toBeInTheDocument()
+  })
+
+  it('tapping the employee name opens the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
+  it('the row menu lists Details and opens the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace (ada@example.com)'))
+    fireEvent.click(await screen.findByRole('button', { name: deHr.employees.details }))
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
+  it('OWNER renames via the pencil without opening the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.rename }))
+    const input = screen.getByLabelText(deHr.employees.rename)
+    fireEvent.change(input, { target: { value: 'Ada King' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { name: 'Ada King' } })
+    })
+    expect(screen.queryByLabelText(deHr.employees.detailSheet.carryoverAria)).not.toBeInTheDocument()
+  })
+
+  it('SALES sees the name as detail link without rename', () => {
+    renderEmployeeTable('SALES')
+
+    expect(screen.getByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.employees.rename })).not.toBeInTheDocument()
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (role) => {

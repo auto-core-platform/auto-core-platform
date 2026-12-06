@@ -9,6 +9,7 @@ import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
   useCreatePlatformTenant,
+  useInvitePlatformTenantAdmin,
   usePlatformTenants,
   useUpdatePlatformTenant,
 } from '@/api/platform-tenants'
@@ -26,7 +27,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -40,17 +40,19 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
 
 type TenantFormState = {
   name: string
   slug: string
-  isActive: 'ACTIVE' | 'INACTIVE'
+  adminEmail: string
 }
 
 const defaultTenantFormState: TenantFormState = {
   name: '',
   slug: '',
-  isActive: 'ACTIVE',
+  adminEmail: '',
 }
 
 function normalizeSearch(value: string) {
@@ -104,33 +106,23 @@ function toEditFormState(tenant: PlatformTenant): TenantFormState {
   return {
     name: tenant.name,
     slug: tenant.slug,
-    isActive: tenant.isActive ? 'ACTIVE' : 'INACTIVE',
+    adminEmail: '',
   }
 }
 
-export default function PlatformTenantsPage() {
-  const { t } = useTranslation('platform')
-  useEffect(() => {
-    void ensureNamespaceLoaded('platform')
-  }, [])
+type TenantTableQuery = {
+  search?: string
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
+  pageSize: number
+  page: number
+}
 
-  const sessionQuery = useAuthSession()
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
-    includeInactive: true,
-    limit: 100,
-  })
-  const createMutation = useCreatePlatformTenant()
-  const updateMutation = useUpdatePlatformTenant()
-
-  const [createOpen, setCreateOpen] = React.useState(false)
-  const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
-  const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const [sheetOpen, setSheetOpen] = React.useState(false)
-
-  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-
+function usePagedTenants(
+  tenants: PlatformTenant[],
+  queryParams: TenantTableQuery,
+  setPagination: React.Dispatch<React.SetStateAction<{ pageIndex: number; pageSize: number }>>,
+) {
   const filteredTenants = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
     return tenants.filter((tenant) => matchesTenantSearch(tenant, term))
@@ -156,6 +148,76 @@ export default function PlatformTenantsPage() {
 
   const pageStart = (currentPage - 1) * pageSize
   const pagedTenants = sortedTenants.slice(pageStart, pageStart + pageSize)
+
+  return { pagedTenants, pageCount }
+}
+
+function TenantStatusRow({
+  tenant,
+  isPending,
+  onConfirm,
+}: {
+  tenant: PlatformTenant
+  isPending: boolean
+  onConfirm: (nextIsActive: boolean) => Promise<boolean>
+}) {
+  const { t } = useTranslation('platform')
+  return (
+    <div className='mt-6 flex items-center justify-between gap-3 border-t border-border pt-4'>
+      <span className='text-sm text-muted-foreground'>
+        {t('tenants.form.status')}: {tenant.isActive ? t('tenants.form.statusActive') : t('tenants.form.statusInactive')}
+      </span>
+      <TenantStatusAction tenant={tenant} isPending={isPending} onConfirm={onConfirm} />
+    </div>
+  )
+}
+
+function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
+  return tenants.find((tenant) => tenant.id === selected?.id) ?? selected
+}
+
+function TenantsLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('platform')
+  if (!error) return null
+
+  return (
+    <div className='rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
+      <div className='flex items-center justify-between gap-4'>
+        <span>{getErrorMessage(error, t('tenants.loadFailed'))}</span>
+        <Button variant='outline' size='sm' onClick={onRetry}>
+          {t('tenants.retry')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export default function PlatformTenantsPage() {
+  const { t } = useTranslation('platform')
+  useEffect(() => {
+    void ensureNamespaceLoaded('platform')
+  }, [])
+
+  const sessionQuery = useAuthSession()
+  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
+    includeInactive: true,
+    limit: 100,
+  })
+  const createMutation = useCreatePlatformTenant()
+  const updateMutation = useUpdatePlatformTenant()
+  const inviteMutation = useInvitePlatformTenantAdmin()
+
+  const [createOpen, setCreateOpen] = React.useState(false)
+  const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
+  const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [sheetOpen, setSheetOpen] = React.useState(false)
+
+  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const detailTenant = resolveDetailTenant(tenants, selectedTenant)
+
+  const { pagedTenants, pageCount } = usePagedTenants(tenants, queryParams, setPagination)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
@@ -192,43 +254,70 @@ export default function PlatformTenantsPage() {
     return <Navigate to='/dashboard' replace />
   }
 
+  const inviteFirstAdmin = async (tenantId: string, email: string) => {
+    try {
+      await inviteMutation.mutateAsync({ id: tenantId, data: { email, role: 'ADMIN' } })
+      toast.success(t('tenants.toast.invited'))
+    } catch (inviteError: unknown) {
+      toast.error(getErrorMessage(inviteError, t('tenants.toast.createdInviteFailed')))
+    }
+  }
+
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
 
     try {
-      await createMutation.mutateAsync({
+      const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
         slug: createFormState.slug.trim().toLowerCase(),
       })
       toast.success(t('tenants.toast.created'))
+      const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
       setCreateOpen(false)
+      setSelectedTenant(created)
+      setEditFormState(toEditFormState(created))
+      setSheetOpen(true)
+      if (adminEmail) {
+        await inviteFirstAdmin(created.id, adminEmail)
+      }
     } catch (createError: unknown) {
       toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
     }
   }
 
-  const handleSaveTenant = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!selectedTenant) return
+  const saveTenant = async (
+    data: { name?: string; slug?: string; isActive?: boolean },
+    successMessage: string,
+  ) => {
+    if (!selectedTenant) return false
 
     try {
-      const updatedTenant = await updateMutation.mutateAsync({
-        id: selectedTenant.id,
-        data: {
-          name: editFormState.name.trim(),
-          slug: editFormState.slug.trim().toLowerCase(),
-          isActive: editFormState.isActive === 'ACTIVE',
-        },
-      })
+      const updatedTenant = await updateMutation.mutateAsync({ id: selectedTenant.id, data })
 
-      toast.success(t('tenants.toast.updated'))
+      toast.success(successMessage)
       setSelectedTenant(updatedTenant)
       setEditFormState(toEditFormState(updatedTenant))
+      return true
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('tenants.toast.updateFailed')))
+      return false
     }
   }
+
+  const handleSaveTenant = async (event: React.FormEvent) => {
+    event.preventDefault()
+    await saveTenant(
+      { name: editFormState.name.trim(), slug: editFormState.slug.trim().toLowerCase() },
+      t('tenants.toast.updated'),
+    )
+  }
+
+  const handleStatusChange = (nextIsActive: boolean) =>
+    saveTenant(
+      { isActive: nextIsActive },
+      nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
+    )
 
   return (
     <div className='space-y-6'>
@@ -242,16 +331,7 @@ export default function PlatformTenantsPage() {
         }
       />
 
-      {error ? (
-        <div className='rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
-          <div className='flex items-center justify-between gap-4'>
-            <span>{getErrorMessage(error, t('tenants.loadFailed'))}</span>
-            <Button variant='outline' size='sm' onClick={() => void refetch()}>
-              {t('tenants.retry')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <TenantsLoadError error={error} onRetry={() => void refetch()} />
 
       <DataTable
         columns={columns}
@@ -307,6 +387,19 @@ export default function PlatformTenantsPage() {
               />
             </div>
 
+            <div className='space-y-2'>
+              <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
+              <Input
+                id='tenant-admin-email'
+                type='email'
+                value={createFormState.adminEmail}
+                onChange={(event) => setCreateFormState((previous) => ({
+                  ...previous,
+                  adminEmail: event.target.value,
+                }))}
+              />
+            </div>
+
             <DialogFooter>
               <Button type='submit' disabled={createMutation.isPending}>
                 {t('tenants.createDialog.submit')}
@@ -325,7 +418,7 @@ export default function PlatformTenantsPage() {
             </SheetDescription>
           </SheetHeader>
 
-          {selectedTenant ? (
+          {detailTenant ? (
             <form onSubmit={handleSaveTenant} className='space-y-4'>
               <div className='space-y-2'>
                 <Label htmlFor='tenant-edit-name'>{t('tenants.form.name')}</Label>
@@ -353,27 +446,8 @@ export default function PlatformTenantsPage() {
                 />
               </div>
 
-              <div className='space-y-2'>
-                <Label htmlFor='tenant-edit-status'>{t('tenants.form.status')}</Label>
-                <Select
-                  value={editFormState.isActive}
-                  onValueChange={(nextStatus) => setEditFormState((previous) => ({
-                    ...previous,
-                    isActive: nextStatus as 'ACTIVE' | 'INACTIVE',
-                  }))}
-                >
-                  <SelectTrigger id='tenant-edit-status'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='ACTIVE'>{t('tenants.form.statusActive')}</SelectItem>
-                    <SelectItem value='INACTIVE'>{t('tenants.form.statusInactive')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
-                {t('tenants.editSheet.currentMembers', { count: selectedTenant.memberCount })}
+                {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
               </div>
 
               <SheetFooter>
@@ -383,6 +457,15 @@ export default function PlatformTenantsPage() {
               </SheetFooter>
             </form>
           ) : null}
+
+          {selectedTenant ? (
+            <TenantStatusRow
+              tenant={detailTenant ?? selectedTenant}
+              isPending={updateMutation.isPending}
+              onConfirm={handleStatusChange}
+            />
+          ) : null}
+          {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
         </SheetContent>
       </Sheet>
     </div>

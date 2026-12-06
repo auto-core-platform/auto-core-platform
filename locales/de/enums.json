@@ -66,6 +66,9 @@
     "WAITING": "Wartend",
     "NO_PARTS": "Keine Teile",
     "REQUESTED": "Angefragt",
+    "PENDING_PICK": "Zu kommissionieren",
+    "STAGED": "Bereitgelegt",
+    "CONSUMED": "Verbaut",
     "APPROVED": "Freigegeben",
     "SHIPPED": "Versendet",
     "REJECTED": "Abgelehnt",
@@ -174,7 +177,8 @@
   "attendanceSource": {
     "SELF": "Selbst",
     "MANAGER": "Vorgesetzter",
-    "AUTO_SHIFT_CLOSE": "Automatischer Schichtabschluss"
+    "AUTO_SHIFT_CLOSE": "Automatischer Schichtabschluss",
+    "CORRECTION": "Korrektur"
   },
   "agent": {
     "genericName": "Agent"

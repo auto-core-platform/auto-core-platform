@@ -5,6 +5,7 @@ import type { HttpError } from '@/lib/error-utils'
 import { employeeKeys } from './employees'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
+import { mechanicQueueKeys } from './mechanic'
 import { workshopKeys } from './workshop'
 
 const HR_API = '/api/hr'
@@ -15,6 +16,8 @@ export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
+export type CancelAttendancePayload = components['schemas']['CancelHrAttendanceDto']
+export type CorrectAttendancePayload = components['schemas']['CorrectHrAttendanceDto']
 export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
 export type CreateLeavePayload = components['schemas']['CreateMyLeaveDto']
 export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLeaveDto']
@@ -191,7 +194,13 @@ export function usePunchClock() {
       })
       return parseHrResponse<PunchResponse>(response)
     },
-    onSuccess: () => invalidateHrQueries(queryClient),
+    // AUT-1478: leaving/pausing closes open task time server-side.
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateHrQueries(queryClient),
+        queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
+      ])
+    },
   })
 }
 
@@ -209,6 +218,31 @@ export function usePunchEmployeeClock() {
     },
     onSuccess: () => invalidateHrQueries(queryClient),
   })
+}
+
+function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct') {
+  const queryClient = useQueryClient()
+
+  return useMutation<PunchResponse, HrApiError, { eventId: string; payload: TPayload }>({
+    mutationKey: ['hr', 'attendance-event', action],
+    mutationFn: async ({ eventId, payload }) => {
+      const response = await fetchWithAuth(`${HR_API}/attendance/${eventId}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      return parseHrResponse<PunchResponse>(response)
+    },
+    onSuccess: () => invalidateHrQueries(queryClient),
+  })
+}
+
+export function useCancelAttendanceEvent() {
+  return useAttendanceEventMutation<CancelAttendancePayload>('cancel')
+}
+
+export function useCorrectAttendanceEvent() {
+  return useAttendanceEventMutation<CorrectAttendancePayload>('correct')
 }
 
 export function useCreateLeave() {

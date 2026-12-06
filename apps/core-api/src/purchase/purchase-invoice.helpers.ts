@@ -37,6 +37,13 @@ export function aggregatePoItemTotals(
 
   for (const line of items) {
     if (!line.purchaseOrderItemId) continue;
+    if (!(line.quantity > 0)) {
+      throw new BadRequestException({
+        code: 'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+        message:
+          'The quantity of a line with a purchase order item must be greater than 0.',
+      });
+    }
     const currentTotal = poItemTotals.get(line.purchaseOrderItemId) ?? 0;
     poItemTotals.set(line.purchaseOrderItemId, currentTotal + line.quantity);
   }
@@ -96,4 +103,9 @@ export function validatePoItemsAvailability(
       );
     }
   }
+}
+
+/** Case- and whitespace-insensitive form of a vendor's own bill number (AUT-1524). */
+export function normalizeVendorInvoiceNumber(value: string): string {
+  return value.replace(/\s+/g, '').toLowerCase();
 }

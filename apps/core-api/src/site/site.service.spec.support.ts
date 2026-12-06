@@ -28,6 +28,7 @@ export function createPrismaMock() {
       findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       delete: jest.fn(),
     },
     siteMembership: {
@@ -61,6 +62,11 @@ export function createPrismaMock() {
     inventoryStock: {
       count: jest.fn(),
     },
+    workshopOrder: { count: jest.fn().mockResolvedValue(0) },
+    salesOrder: { count: jest.fn().mockResolvedValue(0) },
+    purchaseOrder: { count: jest.fn().mockResolvedValue(0) },
+    vehiclePurchase: { count: jest.fn().mockResolvedValue(0) },
+    vehicleSale: { count: jest.fn().mockResolvedValue(0) },
     stockTransfer: {
       count: jest.fn(),
     },
@@ -68,6 +74,7 @@ export function createPrismaMock() {
       upsert: jest.fn(),
     },
     user: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),

@@ -9,7 +9,7 @@ import { TyreLabelScanButton } from '@/features/tyre-qr/TyreLabelScanButton'
 import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
-import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
+import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
@@ -89,16 +89,10 @@ export default function TyreStorageListPage() {
   const actionContext = useMemo(
     () => ({
       exportDueCsv,
-      openCreate: () => {
-        if (!customerFilter?.id) {
-          toast.error(t('tyreStorage.list.selectCustomerToCreate'))
-          return
-        }
-        setCreateOpen(true)
-      },
+      openCreate: () => setCreateOpen(true),
       setViewMode,
     }),
-    [customerFilter?.id, exportDueCsv, setCreateOpen, setViewMode, t],
+    [exportDueCsv, setCreateOpen, setViewMode],
   )
   const listActions = useMemo(
     () => [exportAction, createAction, showAllAction, showDueAction],
@@ -106,10 +100,10 @@ export default function TyreStorageListPage() {
   )
   const dispatchListAction = useCallback((actionId: string) => {
     const action = listActions.find((item) => item.id === actionId)
-    if (!action) return false
+    if (!action || !action.isAllowed(access)) return false
     executeEntityAction(action, actionRecord, actionContext)
     return true
-  }, [actionContext, actionRecord, listActions])
+  }, [access, actionContext, actionRecord, listActions])
   useActionParamDispatch(dispatchListAction)
 
   return (
@@ -196,10 +190,10 @@ export default function TyreStorageListPage() {
         />
       </TyreStorageListResults>
 
-      <TyreSetFormDialog
+      <TyreSetEinlagernFlow
         open={createOpen}
         onOpenChange={setCreateOpen}
-        customerId={customerFilter?.id ?? ''}
+        customerId={customerFilter?.id}
       />
     </div>
   )

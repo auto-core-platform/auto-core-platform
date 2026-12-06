@@ -21,6 +21,7 @@
     "saving": "Speichern…",
     "saved": "Alle Änderungen gespeichert",
     "error": "Speichern fehlgeschlagen",
+    "invalid": "Nicht gespeichert – Eingaben prüfen",
     "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung."
   },
   "appVersion": {
@@ -427,7 +428,8 @@
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
-    "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben."
+    "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
@@ -474,6 +476,9 @@
       "calculateFailed": "NoVA-Berechnung fehlgeschlagen"
     },
     "purchaseInvoices": {
+      "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
+      "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
+      "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
     },
     "purchaseOrders": {
@@ -516,6 +521,7 @@
         "saveDiagnosticsFailed": "Diagnose konnte nicht gespeichert werden",
         "submitFindingFailed": "Feststellung konnte nicht gesendet werden",
         "requestPartFailed": "Teileanfrage konnte nicht gesendet werden",
+        "receivePartFailed": "Teile konnten nicht ausgegeben werden",
         "getUploadPolicyFailed": "Upload-Richtlinie konnte nicht geladen werden",
         "saveMediaFailed": "Medien konnten nicht gespeichert werden",
         "uploadVoiceNoteFailed": "Sprachnotiz konnte nicht hochgeladen werden"

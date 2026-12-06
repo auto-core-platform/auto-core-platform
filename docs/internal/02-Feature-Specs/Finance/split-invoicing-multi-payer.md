@@ -264,6 +264,12 @@ All eleven AUT-646 questions are decided in Product Decisions 1–10: payer mode
 - [ADR-0031: Migration hard cutover](../../01-ADR/2026-10-19-incadea-migration-hard-cutover.md); [canonical migration CSV](../Platform/migration-csv-format.md).
 - Inspected target boundaries: `apps/core-api/prisma/schema.prisma` (Invoice, WorkshopOrder, WorkshopTask, WorkshopTaskLineItem) and `apps/core-api/src/workshop/workshop.controller.ts` (existing create-invoice route).
 
+## Implementation Status (AUT-640)
+
+Implemented: flag `FinanceSettings.split_invoicing_enabled` (OWNER-only, audited, not MCP-changeable); `CostBearerPayer` mapping (default or per brand, optional labor price group) managed under `/finance/cost-bearer-payers`; task-level cost bearer in the workshop task list; API-level line cost bearer and goodwill customer share; one draft invoice per (cost bearer, payer); internal work only as a computed settlement summary; estimates show only the customer share; MCP draft proposal refuses split orders (`SPLIT_INVOICING_USE_APP`).
+
+Known limits: no line-level bearer/share UI yet (API only); labor price group is not selectable in the web UI; internal settlement is not persisted and posts no parts issue; the checkout UI handles one active invoice, further drafts are issued from the invoice list; the warranty claim is stored on the invoice but not printed on the PDF.
+
 ## Linear Tracking
 
 | Field | Value |

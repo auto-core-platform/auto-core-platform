@@ -79,7 +79,9 @@
       "title": "Fiskalsteuerung",
       "lockDate": "Sperrdatum",
       "lockDateHint": "Buchungen an oder vor diesem Datum können nicht mehr geändert werden.",
-      "lockDateCannotRewind": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden."
+      "lockDateCannotRewind": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
+      "lockDateNotPast": "Das Sperrdatum muss vor heute liegen.",
+      "previousMonthEnd": "Ende Vormonat"
     },
     "invoicing": {
       "title": "Rechnungsnummern",
@@ -94,7 +96,35 @@
     "lockDialog": {
       "title": "Fiskalsperre bestätigen",
       "description": "Wenn Sie das Sperrdatum setzen oder auf ein späteres Datum verschieben, können Buchungen bis einschließlich diesem Datum dauerhaft nicht mehr geändert werden. Das kann abgeschlossene Auswertungen betreffen. Möchten Sie fortfahren?",
+      "lockedUntil": "Alle Buchungen bis einschließlich {{date}} werden dauerhaft gesperrt.",
       "confirm": "Sperre bestätigen"
+    },
+    "splitInvoicing": {
+      "title": "Geteilte Rechnungen",
+      "toggle": "Nach Kostenträger teilen",
+      "toggleHint": "Pro Kostenträger und Empfänger entsteht eine eigene Rechnung mit eigener Nummer. Interne Arbeit bekommt keine Rechnung. Nur der Inhaber kann das ändern.",
+      "ownerOnly": "Nur Inhaber",
+      "payers": {
+        "title": "Empfänger Garantie und Kulanz",
+        "info": "Diesen Empfänger (z. B. Importeur) bekommen Garantie- und Kulanzpositionen. Eine Marke hat Vorrang vor „Alle Marken“. Ohne Empfänger ist die Rechnung gesperrt.",
+        "bearer": "Kostenträger",
+        "brand": "Marke",
+        "allBrands": "Alle Marken",
+        "payer": "Empfänger",
+        "payerNone": "Empfänger wählen",
+        "payerSearch": "Kunde suchen…",
+        "payerLoading": "Suche…",
+        "payerEmpty": "Kein Kunde gefunden",
+        "payerClear": "Empfänger entfernen",
+        "payerAria": "Empfänger",
+        "add": "Speichern",
+        "remove": "Entfernen",
+        "empty": "Noch kein Empfänger hinterlegt.",
+        "saved": "Empfänger gespeichert",
+        "saveFailed": "Empfänger konnte nicht gespeichert werden",
+        "removed": "Empfänger entfernt",
+        "removeFailed": "Empfänger konnte nicht entfernt werden"
+      }
     }
   },
   "revenueGroups": {
@@ -476,7 +506,20 @@
         "FAILED": "Fehlgeschlagen"
       }
     },
-    "heading": "Integrationen"
+    "heading": "Integrationen",
+    "duplicates": {
+      "heading": "Mögliche Doppelbuchungen",
+      "infoLabel": "Hinweise zu Doppelbuchungen",
+      "info": "Nur zur Prüfung. Korrigieren Sie über eine normale Stornierung oder Umlagern.",
+      "empty": "Keine Doppelbuchungen.",
+      "loadFailed": "Doppelbuchungen konnten nicht geladen werden",
+      "booked": "Gebucht",
+      "earlier": "Vorher",
+      "ledger": "Lagerbuch",
+      "operations": {
+        "TransferArticle": "Umlagern"
+      }
+    }
   },
   "auditLogs": {
     "filters": {
@@ -892,7 +935,46 @@
       "added": "Standortzuordnung hinzugefügt",
       "addFailed": "Standortzuordnung konnte nicht hinzugefügt werden",
       "removed": "Standortzuordnung entfernt",
-      "removeFailed": "Standortzuordnung konnte nicht entfernt werden"
+      "removeFailed": "Standortzuordnung konnte nicht entfernt werden",
+      "created": "Standort angelegt. Jetzt Mitglieder zuordnen.",
+      "createFailed": "Standort konnte nicht angelegt werden",
+      "updated": "Standort gespeichert",
+      "updateFailed": "Standort konnte nicht gespeichert werden",
+      "deactivated": "Standort deaktiviert",
+      "reactivated": "Standort aktiviert",
+      "deactivateFailed": "Status konnte nicht geändert werden",
+      "codeTaken": "Dieser Code ist bereits vergeben."
+    },
+    "createButton": "+ Standort",
+    "edit": "Bearbeiten",
+    "deactivate": "Deaktivieren",
+    "reactivate": "Aktivieren",
+    "dialog": {
+      "createTitle": "Standort anlegen",
+      "editTitle": "Standort bearbeiten",
+      "legalEntity": "Rechtsträger",
+      "legalEntityPlaceholder": "Rechtsträger wählen",
+      "code": "Code",
+      "name": "Name",
+      "street": "Straße",
+      "zip": "PLZ",
+      "city": "Ort",
+      "region": "Bundesland (Feiertage)",
+      "regionNone": "Keines",
+      "more": "Weitere Angaben",
+      "timezone": "Zeitzone",
+      "holidayCountry": "Feiertagsland",
+      "countryAt": "Österreich",
+      "countryDe": "Deutschland",
+      "cancel": "Abbrechen",
+      "create": "Anlegen",
+      "save": "Speichern",
+      "srSummary": "Danach Mitglieder zuordnen."
+    },
+    "deactivateDialog": {
+      "title": "{{name}} deaktivieren?",
+      "confirm": "Deaktivieren",
+      "consequence": "Nicht möglich, solange offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge am Standort sind."
     }
   },
   "bays": {
@@ -1737,6 +1819,9 @@
       },
       "WORKSHOP_TASK_WAITING_CUSTOMER": {
         "label": "Wartet auf den Kunden"
+      },
+      "WORKSHOP_PART_REQUESTED": {
+        "label": "Teil angefordert"
       }
     },
     "quietHours": {
@@ -1827,6 +1912,8 @@
   "onlineBooking": {
     "enabled": "Online-Buchung aktiv",
     "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
+    "emailOff": "E-Mail-Versand aus – Kunden erhalten keinen Code",
+    "emailOffHint": "Ohne E-Mail-Versand erhalten Kunden keinen Bestätigungscode. Online-Buchung funktioniert dann nicht.",
     "loadFailed": "Online-Buchung konnte nicht geladen werden.",
     "saveFailed": "Speichern fehlgeschlagen.",
     "link": {
