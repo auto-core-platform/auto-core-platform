@@ -49,6 +49,22 @@
       "public": true,
       "params": []
     },
+    "ATTENDANCE_EVENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_EVENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ATTENDANCE_SEQUENCE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
       "params": []
@@ -361,6 +377,14 @@
     },
     "CONTRACT_VERSION_UNSUPPORTED": {
       "public": true,
+      "params": []
+    },
+    "COST_BEARER_PAYER_AMBIGUOUS": {
+      "public": false,
+      "params": []
+    },
+    "COST_BEARER_PAYER_MISSING": {
+      "public": false,
       "params": []
     },
     "CREDIT_DATE_IN_FUTURE": {
@@ -1443,6 +1467,14 @@
       "public": false,
       "params": []
     },
+    "INVOICE_ITEM_DESCRIPTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_ITEM_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_NOT_DRAFT": {
       "public": false,
       "params": []
@@ -1453,6 +1485,10 @@
     },
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": {
       "public": false,
+      "params": []
+    },
+    "INVOICE_TOTAL_NEGATIVE": {
+      "public": true,
       "params": []
     },
     "LABOR_CATEGORY_UNKNOWN": {
@@ -1740,6 +1776,12 @@
     "MEASUREMENT_CONFLICT": {
       "public": true,
       "params": []
+    },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
     },
     "MESSAGE_INCOMPLETE": {
       "public": false,
@@ -2029,7 +2071,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DUPLICATE_NUMBER": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_COMPLETED_READ_ONLY": {
       "public": true,
       "params": []
     },
@@ -2318,6 +2368,14 @@
       "params": []
     },
     "SOURCE_DOCUMENT_REQUIRED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_DISABLED": {
+      "public": false,
+      "params": []
+    },
+    "SPLIT_INVOICING_USE_APP": {
       "public": false,
       "params": []
     },

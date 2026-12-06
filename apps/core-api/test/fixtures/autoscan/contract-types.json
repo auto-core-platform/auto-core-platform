@@ -823,6 +823,241 @@
     "FinishInventoryAcquisitionResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "Vendor": {
+      "sequence": ["Number", "Name", "OrderTypes"],
+      "mandatory": ["Number", "Name"]
+    },
+    "ArticleAcceptingLineItem": {
+      "sequence": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Article",
+        "Id",
+        "ReferenceNumber",
+        "DeliveryType",
+        "AdditionalInfo",
+        "SortValue",
+        "StoragesToPut",
+        "Lot",
+        "HasTargetQuantity"
+      ],
+      "mandatory": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Article",
+        "Id",
+        "ReferenceNumber",
+        "DeliveryType",
+        "AdditionalInfo",
+        "SortValue",
+        "StoragesToPut",
+        "HasTargetQuantity"
+      ],
+      "children": {
+        "Article": "LineItemArticleInfo",
+        "StoragesToPut": "ArrayOfLineItemStorageInfo"
+      }
+    },
+    "ArrayOfArticleAcceptingLineItem": {
+      "sequence": ["ArticleAcceptingLineItem"],
+      "mandatory": ["ArticleAcceptingLineItem"],
+      "children": {
+        "ArticleAcceptingLineItem": "ArticleAcceptingLineItem"
+      }
+    },
+    "ArticleAcceptingContainer": {
+      "sequence": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "Vendor",
+        "VendorShipmentNumber",
+        "DeliveryDate",
+        "PostingDate",
+        "DocumentDate",
+        "ArticleAcceptingLineItems",
+        "EnableAddingOfNewArticles",
+        "SortDirection",
+        "RequiresFinish",
+        "Notices"
+      ],
+      "mandatory": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "Vendor",
+        "VendorShipmentNumber",
+        "DeliveryDate",
+        "PostingDate",
+        "DocumentDate",
+        "ArticleAcceptingLineItems",
+        "EnableAddingOfNewArticles",
+        "SortDirection",
+        "RequiresFinish",
+        "Notices"
+      ],
+      "children": {
+        "Vendor": "Vendor",
+        "ArticleAcceptingLineItems": "ArrayOfArticleAcceptingLineItem",
+        "Notices": "ArrayOfDocumentNotice"
+      }
+    },
+    "ArrayOfArticleAcceptingContainer": {
+      "sequence": ["ArticleAcceptingContainer"],
+      "mandatory": ["ArticleAcceptingContainer"],
+      "children": {
+        "ArticleAcceptingContainer": "ArticleAcceptingContainer"
+      }
+    },
+    "ArticleAcceptingContainerSummary": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "VendorName",
+        "DeliveryDate",
+        "ActualQuantity",
+        "TargetQuantity",
+        "StoredQuantity",
+        "Unit",
+        "NoticeSummary"
+      ],
+      "mandatory": [
+        "Number",
+        "DescriptiveNumber",
+        "VendorName",
+        "DeliveryDate",
+        "ActualQuantity",
+        "TargetQuantity",
+        "StoredQuantity",
+        "Unit"
+      ],
+      "children": {
+        "NoticeSummary": "DocumentNoticeSummary"
+      }
+    },
+    "ArrayOfArticleAcceptingContainerSummary": {
+      "sequence": ["ArticleAcceptingContainerSummary"],
+      "mandatory": ["ArticleAcceptingContainerSummary"],
+      "children": {
+        "ArticleAcceptingContainerSummary": "ArticleAcceptingContainerSummary"
+      }
+    },
+    "AcceptingRecord": {
+      "sequence": ["LineItemId", "Quantity"],
+      "mandatory": ["LineItemId", "Quantity"]
+    },
+    "ArrayOfAcceptingRecord": {
+      "sequence": ["AcceptingRecord"],
+      "mandatory": ["AcceptingRecord"],
+      "children": {
+        "AcceptingRecord": "AcceptingRecord"
+      }
+    },
+    "GetArticleAcceptingContainersResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingContainers"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingContainers"
+      ],
+      "children": {
+        "ArticleAcceptingContainers": "ArrayOfArticleAcceptingContainer"
+      }
+    },
+    "GetArticleAcceptingContainerSummariesResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingContainerSummaries"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingContainerSummaries"
+      ],
+      "children": {
+        "ArticleAcceptingContainerSummaries": "ArrayOfArticleAcceptingContainerSummary"
+      }
+    },
+    "InitArticleAcceptingContainerResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingContainer"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingContainer"
+      ],
+      "children": {
+        "ArticleAcceptingContainer": "ArticleAcceptingContainer"
+      }
+    },
+    "UpdateAcceptedArticleQuantityResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "ArticleAcceptingLineItems",
+        "AcceptingRecords"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "ArticleAcceptingLineItems",
+        "AcceptingRecords"
+      ],
+      "children": {
+        "LineItem": "ArticleAcceptingLineItem",
+        "ArticleAcceptingLineItems": "ArrayOfArticleAcceptingLineItem",
+        "AcceptingRecords": "ArrayOfAcceptingRecord"
+      }
+    },
+    "UpdateAcceptedArticleQuantityForLineItemResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingLineItem",
+        "RelatedLineItems",
+        "AcceptingRecords"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleAcceptingLineItem",
+        "RelatedLineItems",
+        "AcceptingRecords"
+      ],
+      "children": {
+        "ArticleAcceptingLineItem": "ArticleAcceptingLineItem",
+        "RelatedLineItems": "ArrayOfArticleAcceptingLineItem",
+        "AcceptingRecords": "ArrayOfAcceptingRecord"
+      }
+    },
+    "FinishArticleAcceptingContainerResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
     }
   }
 }

@@ -154,10 +154,10 @@ describe('PlatformTenantsPage', () => {
       data: {
         name: 'North Branch Updated',
         slug: 'north-branch',
-        isActive: true,
       },
     })
     expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('plan')
+    expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('isActive')
   })
 
   it('opens the new tenant detail and invites the first admin after create', async () => {
@@ -232,7 +232,7 @@ describe('PlatformTenantsPage', () => {
   it.each([
     { activeTenantId: 'tenant-1', locked: true },
     { activeTenantId: 'other-tenant', locked: false },
-  ])('inactive option locked=$locked when the signed-in tenant is $activeTenantId', ({ activeTenantId, locked }) => {
+  ])('deactivate button locked=$locked when the signed-in tenant is $activeTenantId', ({ activeTenantId, locked }) => {
     vi.mocked(useAuthSession).mockReturnValue({
       data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: activeTenantId } },
       isLoading: false,
@@ -252,9 +252,8 @@ describe('PlatformTenantsPage', () => {
     if (locked) expect(hint).toBeInTheDocument()
     else expect(hint).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('combobox', { name: dePlatform.tenants.form.status }))
-    const option = screen.getByRole('option', { name: dePlatform.tenants.form.statusInactive })
-    if (locked) expect(option).toHaveAttribute('aria-disabled', 'true')
-    else expect(option).not.toHaveAttribute('aria-disabled', 'true')
+    const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
+    if (locked) expect(deactivate).toBeDisabled()
+    else expect(deactivate).toBeEnabled()
   })
 })

@@ -39,6 +39,7 @@ describe('MechanicExecutionService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
@@ -50,7 +51,9 @@ describe('MechanicExecutionService', () => {
       mockRealtimeService,
       asFake<NotificationOutboxService>(mockNotificationOutbox),
       mockVehicleLedger,
-      { getSiteId: jest.fn().mockResolvedValue('site-1') } as unknown as SiteContextService,
+      {
+        getSiteId: jest.fn().mockResolvedValue('site-1'),
+      } as unknown as SiteContextService,
       asFake<WorkshopOrderReadyEmailService>({
         onOrderCompletedInTx: jest.fn().mockResolvedValue(null),
       }),
@@ -245,6 +248,35 @@ describe('MechanicExecutionService', () => {
       bay: null,
       line_items: [],
       ...overrides,
+    });
+
+    it('marks open part lines and blockedByParts from the completion gate', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask({
+          line_items: [
+            {
+              id: 'li-open',
+              type: 'PART',
+              item_no: 'OF-1',
+              description: 'Oil Filter',
+              quantity: 2,
+              part_execution_status: 'PENDING_PICK',
+              catalog_item_id: 'cat-1',
+            },
+          ],
+        }),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const detail = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(detail.blockedByParts).toBe(true);
+      expect(detail.lineItems[0].blocksCompletion).toBe(true);
+      expect(mockPrisma.partsReservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: TENANT_ID }),
+        }),
+      );
     });
 
     it('throws NotFoundException when task does not exist', async () => {

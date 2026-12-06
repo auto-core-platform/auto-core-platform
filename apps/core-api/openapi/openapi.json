@@ -2157,6 +2157,74 @@
         ]
       }
     },
+    "/api/purchase-invoices/duplicate-check": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_duplicateCheck",
+        "parameters": [
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorInvoiceNumber",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "duplicate"
+                  ],
+                  "properties": {
+                    "duplicate": {
+                      "nullable": true,
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "vendorInvoiceNumber"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "vendorInvoiceNumber": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Existing bill of the vendor with the same vendor bill number",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/capped-count": {
       "get": {
         "operationId": "PurchaseInvoiceController_cappedCount",
@@ -3585,6 +3653,15 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": false,
             "in": "header",
@@ -3743,6 +3820,15 @@
             }
           },
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated invoice statuses (DRAFT, FINALIZED, ISSUED, PAID, CANCELLED) and/or the derived `OVERDUE`. Unknown values return 400 LIST_STATUS_INVALID. Cursor mode only.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "X-ACP-Scope-Context",
             "required": true,
             "in": "header",
@@ -3789,7 +3875,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvoiceResponseDto"
+                  "$ref": "#/components/schemas/CreateDraftInvoiceResponseDto"
                 }
               }
             }
@@ -5694,6 +5780,82 @@
         ]
       }
     },
+    "/api/finance/cost-bearer-payers": {
+      "get": {
+        "operationId": "FinanceController_listCostBearerPayers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CostBearerPayerResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      },
+      "put": {
+        "operationId": "FinanceController_upsertCostBearerPayer",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCostBearerPayerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostBearerPayerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
+    "/api/finance/cost-bearer-payers/{id}": {
+      "delete": {
+        "operationId": "FinanceController_deleteCostBearerPayer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Finance"
+        ]
+      }
+    },
     "/api/finance/revenue-groups": {
       "get": {
         "operationId": "FinanceController_getRevenueGroups",
@@ -6498,6 +6660,15 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "includePartial",
+            "required": false,
+            "in": "query",
+            "description": "With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -8191,7 +8362,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InvoiceResponseDto"
+                  "$ref": "#/components/schemas/CreateDraftInvoiceResponseDto"
                 }
               }
             }
@@ -17573,6 +17744,88 @@
         ]
       }
     },
+    "/api/hr/attendance/{eventId}/cancel": {
+      "post": {
+        "operationId": "HrController_cancelAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/{eventId}/correct": {
+      "post": {
+        "operationId": "HrController_correctAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectHrAttendanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PunchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/me/leave": {
       "get": {
         "operationId": "HrController_getMyLeave",
@@ -26097,6 +26350,10 @@
           "price": {
             "type": "number"
           },
+          "cost_price": {
+            "type": "number",
+            "nullable": true
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -26118,9 +26375,6 @@
           "revision": {
             "type": "integer",
             "format": "int64"
-          },
-          "cost_price": {
-            "type": "number"
           }
         },
         "required": [
@@ -26132,8 +26386,7 @@
           "status",
           "quantity_available",
           "warehouse_location",
-          "revision",
-          "cost_price"
+          "revision"
         ]
       },
       "ReceiveInventoryStockDto": {
@@ -26358,6 +26611,10 @@
           },
           "price": {
             "type": "number"
+          },
+          "cost_price": {
+            "type": "number",
+            "nullable": true
           },
           "status": {
             "type": "string",
@@ -29384,6 +29641,16 @@
           "CANCELLED"
         ]
       },
+      "CostBearer": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "WARRANTY",
+          "GOODWILL",
+          "INTERNAL"
+        ],
+        "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on."
+      },
       "InvoiceTaxBucketDto": {
         "type": "object",
         "properties": {
@@ -29547,6 +29814,19 @@
             "type": "string",
             "nullable": true
           },
+          "cost_bearer": {
+            "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "warranty_claim_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+          },
           "date": {
             "format": "date-time",
             "type": "string"
@@ -29697,6 +29977,210 @@
         },
         "required": [
           "workshopOrderId"
+        ]
+      },
+      "InternalSettlementSummaryDto": {
+        "type": "object",
+        "properties": {
+          "lineCount": {
+            "type": "number"
+          },
+          "totalNet": {
+            "type": "string",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "lineCount",
+          "totalNet"
+        ]
+      },
+      "CreateDraftInvoiceResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/CustomerResponseDto"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleResponseDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "draft_number": {
+            "type": "string",
+            "example": "RE-D-1042"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
+          },
+          "sales_order_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_bearer": {
+            "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "warranty_claim_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+          },
+          "date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "total_net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          },
+          "paid_amount": {
+            "type": "string",
+            "example": "50.00",
+            "description": "Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices)."
+          },
+          "outstanding_amount": {
+            "type": "string",
+            "example": "70.00",
+            "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "rounding_amount": {
+            "type": "string",
+            "example": "0.01",
+            "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "tax_breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceTaxBucketDto"
+            }
+          },
+          "payment_terms": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentTermsDto"
+              }
+            ]
+          },
+          "tax_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceTaxMode"
+              }
+            ]
+          },
+          "global_discount_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "global_discount_value": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "internal_notes": {
+            "type": "string",
+            "nullable": true
+          },
+          "pdf_generated_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "pdf_generation_error": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceItemResponseDto"
+            }
+          },
+          "margin_scheme_legal_note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Country-specific margin-scheme legal notice for on-screen invoice display."
+          },
+          "invoices": {
+            "description": "All draft invoices created for the order (AUT-640, split invoicing ON): one per cost bearer and payer. The fields above describe the first (customer) invoice.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceResponseDto"
+            }
+          },
+          "internal_settlement": {
+            "nullable": true,
+            "description": "Internal work of the order: no invoice, no number, not exported (AUT-640).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InternalSettlementSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer",
+          "id",
+          "status",
+          "date",
+          "due_date",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "items"
         ]
       },
       "UpdateInvoiceDiscountLineDto": {
@@ -31797,6 +32281,9 @@
           "bank_reconciliation_enabled": {
             "type": "boolean"
           },
+          "split_invoicing_enabled": {
+            "type": "boolean"
+          },
           "dunning_enabled": {
             "type": "boolean"
           }
@@ -31815,6 +32302,7 @@
           "next_vehicle_sale_number",
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
+          "split_invoicing_enabled",
           "dunning_enabled"
         ]
       },
@@ -31837,10 +32325,82 @@
           "bank_reconciliation_enabled": {
             "type": "boolean"
           },
+          "split_invoicing_enabled": {
+            "type": "boolean",
+            "description": "Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only."
+          },
           "dunning_enabled": {
             "type": "boolean"
           }
         }
+      },
+      "CostBearerPayerResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "cost_bearer": {
+            "type": "string",
+            "enum": [
+              "WARRANTY",
+              "GOODWILL"
+            ]
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "payer_customer_id": {
+            "type": "string"
+          },
+          "payer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "labor_price_group_id": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "cost_bearer",
+          "brand_id",
+          "payer_customer_id",
+          "payer_name",
+          "labor_price_group_id"
+        ]
+      },
+      "UpsertCostBearerPayerDto": {
+        "type": "object",
+        "properties": {
+          "cost_bearer": {
+            "type": "string",
+            "enum": [
+              "WARRANTY",
+              "GOODWILL"
+            ]
+          },
+          "brand_id": {
+            "type": "number",
+            "nullable": true,
+            "description": "Vehicle make (brand). Omitted = default payer for all makes."
+          },
+          "payer_customer_id": {
+            "type": "string",
+            "description": "Customer record of the importer/manufacturer."
+          },
+          "labor_price_group_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Labor price group (e.g. warranty rate) applied to the lines."
+          }
+        },
+        "required": [
+          "cost_bearer",
+          "payer_customer_id"
+        ]
       },
       "RevenueGroupResponseDto": {
         "type": "object",
@@ -33301,6 +33861,23 @@
           "version": {
             "type": "number"
           },
+          "allocated_amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "unallocated_amount": {
+            "type": "string",
+            "example": "47.40"
+          },
+          "latest_allocation_amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Amount of the allocation an undo would reverse."
+          },
+          "latest_allocation_invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           }
@@ -33322,6 +33899,10 @@
           "bank_ref",
           "status",
           "version",
+          "allocated_amount",
+          "unallocated_amount",
+          "latest_allocation_amount",
+          "latest_allocation_invoice_number",
           "createdAt"
         ]
       },
@@ -35810,6 +36391,20 @@
             "type": "number",
             "nullable": true
           },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true
+          },
+          "customerSharePct": {
+            "type": "number",
+            "nullable": true
+          },
           "packageVersionId": {
             "type": "string",
             "nullable": true
@@ -35863,6 +36458,19 @@
           "done": {
             "type": "boolean"
           },
+          "cost_bearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ]
+          },
+          "warranty_claim_id": {
+            "type": "string",
+            "nullable": true
+          },
           "line_items": {
             "type": "array",
             "items": {
@@ -35904,6 +36512,25 @@
           "invoice_number": {
             "type": "string",
             "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "FINALIZED",
+              "ISSUED",
+              "PAID",
+              "CANCELLED"
+            ]
+          },
+          "cost_bearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ]
           }
         },
         "required": [
@@ -36188,6 +36815,13 @@
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
+          },
+          "invoices": {
+            "description": "All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
+            }
           },
           "loanerBooking": {
             "nullable": true,
@@ -36590,7 +37224,24 @@
       },
       "UpdateWorkshopTaskDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing."
+          },
+          "warrantyClaimId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Warranty claim of the order this task belongs to."
+          }
+        }
       },
       "WorkshopInspectionItemResponseDto": {
         "type": "object",
@@ -36735,6 +37386,24 @@
           "internalCostRate": {
             "type": "number",
             "minimum": 0
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Cost bearer of this line (AUT-640). Null/omitted = the task cost bearer."
+          },
+          "customerSharePct": {
+            "type": "object",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true,
+            "description": "Share in percent the customer pays of a GOODWILL line."
           }
         },
         "required": [
@@ -41516,13 +42185,18 @@
               "CANCELLED"
             ],
             "nullable": true
+          },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "True while this part line is not yet issued and blocks completing the task."
           }
         },
         "required": [
           "id",
           "type",
           "description",
-          "qty"
+          "qty",
+          "blocksCompletion"
         ]
       },
       "MechanicTaskDetailDto": {
@@ -41585,6 +42259,10 @@
             "type": "string",
             "nullable": true
           },
+          "blockedByParts": {
+            "type": "boolean",
+            "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -41610,6 +42288,7 @@
           "odometer",
           "vehicle",
           "sequence",
+          "blockedByParts",
           "lineItems",
           "createdAt",
           "updatedAt"
@@ -46370,15 +47049,6 @@
           "gross"
         ]
       },
-      "CostBearer": {
-        "type": "string",
-        "enum": [
-          "CUSTOMER",
-          "WARRANTY",
-          "GOODWILL",
-          "INTERNAL"
-        ]
-      },
       "LegacyDocumentLineType": {
         "type": "string",
         "enum": [
@@ -47586,7 +48256,8 @@
         "enum": [
           "SELF",
           "MANAGER",
-          "AUTO_SHIFT_CLOSE"
+          "AUTO_SHIFT_CLOSE",
+          "CORRECTION"
         ]
       },
       "AttendanceEventResponseDto": {
@@ -47625,6 +48296,26 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "correctsEventId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "voided": {
+            "type": "boolean"
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "needsReview": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -47633,7 +48324,9 @@
           "type",
           "source",
           "occurredAt",
-          "createdAt"
+          "createdAt",
+          "voided",
+          "needsReview"
         ]
       },
       "ClockResponseDto": {
@@ -47733,6 +48426,39 @@
         "required": [
           "employeeId",
           "type"
+        ]
+      },
+      "CancelHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CorrectHrAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AttendanceEventType"
+              }
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "LeaveRequestEmployeeDto": {
@@ -53597,12 +54323,17 @@
           "siteId": {
             "type": "string",
             "nullable": true
+          },
+          "emailDeliveryAvailable": {
+            "type": "boolean",
+            "description": "False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code"
           }
         },
         "required": [
           "enabled",
           "publicSlug",
-          "siteId"
+          "siteId",
+          "emailDeliveryAvailable"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -53871,6 +54602,10 @@
             "type": "number",
             "description": "How long a verified hold lasts, in hours"
           },
+          "emailDeliveryAvailable": {
+            "type": "boolean",
+            "description": "False while no email can be sent: the confirmation code would not reach the customer"
+          },
           "appointmentTypes": {
             "type": "array",
             "items": {
@@ -53887,6 +54622,7 @@
           "maxDaysAhead",
           "minLeadHours",
           "holdTtlHours",
+          "emailDeliveryAvailable",
           "appointmentTypes"
         ]
       },

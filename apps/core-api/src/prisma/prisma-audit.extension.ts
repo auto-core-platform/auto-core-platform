@@ -130,6 +130,7 @@ export const AUDITED_MODELS = new Set([
   'StorageLocation',
   'Brand',
   'FinanceSettings',
+  'CostBearerPayer',
   'DunningLevel',
   'LaborCategory',
   'LaborPriceGroup',

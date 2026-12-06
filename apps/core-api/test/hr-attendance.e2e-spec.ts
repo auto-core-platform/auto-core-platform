@@ -302,8 +302,28 @@ describe('HR Attendance Clock & Management (e2e)', () => {
           employeeId: otherEmployeeId,
           type: 'CLOCK_OUT',
           occurredAt: '2020-01-01T00:00:00Z',
+          note: 'Too early',
         })
-        .expect(409);
+        .expect(409)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_SEQUENCE_INVALID');
+        });
+    });
+
+    it('rejects a manual time without a note with ATTENDANCE_NOTE_REQUIRED', async () => {
+      await request(app.getHttpServer())
+        .post('/api/hr/attendance')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: otherEmployeeId,
+          type: 'CLOCK_OUT',
+          occurredAt: new Date(0).toISOString(),
+          note: '   ',
+        })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_NOTE_REQUIRED');
+        });
     });
 
     it('rejects manager punch with occurredAt in the future with 400 and leaves the clock unchanged', async () => {
@@ -352,6 +372,189 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .get('/api/hr/attendance?from=2026-08-01T00:00:00Z&to=2026-08-22')
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(400);
+    });
+  });
+  describe('Attendance corrections (AUT-1377)', () => {
+    const day = (offset: number, hhmm: string) => {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() + offset);
+      return `${d.toISOString().slice(0, 10)}T${hhmm}:00.000Z`;
+    };
+    let employeeId: string;
+    let crossTenantEventId: string;
+    let autoCloseId: string;
+    let clockInId: string;
+
+    const listDay = (offset: number) => {
+      const date = day(offset, '00:00').slice(0, 10);
+      return request(app.getHttpServer())
+        .get(`/api/hr/attendance?from=${date}&to=${date}&employeeId=${employeeId}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+    };
+
+    const post = (token: string, path: string, body: object) =>
+      request(app.getHttpServer())
+        .post(path)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Correction Employee',
+          role: 'MECHANIC',
+        });
+        employeeId = employee.id;
+      });
+      const crossEvent = await runWithTenantContext(crossTenant.tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: crossTenant.tenantId,
+            employee_id: crossTenantEmployeeId,
+            type: 'CLOCK_IN',
+            source: 'MANAGER',
+            occurred_at: new Date(day(-10, '07:00')),
+          },
+        }),
+      );
+      crossTenantEventId = crossEvent.id;
+    });
+
+    it('lets OWNER add a CLOCK_IN and a CLOCK_OUT of an earlier day with time and note', async () => {
+      await post(ownerAuthToken, '/api/hr/attendance', {
+        employeeId,
+        type: 'CLOCK_IN',
+        occurredAt: day(-3, '07:30'),
+        note: 'Nachtrag Montag',
+      }).expect(201);
+      const out = await post(ownerAuthToken, '/api/hr/attendance', {
+        employeeId,
+        type: 'CLOCK_OUT',
+        occurredAt: day(-3, '16:00'),
+        note: 'Nachtrag Montag',
+      }).expect(201);
+      expect(out.body.state).toBe('CLOCKED_OUT');
+    });
+
+    it('accepts a PAUSE between two existing events of the day', async () => {
+      const res = await post(ownerAuthToken, '/api/hr/attendance', {
+        employeeId,
+        type: 'PAUSE',
+        occurredAt: day(-3, '12:00'),
+        note: 'Pause nachgetragen',
+      }).expect(201);
+      expect(res.body.event.type).toBe('PAUSE');
+      // PAUSE then CLOCK_OUT: still a valid run, and the employee stays clocked out
+      expect(res.body.state).toBe('CLOCKED_OUT');
+    });
+
+    it('corrects an auto-closed shift end although the employee is clocked in the next day', async () => {
+      const clockIn = await post(ownerAuthToken, '/api/hr/attendance', {
+        employeeId,
+        type: 'CLOCK_IN',
+        occurredAt: day(-2, '07:30'),
+        note: 'Kommen',
+      }).expect(201);
+      clockInId = clockIn.body.event.id;
+      const auto = await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            type: 'CLOCK_OUT',
+            source: 'AUTO_SHIFT_CLOSE',
+            occurred_at: new Date(day(-2, '20:30')),
+          },
+        }),
+      );
+      autoCloseId = auto.id;
+      await post(ownerAuthToken, '/api/hr/attendance', {
+        employeeId,
+        type: 'CLOCK_IN',
+        occurredAt: day(-1, '05:00'),
+        note: 'Kommen',
+      }).expect(201);
+
+      const listed = await listDay(-2);
+      const flagged = listed.body.find((e: { id: string }) => e.id === autoCloseId);
+      expect(flagged.needsReview).toBe(true);
+
+      const res = await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${autoCloseId}/correct`,
+        { occurredAt: day(-2, '16:30'), reason: 'Gegangen um 16:30' },
+      ).expect(200);
+      expect(res.body.event.source).toBe('CORRECTION');
+      expect(res.body.event.correctsEventId).toBe(autoCloseId);
+      expect(res.body.state).toBe('CLOCKED_IN');
+
+      const after = await listDay(-2);
+      const original = after.body.find((e: { id: string }) => e.id === autoCloseId);
+      expect(original.voided).toBe(true);
+      expect(original.voidReason).toBe('Gegangen um 16:30');
+      expect(original.needsReview).toBe(false);
+      expect(after.body.some((e: { source: string }) => e.source === 'CORRECTION')).toBe(true);
+    });
+
+    it('rejects an invalid correction with ATTENDANCE_SEQUENCE_INVALID', async () => {
+      await post(ownerAuthToken, `/api/hr/attendance/${clockInId}/correct`, {
+        occurredAt: day(-4, '07:30'),
+        type: 'CLOCK_OUT',
+        reason: 'unsinnig',
+      })
+        .expect(409)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_SEQUENCE_INVALID');
+        });
+    });
+
+    it('cancels an entry with a reason and rejects a second cancel', async () => {
+      const list = await listDay(-1);
+      const todayIn = list.body.find((e: { type: string }) => e.type === 'CLOCK_IN');
+      const res = await post(
+        ownerAuthToken,
+        `/api/hr/attendance/${todayIn.id}/cancel`,
+        { reason: 'Falsch gestempelt' },
+      ).expect(200);
+      expect(res.body.state).toBe('CLOCKED_OUT');
+      await post(ownerAuthToken, `/api/hr/attendance/${todayIn.id}/cancel`, {
+        reason: 'nochmal',
+      })
+        .expect(409)
+        .expect((res2) => {
+          expect(res2.body.code).toBe('ATTENDANCE_EVENT_ALREADY_CANCELLED');
+        });
+    });
+
+    it('requires a reason', async () => {
+      await post(ownerAuthToken, `/api/hr/attendance/${clockInId}/cancel`, {
+        reason: '   ',
+      })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_NOTE_REQUIRED');
+        });
+    });
+
+    it.each(['cancel', 'correct'])(
+      'TECH receives 403 on %s',
+      async (action) => {
+        await post(techAuthToken, `/api/hr/attendance/${clockInId}/${action}`, {
+          reason: 'x',
+        }).expect(403);
+      },
+    );
+
+    it('returns 404 ATTENDANCE_EVENT_NOT_FOUND for an event of another tenant', async () => {
+      await post(ownerAuthToken, `/api/hr/attendance/${crossTenantEventId}/cancel`, {
+        reason: 'fremd',
+      })
+        .expect(404)
+        .expect((res) => {
+          expect(res.body.code).toBe('ATTENDANCE_EVENT_NOT_FOUND');
+        });
     });
   });
 });

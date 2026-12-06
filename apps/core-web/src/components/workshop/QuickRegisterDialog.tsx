@@ -1,4 +1,5 @@
-import { useForm } from 'react-hook-form'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog'
 import { Button } from '../ui/button'
@@ -7,6 +8,9 @@ import { Label } from '../ui/label'
 import { useRegisterIntake } from '../../api/workshop'
 import type { RegisterIntakePayload } from '../../api/types'
 import { toast } from 'sonner'
+import { getErrorBody } from '../../lib/error-utils'
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface QuickRegisterDialogProps {
     open: boolean
@@ -14,9 +18,51 @@ interface QuickRegisterDialogProps {
     defaultVin?: string
 }
 
+/** Drops blank optional fields so the API never receives "" and coerces the year. */
+export function toRegisterPayload(data: RegisterIntakePayload): RegisterIntakePayload {
+    const payload: RegisterIntakePayload = { ...data, year: Number(data.year) }
+    for (const key of ['email', 'phone'] as const) {
+        const value = payload[key]
+        if (typeof value === 'string') {
+            const trimmed = value.trim()
+            if (trimmed) payload[key] = trimmed
+            else delete payload[key]
+        }
+    }
+    return payload
+}
+
+function hasEmailFieldError(error: unknown): boolean {
+    const messages = getErrorBody(error)?.message
+    const list = Array.isArray(messages) ? messages : [messages]
+    return list.some((m) => typeof m === 'string' && m.startsWith('email '))
+}
+
+function EmailField({ invalid, registration }: { invalid: boolean; registration: UseFormRegisterReturn }) {
+    const { t } = useTranslation('workshop')
+    return (
+        <>
+            <Label htmlFor="email">{t('quickRegister.email')}</Label>
+            <Input
+                id="email"
+                type="email"
+                aria-invalid={invalid}
+                aria-describedby={invalid ? 'email-error' : undefined}
+                {...registration}
+            />
+            {invalid && <span id="email-error" className="text-destructive text-xs">{t('quickRegister.emailInvalid')}</span>}
+        </>
+    )
+}
+
+function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmailInvalid: () => void) {
+    if (hasEmailFieldError(error)) markEmailInvalid()
+    else toast.error(t('quickRegister.error'))
+}
+
 export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
-    const { register, handleSubmit, reset, formState: { errors } } = useForm<RegisterIntakePayload>({
+    const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
             vin: defaultVin || '',
             year: new Date().getFullYear(),
@@ -26,17 +72,14 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
     const mutation = useRegisterIntake()
 
     const onSubmit = (data: RegisterIntakePayload) => {
-        data.year = Number(data.year)
-
-        mutation.mutate(data, {
+        mutation.mutate(toRegisterPayload(data), {
             onSuccess: () => {
                 toast.success(t('quickRegister.success'))
                 onOpenChange(false)
                 reset()
             },
-            onError: () => {
-                toast.error(t('quickRegister.error'))
-            }
+            onError: (error) =>
+                reportRegisterError(error, t, () => setError('email', { type: 'server' }))
         })
     }
 
@@ -46,7 +89,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
                 <DialogHeader>
                     <DialogTitle>{t('quickRegister.title')}</DialogTitle>
                 </DialogHeader>
-                <form id="quick-register-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-2">
                             <Label htmlFor="vin">{t('quickRegister.vin')}</Label>
@@ -128,8 +171,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
                             </div>
                         </div>
                          <div className="space-y-2 mt-2">
-                            <Label htmlFor="email">{t('quickRegister.email')}</Label>
-                            <Input id="email" type="email" {...register('email')} />
+                            <EmailField invalid={Boolean(errors.email)} registration={register('email', { pattern: EMAIL_PATTERN })} />
                         </div>
                         <div className="space-y-2 mt-2">
                             <Label htmlFor="phone">{t('quickRegister.phone')}</Label>

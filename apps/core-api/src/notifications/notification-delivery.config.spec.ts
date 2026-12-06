@@ -1,4 +1,5 @@
 import {
+  isEmailDeliveryAvailable,
   isNotificationSender,
   readNotificationDeliveryConfig,
 } from './notification-delivery.config.js';
@@ -47,5 +48,26 @@ describe('readNotificationDeliveryConfig()', () => {
     expect(
       readNotificationDeliveryConfig({ NOTIFICATION_EMAIL_MODE: 'fake' }).mode,
     ).toBe('fake');
+  });
+});
+
+describe('isEmailDeliveryAvailable()', () => {
+  it('is false while the mode is off or unset or unrecognised', () => {
+    expect(isEmailDeliveryAvailable({})).toBe(false);
+    expect(isEmailDeliveryAvailable({ NOTIFICATION_EMAIL_MODE: 'off' })).toBe(
+      false,
+    );
+    expect(isEmailDeliveryAvailable({ NOTIFICATION_EMAIL_MODE: 'x' })).toBe(
+      false,
+    );
+  });
+
+  it('is true in fake and live mode', () => {
+    expect(isEmailDeliveryAvailable({ NOTIFICATION_EMAIL_MODE: 'fake' })).toBe(
+      true,
+    );
+    expect(isEmailDeliveryAvailable({ NOTIFICATION_EMAIL_MODE: 'live' })).toBe(
+      true,
+    );
   });
 });

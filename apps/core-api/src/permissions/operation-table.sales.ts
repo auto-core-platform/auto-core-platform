@@ -189,6 +189,21 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['fiscal_lock'],
   ),
+  'FinanceController.listCostBearerPayers': op(
+    'finance.settings.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'FinanceController.upsertCostBearerPayer': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'FinanceController.deleteCostBearerPayer': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
   'DunningSettingsController.getSettings': op(
     'finance.dunning.read',
     ADMINS_ACCOUNTING,

@@ -93,6 +93,11 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  ATTENDANCE_SEQUENCE_INVALID:
+    'This entry does not fit the clock-in sequence of the day. Check the times and types.',
+  ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
+  ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
+  ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
@@ -292,6 +297,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  COST_BEARER_PAYER_MISSING:
+    'No payer is set for this cost bearer. Set one in the finance settings.',
+  COST_BEARER_PAYER_AMBIGUOUS:
+    'Several payers are set for this cost bearer. Clean up the finance settings.',
+  SPLIT_INVOICING_DISABLED:
+    'Split invoicing is not enabled. Only the cost bearer customer is possible.',
+  SPLIT_INVOICING_USE_APP:
+    'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
@@ -361,6 +374,8 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  MECHANIC_TASK_PARTS_OPEN:
+    'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:
@@ -412,6 +427,8 @@ export const CANONICAL_EN_MESSAGES = {
     'No payment term is set for the customer or the business. Please add a payment term.',
   RECEIPT_WAREHOUSE_REQUIRED:
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
+  PURCHASE_ORDER_COMPLETED_READ_ONLY:
+    'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',

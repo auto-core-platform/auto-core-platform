@@ -47,17 +47,13 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     { name: "desktop", width: 1280, height: 800 },
     { name: "375", width: 375, height: 812 },
   ]) {
-    test(`own tenant: inactive option is locked and explained (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`own tenant: deactivate button is locked and explained (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openPlatformTenants(page);
 
       await page.getByText("Own Workshop").click();
       await expect(page.getByRole("button", { name: dePlatform.tenants.form.ownTenantHintLabel })).toBeVisible();
-      await page.getByRole("combobox", { name: dePlatform.tenants.form.status }).click();
-      await expect(page.getByRole("option", { name: dePlatform.tenants.form.statusInactive })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+      await expect(page.getByRole("button", { name: dePlatform.tenants.deactivate.button })).toBeDisabled();
       await testInfo.attach(`platform-own-tenant-inactive-locked-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -65,16 +61,12 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     });
   }
 
-  test("other tenant: inactive option is available, no hint", async ({ page }, testInfo) => {
+  test("other tenant: deactivate button is available, no hint", async ({ page }, testInfo) => {
     await openPlatformTenants(page);
 
     await page.getByText("Other Workshop").click();
     await expect(page.getByRole("button", { name: dePlatform.tenants.form.ownTenantHintLabel })).toHaveCount(0);
-    await page.getByRole("combobox", { name: dePlatform.tenants.form.status }).click();
-    await expect(page.getByRole("option", { name: dePlatform.tenants.form.statusInactive })).not.toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await expect(page.getByRole("button", { name: dePlatform.tenants.deactivate.button })).toBeEnabled();
     await testInfo.attach("platform-other-tenant-inactive-available-de", {
       body: await page.screenshot(),
       contentType: "image/png",

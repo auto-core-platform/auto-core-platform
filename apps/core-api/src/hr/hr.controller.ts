@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -12,6 +13,8 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
+  CancelHrAttendanceDto,
+  CorrectHrAttendanceDto,
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
 } from './dto/hr-attendance.dto.js';
@@ -39,6 +42,7 @@ import {
   EmployeeWorkScheduleVersionResponseDto,
   UpdateEmployeeWorkScheduleDto,
 } from './dto/hr-work-schedule.dto.js';
+import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
@@ -48,6 +52,7 @@ import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 export class HrController {
   constructor(
     private readonly attendance: HrAttendanceService,
+    private readonly attendanceCorrection: HrAttendanceCorrectionService,
     private readonly leave: HrLeaveService,
     private readonly workSchedule: HrWorkScheduleService,
   ) {}
@@ -115,6 +120,34 @@ export class HrController {
     @Body() dto: CreateHrAttendanceDto,
   ): Promise<PunchResponseDto> {
     return this.attendance.punchEmployee(dto);
+  }
+
+  @Post('attendance/:eventId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Cancel an attendance event with a reason; the original stays in the history (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: PunchResponseDto })
+  async cancelAttendance(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: CancelHrAttendanceDto,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceCorrection.cancel(eventId, dto);
+  }
+
+  @Post('attendance/:eventId/correct')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Correct type or time of an attendance event as a new linked event (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: PunchResponseDto })
+  async correctAttendance(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() dto: CorrectHrAttendanceDto,
+  ): Promise<PunchResponseDto> {
+    return this.attendanceCorrection.correct(eventId, dto);
   }
 
   @Get('me/leave')

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { isEmailDeliveryAvailable } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../workshop/workshop-planner.service.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
@@ -147,6 +148,7 @@ export class PublicOnlineBookingService {
       maxDaysAhead: limits.maxDaysAhead,
       minLeadHours: limits.minLeadHours,
       holdTtlHours: limits.holdTtlHours,
+      emailDeliveryAvailable: isEmailDeliveryAvailable(),
       appointmentTypes: types.map((type) => ({
         id: type.id,
         name: type.name,

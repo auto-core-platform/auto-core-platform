@@ -275,6 +275,13 @@
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
       "lineActionsHeader": "Aktionen für Position",
+      "editOrder": "Bestellung ändern",
+      "readOnlyCompleted": "Nur lesbar",
+      "editOrderConfirm": {
+        "title": "Bestellung ändern?",
+        "warning": "Der Lieferant hat diese Bestellung bereits erhalten. Änderungen müssen ihm mitgeteilt werden.",
+        "confirm": "Ändern"
+      },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
         "invalidQuantity": "Ungültige Menge",
@@ -330,6 +337,8 @@
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
       "vendorBillPlaceholder": "VND-2026-…",
+      "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
+      "duplicateBillOpen": "Rechnung öffnen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "vendorRequired": "Lieferant ist erforderlich",
@@ -344,6 +353,9 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "suggestionCost": "EK {{amount}}",
+      "suggestionCostUnknown": "EK unbekannt",
+      "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
@@ -495,6 +507,10 @@
     "noSuggestions": "Kein passender Rechnungsvorschlag gefunden.",
     "outstandingLabel": "Offen: {{amount}}",
     "suggestedLabel": "Vorschlag: {{amount}}",
+    "partialBadge": "Teilweise",
+    "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
+    "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "confidence": {
       "check": "Prüfen",
@@ -520,6 +536,7 @@
       "title": "Zuordnung rückgängig machen?",
       "ignoreTitle": "Ignorierung rückgängig machen?",
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
+      "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
       "confirm": "Rückgängig machen"
     },
@@ -528,6 +545,7 @@
     },
     "toast": {
       "confirmed": "Rechnung {{invoiceNumber}} zugeordnet.",
+      "confirmedPartial": "Rechnung {{invoiceNumber}} zugeordnet. Rest {{remaining}}.",
       "confirmFailed": "Zuordnung konnte nicht bestätigt werden.",
       "ignored": "Umsatz ignoriert.",
       "ignoreFailed": "Umsatz konnte nicht ignoriert werden.",

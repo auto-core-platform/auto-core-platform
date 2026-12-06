@@ -37,6 +37,8 @@ import { useActionParamDispatch } from "@/features/actions/use-action-dialog-par
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
+import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
+import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -45,13 +47,21 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
 function usePurchaseOrderActionParams(
-  poLoaded: boolean,
+  po: PurchaseOrder | undefined,
   setReceiveOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
 ) {
+  const poLoaded = Boolean(po);
+  const editAccess = usePurchaseOrderEditAccess(po);
+  const { canUnlock, setConfirmOpen } = editAccess;
   const dispatch = useCallback((actionId: string) => {
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderReceive) {
       setReceiveOpen(true);
+      return true;
+    }
+    if (actionId === ENTITY_ACTION_IDS.purchaseOrderEdit) {
+      if (!canUnlock) return false;
+      setConfirmOpen(true);
       return true;
     }
     if (actionId !== ENTITY_ACTION_IDS.purchaseOrderQuickAdd) return false;
@@ -59,9 +69,17 @@ function usePurchaseOrderActionParams(
     if (!poLoaded || !itemInputRef.current) return false;
     itemInputRef.current.focus();
     return true;
-  }, [itemInputRef, poLoaded, setReceiveOpen]);
+  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen]);
 
   useActionParamDispatch(dispatch);
+  return editAccess;
+}
+
+function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
+  const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id);
+  return unbilledItems.filter(
+    (item) => item.purchaseOrderNumber === po?.order_number,
+  ).length;
 }
 
 export default function PurchaseOrderDetail() {
@@ -83,14 +101,9 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
+  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, quickAdd.itemInputRef);
 
-  usePurchaseOrderActionParams(Boolean(po), setIsReceiveDialogOpen, quickAdd.itemInputRef);
-
-  const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id);
-
-  const poUnbilledCount = unbilledItems.filter(
-    (item) => item.purchaseOrderNumber === po?.order_number,
-  ).length;
+  const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
 
   if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
   if (error) {
@@ -133,22 +146,13 @@ export default function PurchaseOrderDetail() {
         <PurchaseOrderSummaryCards po={po} unbilledCount={poUnbilledCount} />
 
         <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-semibold">
-                {t("purchaseOrders.detail.lineItems")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 p-3">
-              <QuickAddBar quickAdd={quickAdd} />
-              <LineItemsTable
-                po={po}
-                highlightedRowId={mergeFeedback.highlightedRowId}
-                poppedQtyRowId={mergeFeedback.poppedQtyRowId}
-                editing={lineEditing}
-              />
-            </CardContent>
-          </Card>
+          <LineItemsCard
+            po={po}
+            quickAdd={quickAdd}
+            mergeFeedback={mergeFeedback}
+            lineEditing={lineEditing}
+            editAccess={editAccess}
+          />
         </div>
       </div>
 
@@ -158,6 +162,42 @@ export default function PurchaseOrderDetail() {
         po={po}
       />
     </div>
+  );
+}
+
+function LineItemsCard({
+  po,
+  quickAdd,
+  mergeFeedback,
+  lineEditing,
+  editAccess,
+}: {
+  po: PurchaseOrder;
+  quickAdd: ReturnType<typeof usePurchaseOrderQuickAdd>;
+  mergeFeedback: ReturnType<typeof useMergeFeedback>;
+  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>;
+  editAccess: PurchaseOrderEditAccess;
+}) {
+  const { t } = useTranslation("finance");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">
+          {t("purchaseOrders.detail.lineItems")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 p-3">
+        <PurchaseOrderEditGate access={editAccess} />
+        {editAccess.editable && <QuickAddBar quickAdd={quickAdd} />}
+        <LineItemsTable
+          po={po}
+          highlightedRowId={mergeFeedback.highlightedRowId}
+          poppedQtyRowId={mergeFeedback.poppedQtyRowId}
+          editing={lineEditing}
+          editable={editAccess.editable}
+        />
+      </CardContent>
+    </Card>
   );
 }
 

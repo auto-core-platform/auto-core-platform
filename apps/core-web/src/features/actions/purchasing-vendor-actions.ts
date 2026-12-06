@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { FileUp, Package, PackageCheck, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -20,6 +20,7 @@ export type PurchaseOrderActionContext = {
   onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
   onReceive: (po: PurchaseOrderDetailActionRecord) => void
   onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
+  onEdit: (po: PurchaseOrderDetailActionRecord) => void
   onDeleteOrder: (orderId: string) => void | Promise<void>
   onDeleteItem: (orderId: string, itemId: string) => void | Promise<void>
 }
@@ -132,8 +133,21 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('purchaseOrders.detail.quickAddLabel'),
     icon: Plus,
     isAllowed: canManagePurchaseOrders,
-    isEnabled: (po) => po.status !== 'COMPLETED',
+    isEnabled: (po) => po.status === 'DRAFT',
     run: (po, { onQuickAdd }) => onQuickAdd(po),
+  }
+
+  const edit: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderEdit,
+    kind: 'dialog',
+    label: t('purchaseOrders.detail.editOrder'),
+    icon: Pencil,
+    isAllowed: canManagePurchaseOrders,
+    isEnabled: (po) => po.status === 'SENT' || po.status === 'PARTIAL',
+    run: (po, { onEdit }) => onEdit(po),
   }
 
   const deleteItem: EntityActionDefinition<
@@ -145,7 +159,8 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('purchaseOrders.detail.deleteItem'),
     icon: Trash2,
     isAllowed: canManagePurchaseOrders,
-    isEnabled: (po) => po.items.some((item) => item.quantity_received === 0),
+    isEnabled: (po) =>
+      po.status === 'DRAFT' && po.items.some((item) => item.quantity_received === 0),
     children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
       po.items
         .filter((item) => item.quantity_received === 0)
@@ -187,7 +202,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 
-  return { markAsSent, createBill, receive, quickAdd, deleteItem, remove }
+  return { markAsSent, createBill, receive, quickAdd, edit, deleteItem, remove }
 }
 
 export function createVendorListActions(t: TFunction<'finance'>) {
