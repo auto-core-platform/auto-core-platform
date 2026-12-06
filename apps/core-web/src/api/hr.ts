@@ -217,6 +217,7 @@ function useAttendanceEventMutation<TPayload>(action: 'cancel' | 'correct') {
   const queryClient = useQueryClient()
 
   return useMutation<PunchResponse, HrApiError, { eventId: string; payload: TPayload }>({
+    mutationKey: ['hr', 'attendance-event', action],
     mutationFn: async ({ eventId, payload }) => {
       const response = await fetchWithAuth(`${HR_API}/attendance/${eventId}/${action}`, {
         method: 'POST',

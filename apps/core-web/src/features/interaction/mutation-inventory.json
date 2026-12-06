@@ -664,6 +664,13 @@
       "sourceFile": "api/scanner-integrations.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
+    },
+    {
+      "operationId": "hr.attendance.correctOrCancel",
+      "owningHook": "useAttendanceEventMutation",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A correction or cancel is appended after the server checks the whole attendance sequence; the dialog waits for the result and shows its error."
     }
   ]
 }

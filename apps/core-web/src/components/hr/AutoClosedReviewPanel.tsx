@@ -34,9 +34,8 @@ export function AutoClosedReviewPanel({ today, timezone, employeeNames, onReview
 
   return (
     <Alert data-testid='auto-closed-review'>
-      <AlertTitle>{t('clock.review.title')}</AlertTitle>
+      <AlertTitle>{t('clock.review.title', { count: items.length })}</AlertTitle>
       <AlertDescription className='space-y-2'>
-        <p>{t('clock.review.description', { count: items.length })}</p>
         <ul className='space-y-2'>
           {items.map(({ event, day }) => (
             <li key={event.id} className='flex flex-wrap items-center justify-between gap-2'>

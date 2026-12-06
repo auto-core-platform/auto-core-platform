@@ -141,19 +141,16 @@
       "failed": "Eintrag konnte nicht gespeichert werden",
       "add": {
         "title": "Stempelung nachtragen",
-        "description": "Fehlende Stempelung mit Uhrzeit erfassen.",
         "submit": "Nachtragen",
         "success": "Stempelung nachgetragen"
       },
       "correct": {
         "title": "Stempelung korrigieren",
-        "description": "Wird als neuer Eintrag gespeichert.",
         "submit": "Korrigieren",
         "success": "Stempelung korrigiert"
       },
       "cancel": {
         "title": "Stempelung stornieren",
-        "description": "Das Original bleibt im Verlauf sichtbar.",
         "submit": "Stornieren",
         "success": "Stempelung storniert"
       }
@@ -168,8 +165,7 @@
     "correctionsHint": "Korrekturen werden als neue Einträge mit Bezug gespeichert. Originale bleiben im Verlauf sichtbar.",
     "correctionsHintLabel": "Hinweis zu Korrekturen",
     "review": {
-      "title": "Automatisch beendete Schichten",
-      "description": "{{count}} Schicht(en) wurden um 23:59 automatisch beendet.",
+      "title": "Automatisch beendete Schichten ({{count}})",
       "open": "Prüfen",
       "none": "Keine automatisch beendeten Schichten zu prüfen."
     }

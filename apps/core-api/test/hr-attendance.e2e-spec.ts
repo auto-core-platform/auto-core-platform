@@ -305,7 +305,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .send({
           employeeId: otherEmployeeId,
           type: 'CLOCK_OUT',
-          occurredAt: '2020-01-01T00:00:00Z',
+          occurredAt: new Date(0).toISOString(),
           note: '   ',
         })
         .expect(400)
@@ -372,15 +372,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         });
         employeeId = employee.id;
       });
-      const crossEvent = await basePrisma.attendanceEvent.create({
-        data: {
-          tenant_id: crossTenant.tenantId,
-          employee_id: crossTenantEmployeeId,
-          type: 'CLOCK_IN',
-          source: 'MANAGER',
-          occurred_at: new Date(day(-10, '07:00')),
-        },
-      });
+      const crossEvent = await runWithTenantContext(crossTenant.tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: crossTenant.tenantId,
+            employee_id: crossTenantEmployeeId,
+            type: 'CLOCK_IN',
+            source: 'MANAGER',
+            occurred_at: new Date(day(-10, '07:00')),
+          },
+        }),
+      );
       crossTenantEventId = crossEvent.id;
     });
 
@@ -420,15 +422,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         note: 'Kommen',
       }).expect(201);
       clockInId = clockIn.body.event.id;
-      const auto = await basePrisma.attendanceEvent.create({
-        data: {
-          tenant_id: tenantId,
-          employee_id: employeeId,
-          type: 'CLOCK_OUT',
-          source: 'AUTO_SHIFT_CLOSE',
-          occurred_at: new Date(day(-2, '20:30')),
-        },
-      });
+      const auto = await runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            type: 'CLOCK_OUT',
+            source: 'AUTO_SHIFT_CLOSE',
+            occurred_at: new Date(day(-2, '20:30')),
+          },
+        }),
+      );
       autoCloseId = auto.id;
       await post(ownerAuthToken, '/api/hr/attendance', {
         employeeId,

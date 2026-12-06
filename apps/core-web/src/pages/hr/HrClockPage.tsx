@@ -23,6 +23,7 @@ import {
   usePunchEmployeeClock,
 } from '@/api/hr'
 import { useEmployees } from '@/api/employees'
+import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
@@ -30,7 +31,6 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -164,20 +164,6 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
   )
 }
 
-function RowActions({ row, t, onAction }: { row: AttendanceTableRow; t: TFunction<'hr'>; onAction: (target: AttendanceEntryTarget) => void }) {
-  if (row.record.voided) return null
-  return (
-    <div className='flex gap-2'>
-      <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onAction({ mode: 'correct', event: row.record })}>
-        {t('clock.correctEntry')}
-      </Button>
-      <Button type='button' variant='outline' size='sm' className='min-h-11' onClick={() => onAction({ mode: 'cancel', event: row.record })}>
-        {t('clock.cancelEntry')}
-      </Button>
-    </div>
-  )
-}
-
 function ManagerAttendanceSection({
   t,
 
@@ -284,7 +270,7 @@ function ManagerAttendanceSection({
       {
         id: 'actions',
         header: () => <span className='sr-only'>{t('clock.actions')}</span>,
-        cell: ({ row }) => <RowActions row={row.original} t={t} onAction={setEntryTarget} />,
+        cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} onAction={setEntryTarget} />,
       },
     ],
     [t],
@@ -300,14 +286,7 @@ function ManagerAttendanceSection({
           </div>
           <p className='text-sm text-muted-foreground'>{t('clock.teamAttendanceHint')}</p>
         </div>
-        <Button
-          type='button'
-          className='min-h-11'
-          data-testid='attendance-add-entry'
-          onClick={() => setEntryTarget({ mode: 'add', employeeId: selectedEmployeeId, day: selectedDay })}
-        >
-          {t('clock.addEntry')}
-        </Button>
+        <AddEntryButton t={t} employeeId={selectedEmployeeId} day={selectedDay} onAction={setEntryTarget} />
       </div>
 
       <AutoClosedReviewPanel

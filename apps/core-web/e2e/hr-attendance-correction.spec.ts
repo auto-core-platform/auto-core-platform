@@ -183,7 +183,7 @@ for (const viewport of [
       await openClock(page)
 
       const review = page.getByTestId('auto-closed-review')
-      await expect(review).toContainText('Automatisch beendete Schichten')
+      await expect(review).toContainText('Automatisch beendete Schichten (1)')
       await attach(page, testInfo, `attendance-auto-closed-open-task-de-${w}`)
       await review.getByRole('button', { name: 'Prüfen' }).click()
       await expect(page.getByTestId('attendance-needs-review')).toHaveText('Automatisch beendet – bitte prüfen')

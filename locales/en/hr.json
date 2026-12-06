@@ -141,19 +141,16 @@
       "failed": "Could not save the entry",
       "add": {
         "title": "Add time entry",
-        "description": "Record a missing entry with its time.",
         "submit": "Add",
         "success": "Entry added"
       },
       "correct": {
         "title": "Correct time entry",
-        "description": "Saved as a new linked entry.",
         "submit": "Correct",
         "success": "Entry corrected"
       },
       "cancel": {
         "title": "Cancel time entry",
-        "description": "The original stays visible in the history.",
         "submit": "Cancel entry",
         "success": "Entry cancelled"
       }
@@ -168,8 +165,7 @@
     "correctionsHint": "Corrections are saved as new linked entries. Originals stay visible in the history.",
     "correctionsHintLabel": "About corrections",
     "review": {
-      "title": "Auto-closed shifts",
-      "description": "{{count}} shift(s) were closed automatically at 23:59.",
+      "title": "Auto-closed shifts ({{count}})",
       "open": "Review",
       "none": "No auto-closed shifts to review."
     }

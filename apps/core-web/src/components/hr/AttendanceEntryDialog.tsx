@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -52,7 +51,7 @@ function initialDraft(target: AttendanceEntryTarget, timezone: string): Attendan
 export function AttendanceEntryDialog({ target, timezone, onClose }: AttendanceEntryDialogProps) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='sm:max-w-md' data-testid='attendance-entry-dialog'>
+      <DialogContent className='sm:max-w-md' data-testid='attendance-entry-dialog' aria-describedby={undefined}>
         {target ? <EntryForm target={target} timezone={timezone} onClose={onClose} /> : null}
       </DialogContent>
     </Dialog>
@@ -102,7 +101,6 @@ function EntryForm({ target, timezone, onClose }: { target: AttendanceEntryTarge
     <form onSubmit={handleSubmit} className='space-y-4' noValidate>
       <DialogHeader>
         <DialogTitle>{t(`clock.entry.${target.mode}.title`)}</DialogTitle>
-        <DialogDescription>{t(`clock.entry.${target.mode}.description`)}</DialogDescription>
       </DialogHeader>
 
       {withTime ? (
