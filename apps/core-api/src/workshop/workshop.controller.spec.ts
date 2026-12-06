@@ -28,6 +28,7 @@ import { FindAllWorkshopOrdersQueryDto } from './dto/find-all-workshop-orders-qu
 import { PickWorkshopPartsResponseDto } from './dto/pick-workshop-parts-response.dto.js';
 import { AddWorkshopTaskLineFromCatalogResponseDto } from './dto/workshop-catalog-line-response.dto.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 
 describe('WorkshopOrdersController', () => {
@@ -242,6 +243,7 @@ describe('WorkshopController', () => {
         WorkshopController,
         { provide: WorkshopIntakeService, useValue: {} },
         { provide: WorkshopBoardService, useValue: {} },
+        { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();
 

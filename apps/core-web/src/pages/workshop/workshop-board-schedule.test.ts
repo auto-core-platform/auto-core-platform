@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import {
+  formatBoardScheduleWindow,
+  getBoardScheduleDelay,
+  sortOrdersByScheduledStart,
+  splitOverdueDuration,
+} from './workshop-board-schedule'
+
+// 2026-12-07 10:30 Vienna (UTC+1) = 09:30Z
+const NOW = Date.parse('2026-12-07T09:30:00.000Z')
+
+describe('workshop-board-schedule', () => {
+  it('flags overdue with minutes since the planned end', () => {
+    const delay = getBoardScheduleDelay(
+      {
+        status: 'INTAKE',
+        scheduledStartAt: '2026-12-07T07:00:00.000Z',
+        scheduledEndAt: '2026-12-07T09:00:00.000Z',
+      },
+      NOW,
+    )
+    expect(delay).toEqual({ kind: 'overdue', minutes: 30 })
+  })
+
+  it('flags start missed for planned orders without end passed', () => {
+    const delay = getBoardScheduleDelay(
+      { status: 'SCHEDULED', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: null },
+      NOW,
+    )
+    expect(delay).toEqual({ kind: 'startMissed' })
+  })
+
+  it('shows no delay for in-progress orders within window and unplanned orders', () => {
+    expect(
+      getBoardScheduleDelay(
+        { status: 'IN_PROGRESS', scheduledStartAt: '2026-12-07T08:00:00.000Z', scheduledEndAt: '2026-12-07T11:00:00.000Z' },
+        NOW,
+      ),
+    ).toBeNull()
+    expect(
+      getBoardScheduleDelay({ status: 'SCHEDULED', scheduledStartAt: null, scheduledEndAt: null }, NOW),
+    ).toBeNull()
+  })
+
+  it('formats the window in Vienna time, with date on other days', () => {
+    const today = { status: 'INTAKE' as const, scheduledStartAt: '2026-12-07T07:00:00.000Z', scheduledEndAt: '2026-12-07T09:00:00.000Z' }
+    expect(formatBoardScheduleWindow(today, NOW)).toBe('08:00–10:00')
+    expect(
+      formatBoardScheduleWindow({ ...today, scheduledStartAt: '2026-12-08T07:00:00.000Z', scheduledEndAt: null }, NOW),
+    ).toBe('08.12. 08:00')
+    expect(formatBoardScheduleWindow({ ...today, scheduledStartAt: null }, NOW)).toBeNull()
+    expect(
+      formatBoardScheduleWindow({ ...today, scheduledEndAt: '2026-12-08T08:00:00.000Z' }, NOW),
+    ).toBe('08:00–08.12. 09:00')
+  })
+
+  it('sorts by start with unplanned orders last', () => {
+    const sorted = sortOrdersByScheduledStart([
+      { id: 'none', scheduledStartAt: null },
+      { id: 'late', scheduledStartAt: '2026-12-08T07:00:00.000Z' },
+      { id: 'early', scheduledStartAt: '2026-12-07T07:00:00.000Z' },
+    ])
+    expect(sorted.map((o) => o.id)).toEqual(['early', 'late', 'none'])
+  })
+
+  it('splits long overdue durations', () => {
+    expect(splitOverdueDuration(35)).toEqual({ unit: 'minutes', count: 35 })
+    expect(splitOverdueDuration(125)).toEqual({ unit: 'hours', count: 2 })
+    expect(splitOverdueDuration(3000)).toEqual({ unit: 'days', count: 2 })
+  })
+})

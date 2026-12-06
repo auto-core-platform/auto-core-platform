@@ -29,13 +29,6 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { offsetListTableProps } from '@/components/data-table/offset-list-table-props'
 
-function matchesClientSearch(row: PickerlDueRow, term: string): boolean {
-  const haystack = [row.plate, row.vehicle, row.customer, row.phone, row.email]
-    .join(' ')
-    .toLowerCase()
-  return haystack.includes(term)
-}
-
 function PickerlExportButton({
   queryParams,
   access,
@@ -49,6 +42,7 @@ function PickerlExportButton({
     if (queryParams.window) searchParams.set('window', queryParams.window.toString())
     if (queryParams.status) searchParams.set('status', queryParams.status)
     if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
+    if (queryParams.search) searchParams.set('search', queryParams.search)
     if (queryParams.contactedDays) {
       searchParams.set('contactedDays', queryParams.contactedDays.toString())
     }
@@ -104,6 +98,12 @@ export default function PickerlDueList() {
     initialSorting: [],
   })
 
+  // A new search starts on page 1, so a hit on a later page is not cut off by the old page index.
+  const changeSearch: typeof setGlobalFilter = (updater) => {
+    setGlobalFilter(updater)
+    setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }))
+  }
+
   const queryParams = buildPickerlDueQueryParams(tableQueryParams, columnFilters)
   const pickerlQuery = usePickerlDueList(queryParams)
   const { data: responseData, isLoading } = pickerlQuery
@@ -116,11 +116,6 @@ export default function PickerlDueList() {
     () => (responseData?.data ?? []).map((vehicle) => mapPickerlDueRow(vehicle, emDash)),
     [emDash, responseData?.data],
   )
-
-  const filteredRows = useMemo(() => {
-    const term = globalFilter.trim().toLowerCase()
-    return term ? rows.filter((row) => matchesClientSearch(row, term)) : rows
-  }, [rows, globalFilter])
 
 
   const columns = useMemo(
@@ -156,7 +151,7 @@ export default function PickerlDueList() {
 
       <DataTable
         columns={columns}
-        data={filteredRows}
+        data={rows}
         saveViewTitle={t('pickerlDue.title')}
         isLoading={isLoading}
         isFetching={pickerlQuery.isFetching}
@@ -183,8 +178,8 @@ export default function PickerlDueList() {
         setColumnFilters={setColumnFilters}
         setPagination={setPagination}
         globalFilter={globalFilter}
-        setGlobalFilter={setGlobalFilter}
-        searchPlaceholder={t('pickerlDue.searchLoadedRows')}
+        setGlobalFilter={changeSearch}
+        searchPlaceholder={t('pickerlDue.searchPlaceholder')}
         {...tableState}
       />
 

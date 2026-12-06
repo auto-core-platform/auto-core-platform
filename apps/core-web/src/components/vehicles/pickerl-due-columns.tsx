@@ -37,17 +37,22 @@ export type PickerlDueQueryParams = {
   status?: string
   contacted?: ContactedFilter
   contactedDays?: number
+  search?: string
   page?: number
   pageSize?: number
 }
 
 export function buildPickerlDueQueryParams(
-  tableQueryParams: { page?: number; pageSize?: number },
+  tableQueryParams: { page?: number; pageSize?: number; search?: string },
   columnFilters: ColumnFiltersState,
 ): PickerlDueQueryParams {
   const params: PickerlDueQueryParams = {
     page: tableQueryParams.page,
     pageSize: tableQueryParams.pageSize,
+  }
+  const search = tableQueryParams.search?.trim()
+  if (search) {
+    params.search = search
   }
   const windowFilter = columnFilters.find((f) => f.id === 'window')
   if (windowFilter?.value) {

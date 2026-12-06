@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 export interface SerializedTransferLine {
   id: string;
   catalogItemId: string;
+  sku: string | null;
+  name: string | null;
   requestedQty: string;
   approvedQty: string;
   shippedQty: string;
@@ -114,6 +116,8 @@ export function serializeStockTransfer(
     lines: transfer.lines.map((line) => ({
       id: line.id,
       catalogItemId: line.catalog_item_id,
+      sku: line.catalog_item?.sku ?? null,
+      name: line.catalog_item?.name ?? null,
       requestedQty: line.requested_qty.toString(),
       approvedQty: line.approved_qty.toString(),
       shippedQty: line.shipped_qty.toString(),
@@ -144,6 +148,7 @@ type TransferRow = {
   lines: Array<{
     id: string;
     catalog_item_id: string;
+    catalog_item?: { sku: string; name: string } | null;
     source_location_id: string | null;
     source_location?: { code: string; name: string } | null;
     dest_location_id: string | null;

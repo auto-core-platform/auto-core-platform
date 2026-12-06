@@ -38,6 +38,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_REQUEST_NOT_FOUND',
   'ONLINE_BOOKING_REQUEST_NOT_HELD',
   'ONLINE_BOOKING_SLOT_TAKEN',
+  'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND',
   'ONLINE_BOOKING_DISABLED',
   'ONLINE_BOOKING_NOT_FOUND',
@@ -55,9 +56,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
@@ -115,6 +118,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
   'INVOICE_TOTAL_NEGATIVE',
+  'SALES_ORDER_HAS_INVOICE',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -137,8 +141,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
+  'TENANT_MEMBER_SELF_CHANGE_FORBIDDEN',
+  'TENANT_MEMBER_OWNER_ONLY',
+  'TENANT_MEMBER_LAST_ADMIN',
+  'TENANT_MEMBER_LAST_OWNER',
   'WEBHOOKS_NOT_CONFIGURED',
   'WARRANTY_CLAIM_ORDER_NOT_CHECKED_IN',
+  'SALES_ORDER_INVOICED_LOCKED',
   'WARRANTY_CLAIM_CLOSED',
   'WARRANTY_CLAIM_LOCKED',
   'WARRANTY_CLAIM_INVALID_TRANSITION',
@@ -567,6 +576,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ALREADY_IMPORTED',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
+  'LEGAL_ENTITY_VALIDATION_FAILED',
+  'LEGAL_ENTITY_IBAN_INVALID',
+  'LEGAL_ENTITY_BIC_INVALID',
+  'LEGAL_ENTITY_EMAIL_INVALID',
+  'LEGAL_ENTITY_VAT_ID_INVALID',
+  'LEGAL_ENTITY_TAX_NUMBER_INVALID',
   // Stocktake gates (AUT-1196).
   'INVENTORY_COUNT_INVALID_STATE',
   'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
@@ -612,6 +628,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -622,6 +639,17 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
+    'currentYear',
+    'newYear',
+    'currentMake',
+    'newMake',
+    'currentModel',
+    'newModel',
+  ],
+  // Lets the client open the invoice that already belongs to the sales order.
+  SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Counts of records that block deleting a vendor (tenant-wide).
   VENDOR_HAS_LINKED_RECORDS: [
     'purchaseOrders',

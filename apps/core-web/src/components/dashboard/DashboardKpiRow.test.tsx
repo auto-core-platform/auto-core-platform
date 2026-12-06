@@ -65,6 +65,7 @@ afterEach(() => {
 describe('dashboard KPI row Pickerl cards (AUT-686)', () => {
   it('renders the three Pickerl due cards and requests them when pickerl57a is on', async () => {
     mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('SALES')
 
     renderRow()
 
@@ -72,8 +73,20 @@ describe('dashboard KPI row Pickerl cards (AUT-686)', () => {
     expect(pickerlRequests()).not.toHaveLength(0)
   })
 
+  it('hides the Pickerl due cards and sends no Pickerl request for ACCOUNTING', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('ACCOUNTING')
+
+    renderRow()
+
+    await waitFor(() => expect(mocks.fetchWithAuth).toHaveBeenCalled())
+    expect(screen.queryByText(PICKERL_TITLE)).not.toBeInTheDocument()
+    expect(pickerlRequests()).toEqual([])
+  })
+
   it.each([false, null])('hides the Pickerl due cards and sends no Pickerl request when pickerl57a is %s', async (enabled) => {
     mocks.capabilities = enabled === null ? null : { ...AT_CAPABILITIES, pickerl57a: enabled }
+    mocks.access = accessForRole('SALES')
 
     renderRow()
 
@@ -88,6 +101,7 @@ describe('dashboard KPI row error states (AUT-1253)', () => {
 
   beforeEach(() => {
     mocks.capabilities = WORKSHOP_CAPABILITIES
+    mocks.access = { ...accessForRole(null), permissions: new Set(['vehicle.pickerl.read']) }
   })
 
   it('shows an error with retry instead of 0 when the Pickerl and stock endpoints fail, and recovers on retry', async () => {

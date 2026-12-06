@@ -358,6 +358,37 @@ describe('WorkshopCommandResolver fixtures', () => {
     }
   });
 
+  it('AUT-1882: vehicle choice labels leave out an unknown year (0)', async () => {
+    const world = fixture('world.json');
+    const customerId = '51500000-0000-4000-8000-000000000021';
+    const vehicles = [0, 0].map((year, i) => ({
+      id: `51500000-0000-4000-8000-0000000000${60 + i}`,
+      customer_id: customerId,
+      make: 'Volkswagen',
+      model: 'Golf',
+      year,
+      plate: `W-NOY ${i}`,
+      vin: `WVWZZZ3CZWE0009${i}`,
+    }));
+    const result = await resolveIn(
+      { ...world, vehicles },
+      {
+        text: 'Huber Golf morgen 8 Uhr großes Service',
+        commandId: DEFAULT_COMMAND_ID,
+        source: 'keyboard',
+        now: DEFAULT_NOW,
+        selections: [{ slot: 'customer_id', value: customerId }],
+      },
+    );
+    expect(result.status).toBe('clarification');
+    if (result.status === 'clarification') {
+      expect(result.choices.map((c) => c.label)).toEqual([
+        'Golf — W-NOY 0',
+        'Golf — W-NOY 1',
+      ]);
+    }
+  });
+
   it('caps vehicle choices at 10 and sets has_more flag when more than 10 match', async () => {
     const world = fixture('world.json');
     const customerId = '51500000-0000-4000-8000-000000000021';

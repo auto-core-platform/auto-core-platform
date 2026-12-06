@@ -33,6 +33,14 @@ describe('toWorkshopOrderSummary', () => {
     });
   });
 
+  it('AUT-1882: omits an unknown year (0) from the vehicle description', () => {
+    const summary = toWorkshopOrderSummary({
+      ...baseOrder,
+      vehicle: { plate: null, year: 0, make: '', model: '' },
+    });
+    expect(summary.vehicle_description).toBeNull();
+  });
+
   it('returns null for blank or missing order and plate values', () => {
     const summary = toWorkshopOrderSummary({
       ...baseOrder,

@@ -146,7 +146,6 @@
     "statusDueSoon": "Due soon",
     "statusOverdue": "Overdue",
     "statusUnknown": "Unknown",
-    "searchLoadedRows": "Search loaded rows…",
     "vehicleRowAria": "Vehicle {{plate}}",
     "columns": {
       "plate": "Plate",
@@ -306,7 +305,13 @@
     "stationOptional": "Test station (optional)",
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
-    "saveFailed": "Could not save Pickerl"
+    "saveFailed": "Could not save Pickerl",
+    "reason": {
+      "toleranceMonthKept": "Within tolerance: month stays {{month}}",
+      "annualByAge": "Vehicle {{years}}+ years old: yearly",
+      "interval_one": "Next inspection in {{count}} year",
+      "interval_other": "Next inspection in {{count}} years"
+    }
   },
   "inspectionImport": {
     "title": "Import inspection",

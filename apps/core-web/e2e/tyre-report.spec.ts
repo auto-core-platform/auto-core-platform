@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomer, createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockPublicEstimateView, createMockListResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { deErrorCode } from './helpers/de-errors'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
@@ -513,58 +513,7 @@ const TINY_PNG = Buffer.from(
 test.describe('Public estimate approval tyre report (AUT-805)', () => {
   test('renders read-only tyre report above estimate lines with token-bound photo and attaches screenshots', async ({ page }, testInfo) => {
     const token = 'A'.repeat(43)
-    const publicView = {
-      document: {
-        estimate_number: 'KV-2026-0805',
-        version: 1,
-        issued_at: '2026-10-10T08:00:00.000Z',
-        valid_from: '2026-10-10T08:00:00.000Z',
-        valid_until: '2026-10-24T08:00:00.000Z',
-        validity_days: 14,
-        free_of_charge: false,
-        price_display: 'GROSS',
-      },
-      seller: {
-        name: 'Werkstatt Muster GmbH',
-        address_street: 'Werkstraße 1',
-        address_zip: '1010',
-        address_city: 'Wien',
-        country_iso: 'AT',
-        vat_id: 'ATU00000000',
-        tax_number: null,
-      },
-      customer: {
-        type: 'PRIVATE',
-        company_name: null,
-        first_name: 'Max',
-        last_name: 'Mustermann',
-        address_street: 'Beispielweg 2',
-        address_zip: '1020',
-        address_city: 'Wien',
-        address_country: 'AT',
-        vat_id: null,
-      },
-      vehicle: { make: 'Skoda', model: 'Octavia', plate: 'W-805-AT', vin: null, year: 2021 },
-      order: { order_number: 'WO-2026-0805', odometer: 88000 },
-      lines: [
-        {
-          type: 'PART',
-          item_no: 'TYRE-205-55-16',
-          description: 'Sommerreifen 205/55 R16',
-          quantity: '2',
-          unit_price: '110.00',
-          tax_rate: '20.00',
-          net: '220.00',
-          tax: '44.00',
-          gross: '264.00',
-        },
-      ],
-      totals: { total_net: '220.00', total_tax: '44.00', total_gross: '264.00', tax_breakdown: [] },
-      legal: {
-        text_version: 'kv-legal-de-v1',
-        text_sha256: 'abc',
-        paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'],
-      },
+    const publicView = createMockPublicEstimateView({
       tyre_report: {
         measured_at: measurement.measuredAt,
         country: measurement.country,
@@ -588,7 +537,7 @@ test.describe('Public estimate approval tyre report (AUT-805)', () => {
           has_photo: wheel.position === 'FL',
         })),
       },
-    }
+    })
 
     await page.route('**/api/public/estimate-approvals/**', async (route) => {
       const url = new URL(route.request().url()).pathname

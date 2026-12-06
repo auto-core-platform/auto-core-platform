@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canAddNoticeTask, isEditableNotice, selectIntakeNotices } from './vehicle-notice-model'
+import { canAddNoticeTask, isEditableNotice, selectIntakeNotices, selectOpenRecalls } from './vehicle-notice-model'
 
 const open = (type: 'CAMPAIGN' | 'RECALL' | 'REMARK' | 'WARNING' | 'SERVICE_DUE') => ({ type, status: 'OPEN' as const })
 
@@ -29,5 +29,15 @@ describe('vehicle notice model', () => {
     expect(isEditableNotice(open('WARNING'))).toBe(true)
     expect(isEditableNotice(open('CAMPAIGN'))).toBe(false)
     expect(isEditableNotice({ type: 'REMARK', status: 'DISMISSED' })).toBe(false)
+  })
+
+  it.each([
+    ['CAMPAIGN', 'OPEN', true],
+    ['RECALL', 'OPEN', true],
+    ['WARNING', 'OPEN', false],
+    ['REMARK', 'OPEN', false],
+    ['RECALL', 'DONE', false],
+  ] as const)('%s (%s) counts as an open recall: %s', (type, status, expected) => {
+    expect(selectOpenRecalls([{ type, status }])).toHaveLength(expected ? 1 : 0)
   })
 })

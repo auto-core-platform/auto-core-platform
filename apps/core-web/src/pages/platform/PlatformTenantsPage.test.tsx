@@ -228,4 +228,32 @@ describe('PlatformTenantsPage', () => {
       }),
     )
   })
+
+  it.each([
+    { activeTenantId: 'tenant-1', locked: true },
+    { activeTenantId: 'other-tenant', locked: false },
+  ])('deactivate button locked=$locked when the signed-in tenant is $activeTenantId', ({ activeTenantId, locked }) => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN', activeTenant: { id: activeTenantId } },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByText('North Branch'))
+
+    const hint = screen.queryByRole('button', { name: dePlatform.tenants.form.ownTenantHintLabel })
+    if (locked) expect(hint).toBeInTheDocument()
+    else expect(hint).not.toBeInTheDocument()
+
+    const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
+    if (locked) expect(deactivate).toBeDisabled()
+    else expect(deactivate).toBeEnabled()
+  })
 })

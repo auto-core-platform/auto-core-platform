@@ -1058,6 +1058,114 @@
     "FinishArticleAcceptingContainerResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "ArticleStoringLineItem": {
+      "sequence": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Article",
+        "Id",
+        "ReferenceNumber",
+        "StoragesToPut",
+        "Lot",
+        "AdditionalInfo"
+      ],
+      "mandatory": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Article",
+        "Id",
+        "ReferenceNumber",
+        "StoragesToPut",
+        "AdditionalInfo"
+      ],
+      "children": {
+        "Article": "LineItemArticleInfo",
+        "StoragesToPut": "ArrayOfLineItemStorageInfo"
+      }
+    },
+    "ArrayOfArticleStoringLineItem": {
+      "sequence": ["ArticleStoringLineItem"],
+      "mandatory": ["ArticleStoringLineItem"],
+      "children": {
+        "ArticleStoringLineItem": "ArticleStoringLineItem"
+      }
+    },
+    "ArticleStoringContainer": {
+      "sequence": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "VendorName",
+        "Description",
+        "ArticleStoringLineItems",
+        "Notices"
+      ],
+      "mandatory": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "VendorName",
+        "Description",
+        "ArticleStoringLineItems",
+        "Notices"
+      ],
+      "children": {
+        "ArticleStoringLineItems": "ArrayOfArticleStoringLineItem",
+        "Notices": "ArrayOfDocumentNotice"
+      }
+    },
+    "ArrayOfArticleStoringContainer": {
+      "sequence": ["ArticleStoringContainer"],
+      "mandatory": ["ArticleStoringContainer"],
+      "children": {
+        "ArticleStoringContainer": "ArticleStoringContainer"
+      }
+    },
+    "GetArticleStoringContainersResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleStoringContainers"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "ArticleStoringContainers"
+      ],
+      "children": {
+        "ArticleStoringContainers": "ArrayOfArticleStoringContainer"
+      }
+    },
+    "PutArticleIntoStorageForLineItemResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "RelatedLineItems"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "RelatedLineItems"
+      ],
+      "children": {
+        "LineItem": "ArticleStoringLineItem",
+        "RelatedLineItems": "ArrayOfArticleStoringLineItem"
+      }
+    },
+    "PutArticlesIntoStoragesResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
     }
   }
 }
