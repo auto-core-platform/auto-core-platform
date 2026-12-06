@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings';
@@ -322,5 +323,166 @@ test.describe('Legal entities seller settings', () => {
       contentType: 'image/png',
     });
   });
-});
 
+  test.describe('field-level validation', () => {
+    type Patch = Record<string, unknown>;
+
+    async function openForm(
+      page: import('@playwright/test').Page,
+      onPatch: (payload: Patch, count: number) => { status: number; body: unknown },
+    ) {
+      const corePage = new AutoCorePage(page, 'Legal Entity');
+      const mockEntity = createMockLegalEntity({ address_street: null, address_zip: null, address_city: null });
+      const mockProfile = createMockAccountingProfile({
+        legal_entity_id: mockEntity.id,
+        tenant_id: mockEntity.tenant_id,
+      });
+      const patches: Patch[] = [];
+
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), async (route) => {
+        if (route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify([mockEntity]),
+          });
+          return;
+        }
+        await route.continue();
+      });
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}`),
+        async (route) => {
+          if (route.request().method() !== 'PATCH') {
+            await route.continue();
+            return;
+          }
+          const payload = route.request().postDataJSON() as Patch;
+          patches.push(payload);
+          const { status, body } = onPatch(payload, patches.length);
+          await route.fulfill({
+            status,
+            contentType: 'application/json',
+            body: JSON.stringify(
+              status === 200 ? { ...mockEntity, ...{ address_street: payload.addressStreet } } : body,
+            ),
+          });
+        },
+      );
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/legal-entities/${mockEntity.id}/accounting-profile`),
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(mockProfile),
+          });
+        },
+      );
+      await corePage.navigate('/settings/legal-entities');
+      await expect(page.getByLabel(DE_SETTINGS.legalEntities.seller.fields.street)).toBeVisible();
+      return patches;
+    }
+
+    const f = DE_SETTINGS.legalEntities.seller.fields;
+    const codes = deErrors.codes;
+
+    test('WHEN IBAN has a wrong check digit and UID is too short THEN both fields show a hint and the valid fields still save', async ({
+      page,
+    }, testInfo) => {
+      const patches = await openForm(page, () => ({ status: 200, body: {} }));
+
+      await page.getByLabel(f.street, { exact: true }).fill('Annenstraße 12');
+      await page.getByLabel(f.zip, { exact: true }).fill('8020');
+      await page.getByLabel(f.city, { exact: true }).fill('Graz');
+      await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
+      await page.getByLabel(f.vatIdAt).fill('ATU1234');
+
+      await expect(page.locator('#seller-iban-error')).toHaveText(codes.LEGAL_ENTITY_IBAN_INVALID);
+      await expect(page.locator('#seller-vatId-error')).toHaveText(codes.LEGAL_ENTITY_VAT_ID_INVALID);
+      await expect(page.locator('#seller-vatId-error')).toContainText('ATU12345678');
+      await expect(page.getByLabel(f.iban)).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByLabel(f.vatIdAt)).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
+
+      expect(patches.length).toBeGreaterThan(0);
+      const last = patches[patches.length - 1];
+      expect(last).toMatchObject({ addressStreet: 'Annenstraße 12', addressZip: '8020', addressCity: 'Graz' });
+      expect(last.iban ?? null).toBeNull();
+      expect(last.vatId ?? null).toBeNull();
+
+      await testInfo.attach('legal-entity-invalid-iban-uid-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.getByLabel(f.iban).scrollIntoViewIfNeeded();
+      await expect(page.locator('#seller-iban-error')).toBeVisible();
+      await testInfo.attach('legal-entity-invalid-iban-uid-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN the value is corrected THEN the hint disappears and the field is saved', async ({ page }, testInfo) => {
+      const patches = await openForm(page, () => ({ status: 200, body: {} }));
+
+      await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3200');
+      await expect(page.locator('#seller-iban-error')).toBeVisible();
+      await page.getByLabel(f.iban).fill('AT61 1904 3002 3457 3201');
+      await expect(page.locator('#seller-iban-error')).toHaveCount(0);
+      await expect(page.getByLabel(f.iban)).toHaveAttribute('aria-invalid', 'false');
+      await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
+      expect(patches[patches.length - 1].iban).toBe('AT61 1904 3002 3457 3201');
+      await testInfo.attach('legal-entity-iban-corrected-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN the server rejects a field with a field issue THEN the hint shows at the field and the other fields are retried', async ({
+      page,
+    }, testInfo) => {
+      const patches = await openForm(page, (payload, count) =>
+        count === 1
+          ? {
+              status: 400,
+              body: {
+                code: 'LEGAL_ENTITY_VALIDATION_FAILED',
+                message: 'The legal entity has invalid fields.',
+                field_issues: [{ field: 'bic', code: 'LEGAL_ENTITY_BIC_INVALID' }],
+              },
+            }
+          : { status: 200, body: payload },
+      );
+
+      await page.getByLabel(f.street, { exact: true }).fill('Annenstraße 12');
+      await page.getByLabel(f.bic).fill('BKAUATWW');
+
+      await expect(page.locator('#seller-bic-error')).toHaveText(codes.LEGAL_ENTITY_BIC_INVALID);
+      await expect(page.getByLabel(f.bic)).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByText(DE_COMMON.documentSave.saved)).toBeVisible({ timeout: 5000 });
+      expect(patches).toHaveLength(2);
+      expect(patches[1]).toMatchObject({ addressStreet: 'Annenstraße 12' });
+      expect(patches[1].bic ?? null).toBeNull();
+      await testInfo.attach('legal-entity-server-field-issue-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN a field is invalid THEN leaving the page asks for confirmation', async ({ page }) => {
+      await openForm(page, () => ({ status: 200, body: {} }));
+
+      await page.getByLabel(f.iban).click();
+      await page.keyboard.type('AT61 1904 3002 3457 3200');
+      await expect(page.locator('#seller-iban-error')).toBeVisible();
+
+      const dialogPromise = page.waitForEvent('dialog');
+      await page.close({ runBeforeUnload: true });
+      const dialog = await dialogPromise;
+      expect(dialog.type()).toBe('beforeunload');
+      await dialog.dismiss();
+    });
+  });
+});
