@@ -8,20 +8,23 @@ describe('Vehicle DTO text trimming (AUT-1745)', () => {
   const run = (metatype: new () => object, body: Record<string, unknown>) =>
     pipe.transform(body, { type: 'body', metatype });
 
-  it('rejects create with make and model of only spaces', async () => {
-    await expect(
-      run(CreateVehicleDto, { make: '   ', model: '   ', year: 2020 }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  it.each([
+    ['make', { make: '   ', model: 'Golf', year: 2020 }],
+    ['model', { make: 'VW', model: '   ', year: 2020 }],
+  ])('rejects create with only %s of spaces', async (_field, body) => {
+    await expect(run(CreateVehicleDto, body)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
-  it('rejects update with make or model of only spaces', async () => {
-    await expect(run(UpdateVehicleDto, { make: '  ' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-    await expect(run(UpdateVehicleDto, { model: ' ' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-  });
+  it.each([{ make: '  ' }, { model: ' ' }])(
+    'rejects update with %o',
+    async (body) => {
+      await expect(run(UpdateVehicleDto, body)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    },
+  );
 
   it('trims make and model and stores optional blank fields as null', async () => {
     const dto = (await run(CreateVehicleDto, {
