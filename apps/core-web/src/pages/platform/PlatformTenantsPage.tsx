@@ -172,6 +172,26 @@ function TenantStatusRow({
   )
 }
 
+function resolveDetailTenant(tenants: PlatformTenant[], selected: PlatformTenant | null) {
+  return tenants.find((tenant) => tenant.id === selected?.id) ?? selected
+}
+
+function TenantsLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('platform')
+  if (!error) return null
+
+  return (
+    <div className='rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
+      <div className='flex items-center justify-between gap-4'>
+        <span>{getErrorMessage(error, t('tenants.loadFailed'))}</span>
+        <Button variant='outline' size='sm' onClick={onRetry}>
+          {t('tenants.retry')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export default function PlatformTenantsPage() {
   const { t } = useTranslation('platform')
   useEffect(() => {
@@ -195,7 +215,7 @@ export default function PlatformTenantsPage() {
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
   const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-  const detailTenant = tenants.find((tenant) => tenant.id === selectedTenant?.id) ?? selectedTenant
+  const detailTenant = resolveDetailTenant(tenants, selectedTenant)
 
   const { pagedTenants, pageCount } = usePagedTenants(tenants, queryParams, setPagination)
 
@@ -309,16 +329,7 @@ export default function PlatformTenantsPage() {
         }
       />
 
-      {error ? (
-        <div className='rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
-          <div className='flex items-center justify-between gap-4'>
-            <span>{getErrorMessage(error, t('tenants.loadFailed'))}</span>
-            <Button variant='outline' size='sm' onClick={() => void refetch()}>
-              {t('tenants.retry')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <TenantsLoadError error={error} onRetry={() => void refetch()} />
 
       <DataTable
         columns={columns}
