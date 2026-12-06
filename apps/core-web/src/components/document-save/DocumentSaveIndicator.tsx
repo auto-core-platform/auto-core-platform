@@ -20,6 +20,12 @@ export function DocumentSaveIndicator({ status }: { status: DocumentSaveStatus }
           <span>{t('documentSave.saved')}</span>
         </>
       )}
+      {status === 'invalid' && (
+        <>
+          <AlertCircle className="h-3.5 w-3.5 text-destructive" />
+          <span className="text-destructive font-medium">{t('documentSave.invalid')}</span>
+        </>
+      )}
       {status === 'error' && (
         <>
           <AlertCircle className="h-3.5 w-3.5 text-destructive" />

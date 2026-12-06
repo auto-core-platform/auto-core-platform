@@ -1,7 +1,10 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsNotEmpty,
   IsNumber,
+  IsPositive,
+  Min,
   IsOptional,
   IsString,
   IsUUID,
@@ -15,16 +18,22 @@ export class CreateSalesOrderItemDto {
   @IsOptional()
   catalog_item_id?: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Line description; trimmed, must not be blank.' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
+  @IsNotEmpty({ message: 'description must not be blank' })
   description!: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Quantity, must be greater than 0.' })
   @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive({ message: 'quantity must be greater than 0' })
   quantity!: number;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Unit price, must not be negative.' })
   @IsNumber()
+  @Min(0, { message: 'unit_price must not be negative' })
   unit_price!: number;
 
   @ApiPropertyOptional()

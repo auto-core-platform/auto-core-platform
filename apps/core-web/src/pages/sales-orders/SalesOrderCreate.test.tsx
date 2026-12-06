@@ -269,4 +269,19 @@ describe('SalesOrderCreate autosave', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
   })
+
+  it('keeps the user on the page when Done is pressed with an invalid line', async () => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    await addLine()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.done }))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(createMutation).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
 })
