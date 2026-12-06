@@ -129,7 +129,16 @@ export class PlatformAdminService {
     );
   }
 
-  async update(id: string, dto: UpdatePlatformTenantDto) {
+  async update(
+    id: string,
+    dto: UpdatePlatformTenantDto,
+    actorTenantId?: string,
+  ) {
+    if (dto.isActive === false && actorTenantId === id) {
+      throw new ConflictException({
+        code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
+      });
+    }
     try {
       const updatedTenant = await this.systemPrisma.$transaction(async (tx) => {
         const row = await tx.tenant.update({

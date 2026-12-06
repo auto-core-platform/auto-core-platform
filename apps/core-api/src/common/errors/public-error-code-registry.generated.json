@@ -2046,6 +2046,10 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
@@ -2823,6 +2827,15 @@
     "VEHICLE_VIN_INVALID": {
       "public": false,
       "params": []
+    },
+    "VENDOR_HAS_LINKED_RECORDS": {
+      "public": true,
+      "params": [
+        "purchaseOrders",
+        "purchaseInvoices",
+        "vehiclePurchases",
+        "vendorArticles"
+      ]
     },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,

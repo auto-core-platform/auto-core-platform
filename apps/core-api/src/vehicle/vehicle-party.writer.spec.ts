@@ -28,7 +28,10 @@ const row = (overrides: Record<string, unknown> = {}) => ({
 
 function buildTx(rows: ReturnType<typeof row>[]) {
   return {
-    vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    vehicle: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
+    },
     customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-b' }) },
     vehicleParty: {
       findMany: jest.fn().mockResolvedValue(rows),
@@ -43,6 +46,108 @@ function buildTx(rows: ReturnType<typeof row>[]) {
 }
 
 describe('setOwnerInTx', () => {
+  it('keeps the legacy main contact as an ended OWNER when no OWNER row exists', async () => {
+    const tx = buildTx([]);
+    tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+    await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+    expect(tx.vehicleParty.create).toHaveBeenNthCalledWith(1, {
+      data: expect.objectContaining({
+        customer_id: 'cust-a',
+        role: 'OWNER',
+        valid_from: null,
+        valid_to: day('2026-11-01'),
+        source: 'LEGACY_IMPORT',
+      }),
+    });
+    expect(tx.vehicleParty.create).toHaveBeenNthCalledWith(2, {
+      data: expect.objectContaining({
+        customer_id: 'cust-b',
+        valid_from: day('2026-11-01'),
+        valid_to: null,
+      }),
+    });
+  });
+
+  it.each([
+    ['PREVIOUS_OWNER', 'PREVIOUS_OWNER'],
+    ['an ended OWNER', 'OWNER'],
+  ])(
+    'starts the archived legacy contact where prior %s history ends',
+    async (_label, role) => {
+      const tx = buildTx([]);
+      const history = row({
+        id: 'p-old',
+        customer_id: 'cust-old',
+        role,
+        valid_from: day('2015-01-01'),
+        valid_to: day('2019-01-01'),
+      });
+      tx.vehicleParty.findMany
+        .mockResolvedValueOnce([history])
+        .mockResolvedValueOnce([history]);
+      tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+      await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+      expect(tx.vehicleParty.create).toHaveBeenNthCalledWith(1, {
+        data: expect.objectContaining({
+          customer_id: 'cust-a',
+          role: 'OWNER',
+          valid_from: day('2019-01-01'),
+          valid_to: day('2026-11-01'),
+          source: 'LEGACY_IMPORT',
+        }),
+      });
+      expect(tx.vehicleParty.create).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(['OWNER', 'PREVIOUS_OWNER'])(
+    'does not invent a second period when the ended %s row belongs to the same customer',
+    async (role) => {
+      const tx = buildTx([]);
+      const history = row({
+        role,
+        customer_id: 'cust-a',
+        valid_to: day('2026-10-01'),
+      });
+      tx.vehicleParty.findMany.mockResolvedValue([history]);
+      tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+      await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+      expect(tx.vehicleParty.create).toHaveBeenCalledTimes(1);
+      expect(tx.vehicleParty.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ customer_id: 'cust-b' }),
+      });
+    },
+  );
+
+  it('skips the legacy contact when prior history already ends today', async () => {
+    const tx = buildTx([]);
+    const history = row({
+      role: 'OWNER',
+      customer_id: 'cust-old',
+      valid_to: day('2026-11-01'),
+    });
+    tx.vehicleParty.findMany.mockResolvedValue([history]);
+    tx.vehicle.findFirst.mockResolvedValue({ customer_id: 'cust-a' });
+
+    await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+    expect(tx.vehicleParty.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not archive a legacy contact when there is none', async () => {
+    const tx = buildTx([]);
+
+    await setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL);
+
+    expect(tx.vehicleParty.create).toHaveBeenCalledTimes(1);
+  });
+
   it('ends the active OWNER today and starts the new OWNER today', async () => {
     const tx = buildTx([row()]);
     // The second timeline read sees the ended owner, as it does in the database.
