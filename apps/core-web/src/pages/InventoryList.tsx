@@ -164,7 +164,7 @@ export default function InventoryList() {
                     <SelectContent>
                         <SelectItem value="_all">{t('partsList.allLocations')}</SelectItem>
                         {warehouseLocations.map((location) => (
-                            <SelectItem key={location.id} value={location.name}>
+                            <SelectItem key={location.id} value={location.id}>
                                 {location.name}
                             </SelectItem>
                         ))}

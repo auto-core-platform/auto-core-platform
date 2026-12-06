@@ -178,7 +178,7 @@ describe('InventoryList row actions', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
-  it('filters inventory by storage location name and hides non-warehouse locations', async () => {
+  it('filters inventory by storage location id and hides non-warehouse locations', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -202,11 +202,11 @@ describe('InventoryList row actions', () => {
     fireEvent.click(screen.getByRole('option', { name: 'A-1' }))
 
     expect(asMock(inventoryApi.useInventory)).toHaveBeenCalledWith(
-      expect.objectContaining({ location: 'A-1' }),
+      expect.objectContaining({ location: 'loc-1' }),
       expect.objectContaining({ enabled: false }),
     )
     expect(asMock(inventoryApi.useInventoryCursorList)).toHaveBeenCalledWith(
-      expect.objectContaining({ location: 'A-1' }),
+      expect.objectContaining({ location: 'loc-1' }),
       true,
     )
   })

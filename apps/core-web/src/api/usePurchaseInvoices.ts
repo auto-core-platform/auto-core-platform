@@ -48,6 +48,7 @@ export function useUnbilledReceipts(vendorId: string | undefined, invoiceId?: st
 export interface PurchaseInvoicesParams {
     vendorId?: string
     status?: PurchaseInvoiceStatus
+    search?: string
     page?: number
     pageSize?: number
     sortBy?: string
@@ -79,6 +80,7 @@ export function usePurchaseInvoices(
             const searchParams = new URLSearchParams()
             if (params.vendorId) searchParams.append('vendorId', params.vendorId)
             if (params.status) searchParams.append('status', params.status)
+            if (params.search) searchParams.append('search', params.search)
             if (params.page) searchParams.append('page', params.page.toString())
             if (params.pageSize) searchParams.append('pageSize', params.pageSize.toString())
             if (params.sortBy) searchParams.append('sortBy', params.sortBy)

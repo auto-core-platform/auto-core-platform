@@ -96,14 +96,19 @@ export class PurchaseInvoiceController {
   })
   @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
   @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('vendorId') vendorId?: string,
     @Query('status') status?: PurchaseInvoiceStatus,
+    @Query('search') search?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    return this.list.cappedListCount({ vendorId, status }, scopeContext);
+    return this.list.cappedListCount(
+      { vendorId, status, search },
+      scopeContext,
+    );
   }
 
   @Get()
@@ -120,6 +125,13 @@ export class PurchaseInvoiceController {
     },
   })
   @ApiQuery({ name: 'status', required: true, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description:
+      'Contains match (case-insensitive) on bill number, internal number and vendor name.',
+    schema: { type: 'string' },
+  })
   @ApiListCursorModeQuery()
   @ApiQuery({
     name: 'limit',
@@ -156,6 +168,7 @@ export class PurchaseInvoiceController {
     @Query('limit') limit?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
+    @Query('search') search?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     if (pagination === 'cursor' || cursor) {
@@ -163,6 +176,7 @@ export class PurchaseInvoiceController {
         {
           vendorId,
           status,
+          search,
           sortField,
           sortDirection: parsePurchaseInvoiceSortDirection(sortDirection),
           limit,
@@ -179,6 +193,7 @@ export class PurchaseInvoiceController {
       paging.pageSize,
       sortBy,
       order,
+      search,
     );
   }
 

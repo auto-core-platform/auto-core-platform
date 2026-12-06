@@ -20,7 +20,9 @@ describe('PurchaseInvoiceService', () => {
 
   beforeEach(async () => {
     mockPrisma = {
-      $transaction: jest.fn().mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
+      $transaction: jest
+        .fn()
+        .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
       vendor: {
         findFirst: jest.fn(),
       },
@@ -352,6 +354,34 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('findAll search', () => {
+    it('WHEN a search is sent THEN the tenant-scoped where carries the search clause for rows and count', async () => {
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseInvoice.count.mockResolvedValue(0);
+
+      await service.findAll(
+        undefined,
+        undefined,
+        1,
+        25,
+        'due_date',
+        'asc',
+        'Volkswagen',
+      );
+
+      const where = {
+        tenant_id: expect.any(String),
+        OR: expect.arrayContaining([
+          { vendor: { name: { contains: 'Volkswagen', mode: 'insensitive' } } },
+        ]),
+      };
+      expect(mockPrisma.purchaseInvoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where }),
+      );
+      expect(mockPrisma.purchaseInvoice.count).toHaveBeenCalledWith({ where });
+    });
+  });
+
   describe('findOne', () => {
     it('should throw NotFoundException if invoice not found', async () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
@@ -371,7 +401,12 @@ describe('PurchaseInvoiceService', () => {
 
   describe('lifecycle delegation', () => {
     it('post should delegate to lifecycle service and emit realtime', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.POSTED } as any);
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue({
+          id: 'inv-1',
+          status: PurchaseInvoiceStatus.POSTED,
+        } as any);
 
       const result = await service.post('inv-1');
       expect(mockLifecycle.post).toHaveBeenCalledWith('tenant-1', 'inv-1');
@@ -384,7 +419,12 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('pay should delegate to lifecycle service and emit realtime', async () => {
-      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.PAID } as any);
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue({
+          id: 'inv-1',
+          status: PurchaseInvoiceStatus.PAID,
+        } as any);
 
       const result = await service.pay('inv-1');
       expect(mockLifecycle.pay).toHaveBeenCalledWith('tenant-1', 'inv-1');
@@ -409,7 +449,11 @@ describe('PurchaseInvoiceService', () => {
 
     it('removeLine should delegate to lifecycle service and emit realtime', async () => {
       const result = await service.removeLine('inv-1', 'line-1');
-      expect(mockLifecycle.removeLine).toHaveBeenCalledWith('tenant-1', 'inv-1', 'line-1');
+      expect(mockLifecycle.removeLine).toHaveBeenCalledWith(
+        'tenant-1',
+        'inv-1',
+        'line-1',
+      );
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',
