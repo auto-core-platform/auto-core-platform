@@ -734,6 +734,13 @@
       "sourceFile": "api/webhook-endpoints.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
+    },
+    {
+      "operationId": "platform-tenant.inviteAdmin",
+      "owningHook": "useInvitePlatformTenantAdmin",
+      "sourceFile": "api/platform-tenants.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Inviting a first admin resolves or creates the Firebase user, links the membership to the target tenant and audits it on the server."
     }
   ]
 }

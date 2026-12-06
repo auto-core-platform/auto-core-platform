@@ -57,6 +57,7 @@ describe('MechanicController', () => {
     bay: null,
     sequence: 1,
     scheduledDate: null,
+    blockedByParts: false,
     lineItems: [],
     createdAt: new Date(),
     updatedAt: new Date(),

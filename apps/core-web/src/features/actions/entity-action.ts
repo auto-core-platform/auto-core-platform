@@ -220,6 +220,7 @@ export const ENTITY_ACTION_IDS = {
   purchaseOrderCreateBill: 'purchaseOrder.createBill',
   purchaseOrderReceive: 'purchaseOrder.receive',
   purchaseOrderQuickAdd: 'purchaseOrder.quickAdd',
+  purchaseOrderEdit: 'purchaseOrder.edit',
   purchaseOrderDeleteItem: 'purchaseOrder.deleteItem',
   purchaseOrderDelete: 'purchaseOrder.delete',
   vendorCreate: 'vendor.create',

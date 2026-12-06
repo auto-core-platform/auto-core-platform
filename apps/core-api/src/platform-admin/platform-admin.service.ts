@@ -1,8 +1,19 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  PLATFORM_TENANT_INACTIVE_CODE,
+  PLATFORM_TENANT_NOT_FOUND_CODE,
+} from './platform-admin.constants.js';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
+import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 import { Prisma } from '@prisma/client';
 import type { Prisma as PrismaTypes } from '@prisma/client';
 import {
   CreatePlatformTenantDto,
+  InvitePlatformTenantAdminDto,
   ListPlatformTenantsQueryDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
@@ -22,7 +33,10 @@ type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
 
 @Injectable()
 export class PlatformAdminService {
-  constructor(private readonly systemPrisma: SystemPrismaService) {}
+  constructor(
+    private readonly systemPrisma: SystemPrismaService,
+    private readonly tenantMembers: TenantMemberService,
+  ) {}
 
   async findAll(query: ListPlatformTenantsQueryDto) {
     const page = Math.max(1, query.page ?? 1);
@@ -85,6 +99,34 @@ export class PlatformAdminService {
     } catch (error) {
       throw this.mapPersistenceError(error);
     }
+  }
+
+  async inviteAdmin(
+    id: string,
+    dto: InvitePlatformTenantAdminDto,
+    actor: AuthenticatedUser,
+  ) {
+    const tenant = await this.systemPrisma.tenant.findFirst({
+      where: { id },
+      select: { id: true, is_active: true },
+    });
+    if (!tenant) {
+      throw new NotFoundException({
+        code: PLATFORM_TENANT_NOT_FOUND_CODE,
+        message: 'Tenant not found.',
+      });
+    }
+    if (!tenant.is_active) {
+      throw new ConflictException({
+        code: PLATFORM_TENANT_INACTIVE_CODE,
+        message: 'Tenant is inactive.',
+      });
+    }
+    return this.tenantMembers.inviteIntoTenantAsPlatformAdmin(
+      tenant.id,
+      dto,
+      actor,
+    );
   }
 
   async update(id: string, dto: UpdatePlatformTenantDto) {
