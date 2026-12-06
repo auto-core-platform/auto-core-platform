@@ -233,6 +233,80 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     return { prisma, date, snapshot };
   };
 
+  it('AUT-640: the customer and the warranty invoice of one workshop order are both exported, internal work never is', async () => {
+    const date = new Date('2026-10-01T12:00:00Z');
+    const common = {
+      date,
+      site_id: 'site-1',
+      legal_entity_id: 'le-1',
+      status: InvoiceStatus.ISSUED,
+      tax_mode: InvoiceTaxMode.STANDARD,
+      workshop_order_id: 'wo-1',
+    };
+    const snapshot = {
+      ...baseSnapshot('2.00', '12.02'),
+      items: [makeLine('l1')],
+      tax_breakdown: [
+        { rate: '20.00', net: '10.02', tax: '2.00', gross: '12.02' },
+      ],
+      total_net: '10.02',
+    };
+    const item = { id: 'l1', accounting_snapshot: allocation };
+    const prisma = {
+      invoice: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            ...common,
+            id: 'inv-customer',
+            invoice_number: 'RE-CUSTOMER',
+            cost_bearer: 'CUSTOMER',
+            customer_id: 'cust-1',
+            snapshot,
+            items: [item],
+          },
+          {
+            ...common,
+            id: 'inv-warranty',
+            invoice_number: 'RE-WARRANTY',
+            cost_bearer: 'WARRANTY',
+            customer_id: 'importer-1',
+            snapshot,
+            items: [item],
+          },
+        ]),
+      },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+      accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+
+    const candidates = await loadAccountingExportCandidates(
+      prisma,
+      'tenant-1',
+      'le-1',
+      date,
+      date,
+      allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        roundingAccount: '4900',
+      }),
+    );
+
+    // Two invoices, no document for the internal share: it never becomes an invoice.
+    expect(
+      candidates.map(({ kind, number, blockers }) => ({
+        kind,
+        number,
+        blockers,
+      })),
+    ).toEqual([
+      { kind: 'INVOICE', number: 'RE-CUSTOMER', blockers: [] },
+      { kind: 'INVOICE', number: 'RE-WARRANTY', blockers: [] },
+    ]);
+    for (const candidate of candidates) {
+      expect(candidate.rows.length).toBeGreaterThan(0);
+    }
+  });
+
   it.each([
     {
       profile: 'ACP-DATEV-DE-EUR-1',

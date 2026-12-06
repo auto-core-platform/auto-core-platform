@@ -54,11 +54,12 @@ describe('entity-history.query', () => {
               line_items: true,
             },
           },
-          invoice: {
+          invoices: {
             select: {
               id: true,
               invoice_number: true,
               status: true,
+              cost_bearer: true,
             },
           },
         },

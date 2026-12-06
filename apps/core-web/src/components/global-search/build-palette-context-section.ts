@@ -461,7 +461,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!purchaseOrder || !runContext) return []
   const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,
@@ -506,6 +506,8 @@ const PALETTE_ITEMS: Record<
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,
+  /** Published by the mounted form (`usePublishCurrentRecordActions`), not derived from the route. */
+  purchase_bill: () => [],
   stock_transfer: () => [],
   invoice: ({ records, access, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []

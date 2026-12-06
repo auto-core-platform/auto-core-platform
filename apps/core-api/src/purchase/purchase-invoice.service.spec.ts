@@ -1,10 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
+import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 
 describe('PurchaseInvoiceService', () => {
@@ -12,6 +17,7 @@ describe('PurchaseInvoiceService', () => {
   let mockPrisma: any;
   let mockRealtime: any;
   let mockTenantContext: any;
+  let mockPayments: any;
   let mockLifecycle: any;
 
   beforeEach(async () => {
@@ -33,6 +39,8 @@ describe('PurchaseInvoiceService', () => {
         count: jest.fn(),
         updateMany: jest.fn(),
       },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
       purchaseInvoiceLine: {
         createMany: jest.fn(),
         deleteMany: jest.fn(),
@@ -45,11 +53,16 @@ describe('PurchaseInvoiceService', () => {
 
     mockTenantContext = {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'user-1' }),
+    };
+
+    mockPayments = {
+      record: jest.fn().mockResolvedValue(undefined),
+      cancel: jest.fn().mockResolvedValue(undefined),
     };
 
     mockLifecycle = {
       post: jest.fn().mockResolvedValue({ success: true }),
-      pay: jest.fn().mockResolvedValue({ success: true }),
       remove: jest.fn().mockResolvedValue({ success: true }),
       removeLine: jest.fn().mockResolvedValue({ success: true }),
     };
@@ -61,6 +74,7 @@ describe('PurchaseInvoiceService', () => {
         { provide: DashboardRealtimeService, useValue: mockRealtime },
         { provide: TenantContextService, useValue: mockTenantContext },
         { provide: PurchaseInvoiceLifecycleService, useValue: mockLifecycle },
+        { provide: PurchaseInvoicePaymentService, useValue: mockPayments },
       ],
     }).compile();
 
@@ -187,6 +201,7 @@ describe('PurchaseInvoiceService', () => {
           id: 'inv-1',
           lines: [{ purchase_order_item_id: 'poi-old', quantity: 3 }],
         })
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
           id: 'inv-1',
           total_amount: 120,
@@ -236,6 +251,99 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('duplicate vendor bill number (AUT-1524)', () => {
+    const dto = {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: ' uia-er 03 ',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+      items: [],
+    };
+
+    it('create rejects a normalized duplicate of the same vendor with 409 and code, scoped to the tenant', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-9',
+        vendor_invoice_number: 'UIA-ER 03',
+      });
+
+      const error = await service.create(dto).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+      });
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            vendor_id: 'vendor-1',
+            vendor_invoice_number_normalized: 'uia-er03',
+          },
+        }),
+      );
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('create stores the normalized number and allows it when no bill of this vendor matches', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-2' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({ id: 'inv-2', lines: [] });
+
+      await expect(
+        service.create({ ...dto, vendorId: 'vendor-2' }),
+      ).resolves.toMatchObject({ id: 'inv-2' });
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            vendor_invoice_number_normalized: 'uia-er03',
+          }),
+        }),
+      );
+    });
+
+    it('update excludes the edited bill itself and rejects a duplicate of another bill', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirst
+        .mockResolvedValueOnce({ id: 'inv-1', lines: [] })
+        .mockResolvedValueOnce({ id: 'inv-9', vendor_invoice_number: 'UIA-ER 03' });
+
+      await expect(service.update('inv-1', dto)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            vendor_id: 'vendor-1',
+            vendor_invoice_number_normalized: 'uia-er03',
+            id: { not: 'inv-1' },
+          },
+        }),
+      );
+    });
+
+    it('checkDuplicate returns the existing bill, or null when none matches or the number is blank', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-9',
+        vendor_invoice_number: 'UIA-ER-03',
+      });
+      await expect(
+        service.checkDuplicate('vendor-1', 'uia-er-03'),
+      ).resolves.toEqual({
+        duplicate: { id: 'inv-9', vendorInvoiceNumber: 'UIA-ER-03' },
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.checkDuplicate('vendor-1', 'OTHER'),
+      ).resolves.toEqual({ duplicate: null });
+      await expect(service.checkDuplicate('vendor-1', '  ')).resolves.toEqual({
+        duplicate: null,
+      });
+    });
+  });
+
   describe('findAll', () => {
     it('should throw BadRequestException on invalid sortBy parameter', async () => {
       await expect(
@@ -244,7 +352,7 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('should paginate and sort correctly', async () => {
-      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([{ id: 'inv-1' }]);
+      mockPrisma.purchaseInvoice.findMany.mockResolvedValue([{ id: 'inv-1', total_amount: '10.00', payments: [] }]);
       mockPrisma.purchaseInvoice.count.mockResolvedValue(1);
 
       const result = await service.findAll(
@@ -304,10 +412,18 @@ describe('PurchaseInvoiceService', () => {
     });
 
     it('should return invoice when found', async () => {
-      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-1' });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        total_amount: '10.00',
+        payments: [],
+      });
 
       const result = await service.findOne('inv-1');
-      expect(result).toEqual({ id: 'inv-1' });
+      expect(result).toMatchObject({
+        id: 'inv-1',
+        paid_amount: '0.00',
+        open_amount: '10.00',
+      });
     });
   });
 
@@ -330,7 +446,7 @@ describe('PurchaseInvoiceService', () => {
       expect(result.id).toBe('inv-1');
     });
 
-    it('pay should delegate to lifecycle service and emit realtime', async () => {
+    it('pay should delegate to the payment service with the acting user and emit realtime', async () => {
       jest
         .spyOn(service, 'findOne')
         .mockResolvedValue({
@@ -338,8 +454,21 @@ describe('PurchaseInvoiceService', () => {
           status: PurchaseInvoiceStatus.PAID,
         } as any);
 
-      const result = await service.pay('inv-1');
-      expect(mockLifecycle.pay).toHaveBeenCalledWith('tenant-1', 'inv-1');
+      const result = await service.pay('inv-1', { amount: 5 });
+      expect(mockPayments.record).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', { amount: 5 });
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+        type: 'PURCHASE_INVOICE',
+        action: 'UPDATED',
+        entityId: 'inv-1',
+      });
+      expect(result.id).toBe('inv-1');
+    });
+
+    it('cancelPayment should delegate with reason and emit realtime', async () => {
+      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.POSTED } as any);
+
+      const result = await service.cancelPayment('inv-1', 'pay-1', 'Fehlbuchung');
+      expect(mockPayments.cancel).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', 'pay-1', 'Fehlbuchung');
       expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
         type: 'PURCHASE_INVOICE',
         action: 'UPDATED',

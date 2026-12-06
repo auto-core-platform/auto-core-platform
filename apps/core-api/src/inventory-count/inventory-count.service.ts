@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -180,11 +181,54 @@ export class InventoryCountService {
           expected_qty_snapshot: seed.expectedQty,
         })),
       });
+      await this.assertNoOverlappingCount(tx, access, id, seeds);
       await this.auditCount(tx, id, 'inventory_count.open', {
         lines: seeds.length,
       });
     });
     return this.load(this.prisma, access, id);
+  }
+
+  /** Another live count (OPEN/COUNTING/COMPLETED) of this site must not cover the same item/bin pairs. */
+  private async assertNoOverlappingCount(
+    tx: Prisma.TransactionClient,
+    access: CountAccess,
+    id: string,
+    seeds: readonly { catalogItemId: string; locationId: string }[],
+  ): Promise<void> {
+    if (seeds.length === 0) {
+      return;
+    }
+    const pairs = new Set(
+      seeds.map((seed) => `${seed.catalogItemId}|${seed.locationId}`),
+    );
+    const others = await tx.inventoryCountLine.findMany({
+      where: {
+        tenant_id: access.tenantId,
+        site_id: access.siteId,
+        count_id: { not: id },
+        count: { status: { in: [OPEN, COUNTING, COMPLETED] } },
+        catalog_item_id: { in: seeds.map((seed) => seed.catalogItemId) },
+        location_id: { in: seeds.map((seed) => seed.locationId) },
+      },
+      select: {
+        catalog_item_id: true,
+        location_id: true,
+        count: { select: { id: true, count_number: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const hit = others.find((line) =>
+      pairs.has(`${line.catalog_item_id}|${line.location_id}`),
+    );
+    if (hit) {
+      throw new ConflictException({
+        code: 'INVENTORY_COUNT_OVERLAP',
+        message: `${hit.count.count_number} already counts these bins.`,
+        countNumber: hit.count.count_number,
+        countId: hit.count.id,
+      });
+    }
   }
 
   async addLines(

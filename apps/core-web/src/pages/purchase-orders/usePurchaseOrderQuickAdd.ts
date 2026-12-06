@@ -4,13 +4,15 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { useAddPOItems, useUpdatePOItem } from "@/api/purchase-orders";
 import { useInventory } from "@/api/inventory";
+import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 
 export interface InventoryItem {
   id: string;
   name: string;
   sku: string;
-  price: number;
+  cost_price?: number | null;
+  vendor_costs?: { vendor_id: string; last_cost: number }[];
   quantity_available: number;
   brand: string;
 }
@@ -19,7 +21,7 @@ interface StagedPOItem {
   id: string;
   name: string;
   sku: string;
-  price: number;
+  unitCost: number | null;
 }
 
 export function useMergeFeedback() {
@@ -95,7 +97,7 @@ export function usePurchaseOrderQuickAdd({
       id: item.id,
       name: item.name,
       sku: item.sku,
-      price: item.price,
+      unitCost: resolvePurchaseUnitCost(item, po?.vendor_id),
     });
     setSearchQuery(`${item.sku} · ${item.name}`);
     setDebouncedSearchQuery("");
@@ -136,7 +138,12 @@ export function usePurchaseOrderQuickAdd({
     );
   }
 
-  function addNewLine(orderId: string, item: StagedPOItem, qty: number) {
+  function addNewLine(
+    orderId: string,
+    item: StagedPOItem,
+    unitCost: number,
+    qty: number,
+  ) {
     addItems.mutate(
       {
         orderId,
@@ -144,7 +151,7 @@ export function usePurchaseOrderQuickAdd({
           {
             catalogItemId: item.id,
             quantity: qty,
-            unitCost: item.price,
+            unitCost,
           },
         ],
       },
@@ -177,8 +184,10 @@ export function usePurchaseOrderQuickAdd({
 
     if (existingItem) {
       mergeIntoExisting(id, existingItem, qty);
+    } else if (stagedItem.unitCost === null) {
+      toast.error(t("purchaseOrders.detail.toast.unitCostMissing"));
     } else {
-      addNewLine(id, stagedItem, qty);
+      addNewLine(id, stagedItem, stagedItem.unitCost, qty);
     }
   }
 
@@ -218,6 +227,7 @@ export function usePurchaseOrderQuickAdd({
     qtyInputRef,
     filteredInventory,
     hasVendorBrands: vendorBrandNames.length > 0,
+    vendorId: po?.vendor_id,
     isAdding: addItems.isPending,
     stagePart,
     confirmAddItem,

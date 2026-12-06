@@ -34,6 +34,10 @@ import {
   PurchaseInvoicePaginatedResponseDto,
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
+import {
+  CancelPurchaseInvoicePaymentDto,
+  RecordPurchaseInvoicePaymentDto,
+} from './dto/purchase-invoice-payment.dto.js';
 import { PurchaseInvoiceStatus } from '@prisma/client';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
@@ -49,6 +53,47 @@ export class PurchaseInvoiceController {
   @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
   create(@Body() createDto: CreatePurchaseInvoiceDto) {
     return this.service.create(createDto);
+  }
+
+  @Get('duplicate-check')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_duplicateCheck',
+    summary: 'Existing bill of the vendor with the same vendor bill number',
+  })
+  @ApiQuery({ name: 'vendorId', required: true, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'vendorInvoiceNumber',
+    required: true,
+    schema: { type: 'string' },
+  })
+  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['duplicate'],
+      properties: {
+        duplicate: {
+          nullable: true,
+          type: 'object',
+          required: ['id', 'vendorInvoiceNumber'],
+          properties: {
+            id: { type: 'string' },
+            vendorInvoiceNumber: { type: 'string' },
+          },
+        },
+      },
+    },
+  })
+  duplicateCheck(
+    @Query('vendorId') vendorId: string,
+    @Query('vendorInvoiceNumber') vendorInvoiceNumber: string,
+    @Query('excludeId') excludeId?: string,
+  ) {
+    return this.service.checkDuplicate(
+      vendorId ?? '',
+      vendorInvoiceNumber ?? '',
+      excludeId,
+    );
   }
 
   @Get('capped-count')
@@ -179,8 +224,21 @@ export class PurchaseInvoiceController {
 
   @Patch(':id/pay')
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
-  pay(@Param('id') id: string) {
-    return this.service.pay(id);
+  pay(
+    @Param('id') id: string,
+    @Body() dto: RecordPurchaseInvoicePaymentDto = {},
+  ) {
+    return this.service.pay(id, dto);
+  }
+
+  @Patch(':id/payments/:paymentId/cancel')
+  @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
+  cancelPayment(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() dto: CancelPurchaseInvoicePaymentDto,
+  ) {
+    return this.service.cancelPayment(id, paymentId, dto.reason);
   }
 
   @Delete(':id')

@@ -481,6 +481,12 @@ describe('GlobalExceptionFilter', () => {
       UnprocessableEntityException,
     ],
     [
+      'FISCAL_LOCK_DATE_MUST_BE_PAST',
+      422,
+      'Fiscal lock date must be before today.',
+      UnprocessableEntityException,
+    ],
+    [
       'FISCAL_PERIOD_LOCKED',
       422,
       'Transaction date is in a locked fiscal period.',

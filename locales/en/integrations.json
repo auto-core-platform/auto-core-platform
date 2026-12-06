@@ -25,14 +25,31 @@
       "A20706": "No stock is reserved for this line.",
       "A20707": "No free workshop tote is available.",
       "A20708": "Not all lines are fully available. Nothing was issued.",
-      "A10502": "The count is not a valid number."
+      "A20709": "Add parts in the sales order.",
+      "A20710": "Not enough free stock for this quantity.",
+      "A10502": "The count is not a valid number.",
+      "A10302": "The quantity is not a valid number.",
+      "A20302": "More than ordered cannot be accepted.",
+      "A20304": "This article is not on the order.",
+      "A20305": "This quantity cannot be taken back from the line."
     },
     "orders": {
       "serviceOrder": "Workshop order",
       "salesOrder": "Sales order",
       "awaitingTitle": "Not received: {{article}}",
       "awaitingDetails": "{{quantity}} {{unit}} on order, not issuable yet.",
-      "awaitingSummary": "Parts not received"
+      "awaitingSummary": "Parts not received",
+      "shortTitle": "Not complete: {{article}}",
+      "shortDetails": "{{quantity}} {{unit}} still missing.",
+      "shortSummary": "Parts missing"
+    },
+    "accepting": {
+      "reservedTitle": "Reserved for workshop order {{order}}: {{article}}",
+      "reservedDetails": "Goes straight to the job tote.",
+      "duplicateTitle": "Possible duplicate: {{article}}",
+      "duplicateText": "Same booking {{minutes}} min ago succeeded. Entered twice?",
+      "summaryReserved": "Parts for workshop orders",
+      "summaryDuplicate": "Possible duplicate"
     }
   }
 }

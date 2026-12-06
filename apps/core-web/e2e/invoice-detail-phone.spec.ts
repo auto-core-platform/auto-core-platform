@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -6,6 +6,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-777: the invoice detail header keeps the number on one line and stacks its actions on a phone. */
@@ -40,11 +41,34 @@ async function mockJson(page: Page, path: string, body: unknown) {
   )
 }
 
+/** Answers the shell requests the page makes next to the invoice calls, so error collection sees only the flow. */
+async function mockShellEndpoints(page: Page) {
+  await mockScopeContextHandshake(page)
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', [])
+}
+
+/** Collects console errors, page errors and failed API responses of the flow. */
+function collectFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) {
+      errors.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
+}
+
 async function openInvoice(
   page: Page,
   settlementExtra: { outstanding?: string; payment?: Record<string, unknown> | null } = {},
+  invoice: Record<string, unknown> = issuedInvoice,
 ) {
-  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, issuedInvoice)
+  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
@@ -126,6 +150,111 @@ test.describe('Invoice detail header on a phone (AUT-777)', () => {
     }
     await expectNoPageScroll(page)
   })
+})
+
+// AUT-1600: counter sales (sales-order invoices) can be settled like workshop invoices.
+test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN a finalized sales-order invoice without workshop order opens at ${viewport.width}px THEN the settle button is shown and fits`, async ({
+      page,
+    }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await page.setViewportSize(viewport)
+      await openInvoice(page, { outstanding: '120.00' }, {
+        ...issuedInvoice,
+        status: 'FINALIZED',
+        workshop_order_id: null,
+        sales_order_id: 'so-phone-1',
+      })
+
+      const record = page.getByRole('button', { name: deFinance.actions.recordSettlement })
+      await expect(record).toBeVisible()
+      const box = (await record.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+      if (viewport.width < 768) expect(box.height).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      expect(errors).toEqual([])
+
+      await testInfo.attach(`aut-1600-sales-order-settlement-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN cash is recorded on a sales-order invoice at ${viewport.width}px THEN it shows Bezahlt, nothing outstanding, the list row is Bezahlt and there are no console or network errors`, async ({
+      page,
+    }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await page.setViewportSize(viewport)
+      const invoice = { ...issuedInvoice, status: 'FINALIZED', workshop_order_id: null, sales_order_id: 'so-phone-1' }
+      const listRow = { ...invoice, paid_amount: '0.00', outstanding_amount: '120.00' }
+      let settled = false
+      const settledPayment = {
+        id: 'pay-1', idempotencyKey: 'k', status: 'SETTLED', method: 'CASH', amount: '120.00', currency: 'EUR',
+        externalReceiptNumber: null, externalReceiptDate: null, fiscalReceipts: [],
+      }
+      const json = (route: Route, body: unknown, status = 200) =>
+        route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        json(route, settled ? { ...invoice, status: 'PAID' } : invoice),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) => {
+        if (route.request().method() === 'POST') {
+          settled = true
+          listRow.status = 'PAID'
+          listRow.paid_amount = '120.00'
+          listRow.outstanding_amount = '0.00'
+          return json(route, { invoiceId: INVOICE_ID, invoiceStatus: 'PAID', rksvMode: 'REQUIRED_ACP_RKSV', outstanding: '0.00', payment: settledPayment }, 201)
+        }
+        return json(route, {
+          invoiceId: INVOICE_ID,
+          invoiceStatus: settled ? 'PAID' : 'FINALIZED',
+          rksvMode: 'REQUIRED_ACP_RKSV',
+          outstanding: settled ? '0.00' : '120.00',
+          payment: settled ? settledPayment : null,
+        })
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '120.00', creditNotes: [],
+      })
+      await mockCursorList(page, { path: '/api/sales/invoices', rows: [listRow], unpaged: 'array' })
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+      await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0008' })).toBeVisible()
+      await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+
+      await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
+      await expect(page.getByText('Zahlung Abgerechnet')).toBeVisible()
+      await expect(page.getByText('Offen: € 120,00')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deFinance.actions.recordSettlement })).toHaveCount(0)
+      await testInfo.attach(`aut-1600-sales-order-paid-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Rechnungen' }).click()
+      const row = page.getByText('RE-2026-0008').first()
+      await expect(row).toBeVisible()
+      await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
+      await expect(page.getByText('€ 0,00').first()).toBeVisible()
+      await testInfo.attach(`aut-1600-sales-order-list-paid-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
 })
 
 // AUT-1069: after a finalized partial credit note the settlement card shows what is still collectable.

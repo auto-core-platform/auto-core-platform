@@ -4,6 +4,7 @@ import {
   cappedPurchaseInvoiceListCount,
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
+import { toListRowWithPaymentSummary } from './purchase-invoice-payment.helpers.js';
 import {
   PURCHASE_INVOICE_CURSOR_ENDPOINT,
   assertValidPurchaseInvoiceStatus,
@@ -54,11 +55,14 @@ export class PurchaseInvoiceListService {
             findMany: (where, orderBy, take) =>
               tx.purchaseInvoice.findMany({
                 where: { AND: [where, { tenant_id: tenantId }] },
-                include: { vendor: true },
+                include: {
+                  vendor: true,
+                  payments: { where: { cancelled_at: null } },
+                },
                 orderBy,
                 take,
               }),
-            mapRow: (row) => row,
+            mapRow: toListRowWithPaymentSummary,
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
           },

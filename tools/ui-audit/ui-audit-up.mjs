@@ -25,6 +25,8 @@ import {
   decideSeedAction,
   isApiBuildStale,
   parseUpArgv,
+  LOCAL_ESTIMATE_APPROVAL_BASE_URL,
+  readCloudbuildBackendFlags,
   readCloudbuildViteFeatureFlags,
   resolveDatabaseTarget,
   resolveRoleEmail,
@@ -325,19 +327,32 @@ function resolveViteBin() {
   return path.join(path.dirname(vitePackage), 'bin', 'vite.js')
 }
 
+/**
+ * Production backend switches for core-api. A value already set in the caller's environment
+ * wins (e.g. `INVOICE_BRANDING_WRITER_ENABLED=false npm run ui-audit:up`).
+ */
+function resolveBackendFlags(cloudbuildYaml) {
+  const flags = readCloudbuildBackendFlags(cloudbuildYaml)
+  if (flags.CUSTOMER_ESTIMATE_SEND_ENABLED === 'true') {
+    flags.ESTIMATE_APPROVAL_BASE_URL = LOCAL_ESTIMATE_APPROVAL_BASE_URL
+  }
+  return Object.fromEntries(Object.entries(flags).filter(([key]) => process.env[key] === undefined))
+}
+
 /** Starts core-api and Vite in the background and waits until both answer. */
 async function startServers(args, apiEnv, token) {
   const apiUrl = `http://127.0.0.1:${args.apiPort}`
   const webUrl = `http://127.0.0.1:${args.webPort}`
   const viteBin = resolveViteBin()
+  const cloudbuildYaml = fs.readFileSync(path.join(repoRoot, 'cloudbuild.yaml'), 'utf8')
+  const featureFlags = readCloudbuildViteFeatureFlags(cloudbuildYaml)
+  const backendFlags = resolveBackendFlags(cloudbuildYaml)
   const api = spawnBackground('core-api', [apiMainJs], apiRoot, {
+    ...backendFlags,
     ...apiEnv,
     PORT: String(args.apiPort),
     FRONTEND_URL: webUrl,
   })
-  const featureFlags = readCloudbuildViteFeatureFlags(
-    fs.readFileSync(path.join(repoRoot, 'cloudbuild.yaml'), 'utf8'),
-  )
   const web = spawnBackground(
     'core-web',
     [viteBin, '--host', '127.0.0.1', '--port', String(args.webPort), '--strictPort'],
@@ -362,13 +377,13 @@ async function startServers(args, apiEnv, token) {
     const failed = apiReady ? web : api
     throw new Error(`${apiReady ? 'Vite' : 'core-api'} did not become ready. See ${failed.logPath}`)
   }
-  return { apiUrl, webUrl, featureFlags, logs: [api.logPath, web.logPath] }
+  return { apiUrl, webUrl, featureFlags, backendFlags, logs: [api.logPath, web.logPath] }
 }
 
 function printSummary({ args, email, startedAt, tokenFile, servers, seedState }) {
   const startPath = ROLE_START_PATHS[args.role] ?? '/'
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
-  const flags = Object.entries(servers.featureFlags).map(([key, value]) => `${key}=${value}`)
+  const flags = Object.entries({ ...servers.backendFlags, ...servers.featureFlags }).map(([key, value]) => `${key}=${value}`)
   const seed =
     seedState.status === 'partial' ? `partial (stopped in ${seedState.failedStep})` : seedState.status
   console.log(`

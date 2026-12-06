@@ -32,7 +32,7 @@
   "sales-invoice-draft-edit": {
     "button-name": 1,
     "empty-table-header": 2,
-    "label": 5,
+    "label": 3,
     "region": 2
   },
   "sales-invoice-detail": {

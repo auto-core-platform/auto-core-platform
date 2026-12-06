@@ -12,6 +12,7 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
 import { PurchaseProposeDraftService } from './purchase-propose-draft.service.js';
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
@@ -38,8 +39,13 @@ import { SiteModule } from '../site/site.module.js';
     PurchaseInvoiceListService,
     PurchaseOrderListService,
     PurchaseInvoiceLifecycleService,
+    PurchaseInvoicePaymentService,
     PurchaseProposeDraftService,
   ],
-  exports: [PurchaseService, PurchaseProposeDraftService],
+  exports: [
+    PurchaseService,
+    PurchaseProposeDraftService,
+    PurchaseReceiptService,
+  ],
 })
 export class PurchaseModule {}

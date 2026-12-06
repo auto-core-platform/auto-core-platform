@@ -3,7 +3,8 @@ import type {
     UnbilledReceiptItem, 
     CreatePurchaseInvoiceDto, 
     PurchaseInvoice, 
-    PurchaseInvoiceStatus 
+    PurchaseInvoiceStatus,
+    RecordPurchaseInvoicePaymentDto,
 } from './types'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -20,6 +21,8 @@ export const purchaseInvoiceKeys = {
     cursorLists: () => [...purchaseInvoiceKeys.all, 'cursor'] as const,
     cursorList: (params: CursorListQueryParams) => [...purchaseInvoiceKeys.cursorLists(), params] as const,
     cappedCount: (filters: CursorListQueryParams) => [...purchaseInvoiceKeys.all, 'capped-count', filters] as const,
+    duplicateCheck: (vendorId: string, number: string, excludeId?: string) =>
+        [...purchaseInvoiceKeys.all, 'duplicate-check', vendorId, number, excludeId ?? null] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,
     unbilled: (vendorId?: string, invoiceId?: string) => [...purchaseInvoiceKeys.unbilledAll(), vendorId, invoiceId] as const,
@@ -127,7 +130,7 @@ export function useCreatePurchaseInvoice() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
-            if (!response.ok) throw new Error('Failed to create purchase invoice')
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.createFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: () => {
@@ -147,7 +150,7 @@ export function useUpdatePurchaseInvoice() {
                 body: JSON.stringify(payload),
                 signal,
             })
-            if (!response.ok) throw new Error('Failed to update purchase invoice')
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {
@@ -179,11 +182,33 @@ export function usePayPurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'pay'],
-        mutationFn: async (id: string) => {
+        mutationFn: async ({ id, payload }: { id: string; payload: RecordPurchaseInvoicePaymentDto }) => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}/pay`, {
                 method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
             })
-            if (!response.ok) throw new Error('Failed to mark as paid')
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.recordFailed'))
+            return response.json() as Promise<PurchaseInvoice>
+        },
+        onSuccess: (data) => {
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
+            queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
+        },
+    })
+}
+
+export function useCancelPurchaseInvoicePayment() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...purchaseInvoiceKeys.all, 'cancel-payment'],
+        mutationFn: async ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) => {
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/payments/${paymentId}/cancel`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            })
+            if (!response.ok) await throwHttpError(response, i18n.t('finance:purchaseBills.payment.cancelFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {

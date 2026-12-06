@@ -60,3 +60,19 @@ describe('useSalesOrderDraft', () => {
     )
   })
 })
+
+describe('toSalesOrderPayload', () => {
+  it('omits the tax rate of new lines so the server applies the legal entity default', () => {
+    const payload = toSalesOrderPayload({
+      customer_id: 'cust-1',
+      notes: '',
+      items: [
+        { catalog_item_id: 'c1', description: 'Filter', quantity: 1, unit_price: 10 },
+        { order_item_id: 'l2', catalog_item_id: 'c2', description: 'Export', quantity: 1, unit_price: 5, tax_rate: 0 },
+      ],
+    })
+
+    expect(payload.items[0]).not.toHaveProperty('tax_rate')
+    expect(payload.items[1]).toMatchObject({ id: 'l2', tax_rate: 0 })
+  })
+})

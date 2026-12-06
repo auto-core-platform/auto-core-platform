@@ -1,4 +1,5 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
+import { generateId } from '@/lib/id'
 import type { BillLine, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
@@ -94,4 +95,31 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
   if (nextLine.unitCost < 0) nextLine.unitCost = 0
   if (nextLine.taxRate < 0) nextLine.taxRate = 0
   return nextLine
+}
+
+export function appendFreeTextLine(currentLines: BillLine[], description: string): BillLine[] {
+  const trimmed = description.trim()
+  if (!trimmed) return currentLines
+  return [
+    ...currentLines,
+    {
+      tempId: generateId(),
+      source: 'manual',
+      description: trimmed,
+      quantity: 1,
+      unitCost: 0,
+      taxRate: DEFAULT_TAX_RATE,
+    },
+  ]
+}
+
+/** A manually added line without a purchase cost must be filled in before saving. */
+export function hasMissingUnitCost(lines: BillLine[]): boolean {
+  return lines.some((line) => line.source === 'manual' && !(line.unitCost > 0))
+}
+
+/** Purchase cost (EK) of an inventory item; 0 = unknown (never fall back to the retail price). */
+export function purchaseCostOf(item: { cost_price?: number | null }): number {
+  const cost = Number(item.cost_price ?? 0)
+  return Number.isFinite(cost) && cost > 0 ? cost : 0
 }

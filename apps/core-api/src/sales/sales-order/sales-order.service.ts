@@ -40,6 +40,7 @@ import {
   persistSalesOrderUpdate,
   sortItemsByRequest,
   prepareReplacementItems,
+  resolveSalesOrderTaxPolicy,
   reconcileSalesOrderItems,
   sumSalesOrderItemTotals,
 } from '../helpers/sales-order-update.helpers.js';
@@ -96,8 +97,13 @@ export class SalesOrderService {
       tenantId,
     );
 
+    const taxPolicy = await resolveSalesOrderTaxPolicy(
+      this.prisma,
+      tenantId,
+      siteId,
+    );
     const itemsData = createDto.items.map((item) => ({
-      ...formatSalesOrderItem(tenantId, item),
+      ...formatSalesOrderItem(tenantId, item, taxPolicy),
       id: randomUUID(),
     }));
     const totalAmount = sumSalesOrderItemTotals(itemsData);
@@ -319,7 +325,17 @@ export class SalesOrderService {
     );
 
     const replacement = updateDto.items
-      ? await prepareReplacementItems(this.prisma, tenantId, updateDto.items)
+      ? await prepareReplacementItems(
+          this.prisma,
+          tenantId,
+          updateDto.items,
+          await resolveSalesOrderTaxPolicy(
+            this.prisma,
+            tenantId,
+            updateDto.siteId ?? order.site_id,
+          ),
+          new Map(order.items.map((item) => [item.id, item.tax_rate])),
+        )
       : undefined;
 
     const nextStatus = updateDto.status;

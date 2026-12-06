@@ -99,8 +99,14 @@ export function canCreateVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.create')
 }
 
+/** Mirrors the backend `vehicle.read` permission (list and detail; the server still decides per request). */
 export function canOpenVehicle(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'vehicle.read')
+}
+
+/** Mirrors the backend `vehicle.update` permission (the server still decides per request). */
+export function canEditVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.update')
 }
 
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */

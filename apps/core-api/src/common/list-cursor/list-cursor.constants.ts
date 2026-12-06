@@ -18,6 +18,8 @@ export const LIST_CURSOR_ENDPOINT = {
   customers: 'customers',
   vehicles: 'vehicles',
   bankTransactions: 'bank-transactions',
+  receivables: 'receivables',
+  receivableCustomers: 'receivable-customers',
 } as const;
 
 export type ListCursorEndpointId =

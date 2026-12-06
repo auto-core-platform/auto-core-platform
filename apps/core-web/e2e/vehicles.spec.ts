@@ -3,6 +3,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories';
+import { trackErrors } from './utils/track-errors';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_VEHICLES, deVehicleListRowAria } from './helpers/de-vehicles';
@@ -253,6 +254,60 @@ test.describe('Blueprint: Vehicles Module', () => {
     expect(postBody?.co2_wltp_g_km).toBe(142);
   });
 
+  test('create vehicle dialog validates the VIN at the field and sends it canonical (AUT-1746)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
+    let postBody: Record<string, unknown> | undefined;
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      if (route.request().method() === 'POST') {
+        postBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'new-veh-id' }),
+        });
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      });
+    });
+
+    await corePage.navigate('/vehicles');
+    await corePage.createButton.click();
+
+    const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle });
+    await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('VW');
+    await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Golf');
+    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020');
+
+    const vin = dialog.getByLabel(DE_VEHICLES.dialog.vin, { exact: true });
+    await vin.fill('123');
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('3/17 Zeichen');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await testInfo.attach('aut1746-vin-too-short-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(postBody).toBeUndefined();
+
+    await vin.fill('WVWZZZ1KZIOQ12345');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await testInfo.attach('aut1746-vin-ioq-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(postBody).toBeUndefined();
+
+    await vin.fill('wvw zzz 1kz 8w 123456');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect.poll(() => postBody?.vin).toBe('WVWZZZ1KZ8W123456');
+  });
+
   test('edit vehicle dialog prefills regulatory values', async ({ page }) => {
     const mockVehicle = {
       ...createMockVehicleListItem({ make: 'VW', model: 'Golf', year: 2021 }),
@@ -292,6 +347,38 @@ test.describe('Blueprint: Vehicles Module', () => {
     );
   });
 
+  test('edit dialog saves other fields of a vehicle with a short legacy VIN (AUT-1746)', async ({ page }, testInfo) => {
+    const mockVehicle = {
+      ...createMockVehicleListItem({ make: 'VW', model: 'Käfer', year: 1975, vin: 'OLD-VIN-123' }),
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+      customer: null,
+    };
+    let patchBody: Record<string, unknown> | undefined;
+
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockVehicle) });
+    });
+
+    await page.goto(`/vehicles/${mockVehicle.id}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: DE_VEHICLES.detail.editVehicle }).click();
+    const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.editTitle });
+    await dialog.getByLabel('Kennzeichen').fill('W-LEGACY-1');
+    await dialog.getByRole('button', { name: /Änderungen speichern/ }).click();
+
+    await expect.poll(() => patchBody?.plate).toBe('W-LEGACY-1');
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toHaveCount(0);
+    await testInfo.attach('aut1746-legacy-vin-edit-saved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
 
@@ -328,6 +415,27 @@ test.describe('Blueprint: Vehicles Module', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+    });
+  });
+
+  test('WHEN /vehicles?search=w12345ab is opened THEN the search is sent to the API and the Golf W-12345AB is listed', async ({ page }, testInfo) => {
+    const golf = createMockVehicleListItem({ id: 'vehicle-golf', make: 'Volkswagen', model: 'Golf VII', plate: 'W-12345AB' });
+    const requests = await mockCursorList(page, { path: '/api/vehicles', rows: [golf] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+    const errors = trackErrors(page);
+
+    await new AutoCorePage(page, DE_VEHICLES.list.addVehicle).navigate('/vehicles?search=w12345ab');
+    await expect(page.getByText('Volkswagen Golf VII')).toBeVisible();
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'w12345ab')).toBe(true);
+    expect(errors).toEqual([]);
+    await testInfo.attach('vehicles-plate-search-lowercase-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     });
   });
 

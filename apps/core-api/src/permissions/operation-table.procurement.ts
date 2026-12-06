@@ -89,6 +89,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseInvoiceController.duplicateCheck': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseInvoiceController.findOne': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO,
@@ -107,6 +112,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     ['fiscal_lock', 'business_state'],
   ),
   'PurchaseInvoiceController.pay': op(
+    'purchase.invoice.pay',
+    BACK_OFFICE,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'PurchaseInvoiceController.cancelPayment': op(
     'purchase.invoice.pay',
     BACK_OFFICE,
     'site',

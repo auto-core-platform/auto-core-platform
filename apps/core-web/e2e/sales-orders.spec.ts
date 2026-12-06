@@ -23,6 +23,8 @@ test('AUT-705 opens the shared create-invoice confirmation from the current sale
   await testInfo.attach('sales-order-invoice-from-palette', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+/** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
+const AUTOSAVE_DEBOUNCE_MS = 750
 const PHONE = { width: 375, height: 812 }
 
 test.describe('Sales orders delete (AUT-933)', () => {
@@ -262,6 +264,127 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
   })
+  test('Done without customer keeps the lines and flags the customer at 375px', async ({ page }, testInfo) => {
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OF-1007-MAH', name: 'Oil Filter', price: 10 })
+    const writes: string[] = []
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() !== 'GET') writes.push(route.request().method())
+      await route.fulfill({ json: createMockListResponse([]) })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
+
+    await page.getByRole('button', { name: deSales.orders.create.done }).click()
+
+    await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
+    await expect(page.getByRole('combobox').first()).toBeFocused()
+    await expect(page.locator('input[type="number"]')).toHaveCount(2)
+    await expect(page).toHaveURL(/\/sales-orders\/new$/)
+    expect(writes).toEqual([])
+    expect(errors).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-done-without-customer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.create.leave.title)
+    await testInfo.attach('sales-order-leave-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
+test.describe('Sales order line validation (AUT-1616)', () => {
+  test.use({ viewport: PHONE })
+
+  for (const scenario of [
+    { name: 'quantity', value: '-3', error: deSales.orders.create.errors.quantityPositive },
+    { name: 'price', value: '-10', error: deSales.orders.create.errors.priceNegative },
+  ]) {
+    test(`invalid ${scenario.name} shows a field error and sends no PATCH at 375px`, async ({ page }, testInfo) => {
+      const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+      const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
+      const patchBodies: unknown[] = []
+      const consoleErrors: string[] = []
+      const pageErrors: string[] = []
+      const failedResponses: string[] = []
+      page.on('console', (message) => {
+        // Resource-load errors of unmocked, unrelated endpoints are covered by failedResponses below.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          consoleErrors.push(message.text())
+        }
+      })
+      page.on('pageerror', (error) => pageErrors.push(error.message))
+      page.on('response', (res) => {
+        const inFlow = /\/api\/(sales-orders|inventory|customers)/.test(res.url())
+        if (inFlow && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      })
+      const saved = () => ({
+        ...createMockSalesOrder({ id: 'so-edit-1', order_number: 'SO-2026-0600', status: 'DRAFT', customer }),
+        items: [{ id: 'line-1' }],
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+        route.fulfill({ json: createMockListResponse([customer]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+        route.fulfill({ json: createMockListResponse([part]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 201, json: saved() })
+          : route.fulfill({ json: createMockListResponse([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-edit-1'), async (route) => {
+        if (route.request().method() === 'PATCH') patchBodies.push(route.request().postDataJSON())
+        await route.fulfill({ json: saved() })
+      })
+
+      await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+      await page.getByRole('combobox').first().click()
+      await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+      const created = page.waitForResponse((res) => res.request().method() === 'POST')
+      await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+      await page.getByRole('option', { name: /OIL-1/ }).click()
+      await created
+
+      const input = page.locator('input[type="number"]').nth(scenario.name === 'quantity' ? 0 : 1)
+      await input.fill(scenario.value)
+      await expect(page.getByRole('alert').filter({ hasText: scenario.error })).toBeVisible()
+      await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      expect(patchBodies).toHaveLength(0)
+      expect(consoleErrors, 'console errors').toEqual([])
+      expect(pageErrors, 'page errors').toEqual([])
+      expect(failedResponses, 'failed responses').toEqual([])
+      const body = await page.screenshot()
+      if (scenario.name === 'quantity') {
+        await testInfo.attach('sales-order-line-quantity-invalid-de-375', { body, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('sales-order-line-price-invalid-de-375', { body, contentType: 'image/png' })
+      }
+    })
+  }
 })
 
 test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {

@@ -20,7 +20,10 @@ function triageRow(
 describe('AgentSupervisionTriageService', () => {
   const tenantId = 'tenant-1';
   let service: AgentSupervisionTriageService;
-  let mockTenantContext: { getTenantId: jest.Mock; getAuthenticatedUser: jest.Mock };
+  let mockTenantContext: {
+    getTenantId: jest.Mock;
+    getAuthenticatedUser: jest.Mock;
+  };
   let mockSiteContext: { listAuthorizedSiteIds: jest.Mock };
   let mockProposalReads: {
     listCustomerWaitingTriageCandidates: jest.Mock;
@@ -82,6 +85,29 @@ describe('AgentSupervisionTriageService', () => {
       service.listTriage({ limit: 10, cursor: 'bad-cursor' }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it.each(['garbage', ''])(
+    'returns 400 (not RangeError) for base64url cursor with due_at %j',
+    async (dueAt) => {
+      mockLoanerVehicles.listOverdueTriageCandidates.mockResolvedValue([
+        triageRow({ kind: 'OVERDUE_LOANER', entity_id: 'l-1' }),
+        triageRow({ kind: 'OVERDUE_LOANER', entity_id: 'l-2' }),
+      ]);
+      const cursor = Buffer.from(
+        JSON.stringify({
+          kind: 'OVERDUE_LOANER',
+          due_at: dueAt,
+          created_at: '2026-01-01T00:00:00.000Z',
+          entity_id: 'l-1',
+        }),
+        'utf8',
+      ).toString('base64url');
+
+      await expect(
+        service.listTriage({ limit: 10, cursor }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
 
   it('merges and paginates rows from all sources', async () => {
     mockLoanerVehicles.listOverdueTriageCandidates.mockResolvedValue([

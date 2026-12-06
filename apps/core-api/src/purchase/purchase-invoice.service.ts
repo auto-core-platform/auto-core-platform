@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
@@ -11,10 +12,18 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
+import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
+import {
+  toListRowWithPaymentSummary,
+  withPaymentSummary,
+} from './purchase-invoice-payment.helpers.js';
+import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import {
   aggregatePoItemTotals,
   calculateLineAmounts,
   validatePoItemsAvailability,
+  normalizeVendorInvoiceNumber,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
@@ -27,6 +36,9 @@ export class PurchaseInvoiceService {
     private readonly realtimeService: DashboardRealtimeService,
     private readonly tenantContext: TenantContextService,
     private readonly lifecycleService: PurchaseInvoiceLifecycleService = new PurchaseInvoiceLifecycleService(
+      prisma,
+    ),
+    private readonly paymentService: PurchaseInvoicePaymentService = new PurchaseInvoicePaymentService(
       prisma,
     ),
   ) {}
@@ -135,6 +147,77 @@ export class PurchaseInvoiceService {
     });
   }
 
+  /**
+   * The existing bill of this vendor with the same bill number (normalized: case and whitespace), or null.
+   * Tenant-scoped; the bill being edited is excluded. A purchase invoice has no cancelled state to exempt.
+   */
+  async findDuplicateVendorInvoice(
+    client: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const wanted = normalizeVendorInvoiceNumber(vendorInvoiceNumber);
+    if (!wanted) return null;
+    return client.purchaseInvoice.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        vendor_invoice_number_normalized: wanted,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true, vendor_invoice_number: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  private async assertVendorInvoiceNumberUnique(
+    client: Prisma.TransactionClient | PrismaService,
+    tenantId: string,
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const duplicate = await this.findDuplicateVendorInvoice(
+      client,
+      tenantId,
+      vendorId,
+      vendorInvoiceNumber,
+      excludeId,
+    );
+    if (duplicate) {
+      throw new ConflictException({
+        code: 'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+        message:
+          'A bill with this vendor bill number already exists for this vendor.',
+      });
+    }
+  }
+
+  async checkDuplicate(
+    vendorId: string,
+    vendorInvoiceNumber: string,
+    excludeId?: string,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const duplicate = await this.findDuplicateVendorInvoice(
+      this.prisma,
+      tenantId,
+      vendorId,
+      vendorInvoiceNumber,
+      excludeId,
+    );
+    return {
+      duplicate: duplicate
+        ? {
+            id: duplicate.id,
+            vendorInvoiceNumber: duplicate.vendor_invoice_number,
+          }
+        : null,
+    };
+  }
+
   async create(createDto: CreatePurchaseInvoiceDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
@@ -143,6 +226,12 @@ export class PurchaseInvoiceService {
     const poItemTotals = aggregatePoItemTotals(items);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
+      await this.assertVendorInvoiceNumberUnique(
+        tx,
+        tenantId,
+        data.vendorId,
+        data.vendorInvoiceNumber,
+      );
       await this.validateAndGetPoItems(
         tx,
         tenantId,
@@ -157,6 +246,9 @@ export class PurchaseInvoiceService {
           tenant_id: tenantId,
           vendor_id: data.vendorId,
           vendor_invoice_number: data.vendorInvoiceNumber,
+          vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
+            data.vendorInvoiceNumber,
+          ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           status: PurchaseInvoiceStatus.DRAFT,
@@ -217,6 +309,14 @@ export class PurchaseInvoiceService {
 
       if (!existingInvoice) throw new NotFoundException('Invoice not found');
 
+      await this.assertVendorInvoiceNumberUnique(
+        tx,
+        tenantId,
+        data.vendorId,
+        data.vendorInvoiceNumber,
+        id,
+      );
+
       // 1. Rollback old quantity_invoiced
       const rollbackItems: Array<[string, number]> = existingInvoice.lines
         .filter((l) => l.purchase_order_item_id)
@@ -249,6 +349,9 @@ export class PurchaseInvoiceService {
         data: {
           vendor_id: data.vendorId,
           vendor_invoice_number: data.vendorInvoiceNumber,
+          vendor_invoice_number_normalized: normalizeVendorInvoiceNumber(
+            data.vendorInvoiceNumber,
+          ),
           invoice_date: new Date(data.invoiceDate),
           due_date: new Date(data.dueDate),
           total_amount: totalAmount,
@@ -317,16 +420,30 @@ export class PurchaseInvoiceService {
     return this.findOne(id);
   }
 
-  async pay(id: string) {
+  async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    await this.lifecycleService.pay(tenantId, id);
+    const userId = (
+      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
+    )?.id;
+    await this.paymentService.record(tenantId, userId, id, dto);
+    return this.afterPaymentChange(tenantId, id);
+  }
 
+  async cancelPayment(id: string, paymentId: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = (
+      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
+    )?.id;
+    await this.paymentService.cancel(tenantId, userId, id, paymentId, reason);
+    return this.afterPaymentChange(tenantId, id);
+  }
+
+  private async afterPaymentChange(tenantId: string, id: string) {
     this.realtimeService.emitEntityUpdated(tenantId, {
       type: 'PURCHASE_INVOICE',
       action: 'UPDATED',
       entityId: id,
     });
-
     return this.findOne(id);
   }
 
@@ -399,6 +516,7 @@ export class PurchaseInvoiceService {
         where,
         include: {
           vendor: true,
+          payments: { where: { cancelled_at: null } },
         },
         orderBy: { [sortBy]: normalizedOrder },
         skip,
@@ -410,7 +528,7 @@ export class PurchaseInvoiceService {
     const pageCount = Math.ceil(total / pageSize);
 
     return {
-      data,
+      data: data.map(toListRowWithPaymentSummary),
       meta: {
         total,
         page,
@@ -435,9 +553,30 @@ export class PurchaseInvoiceService {
             },
           },
         },
+        payments: {
+          include: {
+            recorded_by_user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+            cancelled_by_user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return invoice;
+    return withPaymentSummary(invoice, invoice.payments);
   }
 }

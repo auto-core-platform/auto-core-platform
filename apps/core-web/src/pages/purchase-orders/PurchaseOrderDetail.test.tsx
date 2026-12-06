@@ -187,7 +187,9 @@ const boschPart = {
   id: 'catalog-2',
   name: 'Brake disc',
   sku: 'BRK-002',
-  price: 25,
+  price: 90,
+  cost_price: 25,
+  vendor_costs: [] as { vendor_id: string; last_cost: number }[],
   quantity_available: 4,
   brand: 'Bosch',
 }
@@ -274,6 +276,14 @@ describe('PurchaseOrderDetail behavior', () => {
   const searchInput = () => screen.getByPlaceholderText(detail.searchPartsPlaceholder)
   const qtyInput = () => screen.getByPlaceholderText(detail.qtyPlaceholder)
   const addButton = () => screen.getByRole('button', { name: detail.addButton })
+  const unlockOrder = () => {
+    fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: detail.editOrderConfirm.confirm,
+      }),
+    )
+  }
   const openEditor = () => fireEvent.click(screen.getByRole('button', { name: '1' }))
 
   describe('load states', () => {
@@ -566,10 +576,77 @@ describe('PurchaseOrderDetail behavior', () => {
     it('does not autosave on a non-draft order', async () => {
       setPo({ ...draftPurchaseOrder, status: 'SENT' })
       renderPage()
+      unlockOrder()
       openEditor()
       fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
       await advance(1000)
       expect(updateMutateAsync).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('locked after sending', () => {
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the order is %s THEN quick add and the quantity button are locked behind "Bestellung ändern"',
+      (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+
+        expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: detail.editOrder })).toBeInTheDocument()
+      },
+    )
+
+    it('WHEN the user confirms the vendor warning THEN quick add and the quantity button unlock', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
+      const dialog = within(screen.getByRole('alertdialog'))
+      expect(dialog.getByText(detail.editOrderConfirm.warning)).toBeInTheDocument()
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: detail.editOrderConfirm.confirm }))
+
+      expect(screen.getByPlaceholderText(detail.searchPartsPlaceholder)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+    })
+
+    it('WHEN the user cancels the vendor warning THEN the order stays locked', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: deFinance.actions.cancel }),
+      )
+
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: detail.editOrder })).toBeInTheDocument()
+    })
+
+    it('WHEN the order is COMPLETED THEN it is read-only without quick add, edit action or quantity button', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'COMPLETED',
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 12, quantity_received: 12 }],
+      })
+      renderPage()
+
+      expect(screen.getByTestId('po-read-only-note')).toHaveTextContent(detail.readOnlyCompleted)
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '12' })).not.toBeInTheDocument()
+      expect(within(rowFor('BRK-001')).getByText('12', { selector: 'span' })).toBeInTheDocument()
+    })
+
+    it('WHEN a sent order is locked THEN the delete button of a line is disabled', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderPage()
+
+      expect(
+        within(rowFor('BRK-001')).getByRole('button', { name: new RegExp(detail.deleteItem) }),
+      ).toBeDisabled()
     })
   })
 
@@ -718,6 +795,31 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(searchInput()).toHaveValue('')
       expect(qtyInput()).toHaveValue('1')
       expect(qtyInput()).toBeDisabled()
+    })
+
+    it('prefers the vendor price over the catalog cost and never sends the retail price', async () => {
+      setInventory([{ ...boschPart, vendor_costs: [{ vendor_id: 'vendor-1', last_cost: 17 }] }])
+      succeedWith(addMutate)
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText(/^EK .*17,00/)).toBeInTheDocument()
+      fireEvent.keyDown(searchInput(), { key: 'Enter' })
+      fireEvent.click(addButton())
+      expect(addMutate).toHaveBeenCalledWith(
+        { orderId: 'po-1', items: [{ catalogItemId: 'catalog-2', quantity: 1, unitCost: 17 }] },
+        expect.any(Object),
+      )
+    })
+
+    it('marks a part without any purchase cost and does not add it at retail price', async () => {
+      setInventory([{ ...boschPart, cost_price: null }])
+      renderPage()
+      await typeSearch('brk')
+      expect(screen.getByText(detail.unitCostMissing)).toBeInTheDocument()
+      fireEvent.keyDown(searchInput(), { key: 'Enter' })
+      fireEvent.click(addButton())
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.unitCostMissing)
+      expect(addMutate).not.toHaveBeenCalled()
     })
 
     it('confirms on Enter in the quantity field', async () => {

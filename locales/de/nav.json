@@ -164,7 +164,8 @@
       "salesOrder": "Aktionen für {{orderNo}}",
       "vehicleStock": "Aktionen für {{vehicle}}",
       "purchaseOrder": "Aktionen für {{orderNo}}",
-      "vendor": "Aktionen für {{name}}"
+      "vendor": "Aktionen für {{name}}",
+      "purchaseBill": "Aktionen für diese Eingangsrechnung"
     },
     "savedViews": {
       "heading": "Gespeicherte Ansichten",

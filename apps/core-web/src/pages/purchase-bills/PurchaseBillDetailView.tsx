@@ -1,0 +1,64 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { CheckCircle2, ArrowLeft } from 'lucide-react'
+import { useAccess } from '@/access/use-access'
+import type { PurchaseInvoice } from '@/api/types'
+import { Button } from '@/components/ui/button'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
+import { PurchaseBillPaymentsSection } from './PurchaseBillPaymentsSection'
+import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
+
+/** Posted or paid bill: summary, payment history and the "Zahlung erfassen" action (page button and Cmd+K). */
+export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }) {
+    const { t } = useTranslation('finance')
+    const access = useAccess()
+    const [paymentOpen, setPaymentOpen] = useState(false)
+    const { record: recordPayment } = useMemo(() => createPurchaseInvoicePaymentActions(t), [t])
+    const record = useMemo(
+        () => ({
+            id: invoice.id,
+            status: invoice.status,
+            activePaymentCount: (invoice.payments ?? []).filter((payment) => !payment.cancelled_at).length,
+        }),
+        [invoice.id, invoice.status, invoice.payments],
+    )
+    const runContext = useMemo(() => ({ open: () => setPaymentOpen(true) }), [])
+    usePublishCurrentRecordActions(
+        'purchase_bill', record, [recordPayment], runContext, access, invoice.vendor_invoice_number,
+    )
+
+    return (
+        <div className="w-full max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button variant="outline" className="max-md:min-h-11" asChild>
+                    <Link to="/purchase-bills">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        {t('actions.backToBills')}
+                    </Link>
+                </Button>
+                <RegistryActionButton
+                    action={recordPayment}
+                    record={record}
+                    runContext={runContext}
+                    access={access}
+                    variant="default"
+                    icon={CheckCircle2}
+                    className="max-md:min-h-11"
+                />
+            </div>
+
+            <PurchaseBillSummaryCard invoice={invoice} />
+            <PurchaseBillPaymentsSection invoice={invoice} />
+            <PurchaseBillPaymentDialog
+                open={paymentOpen}
+                onOpenChange={setPaymentOpen}
+                invoiceId={invoice.id}
+                openAmount={parseFloat(invoice.open_amount)}
+            />
+        </div>
+    )
+}

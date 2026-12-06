@@ -16,6 +16,7 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
       "searchPlaceholder": "Rechnungen durchsuchen…",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
@@ -109,6 +110,7 @@
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
+      "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
       "total": "Summe",
@@ -149,6 +151,7 @@
       "breadcrumbFallback": "Kundenauftrag",
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
+      "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
@@ -212,7 +215,19 @@
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
-      "rowNumber": "#"
+      "rowNumber": "#",
+      "errors": {
+        "descriptionRequired": "Beschreibung fehlt",
+        "quantityPositive": "Menge muss größer als 0 sein",
+        "priceNegative": "Preis darf nicht negativ sein"
+      },
+      "customerRequired": "Bitte Kunde auswählen",
+      "leave": {
+        "title": "Eingaben verwerfen?",
+        "message": "Die erfassten Positionen sind noch nicht gespeichert.",
+        "stay": "Bleiben",
+        "discard": "Verwerfen"
+      }
     }
   },
   "invoiceEditor": {

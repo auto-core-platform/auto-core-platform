@@ -774,12 +774,12 @@ describe('Vehicle identity resolution (e2e)', () => {
     const response = await request(app.getHttpServer())
       .patch(`/api/vehicles/${vehicle.id}`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ vin: 'VF1AUT231000007' })
+      .send({ vin: 'VF1AUT23100000007' })
       .expect(200);
 
     expect(response.body).toMatchObject({
       id: vehicle.id,
-      vin: 'VF1AUT231000007',
+      vin: 'VF1AUT23100000007',
       ...VEHICLE_IDENTITY_FIELDS_CLEARED,
     });
 
@@ -787,7 +787,7 @@ describe('Vehicle identity resolution (e2e)', () => {
       where: { tenant_id: tenantId, id: vehicle.id },
     });
     expect(persisted).toMatchObject({
-      vin: 'VF1AUT231000007',
+      vin: 'VF1AUT23100000007',
       ...VEHICLE_IDENTITY_FIELDS_CLEARED,
     });
   });
