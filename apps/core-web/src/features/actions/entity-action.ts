@@ -257,7 +257,7 @@ export type EntityActionConfirmPrompt = {
 
 export type EntityActionConfirm<TRecord> =
   | EntityActionConfirmPrompt
-  | ((record: TRecord) => EntityActionConfirmPrompt)
+  | ((record: TRecord) => EntityActionConfirmPrompt | null)
 
 type EntityActionConfirmationVariant<TRecord> =
   | {
@@ -376,6 +376,10 @@ export function executeEntityAction<TRecord, TRunContext>(
       typeof definition.confirm === 'function'
         ? definition.confirm(record)
         : definition.confirm
+    if (prompt === null) {
+      void runner(record, runContext)
+      return
+    }
     requestEntityActionConfirm({
       ...prompt,
       destructive: definition.destructive,

@@ -59,6 +59,7 @@ export function SalesOrderHeaderActions({
   return (
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
+      label={order.invoice ? t('orders.detail.openInvoiceDraft') : undefined}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
       access={access}
