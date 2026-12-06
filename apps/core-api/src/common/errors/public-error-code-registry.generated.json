@@ -2945,6 +2945,14 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
+      "public": true,
+      "params": [
+        "candidateCustomerId",
+        "candidateName",
+        "candidatePhone"
+      ]
+    },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": false,
       "params": []

@@ -5,10 +5,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { useRegisterIntake } from '../../api/workshop'
 import type { RegisterIntakePayload } from '../../api/types'
 import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
+import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -69,18 +69,17 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
         }
     })
 
-    const mutation = useRegisterIntake()
+    const { isPending, match, submit, clearMatch } = useQuickRegisterSubmit({
+        onRegistered: () => {
+            onOpenChange(false)
+            reset()
+        },
+        onOtherError: (error) => reportRegisterError(error, t, () => setError('email', { type: 'server' })),
+    })
 
     const onSubmit = (data: RegisterIntakePayload) => {
-        mutation.mutate(toRegisterPayload(data), {
-            onSuccess: () => {
-                toast.success(t('quickRegister.success'))
-                onOpenChange(false)
-                reset()
-            },
-            onError: (error) =>
-                reportRegisterError(error, t, () => setError('email', { type: 'server' }))
-        })
+        clearMatch()
+        submit(toRegisterPayload(data))
     }
 
     return (
@@ -180,9 +179,10 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
                     </div>
 
                 </form>
+                <QuickRegisterCustomerMatch match={match} disabled={isPending} onSubmit={submit} />
                 <DialogFooter>
-                    <Button type="submit" form="quick-register-form" disabled={mutation.isPending}>
-                        {mutation.isPending ? t('quickRegister.registering') : t('quickRegister.register')}
+                    <Button type="submit" form="quick-register-form" disabled={isPending}>
+                        {isPending ? t('quickRegister.registering') : t('quickRegister.register')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

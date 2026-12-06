@@ -56,6 +56,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
@@ -637,6 +638,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Existing customer with the same email (AUT-1943): the client offers to use them or create a new one.
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: [
+    'candidateCustomerId',
+    'candidateName',
+    'candidatePhone',
+  ],
   // Counts of records that block deleting a vendor (tenant-wide).
   VENDOR_HAS_LINKED_RECORDS: [
     'purchaseOrders',

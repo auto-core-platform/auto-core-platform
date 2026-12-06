@@ -36373,6 +36373,9 @@
           "customerId": {
             "type": "string"
           },
+          "createNewCustomer": {
+            "type": "boolean"
+          },
           "firstName": {
             "type": "string"
           },
