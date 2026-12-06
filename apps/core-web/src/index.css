@@ -212,3 +212,8 @@
     --phone-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Mechanic shell has no sidebar: its bar stays on tablets too (AUT-1493). */
+:root:has([data-phone-nav='always']) {
+  --phone-nav-h: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+}

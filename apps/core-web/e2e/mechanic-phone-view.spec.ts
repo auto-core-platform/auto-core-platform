@@ -69,6 +69,34 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await testInfo.attach('mechanic-queue-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  for (const viewport of [
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+  ]) {
+    test(`tablet ${viewport.width}x${viewport.height}: nav is visible, 44px, search opens by tap (AUT-1493)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await mockMechanicApis(page);
+      await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+      const nav = page.getByRole('navigation', { name: 'Schnellzugriff' });
+      await expect(nav).toBeVisible();
+      for (const name of ['Aufgaben', 'Stempeln', 'Befund erfassen', 'Suche']) {
+        const target = nav.getByRole(name === 'Aufgaben' ? 'link' : 'button', { name });
+        await expect(target).toBeVisible();
+        expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+      }
+      await nav.getByRole('button', { name: 'Suche' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await testInfo.attach(`mechanic-tablet-nav-search-${viewport.width}x${viewport.height}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
   test('queue header still fits at tablet portrait width (768px)', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await mockMechanicApis(page);
