@@ -275,7 +275,14 @@
         "title": "Parts",
         "request": "Request Part",
         "empty": "No parts requested yet.",
-        "qty": "qty {{qty}}"
+        "qty": "qty {{qty}}",
+        "status": {
+          "REQUESTED": "Requested",
+          "PENDING_PICK": "Requested",
+          "STAGED": "Staged",
+          "CONSUMED": "Fitted",
+          "CANCELLED": "Cancelled"
+        }
       },
       "media": {
         "title": "Media",

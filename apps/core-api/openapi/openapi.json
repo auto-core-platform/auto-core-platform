@@ -2070,6 +2070,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Contains match (case-insensitive) on bill number, internal number and vendor name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sortBy",
             "required": true,
             "in": "query",
@@ -2152,6 +2161,14 @@
       "get": {
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "status",
             "required": false,
@@ -35313,6 +35330,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -35728,6 +35746,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -36323,6 +36342,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -39622,7 +39642,8 @@
         "enum": [
           "CUSTOMER_ESTIMATE_DECIDED",
           "WORKSHOP_TASK_WAITING_CUSTOMER",
-          "WORKSHOP_ORDER_READY"
+          "WORKSHOP_ORDER_READY",
+          "WORKSHOP_PART_REQUESTED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -41274,6 +41295,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -41447,6 +41469,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -41755,6 +41778,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",

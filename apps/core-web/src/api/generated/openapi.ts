@@ -10659,7 +10659,7 @@ export interface components {
             quantity: number;
             unitPrice: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
         };
         BoardTaskDto: {
@@ -10771,7 +10771,7 @@ export interface components {
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;
             standardAw?: number | null;
             actualHours?: number | null;
@@ -10935,7 +10935,7 @@ export interface components {
             qty: number;
             unitPrice: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
             sourceSystem?: string | null;
             externalOperationCode?: string | null;
@@ -11817,7 +11817,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED";
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -12292,7 +12292,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         MechanicQueueItemDto: {
             taskId: string;
@@ -12333,7 +12333,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         MechanicTaskDetailDto: {
             taskId: string;
@@ -12438,7 +12438,7 @@ export interface components {
             description: string;
             qty: number;
             /** @enum {string|null} */
-            partExecutionStatus: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
+            partExecutionStatus: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
         };
         RequestMediaUploadDto: {
             /**
@@ -18291,6 +18291,8 @@ export interface operations {
                 pageSize: string;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Contains match (case-insensitive) on bill number, internal number and vendor name. */
+                search?: string;
                 sortBy: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
@@ -18343,6 +18345,7 @@ export interface operations {
     PurchaseInvoiceController_cappedCount: {
         parameters: {
             query?: {
+                search?: string;
                 status?: string;
                 vendorId?: string;
             };
