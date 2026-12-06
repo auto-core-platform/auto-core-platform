@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -16,11 +17,13 @@ import {
   WorkshopSearchResponseDto,
 } from './dto/index.js';
 import { VehicleListItemDto } from '../vehicle/dto/vehicle-response.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import * as board from './workshop-board.service.js';
 import * as intake from './workshop-intake.service.js';
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopController {
   private readonly logger = new Logger(WorkshopController.name);
 

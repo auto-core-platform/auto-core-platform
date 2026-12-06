@@ -47,13 +47,15 @@ export function allocateReversal(
 
 /**
  * The most a scanner may take back from one line: the least of what its scanner receipts still hold in free bin
- * stock, what is received but not yet invoiced, and (reserved line) what is still staged in the job tote.
+ * stock, what is received but not yet invoiced, what is still staged in the job tote (reserved line) and what is
+ * not yet put away from the receiving bin (line with put-away).
  */
 export function reversalCap(input: {
   receipts: readonly OpenReceipt[];
   freeByBin: ReadonlyMap<string, Decimal>;
   notInvoiced: Decimal;
   staged: Decimal | null;
+  notStored?: Decimal | null;
 }): Decimal {
   const everything = input.receipts.reduce(
     (sum, receipt) => sum.add(receipt.open),
@@ -67,6 +69,9 @@ export function reversalCap(input: {
   const limits = [fromBins, nonNegative(input.notInvoiced)];
   if (input.staged) {
     limits.push(nonNegative(input.staged));
+  }
+  if (input.notStored) {
+    limits.push(nonNegative(input.notStored));
   }
   return Decimal.min(...limits);
 }

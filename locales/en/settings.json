@@ -482,6 +482,9 @@
       "site": "Site",
       "warehouse": "Warehouse root",
       "receivingBin": "Receiving bin",
+      "receivingBinRow": "Receiving: {{bin}}",
+      "receivingBinInfoLabel": "Notes on the receiving bin",
+      "receivingBinInfo": "Parts are booked here and put away on the scanner. Enable the Storing module and set autoscan's StartArticleStoringAfterFinish to true. Without a bin, receipts go to the default bin.",
       "none": "None",
       "add": "Add mapping",
       "empty": "No mapping.",
@@ -1947,7 +1950,11 @@
       "createTitle": "New appointment type",
       "editTitle": "Edit appointment type",
       "saved": "Appointment type saved"
-    }
+    },
+    "disableTitle": "Turn off online booking?",
+    "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
+    "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
+    "disableConfirm": "Turn off and cancel"
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",

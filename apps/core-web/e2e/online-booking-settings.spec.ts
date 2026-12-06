@@ -29,19 +29,21 @@ async function mockSettingsBootstrap(page: Page) {
 
 async function mockOnlineBooking(
   page: Page,
-  options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean },
+  options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean; openRequestCount?: number },
 ) {
-  const state = { enabled: options.enabled, types: [...(options.types ?? [])] }
+  const state = { enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { enabled?: boolean }
       if (body.enabled !== undefined) state.enabled = body.enabled
+      if (body.enabled === false) state.openRequestCount = 0
     }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         enabled: state.enabled,
+        openRequestCount: state.enabled ? state.openRequestCount : 0,
         siteId: state.enabled ? 'e2e-site-id' : null,
         publicSlug: state.enabled ? SLUG : null,
         emailDeliveryAvailable: options.emailDeliveryAvailable ?? true,
@@ -74,7 +76,11 @@ async function setFlags(page: Page, flags: { enabled: boolean; role?: string }) 
 function watchBrowserErrors(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('requestfailed', (request) => {
+    // The list request in flight is aborted when switching off unmounts the card; that is not an error.
+    if (request.failure()?.errorText === 'net::ERR_ABORTED') return
+    errors.push(`requestfailed: ${request.url()}`)
+  })
   page.on('response', (response) => {
     if (response.url().includes('/api/online-booking') && response.status() >= 400) {
       errors.push(`${response.status()}: ${response.url()}`)
@@ -175,6 +181,41 @@ test.describe('Online booking settings (AUT-1147)', () => {
       await attach(page, testInfo, `online-booking-toggled-off-de-${width}`)
     }
   })
+
+  for (const [lang, width, title, confirm, cancel] of [
+    ['de', 375, 'Online-Buchung ausschalten?', 'Ausschalten und absagen', 'Abbrechen'],
+    ['en', 1280, 'Turn off online booking?', 'Turn off and cancel', 'Cancel'],
+  ] as const) {
+    test(`AUT-1877: WHEN online booking is switched off with open requests THEN the count is asked first (${lang})`, async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true })
+      if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await mockSettingsBootstrap(page)
+      await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount: 2 })
+      const errors = watchBrowserErrors(page)
+
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto('/settings/online-booking')
+      const toggle = page.getByRole('checkbox', { name: lang === 'de' ? 'Online-Buchung aktiv' : 'Online booking on' })
+      await toggle.click()
+
+      const dialog = page.getByTestId('online-booking-disable-dialog')
+      await expect(dialog.getByRole('heading', { name: title })).toBeVisible()
+      await expect(dialog).toContainText('2')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `online-booking-disable-confirm-${lang}-${width}`)
+
+      await dialog.getByRole('button', { name: cancel, exact: true }).click()
+      await expect(toggle).toBeChecked()
+      await toggle.click()
+      const confirmButton = dialog.getByRole('button', { name: confirm })
+      if (width === 375) await expectTapTarget(confirmButton)
+      await confirmButton.click()
+      await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
+      await expect(toggle).not.toBeChecked()
+      expect(errors).toEqual([])
+      await attach(page, testInfo, `online-booking-disabled-after-confirm-${lang}-${width}`)
+    })
+  }
 
   test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })

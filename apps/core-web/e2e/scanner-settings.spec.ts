@@ -73,9 +73,16 @@ const duplicate = {
   movementGroupId: "f1111111-1111-4111-8111-111111111111",
 };
 
+const BIN_ID = "a2222222-2222-4222-8222-222222222222";
+const TOTE_ID = "a3333333-3333-4333-8333-333333333333";
+
 const options = {
   sites: [{ id: SITE_ID, name: "Hauptstandort" }],
-  locations: [{ id: WAREHOUSE_ID, siteId: SITE_ID, code: "WH-1", name: "Hauptlager", type: "warehouse" }],
+  locations: [
+    { id: WAREHOUSE_ID, siteId: SITE_ID, code: "WH-1", name: "Hauptlager", type: "warehouse" },
+    { id: BIN_ID, siteId: SITE_ID, code: "WE", name: "Wareneingang", type: "bin" },
+    { id: TOTE_ID, siteId: SITE_ID, code: "TOTE-1", name: "Auftragskiste", type: "staging_tote" },
+  ],
   users: [{ id: "99999999-9999-4999-8999-999999999999", email: "tech@example.com" }],
 };
 
@@ -100,7 +107,8 @@ async function mockScanner(
   initial: MockIntegration[],
   opts: { mappingStatus?: number; duplicates?: unknown[]; duplicatesStatus?: number } = {},
 ) {
-  const integrations = [...initial];
+  // Deep copy: the fake appends mappings, which must not leak into the next test.
+  const integrations: MockIntegration[] = structuredClone(initial);
   const json = (route: Parameters<Parameters<Page["route"]>[1]>[0], status: number, body: unknown) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -137,6 +145,14 @@ async function mockScanner(
       if (opts.mappingStatus === 422) {
         return json(route, 422, { statusCode: 422, code: "SCANNER_MAPPING_LOCATION_INVALID", message: "The warehouse location does not belong to the mapped site." });
       }
+      const body = request.postDataJSON() as { storageCode: string; siteId: string; warehouseLocationId?: string; receivingBinId?: string };
+      integrations[0].installations[0].mappings.push({
+        id: "b1111111-1111-4111-8111-111111111111",
+        storageCode: body.storageCode,
+        siteId: body.siteId,
+        warehouseLocationId: body.warehouseLocationId ?? null,
+        receivingBinId: body.receivingBinId ?? null,
+      });
       return json(route, 201, integrations[0]);
     }
     return json(route, 404, { message: "not mocked" });
@@ -315,5 +331,53 @@ test.describe("AUT-1188: scanner settings", () => {
     const heights = await list.getByRole("link", { name: S.duplicates.ledger }).evaluate((node) => node.getBoundingClientRect().height);
     expect(heights).toBeGreaterThanOrEqual(43.5);
     await testInfo.attach("scanner-duplicates-list-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  });
+  /** AUT-1194: the opt-in receiving bin of a mapping. */
+  const addMappingWithReceivingBin = async (page: Page) => {
+    await page.getByRole("tab", { name: S.sections.installations }).click();
+    await page.getByLabel(S.mappings.storageCode).fill("HALL-WE");
+    await page.getByRole("combobox", { name: S.mappings.site }).click();
+    await page.getByRole("option", { name: "Hauptstandort" }).click();
+    await page.getByRole("combobox", { name: S.mappings.receivingBin }).click();
+  };
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`AUT-1194: maps a storage code with a receiving bin and shows it in the row (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await mockSettingsBootstrap(page);
+      await mockScanner(page, [seeded]);
+      await openScanner(page);
+
+      await addMappingWithReceivingBin(page);
+      // Only bins of the site are offered: a staging tote is excluded from availability and never a receiving bin.
+      await expect(page.getByRole("option", { name: "WE · Wareneingang" })).toBeVisible();
+      await expect(page.getByRole("option", { name: /TOTE-1/ })).toHaveCount(0);
+      await expect(page.getByRole("option", { name: /WH-1/ })).toHaveCount(0);
+      await testInfo.attach(`scanner-receiving-bin-picker-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+      await page.getByRole("option", { name: "WE · Wareneingang" }).click();
+      await page.getByRole("button", { name: S.mappings.add }).click();
+
+      const row = page.getByRole("listitem").filter({ hasText: "HALL-WE" });
+      await expect(row).toContainText("Wareneingang: WE");
+      await expect(row).toContainText("Hauptstandort");
+      expect(await overflows(page)).toBe(false);
+      const heights = await row.getByRole("button", { name: S.actions.remove }).evaluate((node) => node.getBoundingClientRect().height);
+      expect(heights).toBeGreaterThanOrEqual(43.5);
+      await testInfo.attach(`scanner-receiving-bin-mapped-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+  }
+
+  test("AUT-1194: keeps the put-away hint in an InfoHint next to the receiving bin label", async ({ page }, testInfo) => {
+    await mockSettingsBootstrap(page);
+    await mockScanner(page, [seeded]);
+    await openScanner(page);
+    await page.getByRole("tab", { name: S.sections.installations }).click();
+
+    await page.getByRole("button", { name: S.mappings.receivingBinInfoLabel }).click();
+    await expect(page.getByText(S.mappings.receivingBinInfo)).toBeVisible();
+    await testInfo.attach("scanner-receiving-bin-hint-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 });

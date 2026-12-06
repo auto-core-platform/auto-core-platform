@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import type {
@@ -1074,8 +1076,11 @@ export const boardKeys = {
   active: () => workshopKeys.boardActive(),
 }
 
+/** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
 export function useWorkshopResources() {
+  const access = useAccess()
   return useQuery<WorkshopResourcesResponse>({
+    enabled: can(access, 'workshop.board.read'),
     queryKey: boardKeys.resources(),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/resources`)

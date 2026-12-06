@@ -11215,6 +11215,10 @@ export interface components {
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
+            scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt?: string | null;
+            /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
@@ -12472,6 +12476,10 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+        };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -16724,6 +16732,8 @@ export interface components {
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
+            /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
+            openRequestCount: number;
             publicSlug: string | null;
             siteId: string | null;
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
@@ -24639,7 +24649,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -27177,6 +27191,8 @@ export interface operations {
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
@@ -27201,6 +27217,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than";
                 contactedDays?: number;
+                /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
+                search?: string;
                 status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };

@@ -11,16 +11,19 @@ type CapacityCellProps = {
 }
 
 export function CapacityCell({ cell, bayName, timezone }: CapacityCellProps) {
-  const isClosed = cell.capacityHours === 0 && cell.bookedHours === 0
+  const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
+  const isClosedConflict = cell.capacityHours === 0 && cell.orders.length > 0
+  const isAlert = cell.isOverbooked || isClosedConflict
   const fillPercent =
     cell.capacityHours > 0 ? Math.min(100, (cell.bookedHours / cell.capacityHours) * 100) : 0
 
   return (
     <div
       data-overbooked={cell.isOverbooked ? 'true' : 'false'}
+      data-closed-conflict={isClosedConflict ? 'true' : 'false'}
       className={cn(
         'flex h-full min-h-28 flex-col gap-2 rounded-md border p-1.5',
-        cell.isOverbooked
+        isAlert
           ? 'border-destructive/40 bg-destructive/10'
           : isClosed
             ? 'border-border bg-muted/50'
@@ -30,10 +33,10 @@ export function CapacityCell({ cell, bayName, timezone }: CapacityCellProps) {
       <p
         className={cn(
           'text-xs font-medium',
-          cell.isOverbooked ? 'text-destructive' : 'text-muted-foreground',
+          isAlert ? 'text-destructive' : 'text-muted-foreground',
         )}
       >
-        {describeCellHours(cell)}
+        {describeCellHours(cell, cell.orders.length)}
       </p>
       {cell.capacityHours > 0 ? (
         <div

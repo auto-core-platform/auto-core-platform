@@ -43,4 +43,11 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain(deVehicleStock.sale.confirm.missingFirstRegistration)
     expect(text).toContain(deVehicleStock.sale.confirm.warrantyConsumer)
   })
+
+  it('warns about an open recall without blocking', () => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, hasOpenRecall: true })
+    expect(text).toContain(deVehicleStock.sale.confirm.openRecall)
+    expect(text).toContain(deVehicleStock.sale.confirm.irreversible)
+    expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain(deVehicleStock.sale.confirm.openRecall)
+  })
 })

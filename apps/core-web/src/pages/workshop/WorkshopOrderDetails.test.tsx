@@ -743,6 +743,27 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianUnassigned);
     });
 
+    it("shows an assigned order read-only without false 'unassigned' for ACCOUNTING (AUT-1854)", () => {
+      accessRole.role = "ACCOUNTING";
+      setupDefaultMocks({
+        ...baseOrder,
+        mechanicId: "mech-1",
+        mechanic_id: "mech-1",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+      });
+      asMock(workshopApi.useWorkshopResources).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+      });
+
+      renderComponent();
+
+      expect(screen.queryByTestId("assigned-tech-select")).not.toBeInTheDocument();
+      expect(screen.queryByText("Nicht zugewiesen")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Nicht gesetzt").length).toBeGreaterThanOrEqual(2);
+    });
+
     it("saves a searched schedule date through the server-confirmed order update", async () => {
       const mutateAsync = vi.fn().mockResolvedValue({});
       setupDefaultMocks({

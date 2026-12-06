@@ -11773,6 +11773,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveVehiclePurchaseDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -16067,6 +16077,16 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Searches all matches: plate (normalised), VIN, customer name, phone, email.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -16135,6 +16155,16 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Searches all matches: plate (normalised), VIN, customer name, phone, email.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           },
           {
@@ -37317,6 +37347,16 @@
               "$ref": "#/components/schemas/BoardTaskDto"
             }
           },
+          "scheduledStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledEndAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -41898,6 +41938,15 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          }
+        }
+      },
+      "ReceiveVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "confirm_stock_data_overwrite": {
+            "type": "boolean",
+            "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
           }
         }
       },
@@ -55644,6 +55693,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "openRequestCount": {
+            "type": "number",
+            "description": "Requests in HELD or PENDING_VERIFICATION; switching off closes them"
+          },
           "publicSlug": {
             "type": "string",
             "nullable": true
@@ -55659,6 +55712,7 @@
         },
         "required": [
           "enabled",
+          "openRequestCount",
           "publicSlug",
           "siteId",
           "emailDeliveryAvailable"
