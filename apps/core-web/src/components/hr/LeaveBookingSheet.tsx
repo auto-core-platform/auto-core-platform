@@ -24,6 +24,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -242,6 +243,8 @@ export function LeaveBookingSheet({
                 />
               </div>
             </div>
+
+            <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
 
             <div className='space-y-2'>
               <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>

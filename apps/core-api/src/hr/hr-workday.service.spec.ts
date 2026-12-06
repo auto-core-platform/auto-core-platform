@@ -311,6 +311,37 @@ describe('HrWorkdayService', () => {
       expect(minutes).toBe(2160);
     });
 
+    it('charges 25.12. as leave without holidays and 8 days once it is imported', async () => {
+      const hours = createOpeningHours();
+      const christmas: WorkshopHoliday = {
+        id: 'h-christmas',
+        tenant_id: 't1',
+        site_id: 's1',
+        name: 'Christtag',
+        observed_on: new Date('2026-12-25T00:00:00.000Z'),
+        repeats_annually: false,
+        is_closed: true,
+        open_time: null,
+        close_time: null,
+        source: 'IMPORTED',
+        external_id: null,
+      };
+      const count = (holidays: WorkshopHoliday[]) =>
+        service.countChargeableMinutes(
+          't1',
+          'emp-1',
+          '2026-12-21',
+          '2026-12-31',
+          'Europe/Vienna',
+          hours,
+          holidays,
+        );
+
+      // Mon 21.12. to Thu 31.12.: 9 weekdays x 540 min without holidays
+      expect(await count([])).toBe(9 * 540);
+      expect(await count([christmas])).toBe(8 * 540);
+    });
+
     it('charges a short holiday with reduced hours as full schedule minutes', async () => {
       const hours = createOpeningHours();
       const holidays: WorkshopHoliday[] = [
