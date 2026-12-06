@@ -270,8 +270,12 @@ describe('LoanerVehiclesService', () => {
 
     it('createBooking still books when no overdue loan exists', async () => {
       const { svc, create } = buildService(null);
-      await svc.createBooking(dto).catch(() => undefined);
-      expect(create).toHaveBeenCalledTimes(1);
+      await svc.createBooking(dto);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ loaner_vehicle_id: 'lv-1' }),
+        }),
+      );
     });
 
     it('createReservedBookingInTransaction rejects an overdue vehicle', async () => {

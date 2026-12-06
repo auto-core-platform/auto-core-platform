@@ -431,12 +431,14 @@ export class LoanerVehiclesService {
     tenantId: string,
     siteId: string,
     loanerVehicleId: string,
+    excludeBookingId?: string,
   ): Promise<void> {
     const overdue = await client.loanerBooking.findFirst({
       where: {
         tenant_id: tenantId,
         loaner_vehicle_id: loanerVehicleId,
         loaner_vehicle: { site_id: siteId },
+        ...(excludeBookingId && { id: { not: excludeBookingId } }),
         status: LoanerBookingStatus.HANDED_OVER,
         planned_to: { lte: getLoanerNow() },
       },
@@ -470,6 +472,7 @@ export class LoanerVehiclesService {
         tenantId,
         siteId,
         existing.loaner_vehicle_id,
+        existing.id,
       );
     }
     if (dto.customerId) {

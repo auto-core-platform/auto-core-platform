@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
 
 test.describe('Blueprint: Workshop Loaner Vehicles', () => {
@@ -218,6 +219,14 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const customer = createMockCustomer({ id: 'cust-pilot', first_name: 'Max', last_name: 'Mustermann' })
       let postBody: Record<string, unknown> | undefined
+      const errors = trackErrors(page)
+      for (const [path, json] of [
+        ['/api/me/sites', []],
+        ['/api/saved-views', { data: [] }],
+        ['/api/auth/scope-context', {}],
+      ] as const) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+      }
       await setupLoanerRoutes(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
         await route.fulfill({
@@ -259,10 +268,20 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByRole('button', { name: 'Buchung anlegen' }).click()
 
       await expect.poll(() => postBody?.loanerVehicleId).toBe('loaner-1')
-      await expect(
-        page.getByText('Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben', { exact: false }),
-      ).toBeVisible()
+      const toast = page.locator('[data-sonner-toast]').filter({
+        hasText: 'Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben',
+      })
+      await expect(toast).toBeVisible()
       await expect(page.getByText('Buchung angelegt')).toHaveCount(0)
+      // Close the dialog so the settled toast is not hidden behind the overlay.
+      await page.getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await page.waitForTimeout(600)
+      await expect(toast).toBeInViewport({ ratio: 1 })
+      // Only the intended 409 (and its browser console echo) may appear.
+      expect(
+        errors.filter((entry) => !entry.startsWith('409: ') && !entry.includes('status of 409')),
+      ).toEqual([])
       await testInfo.attach(`loaner-booking-overdue-error-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
