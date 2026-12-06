@@ -164,10 +164,10 @@ function makeInvoice(overrides: Partial<Invoice>): Invoice {
 }
 
 describe('assertSettlementInvoiceSlice (AUT-1600 any invoice source)', () => {
-  it('accepts an ISSUED invoice from a workshop order and from a sales order (counter sale)', () => {
+  it('accepts an ISSUED workshop invoice and a FINALIZED sales-order (counter sale) invoice', () => {
     for (const overrides of [
       { workshop_order_id: 'wo-1' },
-      { sales_order_id: 'so-1' },
+      { sales_order_id: 'so-1', status: InvoiceStatus.FINALIZED },
     ]) {
       const invoice = makeInvoice(overrides);
       expect(assertSettlementInvoiceSlice(invoice)).toBe(invoice.snapshot);

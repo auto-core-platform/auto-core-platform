@@ -64,7 +64,10 @@ import {
   assertProductiveReceiptEnv,
   providerErrorCode,
 } from './settlement-provider.helpers.js';
-import { FISKALY_SIGN_AT_PROVIDER_ID } from './settlement.constants.js';
+import {
+  FISKALY_SIGN_AT_PROVIDER_ID,
+  SETTLEABLE_INVOICE_STATUSES,
+} from './settlement.constants.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 
 const PROVIDER_SIGN_RETRY_DELAYS_MS = [200, 400, 800];
@@ -574,7 +577,7 @@ export class SettlementService {
       await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
         id: params.invoice.id,
         tenantId: params.tenantId,
-        from: InvoiceStatus.ISSUED,
+        from: { in: [...SETTLEABLE_INVOICE_STATUSES] },
         to: InvoiceStatus.PAID,
         conflictMessage: 'Invoice was already transitioned by another request',
       });

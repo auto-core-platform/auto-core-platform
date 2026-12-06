@@ -18,8 +18,13 @@ const STANDARD_VAT = '20.00';
 export function assertSettlementInvoiceSlice(
   invoice: Invoice,
 ): InvoiceSnapshotV2 {
-  if (invoice.status !== InvoiceStatus.ISSUED) {
-    throw settlementNotInSlice('Only ISSUED invoices can be settled.');
+  if (
+    invoice.status !== InvoiceStatus.ISSUED &&
+    invoice.status !== InvoiceStatus.FINALIZED
+  ) {
+    throw settlementNotInSlice(
+      'Only ISSUED or FINALIZED invoices can be settled.',
+    );
   }
   if (invoice.tax_mode !== InvoiceTaxMode.STANDARD) {
     throw settlementNotInSlice('Only STANDARD tax mode is supported.');

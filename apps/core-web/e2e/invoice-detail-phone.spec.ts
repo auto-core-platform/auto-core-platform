@@ -158,7 +158,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ]) {
-    test(`WHEN an issued sales-order invoice without workshop order opens at ${viewport.width}px THEN the settle button is shown and fits`, async ({
+    test(`WHEN a finalized sales-order invoice without workshop order opens at ${viewport.width}px THEN the settle button is shown and fits`, async ({
       page,
     }, testInfo) => {
       const errors = collectFlowErrors(page)
@@ -166,6 +166,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
       await page.setViewportSize(viewport)
       await openInvoice(page, { outstanding: '120.00' }, {
         ...issuedInvoice,
+        status: 'FINALIZED',
         workshop_order_id: null,
         sales_order_id: 'so-phone-1',
       })
@@ -195,7 +196,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
       const errors = collectFlowErrors(page)
       await mockShellEndpoints(page)
       await page.setViewportSize(viewport)
-      const invoice = { ...issuedInvoice, workshop_order_id: null, sales_order_id: 'so-phone-1' }
+      const invoice = { ...issuedInvoice, status: 'FINALIZED', workshop_order_id: null, sales_order_id: 'so-phone-1' }
       const listRow = { ...invoice, paid_amount: '0.00', outstanding_amount: '120.00' }
       let settled = false
       const settledPayment = {
@@ -218,7 +219,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
         }
         return json(route, {
           invoiceId: INVOICE_ID,
-          invoiceStatus: settled ? 'PAID' : 'ISSUED',
+          invoiceStatus: settled ? 'PAID' : 'FINALIZED',
           rksvMode: 'REQUIRED_ACP_RKSV',
           outstanding: settled ? '0.00' : '120.00',
           payment: settled ? settledPayment : null,
