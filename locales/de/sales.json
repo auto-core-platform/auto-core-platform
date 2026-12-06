@@ -215,6 +215,11 @@
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
+      "errors": {
+        "descriptionRequired": "Beschreibung fehlt",
+        "quantityPositive": "Menge muss größer als 0 sein",
+        "priceNegative": "Preis darf nicht negativ sein"
+      },
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
         "title": "Eingaben verwerfen?",

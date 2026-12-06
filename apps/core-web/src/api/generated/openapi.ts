@@ -10357,8 +10357,11 @@ export interface components {
         CreateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Line description; trimmed, must not be blank. */
             description: string;
+            /** @description Quantity, must be greater than 0. */
             quantity: number;
+            /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
         };
@@ -10428,8 +10431,11 @@ export interface components {
         UpdateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Line description; trimmed, must not be blank. */
             description: string;
+            /** @description Quantity, must be greater than 0. */
             quantity: number;
+            /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
             /**

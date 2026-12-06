@@ -3,6 +3,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories';
+import { trackErrors } from './utils/track-errors';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_VEHICLES, deVehicleListRowAria } from './helpers/de-vehicles';
@@ -328,6 +329,27 @@ test.describe('Blueprint: Vehicles Module', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+    });
+  });
+
+  test('WHEN /vehicles?search=w12345ab is opened THEN the search is sent to the API and the Golf W-12345AB is listed', async ({ page }, testInfo) => {
+    const golf = createMockVehicleListItem({ id: 'vehicle-golf', make: 'Volkswagen', model: 'Golf VII', plate: 'W-12345AB' });
+    const requests = await mockCursorList(page, { path: '/api/vehicles', rows: [golf] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+    const errors = trackErrors(page);
+
+    await new AutoCorePage(page, DE_VEHICLES.list.addVehicle).navigate('/vehicles?search=w12345ab');
+    await expect(page.getByText('Volkswagen Golf VII')).toBeVisible();
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'w12345ab')).toBe(true);
+    expect(errors).toEqual([]);
+    await testInfo.attach('vehicles-plate-search-lowercase-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     });
   });
 

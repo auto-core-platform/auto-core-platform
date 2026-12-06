@@ -21,6 +21,7 @@
     "saving": "Saving…",
     "saved": "All changes saved",
     "error": "Save failed",
+    "invalid": "Not saved – check entries",
     "checkConnection": "Please check your internet connection."
   },
   "appVersion": {
