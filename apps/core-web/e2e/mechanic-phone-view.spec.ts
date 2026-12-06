@@ -73,11 +73,25 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     { width: 768, height: 1024 },
     { width: 1024, height: 768 },
   ]) {
+    test.describe(`touch ${viewport.width}x${viewport.height}`, () => {
+    test.use({ hasTouch: true });
     test(`tablet ${viewport.width}x${viewport.height}: nav is visible, 44px, search opens by tap (AUT-1493)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
       const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+      page.on('console', (message) => {
+        // Resource-load failures are covered by the response/requestfailed listeners below.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
+      });
+      page.on('requestfailed', (request) => {
+        if (request.url().includes('/api/')) errors.push(`requestfailed: ${request.url()}`);
+      });
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
+      });
       await mockMechanicApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
       await new AutoCorePage(page, '').navigate('/mechanic/queue');
 
       const nav = page.getByRole('navigation', { name: 'Schnellzugriff' });
@@ -87,13 +101,14 @@ test.describe('Mechanic phone view (AUT-739)', () => {
         await expect(target).toBeVisible();
         expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
       }
-      await nav.getByRole('button', { name: 'Suche' }).click();
+      await nav.getByRole('button', { name: 'Suche' }).tap();
       await expect(page.getByRole('dialog')).toBeVisible();
       await testInfo.attach(`mechanic-tablet-nav-search-${viewport.width}x${viewport.height}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
       expect(errors).toEqual([]);
+    });
     });
   }
 

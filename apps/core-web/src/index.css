@@ -194,7 +194,7 @@
 }
 
 /*
- * Height the phone bottom navigation reserves (AUT-736). It is 0 unless the bar is mounted below md, so
+ * Height the phone bottom navigation reserves (AUT-736). It is 0 unless the bar is mounted (below md, or at any width for the mechanic shell), so
  * pages and sticky footers can always read it.
  */
 :root {

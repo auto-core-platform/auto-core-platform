@@ -56,8 +56,8 @@ type PhoneBottomNavProps = {
 }
 
 /**
- * Fixed bar below md (768px). Pages reserve its height through `--phone-nav-h`, which index.css sets
- * only while a `[data-phone-nav]` element is mounted.
+ * Fixed bar below md (768px), or at every width with `alwaysVisible`. Pages reserve its height through
+ * `--phone-nav-h`, which index.css sets only while a `[data-phone-nav]` element is mounted.
  */
 export function PhoneBottomNav({ start, create, end, alwaysVisible = false }: PhoneBottomNavProps) {
   const { t } = useTranslation('nav')
