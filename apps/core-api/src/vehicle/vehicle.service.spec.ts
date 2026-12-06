@@ -161,14 +161,14 @@ describe('VehicleService', () => {
   it('clears identity fields when the plate changes', async () => {
     const refetchedVehicle = {
       id: vehicleId,
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZ8W000001',
       plate: 'PLATE-2',
       customer: null,
     };
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       })
       .mockResolvedValueOnce(refetchedVehicle);
@@ -192,7 +192,7 @@ describe('VehicleService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
         identity_resolution_generation: null,
         identity_resolution_token: null,
@@ -405,7 +405,7 @@ describe('VehicleService', () => {
   it('throws NotFoundException when the tenant-scoped update affects no rows', async () => {
     prisma.vehicle.findFirst.mockResolvedValueOnce({
       id: vehicleId,
-      vin: 'VIN-1',
+      vin: 'WVWZZZ1KZ8W000001',
       plate: 'PLATE-1',
     });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 0 });
@@ -419,7 +419,7 @@ describe('VehicleService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       })
       .mockResolvedValueOnce(null);
@@ -434,32 +434,32 @@ describe('VehicleService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       })
       .mockResolvedValueOnce({ id: vehicleId, customer: null });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
 
-    await service.update(vehicleId, { vin: ' vf2 ' });
+    await service.update(vehicleId, { vin: ' wvwzzz1kz8w000002 ' });
 
     expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
         identity_resolution_generation: null,
         identity_resolution_token: null,
       },
       data: expect.objectContaining({
-        vin: 'VF2',
+        vin: 'WVWZZZ1KZ8W000002',
         ...VEHICLE_IDENTITY_RESET,
       }),
     });
   });
 
   it('canonicalizes the VIN before creating a vehicle', async () => {
-    const createdVehicle = { id: vehicleId, vin: 'VF1ABC123' };
+    const createdVehicle = { id: vehicleId, vin: 'VF1ABC12345678901' };
     prisma.vehicle.create.mockResolvedValue(createdVehicle);
 
     await expect(
@@ -467,13 +467,13 @@ describe('VehicleService', () => {
         make: 'Peugeot',
         model: '308',
         year: 2024,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12345678901 ',
       }),
     ).resolves.toEqual(createdVehicle);
 
     expect(prisma.vehicle.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12345678901',
       }),
       include: { customer: true },
     });
@@ -539,7 +539,7 @@ describe('VehicleService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: ' plate-1 ',
       })
       .mockResolvedValueOnce({ id: vehicleId, customer: null });
@@ -558,23 +558,23 @@ describe('VehicleService', () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: ' vin-1 ',
+        vin: ' wvwzzz1kz8w000001 ',
         plate: 'PLATE-1',
       })
       .mockResolvedValueOnce({ id: vehicleId, customer: null });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
 
-    await service.update(vehicleId, { vin: 'VIN-1' });
+    await service.update(vehicleId, { vin: 'WVWZZZ1KZ8W000001' });
 
     const updateData = prisma.vehicle.updateMany.mock.calls[0][0].data;
-    expect(updateData).toEqual({ vin: 'VIN-1' });
+    expect(updateData).toEqual({ vin: 'WVWZZZ1KZ8W000001' });
   });
 
   it('does not clear identity fields for an unrelated scalar edit', async () => {
     prisma.vehicle.findFirst
       .mockResolvedValueOnce({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       })
       .mockResolvedValueOnce({ id: vehicleId, customer: null });
@@ -591,7 +591,7 @@ describe('VehicleService', () => {
       if (args.select) {
         return {
           id: vehicleId,
-          vin: 'VIN-1',
+          vin: 'WVWZZZ1KZ8W000001',
           plate: 'PLATE-1',
           identity_resolution_generation: 'generation-1',
           identity_resolution_token: null,
@@ -599,7 +599,7 @@ describe('VehicleService', () => {
       }
       return {
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
         customer: null,
       };
@@ -616,7 +616,7 @@ describe('VehicleService', () => {
       where: {
         id: vehicleId,
         tenant_id: tenantId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
         identity_resolution_generation: 'generation-1',
         identity_resolution_token: null,
@@ -740,7 +740,7 @@ describe('VehicleService', () => {
     it('throws NotFoundException when customer on update does not exist', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       });
       prisma.customer.findFirst.mockResolvedValue(null);
@@ -755,7 +755,7 @@ describe('VehicleService', () => {
     it('throws ConflictException on P2002 error during update', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       });
       const error = new Prisma.PrismaClientKnownRequestError(
@@ -774,7 +774,7 @@ describe('VehicleService', () => {
     it('throws NotFoundException on P2025 error during update', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       });
       const error = new Prisma.PrismaClientKnownRequestError(
@@ -791,7 +791,7 @@ describe('VehicleService', () => {
     it('rethrows unexpected errors on update', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
-        vin: 'VIN-1',
+        vin: 'WVWZZZ1KZ8W000001',
         plate: 'PLATE-1',
       });
       prisma.vehicle.updateMany.mockRejectedValue(new Error('Connection lost'));
