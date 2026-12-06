@@ -42,7 +42,7 @@ type CancelableLeaveBooking = {
   startOn: string
 }
 
-export function canCancelLeaveBooking(
+function canCancelLeaveBooking(
   booking: CancelableLeaveBooking,
   isManager: boolean,
   employeeId: string | undefined,
@@ -51,6 +51,13 @@ export function canCancelLeaveBooking(
   return booking.status === 'BOOKED' && (
     isManager || (booking.employeeId === employeeId && booking.startOn >= today)
   )
+}
+
+function withSelectedBooking(
+  bookings: readonly CancelableLeaveBooking[],
+  selected: CancelableLeaveBooking | null,
+): readonly CancelableLeaveBooking[] {
+  return selected && !bookings.some((booking) => booking.id === selected.id) ? [...bookings, selected] : bookings
 }
 
 export type HrLeaveCancelContext = {
@@ -129,6 +136,13 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
   return { book, previousMonth, nextMonth }
 }
 
+/** The registry cancel action with its record and context, for the booking detail sheet. */
+export type HrLeaveSheetCancel = {
+  action: EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext>
+  record: HrLeaveCancelRecord
+  context: HrLeaveCancelContext
+}
+
 export function createHrLeaveCancelAction(
   t: TFunction<'hr'>,
 ): EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext> {
@@ -156,10 +170,12 @@ export function useHrLeaveRegistryActions({
   shiftMonthBy,
   access,
   bookings,
+  selectedBooking,
   isManager,
   employeeId,
   today,
   cancelLeave,
+  onCancelled,
 }: {
   t: TFunction<'hr'>
   isMissingEmployee: boolean
@@ -168,10 +184,13 @@ export function useHrLeaveRegistryActions({
   shiftMonthBy: (offset: number) => void
   access: Access
   bookings: readonly CancelableLeaveBooking[]
+  /** The booking open in the detail sheet; published for Cmd+K like the visible rows. */
+  selectedBooking: CancelableLeaveBooking | null
   isManager: boolean
   employeeId: string | undefined
   today: string
-  cancelLeave: (bookingId: string, options: { onError: (error: unknown) => void }) => void
+  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
+  onCancelled: () => void
 }) {
   const navigate = useNavigate()
   const leaveActions = useMemo(() => createHrLeavePageActions(t), [t])
@@ -213,20 +232,21 @@ export function useHrLeaveRegistryActions({
 
   const onCancel = useCallback((bookingId: string) => {
     cancelLeave(bookingId, {
+      onSuccess: onCancelled,
       onError: (error) => {
         toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
       },
     })
-  }, [cancelLeave, t])
+  }, [cancelLeave, onCancelled, t])
   const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
   const cancelDefinitions = useMemo(() => [cancelAction], [cancelAction])
   const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
   const cancelRecords = useMemo(
-    () => (isMissingEmployee ? [] : bookings).map((booking) => ({
+    () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
       id: booking.id,
       canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
     })),
-    [bookings, employeeId, isManager, isMissingEmployee, today],
+    [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, today],
   )
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
   const leaveCancelActions = (row: { id: string }) => {
@@ -239,5 +259,10 @@ export function useHrLeaveRegistryActions({
     }))
   }
 
-  return { leaveActions, leaveRunContext, leaveCancelActions }
+  const selectedRecord = selectedBooking ? cancelRecords.find((record) => record.id === selectedBooking.id) : undefined
+  const sheetCancel: HrLeaveSheetCancel | undefined = selectedRecord
+    ? { action: cancelAction, record: selectedRecord, context: cancelContext }
+    : undefined
+
+  return { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel }
 }

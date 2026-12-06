@@ -5,6 +5,10 @@ import deHr from '../../../../../locales/de/hr.json'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import type { TFunction } from 'i18next'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { createHrLeaveCancelAction } from '@/features/actions/hr-actions'
+import { i18n } from '@/lib/i18n'
 import { LeaveBookingSheet } from './LeaveBookingSheet'
 
 registerGermanUiForTests()
@@ -24,6 +28,18 @@ vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
 }))
+
+const foreignBooking = {
+  id: 'leave-9',
+  employeeId: 'employee-2',
+  startOn: '2026-12-21',
+  endOn: '2026-12-31',
+  status: 'BOOKED' as const,
+  minutesCharged: 5000,
+  note: 'Reise',
+  createdAt: '2026-08-01T00:00:00.000Z',
+  updatedAt: '2026-08-01T00:00:00.000Z',
+}
 
 const employees = [
   { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const },
@@ -155,64 +171,40 @@ describe('LeaveBookingSheet', () => {
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
-  it('shows the booking detail without actions when no cancel handler is given', () => {
+  it('shows the booking detail without actions when no cancel action is given', () => {
     setupMutations()
     session.role = 'SALES'
-    render(
-      <LeaveBookingSheet
-        open
-        onOpenChange={vi.fn()}
-        employee={employees[0]}
-        employees={employees}
-        booking={{
-          id: 'leave-9',
-          employeeId: 'employee-2',
-          startOn: '2026-12-21',
-          endOn: '2026-12-31',
-          status: 'BOOKED',
-          minutesCharged: 5000,
-          note: null,
-          createdAt: '2026-08-01T00:00:00.000Z',
-          updatedAt: '2026-08-01T00:00:00.000Z',
-        }}
-      />,
-    )
+    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
 
     expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
   })
 
-  it('asks for confirmation before cancelling a booking of another employee', () => {
+  it('cancels a booking of another employee through the registry action after the confirm', () => {
     setupMutations()
     session.role = 'ADMIN'
-    const onCancelBooking = vi.fn()
+    const onCancel = vi.fn()
+    const action = createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>)
     render(
-      <LeaveBookingSheet
-        open
-        onOpenChange={vi.fn()}
-        employee={employees[0]}
-        employees={employees}
-        onCancelBooking={onCancelBooking}
-        booking={{
-          id: 'leave-9',
-          employeeId: 'employee-2',
-          startOn: '2026-12-21',
-          endOn: '2026-12-31',
-          status: 'BOOKED',
-          minutesCharged: 5000,
-          note: 'Reise',
-          createdAt: '2026-08-01T00:00:00.000Z',
-          updatedAt: '2026-08-01T00:00:00.000Z',
-        }}
-      />,
+      <>
+        <LeaveBookingSheet
+          open
+          onOpenChange={vi.fn()}
+          employee={employees[0]}
+          employees={employees}
+          booking={foreignBooking}
+          cancel={{ action, record: { id: foreignBooking.id, canCancel: true }, context: { onCancel } }}
+        />
+        <EntityActionConfirmHost />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
-    expect(onCancelBooking).not.toHaveBeenCalled()
+    expect(onCancel).not.toHaveBeenCalled()
     const dialog = screen.getByRole('alertdialog')
     expect(dialog).toHaveTextContent(deHr.leave.cancelConfirmDescription)
     fireEvent.click(within(dialog).getByRole('button', { name: deHr.leave.cancel }))
 
-    expect(onCancelBooking).toHaveBeenCalledWith('leave-9')
+    expect(onCancel).toHaveBeenCalledWith(foreignBooking.id)
   })
 })

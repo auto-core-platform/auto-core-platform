@@ -12,16 +12,8 @@ import {
 } from '@/api/hr'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -57,8 +49,8 @@ export type LeaveBookingSheetProps = {
   initialEndOn?: string
   timezone?: string
   booking?: LeaveRequest | null
-  /** Set only when the current role may cancel the shown booking. */
-  onCancelBooking?: (bookingId: string) => void
+  /** Registry cancel action for the shown booking (same path as row menu and Cmd+K). */
+  cancel?: HrLeaveSheetCancel
 }
 
 type LeaveFormState = {
@@ -97,51 +89,32 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
-function CancelBookingButton({
-  booking,
-  onCancelBooking,
-  t,
-}: {
-  booking?: LeaveRequest | null
-  onCancelBooking?: (bookingId: string) => void
-  t: TFunction<'hr'>
-}) {
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  if (!booking || !onCancelBooking) return null
-
-  return (
-    <>
-      <Button type='button' variant='destructive' className='max-sm:min-h-11' onClick={() => setConfirmOpen(true)}>
-        {t('leave.cancel')}
-      </Button>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('leave.cancelConfirmTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('leave.cancelConfirmDescription')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{i18n.t('common:actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => onCancelBooking(booking.id)}>{t('leave.cancel')}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  )
-}
-
 function LeaveSheetAction({
   booking,
   isPending,
-  onCancelBooking,
+  cancel,
   t,
 }: {
   booking?: LeaveRequest | null
   isPending: boolean
-  onCancelBooking?: (bookingId: string) => void
+  cancel?: HrLeaveSheetCancel
   t: TFunction<'hr'>
 }) {
-  if (booking) return <CancelBookingButton booking={booking} onCancelBooking={onCancelBooking} t={t} />
+  const access = useAccess()
+  if (booking) {
+    if (!cancel) return null
+    return (
+      <RegistryActionButton
+        action={cancel.action}
+        record={cancel.record}
+        runContext={cancel.context}
+        access={access}
+        variant='destructive'
+        showIcon={false}
+        className='max-sm:min-h-11'
+      />
+    )
+  }
   return (
     <Button type='submit' form='leave-booking-form' disabled={isPending}>
       {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
@@ -188,7 +161,7 @@ export function LeaveBookingSheet({
   initialEndOn,
   timezone = DEFAULT_TIMEZONE,
   booking,
-  onCancelBooking,
+  cancel,
 }: LeaveBookingSheetProps) {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -240,7 +213,11 @@ export function LeaveBookingSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
+      <SheetContent
+        side='right'
+        className='w-full overflow-y-auto sm:max-w-xl'
+        {...(booking ? { 'data-table-row': 'true', 'data-row-id': booking.id } : {})}
+      >
         <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
           <div className='space-y-2'>
             <SheetTitle>{booking ? t('leave.bookingSheet.viewTitle') : t('leave.bookingSheet.bookTitle')}</SheetTitle>
@@ -248,7 +225,7 @@ export function LeaveBookingSheet({
               {booking ? t('leave.bookingSheet.viewDescription') : t('leave.bookingSheet.bookDescription')}
             </SheetDescription>
           </div>
-          <LeaveSheetAction booking={booking} isPending={isPending} onCancelBooking={onCancelBooking} t={t} />
+          <LeaveSheetAction booking={booking} isPending={isPending} cancel={cancel} t={t} />
         </SheetHeader>
 
         {booking ? (

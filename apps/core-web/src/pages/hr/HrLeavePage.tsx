@@ -145,14 +145,7 @@ export default function HrLeavePage() {
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
   const employeesQuery = useEmployees({ includeInactive: false, limit: 100 })
   const cancelLeave = useCancelLeave()
-  const { selectedBooking, openBookingDetail, onCancelBooking } = useLeaveBookingDetail({
-    t,
-    cancelLeave: cancelLeave.mutate,
-    setSheetOpen,
-    isManager,
-    employeeId: hrMeQuery.data?.employee.id,
-    today: tenantToday,
-  })
+  const { selectedBooking, openBookingDetail } = useLeaveBookingDetail(setSheetOpen)
   const { columnFilters, setColumnFilters, sorting, setSorting, pagination, setPagination } = useDataTableQuery({
     defaultPageSize: 10,
   })
@@ -226,8 +219,9 @@ export default function HrLeavePage() {
     setSheetOpen(true)
   }, [hrMeQuery.data?.employee.id, leaveEmployees, openBookingDetail])
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
+  const closeSheet = useCallback(() => setSheetOpen(false), [])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
-  const { leaveActions, leaveRunContext, leaveCancelActions } = useHrLeaveRegistryActions({
+  const { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel } = useHrLeaveRegistryActions({
     t,
     isMissingEmployee,
     showsTeamLeave,
@@ -235,10 +229,12 @@ export default function HrLeavePage() {
     shiftMonthBy,
     access,
     bookings: pagedBookings,
+    selectedBooking,
     isManager,
     employeeId: hrMeQuery.data?.employee.id,
     today: tenantToday,
     cancelLeave: cancelLeave.mutate,
+    onCancelled: closeSheet,
   })
 
   if (isMissingEmployee) {
@@ -349,7 +345,7 @@ export default function HrLeavePage() {
           initialStartOn={selectedStartOn}
           initialEndOn={selectedEndOn}
           booking={selectedBooking}
-          onCancelBooking={onCancelBooking}
+          cancel={sheetCancel}
         />
       ) : null}
     </div>

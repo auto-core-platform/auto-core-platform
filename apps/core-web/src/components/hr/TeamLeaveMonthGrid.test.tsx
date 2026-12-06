@@ -79,7 +79,7 @@ describe('TeamLeaveMonthGrid', () => {
     expect(onEmptyCellClick).not.toHaveBeenCalled()
   })
 
-  it('opens the booking detail from a booked cell by click and keyboard, also when read-only', () => {
+  it('opens the booking detail from a booked cell as a native button, also when read-only', () => {
     const onBookedCellClick = vi.fn()
 
     render(
@@ -98,7 +98,6 @@ describe('TeamLeaveMonthGrid', () => {
     fireEvent.click(bookedCell)
     expect(onBookedCellClick).toHaveBeenCalledWith(bookedLeave)
 
-    screen.getByTestId('leave-cell-employee-1-2026-08-03').focus()
-    expect(screen.getByTestId('leave-cell-employee-1-2026-08-03')).toHaveFocus()
+    expect(bookedCell).toHaveAttribute('type', 'button')
   })
 })
