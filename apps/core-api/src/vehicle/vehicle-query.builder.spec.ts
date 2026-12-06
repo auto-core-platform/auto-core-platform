@@ -23,6 +23,7 @@ describe('VehicleQueryBuilder', () => {
       expect(where).toEqual({
         tenant_id: tenantId,
         OR: [
+          { plate_normalized: { contains: 'CIVIC' } },
           { make: { contains: search, mode: 'insensitive' } },
           { model: { contains: search, mode: 'insensitive' } },
           { plate: { contains: search, mode: 'insensitive' } },
@@ -38,6 +39,39 @@ describe('VehicleQueryBuilder', () => {
             },
           },
         ],
+      });
+    });
+  });
+
+  describe('buildWhere plate and VIN normalisation (AUT-1743)', () => {
+    it.each(['W 12345AB', 'w12345ab', 'W12345AB', 'W-12345AB', 'w.12345 ab'])(
+      'searches plate_normalized with W12345AB for %s, scoped to the tenant',
+      (search) => {
+        const where = VehicleQueryBuilder.buildWhere(tenantId, search);
+
+        expect(where.tenant_id).toBe(tenantId);
+        expect(where.OR).toContainEqual({
+          plate_normalized: { contains: 'W12345AB' },
+        });
+      },
+    );
+
+    it('also searches the VIN without spaces', () => {
+      const where = VehicleQueryBuilder.buildWhere(
+        tenantId,
+        'VWZZZ 1234 5678 901',
+      );
+
+      expect(where.OR).toContainEqual({
+        vin: { contains: 'VWZZZ12345678901', mode: 'insensitive' },
+      });
+    });
+
+    it('skips the normalised filters for separator-only input', () => {
+      const where = VehicleQueryBuilder.buildWhere(tenantId, '---');
+
+      expect(where.OR).not.toContainEqual({
+        plate_normalized: expect.anything(),
       });
     });
   });
