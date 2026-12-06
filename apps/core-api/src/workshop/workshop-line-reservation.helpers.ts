@@ -55,7 +55,7 @@ export async function reserveNewPartLines(
   }
 }
 
-const ACTIVE_ON_HAND = [
+const ACTIVE_ON_HAND: readonly PartsReservationStatus[] = [
   PartsReservationStatus.OPEN,
   PartsReservationStatus.STAGED,
 ];
@@ -92,9 +92,9 @@ async function releaseStockFor(
 type ShrinkableReservation = {
   id: string;
   quantity: Decimal;
-  quantity_received: Decimal;
+  quantity_received?: Decimal;
   status: PartsReservationStatus;
-  location_id: string | null;
+  location_id?: string | null;
 };
 
 /** Gives back up to `excess` of one OPEN reservation's unstaged quantity; returns what was released. */
@@ -117,7 +117,7 @@ async function shrinkOpenReservation(
   }
   const shrink = Decimal.min(
     excess,
-    reservation.quantity.sub(reservation.quantity_received),
+    reservation.quantity.sub(reservation.quantity_received ?? 0),
   );
   if (shrink.lte(0)) {
     return zero;
@@ -134,7 +134,7 @@ async function shrinkOpenReservation(
       ? { quantity: 0, status: PartsReservationStatus.CANCELLED }
       : {
           quantity: remaining,
-          ...(remaining.lte(reservation.quantity_received)
+          ...(remaining.lte(reservation.quantity_received ?? 0)
             ? { status: PartsReservationStatus.STAGED }
             : {}),
         },
@@ -149,7 +149,7 @@ async function shrinkOpenReservation(
     tenantId,
     siteId,
     catalogItemId,
-    reservation.location_id,
+    reservation.location_id ?? null,
     shrink,
   );
   return shrink;
