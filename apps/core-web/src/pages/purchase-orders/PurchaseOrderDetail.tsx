@@ -6,6 +6,7 @@ import {
   useReceiveGoods,
   useMarkPOSent,
 } from "@/api/purchase-orders";
+import { useLocations } from "@/api/locations";
 import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ import { useActionParamDispatch } from "@/features/actions/use-action-dialog-par
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
+import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
@@ -173,6 +175,10 @@ function ReceiveGoodsDialog({
     Record<string, number>
   >({});
   const receiveGoods = useReceiveGoods();
+  const [warehouseId, setWarehouseId] = useState("");
+  const locations = useLocations({ enabled: open });
+  const warehouses = warehousesOf(locations.data);
+  const needsWarehouse = warehouses.length > 1;
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
@@ -184,9 +190,14 @@ function ReceiveGoodsDialog({
       .map(([itemId, quantity]) => ({ itemId, quantity }));
 
     if (itemsToReceive.length === 0) return;
+    if (needsWarehouse && !warehouseId) return;
 
     receiveGoods.mutate(
-      { orderId: po.id, items: itemsToReceive },
+      {
+        orderId: po.id,
+        items: itemsToReceive,
+        ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
+      },
       {
         onSuccess: () => {
           toast.success(t("purchaseOrders.detail.toast.received"));
@@ -206,6 +217,12 @@ function ReceiveGoodsDialog({
         <DialogHeader>
           <DialogTitle>{t("purchaseOrders.detail.receiveDialog.title", { orderNumber: po.order_number })}</DialogTitle>
         </DialogHeader>
+
+        <ReceiveWarehouseSelect
+          warehouses={warehouses}
+          value={warehouseId}
+          onChange={setWarehouseId}
+        />
 
         <div className="py-4">
           <Table>
@@ -264,6 +281,7 @@ function ReceiveGoodsDialog({
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId)}
             className="max-sm:min-h-11"
           />
         </DialogFooter>

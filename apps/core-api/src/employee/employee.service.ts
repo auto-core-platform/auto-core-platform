@@ -119,6 +119,7 @@ export class EmployeeService {
             employee.id,
             effectiveFrom,
             dto.annualLeaveMinutes,
+            dto.annualLeaveDays,
           );
 
         const updated = await transaction.employee.updateMany({
@@ -231,7 +232,9 @@ export class EmployeeService {
     dto: CreateEmployeeDto | UpdateEmployeeDto,
   ): void {
     const includesHrFields =
-      dto.hiredOn !== undefined || dto.annualLeaveMinutes !== undefined;
+      dto.hiredOn !== undefined ||
+      dto.annualLeaveMinutes !== undefined ||
+      ('annualLeaveDays' in dto && dto.annualLeaveDays !== undefined);
     if (!includesHrFields) {
       return;
     }

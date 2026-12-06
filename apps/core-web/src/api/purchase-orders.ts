@@ -129,14 +129,16 @@ export function useReceiveGoods() {
     mutationFn: async ({
       orderId,
       items,
+      warehouseRootId,
     }: {
       orderId: string;
       items: { itemId: string; quantity: number; locationId?: string }[];
+      warehouseRootId?: string;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({ items, warehouseRootId }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.receiveFailed"));

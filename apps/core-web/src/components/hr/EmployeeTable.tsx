@@ -708,25 +708,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               />
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='employee-annual-leave-minutes'>{t('employees.createDialog.leaveMin')}</Label>
-              <Input
-                id='employee-annual-leave-minutes'
-                type='number'
-                min={MIN_LEAVE_MINUTES}
-                step={1}
-                placeholder={t('employees.createDialog.leaveMinPlaceholder')}
-                value={formState.annualLeaveMinutes}
-                disabled={!hasHrEditAccess}
-                onChange={(event) => {
-                  setFormState((previous) => ({
-                    ...previous,
-                    annualLeaveMinutes: event.target.value,
-                  }))
-                }}
-              />
-            </div>
-
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => onCreateOpenChange(false)}>
                 {t('common:actions.cancel')}

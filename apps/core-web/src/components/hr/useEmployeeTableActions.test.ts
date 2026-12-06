@@ -9,7 +9,7 @@ import deHr from '../../../../../locales/de/hr.json'
 import {
   applyCarryoverBalanceUpdate,
   parseAllowanceDays,
-  parseAnnualLeaveMinutesFromForm,
+  parseAnnualLeaveDaysFromForm,
   parseCarryoverMinutes,
   useEmployeeTableActions,
   validateAndBuildCreatePayload,
@@ -32,35 +32,19 @@ const dummyEmployee: Employee = {
 }
 
 describe('useEmployeeTableActions pure helpers', () => {
-  describe('parseAnnualLeaveMinutesFromForm', () => {
-    it('returns undefined when neither days nor minutes are provided', () => {
-      expect(parseAnnualLeaveMinutesFromForm('', '', 480)).toBeUndefined()
+  describe('parseAnnualLeaveDaysFromForm', () => {
+    it('returns undefined when days are empty', () => {
+      expect(parseAnnualLeaveDaysFromForm('  ')).toBeUndefined()
     })
 
-    it('parses days into minutes using workday length', () => {
-      expect(parseAnnualLeaveMinutesFromForm('', '10', 480)).toBe(4800)
+    it('parses days without converting to minutes', () => {
+      expect(parseAnnualLeaveDaysFromForm('25')).toBe(25)
+      expect(parseAnnualLeaveDaysFromForm('12.5')).toBe(12.5)
     })
 
     it('throws error for negative or invalid days', () => {
-      expect(() => parseAnnualLeaveMinutesFromForm('', '-2', 480)).toThrow(
-        deHr.employees.validation.leaveDaysNonNegative,
-      )
-      expect(() => parseAnnualLeaveMinutesFromForm('', 'abc', 480)).toThrow(
-        deHr.employees.validation.leaveDaysNonNegative,
-      )
-    })
-
-    it('parses minutes when days are empty', () => {
-      expect(parseAnnualLeaveMinutesFromForm('2400', '', 480)).toBe(2400)
-    })
-
-    it('throws error for negative or non-integer minutes', () => {
-      expect(() => parseAnnualLeaveMinutesFromForm('-100', '', 480)).toThrow(
-        deHr.employees.validation.leaveMinutesNonNegative,
-      )
-      expect(() => parseAnnualLeaveMinutesFromForm('12.5', '', 480)).toThrow(
-        deHr.employees.validation.leaveMinutesNonNegative,
-      )
+      expect(() => parseAnnualLeaveDaysFromForm('-2')).toThrow(deHr.employees.validation.leaveDaysNonNegative)
+      expect(() => parseAnnualLeaveDaysFromForm('abc')).toThrow(deHr.employees.validation.leaveDaysNonNegative)
     })
   })
 
@@ -112,7 +96,6 @@ describe('useEmployeeTableActions pure helpers', () => {
             sortOrder: '0',
             motherLanguageCode: '',
             hiredOn: '',
-            annualLeaveMinutes: '',
             annualLeaveDays: '',
           },
           true,
@@ -129,7 +112,6 @@ describe('useEmployeeTableActions pure helpers', () => {
             sortOrder: '-1',
             motherLanguageCode: '',
             hiredOn: '',
-            annualLeaveMinutes: '',
             annualLeaveDays: '',
           },
           true,
@@ -145,7 +127,6 @@ describe('useEmployeeTableActions pure helpers', () => {
           sortOrder: '2',
           motherLanguageCode: 'es',
           hiredOn: '2024-01-01',
-          annualLeaveMinutes: '',
           annualLeaveDays: '20',
         },
         true,
@@ -158,7 +139,7 @@ describe('useEmployeeTableActions pure helpers', () => {
         isActive: true,
         motherLanguageCode: 'es',
         hiredOn: '2024-01-01',
-        annualLeaveMinutes: 20 * 480,
+        annualLeaveDays: 20,
       })
     })
 
@@ -170,7 +151,6 @@ describe('useEmployeeTableActions pure helpers', () => {
           sortOrder: '2',
           motherLanguageCode: '',
           hiredOn: '2024-01-01',
-          annualLeaveMinutes: '500',
           annualLeaveDays: '20',
         },
         false,
@@ -184,7 +164,7 @@ describe('useEmployeeTableActions pure helpers', () => {
         motherLanguageCode: null,
       })
       expect(payload).not.toHaveProperty('hiredOn')
-      expect(payload).not.toHaveProperty('annualLeaveMinutes')
+      expect(payload).not.toHaveProperty('annualLeaveDays')
     })
   })
 })
@@ -215,7 +195,6 @@ describe('useEmployeeTableActions hook', () => {
           sortOrder: '0',
           motherLanguageCode: '',
           hiredOn: '',
-          annualLeaveMinutes: '',
           annualLeaveDays: '',
         },
         setFormState: vi.fn(),
