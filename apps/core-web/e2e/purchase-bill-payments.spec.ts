@@ -214,8 +214,12 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     await new AutoCorePage(page, 'Rechnung').navigate('/purchase-bills')
 
     const row = page.getByRole('row').filter({ hasText: 'UIA-ER-02' })
-    await expect(row.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)).toBeVisible()
+    const badge = row.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)
+    await expect(badge).toBeVisible()
     await expect(row).toContainText('563,20')
+    // the status column sits behind the table's horizontal scroll at 1280px: bring it fully into view
+    await row.getByText(/Offen €/).scrollIntoViewIfNeeded()
+    await badge.scrollIntoViewIfNeeded()
     await testInfo.attach('purchase-payment-list-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

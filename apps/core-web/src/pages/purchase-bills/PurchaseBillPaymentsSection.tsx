@@ -67,6 +67,14 @@ function CancelPaymentDialog({
                 <DialogHeader>
                     <DialogTitle>{t('purchaseBills.payment.cancelTitle')}</DialogTitle>
                 </DialogHeader>
+                {payment && (
+                    <p className="text-sm text-muted-foreground" data-testid="purchase-payment-cancel-target">
+                        {(() => {
+                            const date = parseLocalDate(payment.paid_at)
+                            return `${date ? formatDate(date) : ''} · ${formatCurrency(parseFloat(payment.amount))}`
+                        })()}
+                    </p>
+                )}
                 <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                     <div className="space-y-2">
                         <Label htmlFor="payment-cancel-reason">{t('purchaseBills.payment.cancelReason')}</Label>
@@ -168,7 +176,7 @@ export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvo
                     )
                 })}
             </ul>
-            <CancelPaymentDialog invoiceId={invoice.id} payment={cancelTarget} onClose={() => setCancelTarget(null)} />
+            <CancelPaymentDialog key={cancelTarget?.id ?? 'closed'} invoiceId={invoice.id} payment={cancelTarget} onClose={() => setCancelTarget(null)} />
         </section>
     )
 }
