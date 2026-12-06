@@ -128,8 +128,13 @@ test.describe('Blueprint: Workshop Planner', () => {
     layoutBooking('0011', monday, '06:00', '07:30'),
   ]
 
-  async function openLayout(page: Page, mode: 'day' | 'week', bookings: PlannerBooking[]) {
-    await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay, secondBay], bookings })
+  async function openLayout(
+    page: Page,
+    mode: 'day' | 'week',
+    bookings: PlannerBooking[],
+    employeesAway: Array<Record<string, string>> = [],
+  ) {
+    await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay, secondBay], bookings, employeesAway })
     await page.addInitScript((view) => {
       window.localStorage.setItem('workshop-planner-view', view)
       window.localStorage.setItem('acp:sidebar-collapsed', 'true')
@@ -178,6 +183,46 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  const awayEntry = { employeeId: 'emp-away', name: 'Florian Brandl', startOn: monday, endOn: tuesday, leaveId: 'leave-1' }
+  const awayBookings = [
+    { ...layoutBooking('0021', monday, '05:30', '07:00'), mechanicId: 'emp-away', mechanicName: 'Florian Brandl' },
+    { ...layoutBooking('0022', tuesday, '05:30', '07:00'), mechanicId: 'emp-away', mechanicName: 'Florian Brandl' },
+    { ...layoutBooking('0023', monday, '08:00', '09:00'), mechanicId: 'emp-present', mechanicName: 'Present' },
+  ]
+
+  for (const mode of ['day', 'week'] as const) {
+    for (const width of [1280, 375]) {
+      test(`AUT-2067: ${mode} view marks orders of an absent mechanic at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 })
+        await openLayout(page, mode, awayBookings, [awayEntry])
+
+        await expect(page.getByTestId(`planner-away-${monday}`)).toContainText('Florian Brandl')
+        await expect(page.getByTestId('planner-away-filter')).toContainText(mode === 'day' ? '1' : '2')
+        await expect(page.getByTestId('planner-booking-0021')).toContainText(P.grid.mechanicAway)
+        await expect(page.getByTestId('planner-booking-0023')).not.toContainText(P.grid.mechanicAway)
+        await expectNoPageOverflow(page)
+        await testInfo.attach(`aut-2067-${mode}-away-marked-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  }
+
+  test('AUT-2067: the affected filter narrows the week to absent-mechanic orders', async ({ page }, testInfo) => {
+    await openLayout(page, 'week', awayBookings, [awayEntry])
+    await page.getByTestId('planner-away-filter').click()
+    await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
+    await expect(page.getByTestId('planner-booking-0022')).toBeVisible()
+    await expect(page.getByTestId('planner-booking-0023')).toHaveCount(0)
+    await testInfo.attach('aut-2067-week-affected-filter', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2067: no absences shows no away bar and no marker', async ({ page }, testInfo) => {
+    await openLayout(page, 'day', awayBookings, [])
+    await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
+    await expect(page.getByTestId('planner-away-bar')).toHaveCount(0)
+    await expect(page.getByTestId('planner-booking-0021')).not.toContainText(P.grid.mechanicAway)
+    await testInfo.attach('aut-2067-day-no-absence', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 
   const tyreSet = {
     id: 'set-qa',

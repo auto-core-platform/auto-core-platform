@@ -1,13 +1,15 @@
 import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
+import { UserX } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { PlannerPendingMovesContext } from './planner-pending-moves'
+import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 
 interface PlannerBookingBlockProps {
@@ -17,13 +19,30 @@ interface PlannerBookingBlockProps {
   week?: { date: string; timezone: string }
 }
 
+function MechanicAwayMarker() {
+  const { t } = useTranslation('workshop')
+  return (
+    <p className="flex max-w-full items-center gap-1 font-medium text-destructive">
+      <UserX className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">{t('planner.grid.mechanicAway')}</span>
+    </p>
+  )
+}
+
+function MechanicLine({ name, isAway }: { name?: string | null; isAway: boolean }) {
+  if (isAway) return <MechanicAwayMarker />
+  return name ? <p className="max-w-full truncate text-muted-foreground">{name}</p> : null
+}
+
 function BookingDetails({
   booking,
   isMoving,
+  isMechanicAway,
   week,
 }: {
   booking: PlannerBooking
   isMoving: boolean
+  isMechanicAway: boolean
   week: PlannerBookingBlockProps['week']
 }) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
@@ -46,11 +65,10 @@ function BookingDetails({
         <>
           {status}
           {chip}
-          {!chip && booking.mechanicName && (
-            <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
-          )}
+          {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
         </>
       )}
+      {week && isMechanicAway && <MechanicAwayMarker />}
       {week && chip}
     </>
   )
@@ -64,6 +82,7 @@ export function PlannerBookingBlock({
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
+  const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const isDraggable =
     booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
@@ -93,15 +112,17 @@ export function PlannerBookingBlock({
         isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : gridPosition,
         !isDragging && 'z-10',
         transform && 'touch-none',
-        booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
-          ? 'border-warning/40 bg-warning/10 text-warning'
-          : 'border-border bg-card text-foreground',
+        isMechanicAway
+          ? 'border-destructive/60 bg-destructive/10 text-foreground'
+          : booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
+            ? 'border-warning/40 bg-warning/10 text-warning'
+            : 'border-border bg-card text-foreground',
         isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
       )}
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} week={week} />
+      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} week={week} />
     </button>
   )
 }
