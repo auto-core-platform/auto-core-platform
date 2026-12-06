@@ -172,10 +172,10 @@ export function InventoryCountCreateDialog({ open, onOpenChange }: DialogProps) 
           </div>
           {needsRoot ? (
             <div className="space-y-2">
-              <Label htmlFor="inventory-count-root">{t('inventory:inventoryCounts.create.location')}</Label>
+              <Label htmlFor="inventory-count-root">{t(draft.scope === 'WAREHOUSE' ? 'inventory:inventoryCounts.create.warehouse' : 'inventory:inventoryCounts.create.location')}</Label>
               <Select value={draft.rootLocationId} onValueChange={(rootLocationId) => patch({ rootLocationId })}>
                 <SelectTrigger id="inventory-count-root">
-                  <SelectValue placeholder={t('inventory:inventoryCounts.create.pickLocation')} />
+                  <SelectValue placeholder={t(draft.scope === 'WAREHOUSE' ? 'inventory:inventoryCounts.create.pickWarehouse' : 'inventory:inventoryCounts.create.pickLocation')} />
                 </SelectTrigger>
                 <SelectContent>
                   {rootOptions.map((location) => (

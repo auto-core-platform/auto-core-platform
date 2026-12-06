@@ -263,7 +263,9 @@
       "pickDate": "Pick an effective date",
       "effectiveDate": "Effective date",
       "blindCount": "Blind count",
-      "submit": "Create"
+      "submit": "Create",
+      "warehouse": "Warehouse",
+      "pickWarehouse": "Pick a warehouse"
     },
     "actions": {
       "open": "Open",
@@ -281,7 +283,6 @@
       "blindHintLabel": "Blind count hint",
       "blindHint": "On a blind count, expected quantities stay hidden until completion.",
       "noCounters": "No counters yet.",
-      "counterStats": "{{lines}} lines, {{entries}} entries",
       "counterFinished": "Finished",
       "unknownCounter": "Unknown",
       "lines": "Lines",
@@ -300,12 +301,28 @@
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
       "sourceScanner": "Scanner",
-      "sourceWeb": "Web"
+      "sourceWeb": "Web",
+      "counterLines_one": "{{count}} line",
+      "counterLines_other": "{{count}} lines",
+      "counterEntries_one": "{{count}} entry",
+      "counterEntries_other": "{{count}} entries",
+      "searchPlaceholder": "Search SKU, item or location…",
+      "filter": "Filter",
+      "filters": {
+        "all": "All",
+        "differences": "Differences only",
+        "uncounted": "Uncounted only"
+      },
+      "noMatches": "No matching lines.",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{total}}"
     },
     "post": {
       "title": "Post differences",
-      "summary": "{{count}} lines with a difference, value {{value}}.",
-      "blocked": "Nothing posted. Stock would fall below reserved:"
+      "blocked": "Nothing posted. Stock would fall below reserved:",
+      "summary_one": "{{count}} line with a difference, value {{value}}.",
+      "summary_other": "{{count}} lines with a difference, value {{value}}."
     },
     "print": {
       "title": "Count sheet {{number}}",

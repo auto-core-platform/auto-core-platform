@@ -80,7 +80,8 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     } else if (key === `POST /${COUNT_ID}/cancel`) mock.count = countIn('CANCELLED')
     else if (key.startsWith(`POST /${COUNT_ID}/lines/`)) {
       const quantity = String((request.postDataJSON() as { quantity: number }).quantity)
-      mock.count = countIn('COUNTING', { lines: mock.count.lines.map((l) => (l.id === 'count-line-2' ? { ...l, countedQty: quantity, entries: [{ ...ENTRIES[0], id: 'e3', quantity }] } : l)) })
+      const lines = mock.count.lines.map((l) => (l.id === 'count-line-2' ? { ...l, countedQty: quantity, entries: [{ ...ENTRIES[0], id: 'e3', quantity }] } : l))
+      mock.count = countIn('COUNTING', { lines, countedLineCount: lines.filter((l) => l.countedQty != null).length })
     } else return route.fulfill(json({ code: 'NOT_FOUND' }, 404))
     return route.fulfill(json(mock.count))
   })
@@ -96,7 +97,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel(T.create.scope).click()
     await page.getByRole('option', { name: T.scope.WAREHOUSE, exact: true }).click()
-    await dialog.getByLabel(T.create.location).click()
+    await dialog.getByLabel(T.create.warehouse).click()
     await page.getByRole('option', { name: /WH-1/ }).click()
     await dialog.getByRole('button', { name: T.create.submit }).click()
 
@@ -139,6 +140,24 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByTestId('inventory-count-line').nth(1)).toContainText('-1')
     expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     await attach(page, testInfo, 'inventory-count-web-entry-de-1280')
+  })
+
+  test('large count: only one page of 50 lines is rendered and search narrows it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const lines = Array.from({ length: 120 }, (_, index) =>
+      createMockInventoryCountLine({ id: `bulk-${index}`, sku: `BULK-${String(index).padStart(3, '0')}`, locationCode: `BIN-${index}` }),
+    )
+    await mockCounts(page, countIn('OPEN', { lines, lineCount: 120 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(50)
+    await expect(page.getByTestId('inventory-count-page')).toHaveText(T.detail.pageOf.replace('{{page}}', '1').replace('{{total}}', '3'))
+    await attach(page, testInfo, 'inventory-count-lines-page-1-de-1280')
+    await page.getByRole('button', { name: T.detail.next }).click()
+    await page.getByRole('button', { name: T.detail.next }).click()
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(20)
+    await page.getByLabel(T.detail.searchPlaceholder).fill('BULK-007')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
   })
 
   test('Scenario 3: a posting blocked by reserved stock names the lines and nothing posts', async ({ page }, testInfo) => {

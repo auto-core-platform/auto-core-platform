@@ -66,3 +66,24 @@ export function counterProgress(count: Pick<InventoryCount, 'lines' | 'finishedC
 export function parseBlockedLines(value: unknown): string[] {
   return typeof value === 'string' ? value.split('; ').filter(Boolean) : []
 }
+
+export const LINES_PAGE_SIZE = 50
+
+export type LineFilter = 'all' | 'differences' | 'uncounted'
+
+/** Lines matching the search (SKU, item name, bin) and the filter; differences need an expected quantity, so a blind count has none. */
+export function filterLines(lines: readonly InventoryCountLine[], search: string, filter: LineFilter): InventoryCountLine[] {
+  const needle = search.trim().toLowerCase()
+  return lines.filter((line) => {
+    if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle))) return false
+    if (filter === 'uncounted') return line.countedQty == null
+    if (filter === 'differences') return (lineDifference(line) ?? 0) !== 0
+    return true
+  })
+}
+
+export function pageOfLines<T>(lines: readonly T[], page: number): { rows: T[]; pageCount: number; page: number } {
+  const pageCount = Math.max(1, Math.ceil(lines.length / LINES_PAGE_SIZE))
+  const current = Math.min(Math.max(page, 0), pageCount - 1)
+  return { rows: lines.slice(current * LINES_PAGE_SIZE, (current + 1) * LINES_PAGE_SIZE), pageCount, page: current }
+}

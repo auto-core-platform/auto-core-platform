@@ -28,7 +28,7 @@ export function InventoryCountProgress({ count }: { count: InventoryCount }) {
               <li key={counter.key} className="flex flex-wrap gap-x-3" data-testid="inventory-count-counter">
                 <span className="font-medium">{counter.name ?? t('inventoryCounts.detail.unknownCounter')}</span>
                 <span className="text-muted-foreground">
-                  {t('inventoryCounts.detail.counterStats', { lines: counter.lineCount, entries: counter.entryCount })}
+                  {`${t('inventoryCounts.detail.counterLines', { count: counter.lineCount })}, ${t('inventoryCounts.detail.counterEntries', { count: counter.entryCount })}`}
                 </span>
                 {counter.finished ? <span className="text-success">{t('inventoryCounts.detail.counterFinished')}</span> : null}
               </li>

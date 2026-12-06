@@ -55,7 +55,8 @@ export function useInventoryCount(countId: string) {
 
 async function settle(queryClient: ReturnType<typeof useQueryClient>, count: InventoryCount) {
   queryClient.setQueryData(inventoryCountKeys.detail(count.id), count)
-  await queryClient.invalidateQueries({ queryKey: inventoryCountKeys.all })
+  // The detail was just set from the response; refetching it would download every line a second time.
+  await queryClient.invalidateQueries({ queryKey: inventoryCountKeys.list() })
 }
 
 export function useCreateInventoryCount() {

@@ -20,7 +20,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { InventoryCountCreateDialog } from './InventoryCountCreateDialog'
 
 function matchesSearch(row: InventoryCount, search: string): boolean {
-  return [row.countNumber, row.description, row.scope, row.status].some((value) => String(value ?? '').toLowerCase().includes(search))
+  return [row.countNumber, row.description].some((value) => String(value ?? '').toLowerCase().includes(search))
 }
 
 export default function InventoryCountList() {

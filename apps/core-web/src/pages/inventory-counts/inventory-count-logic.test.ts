@@ -6,6 +6,9 @@ import {
   canEnterCounts,
   counterProgress,
   differingLineCount,
+  filterLines,
+  LINES_PAGE_SIZE,
+  pageOfLines,
   lineDifference,
   lineDifferenceValue,
   parseBlockedLines,
@@ -97,5 +100,29 @@ describe('canEnterCounts', () => {
     expect(canEnterCounts('COUNTING', accessOf('SALES'))).toBe(true)
     expect(canEnterCounts('COMPLETED', accessOf('SALES'))).toBe(false)
     expect(canEnterCounts('COUNTING', accessOf('TECH'))).toBe(false)
+  })
+})
+
+describe('filterLines and pageOfLines', () => {
+  const lines = [
+    line({ id: 'a', sku: 'OIL-1', countedQty: '10' }),
+    line({ id: 'b', sku: 'BRAKE-2', locationCode: 'BIN-B', countedQty: '7' }),
+    line({ id: 'c', sku: 'FILTER-3', countedQty: null }),
+  ]
+
+  it('searches SKU, name and bin and filters differences and uncounted lines', () => {
+    expect(filterLines(lines, 'brake', 'all').map((l) => l.id)).toEqual(['b'])
+    expect(filterLines(lines, 'bin-b', 'all').map((l) => l.id)).toEqual(['b'])
+    expect(filterLines(lines, '', 'differences').map((l) => l.id)).toEqual(['b'])
+    expect(filterLines(lines, '', 'uncounted').map((l) => l.id)).toEqual(['c'])
+  })
+
+  it('cuts 120 lines into pages of 50 and clamps the page', () => {
+    const many = Array.from({ length: 120 }, (_, index) => index)
+    expect(pageOfLines(many, 0).rows).toHaveLength(LINES_PAGE_SIZE)
+    expect(pageOfLines(many, 2)).toMatchObject({ pageCount: 3, page: 2 })
+    expect(pageOfLines(many, 2).rows).toHaveLength(20)
+    expect(pageOfLines(many, 9).page).toBe(2)
+    expect(pageOfLines([], 0)).toEqual({ rows: [], pageCount: 1, page: 0 })
   })
 })

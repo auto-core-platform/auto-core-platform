@@ -7,7 +7,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
-import { lineDifference, lineDifferenceValue } from './inventory-count-logic'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { filterLines, lineDifference, lineDifferenceValue, pageOfLines, type LineFilter } from './inventory-count-logic'
 
 type LineActions = {
   canEnter: boolean
@@ -130,12 +131,70 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
   )
 }
 
+const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted']
+
+/** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({ lines, actions }: { lines: InventoryCountLine[]; actions: LineActions }) {
+  const { t } = useTranslation('inventory')
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<LineFilter>('all')
+  const [page, setPage] = useState(0)
+  const matching = filterLines(lines, search, filter)
+  const view = pageOfLines(matching, page)
   return (
-    <ul className="space-y-3">
-      {lines.map((line) => (
-        <LineCard key={line.id} line={line} actions={actions} />
-      ))}
-    </ul>
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <Input
+          className="min-h-11 min-w-0 flex-1"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value)
+            setPage(0)
+          }}
+          placeholder={t('inventoryCounts.detail.searchPlaceholder')}
+          aria-label={t('inventoryCounts.detail.searchPlaceholder')}
+        />
+        <Select
+          value={filter}
+          onValueChange={(next) => {
+            setFilter(next as LineFilter)
+            setPage(0)
+          }}
+        >
+          <SelectTrigger className="min-h-11 w-full sm:w-52" aria-label={t('inventoryCounts.detail.filter')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FILTERS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(`inventoryCounts.detail.filters.${value}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {matching.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('inventoryCounts.detail.noMatches')}</p>
+      ) : (
+        <ul className="space-y-3">
+          {view.rows.map((line) => (
+            <LineCard key={line.id} line={line} actions={actions} />
+          ))}
+        </ul>
+      )}
+      {view.pageCount > 1 ? (
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="outline" className="min-h-11" disabled={view.page === 0} onClick={() => setPage(view.page - 1)}>
+            {t('inventoryCounts.detail.previous')}
+          </Button>
+          <span className="text-sm text-muted-foreground" data-testid="inventory-count-page">
+            {t('inventoryCounts.detail.pageOf', { page: view.page + 1, total: view.pageCount })}
+          </span>
+          <Button type="button" variant="outline" className="min-h-11" disabled={view.page >= view.pageCount - 1} onClick={() => setPage(view.page + 1)}>
+            {t('inventoryCounts.detail.next')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   )
 }
