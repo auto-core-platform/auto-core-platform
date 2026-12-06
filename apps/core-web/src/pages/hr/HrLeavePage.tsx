@@ -32,6 +32,8 @@ import { i18n } from '@/lib/i18n'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
+import { useLeaveBookingDetail } from './useLeaveBookingDetail'
+import { getLeaveEmployeeName, useOwnLeaveRows } from './useOwnLeaveRows'
 
 type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 type LeaveTableRow = LeaveRequest
@@ -66,36 +68,6 @@ function formatMonthLabel(month: string): string {
   )
 }
 
-function getLeaveEmployeeName(row: LeaveTableRow): string {
-  return row.employee?.name ?? row.employeeId
-}
-
-function matchesLeaveSearch(row: LeaveTableRow, term: string): boolean {
-  if (!term) return true
-  const normalizedTerm = term.trim().toLowerCase()
-  return [
-    row.startOn,
-    row.endOn,
-    row.status,
-    row.note ?? '',
-    getLeaveEmployeeName(row),
-    String(row.minutesCharged),
-  ].some((value) => value.toLowerCase().includes(normalizedTerm))
-}
-
-function sortLeaveRows(rows: LeaveTableRow[], field?: string, descending = false): LeaveTableRow[] {
-  if (!field) return rows
-  const direction = descending ? -1 : 1
-
-  return [...rows].sort((left, right) => {
-    if (field === 'minutesCharged') return direction * (left.minutesCharged - right.minutesCharged)
-    if (field === 'status') return direction * left.status.localeCompare(right.status)
-    if (field === 'employee') return direction * getLeaveEmployeeName(left).localeCompare(getLeaveEmployeeName(right))
-    if (field === 'note') return direction * (left.note ?? '').localeCompare(right.note ?? '')
-    return direction * left.startOn.localeCompare(right.startOn)
-  })
-}
-
 function MissingEmployeeState({ t }: { t: TFunction<'hr'> }) {
   return (
     <Alert>
@@ -126,7 +98,6 @@ export default function HrLeavePage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>()
   const [selectedStartOn, setSelectedStartOn] = useState<string | undefined>()
   const [selectedEndOn, setSelectedEndOn] = useState<string | undefined>()
-  const [selectedBooking, setSelectedBooking] = useState<LeaveRequest | null>(null)
 
   useEffect(() => {
     if (hrMeQuery.data?.timezone) setMonth(getTenantMonth(hrMeQuery.data.timezone))
@@ -145,6 +116,7 @@ export default function HrLeavePage() {
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
   const employeesQuery = useEmployees({ includeInactive: false, limit: 100 })
   const cancelLeave = useCancelLeave()
+  const { selectedBooking, openBookingDetail } = useLeaveBookingDetail(setSheetOpen)
   const { columnFilters, setColumnFilters, sorting, setSorting, pagination, setPagination } = useDataTableQuery({
     defaultPageSize: 10,
   })
@@ -153,24 +125,7 @@ export default function HrLeavePage() {
     () => (employeesQuery.data?.data ?? []).map(({ id, name, role }) => ({ id, name, role })),
     [employeesQuery.data?.data],
   )
-  const ownBookings = useMemo(() => myLeaveQuery.data?.bookings ?? [], [myLeaveQuery.data?.bookings])
-  const searchTerm = String(columnFilters.find((filter) => filter.id === 'startOn')?.value ?? '')
-  const filteredBookings = useMemo(
-    () => ownBookings.filter((booking) => matchesLeaveSearch(booking, searchTerm)),
-    [ownBookings, searchTerm],
-  )
-  const sortedBookings = useMemo(
-    () => sortLeaveRows(filteredBookings, sorting[0]?.id, sorting[0]?.desc),
-    [filteredBookings, sorting],
-  )
-  const pageCount = Math.max(1, Math.ceil(sortedBookings.length / pagination.pageSize))
-  const pagedBookings = useMemo(
-    () => sortedBookings.slice(
-      pagination.pageIndex * pagination.pageSize,
-      (pagination.pageIndex + 1) * pagination.pageSize,
-    ),
-    [pagination.pageIndex, pagination.pageSize, sortedBookings],
-  )
+  const { pagedBookings, pageCount } = useOwnLeaveRows(myLeaveQuery.data?.bookings, columnFilters, sorting, pagination)
 
   const tableColumns = useMemo<ColumnDef<LeaveTableRow>[]>(
     () => [
@@ -209,17 +164,18 @@ export default function HrLeavePage() {
     hrMeQuery.data?.employee ??
     leaveEmployees[0]
   const openCreateSheet = useCallback((employeeId?: string, startOn?: string, endOn?: string) => {
-    setSelectedBooking(null)
+    openBookingDetail(null)
     setSelectedEmployeeId(
       employeeId ?? hrMeQuery.data?.employee.id ?? leaveEmployees[0]?.id,
     )
     setSelectedStartOn(startOn)
     setSelectedEndOn(endOn)
     setSheetOpen(true)
-  }, [hrMeQuery.data?.employee.id, leaveEmployees])
+  }, [hrMeQuery.data?.employee.id, leaveEmployees, openBookingDetail])
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
+  const closeSheet = useCallback(() => setSheetOpen(false), [])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
-  const { leaveActions, leaveRunContext, leaveCancelActions } = useHrLeaveRegistryActions({
+  const { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel } = useHrLeaveRegistryActions({
     t,
     isMissingEmployee,
     showsTeamLeave,
@@ -227,10 +183,12 @@ export default function HrLeavePage() {
     shiftMonthBy,
     access,
     bookings: pagedBookings,
+    selectedBooking: sheetOpen ? selectedBooking : null,
     isManager,
     employeeId: hrMeQuery.data?.employee.id,
     today: tenantToday,
     cancelLeave: cancelLeave.mutate,
+    onCancelled: closeSheet,
   })
 
   if (isMissingEmployee) {
@@ -284,10 +242,7 @@ export default function HrLeavePage() {
           pagination={pagination}
           setPagination={setPagination}
           rowBehaviour={{
-            onRowClick: (booking) => {
-              setSelectedBooking(booking)
-              setSheetOpen(true)
-            },
+            onRowClick: openBookingDetail,
             getRowContextActions: leaveCancelActions,
           }}
         />
@@ -328,6 +283,7 @@ export default function HrLeavePage() {
             leaveRequests={teamLeaveQuery.data ?? []}
             canBook={isManager}
             onEmptyCellClick={(employeeId, date) => openCreateSheet(employeeId, date, date)}
+            onBookedCellClick={openBookingDetail}
           />
         </section>
       ) : null}
@@ -343,6 +299,7 @@ export default function HrLeavePage() {
           initialStartOn={selectedStartOn}
           initialEndOn={selectedEndOn}
           booking={selectedBooking}
+          cancel={sheetCancel}
         />
       ) : null}
     </div>

@@ -70,7 +70,8 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     description: line.description,
     quantity: parseFloat(line.quantity),
     unitCost: parseFloat(line.unit_price),
-    taxRate: line.tax_rate,
+    // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
+    taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
   }))
 }
 
@@ -78,9 +79,9 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
   return lines.map((line) => ({
     purchaseOrderItemId: line.purchaseOrderItemId,
     description: line.description.trim(),
-    quantity: line.quantity,
-    unitPrice: line.unitCost,
-    taxRate: line.taxRate,
+    quantity: Number(line.quantity),
+    unitPrice: Number(line.unitCost),
+    taxRate: Number(line.taxRate),
   }))
 }
 

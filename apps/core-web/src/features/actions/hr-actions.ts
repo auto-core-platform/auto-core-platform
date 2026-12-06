@@ -53,6 +53,13 @@ function canCancelLeaveBooking(
   )
 }
 
+function withSelectedBooking(
+  bookings: readonly CancelableLeaveBooking[],
+  selected: CancelableLeaveBooking | null,
+): readonly CancelableLeaveBooking[] {
+  return selected && !bookings.some((booking) => booking.id === selected.id) ? [...bookings, selected] : bookings
+}
+
 export type HrLeaveCancelContext = {
   onCancel: (bookingId: string) => void | Promise<void>
 }
@@ -129,6 +136,13 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
   return { book, previousMonth, nextMonth }
 }
 
+/** The registry cancel action with its record and context, for the booking detail sheet. */
+export type HrLeaveSheetCancel = {
+  action: EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext>
+  record: HrLeaveCancelRecord
+  context: HrLeaveCancelContext
+}
+
 export function createHrLeaveCancelAction(
   t: TFunction<'hr'>,
 ): EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext> {
@@ -148,6 +162,66 @@ export function createHrLeaveCancelAction(
   }
 }
 
+function useLeaveCancelActions({
+  t,
+  isMissingEmployee,
+  access,
+  bookings,
+  selectedBooking,
+  isManager,
+  employeeId,
+  today,
+  cancelLeave,
+  onCancelled,
+}: {
+  t: TFunction<'hr'>
+  isMissingEmployee: boolean
+  access: Access
+  bookings: readonly CancelableLeaveBooking[]
+  selectedBooking: CancelableLeaveBooking | null
+  isManager: boolean
+  employeeId: string | undefined
+  today: string
+  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
+  onCancelled: () => void
+}) {
+  const onCancel = useCallback((bookingId: string) => {
+    cancelLeave(bookingId, {
+      onSuccess: onCancelled,
+      onError: (error) => {
+        toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
+      },
+    })
+  }, [cancelLeave, onCancelled, t])
+  const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
+  const cancelDefinitions = useMemo(() => [cancelAction], [cancelAction])
+  const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
+  const cancelRecords = useMemo(
+    () => (isMissingEmployee ? [] : withSelectedBooking(bookings, selectedBooking)).map((booking) => ({
+      id: booking.id,
+      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+    })),
+    [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, today],
+  )
+  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
+  const leaveCancelActions = (row: { id: string }) => {
+    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
+    return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
+      id: action.id,
+      label: action.label,
+      destructive: action.destructive,
+      onClick: () => action.onClick(record),
+    }))
+  }
+
+  const selectedRecord = selectedBooking ? cancelRecords.find((record) => record.id === selectedBooking.id) : undefined
+  const sheetCancel: HrLeaveSheetCancel | undefined = selectedRecord
+    ? { action: cancelAction, record: selectedRecord, context: cancelContext }
+    : undefined
+
+  return { leaveCancelActions, sheetCancel }
+}
+
 export function useHrLeaveRegistryActions({
   t,
   isMissingEmployee,
@@ -156,10 +230,12 @@ export function useHrLeaveRegistryActions({
   shiftMonthBy,
   access,
   bookings,
+  selectedBooking,
   isManager,
   employeeId,
   today,
   cancelLeave,
+  onCancelled,
 }: {
   t: TFunction<'hr'>
   isMissingEmployee: boolean
@@ -168,10 +244,13 @@ export function useHrLeaveRegistryActions({
   shiftMonthBy: (offset: number) => void
   access: Access
   bookings: readonly CancelableLeaveBooking[]
+  /** The booking open in the detail sheet; published for Cmd+K like the visible rows. */
+  selectedBooking: CancelableLeaveBooking | null
   isManager: boolean
   employeeId: string | undefined
   today: string
-  cancelLeave: (bookingId: string, options: { onError: (error: unknown) => void }) => void
+  cancelLeave: (bookingId: string, options: { onSuccess: () => void; onError: (error: unknown) => void }) => void
+  onCancelled: () => void
 }) {
   const navigate = useNavigate()
   const leaveActions = useMemo(() => createHrLeavePageActions(t), [t])
@@ -211,33 +290,18 @@ export function useHrLeaveRegistryActions({
     return () => setHrLeavePageActionsHidden(false)
   }, [isMissingEmployee])
 
-  const onCancel = useCallback((bookingId: string) => {
-    cancelLeave(bookingId, {
-      onError: (error) => {
-        toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
-      },
-    })
-  }, [cancelLeave, t])
-  const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
-  const cancelDefinitions = useMemo(() => [cancelAction], [cancelAction])
-  const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
-  const cancelRecords = useMemo(
-    () => (isMissingEmployee ? [] : bookings).map((booking) => ({
-      id: booking.id,
-      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
-    })),
-    [bookings, employeeId, isManager, isMissingEmployee, today],
-  )
-  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
-  const leaveCancelActions = (row: { id: string }) => {
-    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
-    return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
-      id: action.id,
-      label: action.label,
-      destructive: action.destructive,
-      onClick: () => action.onClick(record),
-    }))
-  }
+  const { leaveCancelActions, sheetCancel } = useLeaveCancelActions({
+    t,
+    isMissingEmployee,
+    access,
+    bookings,
+    selectedBooking,
+    isManager,
+    employeeId,
+    today,
+    cancelLeave,
+    onCancelled,
+  })
 
-  return { leaveActions, leaveRunContext, leaveCancelActions }
+  return { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel }
 }
