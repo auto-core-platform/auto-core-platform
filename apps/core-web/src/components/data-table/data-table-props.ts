@@ -64,6 +64,8 @@ export type DataTableCoreProps<TData extends object> = {
   pagination: PaginationState
   setPagination: OnChangeFn<PaginationState>
   searchColumn?: string
+  /** No toolbar search: for lists whose server has no search parameter. */
+  hideSearch?: boolean
   searchPlaceholder?: string
   emptyStateMessage?: string
   emptyState?: DataTableEmptyState
