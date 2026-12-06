@@ -15024,6 +15024,10 @@ export interface components {
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
+            /** @example OF-1043-VOL */
+            sku: string | null;
+            /** @example Oil Filter */
+            name: string | null;
             /** @example 5.000 */
             requestedQty: string;
             /** @example 5.000 */
