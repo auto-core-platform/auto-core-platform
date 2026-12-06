@@ -131,7 +131,7 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
 }
 
 function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDetailViewProps) {
-  const showSettlement = Boolean(invoice.workshop_order_id) && SETTLEMENT_STATUSES.has(invoice.status)
+  const showSettlement = SETTLEMENT_STATUSES.has(invoice.status)
 
   return (
     <div className="space-y-6">

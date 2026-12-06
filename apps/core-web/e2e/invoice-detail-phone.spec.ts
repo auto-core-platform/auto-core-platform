@@ -43,8 +43,9 @@ async function mockJson(page: Page, path: string, body: unknown) {
 async function openInvoice(
   page: Page,
   settlementExtra: { outstanding?: string; payment?: Record<string, unknown> | null } = {},
+  invoice: Record<string, unknown> = issuedInvoice,
 ) {
-  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, issuedInvoice)
+  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
@@ -126,6 +127,37 @@ test.describe('Invoice detail header on a phone (AUT-777)', () => {
     }
     await expectNoPageScroll(page)
   })
+})
+
+// AUT-1600: counter sales (sales-order invoices) can be settled like workshop invoices.
+test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN an issued sales-order invoice without workshop order opens at ${viewport.width}px THEN the settle button is shown and fits`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await openInvoice(page, { outstanding: '120.00' }, {
+        ...issuedInvoice,
+        workshop_order_id: null,
+        sales_order_id: 'so-phone-1',
+      })
+
+      const record = page.getByRole('button', { name: deFinance.actions.recordSettlement })
+      await expect(record).toBeVisible()
+      const box = (await record.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+      if (viewport.width < 768) expect(box.height).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+
+      await testInfo.attach(`aut-1600-sales-order-settlement-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })
 
 // AUT-1069: after a finalized partial credit note the settlement card shows what is still collectable.

@@ -19,15 +19,7 @@ export function assertSettlementInvoiceSlice(
   invoice: Invoice,
 ): InvoiceSnapshotV2 {
   if (invoice.status !== InvoiceStatus.ISSUED) {
-    throw settlementNotInSlice('Only ISSUED workshop invoices can be settled.');
-  }
-  if (!invoice.workshop_order_id) {
-    throw settlementNotInSlice('Settlement is limited to workshop invoices.');
-  }
-  if (invoice.sales_order_id || invoice.vehicle_sale_id) {
-    throw settlementNotInSlice(
-      'Sales-order and vehicle-sale invoices are not in this settlement slice.',
-    );
+    throw settlementNotInSlice('Only ISSUED invoices can be settled.');
   }
   if (invoice.tax_mode !== InvoiceTaxMode.STANDARD) {
     throw settlementNotInSlice('Only STANDARD tax mode is supported.');
