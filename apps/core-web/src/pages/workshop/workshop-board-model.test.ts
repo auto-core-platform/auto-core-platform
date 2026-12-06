@@ -45,6 +45,24 @@ describe('workshop-board-model', () => {
     expect(columns[1].orders).toHaveLength(1)
   })
 
+  it('sorts each column by planned start with unplanned orders last', () => {
+    const columns = buildWorkshopBoardColumns(
+      'mechanic',
+      [{ id: 'm1', name: 'Alex' }],
+      [
+        { ...order, id: 'none' },
+        { ...order, id: 'late', scheduledStartAt: '2026-12-08T07:00:00.000Z' },
+        { ...order, id: 'early', scheduledStartAt: '2026-12-07T07:00:00.000Z' },
+        { ...order, id: 'u-none', mechanicId: null },
+        { ...order, id: 'u-early', mechanicId: null, scheduledStartAt: '2026-12-07T07:00:00.000Z' },
+      ],
+      'Nicht zugewiesen',
+      'Neu zuweisen',
+    )
+    expect(columns[0].orders.map((o) => o.id)).toEqual(['early', 'late', 'none'])
+    expect(columns[1].orders.map((o) => o.id)).toEqual(['u-early', 'u-none'])
+  })
+
   it('puts orders on an unknown or inactive resource into a reassign column, in both views', () => {
     const orphan: BoardOrder = { ...order, id: 'o3', mechanicId: 'gone', bayId: 'gone-bay' }
     const all = [order, { ...order, id: 'o2', mechanicId: null }, orphan]

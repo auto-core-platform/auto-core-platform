@@ -55,6 +55,8 @@ export const CANONICAL_EN_MESSAGES = {
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
+    'The purchase data differs from the known vehicle. Please confirm the changes.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",

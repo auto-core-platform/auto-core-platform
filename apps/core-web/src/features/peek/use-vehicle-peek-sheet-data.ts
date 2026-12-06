@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -23,7 +24,7 @@ export function useVehiclePeekSheetData(peekId: string | null) {
     : APP_ROUTE_PATHS.vehicles
 
   const title = vehicle
-    ? `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+    ? formatVehicleLabel(vehicle)
     : t('peek.titleFallback')
 
   return {

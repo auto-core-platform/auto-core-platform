@@ -79,6 +79,8 @@ export async function mapScannerStorage(
     storageCode: string;
     siteId: string;
     warehouseLocationId?: string;
+    /** Opt-in receiving bin (put-away). */
+    receivingBinId?: string;
   },
 ): Promise<void> {
   await createTenantAwarePrisma(
@@ -91,6 +93,7 @@ export async function mapScannerStorage(
       storage_code: mapping.storageCode,
       site_id: mapping.siteId,
       warehouse_location_id: mapping.warehouseLocationId ?? null,
+      receiving_bin_id: mapping.receivingBinId ?? null,
     },
   });
 }

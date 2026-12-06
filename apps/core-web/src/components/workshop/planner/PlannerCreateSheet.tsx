@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -253,7 +254,7 @@ export function PlannerCreateSheet({
                       onClick={() => setSelectedVehicle(vehicle as ExistingVehicle)}
                     >
                       <span className="font-medium">
-                        {vehicle.year} {vehicle.make} {vehicle.model}
+                        {formatVehicleLabel(vehicle)}
                       </span>
                       {vehicle.plate && (
                         <span className="text-muted-foreground"> · {vehicle.plate}</span>

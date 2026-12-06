@@ -10,6 +10,7 @@ import {
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoAxeViolationsForRules } from './utils/a11y'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
 import {
   createMockEmployee,
   createMockBay,
@@ -831,6 +832,100 @@ test.describe('Blueprint: Workshop Board', () => {
     expect(bayBox.height).toBeGreaterThanOrEqual(43.5)
     await expectNoPageScroll(page)
     await testInfo.attach('aut-953-board-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test.describe('Schedule and delay (AUT-1859)', () => {
+    // 2026-12-07 10:30 Vienna (UTC+1)
+    const NOW = '2026-12-07T09:30:00.000Z'
+    const scheduled = (id: string, orderNumber: string, status: string, start: string | null, end: string | null) => ({
+      ...mockUnassignedOrder,
+      id,
+      orderNumber,
+      status,
+      scheduledStartAt: start,
+      scheduledEndAt: end,
+    })
+
+    async function openBoardWith(page: import('@playwright/test').Page, orders: unknown[]) {
+      const errors = trackErrors(page)
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        )
+      }
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: orders }),
+        })
+      })
+      await page.clock.setFixedTime(NOW)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+      return errors
+    }
+
+    test('overdue, missed start, tomorrow and unplanned cards sorted by start', async ({ page }, testInfo) => {
+      const errors = await openBoardWith(page, [
+        scheduled('o-none', 'WO-2026-0010', 'SCHEDULED', null, null),
+        scheduled('o-tomorrow', 'WO-2026-0001', 'SCHEDULED', '2026-12-08T07:00:00.000Z', null),
+        scheduled('o-missed', 'WO-2026-0004', 'SCHEDULED', '2026-12-07T08:00:00.000Z', '2026-12-07T11:30:00.000Z'),
+        scheduled('o-overdue', 'WO-2026-0003', 'INTAKE', '2026-12-07T07:00:00.000Z', '2026-12-07T09:00:00.000Z'),
+      ])
+
+      const overdue = page.getByTestId('workshop-order-card-o-overdue')
+      await expect(overdue.getByTestId('order-schedule-window')).toHaveText('08:00–10:00')
+      await expect(overdue.getByTestId('order-schedule-delay')).toHaveText('Überfällig seit 30 Min.')
+      await expect(page.getByTestId('workshop-order-card-o-missed').getByTestId('order-schedule-delay')).toHaveText(
+        'Start verpasst',
+      )
+      const tomorrow = page.getByTestId('workshop-order-card-o-tomorrow')
+      await expect(tomorrow.getByTestId('order-schedule-window')).toHaveText('08.12. 08:00')
+      await expect(tomorrow.getByTestId('order-schedule-delay')).toHaveCount(0)
+      const none = page.getByTestId('workshop-order-card-o-none')
+      await expect(none.getByTestId('order-schedule-window')).toHaveCount(0)
+
+      const ids = await page
+        .getByTestId('board-column-unassigned')
+        .locator('[data-testid^="workshop-order-card-"]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')))
+      expect(ids).toEqual([
+        'workshop-order-card-o-overdue',
+        'workshop-order-card-o-missed',
+        'workshop-order-card-o-tomorrow',
+        'workshop-order-card-o-none',
+      ])
+      expect(errors, 'no console or network errors').toEqual([])
+      await testInfo.attach('board-schedule-delay-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('375px: schedule and delay visible without page scroll', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 800 })
+      await openBoardWith(page, [
+        scheduled('o-overdue', 'WO-2026-0003', 'INTAKE', '2026-12-07T07:00:00.000Z', '2026-12-07T09:00:00.000Z'),
+      ])
+      await expect(page.getByTestId('order-schedule-delay')).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach('board-schedule-delay-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('empty state: orders without schedule show no window or delay', async ({ page }, testInfo) => {
+      await openBoardWith(page, [scheduled('o-none', 'WO-2026-0010', 'SCHEDULED', null, null)])
+      await expect(page.getByTestId('workshop-order-card-o-none')).toBeVisible()
+      await expect(page.getByTestId('order-schedule-window')).toHaveCount(0)
+      await expect(page.getByTestId('order-schedule-delay')).toHaveCount(0)
+      await testInfo.attach('board-schedule-unplanned-de', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
   })
 })
 
