@@ -1523,6 +1523,32 @@
       "public": false,
       "params": []
     },
+    "LEAVE_END_BEFORE_START": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_INSUFFICIENT_BALANCE": {
+      "public": true,
+      "params": [
+        "requestedHours",
+        "remainingHours"
+      ]
+    },
+    "LEAVE_NO_WORKDAYS": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_OVERLAP": {
+      "public": true,
+      "params": [
+        "startOn",
+        "endOn"
+      ]
+    },
+    "LEAVE_SPANS_TWO_YEARS": {
+      "public": true,
+      "params": []
+    },
     "LEGACY_DOCUMENT_UNSUPPORTED": {
       "public": false,
       "params": []

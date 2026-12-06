@@ -237,6 +237,44 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(deHr.employees.account.linked)).toBeInTheDocument()
   })
 
+  it('tapping the employee name opens the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
+  it('the row menu lists Details and opens the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace (ada@example.com)'))
+    fireEvent.click(await screen.findByRole('button', { name: deHr.employees.details }))
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
+  it('OWNER renames via the pencil without opening the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.rename }))
+    const input = screen.getByLabelText(deHr.employees.rename)
+    fireEvent.change(input, { target: { value: 'Ada King' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { name: 'Ada King' } })
+    })
+    expect(screen.queryByLabelText(deHr.employees.detailSheet.carryoverAria)).not.toBeInTheDocument()
+  })
+
+  it('SALES sees the name as detail link without rename', () => {
+    renderEmployeeTable('SALES')
+
+    expect(screen.getByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deHr.employees.rename })).not.toBeInTheDocument()
+  })
+
   it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (role) => {
     renderEmployeeTable(role)
 

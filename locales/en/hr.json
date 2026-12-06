@@ -26,6 +26,9 @@
     "minSuffix": "{{count}} min",
     "searchPlaceholder": "Search employees...",
     "delete": "Delete",
+    "details": "Details",
+    "openDetails": "Open details",
+    "rename": "Rename",
     "columns": {
       "name": "Name",
       "role": "Role",

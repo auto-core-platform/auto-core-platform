@@ -1,5 +1,15 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  LEAVE_END_BEFORE_START:
+    "The end is before the start.",
+  LEAVE_SPANS_TWO_YEARS:
+    "Spans two years – please split it.",
+  LEAVE_NO_WORKDAYS:
+    "No working days in this period.",
+  LEAVE_OVERLAP:
+    "Overlaps leave {{startOn}} – {{endOn}}.",
+  LEAVE_INSUFFICIENT_BALANCE:
+    "Not enough leave: {{requestedHours}} h needed, {{remainingHours}} h left.",
   PUBLIC_API_APPOINTMENT_INVALID:
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",

@@ -140,6 +140,23 @@ describe('HR clock hooks', () => {
 
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: hrKeys.all })
   })
+
+  it('refreshes the mechanic queue after a self clock punch (AUT-1478)', async () => {
+    const queryClient = createQueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    mocks.fetchWithAuth.mockResolvedValue(jsonResponse({
+      state: 'CLOCKED_OUT',
+      event: { id: 'event-2' },
+    }))
+
+    const { result } = renderHook(() => usePunchClock(), {
+      wrapper: createWrapper(queryClient),
+    })
+
+    await result.current.mutateAsync({ type: 'CLOCK_OUT' })
+
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mechanic'] })
+  })
 })
 
 describe('HR response parsing', () => {
