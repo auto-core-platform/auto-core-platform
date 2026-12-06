@@ -456,6 +456,7 @@ export function useRequestPart() {
 export function useReceivePart() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: [...mechanicQueueKeys.all, "task", "part", "receive"],
     mutationFn: async ({
       taskId,
       lineItemId,
