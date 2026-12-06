@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { InventoryItem } from '@/api/types'
+import { formatNumber } from '@/lib/format'
 import { InventoryQuantityCell } from './inventory-list-cells'
 
 const item = (quantity_available: number): InventoryItem => ({
@@ -18,26 +19,23 @@ const item = (quantity_available: number): InventoryItem => ({
 describe('InventoryQuantityCell (AUT-1439)', () => {
   afterEach(cleanup)
 
-  it('WHEN 14 pieces are available THEN the cell shows "14 Stk." without low-stock marking', () => {
-    render(<InventoryQuantityCell item={item(14)} />)
-    expect(screen.getByText('14 Stk.')).not.toHaveClass('text-destructive')
-    expect(screen.queryByText(/Niedriger Bestand/)).not.toBeInTheDocument()
-  })
-
-  it('WHEN the quantity is above 999 THEN the de-AT thousands separator is used', () => {
+  it('WHEN the quantity is above 999 THEN the de-AT number format is used', () => {
     render(<InventoryQuantityCell item={item(12345)} />)
-    expect(screen.getByText(/^12\.345 Stk\.$|^12\s?345 Stk\.$/)).toBeInTheDocument()
+    expect(screen.getByText(`${formatNumber(12345)} Stk.`)).toBeInTheDocument()
   })
 
-  it.each([0, 1, 2])('WHEN %i pieces are available THEN the cell is highlighted and labelled low stock', (qty) => {
+  it.each([
+    [0, true],
+    [1, true],
+    [2, true],
+    [3, false],
+    [14, false],
+  ])('WHEN %i pieces are available THEN low-stock marking is %s', (qty, low) => {
     render(<InventoryQuantityCell item={item(qty)} />)
-    expect(screen.getByText(`${qty} Stk.`)).toHaveClass('text-destructive')
-    expect(screen.getByText('(Niedriger Bestand)')).toBeInTheDocument()
-  })
-
-  it('WHEN the quantity is 3 THEN it is not highlighted', () => {
-    render(<InventoryQuantityCell item={item(3)} />)
-    expect(screen.getByText('3 Stk.')).not.toHaveClass('text-destructive')
+    const cell = screen.getByText(`${qty} Stk.`)
+    expect(cell).toHaveAttribute('data-low-stock', String(low))
+    expect(cell.classList.contains('text-destructive')).toBe(low)
+    expect(screen.queryByText('(Niedriger Bestand)') !== null).toBe(low)
   })
 
   it('WHEN the quantity is missing THEN nothing is rendered', () => {

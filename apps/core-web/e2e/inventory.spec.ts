@@ -1207,7 +1207,6 @@ test.describe('Inventory — 403 error state (AUT-1066)', () => {
   });
 });
 
-
 /** AUT-1439: the parts list shows the available quantity with unit, low stock highlighted, on desktop and phone cards. */
 test.describe('Inventory — available quantity (AUT-1439)', () => {
   const rows = [
@@ -1215,31 +1214,54 @@ test.describe('Inventory — available quantity (AUT-1439)', () => {
     createMockInventoryItem({ id: 'qty-2', sku: 'OF-2002', name: 'Luftfilter', quantity_available: 2 }),
   ];
 
+  /** Console errors, page errors and failed API responses seen while the list loads. */
+  function watchErrors(page: Page): string[] {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`);
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+    });
+    return errors;
+  }
+
   async function openQuantityList(page: Page) {
+    const errors = watchErrors(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
     await mockCursorList(page, { path: '/api/inventory', rows });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await new AutoCorePage(page, 'Artikel').navigate('/inventory');
     await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
+    return errors;
   }
 
   test('WHEN the list opens at 1440px THEN each row shows its quantity with unit and low stock is highlighted', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openQuantityList(page);
+    const errors = await openQuantityList(page);
     await expect(page.getByRole('columnheader', { name: DE_INVENTORY.partsList.columns.available })).toBeVisible();
     await expect(page.getByText('14 Stk.')).toBeVisible();
-    await expect(page.locator('span.text-destructive').filter({ hasText: '2 Stk.' })).toBeVisible();
-    await expect(page.locator('span.text-destructive').filter({ hasText: '14 Stk.' })).toHaveCount(0);
+    await expect(page.locator('[data-low-stock="true"]').filter({ hasText: '2 Stk.' })).toBeVisible();
+    await expect(page.locator('[data-low-stock="true"]').filter({ hasText: '14 Stk.' })).toHaveCount(0);
+    expect(errors, 'console or network errors').toEqual([]);
     await testInfo.attach('aut1439-inventory-quantity-de-1440', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN the list opens at 390px THEN the phone cards show the quantity', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openQuantityList(page);
+    const errors = await openQuantityList(page);
     const card = page.locator('li[data-table-row="true"]').filter({ hasText: 'OF-1007-MAH' });
     await expect(card.getByText('14 Stk.')).toBeVisible();
     await expectNoPageScroll(page);
+    expect(errors, 'console or network errors').toEqual([]);
     await testInfo.attach('aut1439-inventory-quantity-de-390', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

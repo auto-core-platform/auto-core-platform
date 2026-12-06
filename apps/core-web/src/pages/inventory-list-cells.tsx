@@ -70,7 +70,7 @@ export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
   const low = item.quantity_available <= LOW_STOCK_MAX
   return (
-    <span className={low ? 'font-semibold text-destructive' : 'font-medium'}>
+    <span data-low-stock={low} className={low ? 'font-semibold text-destructive' : 'font-medium'}>
       {t('partsList.quantityPieces', { qty: formatNumber(item.quantity_available) })}
       {low ? <span className="sr-only"> ({t('partsList.lowStock')})</span> : null}
     </span>
