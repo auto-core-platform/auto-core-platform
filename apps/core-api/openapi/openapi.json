@@ -36624,6 +36624,9 @@
           },
           "phone": {
             "type": "string"
+          },
+          "confirmOwnerChange": {
+            "type": "boolean"
           }
         },
         "required": [
