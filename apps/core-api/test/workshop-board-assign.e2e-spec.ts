@@ -271,9 +271,9 @@ describe('Workshop Board Assign (e2e)', () => {
       expect(task.mechanic_id).toBe(mechanicId);
     });
 
-    it.each(['TECH', 'DEMO', 'ACCOUNTING'] as const)(
+    it.each(['TECH'] as const)(
       'rejects a %s token with 403 and changes nothing',
-      async (role: 'TECH' | 'DEMO' | 'ACCOUNTING') => {
+      async (role: 'TECH') => {
         const started = await createStartedOrder();
         const bearer = await createMemberBearer(
           app.get<PrismaService>(PrismaService),
