@@ -44,7 +44,7 @@ export class VendorService {
         name: data.name,
         email: data.email,
         account_number: data.accountNumber,
-        supportedBrands: data.brandIds
+        supportedBrands: data.brandIds?.length
           ? {
               connect: data.brandIds.map((id) => ({ id })),
             }

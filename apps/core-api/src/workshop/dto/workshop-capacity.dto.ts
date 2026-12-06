@@ -35,12 +35,33 @@ export class WorkshopCapacityOrderDto {
 
   @ApiProperty({
     example: 2.5,
-    description: 'Sum of LABOR line quantities (hours).',
+    description: "This day's share of the order's LABOR hours.",
   })
   plannedLaborHours!: number;
 
+  @ApiProperty({
+    example: 2,
+    description: '1-based position among the days the order occupies.',
+  })
+  dayIndex!: number;
+
+  @ApiProperty({
+    example: 3,
+    description: 'Days the order occupies; hours are spread over them.',
+  })
+  dayCount!: number;
+
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   scheduledStartAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).',
+  })
+  carriedOverFrom!: string | null;
 }
 
 export class WorkshopCapacityDayDto {

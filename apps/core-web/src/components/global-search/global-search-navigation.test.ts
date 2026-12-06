@@ -118,6 +118,15 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
+  it('offers the free slot search to roles that may plan appointments and not to TECH (AUT-1906)', () => {
+    const href = '/workshop/capacity?hours=3&action=find-slot'
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(createHrefs(role)).toContain(href)
+    }
+    const techItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
+    expect(techItems).not.toContain(href)
+  })
+
   it('gives mechanics no navigation or create entries', () => {
     expect(getPaletteSections(context('TECH'), '')).toEqual([])
     const sectionItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))

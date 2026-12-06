@@ -1,5 +1,9 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { IntakeWriteGate } from './IntakeWriteGate'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -13,6 +17,9 @@ import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 
 export function IntakeDashboard() {
   const { t } = useTranslation('workshop')
+  const access = useAccess()
+  const canRegister = can(access, 'workshop.order.register')
+  const canCreateOrder = can(access, 'workshop.order.create')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
@@ -33,9 +40,11 @@ export function IntakeDashboard() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('intakeDashboard.title')}</h1>
         </div>
-        <Button onClick={() => setIsRegisterOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> {t('intakeDashboard.quickRegister')}
-        </Button>
+        <IntakeWriteGate allowed={canRegister}>
+          <Button onClick={() => setIsRegisterOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" /> {t('intakeDashboard.quickRegister')}
+          </Button>
+        </IntakeWriteGate>
       </div>
 
       <Card>
@@ -64,7 +73,7 @@ export function IntakeDashboard() {
                 <Card key={vehicle.id} className="hover:bg-muted/50 transition-colors">
                   <CardContent className="p-4 flex justify-between items-center">
                     <div>
-                      <div className="font-bold">{vehicle.year} {vehicle.make} {vehicle.model}</div>
+                      <div className="font-bold">{formatVehicleLabel(vehicle)}</div>
                       <div className="text-sm text-muted-foreground">
                         {t('intakeDashboard.vehicleMeta', { vin: vehicle.vin, plate: vehicle.plate })}
                       </div>
@@ -74,17 +83,19 @@ export function IntakeDashboard() {
                         </div>
                       )}
                     </div>
+                    <IntakeWriteGate allowed={canCreateOrder}>
                     <Button
                       size="sm"
                       onClick={() => vehicle.customer && setSelectedVehicle({
                         id: vehicle.id,
-                        description: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+                        description: `${formatVehicleLabel(vehicle)}`,
                         customerId: vehicle.customer.id
                       })}
                       disabled={!vehicle.customer}
                     >
                       <Wrench className="mr-2 h-3 w-3" /> {t('intakeDashboard.startService')}
                     </Button>
+                    </IntakeWriteGate>
                   </CardContent>
                 </Card>
               ))}
@@ -105,6 +116,7 @@ export function IntakeDashboard() {
                         {customer.vehicles.map(v => (
                           <div key={v.id} className="text-sm flex justify-between items-center bg-card p-2 rounded border">
                             <span>{v.make} {v.model} ({v.plate})</span>
+                            <IntakeWriteGate allowed={canCreateOrder}>
                             <Button
                               size="sm"
                               variant="outline"
@@ -117,6 +129,7 @@ export function IntakeDashboard() {
                             >
                               {t('intakeDashboard.service')}
                             </Button>
+                            </IntakeWriteGate>
                           </div>
                         ))}
                       </div>
@@ -132,9 +145,11 @@ export function IntakeDashboard() {
       {data && debouncedSearch.length >= 2 && data.data.vehicles.length === 0 && data.data.customers.length === 0 && !isLoading && (
         <Empty className="border">
           <EmptyDescription>{t('intakeDashboard.noResults')}</EmptyDescription>
-          <EmptyContent>
-            <Button variant="outline" className="max-md:min-h-11" onClick={() => setIsRegisterOpen(true)}>{t('intakeDashboard.registerNew')}</Button>
-          </EmptyContent>
+          <IntakeWriteGate allowed={canRegister}>
+            <EmptyContent>
+              <Button variant="outline" className="max-md:min-h-11" onClick={() => setIsRegisterOpen(true)}>{t('intakeDashboard.registerNew')}</Button>
+            </EmptyContent>
+          </IntakeWriteGate>
         </Empty>
       )}
 

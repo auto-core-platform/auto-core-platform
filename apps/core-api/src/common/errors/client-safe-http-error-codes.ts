@@ -45,6 +45,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_SLUG_TAKEN',
   'PLATFORM_TENANT_NOT_FOUND',
   'PLATFORM_TENANT_INACTIVE',
+  'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -56,9 +57,22 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+  'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
+  'LOANER_BOOKING_OVERLAP',
+  'LOANER_RETURN_BEFORE_HANDOVER',
+  'LOANER_ODOMETER_IN_INVALID',
+  'LOANER_ALREADY_RETURNED',
+  'LOANER_INVALID_HANDOVER_STATE',
+  'LOANER_FORBIDDEN_WRITE',
+  'LOANER_VEHICLE_ON_LOAN',
+  'LOANER_FLEET_DELETE_BLOCKED',
+  'LOANER_FLEET_NOT_BOOKABLE',
+  'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
@@ -187,6 +201,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
+  'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
   'SITE_CODE_TAKEN',
   'SITE_DEACTIVATION_BLOCKED',
@@ -639,6 +655,22 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Existing customer with the same email (AUT-1943): the client offers to use them or create a new one.
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: [
+    'candidateCustomerId',
+    'candidateName',
+    'candidatePhone',
+  ],
+  PICK_STOCK_SHORTAGE: ['missing', 'available'],
+  // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
+  VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
+    'currentYear',
+    'newYear',
+    'currentMake',
+    'newMake',
+    'currentModel',
+    'newModel',
+  ],
   // Lets the client open the invoice that already belongs to the sales order.
   SALES_ORDER_HAS_INVOICE: ['invoiceId'],
   // Counts of records that block deleting a vendor (tenant-wide).
@@ -651,6 +683,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
+  LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
+  LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],

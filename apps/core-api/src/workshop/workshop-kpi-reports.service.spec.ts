@@ -47,6 +47,7 @@ function serviceForEmployeeSchedules(
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
     laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: { findMany: jest.fn().mockResolvedValue([]) },
+    creditNote: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -122,7 +123,7 @@ describe('WorkshopKpiReportsService', () => {
     }));
     const prisma = {
       site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1', timezone: 'UTC' }) },
-      employee: { findMany: jest.fn().mockResolvedValue([{ id: 'employee-1', name: 'Alex Mechanic' }]) },
+      employee: { findMany: jest.fn().mockResolvedValue([{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }]) },
       employeeWorkSchedule: {
         findMany: jest.fn().mockResolvedValue([{
           employee_id: 'employee-1',
@@ -183,6 +184,7 @@ describe('WorkshopKpiReportsService', () => {
           ],
         },
       ]) },
+      creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -288,16 +290,58 @@ describe('WorkshopKpiReportsService', () => {
     expect(prisma.site.findFirst).not.toHaveBeenCalled();
   });
 
-  it('includes inactive mechanics with historical schedules at the selected site', async () => {
-    const { service } = serviceForEmployeeSchedules(
-      [{ id: 'former-mechanic', name: 'Former mechanic', is_active: false }],
-      [{
-        employee_id: 'former-mechanic',
-        site_id: 'site-1',
-        effective_from: new Date('2026-01-01T00:00:00.000Z'),
-        days: fullWorkWeek,
-      }],
+  const formerSchedule = {
+    employee_id: 'former-mechanic',
+    site_id: 'site-1',
+    effective_from: new Date('2026-01-01T00:00:00.000Z'),
+    days: fullWorkWeek,
+  };
+  const activeSchedule = { ...formerSchedule, employee_id: 'active-mechanic' };
+  const employees = [
+    { id: 'active-mechanic', name: 'Active mechanic', is_active: true },
+    { id: 'former-mechanic', name: 'Former mechanic', is_active: false },
+  ];
+
+  it('omits inactive mechanics without bookings or revenue and keeps them out of total availability', async () => {
+    const { service, prisma } = serviceForEmployeeSchedules(employees, [
+      activeSchedule,
+      formerSchedule,
+    ]);
+
+    for (const groupBy of ['mechanic', 'week', 'month'] as const) {
+      const report = await service.getReport({
+        siteId: 'site-1',
+        from: '2026-01-05',
+        to: '2026-01-05',
+        groupBy,
+      });
+      if (groupBy === 'mechanic') {
+        expect(report.data.map((row) => row.mechanic_name)).toEqual([
+          'Active mechanic',
+        ]);
+        expect(report.data[0].mechanic_inactive).toBe(false);
+      }
+      expect(report.totals.available_hours).toBe('8.00');
+    }
+    expect(prisma.employee.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+      }),
     );
+  });
+
+  it('shows an inactive mechanic with bookings flagged inactive and without target hours', async () => {
+    const { service, prisma } = serviceForEmployeeSchedules(employees, [
+      activeSchedule,
+      formerSchedule,
+    ]);
+    prisma.laborEntry.findMany.mockResolvedValue([
+      {
+        employee_id: 'former-mechanic',
+        started_at: new Date('2026-01-05T08:00:00.000Z'),
+        ended_at: new Date('2026-01-05T10:00:00.000Z'),
+      },
+    ]);
 
     const report = await service.getReport({
       siteId: 'site-1',
@@ -306,11 +350,14 @@ describe('WorkshopKpiReportsService', () => {
       groupBy: 'mechanic',
     });
 
-    expect(report.data).toHaveLength(1);
-    expect(report.data[0]).toMatchObject({
+    expect(report.data).toHaveLength(2);
+    expect(report.data[1]).toMatchObject({
       mechanic_name: 'Former mechanic',
-      available_hours: '8.00',
+      mechanic_inactive: true,
+      available_hours: '0.00',
+      clocked_hours: '2.00',
     });
+    expect(report.totals.available_hours).toBe('8.00');
   });
 
   it('omits mechanics assigned only to another site', async () => {
@@ -338,7 +385,7 @@ describe('WorkshopKpiReportsService', () => {
 type ReportFixture = {
   role?: string | null;
   site?: { id: string; timezone: string } | null;
-  employees?: Array<{ id: string; name: string }>;
+  employees?: Array<{ id: string; name: string; is_active: boolean }>;
   schedules?: Array<{
     employee_id: string;
     site_id: string | null;
@@ -350,6 +397,7 @@ type ReportFixture = {
   closedEntries?: unknown[];
   openEntries?: unknown[];
   invoices?: unknown[];
+  creditNotes?: unknown[];
 };
 
 function reportService(fixture: ReportFixture) {
@@ -383,6 +431,9 @@ function reportService(fixture: ReportFixture) {
         ),
     },
     invoice: { findMany: jest.fn().mockResolvedValue(fixture.invoices ?? []) },
+    creditNote: {
+      findMany: jest.fn().mockResolvedValue(fixture.creditNotes ?? []),
+    },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -503,7 +554,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
 
   it('rejects a schedule at the site that has no row for the weekday', async () => {
     const { prisma, service } = reportService({
-      employees: [{ id: 'm1', name: 'Gap Mechanic' }],
+      employees: [{ id: 'm1', name: 'Gap Mechanic', is_active: true }],
       schedules: [{ ...siteSchedule('m1'), days: fullWorkWeek.filter((day) => day.weekday !== 1) }],
     });
 
@@ -519,9 +570,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     const { prisma, service } = reportService({
       site: { id: 'site-1', timezone: 'Europe/Vienna' },
       employees: [
-        { id: 'm1', name: 'Mechanic One' },
-        { id: 'm2', name: 'No schedule' },
-        { id: 'm3', name: 'Null site' },
+        { id: 'm1', name: 'Mechanic One', is_active: true },
+        { id: 'm2', name: 'No schedule', is_active: true },
+        { id: 'm3', name: 'Null site', is_active: true },
       ],
       schedules: [siteSchedule('m1'), siteSchedule('m3', null)],
       leaveRequests: [{
@@ -580,14 +631,14 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     expect(report).toEqual({
       data: [
         {
-          key: '2026-W05', period: '2026-W05', mechanic_id: null, mechanic_name: null,
+          key: '2026-W05', period: '2026-W05', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
           available_hours: '12.00', clocked_hours: '3.50', sold_hours: '2.00',
           labor_net_revenue: '100.00', parts_net_revenue: '30.00',
           utilisation_percent: '29.17', productivity_percent: '57.14',
           closed_orders: 1, average_net_revenue_per_order: '130.00', open_labor_entry_count: 0,
         },
         {
-          key: '2026-W06', period: '2026-W06', mechanic_id: null, mechanic_name: null,
+          key: '2026-W06', period: '2026-W06', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '2.00', sold_hours: '0.50',
           labor_net_revenue: '40.00', parts_net_revenue: '0.00',
           utilisation_percent: '25.00', productivity_percent: '25.00',
@@ -595,11 +646,11 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         },
       ],
       meta: {
-        from: '2026-01-29', to: '2026-02-03', timezone: 'Europe/Vienna', groupBy: 'week',
+        from: '2026-01-29', to: '2026-02-03', effective_to: '2026-02-03', timezone: 'Europe/Vienna', groupBy: 'week',
         unassigned_mechanic_count: 2,
       },
       totals: {
-        key: 'total', period: '2026-01-29–2026-02-03', mechanic_id: null, mechanic_name: null,
+        key: 'total', period: '2026-01-29–2026-02-03', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
         available_hours: '20.00', clocked_hours: '5.50', sold_hours: '2.50',
         labor_net_revenue: '140.00', parts_net_revenue: '30.00',
         utilisation_percent: '27.50', productivity_percent: '45.45',
@@ -616,7 +667,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     };
     expect(prisma.employee.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', role: 'MECHANIC' },
-      select: { id: true, name: true },
+      select: { id: true, name: true, is_active: true },
       orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
     });
     expect(prisma.employeeWorkSchedule.findMany).toHaveBeenCalledWith({
@@ -706,7 +757,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
 
   it('builds monthly KPIs and splits clocked time at the month boundary', async () => {
     const { service } = reportService({
-      employees: [{ id: 'm1', name: 'Mechanic One' }],
+      employees: [{ id: 'm1', name: 'Mechanic One', is_active: true }],
       schedules: [siteSchedule('m1')],
       closedEntries: [
         { employee_id: 'm1', started_at: new Date('2026-01-31T22:00:00.000Z'), ended_at: new Date('2026-02-01T02:00:00.000Z') },
@@ -743,11 +794,11 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
   it('splits invoices across mechanics by labor hours and classifies invoice lines', async () => {
     const { service } = reportService({
       employees: [
-        { id: 'm1', name: 'Mechanic One' },
-        { id: 'm2', name: 'Mechanic Two' },
-        { id: 'm3', name: 'Other site' },
-        { id: 'm4', name: 'Clock only' },
-        { id: 'm5', name: 'Idle' },
+        { id: 'm1', name: 'Mechanic One', is_active: true },
+        { id: 'm2', name: 'Mechanic Two', is_active: true },
+        { id: 'm3', name: 'Other site', is_active: true },
+        { id: 'm4', name: 'Clock only', is_active: true },
+        { id: 'm5', name: 'Idle', is_active: true },
       ],
       schedules: [siteSchedule('m1'), siteSchedule('m2'), siteSchedule('m3', 'site-2')],
       closedEntries: [
@@ -815,28 +866,28 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     expect(report).toEqual({
       data: [
         {
-          key: 'm1', period: '2026-03-02–2026-03-02', mechanic_id: 'm1', mechanic_name: 'Mechanic One',
+          key: 'm1', period: '2026-03-02–2026-03-02', mechanic_id: 'm1', mechanic_name: 'Mechanic One', mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '4.00', sold_hours: '2.25',
           labor_net_revenue: '72.50', parts_net_revenue: '17.50',
           utilisation_percent: '50.00', productivity_percent: '56.25',
           closed_orders: 2, average_net_revenue_per_order: '45.00', open_labor_entry_count: 0,
         },
         {
-          key: 'm2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two',
+          key: 'm2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', mechanic_inactive: false,
           available_hours: '8.00', clocked_hours: '0.00', sold_hours: '6.75',
           labor_net_revenue: '197.50', parts_net_revenue: '52.50',
           utilisation_percent: '0.00', productivity_percent: null,
           closed_orders: 2, average_net_revenue_per_order: '125.00', open_labor_entry_count: 1,
         },
         {
-          key: 'm3', period: '2026-03-02–2026-03-02', mechanic_id: 'm3', mechanic_name: 'Other site',
+          key: 'm3', period: '2026-03-02–2026-03-02', mechanic_id: 'm3', mechanic_name: 'Other site', mechanic_inactive: false,
           available_hours: '0.00', clocked_hours: '1.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: '0.00',
           closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
         },
         {
-          key: 'm4', period: '2026-03-02–2026-03-02', mechanic_id: 'm4', mechanic_name: 'Clock only',
+          key: 'm4', period: '2026-03-02–2026-03-02', mechanic_id: 'm4', mechanic_name: 'Clock only', mechanic_inactive: false,
           available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: null,
@@ -844,11 +895,11 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         },
       ],
       meta: {
-        from: '2026-03-02', to: '2026-03-02', timezone: 'UTC', groupBy: 'mechanic',
+        from: '2026-03-02', to: '2026-03-02', effective_to: '2026-03-02', timezone: 'UTC', groupBy: 'mechanic',
         unassigned_mechanic_count: 2,
       },
       totals: {
-        key: 'total', period: '2026-03-02–2026-03-02', mechanic_id: null, mechanic_name: null,
+        key: 'total', period: '2026-03-02–2026-03-02', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
         available_hours: '16.00', clocked_hours: '5.00', sold_hours: '10.00',
         labor_net_revenue: '270.00', parts_net_revenue: '70.00',
         utilisation_percent: '31.25', productivity_percent: '200.00',
@@ -861,9 +912,9 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
   it('lists mechanics reached only by a task or an open entry and types lines by exact quantity first', async () => {
     const { service } = reportService({
       employees: [
-        { id: 'm1', name: 'Mechanic One' },
-        { id: 't1', name: 'Task only' },
-        { id: 'o1', name: 'Open only' },
+        { id: 'm1', name: 'Mechanic One', is_active: true },
+        { id: 't1', name: 'Task only', is_active: true },
+        { id: 'o1', name: 'Open only', is_active: true },
       ],
       schedules: [siteSchedule('m1')],
       openEntries: [{ employee_id: 'o1', started_at: new Date('2026-03-02T09:00:00.000Z') }],
@@ -891,21 +942,21 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
 
     expect(report.data).toEqual([
       {
-        key: 'm1', period: '2026-03-02–2026-03-02', mechanic_id: 'm1', mechanic_name: 'Mechanic One',
+        key: 'm1', period: '2026-03-02–2026-03-02', mechanic_id: 'm1', mechanic_name: 'Mechanic One', mechanic_inactive: false,
         available_hours: '8.00', clocked_hours: '0.00', sold_hours: '2.00',
         labor_net_revenue: '40.00', parts_net_revenue: '0.00',
         utilisation_percent: '0.00', productivity_percent: null,
         closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 0,
       },
       {
-        key: 't1', period: '2026-03-02–2026-03-02', mechanic_id: 't1', mechanic_name: 'Task only',
+        key: 't1', period: '2026-03-02–2026-03-02', mechanic_id: 't1', mechanic_name: 'Task only', mechanic_inactive: false,
         available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
         closed_orders: 1, average_net_revenue_per_order: '0.00', open_labor_entry_count: 0,
       },
       {
-        key: 'o1', period: '2026-03-02–2026-03-02', mechanic_id: 'o1', mechanic_name: 'Open only',
+        key: 'o1', period: '2026-03-02–2026-03-02', mechanic_id: 'o1', mechanic_name: 'Open only', mechanic_inactive: false,
         available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
@@ -913,5 +964,365 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
+  });
+
+  describe('availability stops at today', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const oneMechanic = () =>
+      serviceForEmployeeSchedules(
+        [{ id: 'm1', name: 'Mechanic One', is_active: true }],
+        [
+          {
+            employee_id: 'm1',
+            site_id: 'site-1',
+            effective_from: new Date('2026-01-01T00:00:00.000Z'),
+            days: fullWorkWeek,
+          },
+        ],
+      );
+
+    it('counts only days up to today for a month range (mid-month clock)', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
+      const { service } = oneMechanic();
+
+      const report = await service.getReport({
+        siteId: 'site-1', from: '2026-12-01', to: '2026-12-31', groupBy: 'mechanic',
+      });
+
+      // Tue 01.12. - Fri 04.12. = 4 working days x 8h; Sat/Sun and later days add nothing
+      expect(report.totals.available_hours).toBe('32.00');
+      expect(report.meta.to).toBe('2026-12-31');
+      expect(report.meta.effective_to).toBe('2026-12-06');
+    });
+
+    it('has no availability when the whole range is in the future', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T08:00:00+01:00') });
+      const { service } = oneMechanic();
+
+      const report = await service.getReport({
+        siteId: 'site-1', from: '2027-01-01', to: '2027-01-31', groupBy: 'mechanic',
+      });
+
+      expect(report.totals.available_hours).toBe('0.00');
+      expect(report.meta.effective_to).toBe('2026-12-06');
+    });
+  });
+});
+
+// AUT-1967: finalized credit notes reduce revenue, sold hours and orders by credit date.
+describe('WorkshopKpiReportsService.getReport credit notes', () => {
+  const schedule = {
+    employee_id: 'employee-1',
+    site_id: 'site-1',
+    effective_from: new Date('2026-01-01T00:00:00.000Z'),
+    days: fullWorkWeek,
+  };
+  const invoiceItems = [
+    {
+      id: 'item-labor',
+      ...invoiceItem('Service', '3.00', '100.00', '300.00', 'Labor'),
+    },
+    {
+      id: 'item-part',
+      ...invoiceItem('Oil filter', '1.00', '50.00', '50.00', null, 'part-1'),
+    },
+  ];
+  const order = {
+    id: 'order-1',
+    mechanic_id: 'employee-1',
+    tasks: [
+      {
+        mechanic_id: null,
+        line_items: [
+          line('LABOR', 'Service', '3.00'),
+          line('PART', 'Oil filter', '1.00', 'part-1'),
+        ],
+      },
+    ],
+  };
+  const invoice = {
+    id: 'invoice-1',
+    date: new Date('2026-01-03T10:00:00.000Z'),
+    total_net: new Prisma.Decimal('350.00'),
+    workshop_order: order,
+    items: invoiceItems,
+  };
+  const originalInvoice = {
+    id: 'invoice-1',
+    total_net: new Prisma.Decimal('350.00'),
+    workshop_order: order,
+    items: invoiceItems,
+  };
+  const creditItem = (itemId: string, quantity: string, net: string) => ({
+    original_invoice_item_id: itemId,
+    quantity: new Prisma.Decimal(quantity),
+    snapshot: { net },
+  });
+  const base = {
+    employees: [{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }],
+    schedules: [schedule],
+  };
+  const query = {
+    siteId: 'site-1',
+    from: '2026-01-01',
+    to: '2026-01-31',
+    groupBy: 'mechanic' as const,
+  };
+
+  it('nets a fully credited invoice to zero revenue, hours and orders', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('350.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '3.00', '300.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '0.00',
+      parts_net_revenue: '0.00',
+      sold_hours: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+    expect(report.data[0]).toMatchObject({
+      labor_net_revenue: '0.00',
+      parts_net_revenue: '0.00',
+      sold_hours: '0.00',
+      closed_orders: 0,
+    });
+  });
+
+  it('reduces only labor and sold hours for a partial labor credit', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: originalInvoice,
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '200.00',
+      parts_net_revenue: '50.00',
+      sold_hours: '2.00',
+      closed_orders: 1,
+      average_net_revenue_per_order: '250.00',
+    });
+    expect(report.data[0]).toMatchObject({
+      labor_net_revenue: '200.00',
+      parts_net_revenue: '50.00',
+      sold_hours: '2.00',
+      closed_orders: 1,
+      average_net_revenue_per_order: '250.00',
+    });
+  });
+
+  it('books a credit in the period of the credit date for week grouping', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-12T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: originalInvoice,
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+      ],
+    });
+
+    const report = await service.getReport({ ...query, groupBy: 'week' });
+
+    const withLabor = report.data.filter((row) => row.labor_net_revenue !== '0.00');
+    expect(withLabor.map((row) => row.labor_net_revenue)).toEqual(['300.00', '-100.00']);
+    expect(report.totals.labor_net_revenue).toBe('200.00');
+  });
+
+  it('queries only finalized credit notes of the site with tenant scope', async () => {
+    const { prisma, service } = reportService(base);
+
+    await service.getReport(query);
+
+    expect(prisma.creditNote.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          status: 'FINALIZED',
+          date: {
+            gte: new Date('2026-01-01T00:00:00.000Z'),
+            lte: new Date('2026-01-31T00:00:00.000Z'),
+          },
+          original_invoice: {
+            is: {
+              tenant_id: 'tenant-1',
+              site_id: 'site-1',
+              workshop_order_id: { not: null },
+              workshop_order: { is: { tenant_id: 'tenant-1', site_id: 'site-1' } },
+            },
+          },
+        },
+      }),
+    );
+  });
+
+  it('counts no order when a partial credit and a FULL remainder add up to the invoice', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: originalInvoice,
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+        {
+          id: 'credit-2',
+          date: new Date('2026-01-11T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('250.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '2.00', '200.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '0.00',
+      parts_net_revenue: '0.00',
+      sold_hours: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+    expect(report.data[0]).toMatchObject({
+      sold_hours: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+  });
+
+  it('keeps the order in the invoice week and shows no negative orders in the credit week', async () => {
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-12T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('350.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '3.00', '300.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport({ ...query, groupBy: 'week' });
+
+    const rows = report.data.filter((row) => row.labor_net_revenue !== '0.00');
+    expect(rows.map((row) => row.closed_orders)).toEqual([1, 0]);
+    expect(rows.map((row) => row.average_net_revenue_per_order)).toEqual(['350.00', null]);
+    expect(rows.map((row) => row.labor_net_revenue)).toEqual(['300.00', '-300.00']);
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '0.00',
+      closed_orders: 0,
+      average_net_revenue_per_order: null,
+    });
+  });
+
+  it('keeps an order with a second, uncredited invoice in the total count', async () => {
+    const secondInvoice = {
+      id: 'invoice-2',
+      date: new Date('2026-01-04T10:00:00.000Z'),
+      total_net: new Prisma.Decimal('20.00'),
+      workshop_order: order,
+      items: [{ id: 'item-extra', ...invoiceItem('Service', '1.00', '20.00', '20.00', 'Labor') }],
+    };
+    const { service } = reportService({
+      ...base,
+      invoices: [invoice, secondInvoice],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('350.00'),
+          original_invoice: originalInvoice,
+          items: [
+            creditItem('item-labor', '3.00', '300.00'),
+            creditItem('item-part', '1.00', '50.00'),
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.totals.closed_orders).toBe(1);
+    expect(report.totals.average_net_revenue_per_order).toBe('20.00');
+  });
+
+  it('splits a credit across several mechanics like the invoice and keeps the total consistent', async () => {
+    const twoMechanicOrder = {
+      id: 'order-1',
+      mechanic_id: null,
+      tasks: [
+        { mechanic_id: 'employee-1', line_items: [line('LABOR', 'Service', '2.00')] },
+        { mechanic_id: 'employee-2', line_items: [line('LABOR', 'Service', '1.00')] },
+      ],
+    };
+    const items = [{ id: 'item-labor', ...invoiceItem('Service', '3.00', '100.00', '300.00', 'Labor') }];
+    const { service } = reportService({
+      employees: [
+        { id: 'employee-1', name: 'Alex Mechanic', is_active: true },
+        { id: 'employee-2', name: 'Sam Mechanic', is_active: true },
+      ],
+      schedules: [schedule, { ...schedule, employee_id: 'employee-2' }],
+      invoices: [{ ...invoice, total_net: new Prisma.Decimal('300.00'), workshop_order: twoMechanicOrder, items }],
+      creditNotes: [
+        {
+          id: 'credit-1',
+          date: new Date('2026-01-10T00:00:00.000Z'),
+          total_net: new Prisma.Decimal('100.00'),
+          original_invoice: { id: 'invoice-1', total_net: new Prisma.Decimal('300.00'), workshop_order: twoMechanicOrder, items },
+          items: [creditItem('item-labor', '1.00', '100.00')],
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    expect(report.data.map((row) => row.labor_net_revenue)).toEqual(['133.33', '66.67']);
+    expect(report.data.map((row) => row.sold_hours)).toEqual(['1.33', '0.67']);
+    expect(report.totals).toMatchObject({ labor_net_revenue: '200.00', sold_hours: '2.00', closed_orders: 1 });
   });
 });

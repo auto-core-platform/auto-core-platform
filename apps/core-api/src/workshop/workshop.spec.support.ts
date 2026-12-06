@@ -125,6 +125,9 @@ export const mockPrisma = {
   vehicleLedgerEntry: {
     findFirst: jest.fn(),
   },
+  catalogItemDefaultLocation: {
+    findMany: jest.fn().mockResolvedValue([]),
+  },
   inventoryStock: {
     findMany: jest.fn(),
     findUnique: jest.fn(),
@@ -146,6 +149,7 @@ export const mockPrisma = {
   },
   partsReservation: {
     findMany: jest.fn(),
+    create: jest.fn(),
     updateMany: jest.fn(),
     deleteMany: jest.fn(),
   },

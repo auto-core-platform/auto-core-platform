@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { Button } from '@/components/ui/button'
@@ -80,7 +81,7 @@ function IntakeVehicleList({
             }`}
           >
             <div className="text-sm font-medium">
-              {vehicle.year} {vehicle.make} {vehicle.model}
+              {formatVehicleLabel(vehicle)}
             </div>
             <div className="text-xs text-muted-foreground">
               {t('orderIntake.vehicleMeta', {
@@ -121,7 +122,7 @@ function IntakeSelectedVehicle({
     <div className="border rounded-lg p-3 space-y-2">
       <div className="text-sm font-medium">{t('orderIntake.selectedVehicle')}</div>
       <div className="text-sm">
-        {selectedVehicle.year} {selectedVehicle.make} {selectedVehicle.model}
+        {formatVehicleLabel(selectedVehicle)}
       </div>
       <div className="text-xs text-muted-foreground">
         {t('orderIntake.vehicleMeta', {

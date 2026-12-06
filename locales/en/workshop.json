@@ -532,6 +532,7 @@
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
       "totalQty": "Total Qty {{qty}}",
+      "shortage": "Shortage {{qty}}",
       "pickAll": "Pick All",
       "colPart": "Part",
       "colTask": "Task",
@@ -779,7 +780,8 @@
     "loading": "Loading …",
     "utilisation": "Utilisation",
     "productivity": "Productivity",
-    "previousMonth": "(prev. month {{value}})",
+    "previousMonth": "(prev. month 1–{{day}}: {{value}})",
+    "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
   },
@@ -801,7 +803,12 @@
     "registering": "Registering...",
     "register": "Register",
     "success": "Vehicle registered successfully",
-    "error": "Failed to register vehicle"
+    "error": "Failed to register vehicle",
+    "match": {
+      "title": "Customer with this email exists",
+      "useExisting": "Use this customer",
+      "createNew": "Create new anyway"
+    }
   },
   "startService": {
     "title": "Start service",
@@ -894,9 +901,12 @@
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {
+      "day": "Day {{index}}/{{count}}",
       "starts": "Starts {{time}}",
       "onFloor": "Already on the floor",
-      "noPlate": "No plate"
+      "noPlate": "No plate",
+      "overdueSince": "Overdue since {{date}}",
+      "occupiedSince": "Occupied since {{date}}"
     },
     "page": {
       "title": "Workshop Capacity",
@@ -911,6 +921,17 @@
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
       "openBaySettings": "Open bay settings"
+    },
+    "slots": {
+      "title": "Find free slot",
+      "hours": "Duration (hours)",
+      "bay": "Bay",
+      "anyBay": "All bays",
+      "from": "From date",
+      "search": "Search",
+      "empty": "No free slot in the next 8 weeks.",
+      "error": "Search failed.",
+      "invalidHours": "Enter {{min}} to {{max}} hours."
     }
   },
   "catalog": {

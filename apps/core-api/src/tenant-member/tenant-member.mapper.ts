@@ -1,10 +1,14 @@
 import type { Prisma } from '@prisma/client';
+import type { InvitationStatus } from './tenant-member.invitation-status.js';
 
 export type TenantMemberListRecord = Prisma.TenantMemberGetPayload<{
   include: { user: true };
 }>;
 
-export function mapTenantMember(membership: TenantMemberListRecord) {
+export function mapTenantMember(
+  membership: TenantMemberListRecord,
+  invitationStatus: InvitationStatus | null = null,
+) {
   return {
     id: membership.id,
     tenantId: membership.tenant_id,
@@ -14,6 +18,7 @@ export function mapTenantMember(membership: TenantMemberListRecord) {
     lastName: membership.user.lastName,
     role: membership.role,
     isActive: membership.is_active,
+    invitationStatus,
     createdAt: membership.createdAt,
     updatedAt: membership.updatedAt,
   };

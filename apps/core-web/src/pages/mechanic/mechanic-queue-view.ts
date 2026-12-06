@@ -1,3 +1,4 @@
+import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { MechanicQueueItem } from '@/api/mechanic'
 import { getErrorStatus } from '@/lib/error-utils'
 
@@ -6,7 +7,7 @@ export function filterMechanicQueue(items: MechanicQueueItem[], search: string):
   if (!needle) return items
 
   return items.filter((item) => {
-    const vehicle = `${item.vehicle.year} ${item.vehicle.make} ${item.vehicle.model}`
+    const vehicle = formatVehicleLabel(item.vehicle)
     return [item.taskTitle, item.orderNumber, item.vehicle.plate ?? '', vehicle].some((field) =>
       field.toLowerCase().includes(needle),
     )
