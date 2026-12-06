@@ -157,6 +157,32 @@ function hasScopedWhere(queryBody: string, sourceContent = queryBody): boolean {
   return /\bwhere\s*:\s*\w*(?:site|authorized)\w*\b/.test(queryBody);
 }
 
+/**
+ * A query may opt out of the site-scope rule with a comment on the line right
+ * above it: `// site-scope-exempt: <reason>`. The reason is mandatory.
+ */
+function hasSiteScopeExemption(content: string, queryIndex: number): boolean {
+  const lineStart = content.lastIndexOf('\n', queryIndex - 1) + 1;
+  const previousLineStart = content.lastIndexOf('\n', lineStart - 2) + 1;
+  const previousLine = content.slice(previousLineStart, lineStart);
+  return /^\s*\/\/\s*site-scope-exempt:\s*\S/.test(previousLine);
+}
+
+function isTestFile(path: string): boolean {
+  return path.endsWith('.spec.ts') || path.endsWith('.test.ts');
+}
+
+function isCheckedQuery(
+  content: string,
+  operation: string,
+  queryIndex: number,
+): boolean {
+  return (
+    scopedPrismaOperations.has(operation) &&
+    !hasSiteScopeExemption(content, queryIndex)
+  );
+}
+
 const siteOwnedRelations = [
   'storage_locations',
   'inventory_stock',
@@ -180,17 +206,12 @@ export function lintPrismaSiteScopeQueries(
     /(?:this\.)?(?:prisma|tx|db|input\.db)\.(\w+)\.(findMany|findFirst|findUnique|count|aggregate|groupBy)\s*\(\s*{/g;
 
   for (const sourceFile of sourceFiles) {
-    if (
-      sourceFile.path.endsWith('.spec.ts') ||
-      sourceFile.path.endsWith('.test.ts')
-    ) {
-      continue;
-    }
+    if (isTestFile(sourceFile.path)) continue;
 
     for (const match of sourceFile.content.matchAll(queryPattern)) {
       const delegate = match[1];
       const operation = match[2];
-      if (!scopedPrismaOperations.has(operation)) {
+      if (!isCheckedQuery(sourceFile.content, operation, match.index ?? 0)) {
         continue;
       }
 
