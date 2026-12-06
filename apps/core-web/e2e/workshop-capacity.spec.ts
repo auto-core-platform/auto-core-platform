@@ -20,6 +20,7 @@ const WEEK_DAYS = [
   { date: '2026-10-15', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
   { date: '2026-10-16', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
   { date: '2026-10-17', capacityHours: 4, openTime: '08:00', closeTime: '12:00' },
+  { date: '2026-10-18', capacityHours: 0, openTime: null, closeTime: null },
 ]
 
 const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
@@ -45,6 +46,9 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
     ],
   },
   'Bay 3': {
+    '2026-10-18': [
+      { id: 'demo-302', number: 'WO-DEMO-302', status: 'SCHEDULED', plate: 'S 666 TU', hours: 2, start: '2026-10-18T08:00:00.000Z' },
+    ],
     '2026-10-15': [
       { id: 'demo-301', number: 'WO-DEMO-301', status: 'INTAKE', plate: 'N 555 PQ', hours: 9.5, start: '2026-10-15T05:30:00.000Z' },
     ],
@@ -76,7 +80,7 @@ function buildWeek(weekStart: string) {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
     date: addDays(weekStart, index),
-    isClosed: false,
+    isClosed: day.capacityHours === 0,
     holidayName: null,
   }))
   return {
@@ -132,12 +136,28 @@ test.describe('Workshop capacity week board', () => {
     await expect(
       page.getByText(C.cell.overbooked.replace('{{hours}}', '1 h'), { exact: true }),
     ).toBeVisible()
-    await expect(page.locator('[data-overbooked="true"]')).toHaveCount(1)
+    await expect(page.locator('[data-overbooked="true"]')).toHaveCount(2)
 
     const chip = page.getByRole('link', { name: /WO-DEMO-101/ })
     await expect(chip).toHaveAttribute('href', '/workshop/orders/demo-101')
 
     await testInfo.attach('workshop-capacity-week', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN an order is planned on a closed Sunday THEN it is shown in the Sunday column as a conflict', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [])
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    await expect(page.getByRole('link', { name: /WO-DEMO-302/ })).toBeVisible()
+    await expect(page.locator('[data-closed-conflict="true"]')).toHaveCount(1)
+    await expect(page.getByText(/–\s+So\.?,\s+18\.\s+Okt\.?\s+2026/)).toBeVisible()
+    await expect(page.getByText('Geschlossen, 1 Auftrag eingeplant', { exact: true })).toBeVisible()
+
+    await testInfo.attach('workshop-capacity-sunday-conflict-de', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })

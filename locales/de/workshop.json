@@ -870,6 +870,8 @@
     },
     "cell": {
       "closed": "Geschlossen",
+      "closedWithOrdersOne": "Geschlossen, {{count}} Auftrag eingeplant",
+      "closedWithOrdersMany": "Geschlossen, {{count}} Aufträge eingeplant",
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
       "free": "{{hours}} frei",
