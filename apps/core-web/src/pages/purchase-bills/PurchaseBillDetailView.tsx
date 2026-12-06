@@ -28,7 +28,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
     )
     const runContext = useMemo(() => ({ open: () => setPaymentOpen(true) }), [])
     usePublishCurrentRecordActions(
-        'purchase_invoice', record, [recordPayment], runContext, access, invoice.vendor_invoice_number,
+        'purchase_bill', record, [recordPayment], runContext, access, invoice.vendor_invoice_number,
     )
 
     return (

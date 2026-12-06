@@ -123,7 +123,7 @@ export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvo
         [latestActive],
     )
     usePublishCurrentRecordActions(
-        'purchase_invoice', record, [actions.cancel], paletteContext, access, invoice.vendor_invoice_number,
+        'purchase_bill', record, [actions.cancel], paletteContext, access, invoice.vendor_invoice_number,
     )
 
     if (payments.length === 0) return null
