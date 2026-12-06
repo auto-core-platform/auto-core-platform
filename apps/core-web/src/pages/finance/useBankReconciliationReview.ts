@@ -622,6 +622,12 @@ function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
   }
 }
 
+/** A partially allocated transfer stays open for more allocations; only an untouched one can be ignored. */
+function openTransactionFlags(tx: BankTransactionItem | null) {
+  const isOpenTx = isOpenBankTransaction(tx)
+  return { isOpenTx, canIgnore: isOpenTx && tx?.status === 'UNMATCHED' }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -631,8 +637,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const data = useBankTransactionData(statusFilter, selectedTxId)
-  const isOpenTx = isOpenBankTransaction(data.selectedTx)
-  const canIgnore = isOpenTx && data.selectedTx?.status === 'UNMATCHED'
+  const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId)
   const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({

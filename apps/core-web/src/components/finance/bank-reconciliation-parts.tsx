@@ -653,12 +653,9 @@ function OpenTransactionPanel({
   canConfirm,
   onConfirm,
   onIgnore,
-  onRequestUndo,
-  canUndoTransaction,
   isConfirming,
   isIgnoring,
-  isUndoing,
-}: Omit<DetailPaneProps, 'transaction'> & {
+}: Omit<DetailPaneProps, 'transaction' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'> & {
   referenceText: string | null | undefined
   canIgnore: boolean
 }) {
@@ -682,7 +679,6 @@ function OpenTransactionPanel({
         onConfirm={onConfirm}
         onIgnore={onIgnore}
       />
-      {canUndoTransaction ? <PersistentUndoFooter isUndoing={isUndoing} onRequestUndo={onRequestUndo} /> : null}
     </>
   )
 }
@@ -700,7 +696,8 @@ export function TransactionDetailPane({ transaction, ...pane }: DetailPaneProps)
             referenceText={transaction.reference_text}
             canIgnore={transaction.status === 'UNMATCHED'}
           />
-        ) : pane.canUndoTransaction ? (
+        ) : null}
+        {pane.canUndoTransaction ? (
           <PersistentUndoFooter isUndoing={pane.isUndoing} onRequestUndo={pane.onRequestUndo} />
         ) : null}
       </CardContent>
