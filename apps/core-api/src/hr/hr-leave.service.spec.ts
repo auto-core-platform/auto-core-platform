@@ -114,14 +114,30 @@ describe('HrLeaveService', () => {
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
       mockPrisma.leaveRequest.findFirst.mockResolvedValue({
         id: 'existing-booking',
+        start_on: new Date('2026-08-31T00:00:00.000Z'),
+        end_on: new Date('2026-09-02T00:00:00.000Z'),
       });
 
-      await expect(
-        service.createMyLeave({
-          startOn: '2026-09-01',
-          endOn: '2026-09-05',
+      const rejection = service.createMyLeave({
+        startOn: '2026-09-01',
+        endOn: '2026-09-05',
+      });
+      await expect(rejection).rejects.toBeInstanceOf(ConflictException);
+      await expect(rejection).rejects.toMatchObject({
+        response: {
+          code: 'LEAVE_OVERLAP',
+          startOn: '2026-08-31',
+          endOn: '2026-09-02',
+        },
+      });
+      expect(mockPrisma.leaveRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+          }),
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      );
     });
 
     it('rejects booking when minutesCharged exceeds remaining leave with 409', async () => {
@@ -139,12 +155,26 @@ describe('HrLeaveService', () => {
         _sum: { minutes_charged: 10300 },
       });
 
-      await expect(
-        service.createMyLeave({
-          startOn: '2026-09-01',
-          endOn: '2026-09-12',
+      const rejection = service.createMyLeave({
+        startOn: '2026-09-01',
+        endOn: '2026-09-12',
+      });
+      await expect(rejection).rejects.toBeInstanceOf(ConflictException);
+      await expect(rejection).rejects.toMatchObject({
+        response: {
+          code: 'LEAVE_INSUFFICIENT_BALANCE',
+          requestedHours: '85.8',
+          remainingHours: '42.9',
+        },
+      });
+      expect(mockPrisma.leaveRequest.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+          }),
         }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      );
     });
 
     it('successfully creates booking and snapshots minutes_charged', async () => {
@@ -359,37 +389,62 @@ describe('HrLeaveService', () => {
     it('throws 400 when updated range spans two calendar years', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(baseExisting);
 
-      await expect(
-        service.updateLeave('leave-1', { startOn: '2026-12-28', endOn: '2027-01-04' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const rejection = service.updateLeave('leave-1', { startOn: '2026-12-28', endOn: '2027-01-04' });
+      await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+      await expect(rejection).rejects.toMatchObject({
+        response: { code: 'LEAVE_SPANS_TWO_YEARS' },
+      });
     });
 
     it('throws 400 when endOn is before startOn', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(baseExisting);
 
-      await expect(
-        service.updateLeave('leave-1', { startOn: '2026-09-10', endOn: '2026-09-05' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-10', endOn: '2026-09-05' });
+      await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+      await expect(rejection).rejects.toMatchObject({
+        response: { code: 'LEAVE_END_BEFORE_START' },
+      });
     });
 
     it('throws 400 when chargeable minutes are zero', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(baseExisting);
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(0);
 
-      await expect(
-        service.updateLeave('leave-1', { startOn: '2026-09-06', endOn: '2026-09-07' }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-06', endOn: '2026-09-07' });
+      await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+      await expect(rejection).rejects.toMatchObject({
+        response: { code: 'LEAVE_NO_WORKDAYS' },
+      });
     });
 
     it('throws 409 when updated range overlaps another BOOKED request', async () => {
       mockPrisma.leaveRequest.findFirst
         .mockResolvedValueOnce(baseExisting) // initial lookup
-        .mockResolvedValueOnce({ id: 'other-booking' }); // overlap check
+        .mockResolvedValueOnce({
+          id: 'other-booking',
+          start_on: new Date('2026-09-01T00:00:00.000Z'),
+          end_on: new Date('2026-09-02T00:00:00.000Z'),
+        }); // overlap check
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
 
-      await expect(
-        service.updateLeave('leave-1', { startOn: '2026-09-08', endOn: '2026-09-12' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-08', endOn: '2026-09-12' });
+      await expect(rejection).rejects.toBeInstanceOf(ConflictException);
+      await expect(rejection).rejects.toMatchObject({
+        response: {
+          code: 'LEAVE_OVERLAP',
+          startOn: '2026-09-01',
+          endOn: '2026-09-02',
+        },
+      });
+      expect(mockPrisma.leaveRequest.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+            id: { not: 'leave-1' },
+          }),
+        }),
+      );
     });
 
     it('throws 409 when updated minutes would exceed remaining balance', async () => {
@@ -405,9 +460,15 @@ describe('HrLeaveService', () => {
         _sum: { minutes_charged: 5150 },
       });
 
-      await expect(
-        service.updateLeave('leave-1', { startOn: '2026-09-01', endOn: '2026-09-30' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-01', endOn: '2026-09-30' });
+      await expect(rejection).rejects.toBeInstanceOf(ConflictException);
+      await expect(rejection).rejects.toMatchObject({
+        response: {
+          code: 'LEAVE_INSUFFICIENT_BALANCE',
+          requestedHours: '171.7',
+          remainingHours: '128.8',
+        },
+      });
     });
 
     it('successfully updates leave and returns updated DTO', async () => {
