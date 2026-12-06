@@ -371,6 +371,10 @@
       "public": false,
       "params": []
     },
+    "CREDIT_NOTE_REASON_REQUIRED": {
+      "public": false,
+      "params": []
+    },
     "CREDIT_QUANTITY_INVALID": {
       "public": false,
       "params": []

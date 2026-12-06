@@ -95,6 +95,7 @@
     "CONTRACT_VERSION_UNSUPPORTED": "This command schema version is not supported.",
     "CREDIT_DATE_IN_FUTURE": "Credit date cannot be in the future.",
     "CREDIT_LIMIT_EXCEEDED": "No remaining creditable amount is available for this line.",
+    "CREDIT_NOTE_REASON_REQUIRED": "A credit note requires a reason.",
     "CREDIT_QUANTITY_INVALID": "Credit quantity must be a decimal number with a dot and up to three decimal places.",
     "CRUISE_CONTROL": "Cruise control.",
     "CURRENCY_UNSUPPORTED": "Currency unsupported.",
