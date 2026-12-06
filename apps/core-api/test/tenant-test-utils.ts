@@ -509,6 +509,7 @@ export async function cleanupTestTenantGraph(
 ): Promise<void> {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
+  await tenantPrisma.webhookDelivery.deleteMany({});
   await runWithTenantContext(tenantId, async () => {
     await prisma.$transaction(async (tx) => {
       await enableLegacyMigrationPurgeFlag(tx);
