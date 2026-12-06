@@ -13935,9 +13935,9 @@ export interface components {
             make: string;
             model: string;
             year: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
@@ -14026,9 +14026,9 @@ export interface components {
             make?: string;
             model?: string;
             year?: number;
-            engine_code?: string;
-            vin?: string;
-            plate?: string;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
