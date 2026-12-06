@@ -1239,7 +1239,7 @@ describe('Loaner vehicles (e2e)', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
         .expect(status);
-      if (status === 403) {
+      if (who === 'sales') {
         expect(response.body.code ?? response.body.message).toEqual(
           expect.stringMatching(new RegExp(LOANER_FORBIDDEN_WRITE)),
         );
