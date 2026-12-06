@@ -285,10 +285,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .expect(409);
 
       expect(res.body.code).toBe('LEAVE_OVERLAP');
-      expect(res.body.params).toEqual({
-        startOn: bookingStart,
-        endOn: addDays(bookingStart, 4),
-      });
+      expect(res.body.startOn).toBe(bookingStart);
+      expect(res.body.endOn).toBe(addDays(bookingStart, 4));
       expect(res.body.message).toContain('overlaps');
     });
 
@@ -303,10 +301,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .expect(409);
 
       expect(res.body.code).toBe('LEAVE_INSUFFICIENT_BALANCE');
-      expect(res.body.params).toEqual({
-        requestedHours: expect.any(String),
-        remainingHours: expect.any(String),
-      });
+      expect(res.body.requestedHours).toEqual(expect.any(String));
+      expect(res.body.remainingHours).toEqual(expect.any(String));
       expect(res.body.message).toContain('Not enough remaining leave time');
     });
 
