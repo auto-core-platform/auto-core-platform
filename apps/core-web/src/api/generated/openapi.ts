@@ -9931,6 +9931,10 @@ export interface components {
             bank_ref: string;
             status: components["schemas"]["BankTransactionStatus"];
             version: number;
+            /** @example 204.00 */
+            allocated_amount: string;
+            /** @example 47.40 */
+            unallocated_amount: string;
             createdAt: string;
         };
         ListBankTransactionsResponseDto: {
@@ -20647,6 +20651,8 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
+                /** @description With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder. */
+                includePartial?: boolean;
                 legal_entity_id?: string;
                 limit?: number;
                 sortDirection?: "asc" | "desc";

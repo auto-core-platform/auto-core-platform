@@ -492,6 +492,10 @@
     "noSuggestions": "Kein passender Rechnungsvorschlag gefunden.",
     "outstandingLabel": "Offen: {{amount}}",
     "suggestedLabel": "Vorschlag: {{amount}}",
+    "partialBadge": "Teilweise",
+    "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
+    "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
     "alternativeBadge": "Alternative {{index}}",
     "reasons": {
@@ -520,6 +524,7 @@
     },
     "toast": {
       "confirmed": "Rechnung {{invoiceNumber}} zugeordnet.",
+      "confirmedPartial": "Rechnung {{invoiceNumber}} zugeordnet. Rest {{remaining}}.",
       "confirmFailed": "Zuordnung konnte nicht bestätigt werden.",
       "ignored": "Umsatz ignoriert.",
       "ignoreFailed": "Umsatz konnte nicht ignoriert werden.",

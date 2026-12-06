@@ -426,6 +426,52 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  describe('partially allocated credits (AUT-1313)', () => {
+    const listOpen = () =>
+      request(app.getHttpServer())
+        .get(
+          `/api/bank-reconciliation/transactions?status=UNMATCHED&includePartial=true&limit=100&legal_entity_id=${fixture.ownership.legal_entity_id}`,
+        )
+        .set('Authorization', admin);
+    const find = (body: { data: { id: string }[] }, id: string) =>
+      body.data.find((row) => row.id === id);
+
+    it('keeps a partially allocated credit in the open list with allocated and remaining amount', async () => {
+      const first = await fixture.invoice('RE-PART-A', 80);
+      const second = await fixture.invoice('RE-PART-B', 40);
+      const transfer = await fixture.transfer('RE-PART-A und RE-PART-B', 120);
+      await confirm(transfer.id, first.id).expect(200);
+      const open = await listOpen().expect(200);
+      expect(find(open.body, transfer.id)).toMatchObject({
+        status: 'MATCHED',
+        allocated_amount: '80.00',
+        unallocated_amount: '40.00',
+      });
+      await confirm(transfer.id, second.id, 2).expect(200);
+      const after = await listOpen().expect(200);
+      expect(find(after.body, transfer.id)).toBeUndefined();
+    });
+
+    it('undoes only the latest allocation of a partially allocated credit', async () => {
+      const first = await fixture.invoice('RE-PUNDO-A', 80);
+      const second = await fixture.invoice('RE-PUNDO-B', 40);
+      const transfer = await fixture.transfer('RE-PUNDO-A RE-PUNDO-B', 120);
+      await confirm(transfer.id, first.id).expect(200);
+      await confirm(transfer.id, second.id, 2).expect(200);
+      const undone = await undo(transfer.id, 3).expect(200);
+      expect(undone.body).toMatchObject({
+        status: 'MATCHED',
+        unallocatedAmount: '40.00',
+        allocations: [{ invoiceId: first.id, amount: '80.00' }],
+      });
+      const open = await listOpen().expect(200);
+      expect(find(open.body, transfer.id)).toMatchObject({
+        allocated_amount: '80.00',
+        unallocated_amount: '40.00',
+      });
+    });
+  });
+
   describe('FINALIZED invoices (AUT-1078, ADR-0040 amendment)', () => {
     const finalized = (number: string) =>
       fixture.invoice(number, 120, undefined, 'FINALIZED');

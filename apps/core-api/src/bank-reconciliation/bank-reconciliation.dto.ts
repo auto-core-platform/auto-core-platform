@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BankTransactionStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -100,6 +101,12 @@ export class BankTransactionItemDto {
   @ApiProperty()
   version!: number;
 
+  @ApiProperty({ example: '204.00' })
+  allocated_amount!: string;
+
+  @ApiProperty({ example: '47.40' })
+  unallocated_amount!: string;
+
   @ApiProperty()
   createdAt!: string;
 }
@@ -132,6 +139,15 @@ export class ListBankTransactionsQueryDto {
   @IsOptional()
   @IsUUID()
   legal_entity_id?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  includePartial?: boolean;
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()

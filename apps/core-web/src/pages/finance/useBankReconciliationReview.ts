@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import {
+  isOpenBankTransaction,
   useBankTransactions,
   useBankTransactionSuggestions,
   useConfirmBankTransaction,
@@ -30,6 +31,7 @@ import {
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
+import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 const UNDO_TOAST_DURATION_MS = 6000
@@ -276,8 +278,8 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
 
 function useBankReconciliationPalette(params: {
   canManageReconciliation: boolean
-  isUnmatchedView: boolean
-  hasTx: boolean
+  isOpenTx: boolean
+  canIgnore: boolean
   hasSuggestion: boolean
   canUndo: boolean
   onConfirm: () => void
@@ -288,8 +290,8 @@ function useBankReconciliationPalette(params: {
   const { t } = useTranslation('finance')
   const {
     canManageReconciliation,
-    isUnmatchedView,
-    hasTx,
+    isOpenTx,
+    canIgnore,
     hasSuggestion,
     canUndo,
     onConfirm,
@@ -304,10 +306,10 @@ function useBankReconciliationPalette(params: {
       return () => publishSelectionPaletteSection(null)
     }
     const items = [
-      ...(isUnmatchedView && hasTx && hasSuggestion
+      ...(isOpenTx && hasSuggestion
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionConfirm, label: t('bankReconciliation.actions.confirm'), description: '', icon: Check, onSelect: onConfirm }]
         : []),
-      ...(isUnmatchedView && hasTx
+      ...(canIgnore
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]
         : []),
       ...(canUndo
@@ -317,7 +319,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, hasSuggestion, hasTx, canManageReconciliation, isUnmatchedView, onConfirm, onIgnore, onUndo, onUpload, t])
+  }, [canUndo, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
 function useBankReconciliationMutations(params: {
@@ -353,18 +355,24 @@ function useBankReconciliationMutations(params: {
         transactionVersion: selectedTx.version,
         invoiceId: selectedSuggestion.invoiceId,
       })
-      setSelectedTxId(nextTxId)
+      const remaining = Number(result.unallocatedAmount)
+      setSelectedTxId(remaining > 0 ? selectedTx.id : nextTxId)
       recordUndoAndNotify(
         {
           transactionId: result.id,
           expectedVersion: result.version,
-          allocationId: result.allocations[0]?.id,
+          allocationId: result.allocations.find((a) => a.invoiceId === selectedSuggestion.invoiceId)?.id,
           label: selectedSuggestion.invoiceNumber,
           status: 'MATCHED',
           remitterName: selectedTx.remitter_name,
           amount: selectedTx.amount,
         },
-        t('bankReconciliation.toast.confirmed', { invoiceNumber: selectedSuggestion.invoiceNumber }),
+        remaining > 0
+          ? t('bankReconciliation.toast.confirmedPartial', {
+              invoiceNumber: selectedSuggestion.invoiceNumber,
+              remaining: formatCurrency(remaining),
+            })
+          : t('bankReconciliation.toast.confirmed', { invoiceNumber: selectedSuggestion.invoiceNumber }),
       )
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('bankReconciliation.toast.confirmFailed')))
@@ -447,7 +455,7 @@ function useBankStatusFilter(onResetSelection: () => void) {
     [onResetSelection, setSearchParams],
   )
 
-  return { statusFilter, setStatusFilter, isUnmatchedView: statusFilter === 'UNMATCHED' }
+  return { statusFilter, setStatusFilter }
 }
 
 function useBankRowShortcuts(params: {
@@ -455,7 +463,8 @@ function useBankRowShortcuts(params: {
   selectedTx: BankTransactionItem | null
   suggestionsCount: number
   hasSuggestion: boolean
-  isUnmatchedView: boolean
+  isOpenTx: boolean
+  canIgnore: boolean
   canManageReconciliation: boolean
   setSelectedTxId: (id: string | null) => void
   setSelectedSuggestionIndex: (index: number) => void
@@ -467,7 +476,8 @@ function useBankRowShortcuts(params: {
     selectedTx,
     suggestionsCount,
     hasSuggestion,
-    isUnmatchedView,
+    isOpenTx,
+    canIgnore,
     canManageReconciliation,
     setSelectedTxId,
     setSelectedSuggestionIndex,
@@ -489,17 +499,17 @@ function useBankRowShortcuts(params: {
     dispatchBankShortcut(key, event, {
       moveSelection,
       pickSuggestion: (index) => {
-        if (!isUnmatchedView || index >= suggestionsCount) return false
+        if (!isOpenTx || index >= suggestionsCount) return false
         setSelectedSuggestionIndex(index)
         return true
       },
       confirmSelected: () => {
-        if (!isUnmatchedView || !canManageReconciliation || !selectedTx || !hasSuggestion) return false
+        if (!isOpenTx || !canManageReconciliation || !selectedTx || !hasSuggestion) return false
         void onConfirm()
         return true
       },
       ignoreSelected: () => {
-        if (!isUnmatchedView || !canManageReconciliation || !selectedTx) return false
+        if (!canIgnore || !canManageReconciliation || !selectedTx) return false
         void onIgnore()
         return true
       },
@@ -509,7 +519,6 @@ function useBankRowShortcuts(params: {
 
 function useBankTransactionData(
   statusFilter: BankTransactionStatus,
-  isUnmatchedView: boolean,
   selectedTxId: string | null,
 ) {
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
@@ -532,10 +541,11 @@ function useBankTransactionData(
     setSelectedSuggestionIndex(0)
   }, [activeTxId])
 
-  const suggestionsQuery = useBankTransactionSuggestions(isUnmatchedView ? activeTxId : null)
+  const hasOpenTx = isOpenBankTransaction(selectedTx)
+  const suggestionsQuery = useBankTransactionSuggestions(hasOpenTx ? activeTxId : null)
   const suggestions = useMemo(
-    () => (isUnmatchedView ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
-    [isUnmatchedView, suggestionsQuery.data],
+    () => (hasOpenTx ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
+    [hasOpenTx, suggestionsQuery.data],
   )
   const selectedSuggestion: BankSuggestion | null =
     suggestions[selectedSuggestionIndex] ?? suggestions[0] ?? null
@@ -555,12 +565,14 @@ function useBankTransactionData(
 export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
-  const { statusFilter, setStatusFilter, isUnmatchedView } = useBankStatusFilter(resetSelection)
+  const { statusFilter, setStatusFilter } = useBankStatusFilter(resetSelection)
 
   const access = useAccess()
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
-  const data = useBankTransactionData(statusFilter, isUnmatchedView, selectedTxId)
+  const data = useBankTransactionData(statusFilter, selectedTxId)
+  const isOpenTx = isOpenBankTransaction(data.selectedTx)
+  const canIgnore = isOpenTx && data.selectedTx?.status === 'UNMATCHED'
   const undo = useBankReconciliationUndo(setSelectedTxId)
   const mutations = useBankReconciliationMutations({
     transactions: data.transactions,
@@ -575,7 +587,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     selectedTx: data.selectedTx,
     suggestionsCount: data.suggestions.length,
     hasSuggestion: Boolean(data.selectedSuggestion),
-    isUnmatchedView,
+    isOpenTx,
+    canIgnore,
     canManageReconciliation,
     setSelectedTxId,
     setSelectedSuggestionIndex: data.setSelectedSuggestionIndex,
@@ -602,8 +615,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
 
   useBankReconciliationPalette({
     canManageReconciliation,
-    isUnmatchedView,
-    hasTx: Boolean(data.selectedTx),
+    isOpenTx,
+    canIgnore,
     hasSuggestion: Boolean(data.selectedSuggestion),
     canUndo: canUndoInPalette,
     onConfirm: () => void mutations.handleConfirm(),

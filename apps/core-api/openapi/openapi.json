@@ -6445,6 +6445,15 @@
             }
           },
           {
+            "name": "includePartial",
+            "required": false,
+            "in": "query",
+            "description": "With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legal_entity_id",
             "required": false,
             "in": "query",
@@ -32805,6 +32814,14 @@
           "version": {
             "type": "number"
           },
+          "allocated_amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "unallocated_amount": {
+            "type": "string",
+            "example": "47.40"
+          },
           "createdAt": {
             "type": "string"
           }
@@ -32826,6 +32843,8 @@
           "bank_ref",
           "status",
           "version",
+          "allocated_amount",
+          "unallocated_amount",
           "createdAt"
         ]
       },
