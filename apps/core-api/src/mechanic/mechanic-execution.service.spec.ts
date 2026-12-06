@@ -14,6 +14,7 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import type { AtpService } from '../inventory/atp.service.js';
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { WorkshopOrderReadyEmailService } from '../workshop/workshop-order-ready-email.service.js';
@@ -34,6 +35,7 @@ import {
 } from './mechanic.spec.support.js';
 
 describe('MechanicExecutionService', () => {
+  const mockAtp = { reserveOnHand: jest.fn() };
   let service: MechanicExecutionService;
   let pushNotifier: { enqueueInTx: jest.Mock; wakeUp: jest.Mock };
 
@@ -61,6 +63,7 @@ describe('MechanicExecutionService', () => {
         enqueueWakeUp: jest.fn().mockResolvedValue(undefined),
       }),
       asFake<PushNotifierService>(pushNotifier),
+      asFake<AtpService>(mockAtp),
     );
     (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
       userId: 'user-1',
@@ -1511,6 +1514,93 @@ describe('MechanicExecutionService', () => {
           payload: expect.objectContaining({ catalogLinked: true }),
         }),
       );
+    });
+
+    describe('reservation when the part is requested (AUT-2038)', () => {
+      function arrange(freeStock: number) {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeTaskForPart({
+            workshop_order_id: ORDER_ID,
+            workshop_order: {
+              mechanic_id: MECHANIC_ID,
+              bay_id: null,
+              site_id: 'site-1',
+            },
+          }),
+        );
+        (mockPrisma.catalogItem.findFirst as jest.Mock).mockResolvedValue({
+          id: 'cat-1',
+          sku: 'OF-1013-CON',
+          name: 'Ölfilter Continental',
+          retail_price: new Prisma.Decimal('12.50'),
+        });
+        (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
+          id: 'line-2',
+          type: WorkshopLineItemType.PART,
+          catalog_item_id: 'cat-1',
+          item_no: 'OF-1013-CON',
+          description: 'Ölfilter Continental',
+          quantity: new Prisma.Decimal(2),
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        });
+        (mockPrisma.inventoryStock.findMany as jest.Mock).mockResolvedValue(
+          freeStock > 0
+            ? [
+                {
+                  id: 'stock-1',
+                  location_id: 'bin-a',
+                  quantity_on_hand: new Prisma.Decimal(freeStock),
+                  quantity_reserved: new Prisma.Decimal(0),
+                },
+              ]
+            : [],
+        );
+        (mockPrisma.catalogItemDefaultLocation.findMany as jest.Mock).mockResolvedValue([]);
+        (mockPrisma.partsReservation.create as jest.Mock).mockImplementation(
+          ({ data }: { data: Record<string, unknown> }) =>
+            Promise.resolve({ id: 'reservation-1', ...data }),
+        );
+        mockAtp.reserveOnHand.mockResolvedValue(undefined);
+      }
+
+      it('books an OPEN ON_HAND reservation at the order site when stock exists', async () => {
+        arrange(5);
+
+        await service.requestPart(MECHANIC_ID, TASK_ID, {
+          itemNo: 'of-1013-con',
+          description: 'Ölfilter',
+          qty: 2,
+        });
+
+        expect(mockAtp.reserveOnHand).toHaveBeenCalledWith(
+          { stockId: 'stock-1', quantity: new Prisma.Decimal(2) },
+          mockPrisma,
+        );
+        expect(mockPrisma.partsReservation.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            workshop_task_line_item_id: 'line-2',
+            kind: 'ON_HAND',
+            status: 'OPEN',
+          }),
+        });
+        const where = (mockPrisma.inventoryStock.findMany as jest.Mock).mock
+          .calls[0][0].where;
+        expect(where).toMatchObject({ tenant_id: TENANT_ID, site_id: 'site-1' });
+      });
+
+      it('keeps the line a Fehlmenge with no partial booking when stock is short', async () => {
+        arrange(1);
+
+        await service.requestPart(MECHANIC_ID, TASK_ID, {
+          itemNo: 'of-1013-con',
+          description: 'Ölfilter',
+          qty: 2,
+        });
+
+        expect(mockAtp.reserveOnHand).not.toHaveBeenCalled();
+        expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();
+      });
     });
 
     it('does not include vendor cost or part cost in created line item', async () => {

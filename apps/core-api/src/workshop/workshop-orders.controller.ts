@@ -19,10 +19,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
-import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CreateDraftInvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
 import {
   CreateWorkshopOrderDto,
@@ -45,8 +45,8 @@ import {
 } from './workshop-orders.openapi-decorators.js';
 
 @ApiTags('Workshop')
-@Controller('workshop')
 @UseGuards(PermissionGuard)
+@Controller('workshop')
 export class WorkshopOrdersController {
   constructor(
     private readonly intakeService: intake.WorkshopIntakeService,

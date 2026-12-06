@@ -2644,6 +2644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPickAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-parts": {
         parameters: {
             query?: never;
@@ -11522,6 +11538,23 @@ export interface components {
             line: components["schemas"]["WorkshopCatalogLineItemResponseDto"];
             lineItemsVersion: number;
         };
+        WorkshopPickAvailabilityLineDto: {
+            /** Format: uuid */
+            workshopTaskLineItemId: string;
+            /**
+             * @description Quantity still to be picked.
+             * @example 2
+             */
+            remaining: string;
+            /**
+             * @description Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered.
+             * @example 1
+             */
+            shortage: string;
+        };
+        WorkshopPickAvailabilityResponseDto: {
+            lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -11640,6 +11673,7 @@ export interface components {
             key: string;
             mechanic_id: string | null;
             mechanic_name: string | null;
+            mechanic_inactive: boolean;
             period: string;
             available_hours: string;
             clocked_hours: string;
@@ -23005,6 +23039,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getPickAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shortage (Fehlmenge) per pickable part line at the active site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
             };
         };
     };
