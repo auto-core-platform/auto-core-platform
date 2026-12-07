@@ -1316,6 +1316,23 @@
       },
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
     },
+    "availability": {
+      "title": "Verfügbarkeit",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "free": "Frei",
+      "busyBy": "Belegt: {{customer}} bis {{date}}",
+      "busy": "Belegt",
+      "maintenance": "In Wartung",
+      "book": "Buchen",
+      "bookAria": "{{name}} buchen",
+      "invalidRange": "Ende muss nach dem Beginn liegen.",
+      "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
+      "loading": "Lädt…",
+      "empty": "Keine Ersatzfahrzeuge.",
+      "quickRange": "Schnellwahl",
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+    },
     "extend": "Verlängern",
     "extendDialog": {
       "title": "Leihe verlängern",
