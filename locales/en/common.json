@@ -240,6 +240,8 @@
     "importedCount_other": "{{count}} views imported"
   },
   "onboarding": {
+    "progress": "{{done}} of {{total}} done",
+    "done": "Done",
     "title": "Get your workshop set up",
     "description": "Four steps to your first board order.",
     "dismissAria": "Dismiss onboarding checklist",
