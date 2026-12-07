@@ -511,6 +511,12 @@
     "tyre": {
       "urgent": "Dringend",
       "open": "Reifensatz {{label}} öffnen"
+    },
+    "extend": {
+      "trigger": "Ende von {{order}} ändern",
+      "plus30": "+30 Min",
+      "plus60": "+1 Std",
+      "untilClose": "Bis Betriebsschluss"
     }
   },
   "resumeWaitingTasks": {
@@ -607,7 +613,7 @@
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
-        "reschedule": "Termin verschieben"
+        "reschedule": "Termin ändern"
       },
       "columns": {
         "orderNo": "Auftragsnr.",
@@ -728,7 +734,12 @@
     "vin": "FIN",
     "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
-    "fuel": "Tankfüllung"
+    "fuel": "Tankfüllung",
+    "times": {
+      "edit": "Zeit ändern",
+      "invalid": "Ende muss nach dem Start liegen",
+      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",

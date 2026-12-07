@@ -511,6 +511,12 @@
     "tyre": {
       "urgent": "Urgent",
       "open": "Open tyre set {{label}}"
+    },
+    "extend": {
+      "trigger": "Change end of {{order}}",
+      "plus30": "+30 min",
+      "plus60": "+1 h",
+      "untilClose": "Until closing"
     }
   },
   "resumeWaitingTasks": {
@@ -607,7 +613,7 @@
         "jobCardPdf": "Job card PDF",
         "assignMechanic": "Assign mechanic",
         "taskState": "Task status",
-        "reschedule": "Reschedule"
+        "reschedule": "Change booking"
       },
       "columns": {
         "orderNo": "Order No.",
@@ -728,7 +734,12 @@
     "vin": "VIN",
     "plate": "Plate",
     "mileage": "Mileage",
-    "fuel": "Fuel"
+    "fuel": "Fuel",
+    "times": {
+      "edit": "Change time",
+      "invalid": "End must be after start",
+      "endOnly": "Running order: only the end can be extended"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",

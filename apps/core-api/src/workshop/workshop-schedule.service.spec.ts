@@ -311,6 +311,78 @@ describe('WorkshopScheduleService', () => {
     expect(booked.end).toEqual(new Date('2026-08-21T11:00:00.000Z'));
   });
 
+  describe('rescheduleOrder for IN_PROGRESS orders (AUT-2073)', () => {
+    const running = {
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      scheduled_start_at: new Date('2026-08-21T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-08-21T09:00:00.000Z'),
+      status: WorkshopOrderStatus.IN_PROGRESS,
+    };
+
+    it('extends the end of a running order into free time', async () => {
+      const booked = await service.rescheduleOrder('order-1', running, {
+        scheduledEndAt: '2026-08-21T11:00:00.000Z',
+      });
+
+      expect(booked.start).toEqual(running.scheduled_start_at);
+      expect(booked.end).toEqual(new Date('2026-08-21T11:00:00.000Z'));
+    });
+
+    it('rejects an extension that overlaps a following booking on the bay (409)', async () => {
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        {
+          id: 'wo-next',
+          order_number: 'WO-2026-0012',
+          status: WorkshopOrderStatus.SCHEDULED,
+          scheduled_start_at: new Date('2026-08-21T10:00:00.000Z'),
+          scheduled_end_at: new Date('2026-08-21T11:00:00.000Z'),
+        },
+      ]);
+
+      await expect(
+        service.rescheduleOrder('order-1', running, {
+          scheduledEndAt: '2026-08-21T10:30:00.000Z',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it.each([
+      ['an earlier end', { scheduledEndAt: '2026-08-21T08:30:00.000Z' }],
+      ['no end', {}],
+      [
+        'a moved start',
+        {
+          scheduledStartAt: '2026-08-21T07:00:00.000Z',
+          scheduledEndAt: '2026-08-21T11:00:00.000Z',
+        },
+      ],
+      [
+        'another bay',
+        { bayId: 'bay-2', scheduledEndAt: '2026-08-21T11:00:00.000Z' },
+      ],
+      [
+        'another mechanic',
+        { mechanicId: 'm-9', scheduledEndAt: '2026-08-21T11:00:00.000Z' },
+      ],
+    ])('rejects %s for a running order', async (_label, dto) => {
+      await expect(
+        service.rescheduleOrder('order-1', running, dto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('still rejects schedule changes for completed orders', async () => {
+      await expect(
+        service.rescheduleOrder(
+          'order-1',
+          { ...running, status: WorkshopOrderStatus.COMPLETED },
+          { scheduledEndAt: '2026-08-21T11:00:00.000Z' },
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
   it('forwards transaction client through rescheduleOrder to assertCanBook', async () => {
     const txBayUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
