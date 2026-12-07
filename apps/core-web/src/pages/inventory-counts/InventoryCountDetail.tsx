@@ -87,6 +87,7 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
         ) : (
           <InventoryCountLines
             lines={count.lines}
+            status={count.status}
             filter={filter}
             onFilterChange={onFilterChange}
             actions={{

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildSlots, getEffectiveHours } from './planner-hours'
+import { buildSlots, getEffectiveHours, isBookingInHoursConflict } from './planner-hours'
 
 const weekdayOpenings = [
   { weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' },
@@ -39,5 +39,48 @@ describe('planner-hours', () => {
     expect(slots).toHaveLength(2)
     expect(slots[0].label).toBe('10:00')
     expect(slots[1].label).toBe('11:00')
+  })
+
+  describe('isBookingInHoursConflict (AUT-2137)', () => {
+    const now = new Date('2026-08-01T00:00:00.000Z')
+    const booking = (start: string, end: string, occupancyKind = 'BOOKING') => ({
+      occupancyKind,
+      scheduledStartAt: start,
+      scheduledEndAt: end,
+    })
+    const open = getEffectiveHours('2026-08-21', weekdayOpenings, [])
+    const closed = getEffectiveHours('2026-08-21', weekdayOpenings, [
+      { date: '2026-08-21', name: 'Betriebsversammlung', isClosed: true },
+    ])
+
+    it('flags a booking on a closed day', () => {
+      expect(
+        isBookingInHoursConflict(
+          booking('2026-08-21T08:00:00Z', '2026-08-21T09:30:00Z'),
+          closed,
+          'Europe/Vienna',
+          '2026-08-21',
+          now,
+        ),
+      ).toBe(true)
+    })
+
+    it('flags a booking that ends after closing time, not one inside the window', () => {
+      const late = booking('2026-08-21T14:00:00Z', '2026-08-21T16:00:00Z')
+      const inside = booking('2026-08-21T08:00:00Z', '2026-08-21T09:30:00Z')
+      expect([
+        isBookingInHoursConflict(late, open, 'Europe/Vienna', '2026-08-21', now),
+        isBookingInHoursConflict(inside, open, 'Europe/Vienna', '2026-08-21', now),
+      ]).toEqual([true, false])
+    })
+
+    it('ignores floor occupancy and appointments that already ended', () => {
+      const floor = booking('2026-08-21T08:00:00Z', '2026-08-21T09:30:00Z', 'UNSCHEDULED_ON_FLOOR')
+      const ended = booking('2026-08-21T08:00:00Z', '2026-08-21T09:30:00Z')
+      expect([
+        isBookingInHoursConflict(floor, closed, 'Europe/Vienna', '2026-08-21', now),
+        isBookingInHoursConflict(ended, closed, 'Europe/Vienna', '2026-08-21', new Date('2026-08-22T00:00:00Z')),
+      ]).toEqual([false, false])
+    })
   })
 })

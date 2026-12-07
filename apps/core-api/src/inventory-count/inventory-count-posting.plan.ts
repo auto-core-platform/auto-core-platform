@@ -14,8 +14,6 @@ export interface CountPostingLineInput {
   onHandAtCount: Decimal;
   currentOnHand: Decimal;
   currentReserved: Decimal;
-  /** Catalog cost price, values the difference. */
-  unitCost?: Decimal | null;
   /**
    * Another stocktake already booked an INVENTORY_COUNT adjustment on this
    * item/bin after the entry's ledger position (overlapping counts).

@@ -21,7 +21,10 @@ import {
   resolveExecutorOrFail,
 } from './agent-proposal-decision-mutations.js';
 import { assertPolicyAllowsApproval } from './agent-proposal-decision-policy.js';
-import { assertSiteMatchesSimulation } from './agent-proposal-decision-site.js';
+import {
+  assertOrderSiteMatchesActiveSite,
+  assertSiteMatchesSimulation,
+} from './agent-proposal-decision-site.js';
 import type {
   AgentProposalResponseDto,
   RejectAgentProposalDto,
@@ -126,6 +129,12 @@ export class AgentProposalDecisionService {
     );
     await assertPolicyAllowsApproval(this.policyEvaluator, proposal, executor);
     await assertSiteMatchesSimulation(this.siteContext, proposal);
+    await assertOrderSiteMatchesActiveSite(
+      this.prisma,
+      this.siteContext,
+      proposal,
+      tenantId,
+    );
 
     const deciderContacts = await loadTenantUserContacts(
       this.prisma,
