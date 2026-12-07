@@ -541,4 +541,97 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(Array.isArray(ownerRes.body)).toBe(true);
     });
   });
+
+  describe('Concurrent leave bookings (/api/hr/me/leave)', () => {
+    async function seedSelfServiceEmployee(
+      label: string,
+      annualLeaveMinutes: number,
+    ): Promise<string> {
+      const authService = app.get<AuthService>(AuthService);
+      const firebaseUid = `e2e-${label}-${Date.now()}`;
+      return runWithTenantContext(tenantId, async () => {
+        const user = await basePrisma.user.create({
+          data: {
+            firebaseUid,
+            email: `e2e-${label}-${Date.now()}@test.local`,
+          },
+        });
+        await seedTestTenantMember(basePrisma, {
+          tenantId,
+          userId: user.id,
+          role: 'TECH',
+        });
+        await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: `Concurrent ${label}`,
+          role: 'MECHANIC',
+          userId: user.id,
+          annualLeaveMinutes,
+          hiredOn: new Date(Date.UTC(currentYear, 0, 1)),
+        });
+        return authService.createTestToken({
+          sub: firebaseUid,
+          email: user.email,
+          tenantId,
+          role: 'TECH',
+        });
+      });
+    }
+
+    function postMyLeave(token: string, startOn: string, endOn: string) {
+      return request(app.getHttpServer())
+        .post('/api/hr/me/leave')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ startOn, endOn });
+    }
+
+    it('two parallel identical bookings create exactly one booking (201 + 409 LEAVE_OVERLAP)', async () => {
+      const token = await seedSelfServiceEmployee(
+        'parallel-overlap',
+        HR_TEST_ANNUAL_LEAVE_MINUTES,
+      );
+      const endOn = addDays(bookingStart, 4);
+
+      const results = await Promise.all([
+        postMyLeave(token, bookingStart, endOn),
+        postMyLeave(token, bookingStart, endOn),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      const conflict = results.find((r) => r.status === 409);
+      expect(conflict?.body.code).toBe('LEAVE_OVERLAP');
+
+      const mine = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(mine.body.bookings).toHaveLength(1);
+      expect(mine.body.remainingMinutes).toBe(
+        HR_TEST_ANNUAL_LEAVE_MINUTES - HR_TEST_WEEK_LEAVE_MINUTES,
+      );
+    });
+
+    it('two parallel bookings exceeding the balance together create one booking (201 + 409 LEAVE_INSUFFICIENT_BALANCE)', async () => {
+      const token = await seedSelfServiceEmployee(
+        'parallel-balance',
+        HR_TEST_WEEK_LEAVE_MINUTES,
+      );
+
+      const results = await Promise.all([
+        postMyLeave(token, bookingStart, addDays(bookingStart, 4)),
+        postMyLeave(token, addDays(bookingStart, 7), addDays(bookingStart, 11)),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      const conflict = results.find((r) => r.status === 409);
+      expect(conflict?.body.code).toBe('LEAVE_INSUFFICIENT_BALANCE');
+
+      const mine = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(mine.body.bookings).toHaveLength(1);
+      expect(mine.body.remainingMinutes).toBe(0);
+    });
+  });
 });
