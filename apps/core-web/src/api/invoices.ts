@@ -33,7 +33,7 @@ export function useCreateDraftInvoice() {
     return useMutation({
     mutationKey: [...invoiceKeys.all, 'create-draft'],
     mutationFn: async (input: string | CreateDraftInvoiceInput) => {
-      const { orderId, estimateOverrideReason } = typeof input === 'string' ? { orderId: input, estimateOverrideReason: undefined } : input
+      const { orderId, estimateOverrideReason } = typeof input === 'string' ? { orderId: input } : input
       const response = await fetchWithAuth(`${INVOICES_API}/drafts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

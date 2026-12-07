@@ -1,27 +1,22 @@
 import { createElement } from "react";
+import EstimateNotApprovedDialog from "@/pages/workshop/components/EstimateNotApprovedDialog";
+import { interceptEstimate, requestEstimate } from "./estimate-approval-logic";
 import {
   setEstimateApprovalState,
   type EstimateApprovalGate,
 } from "./estimate-approval-store";
 
-const loadLogic = () => import("./estimate-approval-logic");
-
-/** The warning loads once a question is open, so neither it nor its logic is part of the startup bundle. */
-async function loadDialog(): Promise<void> {
-  const { default: Dialog } = await import(
-    "@/pages/workshop/components/EstimateNotApprovedDialog"
-  );
-  setEstimateApprovalState({ dialog: createElement(Dialog) });
-}
+// Only the pages and palettes that run these steps import this file, so the warning stays out of the startup bundle.
+const dialog = createElement(EstimateNotApprovedDialog);
 
 export const estimateApprovalGate: EstimateApprovalGate = {
   intercept: async (orderId, resume) => {
-    const shown = await (await loadLogic()).interceptEstimate(orderId, resume);
-    if (shown) await loadDialog();
+    const shown = await interceptEstimate(orderId, resume);
+    if (shown) setEstimateApprovalState({ dialog });
     return shown;
   },
   request: async (input) => {
-    await (await loadLogic()).requestEstimate(input);
-    await loadDialog();
+    await requestEstimate(input);
+    setEstimateApprovalState({ dialog });
   },
 };

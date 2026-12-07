@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import RecordApprovalFromGate from './RecordApprovalFromGate'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -37,9 +38,6 @@ function useEstimateApprovalControls(): EstimateApprovalControls {
     cancelRecording: cancelRecordingApproval,
   }
 }
-
-// The decision dialog and its mutation load only when the advisor chooses to record the approval.
-const RecordApprovalFromGate = lazy(() => import('./RecordApprovalFromGate'))
 
 const STATUS_KEYS = {
   DRAFT: 'estimateGate.status.DRAFT',
@@ -139,11 +137,7 @@ export default function EstimateNotApprovedDialog() {
           {gate.prompt ? <EstimateNotApprovedBody gate={gate} /> : null}
         </DialogContent>
       </Dialog>
-      {gate.recording ? (
-        <Suspense fallback={null}>
-          <RecordApprovalFromGate gate={gate} />
-        </Suspense>
-      ) : null}
+      {gate.recording ? <RecordApprovalFromGate gate={gate} /> : null}
     </>
   )
 }
