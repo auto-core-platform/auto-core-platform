@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileClock,
+  HandCoins,
   FileSignature,
   FileText,
   Gauge,
@@ -355,6 +356,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: ClipboardCheck,
         isVisible: (context) => hasPermission(context, 'accounting_export.preview'),
         isActive: prefixMatch('/finance/accounting-export-readiness'),
+      },
+      {
+        id: 'receivables',
+        labelKey: 'modules.receivables',
+        to: APP_ROUTE_PATHS.receivables,
+        icon: HandCoins,
+        isVisible: (context) => hasPermission(context, 'finance.receivables.read'),
+        isActive: prefixMatch('/finance/receivables'),
       },
       {
         id: 'legacy-open-items',

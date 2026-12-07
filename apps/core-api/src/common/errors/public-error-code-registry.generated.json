@@ -1466,6 +1466,20 @@
         "blockedLines"
       ]
     },
+    "INVENTORY_COUNT_POSTING_NO_VALUATION": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
+    },
+    "INVENTORY_COUNT_UNCOUNTED_LINES": {
+      "public": true,
+      "params": [
+        "uncountedCount"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -1788,7 +1802,52 @@
       "public": true,
       "params": []
     },
+    "LOANER_ALREADY_RETURNED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_BOOKING_OVERLAP": {
+      "public": true,
+      "params": [
+        "bookedFrom",
+        "bookedTo"
+      ]
+    },
+    "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FLEET_DELETE_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FLEET_NOT_BOOKABLE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FORBIDDEN_WRITE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_INVALID_HANDOVER_STATE": {
+      "public": true,
+      "params": []
+    },
     "LOANER_NOT_PERMITTED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_ODOMETER_IN_INVALID": {
+      "public": true,
+      "params": [
+        "minOdometer"
+      ]
+    },
+    "LOANER_RETURN_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
     },
@@ -1802,6 +1861,10 @@
     },
     "MANUAL_EXPIRY_AMBIGUITY": {
       "public": false,
+      "params": []
+    },
+    "MARGIN_RULE_MARKUP_REQUIRED": {
+      "public": true,
       "params": []
     },
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
@@ -1963,6 +2026,10 @@
       "params": []
     },
     "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
       "public": true,
       "params": []
     },
@@ -2427,6 +2494,10 @@
       "public": true,
       "params": []
     },
+    "SCHEDULE_START_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "SEAT_HEATING": {
       "public": false,
       "params": []
@@ -2523,6 +2594,10 @@
       "params": []
     },
     "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TENANT_MEMBER_INVITE_NOT_PENDING": {
       "public": true,
       "params": []
     },
@@ -2733,6 +2808,17 @@
     "VAT_CONTAINER_UNSUPPORTED": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "vehicleId",
+        "plate",
+        "make",
+        "model",
+        "ownerName",
+        "ownerCustomerId"
+      ]
     },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
@@ -2961,6 +3047,10 @@
       "public": true,
       "params": []
     },
+    "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -2972,6 +3062,21 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "estimateStatus"
+      ]
+    },
+    "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
+      "public": true,
+      "params": [
+        "candidateCustomerId",
+        "candidateName",
+        "candidatePhone"
+      ]
     },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": false,
@@ -3010,6 +3115,10 @@
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,
       "params": []
     },

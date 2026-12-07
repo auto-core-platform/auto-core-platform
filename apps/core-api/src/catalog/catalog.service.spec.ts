@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { LocationType } from '@prisma/client';
 
 describe('CatalogService Search (Mocked)', () => {
   let service: CatalogService;
@@ -283,6 +284,109 @@ describe('CatalogService Search (Mocked)', () => {
         }),
       }),
     );
+  });
+
+  it('returns a stock link for stock hits and none for master-part hits', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'cat-1',
+        sku: 'BP-1014-ZF',
+        name: 'Brake Pads',
+        cost_price: null,
+        retail_price: 74,
+        brand: { name: 'ZF' },
+        stocks: [],
+      },
+    ]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([
+      {
+        id: 'mp-1',
+        supplier_part_number: 'MP-77',
+        oem_number: null,
+        description: 'Wiper',
+        brand: 'Bosch',
+      },
+    ]);
+
+    const result = await service.search('test', 'mock-order-id');
+
+    expect(result.parts).toEqual([
+      expect.objectContaining({ id: 'cat-1', catalogItemId: 'cat-1' }),
+      expect.objectContaining({ id: 'mp-1', catalogItemId: null }),
+    ]);
+  });
+
+  it('restricts stock to the active site and excludes staging totes and transit', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'cat-1',
+        sku: 'BP-1',
+        name: 'Pads',
+        cost_price: null,
+        retail_price: 10,
+        brand: null,
+        stocks: [
+          { quantity_on_hand: 2, location: { code: 'A-01' } },
+          { quantity_on_hand: 3, location: { code: 'B-01' } },
+        ],
+      },
+      {
+        id: 'cat-2',
+        sku: 'BP-2',
+        name: 'Discs',
+        cost_price: null,
+        retail_price: 10,
+        brand: null,
+        stocks: [],
+      },
+    ]);
+
+    const result = await service.search('BP', 'mock-order-id');
+
+    const args = mockPrisma.catalogItem.findMany.mock.calls[0][0];
+    expect(args.select.stocks.where).toEqual({
+      tenant_id: 'test-tenant-id',
+      location: {
+        tenant_id: 'test-tenant-id',
+        site_id: 'test-site-id',
+        type: { notIn: [LocationType.staging_tote, LocationType.in_transit] },
+      },
+    });
+    expect(args.select.stocks.orderBy).toEqual([{ location: { code: 'asc' } }]);
+    expect(
+      mockPrisma.workshopOrder.findFirst.mock.calls[0][0].where.site_id,
+    ).toBe('test-site-id');
+    expect(result.parts).toEqual([
+      expect.objectContaining({
+        id: 'cat-1',
+        quantityOnHand: 5,
+        binLocation: 'A-01',
+      }),
+      expect.objectContaining({
+        id: 'cat-2',
+        quantityOnHand: 0,
+        binLocation: null,
+      }),
+    ]);
   });
 
   it('limits labor to the vehicle make and make-less operations by default', async () => {

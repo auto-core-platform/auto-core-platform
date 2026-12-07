@@ -26,6 +26,7 @@ export interface TaskLineItemInput {
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
+  catalogItemId?: string | null
 }
 
 export function buildUiLineItems(
@@ -43,6 +44,7 @@ export function buildUiLineItems(
     standardAw: item.standardAw ?? null,
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
+    catalogItemId: item.catalogItemId ?? null,
   }))
 }
 
@@ -65,6 +67,7 @@ export function buildApiLineItemsPayload(
       standardAw,
       actualHours,
       internalCostRate,
+      catalogItemId,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -80,6 +83,9 @@ export function buildApiLineItemsPayload(
 
       if (id && !isClientTempLineItemId(id)) {
         payload.id = id
+      } else if (type === 'PART' && catalogItemId) {
+        // Only new lines send the stock link; saved lines keep theirs on the server.
+        payload.catalogItemId = catalogItemId
       }
 
       return payload

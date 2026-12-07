@@ -31,6 +31,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN',
   'ONLINE_BOOKING_CAPTCHA_INVALID',
   'ONLINE_BOOKING_CONTACT_WORKSHOP',
+  'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
   'ONLINE_BOOKING_IDEMPOTENCY_CONFLICT',
   'ONLINE_BOOKING_OTP_EXPIRED',
   'ONLINE_BOOKING_OTP_INVALID',
@@ -45,6 +46,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ONLINE_BOOKING_SLUG_TAKEN',
   'PLATFORM_TENANT_NOT_FOUND',
   'PLATFORM_TENANT_INACTIVE',
+  'TENANT_MEMBER_INVITE_NOT_PENDING',
   'CONTEXT_REQUIRED',
   'CONTEXT_MISMATCH',
   'CAPABILITY_UNAVAILABLE',
@@ -56,10 +58,23 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+  'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'HUMAN_ONLY_EXCLUDED',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
+  // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
+  'LOANER_BOOKING_OVERLAP',
+  'LOANER_RETURN_BEFORE_HANDOVER',
+  'LOANER_ODOMETER_IN_INVALID',
+  'LOANER_FEE_REASON_REQUIRED',
+  'LOANER_ALREADY_RETURNED',
+  'LOANER_INVALID_HANDOVER_STATE',
+  'LOANER_FORBIDDEN_WRITE',
+  'LOANER_VEHICLE_ON_LOAN',
+  'LOANER_FLEET_DELETE_BLOCKED',
+  'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
@@ -71,6 +86,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
   'VENDOR_HAS_LINKED_RECORDS',
+  'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -138,6 +154,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
+  'WEBHOOK_EVENT_TYPE_UNKNOWN',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
@@ -253,9 +270,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_CUSTOMER_INCOMPLETE',
   'SELLER_IDENTITY_INCOMPLETE',
   'WORKSHOP_ORDER_NOT_ESTIMATABLE',
+  'WORKSHOP_ESTIMATE_NOT_APPROVED',
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
+  'WORKSHOP_SCHEDULE_DAY_CLOSED',
   'REGISTRATION_EXTRACTION_UNAVAILABLE',
   'REGISTRATION_INTAKE_IDEMPOTENCY_KEY_INVALID',
   'REGISTRATION_INTAKE_IDEMPOTENCY_CONFLICT',
@@ -513,6 +532,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LISTING_VEHICLE_MILEAGE_REQUIRED',
   'LISTING_VEHICLE_NOT_IN_STOCK',
   'LISTING_VEHICLE_NOT_USED',
+  'MARGIN_RULE_MARKUP_REQUIRED',
   'PRICE_JUMP_EXCEEDED',
   'REGISTRATION_INTAKE_EXTRACT_FAILED',
   'RRP_MISSING_FOR_MARGIN_RULE',
@@ -592,6 +612,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+  // Stocktake differences are valued like manual corrections (AUT-2113).
+  'INVENTORY_COUNT_POSTING_NO_VALUATION',
+  // Completing a stocktake with lines nobody counted (AUT-2114).
+  'INVENTORY_COUNT_UNCOUNTED_LINES',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -623,6 +647,39 @@ function sanitizeClientSafeFieldIssues(
   return issues.length > 0 ? issues : undefined;
 }
 
+const CANDIDATE_STRING_KEYS = [
+  'id',
+  'firstName',
+  'lastName',
+  'email',
+  'phone',
+  'blockLevel',
+] as const;
+
+/** Existing-customer candidates of a booking accept (AUT-1880): only the listed scalar fields are forwarded. */
+function sanitizeClientSafeCustomerCandidates(
+  value: unknown,
+): Array<Record<string, string | null>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows: Array<Record<string, string | null>> = [];
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.id !== 'string') {
+      continue;
+    }
+    const picked: Record<string, string | null> = {};
+    for (const key of CANDIDATE_STRING_KEYS) {
+      const field = row[key];
+      if (typeof field === 'string' || field === null) {
+        picked[key] = field;
+      }
+    }
+    rows.push(picked);
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
 /**
  * Structured response fragments forwarded for specific client-safe codes. Values are validated before
  * inclusion so operational gates can return field-level guidance without exposing arbitrary internals.
@@ -631,6 +688,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
+  ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
 };
 
@@ -642,6 +700,21 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Existing vehicle (same VIN) found during intake registration.
+  VEHICLE_ALREADY_EXISTS: [
+    'vehicleId',
+    'plate',
+    'make',
+    'model',
+    'ownerName',
+    'ownerCustomerId',
+  ],
+  // Existing customer with the same email (AUT-1943): the client offers to use them or create a new one.
+  WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: [
+    'candidateCustomerId',
+    'candidateName',
+    'candidatePhone',
+  ],
   PICK_STOCK_SHORTAGE: ['missing', 'available'],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
@@ -664,6 +737,9 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
+  LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
+  LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
@@ -677,6 +753,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
+  WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
@@ -687,11 +765,15 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Names how many lines still have no count entry.
+  INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
     'sku',
     'locationCode',
     'blockedLines',
   ],
+  // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
+  INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */
@@ -776,6 +858,14 @@ export function pickClientSafeHttpErrorStructuredDetails(
       );
       if (fieldIssues) {
         structured.field_issues = fieldIssues;
+      }
+    }
+    if (key === 'candidates') {
+      const candidates = sanitizeClientSafeCustomerCandidates(
+        responseBody.candidates,
+      );
+      if (candidates) {
+        structured.candidates = candidates;
       }
     }
   }

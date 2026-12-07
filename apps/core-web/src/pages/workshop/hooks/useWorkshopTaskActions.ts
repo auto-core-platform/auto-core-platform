@@ -10,6 +10,8 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
+import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
+import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 
 interface UseWorkshopTaskActionsOptions {
   order: WorkshopOrder
@@ -20,6 +22,26 @@ interface UseWorkshopTaskActionsOptions {
   onExpandedTaskIdChange: (taskId: string | null) => void
   clearTaskLineItemOverrides: (taskId: string) => void
   pickerl: { canManagePickerl: boolean; offerRecording: () => void }
+}
+
+/** Setting this task to DONE leaves no other task open, which completes the order. */
+function completesOrder(tasks: WorkshopTask[], taskId: string, status: WorkshopTaskStatus): boolean {
+  return status === 'DONE' && tasks.every((task) => task.id === taskId || task.status === 'DONE')
+}
+
+/** True when the question about the unapproved estimate is shown instead of sending the update. */
+function askAboutEstimateFirst(input: {
+  gate: EstimateApprovalGate | undefined
+  orderId: string
+  tasks: WorkshopTask[]
+  taskId: string
+  status: WorkshopTaskStatus
+  reason: string | undefined
+  resume: (reason?: string) => Promise<void>
+}): Promise<boolean> {
+  const { gate, orderId, tasks, taskId, status, reason, resume } = input
+  if (!gate || reason !== undefined || !completesOrder(tasks, taskId, status)) return Promise.resolve(false)
+  return gate.intercept(orderId, resume)
 }
 
 /** Adding, completing, annotating and deleting the repair tasks of an order. Locked orders ignore every change. */
@@ -33,6 +55,7 @@ export function useWorkshopTaskActions({
   clearTaskLineItemOverrides,
   pickerl,
 }: UseWorkshopTaskActionsOptions) {
+  const estimateGate = estimateApprovalGate
   const { t } = useTranslation('workshop')
   const createTask = useCreateWorkshopTask()
   const deleteTask = useDeleteWorkshopTask()
@@ -67,9 +90,12 @@ export function useWorkshopTaskActions({
     }
   }
 
-  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus) => {
+  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
+    const resume = (reasonText?: string) => changeTaskStatus(taskId, status, reasonText ?? '')
+    // Ask before sending, so the refusal of the server stays a backstop.
+    if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks, taskId, status, reason, resume })) return
     const saved = await runUpdateWorkshopOrderTaskStatus(
       order.id,
       taskId,
@@ -77,6 +103,10 @@ export function useWorkshopTaskActions({
       updateTask.mutateAsync,
       t,
       task?.status,
+      estimateGate && {
+        reason: reason || undefined,
+        onNotApproved: (estimateNumber) => void estimateGate.request({ orderId: order.id, estimateNumber, resume }),
+      },
     )
     if (!saved) return
     if (status === 'DONE' && task?.title === PICKERL_TASK_TITLE && pickerl.canManagePickerl) {

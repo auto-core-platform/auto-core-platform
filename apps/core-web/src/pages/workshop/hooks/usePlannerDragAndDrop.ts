@@ -1,10 +1,14 @@
 import * as React from 'react'
+import { toast } from 'sonner'
+import type { TFunction } from 'i18next'
 import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
-import { resolvePlannerDragReschedule } from '@/features/workshop/planner/planner-drag-reschedule'
+import { plannerClosedWeekDropDate, resolvePlannerDragReschedule } from '@/features/workshop/planner/planner-drag-reschedule'
+import { formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { usePlannerDragTarget } from './usePlannerDragTarget'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import type { components } from '@/api/generated/openapi'
 
@@ -16,9 +20,12 @@ export function usePlannerDragAndDrop(params: {
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
   plannerTimezone: string
+  t: TFunction<'workshop'>
+  bays?: Array<{ id: string; name: string }>
   performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => void
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
+  const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
   const sensors = useDndSensors({ enableKeyboard: false })
 
   const activeBooking = activeBookingId
@@ -29,14 +36,29 @@ export function usePlannerDragAndDrop(params: {
     setActiveBookingId(String(event.active.data?.current?.orderId ?? event.active.id))
   }, [])
 
+  const handleDragCancel = React.useCallback(() => {
+    setActiveBookingId(null)
+    setTargetLabel(null)
+  }, [setTargetLabel])
+
   const handleDragEnd = React.useCallback(
     (event: DragEndEvent) => {
       setActiveBookingId(null)
+      setTargetLabel(null)
       const { active, over } = event
       if (!over) return
 
       const orderId = String(active.data?.current?.orderId ?? active.id)
       const booking = params.bookings.find((row) => row.orderId === orderId)
+      const closedDate = plannerClosedWeekDropDate(String(over.id), params.openings, params.holidays)
+      if (booking && closedDate) {
+        toast.warning(
+          params.t('planner.page.closedDayDrop', {
+            date: formatDateLabel(closedDate, params.plannerTimezone),
+          }),
+        )
+        return
+      }
       const request = booking
         ? resolvePlannerDragReschedule(
             booking,
@@ -50,8 +72,8 @@ export function usePlannerDragAndDrop(params: {
 
       params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
     },
-    [params],
+    [params, setTargetLabel],
   )
 
-  return { sensors, activeBooking, handleDragStart, handleDragEnd }
+  return { sensors, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
 }

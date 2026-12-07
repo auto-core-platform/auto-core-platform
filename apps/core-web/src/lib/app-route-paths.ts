@@ -53,6 +53,7 @@ export const APP_ROUTE_PATHS = {
   creditNoteDetail: '/finance/credit-notes/:id',
   accountingExportReadiness: '/finance/accounting-export-readiness',
   legacyOpenItems: '/finance/legacy-open-items',
+  receivables: '/finance/receivables',
   bankReconciliation: '/finance/bank-reconciliation',
   purchaseInvoiceNew: '/purchase-invoices/new',
   settings: '/settings',

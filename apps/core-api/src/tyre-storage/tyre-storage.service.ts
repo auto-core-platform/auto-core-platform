@@ -31,6 +31,7 @@ import {
   type TyreSetCreateIdempotency,
 } from './tyre-set-idempotency.js';
 import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
+import { evaluateRecordedTyreSet } from './tyre-set-recorded-evaluation.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { validateTyreThresholdOverrides } from '../tyre-measurement/tyre-thresholds.js';
 import { createTyreMeasurementRow } from '../tyre-measurement/tyre-measurement-create.js';
@@ -337,7 +338,18 @@ export class TyreStorageService {
       { tenantId, siteId },
       [id],
     );
-    return this.toResponse(row, latest.get(id));
+    const latestMeasurement = latest.get(id);
+    const response = this.toResponse(row, latestMeasurement);
+    if (latestMeasurement) return response;
+    return {
+      ...response,
+      recordedEvaluation: await evaluateRecordedTyreSet(
+        this.prisma,
+        { tenantId, siteId },
+        row,
+        this.clock.now(),
+      ),
+    };
   }
 
   async create(dto: CreateTyreSetDto, idempotencyKey?: string) {
