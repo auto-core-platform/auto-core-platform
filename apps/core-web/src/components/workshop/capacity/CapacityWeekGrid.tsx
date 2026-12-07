@@ -5,6 +5,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { cn } from '@/lib/utils'
 import { CapacityCell } from './CapacityCell'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
+import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 
 type CapacityWeekGridProps = {
@@ -74,25 +75,28 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
               ))}
             </TableRow>
           ) : null}
-          {week.bays.map((bay) => (
+          {week.bays.map((bay) => {
+            const bayLabel = plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'))
+            return (
             <TableRow key={bay.id} className="border-0 hover:bg-transparent">
               <TableHead
                 scope="row"
                 className="sticky left-0 z-10 h-auto border-b border-border bg-card px-3 py-3 align-top font-medium text-foreground"
               >
-                {bay.name}
+                {bayLabel}
               </TableHead>
               {bay.days.map((cell) => (
                 <TableCell
                   key={cell.date}
-                  aria-label={`${bay.name}, ${formatDateLabel(cell.date, week.timezone)}`}
+                  aria-label={`${bayLabel}, ${formatDateLabel(cell.date, week.timezone)}`}
                   className="border-b border-border p-1 align-top"
                 >
-                  <CapacityCell cell={cell} bayName={bay.name} timezone={week.timezone} />
+                  <CapacityCell cell={cell} bayName={bay.name} timezone={week.timezone} inactive={bay.isActive === false} />
                 </TableCell>
               ))}
             </TableRow>
-          ))}
+            )
+          })}
         </TableBody>
       </Table>
     </div>

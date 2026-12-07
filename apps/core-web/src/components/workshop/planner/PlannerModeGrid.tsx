@@ -4,6 +4,7 @@ import { PlannerDayGrid } from './PlannerDayGrid'
 import { PlannerWeekGrid } from './PlannerWeekGrid'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { components } from '@/api/generated/openapi'
+import type { PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -24,7 +25,7 @@ export function PlannerModeGrid({
   onShowDay,
 }: {
   viewMode: PlannerViewMode
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   anchorDate: string
   plannerTimezone: string
   daySlots: PlannerSlot[]

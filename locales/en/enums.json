@@ -544,5 +544,10 @@
     "OPEN": "Open",
     "DONE": "Done",
     "DISMISSED": "Dismissed"
+  },
+  "customerType": {
+    "PRIVATE": "Private",
+    "COMPANY": "Company",
+    "generic": "Unknown"
   }
 }

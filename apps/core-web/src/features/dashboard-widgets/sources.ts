@@ -9,7 +9,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       { key: 'order_number', labelKey: 'dashboard.fields.orderNumber', type: 'categorical' },
       { key: 'customer.last_name', labelKey: 'dashboard.fields.customer', type: 'categorical' },
       { key: 'vehicle.make', labelKey: 'dashboard.fields.vehicleMake', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
     ],
   },
   {
@@ -19,7 +19,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     fields: [
       { key: 'vendor_invoice_number', labelKey: 'dashboard.fields.billNumber', type: 'categorical' },
       { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'total_amount', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
     ],
   },
@@ -30,7 +30,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     fields: [
       { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical' },
       { key: 'vendor.name', labelKey: 'dashboard.fields.vendor', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'items.length', labelKey: 'dashboard.fields.items', type: 'number' },
     ],
   },
@@ -41,7 +41,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     fields: [
       { key: 'order_number', labelKey: 'dashboard.fields.orderNumberShort', type: 'categorical' },
       { key: 'customer.last_name', labelKey: 'dashboard.fields.customerLastName', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'total_amount', labelKey: 'dashboard.fields.totalAmount', type: 'currency' },
     ],
   },
@@ -53,7 +53,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       { key: 'sku', labelKey: 'dashboard.fields.partNumber', type: 'categorical' },
       { key: 'name', labelKey: 'dashboard.fields.description', type: 'categorical' },
       { key: 'brand', labelKey: 'dashboard.fields.brand', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'price', labelKey: 'dashboard.fields.price', type: 'currency' },
     ],
   },
@@ -62,7 +62,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
     labelKey: 'dashboard.sources.customers',
     listPreviewFields: ['last_name', 'email', 'address_city'],
     fields: [
-      { key: 'type', labelKey: 'dashboard.fields.type', type: 'categorical' },
+      { key: 'type', labelKey: 'dashboard.fields.type', type: 'categorical', enumFormat: 'customerType' },
       { key: 'last_name', labelKey: 'dashboard.fields.lastName', type: 'categorical' },
       { key: 'email', labelKey: 'dashboard.fields.email', type: 'categorical' },
       { key: 'address_city', labelKey: 'dashboard.fields.city', type: 'categorical' },
@@ -97,7 +97,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
       { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
       { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical' },
       { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
       { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical' },
     ],
   },

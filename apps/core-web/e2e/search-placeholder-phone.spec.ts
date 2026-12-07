@@ -5,6 +5,7 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { PHONE_WIDTHS } from './utils/phone-layout'
 import { captureDocScreenshot } from './utils/doc-screenshot'
+import { mockCursorList } from './utils/cursor-list-mock'
 
 /**
  * AUT-791 / AUT-841: the search hint of a list is readable in full at 375 and 390 px.
@@ -26,9 +27,7 @@ async function hiddenPlaceholderWidth(input: Locator): Promise<number> {
 
 async function mockApi(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/audit-logs'), (route) => route.fulfill(json(emptyList)))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/gewaehrleistung-due'), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } })),
-  )
+  await mockCursorList(page, { path: '/api/vehicle-stock/gewaehrleistung-due', rows: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates*'), (route) =>
     route.fulfill(json({ data: [], meta: { next_cursor: null } })),
   )

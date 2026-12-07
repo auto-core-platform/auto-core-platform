@@ -47,6 +47,7 @@ import {
   liftCustomerLegacyRestrictionIfPresent,
   type CustomerRestrictedFilter,
 } from './customer-legacy-restriction.js';
+import { buildCustomerSearchWhere } from './customer-search-where.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -67,32 +68,19 @@ function isPrismaCustomerQuery(
   );
 }
 
-function buildCustomerSearchWhere(
+function buildOffsetCustomerWhere(
   tenantId: string,
   search: string | undefined,
   legacyEntityIds: string[],
   restricted?: CustomerRestrictedFilter,
 ): Prisma.CustomerWhereInput {
-  const restrictedWhere = buildRestrictedWhere(restricted);
-  if (!search) {
-    return { tenant_id: tenantId, ...restrictedWhere };
-  }
-  const searchFields = [
-    'first_name',
-    'last_name',
-    'company_name',
-    'email',
-  ] as const;
-  return {
-    tenant_id: tenantId,
-    ...restrictedWhere,
-    OR: [
-      ...searchFields.map((field) => ({
-        [field]: { contains: search, mode: 'insensitive' as const },
-      })),
-      ...(legacyEntityIds.length ? [{ id: { in: legacyEntityIds } }] : []),
-    ],
-  };
+  const base = { tenant_id: tenantId, ...buildRestrictedWhere(restricted) };
+  return search
+    ? {
+        ...base,
+        ...buildCustomerSearchWhere(tenantId, search, legacyEntityIds),
+      }
+    : base;
 }
 
 async function queryTenantCustomers(
@@ -304,7 +292,7 @@ export class CustomerService {
           externalId: searchText,
         })
       : [];
-    const searchWhere = buildCustomerSearchWhere(
+    const searchWhere = buildOffsetCustomerWhere(
       tenantId,
       searchText,
       legacyEntityIds,
