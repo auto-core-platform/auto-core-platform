@@ -360,12 +360,21 @@ describe('AgentProposalService approve lines', () => {
           expect(results.map((r) => r.status)).toEqual(['applied', 'applied']);
         } else {
           for (const id of ids) {
-            await expect(service.approveProposal(id)).resolves.toBeDefined();
+            await expect(service.approveProposal(id)).resolves.toMatchObject({
+              id,
+              status: AgentProposalStatus.EXECUTED,
+            });
           }
         }
 
         expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledTimes(2);
         expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(2);
+        for (const call of mockPrisma.workshopTaskLineItem.create.mock.calls) {
+          expect(call[0].data).toMatchObject({
+            tenant_id: tenantId,
+            workshop_task_id: 'task-1',
+          });
+        }
       },
     );
 
