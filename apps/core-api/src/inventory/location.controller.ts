@@ -6,8 +6,10 @@ import {
   Patch,
   Param,
   Delete,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiCreatedResponse } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { LocationService } from './location.service.js';
 
 import { CreateLocationDto } from './dto/create-location.dto.js';
@@ -18,6 +20,7 @@ import {
 } from './dto/location-response.dto.js';
 
 @Controller('inventory/locations')
+@UseGuards(PermissionGuard)
 export class LocationController {
   constructor(private readonly locationService: LocationService) {}
 

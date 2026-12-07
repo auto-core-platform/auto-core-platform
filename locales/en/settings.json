@@ -552,7 +552,18 @@
       "entityType": "Filter by entity type",
       "entityTypePlaceholder": "Entity type",
       "entityId": "Filter by entity ID",
-      "entityIdPlaceholder": "Entity ID"
+      "entityIdPlaceholder": "Entity ID",
+      "actor": "Actor",
+      "allActors": "All actors",
+      "from": "From date",
+      "to": "To date",
+      "range": "Period",
+      "presets": {
+        "today": "Today",
+        "week": "7 days",
+        "month": "Month"
+      },
+      "clearRange": "Clear period"
     },
     "searchPlaceholder": "Entity, ID, actor, request ID",
     "columns": {

@@ -82,7 +82,10 @@ export class InvoicesController {
   @Post('drafts')
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
   createDraft(@Body() dto: CreateDraftInvoiceDto) {
-    return this.invoicesService.createDraftInvoice(dto.workshopOrderId);
+    return this.invoicesService.createDraftInvoice(
+      dto.workshopOrderId,
+      dto.estimateOverrideReason,
+    );
   }
 
   @Patch(':id/discounts')
