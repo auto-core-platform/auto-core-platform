@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarClock, CalendarPlus, CarFront, FileText, LogIn, LogOut, Printer } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, FileText, LogIn, LogOut, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { LoanerBooking } from '@/api/loaner-vehicles'
@@ -182,7 +182,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       id: ENTITY_ACTION_IDS.loanerBookingExtend,
       kind: 'dialog',
       label: t('registryActions.loanerExtend'),
-      icon: CalendarClock,
+      icon: CalendarPlus,
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
         if (context.page?.extend) context.page.extend(booking.id)

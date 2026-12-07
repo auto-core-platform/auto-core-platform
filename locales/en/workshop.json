@@ -1267,7 +1267,6 @@
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed",
       "extendSuccess": "Loan extended",
-      "extendFailed": "Extending failed",
       "rateSaved": "Daily rate saved",
       "rateInvalid": "Invalid daily rate",
       "cost": {
@@ -1283,8 +1282,7 @@
       "plusOneDay": "+1 day",
       "untilOrderEnd": "Until order end",
       "invalidDate": "Return must be after the start",
-      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})",
-      "save": "Extend"
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
     },
     "cost": {
       "title": "Cost",

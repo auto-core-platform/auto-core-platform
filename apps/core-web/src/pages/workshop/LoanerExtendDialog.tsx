@@ -54,7 +54,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
     } catch (error) {
       const overlap = readConflict(error)
       if (overlap) setConflict(overlap)
-      else toast.error(getErrorMessage(error, t('loaner.toast.extendFailed')))
+      else toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
     }
   }
 
@@ -114,7 +114,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
             {t('actions.cancel')}
           </Button>
           <Button className='h-11 px-6 text-base' onClick={save} disabled={extend.isPending}>
-            {t('loaner.extendDialog.save')}
+            {t('loaner.extend')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1267,7 +1267,6 @@
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen",
       "extendSuccess": "Leihe verlängert",
-      "extendFailed": "Verlängern fehlgeschlagen",
       "rateSaved": "Tagessatz gespeichert",
       "rateInvalid": "Ungültiger Tagessatz",
       "cost": {
@@ -1283,8 +1282,7 @@
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
       "invalidDate": "Rückgabe muss nach dem Start liegen",
-      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
-      "save": "Verlängern"
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
     },
     "cost": {
       "title": "Kosten",
