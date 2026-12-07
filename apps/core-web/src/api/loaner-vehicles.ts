@@ -47,6 +47,8 @@ export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBook
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
 export type ReturnLoanerBookingPayload = components['schemas']['ReturnLoanerBookingDto']
 
+export type LoanerReturnCostPreview = components['schemas']['LoanerReturnCostPreviewDto']
+
 export type ListLoanerFleetOptions = {
   includeInactive?: boolean
 }
@@ -61,6 +63,7 @@ export const loanerKeys = {
   bookings: (loanerVehicleId?: string) =>
     [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
   booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
+  returnCost: (id: string) => [...loanerKeys.all, 'return-cost', id] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
 }
 
@@ -112,6 +115,47 @@ export function useCreateLoanerVehicle() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+    },
+  });
+}
+
+export function useUpdateLoanerVehicle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'vehicle', 'update-rate'],
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string
+      data: components['schemas']['UpdateLoanerVehicleDto']
+    }) => {
+      return fetchJsonWithAuth<LoanerVehicle>(
+        `${LOANER_VEHICLES_API}/${id}`,
+        "Failed to update loaner vehicle",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+    },
+  });
+}
+
+export function useLoanerReturnCostPreview(id: string | null) {
+  return useQuery<LoanerReturnCostPreview>({
+    queryKey: loanerKeys.returnCost(id ?? ''),
+    enabled: Boolean(id),
+    gcTime: 0,
+    queryFn: async () => {
+      return fetchJsonWithAuth(
+        `${LOANER_BOOKINGS_API}/${id}/return-cost-preview`,
+        "Failed to fetch loaner return cost",
+      );
     },
   });
 }
