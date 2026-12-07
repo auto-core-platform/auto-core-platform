@@ -323,6 +323,50 @@ async function mockVehicle(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) => route.fulfill(json({ data: [{ id: 'conn-1' }] })))
 }
 
+async function mockWorkshopOrderDetail(page: Page) {
+  const order = createMockWorkshopOrder({
+    id: 'w-detail',
+    order_number: 'WO-2026-0044',
+    notes: 'Ölstand prüfen',
+    reported_issue: 'Ölstand niedrig',
+    customer: {
+      id: 'cust-1',
+      type: 'PRIVATE',
+      first_name: 'Pilot',
+      last_name: 'Customer',
+      company_name: null,
+      email: 'pilot.customer@example.com',
+      phone: '+43 1 234567',
+    },
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) => route.fulfill(json(order)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
+    route.fulfill(json([])),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+    route.fulfill(json([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }])),
+  )
+  return order
+}
+
+async function mockDashboardWidgets(page: Page) {
+  await page.addInitScript((value) => {
+    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
+  }, WIDGETS)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
+  )
+}
+
 test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
   test('WHEN any page renders at 375px THEN the sidebar toggle hit area is at least 44×44', async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE)
@@ -447,37 +491,7 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: PHONE })
 
   test('WHEN a workshop-order detail renders at 375px THEN tabs, call customer and edit pencils are at least 44×44', async ({ page }, testInfo) => {
-    const order = createMockWorkshopOrder({
-      id: 'w-detail',
-      order_number: 'WO-2026-0044',
-      notes: 'Ölstand prüfen',
-      reported_issue: 'Ölstand niedrig',
-      customer: {
-        id: 'cust-1',
-        type: 'PRIVATE',
-        first_name: 'Pilot',
-        last_name: 'Customer',
-        company_name: null,
-        email: 'pilot.customer@example.com',
-        phone: '+43 1 234567',
-      },
-    })
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) => route.fulfill(json(order)))
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
-      route.fulfill(json({ data: [] })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
-      route.fulfill(json({ data: [] })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
-      route.fulfill(json([])),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
-      route.fulfill(json({ data: [] })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill(json([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }])),
-    )
+    const order = await mockWorkshopOrderDetail(page)
 
     await page.setViewportSize(PHONE)
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
@@ -620,14 +634,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     await expect(page.locator('[data-sidebar="menu-button"]').first()).toBeVisible()
   }
 
-  async function mockWidgetGrid(page: Page) {
-    await page.addInitScript((value) => {
-      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
-    }, WIDGETS)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
-      route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
-    )
-  }
+  const mockWidgetGrid = mockDashboardWidgets
 
   test('WHEN the nav drawer is opened at 375 and 390 THEN every menu row and group header is at least 44 px high', async ({ page }, testInfo) => {
     for (const width of WIDTHS) {
@@ -937,12 +944,7 @@ test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
 
   test('WHEN the dashboard renders at 768x1024 with touch THEN every button and link in main is at least 44px', async ({ page }, testInfo) => {
-    await page.addInitScript((value) => {
-      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
-    }, WIDGETS)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
-      route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
-    )
+    await mockDashboardWidgets(page)
     await new AutoCorePage(page, '').navigate('/dashboard')
     await expect(page.getByRole('link', { name: deWorkshop.kpi.reportLink })).toBeVisible()
     const targets = page.locator('main button:visible, main a:visible, main [role=link]:visible')
@@ -962,6 +964,37 @@ test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
     const toggleBox = await box(toggle)
     expect(toggleBox.width, 'sidebar toggle width at 768px touch').toBeGreaterThanOrEqual(44)
     expect(toggleBox.height, 'sidebar toggle height at 768px touch').toBeGreaterThanOrEqual(44)
+    const iconButtons = page.locator('main button:visible').filter({ has: page.locator('svg') }).filter({ hasNotText: /\S/ })
+    const iconCount = await iconButtons.count()
+    for (let index = 0; index < iconCount; index += 1) {
+      const icon = iconButtons.nth(index)
+      const label = ((await icon.getAttribute('aria-label')) ?? 'icon button').slice(0, 40)
+      expect((await box(icon)).width, `icon button "${label}" width at 768px touch`).toBeGreaterThanOrEqual(44)
+    }
+    await page.evaluate(() => window.scrollTo(0, 0))
     await shot(page, testInfo, 'dashboard-touch-targets-de-768')
   })
+
+  for (const viewport of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+    test(`WHEN a workshop order detail renders at ${viewport.width}px with touch THEN inputs, selects and the sidebar rows are at least 44px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const order = await mockWorkshopOrderDetail(page)
+      await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
+      await expect(page.getByRole('link', { name: deWorkshop.orderHeader.callCustomer })).toBeVisible()
+      const fields = page.locator('main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):visible, main [role=combobox]:visible')
+      const count = await fields.count()
+      expect(count, 'work order detail has fields').toBeGreaterThan(0)
+      for (let index = 0; index < count; index += 1) {
+        const field = fields.nth(index)
+        const label = ((await field.getAttribute('aria-label')) ?? (await field.getAttribute('placeholder')) ?? 'field').slice(0, 40)
+        expect((await box(field)).height, `field "${label}" height at ${viewport.width}px touch`).toBeGreaterThanOrEqual(44)
+      }
+      const rows = page.locator('[data-sidebar="menu-button"]:visible')
+      const rowCount = await rows.count()
+      for (let index = 0; index < rowCount; index += 1) {
+        expect((await box(rows.nth(index))).height, `sidebar row ${index} at ${viewport.width}px touch`).toBeGreaterThanOrEqual(44)
+      }
+      await shot(page, testInfo, `workshop-order-detail-fields-touch-de-${viewport.width}`)
+    })
+  }
 })
