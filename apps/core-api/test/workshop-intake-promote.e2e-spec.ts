@@ -91,6 +91,7 @@ describe('Workshop intake promote (e2e)', () => {
         status: 'SCHEDULED',
         bayId,
         scheduledStartAt: '2026-08-21T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-08-21T09:00:00.000Z',
       })
       .expect(201);
@@ -163,6 +164,7 @@ describe('Workshop intake promote (e2e)', () => {
         status: 'SCHEDULED',
         bayId: bay.id,
         scheduledStartAt: '2026-08-21T08:30:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-08-21T09:30:00.000Z',
       })
       .expect(201);
@@ -208,6 +210,7 @@ describe('Workshop intake promote (e2e)', () => {
         status: 'SCHEDULED',
         bayId,
         scheduledStartAt: '2026-08-22T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-08-22T09:00:00.000Z',
       })
       .expect(201);

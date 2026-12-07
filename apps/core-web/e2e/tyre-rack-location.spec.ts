@@ -144,3 +144,57 @@ test.describe('AUT-2088: Kundenlager anlegen und im Einlagern-Dialog wählen', (
     expect(flowErrors.failedResponses).toEqual([])
   })
 })
+
+test.describe('AUT-2044: Bereitstellungsbehälter anlegen', () => {
+  const SERIES = DE_SETTINGS.storageLocations.series
+  const WAREHOUSE = { id: 'wh-vie-01', code: 'WH-VIE-01', name: 'Lager Wien', type: 'warehouse', children: [] }
+
+  async function fillToteForm(page: Page) {
+    await page.goto('/settings/locations')
+    await page.getByLabel(FORM.name, { exact: true }).fill('Behälter')
+    await page.getByLabel(FORM.code, { exact: true }).fill('TOTE')
+    await page.getByRole('combobox', { name: FORM.type }).click()
+    await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.staging_tote }).click()
+  }
+
+  test('WHEN a Bereitstellungsbehälter is created THEN POST sends type staging_tote and the tree lists it (de, 375)', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { created } = await mockLocations(page, [WAREHOUSE])
+    await fillToteForm(page)
+    await page.getByRole('button', { name: FORM.submit }).click()
+    await expect.poll(() => created.length).toBe(1)
+    expect(created[0]).toMatchObject({ name: 'Behälter', code: 'TOTE', type: 'staging_tote', parentId: WAREHOUSE.id })
+    const toast = page.locator('[data-sonner-toast]', { hasText: DE_SETTINGS.storageLocations.toast.created })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(page.getByText('TOTE', { exact: true })).toBeVisible()
+    await testInfo.attach('aut-2044-tote-single-created-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+
+  test('WHEN a series 1-3 is created THEN three totes TOTE-001..003 are posted and listed (de, 375)', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { created } = await mockLocations(page, [WAREHOUSE])
+    await fillToteForm(page)
+    await page.getByLabel(SERIES.toggle).check()
+    await page.getByLabel(SERIES.to, { exact: true }).fill('3')
+    await testInfo.attach('aut-2044-tote-series-form-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: SERIES.submit }).click()
+    await expect.poll(() => created.length).toBe(3)
+    expect(created.map((entry) => entry.code)).toEqual(['TOTE-001', 'TOTE-002', 'TOTE-003'])
+    expect(created.every((entry) => entry.type === 'staging_tote' && entry.parentId === WAREHOUSE.id)).toBe(true)
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Behälter angelegt: 3' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    for (const code of ['TOTE-001', 'TOTE-002', 'TOTE-003']) {
+      await expect(page.getByText(code, { exact: true })).toBeVisible()
+    }
+    await page.getByText('TOTE-001', { exact: true }).scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2044-tote-series-created-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
+  })
+})
