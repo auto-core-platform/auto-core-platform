@@ -70,15 +70,10 @@ export type WorkshopOrderRescheduleRequest = {
   bayId: string
   startIso: string
   endIso: string
-  date: string
-}
-
-export type WorkshopOrderExtendRequest = {
-  orderId: string
-  bayId: string
-  startIso: string
-  endIso: string
-  minutes: number
+  /** Target day for a move. */
+  date?: string
+  /** Keeps the start and lengthens the end instead of moving the day. */
+  extendMinutes?: number
 }
 
 export type WorkshopOrderRowActionContext = {
@@ -98,7 +93,6 @@ export type WorkshopOrderRowActionContext = {
     previousStatus?: WorkshopTaskStatus,
   ) => void | Promise<void>
   reschedule?: (request: WorkshopOrderRescheduleRequest) => void | Promise<void>
-  extend?: (request: WorkshopOrderExtendRequest) => void | Promise<void>
   undoNotes?: (orderId: string) => void | Promise<void>
   onPdfPendingChange?: (pending: boolean) => void
   /** The order's loaner booking can be cancelled from Cmd+K (same mutation as the loaner page). */
@@ -138,58 +132,36 @@ export async function runAssignWorkshopOrderMechanic(
   }
 }
 
-type ScheduleMutation = (payload: {
-  id: string
-  bayId: string
-  scheduledStartAt: string
-  scheduledEndAt: string
-}) => Promise<unknown>
-
-async function mutateSchedule(
-  payload: Parameters<ScheduleMutation>[0],
-  mutateOrder: ScheduleMutation,
+export async function runRescheduleWorkshopOrder(
+  request: WorkshopOrderRescheduleRequest,
+  mutateOrder: (payload: {
+    id: string
+    bayId: string
+    scheduledStartAt: string
+    scheduledEndAt: string
+  }) => Promise<unknown>,
   t: TFunction<'workshop'>,
 ) {
+  const next = request.extendMinutes
+    ? {
+        scheduledStartAt: request.startIso,
+        scheduledEndAt: new Date(
+          new Date(request.endIso).getTime() + request.extendMinutes * 60_000,
+        ).toISOString(),
+      }
+    : shiftScheduleToLocalDate(
+        request.startIso,
+        request.endIso,
+        request.date ?? '',
+        DEFAULT_TIME_ZONE,
+      )
+  if (!next) return
   try {
-    await mutateOrder(payload)
+    await mutateOrder({ id: request.orderId, bayId: request.bayId, ...next })
   } catch (error: unknown) {
     toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
     throw error
   }
-}
-
-export async function runRescheduleWorkshopOrder(
-  request: WorkshopOrderRescheduleRequest,
-  mutateOrder: ScheduleMutation,
-  t: TFunction<'workshop'>,
-) {
-  const next = shiftScheduleToLocalDate(
-    request.startIso,
-    request.endIso,
-    request.date,
-    DEFAULT_TIME_ZONE,
-  )
-  if (!next) return
-  await mutateSchedule({ id: request.orderId, bayId: request.bayId, ...next }, mutateOrder, t)
-}
-
-/** Keeps the start and pushes the end later; the server checks following bookings. */
-export function runExtendWorkshopOrder(
-  request: WorkshopOrderExtendRequest,
-  mutateOrder: ScheduleMutation,
-  t: TFunction<'workshop'>,
-) {
-  const end = new Date(new Date(request.endIso).getTime() + request.minutes * 60_000)
-  return mutateSchedule(
-    {
-      id: request.orderId,
-      bayId: request.bayId,
-      scheduledStartAt: request.startIso,
-      scheduledEndAt: end.toISOString(),
-    },
-    mutateOrder,
-    t,
-  )
 }
 
 export async function runUpdateWorkshopOrderTaskStatus(
@@ -372,6 +344,37 @@ export function createWorkshopOrderTyreMeasurementAction(
   }
 }
 
+const EDIT_TIMES_ACTION_ID = `${ENTITY_ACTION_IDS.workOrderReschedule}.editTimes`
+
+/** Planned and running orders: change the times on the order page or lengthen the end (start stays). */
+function buildExtendChildren(
+  row: WorkshopOrderListRow,
+  context: WorkshopOrderRowActionContext,
+  t: TFunction<'workshop'>,
+): EntityActionChild<WorkshopOrderListRow, WorkshopOrderRowActionContext>[] {
+  if (!context.reschedule || !canEditWorkshopOrderTimes(row)) return []
+  return [
+    {
+      id: EDIT_TIMES_ACTION_ID,
+      label: t('orderHeader.times.edit'),
+      run: (record, ctx) =>
+        ctx.navigate(`${workshopOrderDetailPath(record.id)}?action=${EDIT_TIMES_ACTION_ID}`),
+    },
+    ...([30, 60] as const).map((minutes) => ({
+      id: `${ENTITY_ACTION_IDS.workOrderReschedule}.plus${minutes}`,
+      label: t(`planner.extend.plus${minutes}`),
+      run: (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) =>
+        ctx.reschedule?.({
+          orderId: record.id,
+          bayId: record.bayId ?? '',
+          startIso: record.scheduledStartAt ?? '',
+          endIso: record.scheduledEndAt ?? '',
+          extendMinutes: minutes,
+        }),
+    })),
+  ]
+}
+
 function buildRescheduleChildren(
   row: WorkshopOrderListRow,
   context: WorkshopOrderRowActionContext,
@@ -411,51 +414,11 @@ function workshopOrderRescheduleAction(
     label: t('orders.list.actions.reschedule'),
     icon: Calendar,
     isAllowed: () => true,
-    isEnabled: (row) => canRescheduleWorkshopOrder(row),
-    children: (row, context) => buildRescheduleChildren(row, context),
-    run: () => {},
-  }
-}
-
-function workshopOrderExtendAction(
-  t: TFunction<'workshop'>,
-): EntityActionDefinition<WorkshopOrderListRow, WorkshopOrderRowActionContext> {
-  return {
-    id: ENTITY_ACTION_IDS.workOrderExtend,
-    kind: 'run',
-    label: t('orders.list.actions.extend'),
-    icon: Calendar,
-    isAllowed: () => true,
     isEnabled: canEditWorkshopOrderTimes,
-    children: (row, context) =>
-      !context.extend || !canEditWorkshopOrderTimes(row)
-        ? []
-        : [
-            {
-              id: `${ENTITY_ACTION_IDS.workOrderExtend}.editTimes`,
-              label: t('orderHeader.times.edit'),
-              icon: Calendar,
-              run: (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) =>
-                ctx.navigate(
-                  `${workshopOrderDetailPath(record.id)}?action=${ENTITY_ACTION_IDS.workOrderEditTimes}`,
-                ),
-            },
-            ...(['plus30', 'plus60'] as const).map((key, index) => ({
-              id: `${ENTITY_ACTION_IDS.workOrderExtend}.${key}`,
-              label: t(`planner.extend.${key}`),
-              icon: Calendar,
-              run: async (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) => {
-                if (!record.bayId || !record.scheduledStartAt || !record.scheduledEndAt) return
-                await ctx.extend?.({
-                  orderId: record.id,
-                  bayId: record.bayId,
-                  startIso: record.scheduledStartAt,
-                  endIso: record.scheduledEndAt,
-                  minutes: 30 * (index + 1),
-                })
-              },
-            })),
-          ],
+    children: (row, context) => [
+      ...buildExtendChildren(row, context, t),
+      ...buildRescheduleChildren(row, context),
+    ],
     run: () => {},
   }
 }
@@ -510,6 +473,5 @@ export function createWorkshopOrderRowActions(
       run: () => {},
     },
     workshopOrderRescheduleAction(t),
-    workshopOrderExtendAction(t),
   ]
 }

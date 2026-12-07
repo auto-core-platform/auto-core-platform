@@ -14,7 +14,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Start and end times of the order; a running order keeps its start and only gets a later end. */
 export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['times'] }) {
   const { t } = useTranslation('workshop')
-  const { open, onOpenChange: setOpen } = useActionDialogParam(ENTITY_ACTION_IDS.workOrderEditTimes)
+  const { open, onOpenChange: setOpen } = useActionDialogParam(`${ENTITY_ACTION_IDS.workOrderReschedule}.editTimes`)
   const [start, setStart] = React.useState(times.start)
   const [end, setEnd] = React.useState(times.end)
 

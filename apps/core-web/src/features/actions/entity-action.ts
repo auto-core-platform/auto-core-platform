@@ -59,8 +59,6 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskState: 'workOrder.taskState',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workOrderReschedule: 'workOrder.reschedule',
-  workOrderExtend: 'workOrder.extend',
-  workOrderEditTimes: 'workOrder.editTimes',
   workOrderUndoNotes: 'workOrder.undoNotes',
   workOrderCheckout: 'workOrder.checkout',
   workOrderOpenInvoice: 'workOrder.openInvoice',
