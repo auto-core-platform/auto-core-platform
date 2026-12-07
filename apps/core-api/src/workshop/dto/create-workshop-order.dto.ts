@@ -1,6 +1,7 @@
+import { AllowPastStartField } from './allow-past-start.decorator.js';
 import {
-  IsString,
   IsBoolean,
+  IsString,
   IsNotEmpty,
   IsInt,
   Min,
@@ -122,4 +123,7 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   blockOverrideReason?: string;
+
+  @AllowPastStartField()
+  allowPastStart?: boolean;
 }
