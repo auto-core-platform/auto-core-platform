@@ -1,3 +1,4 @@
+import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -5,6 +6,7 @@ import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
+import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -117,6 +119,23 @@ function usePickShortages(orderId: string | null, open: boolean): Map<string, st
   }, [data])
 }
 
+/** Occupying order number per tote id (other open orders only) and the free tote to preselect. */
+function useToteOccupancy(orderId: string | null, open: boolean) {
+  const { data } = useWorkshopStagingTotes(orderId, open)
+  return useMemo(() => {
+    const occupiedBy = new Map<string, string>()
+    for (const tote of data?.totes ?? []) {
+      if (tote.occupiedByOrderNumber) occupiedBy.set(tote.id, tote.occupiedByOrderNumber)
+    }
+    return { occupiedBy, suggestedId: data?.suggestedLocationId ?? null }
+  }, [data])
+}
+
+function getOccupyingOrder(error: unknown): string {
+  const orderNumber = getErrorBody(error)?.orderNumber
+  return typeof orderNumber === 'string' ? orderNumber : ''
+}
+
 function PickLineShortage({ qty }: { qty: string | undefined }) {
   const { t } = useTranslation('workshop')
   if (!qty) return null
@@ -211,6 +230,7 @@ function WorkshopOrderPickDrawerBody({
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
   const shortageByLineId = usePickShortages(orderId, open)
+  const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
@@ -237,6 +257,12 @@ function WorkshopOrderPickDrawerBody({
   )
   const [formError, setFormError] = useState<string | null>(null)
   const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
+
+  useEffect(() => {
+    if (suggestedToteId) {
+      setSelectedStagingLocationId((current) => current ?? suggestedToteId)
+    }
+  }, [suggestedToteId])
 
   const stagingTotes = useMemo(
     () => (locations ?? []).filter((location) => location.type === 'staging_tote'),
@@ -357,9 +383,15 @@ function WorkshopOrderPickDrawerBody({
           items,
         },
       })
+      queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(t('pick.drawer.success'))
       onOpenChange(false)
     } catch (error) {
+      if (getErrorStatus(error) === 409 && getErrorCode(error) === 'STAGING_TOTE_OCCUPIED') {
+        setFormError(t('pick.drawer.toteOccupiedError', { order: getOccupyingOrder(error) }))
+        queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
+        return
+      }
       handlePickFailure({
         error,
         orderId,
@@ -482,6 +514,8 @@ function WorkshopOrderPickDrawerBody({
                         <CommandItem
                           key={location.id}
                           value={`${location.code} ${location.name}`}
+                          disabled={occupiedByTote.has(location.id)}
+                          className='max-md:min-h-11'
                           onSelect={() => {
                             setSelectedStagingLocationId(location.id)
                             setIsTotePopoverOpen(false)
@@ -495,6 +529,11 @@ function WorkshopOrderPickDrawerBody({
                             )}
                           />
                           <span className='truncate'>{location.code} - {location.name}</span>
+                          {occupiedByTote.has(location.id) ? (
+                            <Badge variant='outline' className='ml-auto shrink-0' data-testid='pick-tote-occupied'>
+                              {t('pick.drawer.toteOccupied', { order: occupiedByTote.get(location.id) })}
+                            </Badge>
+                          ) : null}
                         </CommandItem>
                       ))}
                     </CommandGroup>

@@ -8819,6 +8819,24 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -8845,6 +8863,15 @@
             "required": false,
             "in": "query",
             "description": "Field name to sort by",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -8921,10 +8948,37 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
             "description": "Same search as the workshop order list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -9323,6 +9377,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/staging-totes": {
+      "get": {
+        "operationId": "WorkshopController_getStagingTotes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staging totes of the active site, occupied ones named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagingTotesResponseDto"
                 }
               }
             }
@@ -39621,6 +39706,51 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "WorkshopStagingToteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occupiedByOrderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "occupiedByOrderNumber"
+        ]
+      },
+      "WorkshopStagingTotesResponseDto": {
+        "type": "object",
+        "properties": {
+          "totes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagingToteDto"
+            }
+          },
+          "suggestedLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "totes",
+          "suggestedLocationId"
         ]
       },
       "PickWorkshopPartsLineDto": {

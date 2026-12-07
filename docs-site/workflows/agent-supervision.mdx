@@ -12,10 +12,10 @@ Ist die Kennzeichnung aus, leitet die Route zur Startseite um — diese Seite gi
     Seitenleiste → **Agentenüberwachung**.
   </Step>
   <Step title="Genehmigungen prüfen">
-    Auf dem Tab **Genehmigungen** filtern Sie mit **Nur ausstehend**. Öffnen Sie einen Vorschlag, um Ziel, Betrag und Richtlinien-Stufe zu sehen.
+    Auf dem Tab **Genehmigungen** filtert **Nur ausstehend** den gesamten Mandanten, nicht nur den aktuellen Standort. **Alle Status anzeigen** hebt den Filter auf. Die Karte trägt einen lesbaren Titel (zum Beispiel **Position zu … hinzufügen** oder **Werkstattauftrag anlegen**). Darunter verlinken **Auftrags-Nr.**, **Kunde** und **Fahrzeug** den Datensatz. Fehlt ein Wert, steht **Auftrags-Nr. nicht gesetzt**, **Kunde nicht gesetzt** oder **Fahrzeug nicht gesetzt**. Ein Vorschlag eines anderen Standorts nennt **Standort** und **Nur in „…“ genehmigbar – Standort wechseln**; **Genehmigen** bleibt dort aus, bis Sie den Standort wechseln.
   </Step>
   <Step title="Genehmigen oder ablehnen">
-    Genehmigen Sie, damit die Plattform die vorgeschlagene Aktion ausführt. Lehnen Sie mit Begründung ab, wenn der Vorschlag falsch oder unsicher ist.
+    Genehmigen Sie, damit die Plattform die vorgeschlagene Aktion ausführt. Lehnen Sie mit Begründung ab, wenn der Vorschlag falsch oder unsicher ist. Positionen desselben Auftrags stehen unter **Positionen für …** mit **Alle genehmigen** und der Anzahl. Die Auswahlleiste bietet **Genehmigen** und **Auswahl genehmigen** mit der Anzahl. Schlägt ein Teil fehl, bleiben die Karten sichtbar mit **Nicht genehmigt:** und dem Grund (zum Beispiel **Auftrag wurde inzwischen geändert – bitte prüfen** oder **Nur manuell durchführbar**). Der Toast nennt **… genehmigt, … fehlgeschlagen**. Über **Strg+K**: **Vorschläge sammel-genehmigen** und **Auswahl aufheben**. Der Status fehlgeschlagener Zeilen ist **Fehlgeschlagen**.
   </Step>
   <Step title="In Aktivitäten nachvollziehen">
     Nutzen Sie die Tabs **Aktivitäten** und **Entscheidungs-Schatten**, um ausgeführte und im Schattenmodus simulierte Läufe nachzuverfolgen. Filtern Sie nach Aktion oder **Trace-ID**; **Trace-ID kopieren** hilft beim Support-Handoff.
@@ -31,7 +31,7 @@ Das Banner weist darauf hin, dass **HUMAN_ONLY**-Aktionen manuell ausgeführt we
     Rollen **OWNER**, **ADMIN** und **ADVISOR**, wenn die Feature-Kennzeichnung aktiv ist. Techniker und rein verkaufsorientierte Rollen sehen das Modul nicht.
   </Accordion>
   <Accordion title="API-Schlüssel vs. Agenten">
-    Mandanten-[API-Schlüssel](/settings/api-keys) sind schreibgeschützter HTTP-Zugriff für Integrationen. Agentenüberwachung ist davon getrennt.
+    Mandanten-[API-Schlüssel](/settings/api-keys) sind HTTP-Zugriff mit den gewählten Bereichen, einschließlich **Termine (schreiben)**, wenn der Mandant das freigeschaltet hat. [Webhooks](/settings/webhooks) sind davon getrennt. Die Agentenüberwachung ist keines von beiden.
   </Accordion>
   <Accordion title="Schreibende Agenten-Tools (MCP)">
     Externe Agenten mit MCP-Schreibtools sollten zuerst mit `dry_run: true` simulieren (Vorschau ohne Persistenz), danach ohne Dry-Run ausführen oder einen Genehmigungsvorschlag auslösen. Die Plattform blockiert Nebenwirkungen wie E-Mail-Versand während eines Dry-Runs.

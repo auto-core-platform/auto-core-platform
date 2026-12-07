@@ -511,6 +511,12 @@
     "tyre": {
       "urgent": "Dringend",
       "open": "Reifensatz {{label}} öffnen"
+    },
+    "extend": {
+      "trigger": "Ende von {{order}} ändern",
+      "plus30": "+30 Min",
+      "plus60": "+1 Std",
+      "untilClose": "Bis Betriebsschluss"
     }
   },
   "resumeWaitingTasks": {
@@ -556,6 +562,8 @@
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
+      "toteOccupied": "belegt: {{order}}",
+      "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
@@ -608,7 +616,7 @@
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
-        "reschedule": "Termin verschieben"
+        "reschedule": "Termin ändern"
       },
       "columns": {
         "orderNo": "Auftragsnr.",
@@ -729,7 +737,12 @@
     "vin": "FIN",
     "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
-    "fuel": "Tankfüllung"
+    "fuel": "Tankfüllung",
+    "times": {
+      "edit": "Zeit ändern",
+      "invalid": "Ende muss nach dem Start liegen",
+      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -2126,5 +2139,18 @@
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
     "recipient": "Empfänger"
+  },
+  "dashboard": {
+    "addWidget": "Widget hinzufügen",
+    "pickSourceTitle": "Widget hinzufügen",
+    "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
+    "pickSourceEmpty": "Keine Quelle verfügbar.",
+    "templates": {
+      "workshopToday": "Heute geplant",
+      "workshopReady": "Fertig zur Abholung",
+      "workshopOverdue": "Überfällig",
+      "workshopByStatus": "Aufträge nach Status",
+      "purchaseBillsOpen": "Offene Eingangsrechnungen"
+    }
   }
 }

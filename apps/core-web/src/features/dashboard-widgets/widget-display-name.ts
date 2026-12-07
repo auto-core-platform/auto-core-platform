@@ -108,6 +108,7 @@ export function resolveDashboardWidgetDisplayName(
   source: DashboardWidgetTableSource,
   t: TFunction<'common'>,
 ): string {
+  if (widget.templateKey) return t(`dashboard.templates.${widget.templateKey}`, { ns: 'workshop' })
   const variant = detectBuiltInVariant(widget)
   if (!variant) {
     return widget.name

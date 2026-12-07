@@ -231,9 +231,9 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText('4')).toBeVisible()
-    await expect(page.getByText('7')).toBeVisible()
-    await expect(page.getByText('11')).toBeVisible()
+    await expect(page.getByText('4', { exact: true })).toBeVisible()
+    await expect(page.getByText('7', { exact: true })).toBeVisible()
+    await expect(page.getByText('11', { exact: true })).toBeVisible()
 
     await page
       .locator('.cursor-pointer')

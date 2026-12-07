@@ -14,6 +14,7 @@ describe('computePickerlDue', () => {
       expected: {
         status: 'UNKNOWN',
         due_month: null,
+        warningCode: 'FIRST_REGISTRATION_MISSING',
       },
     },
     {
@@ -239,5 +240,42 @@ describe('computePickerlDue', () => {
       (warning) => warning.code === 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
     );
     expect(austausch?.message).toContain('2024-04');
+  });
+
+  it('computes the due month from the latest inspection without Erstzulassung', () => {
+    const result = computePickerlDue(
+      { first_registration_date: null },
+      [
+        {
+          inspected_on: '2025-05-10',
+          plaketten_valid_until_year: 2026,
+          plaketten_valid_until_month: 5,
+        },
+      ],
+      new Date('2026-01-15T12:00:00.000Z'),
+    );
+
+    expect(result.due_month).toBe('2026-05');
+    expect(result.status).toBe('OK');
+    expect(
+      result.warnings.some((w) => w.code === 'FIRST_REGISTRATION_MISSING'),
+    ).toBe(false);
+  });
+
+  it('marks a vehicle without Erstzulassung overdue past the tolerance window', () => {
+    const result = computePickerlDue(
+      { first_registration_date: undefined },
+      [
+        {
+          inspected_on: '2023-05-10',
+          plaketten_valid_until_year: 2024,
+          plaketten_valid_until_month: 5,
+        },
+      ],
+      new Date('2026-01-15T12:00:00.000Z'),
+    );
+
+    expect(result.due_month).toBe('2024-05');
+    expect(result.status).toBe('OVERDUE');
   });
 });
