@@ -8,6 +8,8 @@ import { ReceivablesService } from './receivables/receivables.service.js';
 import { DunningEnabledGuard } from './dunning/dunning-enabled.guard.js';
 import { DunningSettingsController } from './dunning/dunning-settings.controller.js';
 import { DunningSettingsService } from './dunning/dunning-settings.service.js';
+import { DunningProposalController } from './dunning/proposal/dunning-proposal.controller.js';
+import { DunningProposalService } from './dunning/proposal/dunning-proposal.service.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
 
 @Global()
@@ -16,12 +18,14 @@ import { AccountingExportModule } from './accounting-export/accounting-export.mo
   controllers: [
     FinanceController,
     DunningSettingsController,
+    DunningProposalController,
     ReceivablesController,
   ],
   providers: [
     FinanceService,
     CostBearerPayerService,
     DunningSettingsService,
+    DunningProposalService,
     DunningEnabledGuard,
     ReceivablesService,
   ],

@@ -1828,6 +1828,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningProposalController_proposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -10330,6 +10346,46 @@ export interface components {
         UpdateDunningSettingsDto: {
             b2b_flat_fee_enabled?: boolean;
             levels: components["schemas"]["DunningLevelInputDto"][];
+        };
+        DunningProposalPositionDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            invoiceDate: string;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            dueDate: string;
+            daysOverdue: number;
+            /** @description Level of this position. */
+            level: number;
+            /** @description Decimal string, EUR. */
+            outstanding: string;
+            /** @description Proposal value only: no VAT, never part of outstanding. */
+            fee: string;
+        };
+        DunningProposalNoticeDto: {
+            customerId: string;
+            customerName: string;
+            customerType: string;
+            /** @description Highest position level. */
+            level: number;
+            outstandingTotal: string;
+            /** @description Position fees plus the notice fee; shown apart. */
+            feeTotal: string;
+            /** @description Customer has an overpayment (no offsetting). */
+            hasCredit: boolean;
+            positions: components["schemas"]["DunningProposalPositionDto"][];
+        };
+        DunningPaymentTermMissingDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            customerId: string;
+        };
+        DunningProposalDto: {
+            /** @description Reference day, YYYY-MM-DD (Europe/Vienna). */
+            referenceDay: string;
+            legalEntityId: string;
+            notices: components["schemas"]["DunningProposalNoticeDto"][];
+            paymentTermMissing: components["schemas"]["DunningPaymentTermMissingDto"][];
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -21755,6 +21811,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningProposalController_proposal: {
+        parameters: {
+            query: {
+                /** @description Customers deselected in the proposal (comma separated). */
+                excludeCustomerIds?: string[];
+                /** @description Invoices deselected in the proposal (comma separated). */
+                excludeInvoiceIds?: string[];
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningProposalDto"];
                 };
             };
         };
