@@ -47,7 +47,7 @@ export function AddRevenueGroupDialog() {
         try {
             await createMutation.mutateAsync({
                 name: formData.get("name") as string,
-                tax_rate: taxRate,
+                tax_rate: parseFloat(String(taxRate)),
                 account_number: formData.get("account_number") as string,
                 is_default: formData.get("is_default") === "on",
             })
