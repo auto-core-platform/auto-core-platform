@@ -41,6 +41,57 @@ export function parseShardOption(args) {
   return { index, count };
 }
 
+export function normalizeE2eSuiteKey(filePath) {
+  const normalized = filePath.replaceAll('\\', '/');
+  const idx = normalized.lastIndexOf('/test/');
+  if (idx >= 0) {
+    return normalized.slice(idx + 1);
+  }
+  return normalized;
+}
+
+/**
+ * Assigns backend E2E suites across `shard.count` shards using deterministic LPT greedy
+ * bin-packing so heavy suites land on separate shards.
+ */
+export function assignBalancedE2eShard(testFiles, shard, weights = {}, defaultWeight = 4) {
+  if (!shard) {
+    return [...testFiles];
+  }
+
+  const sorted = [...testFiles].sort((a, b) => {
+    const ka = normalizeE2eSuiteKey(a);
+    const kb = normalizeE2eSuiteKey(b);
+    const wa = weights[ka] ?? defaultWeight;
+    const wb = weights[kb] ?? defaultWeight;
+    if (wb !== wa) return wb - wa;
+    return ka.localeCompare(kb);
+  });
+
+  const bins = Array.from({ length: shard.count }, () => ({ load: 0, files: [] }));
+  for (const file of sorted) {
+    let bestIdx = 0;
+    for (let i = 1; i < bins.length; i += 1) {
+      if (bins[i].load < bins[bestIdx].load) {
+        bestIdx = i;
+      }
+    }
+    bins[bestIdx].files.push(file);
+    bins[bestIdx].load += weights[normalizeE2eSuiteKey(file)] ?? defaultWeight;
+  }
+
+  return bins[shard.index - 1]?.files ?? [];
+}
+
+export function parseDbUrlsOption(args = [], env = process.env) {
+  const flag = args.find((arg) => arg.startsWith('--db-urls='));
+  const raw = flag ? flag.slice('--db-urls='.length) : (env.E2E_DATABASE_URLS ?? '');
+  return raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 export function buildListTestsArgs(shard = null) {
   const jestPath = path.resolve(apiDirectory, '../../node_modules/jest/bin/jest.js');
   return [

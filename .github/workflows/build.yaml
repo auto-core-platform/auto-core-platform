@@ -31,8 +31,41 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Classify Changed Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      docker: ${{ steps.filter.outputs.docker }}
+      infra: ${{ steps.filter.outputs.infra }}
+      api_contract_code: ${{ steps.filter.outputs.api_contract_code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+
+      - name: Classify changed files
+        id: filter
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${BASE_REF}" ]; then
+            git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          fi
+          node .github/scripts/ci-path-filter.mjs
+
   api-contract:
     name: API Contract and Schema Guards
+    needs: [changes]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,10 +78,19 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
 
       - name: Install workspace dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
         run: |
           for i in 1 2 3; do
             npm ci && exit 0
@@ -103,6 +145,9 @@ jobs:
       - name: Verify gate-override script (unit tests)
         run: npm run gate-override:verify:test
 
+      - name: Verify CI path filter script (unit tests)
+        run: npm run ci-path-filter:test
+
       - name: Verify CODEOWNERS critical path coverage
         run: |
           node .github/scripts/check-codeowners-coverage.mjs
@@ -130,22 +175,36 @@ jobs:
 
       # The PR body checks (Risk line, UI screenshots) run in pr-body.yaml.
 
+      - name: Restore Prisma Client
+        if: needs.changes.outputs.api_contract_code == 'true'
+        id: prisma-client
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.prisma
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
+
       - name: Generate Prisma Client
+        if: needs.changes.outputs.api_contract_code == 'true' && steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
 
       - name: Verify backend ESM source contract
+        if: needs.changes.outputs.api_contract_code == 'true'
         run: npm run check:esm --workspace=core-api
 
       - name: Verify backend OpenAPI contract is up to date
+        if: needs.changes.outputs.api_contract_code == 'true'
         run: npm run openapi:check --workspace=core-api
 
       - name: Verify frontend generated API types are up to date
+        if: needs.changes.outputs.api_contract_code == 'true'
         run: npm run api:types:check --workspace=core-web
 
       - name: Verify frontend API calls exist in OpenAPI spec
+        if: needs.changes.outputs.api_contract_code == 'true'
         run: npm run api:routes:check --workspace=core-web
 
       - name: Verify backend/frontend contract alignment
+        if: needs.changes.outputs.api_contract_code == 'true'
         run: |
           node - <<'NODE'
           const fs = require('node:fs')
@@ -295,6 +354,8 @@ jobs:
 
   backend:
     name: Backend Lint, Typecheck and Build
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -307,10 +368,29 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
+
       - name: Install workspace dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
 
+      - name: Restore Prisma Client
+        id: prisma-client
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.prisma
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
+
       - name: Generate Prisma Client
+        if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
 
       - name: Verify tenant restore manifest
@@ -325,6 +405,8 @@ jobs:
         run: npm run lint:prisma-tenant --workspace=core-api
 
       - name: Lint backend
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npm run lint --workspace=core-api
 
       - name: Typecheck backend specs
@@ -342,8 +424,10 @@ jobs:
 
   backend-unit:
     name: Backend Unit Tests (shard ${{ matrix.shard }}/2)
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -356,21 +440,47 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
 
       - name: Install workspace dependencies
-        run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Restore Prisma Client
+        id: prisma-client
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.prisma
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
 
       - name: Generate Prisma Client
+        if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
+
+      - name: Restore Jest cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/core-api/.jest-cache
+          key: jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-${{ github.run_id }}
+          restore-keys: |
+            jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json') }}-
+            jest-unit-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
 
       - name: Run unit tests in parallel
         # No Postgres service: no unit spec opens a database connection.
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auto_core_test
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npm test --workspace=core-api -- --ci --maxWorkers=2 --shard=${{ matrix.shard }}/2 --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
+        run: npm test --workspace=core-api -- --ci --maxWorkers=4 --cacheDirectory .jest-cache --shard=${{ matrix.shard }}/2 --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
 
       - name: Run timing-sensitive unit tests serially
         if: matrix.shard == 1
@@ -378,10 +488,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auto_core_test
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npm test --workspace=core-api -- --ci --runInBand --testPathPatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
+        run: npm test --workspace=core-api -- --ci --runInBand --cacheDirectory .jest-cache --testPathPatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
 
   backend-e2e:
     name: Backend E2E Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     # Official Playwright image (see frontend-e2e): no apt-get at job time. Inside a job container the
     # Postgres service is reached by its service name, not localhost. The image is required, not just
@@ -422,8 +534,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
 
       - name: Restore workspace dependencies
         id: node-modules
@@ -442,12 +552,28 @@ jobs:
         if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      - name: Restore Prisma Client
+        id: prisma-client
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.prisma
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
+
       - name: Generate Prisma Client
-        # Unconditional: the cached node_modules tree may hold a client built from another schema.
+        if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
 
+      - name: Restore Jest E2E cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/core-api/.jest-cache
+          key: jest-e2e-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-${{ github.run_id }}
+          restore-keys: |
+            jest-e2e-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'apps/core-api/package.json', 'apps/core-api/tsconfig*.json', 'apps/core-api/test/jest-e2e.json') }}-
+            jest-e2e-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-
+
       - name: Run E2E tests
-        # Each shard has its own Postgres service, so shards never share a database.
+        # Each shard clones 2 isolated databases inside its own Postgres service to run 2 E2E batches in parallel.
         timeout-minutes: 15
         env:
           DATABASE_URL: postgresql://postgres:postgres@postgres:5432/auto_core_test
@@ -455,6 +581,8 @@ jobs:
           DOCUMENT_BRANDING_VISUAL_ARTIFACT_DIR: ${{ runner.temp }}/document-branding-visual-fixtures
         run: |
           npm exec --workspace=core-api -- prisma migrate deploy
+          E2E_DATABASE_URLS=$(node apps/core-api/scripts/prepare-e2e-dbs.mjs --count=2)
+          export E2E_DATABASE_URLS
           npm run test:e2e:ci --workspace=core-api -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload document branding visual fixtures
@@ -469,14 +597,29 @@ jobs:
   pdf-worker-image:
     # Builds the production pdf-worker target (not host npm test only).
     name: PDF Worker Image (Node pin + Playwright smoke)
+    needs: [changes]
+    if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
+      - name: Expose GitHub Actions cache runtime for BuildKit
+        uses: crazy-max/ghaction-github-runtime@878d8b7a6623bf7103d29f99dc61bf060c1253a5 # v4.1.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Build pdf-worker image
-        run: docker build -f apps/core-api/Dockerfile --target worker -t acp-pdf-worker:ci .
+        run: |
+          docker buildx build --load \
+            -f apps/core-api/Dockerfile \
+            --target worker \
+            -t acp-pdf-worker:ci \
+            --cache-from type=gha,scope=core-api-worker \
+            --cache-to type=gha,mode=max,scope=core-api-worker \
+            .
 
       - name: Verify pinned Node runtime in image
         run: docker run --rm acp-pdf-worker:ci verify-pdf-worker-node.sh
@@ -494,57 +637,95 @@ jobs:
           fi
 
       - name: Build api image
-        run: docker build -f apps/core-api/Dockerfile --target api -t acp-api:ci .
+        run: |
+          docker buildx build --load \
+            -f apps/core-api/Dockerfile \
+            --target api \
+            -t acp-api:ci \
+            --cache-from type=gha,scope=core-api-api \
+            --cache-from type=gha,scope=core-api-worker \
+            --cache-to type=gha,mode=max,scope=core-api-api \
+            .
 
       - name: Verify Node 26 in api image
         run: docker run --rm acp-api:ci node -e "const v = process.versions.node; console.log('api node -v:', v); if (!v.startsWith('26.')) process.exit(1);"
 
   backend-gate:
-    # Aggregator: keeps the original required-check name and passes only when every backend job passed.
+    # Aggregator: keeps the original required-check name and passes only when every required backend job passed.
     name: Backend Build and Test
-    needs: [backend, backend-unit, backend-e2e, pdf-worker-image]
+    needs: [changes, backend, backend-unit, backend-e2e, pdf-worker-image]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require every backend job to pass
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          NEED_BACKEND: ${{ needs.changes.outputs.backend }}
+          NEED_DOCKER: ${{ needs.changes.outputs.docker }}
           LINT_BUILD: ${{ needs.backend.result }}
           UNIT: ${{ needs.backend-unit.result }}
           E2E: ${{ needs.backend-e2e.result }}
           PDF_WORKER_IMAGE: ${{ needs.pdf-worker-image.result }}
         run: |
+          echo "changes: $CHANGES_RESULT (need_backend=$NEED_BACKEND, need_docker=$NEED_DOCKER)"
           echo "backend (lint, typecheck, build): $LINT_BUILD"
           echo "backend-unit: $UNIT"
           echo "backend-e2e: $E2E"
           echo "pdf-worker-image: $PDF_WORKER_IMAGE"
-          test "$LINT_BUILD" = success && test "$UNIT" = success && test "$E2E" = success && test "$PDF_WORKER_IMAGE" = success
+          test "$CHANGES_RESULT" = success
+          case "$NEED_BACKEND" in
+            true) test "$LINT_BUILD" = success && test "$UNIT" = success && test "$E2E" = success ;;
+            false) test "$LINT_BUILD" = skipped && test "$UNIT" = skipped && test "$E2E" = skipped ;;
+            *) echo "Unexpected need_backend value: '$NEED_BACKEND'"; exit 1 ;;
+          esac
+          case "$NEED_DOCKER" in
+            true) test "$PDF_WORKER_IMAGE" = success ;;
+            false) test "$PDF_WORKER_IMAGE" = skipped ;;
+            *) echo "Unexpected need_docker value: '$NEED_DOCKER'"; exit 1 ;;
+          esac
 
   frontend-unit:
     # Lint, build and Vitest. Runs in parallel with frontend-e2e; the `frontend` job below is the
     # required check that aggregates both.
-    name: Frontend Lint, Build and Unit Tests
+    name: Frontend Lint, Build and Unit Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ matrix.shard == 1 && 0 || 1 }}
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
 
       - name: Install workspace dependencies
-        run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Runner CPU count
         run: echo "vCPUs=$(nproc)"
 
       - name: Restore ESLint cache
+        if: matrix.shard == 1
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/core-web/node_modules/.cache/eslint/
@@ -553,34 +734,46 @@ jobs:
             eslint-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/core-web/eslint.config.js', 'apps/core-web/eslint-*-i18n.config.js', 'apps/core-web/eslint-i18n-shared.config.js') }}-
 
       - name: Lint frontend
+        if: matrix.shard == 1
         run: npm run lint --workspace=core-web
 
       - name: Verify DE/EN locale keys
+        if: matrix.shard == 1
         run: npm run i18n:check
 
       - name: Verify i18n key check script (unit tests)
+        if: matrix.shard == 1
         run: npm run i18n:check:test
 
       - name: Verify public error code i18n coverage
+        if: matrix.shard == 1
         run: npm run error-codes:check
 
       - name: Verify public error code check script (unit tests)
+        if: matrix.shard == 1
         run: npm run error-codes:check:test
 
       - name: Build frontend
+        if: matrix.shard == 1
         # PR workflow uses this build for compile-time validation only.
         # It intentionally does not inject production VITE_* runtime values.
         run: npm run build --workspace=core-web
 
       - name: Verify frontend build chunk manifest
+        if: matrix.shard == 1
         run: npm run build:verify-chunks
 
       - name: Verify build chunk manifest script (unit tests)
+        if: matrix.shard == 1
         run: npm run build:verify-chunks:test
+
+      - name: Verify startup bundle size against baseline
+        if: matrix.shard == 1
+        run: npm test --workspace=core-web -- --project=scripts scripts/check-startup-bundle.test.ts
 
       - name: Verify interaction guard baselines did not grow
         # The vitest guards (run below) fail on new and stale violations; this step fails on baseline growth.
-        if: github.event_name == 'pull_request'
+        if: matrix.shard == 1 && github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -600,20 +793,21 @@ jobs:
           run_guardrail_judges interaction-baselines
 
       - name: Verify interaction baseline check script (unit tests)
+        if: matrix.shard == 1
         run: npm run interaction-baselines:check:test
 
       - name: Run frontend unit tests
-        run: npm test --workspace=core-web
+        run: npm test --workspace=core-web -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   frontend-e2e:
-    # Playwright UI smoke, split into shards that run in parallel on separate runners. The suite runs
-    # against a production bundle built with the E2E flags baked in: `npm run test:e2e` builds it, then
-    # serves it with `vite preview`. No API/Postgres: the flags make the app skip auth.
+    # Playwright UI smoke, split into 4 LPT-balanced shards that run in parallel on separate runners.
+    # The suite runs against a production bundle built with the E2E flags baked in: `run-ui-smoke.sh`
+    # builds it, serves it with `vite preview`, and merges `--last-failed` retries via blob-report.
     name: Frontend UI Smoke (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [changes]
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    # A shard run takes ~15 min. run-ui-smoke.sh retries a failed first attempt once, so the job
-    # needs room for two runs; at 20 min the retry was cut off and the shard ended "cancelled".
-    timeout-minutes: 35
+    timeout-minutes: 25
     # Official Playwright image: Chromium and its system libraries are preinstalled, so the job never
     # runs apt-get (the Azure apt mirror stalled shards for ~10 min). The tag must match the
     # playwright version in package-lock.json (enforced by check-playwright-docker-version.spec.ts).
@@ -626,7 +820,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -635,11 +829,20 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
 
       - name: Install workspace dependencies
-        run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Runner CPU count
         run: echo "vCPUs=$(nproc)"
@@ -667,23 +870,33 @@ jobs:
 
   frontend:
     # Aggregating job. It keeps the required check name "Frontend Build, Lint and UI Smoke" and passes
-    # only when every frontend job above (all E2E shards included) passed.
+    # only when every required frontend job above (all E2E shards included) passed.
     name: Frontend Build, Lint and UI Smoke
-    needs: [frontend-unit, frontend-e2e]
+    needs: [changes, frontend-unit, frontend-e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require every frontend job to pass
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          NEED_FRONTEND: ${{ needs.changes.outputs.frontend }}
           UNIT_RESULT: ${{ needs.frontend-unit.result }}
           E2E_RESULT: ${{ needs.frontend-e2e.result }}
         run: |
+          echo "changes: $CHANGES_RESULT (need_frontend=$NEED_FRONTEND)"
           echo "Lint, build and unit tests: $UNIT_RESULT"
           echo "UI smoke shards: $E2E_RESULT"
-          test "$UNIT_RESULT" = "success" && test "$E2E_RESULT" = "success"
+          test "$CHANGES_RESULT" = success
+          case "$NEED_FRONTEND" in
+            true) test "$UNIT_RESULT" = "success" && test "$E2E_RESULT" = "success" ;;
+            false) test "$UNIT_RESULT" = "skipped" && test "$E2E_RESULT" = "skipped" ;;
+            *) echo "Unexpected need_frontend value: '$NEED_FRONTEND'"; exit 1 ;;
+          esac
 
   infrastructure:
     name: Terraform Infrastructure Validation
+    needs: [changes]
+    if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -736,12 +949,22 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Restore workspace dependencies
+        # Read-only restore: never save an `--ignore-scripts` tree into the shared node_modules cache.
+        if: steps.override.outputs.skip != 'true'
+        id: node-modules
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
 
       - name: Install workspace dependencies
         # Fallow resolves imports and tsconfig chains through node_modules; lifecycle scripts are not needed.
-        if: steps.override.outputs.skip != 'true'
+        if: steps.override.outputs.skip != 'true' && steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Fallow audit
