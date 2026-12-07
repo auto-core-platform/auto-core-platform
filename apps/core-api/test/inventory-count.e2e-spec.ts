@@ -29,7 +29,11 @@ type CountBody = {
   lines: {
     id: string;
     sku: string;
+    unitCost: string | null;
+    unitCostSource: string | null;
     expectedQtySnapshot: string | null;
+    onHandAtCount: string | null;
+    bookingDifference: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
     entries: { quantity: string }[];
@@ -233,6 +237,96 @@ describe('Inventory count (e2e)', () => {
     );
   });
 
+  it('AUT-2113: the difference is booked with cost_basis and value_source, and the line shows exactly that value', async () => {
+    const completed = await countedAndCompleted(8);
+    const preview = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((preview.body as CountBody).lines[0]).toMatchObject({
+      unitCost: '4.5',
+      unitCostSource: 'AVG',
+    });
+
+    await act(completed.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].cost_basis?.toString()).toBe('4.5');
+    expect(rows[0].value_source).toBe('AVG');
+    const posted = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((posted.body as CountBody).lines[0]).toMatchObject({
+      unitCost: '4.5',
+      unitCostSource: 'AVG',
+    });
+  });
+
+  it('AUT-2113: a plus difference is booked with cost_basis and value_source and enters the average valuation', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 12);
+    await act(created.id, 'complete', 200);
+    const valuation = () =>
+      createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryValuation.findFirstOrThrow({
+        where: { catalog_item_id: itemId },
+      });
+    const before = await valuation();
+
+    await act(created.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('2');
+    expect(rows[0].cost_basis?.toString()).toBe('4.5');
+    expect(rows[0].value_source).toBe('AVG');
+    const after = await valuation();
+    expect(Number(after.valued_quantity)).toBe(
+      Number(before.valued_quantity) + 2,
+    );
+    expect(Number(after.average_unit_cost)).toBe(4.5);
+  });
+
+  it('AUT-2113: an article without average or last cost refuses posting with INVENTORY_COUNT_POSTING_NO_VALUATION and books nothing', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    await tenantPrisma.catalogItem.update({
+      where: { id: itemId },
+      data: { cost_price: null },
+    });
+    await tenantPrisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: binId,
+        quantity_on_hand: 10,
+      },
+    });
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 8);
+    await act(created.id, 'complete', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_POSTING_NO_VALUATION',
+      sku: 'COUNT-PART-001',
+      locationCode: 'BIN-COUNT-1',
+    });
+    expect(await countAdjustments()).toHaveLength(0);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('10');
+  });
+
   it('scenario 2: 3 received after the entry and before posting, posting still writes -2', async () => {
     const completed = await countedAndCompleted(8);
     await receive(3);
@@ -240,6 +334,73 @@ describe('Inventory count (e2e)', () => {
     await act(completed.id, 'post', 200);
 
     await expectSingleMinusTwoPosting('11');
+  });
+
+  async function preview(
+    id: string,
+    expected: number,
+    authorization = `Bearer ${adminToken}`,
+  ) {
+    return http()
+      .get(`/api/inventory-counts/${id}/posting-preview`)
+      .set('Authorization', authorization)
+      .expect(expected);
+  }
+
+  it('AUT-2112: a receipt after opening is counted: difference 0 and nothing to post, before and after posting', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await receive(2);
+    await enter(created.id, opened.lines[0].id, 12);
+    const completed = await act(created.id, 'complete', 200);
+
+    expect(completed.lines[0]).toMatchObject({
+      expectedQtySnapshot: '10',
+      onHandAtCount: '12',
+      bookingDifference: '0',
+    });
+    const before = await preview(created.id, 200);
+    expect(before.body).toEqual({ positionCount: 0, totalValue: '0' });
+
+    const posted = await act(created.id, 'post', 200);
+
+    expect(posted.lines[0]).toMatchObject({
+      onHandAtCount: '12',
+      bookingDifference: '0',
+    });
+    expect(await countAdjustments()).toHaveLength(0);
+  });
+
+  it('AUT-2112: preview and posted line show the booked difference and write nothing', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await preview(created.id, 409);
+    await receive(2);
+    await enter(created.id, opened.lines[0].id, 8);
+    const completed = await act(created.id, 'complete', 200);
+
+    expect(completed.lines[0].bookingDifference).toBe('-4');
+    const before = await preview(created.id, 200);
+    expect(before.body).toEqual({ positionCount: 1, totalValue: '-18' });
+    expect(await countAdjustments()).toHaveLength(0);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('12');
+
+    const posted = await act(created.id, 'post', 200);
+
+    expect(posted.lines[0].bookingDifference).toBe('-4');
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-4');
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('8');
+  });
+
+  it('AUT-2112: the preview is stock.adjust only', async () => {
+    const completed = await countedAndCompleted(8);
+    const sales = await memberBearer(TenantMemberRole.SALES);
+
+    await preview(completed.id, 403, sales);
   });
 
   it('scenario 3: a recount keeps both entries and the line shows the latest', async () => {
@@ -607,7 +768,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
-  it('answers 404 and changes nothing for a count of another site on open, cancel, complete and post', async () => {
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post and preview', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -643,6 +804,7 @@ describe('Inventory count (e2e)', () => {
     await act(foreign[0].id, 'cancel', 404);
     await act(foreign[1].id, 'complete', 404);
     await act(foreign[2].id, 'post', 404);
+    await preview(foreign[2].id, 404);
 
     const after = await tenantPrisma.inventoryCount.findMany({
       where: { site_id: otherSite.id },
@@ -765,5 +927,136 @@ describe('Inventory count (e2e)', () => {
     expect(cancelled.status).toBe('CANCELLED');
     expect(await countAdjustments()).toHaveLength(0);
     await act(completed.id, 'post', 409);
+  });
+
+  /** A site count over two bins with 10 each; only the first line is counted, so the second stays open. */
+  async function countWithOneUncountedLine(): Promise<CountBody> {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const firstBin = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    const secondBin = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        parent_id: firstBin.parent_id,
+        code: 'BIN-COUNT-2',
+        name: 'Count bin 2',
+        type: LocationType.bin,
+        site_id: siteId,
+      },
+    });
+    await receive(10);
+    await http()
+      .post(`/api/inventory/${itemId}/receive`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: secondBin.id, quantity: 10 })
+      .expect(204);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    expect(opened.lines).toHaveLength(2);
+    await enter(created.id, opened.lines[0].id, 10);
+    return opened;
+  }
+
+  it('AUT-2114: completing with an uncounted line is refused with a 409 that names how many', async () => {
+    const opened = await countWithOneUncountedLine();
+
+    const res = await http()
+      .post(`/api/inventory-counts/${opened.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_UNCOUNTED_LINES',
+      uncountedCount: '1',
+    });
+    const detail = await http()
+      .get(`/api/inventory-counts/${opened.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((detail.body as CountBody).status).toBe('COUNTING');
+    expect(await countAdjustments()).toHaveLength(0);
+  });
+
+  it('AUT-2114: uncountedAsZero records a 0 entry per uncounted line and posting books it', async () => {
+    const opened = await countWithOneUncountedLine();
+
+    const res = await http()
+      .post(`/api/inventory-counts/${opened.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+
+    const body = res.body as CountBody;
+    expect(body.status).toBe('COMPLETED');
+    const [counted, uncounted] = [
+      body.lines.find((line) => line.id === opened.lines[0].id),
+      body.lines.find((line) => line.id === opened.lines[1].id),
+    ];
+    expect(counted?.countedQty).toBe('10');
+    expect(uncounted?.countedQty).toBe('0');
+    expect(uncounted?.entries.map((entry) => entry.quantity)).toEqual(['0']);
+
+    await act(opened.id, 'post', 200);
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-10');
+  });
+
+  it('AUT-2114: uncountedAsZero on a count with 300 uncounted lines completes within one request', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const firstBin = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 10);
+    const bins = await Promise.all(
+      Array.from({ length: 300 }, (_, index) =>
+        tenantPrisma.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            parent_id: firstBin.parent_id,
+            code: `BIN-BULK-${index}`,
+            name: `Bulk bin ${index}`,
+            type: LocationType.bin,
+            site_id: siteId,
+          },
+        }),
+      ),
+    );
+    for (const batch of [bins.slice(0, 150), bins.slice(150)]) {
+      await http()
+        .post(`/api/inventory-counts/${created.id}/lines`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          lines: batch.map((bin) => ({
+            catalogItemId: itemId,
+            locationId: bin.id,
+          })),
+        })
+        .expect(201);
+    }
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+
+    const body = res.body as CountBody;
+    expect(body.status).toBe('COMPLETED');
+    expect(body.lines).toHaveLength(301);
+    expect(body.lines.every((line) => line.countedQty !== null)).toBe(true);
+    expect(body.lines.filter((line) => line.entries.length === 1)).toHaveLength(
+      301,
+    );
+  });
+
+  it('AUT-2114: a fully counted count still completes without a decision', async () => {
+    const completed = await countedAndCompleted(8);
+
+    expect(completed.status).toBe('COMPLETED');
   });
 });

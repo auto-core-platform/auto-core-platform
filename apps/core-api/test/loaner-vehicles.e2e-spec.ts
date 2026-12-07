@@ -873,8 +873,10 @@ describe('Loaner vehicles (e2e)', () => {
     }
 
     function bookingWindow(dayOffset: number) {
-      const from = new Date('2026-12-01T08:00:00.000Z');
-      from.setUTCDate(from.getUTCDate() + dayOffset);
+      // Relative to now: the API refuses SCHEDULED starts in the past (AUT-2062).
+      const from = new Date();
+      from.setUTCHours(8, 0, 0, 0);
+      from.setUTCDate(from.getUTCDate() + 2 + dayOffset);
       const to = new Date(from.getTime() + 2 * 60 * 60 * 1000);
       return { from: from.toISOString(), to: to.toISOString() };
     }

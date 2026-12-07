@@ -24,6 +24,15 @@ export class CatalogPartSearchItemDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Stock item id when the hit is a stock item; null for a master-part hit (free text when added).',
+  })
+  catalogItemId!: string | null;
+
   @ApiProperty()
   supplierPartNumber!: string;
 

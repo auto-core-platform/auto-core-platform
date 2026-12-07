@@ -43,6 +43,9 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
       if (body.confirmOwnerChange) await route.fulfill({ status: 201, json: { id: 'veh-golf' } })
       else await route.fulfill({ status: 409, json: EXISTING })
     })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf/notices'), (route) =>
+      route.fulfill({ status: 200, json: { data: [], open_count: 0 } }),
+    )
     const dialog = await openDialog(page)
     await dialog.getByRole('button', { name: qr.register }).click()
     const panel = dialog.getByTestId('quick-register-existing')
@@ -71,6 +74,9 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
   test('uses the existing vehicle and continues with the service dialog', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
     const problems = watchForErrors(page, EXPECTED_409)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf/notices'), (route) =>
+      route.fulfill({ status: 200, json: { data: [], open_count: 0 } }),
+    )
     await submitWithExistingVin(page, bodies)
     await page.getByRole('button', { name: qr.useExisting }).click()
 
