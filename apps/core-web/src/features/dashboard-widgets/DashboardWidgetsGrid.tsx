@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { AddWidgetSourceDialog } from '@/features/dashboard-widgets/AddWidgetSourceDialog'
-import { defaultsMarkerKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
   fetchWidgetRows,
@@ -21,7 +20,7 @@ import {
   type WidgetRowsResult,
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
-import { hasLegacyWidgets } from '@/features/dashboard-widgets/use-dashboard-widgets'
+import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-default-widgets'
 import { useRemoveWidgetWithUndo } from '@/features/dashboard-widgets/use-remove-widget-with-undo'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
@@ -149,26 +148,12 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const { widgets, addWidget, storageKey, isLoading, isError, reload } = useDashboardWidgets()
   const removeWidget = useRemoveWidgetWithUndo()
   const access = useAccess()
-  const markerKey = defaultsMarkerKey(storageKey)
-  const [defaultsPending] = useState(() => window.localStorage.getItem(markerKey) === null)
-  const seeded = useRef(false)
+  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget })
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
   useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
-
-  // First visit (no marker yet): role defaults for an empty dashboard, once the permissions and the server list are
-  // known. Existing users with an empty list get them once too; whoever then removes every widget keeps an empty
-  // dashboard. A browser whose pre-server widgets are still waiting for the import is not "unconfigured" either.
-  useEffect(() => {
-    if (!defaultsPending || !access.ready || seeded.current || isLoading || isError) return
-    seeded.current = true
-    window.localStorage.setItem(markerKey, '1')
-    if (widgets.length > 0 || hasLegacyWidgets(storageKey)) return
-    // `addWidget` prepends, so the defaults go in reversed to keep the template order.
-    defaultWidgetsForAccess(access).reverse().forEach(addWidget)
-  }, [defaultsPending, isLoading, isError, widgets.length, markerKey, storageKey, access, addWidget])
 
   if (isLoading) {
     return (

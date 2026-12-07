@@ -91,6 +91,13 @@ async function attachServer(context: BrowserContext, server: WidgetServer) {
       ),
     ),
   )
+  // The onboarding checklist (AUT-1259) probes these lists with page=1&pageSize=1.
+  await context.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
+  await context.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
 }
 
 async function openContext(browser: Browser, testInfo: TestInfo, server: WidgetServer, width: number, height: number) {

@@ -138,6 +138,14 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     [queryClient, queryKey, tenantId, storageKey],
   )
 
+  const rollbackWidget = React.useCallback(
+    (id: string, error: unknown) => {
+      patchList((list) => list.filter((entry) => entry.id !== id))
+      toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetSaveFailed')))
+    },
+    [patchList],
+  )
+
   const addWidget = React.useCallback(
     (input: CreateDashboardWidgetInput) => {
       const widget: DashboardWidget = { ...input, id: generateId(), createdAt: new Date().toISOString() }
@@ -148,13 +156,10 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
         headers: JSON_HEADERS,
         body: JSON.stringify({ id: widget.id, ...widgetFields(widget) }),
       })
-        .catch((error) => {
-          patchList((list) => list.filter((entry) => entry.id !== widget.id))
-          toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetSaveFailed')))
-        })
+        .catch((error) => rollbackWidget(widget.id, error))
         .finally(() => queryClient.invalidateQueries({ queryKey }))
     },
-    [patchList, queryClient, queryKey, tenantId],
+    [patchList, rollbackWidget, queryClient, queryKey, tenantId],
   )
 
   const removeWidget = React.useCallback(
@@ -192,13 +197,10 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
         headers: JSON_HEADERS,
         body: JSON.stringify({ widgets: [{ ...widgetFields(widget), createdAt: widget.createdAt }] }),
       })
-        .catch((error) => {
-          patchList((list) => list.filter((entry) => entry.id !== widget.id))
-          toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetSaveFailed')))
-        })
+        .catch((error) => rollbackWidget(widget.id, error))
         .finally(() => queryClient.invalidateQueries({ queryKey }))
     },
-    [patchList, queryClient, queryKey, tenantId],
+    [patchList, rollbackWidget, queryClient, queryKey, tenantId],
   )
 
   const loaded = load && query.isSuccess && Boolean(tenantId)

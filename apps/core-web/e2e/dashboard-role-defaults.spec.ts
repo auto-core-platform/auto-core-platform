@@ -105,7 +105,7 @@ async function mockDashboardRest(page: Page) {
   for (const path of ['/api/me/sites', '/api/saved-views', '/api/workshop/resources']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
-  for (const path of ['/api/customers', '/api/vehicles', '/api/tyre-sets']) {
+  for (const path of ['/api/customers', '/api/vehicles', '/api/tyre-sets', '/api/inventory']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [], meta: { total: 0 } })))
   }
 }
