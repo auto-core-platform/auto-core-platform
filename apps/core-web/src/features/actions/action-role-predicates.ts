@@ -229,6 +229,16 @@ export function canCreateTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
 }
 
+/** Sign and generate the Einlagerungsschein (same permission as Einlagern). */
+export function canGenerateTyreReceipt(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.check_in')
+}
+
+/** Download and reprint of a generated Einlagerungsschein, also for TECH. */
+export function canReadTyreReceipt(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.detail.read')
+}
+
 /** Printing a tyre-set tag is available to any viewer with an active session role. */
 export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
   return isSignedInMember(access)

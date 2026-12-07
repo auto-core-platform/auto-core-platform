@@ -702,6 +702,27 @@
       "lastMeasurement": "Last measurement: {{date}}",
       "noMeasurement": "No measurement yet",
       "required": "Required"
+    },
+    "receipt": {
+      "title": "Storage receipt",
+      "sign": "Sign",
+      "print": "Print / PDF",
+      "retry": "Generate again",
+      "generating": "Generating…",
+      "failed": "Generation failed",
+      "signed": "Signed",
+      "frozenToast": "Receipt already created",
+      "legalMissingLabel": "Storage receipt note",
+      "legalMissing": "Legal texts are not set up. Please contact support.",
+      "sheetTitle": "Sign storage receipt",
+      "save": "Save",
+      "signSaved": "Signature saved",
+      "signFailed": "Signature not saved",
+      "nameRequired": "Enter a name",
+      "inkRequired": "Please sign",
+      "ackText": "Text v1.0 — I confirm handover of the tyres or wheels listed above for storage and the visually recognisable condition recorded at handover (including the stated tread depths). This document is not a repair order, not an approval of work and not a cost estimate. No price is agreed or confirmed.",
+      "cmdPrint": "Print storage receipt",
+      "cmdSign": "Sign storage receipt"
     }
   }
 }
