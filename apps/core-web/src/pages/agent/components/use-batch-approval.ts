@@ -28,6 +28,8 @@ function failureReason(error: string | undefined, t: TFunction<'agent'>): string
   return t('approvals.batch.unknownError')
 }
 
+const EMPTY_RETAINED: ReadonlyMap<string, AgentProposal> = new Map()
+
 const orderLabel = (group: ProposalGroup) =>
   group.summary?.order_number ?? group.key.slice(0, 8)
 
@@ -45,6 +47,8 @@ export function useBatchApproval(
   const { mutateAsync, isPending } = useBatchApplyAgentProposals()
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
+  // The server marks a failed proposal FAILED, so the next PENDING reload drops it: keep the card until dismissed.
+  const [retained, setRetained] = useState<ReadonlyMap<string, AgentProposal>>(new Map())
 
   const approvableIds = useMemo(
     () => new Set(proposals.filter(isBatchApprovable).map((proposal) => proposal.id)),
@@ -65,6 +69,13 @@ export function useBatchApproval(
     })
   }, [])
   const clear = useCallback(() => setPicked(new Set()), [])
+  const resetFailures = useCallback(() => {
+    setFailures(new Map())
+    setRetained(new Map())
+  }, [])
+  useEffect(() => {
+    if (!enabled) resetFailures()
+  }, [enabled, resetFailures])
 
   const approve = useCallback(
     async (ids: string[]) => {
@@ -76,8 +87,16 @@ export function useBatchApproval(
         const appliedIds = results
           .filter((result) => result.status === 'applied')
           .map((result) => result.id)
+        const failedIds = new Set(failed.map((result) => result.id))
         setFailures(
           new Map(failed.map((result) => [result.id, failureReason(result.error, t)])),
+        )
+        setRetained(
+          new Map(
+            proposals
+              .filter((proposal) => failedIds.has(proposal.id))
+              .map((proposal) => [proposal.id, { ...proposal, status: 'FAILED' }]),
+          ),
         )
         setPicked((current) => new Set([...current].filter((id) => !appliedIds.includes(id))))
         const message = t('approvals.batch.result', {
@@ -90,7 +109,7 @@ export function useBatchApproval(
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, mutateAsync, isPending, t],
+    [approvableIds, proposals, mutateAsync, isPending, t],
   )
 
   const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])
@@ -131,6 +150,8 @@ export function useBatchApproval(
     toggle,
     clear,
     failures,
+    retained: enabled ? retained : EMPTY_RETAINED,
+    resetFailures,
     isPending,
   }
 }
@@ -142,18 +163,25 @@ export function useApprovalRows<TOther extends { type: string }>(
   flatRows: Array<ProposalRow | TOther>,
   pendingOnly: boolean,
 ) {
-  const rows = useMemo<Array<GroupedRow<TOther>>>(
-    () => (pendingOnly ? groupLineProposals(flatRows) : flatRows),
-    [flatRows, pendingOnly],
-  )
   const groups = useMemo(
-    () => rows.flatMap((row) => (row.type === 'group' ? [(row as { group: ProposalGroup }).group] : [])),
-    [rows],
+    () =>
+      (pendingOnly ? groupLineProposals(flatRows) : []).flatMap((row) =>
+        row.type === 'group' ? [(row as { group: ProposalGroup }).group] : [],
+      ),
+    [flatRows, pendingOnly],
   )
   const proposals = useMemo(
     () => flatRows.flatMap((row) => (row.type === 'proposal' ? [(row as ProposalRow).proposal] : [])),
     [flatRows],
   )
   const batch = useBatchApproval(proposals, groups, pendingOnly)
+  const rows = useMemo<Array<GroupedRow<TOther>>>(() => {
+    if (!pendingOnly) return flatRows
+    const shown = new Set(proposals.map((proposal) => proposal.id))
+    const kept = [...batch.retained.values()]
+      .filter((proposal) => !shown.has(proposal.id))
+      .map((proposal) => ({ type: 'proposal' as const, proposal }))
+    return groupLineProposals<TOther>([...flatRows, ...kept])
+  }, [flatRows, proposals, batch.retained, pendingOnly])
   return { rows, batch, canBatch: pendingOnly && can(batch.access, 'agent.proposal.apply') }
 }
