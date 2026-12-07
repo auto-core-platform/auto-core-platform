@@ -1,27 +1,29 @@
 import '@testing-library/jest-dom/vitest'
-import * as matchers from '@testing-library/jest-dom/matchers'
-import { afterEach, beforeAll, beforeEach, expect } from 'vitest'
+import { afterEach, beforeAll, beforeEach } from 'vitest'
 import { changeUiLanguage, ensureNamespaceLoaded, initI18n } from '@/lib/i18n'
+import type { AppNamespace } from '@/lib/i18n/constants'
 import './setup-dom-mocks'
 
 const vitestScopeContext = { scopeContext: 'vitest-sc', scopeContextDigest: 'vitest-digest' }
 
-expect.extend(matchers)
+const PRELOADED_TEST_NAMESPACES: readonly AppNamespace[] = [
+  'workshop',
+  'sales',
+  'vehicles',
+  'customers',
+  'vehicleStock',
+  'finance',
+  'inventory',
+  'hr',
+  'reports',
+  'platform',
+  'settings',
+  'agent',
+]
 
 beforeAll(async () => {
   await initI18n({ language: 'de' })
-  await ensureNamespaceLoaded('workshop')
-  await ensureNamespaceLoaded('sales')
-  await ensureNamespaceLoaded('vehicles')
-  await ensureNamespaceLoaded('customers')
-  await ensureNamespaceLoaded('vehicleStock')
-  await ensureNamespaceLoaded('finance')
-  await ensureNamespaceLoaded('inventory')
-  await ensureNamespaceLoaded('hr')
-  await ensureNamespaceLoaded('reports')
-  await ensureNamespaceLoaded('platform')
-  await ensureNamespaceLoaded('settings')
-  await ensureNamespaceLoaded('agent')
+  await Promise.all(PRELOADED_TEST_NAMESPACES.map((namespace) => ensureNamespaceLoaded(namespace)))
 })
 
 beforeEach(async () => {

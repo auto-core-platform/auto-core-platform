@@ -8,28 +8,24 @@ type CapacityCellProps = {
   cell: WorkshopCapacityCell
   bayName: string
   timezone: string
+  /** Deactivated bay: orders only, no capacity or free-hours status. */
+  inactive?: boolean
 }
 
-export function CapacityCell({ cell, bayName, timezone }: CapacityCellProps) {
-  const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
-  const isClosedConflict = cell.capacityHours === 0 && cell.orders.length > 0
-  const isAlert = cell.isOverbooked || isClosedConflict
+function CapacityCellStatus({
+  cell,
+  bayName,
+  isAlert,
+}: {
+  cell: WorkshopCapacityCell
+  bayName: string
+  isAlert: boolean
+}) {
   const fillPercent =
     cell.capacityHours > 0 ? Math.min(100, (cell.bookedHours / cell.capacityHours) * 100) : 0
 
   return (
-    <div
-      data-overbooked={cell.isOverbooked ? 'true' : 'false'}
-      data-closed-conflict={isClosedConflict ? 'true' : 'false'}
-      className={cn(
-        'flex h-full min-h-28 flex-col gap-2 rounded-md border p-1.5',
-        isAlert
-          ? 'border-destructive/40 bg-destructive/10'
-          : isClosed
-            ? 'border-border bg-muted/50'
-            : 'border-border bg-card',
-      )}
-    >
+    <>
       <p
         className={cn(
           'text-xs font-medium',
@@ -58,6 +54,29 @@ export function CapacityCell({ cell, bayName, timezone }: CapacityCellProps) {
           />
         </div>
       ) : null}
+    </>
+  )
+}
+
+export function CapacityCell({ cell, bayName, timezone, inactive = false }: CapacityCellProps) {
+  const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
+  const isClosedConflict = !inactive && cell.capacityHours === 0 && cell.orders.length > 0
+  const isAlert = cell.isOverbooked || isClosedConflict
+
+  return (
+    <div
+      data-overbooked={cell.isOverbooked ? 'true' : 'false'}
+      data-closed-conflict={isClosedConflict ? 'true' : 'false'}
+      className={cn(
+        'flex h-full min-h-28 flex-col gap-2 rounded-md border p-1.5',
+        isAlert
+          ? 'border-destructive/40 bg-destructive/10'
+          : isClosed
+            ? 'border-border bg-muted/50'
+            : 'border-border bg-card',
+      )}
+    >
+      {inactive ? null : <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />}
       {cell.orders.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {cell.orders.map((order) => (

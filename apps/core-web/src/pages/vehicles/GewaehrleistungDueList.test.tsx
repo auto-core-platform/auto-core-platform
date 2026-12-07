@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import GewaehrleistungDueList from './GewaehrleistungDueList'
-import * as vehicleStockApi from '@/api/vehicle-stock'
+import * as dueListApi from '@/api/gewaehrleistung-due-list'
 
-vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/gewaehrleistung-due-list')
 
 afterEach(() => {
   cleanup()
@@ -21,11 +21,12 @@ describe('GewaehrleistungDueList', () => {
       customer: { company_name: 'Example GmbH', first_name: '', last_name: '' },
       vehicle: { id: `vehicle-${index}`, plate: `AB-${index}`, make: 'Example', model: 'Car', year: 2020 },
     }))
-    vi.mocked(vehicleStockApi.useGewaehrleistungDueList).mockReturnValue({
-      data: { data: rows },
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows,
       isLoading: false,
       isError: false,
-    } as ReturnType<typeof vehicleStockApi.useGewaehrleistungDueList>)
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
 
     render(
       <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due?page=3']}>
@@ -41,11 +42,12 @@ describe('GewaehrleistungDueList', () => {
   })
 
   it('uses the same Basisfrist and Vermutungsfrist terms as the vehicle card', () => {
-    vi.mocked(vehicleStockApi.useGewaehrleistungDueList).mockReturnValue({
-      data: { data: [] },
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [],
       isLoading: false,
       isError: false,
-    } as unknown as ReturnType<typeof vehicleStockApi.useGewaehrleistungDueList>)
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
 
     render(
       <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>

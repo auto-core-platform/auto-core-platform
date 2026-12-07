@@ -124,6 +124,28 @@ test.describe('AUT-663: global search palette', () => {
     await expect(page.getByRole('option', { name: /WO-2026-0042.*Anderer Standort/ })).toBeVisible();
   });
 
+  test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = [];
+    const errors: string[] = [];
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`));
+    page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/search') && !response.url().includes('capped-count') && errors.push(`${response.status()} ${response.url()}`));
+    await mockSearch(page, requests, async () => [SEARCH_RESPONSE.groups[0]]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('+43 664 1234567');
+
+    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+    await expect(input).toHaveValue('+43 664 1234567');
+    expect(requests).toHaveLength(1);
+    expect(requests[0].q).toBe('+43 664 1234567');
+    expect(errors).toEqual([]);
+    await testInfo.attach('global-search-plus-phone-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('sends a prefix as the types filter', async ({ page }) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests);
