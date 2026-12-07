@@ -22,6 +22,7 @@ import type {
   WebhookEndpointListResponseDto,
   WebhookEndpointResponseDto,
   WebhookEndpointWithSecretResponseDto,
+  WebhookEventTypeListResponseDto,
   WebhookTestPingResponseDto,
 } from './dto/webhook-endpoint.dto.js';
 import {
@@ -36,6 +37,10 @@ import {
   webhookEventTypeMatches,
   type WebhookDisabledReason,
 } from './webhook-delivery.policy.js';
+import {
+  WEBHOOK_EVENT_TYPES,
+  unknownWebhookEventTypes,
+} from './webhook-event-catalog.js';
 import { WebhookSenderService } from './webhook-sender.service.js';
 import { checkWebhookUrl } from './webhook-target-policy.js';
 
@@ -79,6 +84,11 @@ export class WebhookEndpointService {
     return { data: rows.map((row) => toResponse(row, now)) };
   }
 
+  async listEventTypes(): Promise<WebhookEventTypeListResponseDto> {
+    await this.assertManager('api_key.read');
+    return { data: WEBHOOK_EVENT_TYPES.map((type) => ({ type })) };
+  }
+
   async create(
     dto: CreateWebhookEndpointDto,
     now: Date = new Date(),
@@ -92,6 +102,14 @@ export class WebhookEndpointService {
       throw new BadRequestException({
         code: 'WEBHOOK_URL_NOT_ALLOWED',
         message: 'The webhook URL must be a public HTTPS address.',
+      });
+    }
+
+    const unknown = unknownWebhookEventTypes(dto.eventTypes ?? []);
+    if (unknown.length > 0) {
+      throw new BadRequestException({
+        code: 'WEBHOOK_EVENT_TYPE_UNKNOWN',
+        message: 'One or more event types are unknown.',
       });
     }
 
@@ -500,6 +518,7 @@ function toResponse(row: EndpointRow, now: Date): WebhookEndpointResponseDto {
     name: row.name,
     url: row.url,
     eventTypes: row.event_types,
+    unknownEventTypes: unknownWebhookEventTypes(row.event_types),
     enabled: row.enabled,
     status: row.revoked_at ? 'REVOKED' : 'ACTIVE',
     previousSecretActive: !row.revoked_at && previousActive(row, now),
