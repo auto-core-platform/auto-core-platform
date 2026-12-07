@@ -81,7 +81,7 @@ function widgetFields({
 /** Per query client, so a new session never inherits the attempts of the previous one. */
 const importAttempts = new WeakMap<QueryClient, Set<string>>()
 
-/** Takes over the widgets this browser kept before they moved to the server (once, into the first tenant). */
+/** Takes over the widgets this browser kept before they moved to the server (additive, deduplicated by the server; the local copy is removed only after success). */
 async function importLegacyWidgets(legacy: DashboardWidget[]): Promise<boolean> {
   try {
     const result = await fetchJsonWithAuth<ImportResult>('/api/dashboard-widgets/import', 'Failed to import dashboard widgets', {

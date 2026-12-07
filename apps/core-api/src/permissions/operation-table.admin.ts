@@ -58,7 +58,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'DashboardWidgetsController.importWidgets': classified(
     'session',
-    'Import local dashboard widgets once per (tenant, user).',
+    'Import local dashboard widgets (additive, duplicates skipped, limit 30).',
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
   'DashboardWidgetsController.create': classified(
