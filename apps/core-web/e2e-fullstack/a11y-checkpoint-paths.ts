@@ -16,6 +16,7 @@ export const A11Y_FULLSTACK_CHECKPOINT_PATHS = {
   'workshop-orders-list': '/workshop/orders',
   'workshop-board': '/workshop/board',
   'mechanic-queue': '/mechanic/queue',
+  'mechanic-notifications': '/mechanic/notifications',
   'mechanic-task-detail': '/mechanic/tasks/task-1',
 } as const satisfies Record<string, string>
 

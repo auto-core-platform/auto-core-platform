@@ -85,6 +85,29 @@ describe('resolvePushRecipients', () => {
     });
   });
 
+  it('returns an assigned mechanic who opted in, and not one who did not (AUT-2212)', async () => {
+    const tx = setup({
+      optedIn: ['mech-user'],
+      employees: ['mech-user'],
+      members: ['mech-user'],
+    });
+
+    await expect(
+      resolvePushRecipients(tx as never, {
+        ...query,
+        extraEmployeeIds: ['mechanic-1'],
+      }),
+    ).resolves.toEqual(['mech-user']);
+
+    const none = setup({});
+    await expect(
+      resolvePushRecipients(none as never, {
+        ...query,
+        extraEmployeeIds: ['mechanic-1'],
+      }),
+    ).resolves.toEqual([]);
+  });
+
   it('also takes the parts clerks for a part request', async () => {
     const tx = setup({
       optedIn: ['u1'],

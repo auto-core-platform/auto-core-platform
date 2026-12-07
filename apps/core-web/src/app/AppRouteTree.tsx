@@ -243,6 +243,9 @@ export function MechanicRoutes() {
                   element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}
                 />
               </Route>
+              <Route element={<LazyNamespaceLayout namespaces={['settings']} />}>
+                <Route path={MECHANIC_ROUTE_PATHS.notifications} element={<Lazy.MechanicNotificationsPage />} />
+              </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={MECHANIC_ROUTE_PATHS.queue} element={<Lazy.MechanicQueuePage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.taskDetail} element={<Lazy.MechanicTaskDetailPage />} />

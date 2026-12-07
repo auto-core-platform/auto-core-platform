@@ -41,6 +41,21 @@ test.describe('Full-stack workshop mechanic queue flow', () => {
     await expect(page.getByText(fixture.workshopTaskTitle)).toBeVisible()
     await scanA11y(page, 'mechanic-queue')
 
+    // AUT-2212: a mechanic session reaches the push settings (no 403) from the shell header.
+    const preferencesResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/me/push/preferences') &&
+        response.request().method() === 'GET',
+    )
+    await page.getByRole('link', { name: DE_FULLSTACK_WORKSHOP.mechanicNotificationsLink }).click()
+    expect((await preferencesResponse).status()).toBe(200)
+    await expect(page).toHaveURL('/mechanic/notifications')
+    await expect(
+      page.getByRole('heading', { name: DE_FULLSTACK_WORKSHOP.mechanicNotificationsTitle }),
+    ).toBeVisible()
+    await scanA11y(page, 'mechanic-notifications')
+    await page.goBack()
+
     await page.getByRole('link', { name: fixture.workshopTaskTitle }).click()
     await expect(page).toHaveURL(`/mechanic/tasks/${fixture.workshopTaskId}`)
 

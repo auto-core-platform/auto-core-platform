@@ -1,4 +1,6 @@
 import * as React from 'react'
+import { Bell } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { AuthSessionTenant } from '@/api/auth-session'
 import { GlobalErrorBoundary } from '@/components/GlobalErrorBoundary'
@@ -9,6 +11,7 @@ import { MechanicPhoneNav } from '@/components/navigation/MechanicPhoneNav'
 import { InstallAppButton } from '@/components/pwa/InstallAppButton'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { Toaster } from '@/components/ui/sonner'
+import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ActiveSiteOutlet } from './ActiveSiteGate'
 
 const GlobalSearch = React.lazy(() =>
@@ -48,6 +51,13 @@ export function MechanicShell({ activeTenant, userEmail, onSignOut, children }: 
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            to={MECHANIC_ROUTE_PATHS.notifications}
+            aria-label={t('shell.mechanicNotifications')}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted/50 active:bg-muted"
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+          </Link>
           <InstallAppButton />
           {userEmail ? (
             <span className="hidden max-w-[160px] truncate text-xs text-muted-foreground sm:block">{userEmail}</span>

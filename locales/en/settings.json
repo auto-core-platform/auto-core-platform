@@ -1833,6 +1833,10 @@
     }
   },
   "notifications": {
+    "mechanic": {
+      "title": "Notifications",
+      "description": "Push for approvals and parts ready."
+    },
     "device": {
       "title": "This device",
       "active": "Push is active on this device.",
