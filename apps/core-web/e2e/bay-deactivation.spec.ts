@@ -5,10 +5,25 @@ import { DE_SETTINGS } from './helpers/de-settings'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay, createMockListResponse } from './utils/mock-factories'
 
-/** Page errors and console errors of the flow (network 4xx/5xx are asserted separately where mocked on purpose). */
+const FLOW_API_PREFIXES = ['/api/bays', '/api/workshop']
+
+/**
+ * Page errors, console errors and failed requests/4xx/5xx responses of this flow's endpoints. The browser's own
+ * "Failed to load resource" console line is skipped because the response listener reports the same failure with its URL.
+ * App-shell calls the harness does not mock (e.g. /api/me/sites) are not part of the flow.
+ */
 function collectBrowserErrors(page: Page) {
   const errors: string[] = []
+  const inFlow = (url: string) => FLOW_API_PREFIXES.some((prefix) => new URL(url).pathname.startsWith(prefix))
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400 && inFlow(response.url())) {
+      errors.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`)
+    }
+  })
+  page.on('requestfailed', (request) => {
+    if (inFlow(request.url())) errors.push(`${request.method()} ${new URL(request.url()).pathname} failed`)
+  })
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
       errors.push(message.text())
@@ -111,8 +126,8 @@ for (const width of [1280, 375]) {
       await expect(toast).toBeVisible()
       await expect(toast).toHaveCSS('opacity', '1')
       expect(calls).toEqual([])
-      // Only the deliberately mocked 500 may surface as a console error.
-      expect(errors.filter((message) => !message.includes('500'))).toEqual([])
+      // Exactly the deliberately mocked 500, nothing else.
+      expect(errors).toEqual(['GET /api/bays/bay-one/deactivation-impact 500'])
       await testInfo.attach(`bay-deactivate-check-failed-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

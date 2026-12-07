@@ -236,10 +236,29 @@ test.describe('Workshop capacity week board', () => {
           errors.push(message.text())
         }
       })
+      page.on('response', (response) => {
+        if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+          errors.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`)
+        }
+      })
+      page.on('requestfailed', (request) => {
+        if (new URL(request.url()).pathname.startsWith('/api/workshop')) {
+          errors.push(`${request.method()} ${new URL(request.url()).pathname} failed`)
+        }
+      })
       await page.setViewportSize({ width, height: 812 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
         const week = buildWeek('2026-10-12', false)
-        week.bays = week.bays.map((bay) => ({ ...bay, isActive: bay.name !== 'Bay 3' }))
+        // Like the API: a deactivated bay has no capacity, nothing free, never overbooked.
+        week.bays = week.bays.map((bay) =>
+          bay.name === 'Bay 3'
+            ? {
+                ...bay,
+                isActive: false,
+                days: bay.days.map((cell) => ({ ...cell, capacityHours: 0, freeHours: 0, isOverbooked: false })),
+              }
+            : { ...bay, isActive: true },
+        )
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
       })
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
