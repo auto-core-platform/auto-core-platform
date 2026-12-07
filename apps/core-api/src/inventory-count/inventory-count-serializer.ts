@@ -4,6 +4,7 @@ import type {
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import type { CountLineState } from './inventory-count-posting.service.js';
 
 export const INVENTORY_COUNT_INCLUDE = {
   lines: {
@@ -65,6 +66,7 @@ function serializeEntry(
 function serializeLine(
   line: LineRow,
   hideExpected: boolean,
+  state: CountLineState | undefined,
 ): InventoryCountLineResponseDto {
   return {
     id: line.id,
@@ -79,6 +81,8 @@ function serializeLine(
     unitCost: line.catalog_item.cost_price?.toString() ?? null,
     addedOnScanner: line.added_on_scanner,
     countedQty: line.counted_qty?.toString() ?? null,
+    onHandAtCount: state?.onHandAtCount.toString() ?? null,
+    bookingDifference: state?.difference.toString() ?? null,
     entries: line.entries.map(serializeEntry),
   };
 }
@@ -92,6 +96,7 @@ export interface InventoryCountProgress {
 export function serializeInventoryCount(
   count: InventoryCountWithLines,
   progress?: InventoryCountProgress,
+  states?: ReadonlyMap<string, CountLineState>,
 ): InventoryCountResponseDto {
   const hideExpected = isExpectedHidden(count);
   return {
@@ -116,6 +121,8 @@ export function serializeInventoryCount(
     countedLineCount:
       progress?.countedLineCount ??
       count.lines.filter((line) => line.counted_qty !== null).length,
-    lines: count.lines.map((line) => serializeLine(line, hideExpected)),
+    lines: count.lines.map((line) =>
+      serializeLine(line, hideExpected, states?.get(line.id)),
+    ),
   };
 }

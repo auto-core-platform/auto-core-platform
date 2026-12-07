@@ -72,7 +72,7 @@ function CalendarImpactDialog({
         <DialogHeader>
           <DialogTitle>{t('workshopHours.impact.title', { count: pending?.total ?? 0 })}</DialogTitle>
         </DialogHeader>
-        <ul className='max-h-72 space-y-2 overflow-y-auto' data-testid='calendar-impact-list'>
+        <ul className='max-h-60 space-y-2 overflow-y-auto' data-testid='calendar-impact-list'>
           {pending?.conflicts.map((conflict) => (
             <li key={conflict.orderId} className='rounded-md border border-border p-2 text-sm'>
               <p className='font-medium'>
