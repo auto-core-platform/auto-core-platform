@@ -29,7 +29,11 @@ for (const width of [375, 1280] as const) {
       await page.getByRole('button', { name: dlg.trigger, exact: true }).click()
       await page.getByLabel(dlg.name).fill('Reifen 20,5')
       await page.getByLabel(dlg.accountNumber).fill('4011')
-      await page.getByRole('combobox', { name: dlg.taxRate }).click()
+      const rateSelect = page.getByRole('combobox', { name: dlg.taxRate })
+      await expect(rateSelect).toContainText('20 %')
+      await rateSelect.click()
+      await expect(page.getByRole('option')).toHaveText(['20 %', '19 %', '13 %', '10 %', '7 %', '0 %', dlg.taxRateOther])
+      await testInfo.attach(`revenue-group-rate-options-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByRole('option', { name: dlg.taxRateOther }).click()
 
       const submit = page.getByRole('button', { name: dlg.create, exact: true })

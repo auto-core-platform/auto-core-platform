@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isInvalidTaxRate, parseTaxRateInput } from './revenue-group-tax-rate'
+import { STANDARD_TAX_RATES, isInvalidTaxRate, parseTaxRateInput } from './revenue-group-tax-rate'
 
 describe('parseTaxRateInput', () => {
     it('accepts comma and dot input', () => {
@@ -21,5 +21,11 @@ describe('isInvalidTaxRate', () => {
         expect(isInvalidTaxRate('150.00')).toBe(true)
         expect(isInvalidTaxRate('20.00')).toBe(false)
         expect(isInvalidTaxRate(0)).toBe(false)
+    })
+})
+
+describe('STANDARD_TAX_RATES', () => {
+    it('lists the AT and DE standard rates, 20 % first', () => {
+        expect([...STANDARD_TAX_RATES]).toEqual(['20', '19', '13', '10', '7', '0'])
     })
 })

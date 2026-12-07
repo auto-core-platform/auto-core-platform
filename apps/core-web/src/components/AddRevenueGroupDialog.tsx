@@ -36,6 +36,16 @@ export function AddRevenueGroupDialog() {
     const customInvalid = isOther && customRate !== '' && taxRate === null
     const canSubmit = taxRate !== null && (!isOther || confirmed)
 
+    /** Opens/closes the dialog and resets the rate selection on every close. */
+    const handleOpenChange = (next: boolean) => {
+        setOpen(next)
+        if (!next) {
+            setRateChoice('20')
+            setCustomRate('')
+            setConfirmed(false)
+        }
+    }
+
     /**
      * Collects form values and submits a typed create payload to the API.
      */
@@ -53,17 +63,14 @@ export function AddRevenueGroupDialog() {
             })
 
             toast.success(t('revenueGroups.toast.created'))
-            setOpen(false)
-            setRateChoice('20')
-            setCustomRate('')
-            setConfirmed(false)
+            handleOpenChange(false)
         } catch (error) {
             toast.error(t('revenueGroups.toast.createFailed'))
         }
     }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button size="sm">
                     <Plus className="mr-2 h-4 w-4" /> {t('revenueGroups.addDialog.trigger')}
@@ -106,25 +113,25 @@ export function AddRevenueGroupDialog() {
                                     id="tax_rate_custom"
                                     inputMode="decimal"
                                     value={customRate}
-                                    onChange={(e) => setCustomRate(e.target.value)}
+                                    onChange={(e) => { setCustomRate(e.target.value); setConfirmed(false) }}
                                     aria-invalid={customInvalid}
                                 />
                                 {customInvalid ? (
                                     <p role="alert" className="text-sm text-destructive">{t('revenueGroups.addDialog.taxRateError')}</p>
                                 ) : null}
-                                <div className="flex items-center space-x-2">
+                                <div className="flex min-h-11 items-center space-x-2">
                                     <Checkbox id="tax_rate_confirm" checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
                                     <Label htmlFor="tax_rate_confirm">{t('revenueGroups.addDialog.taxRateConfirm')}</Label>
                                 </div>
                             </div>
                         ) : null}
-                        <div className="flex items-center space-x-2">
+                        <div className="flex min-h-11 items-center space-x-2">
                             <Checkbox id="is_default" name="is_default" />
                             <Label htmlFor="is_default">{t('revenueGroups.addDialog.defaultCheckbox')}</Label>
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t('common:actions.cancel')}</Button>
+                        <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>{t('common:actions.cancel')}</Button>
                         <Button type="submit" disabled={createMutation.isPending || !canSubmit}>
                             {createMutation.isPending ? t('revenueGroups.addDialog.creating') : t('revenueGroups.addDialog.create')}
                         </Button>
