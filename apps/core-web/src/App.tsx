@@ -69,7 +69,6 @@ import LoginPage from '@/pages/LoginPage'
 import { PlatformOnlyShell } from '@/components/shell/PlatformOnlyShell'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 
-import { getEstimateApprovalDialog, subscribeEstimateApproval } from '@/features/workshop/estimate-approval-store'
 const GlobalSearch = React.lazy(() =>
   import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
 )
@@ -81,10 +80,6 @@ const CheckInOfflinePurgeDialog = React.lazy(() =>
     default: m.CheckInOfflinePurgeDialog,
   })),
 )
-/** Shows the open estimate question for the whole app, so the order page, the palette and the peek sheet share it. */
-function EstimateApprovalHost() {
-  return React.useSyncExternalStore(subscribeEstimateApproval, getEstimateApprovalDialog)
-}
 const ShellPurgePrompt = React.lazy(() =>
   import('@/components/shell/ShellPurgePrompt').then((m) => ({
     default: m.ShellPurgePrompt,
@@ -210,7 +205,6 @@ function AppShell({
               <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
               <TyreLabelScanHost />
               <EntityActionConfirmHost />
-              <EstimateApprovalHost />
               <SavedViewRenameHost />
               <IosInstallHint />
               <UndoEligibleEntrySessionSync />

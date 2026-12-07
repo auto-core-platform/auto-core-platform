@@ -1,5 +1,6 @@
-import type { ReactElement } from "react";
+import { createElement, Fragment, type ReactElement } from "react";
 import type { WorkshopEstimateVersionSummary } from "@/api/workshop-estimates";
+import { requestEntityActionConfirm } from "@/features/actions/action-confirm-host";
 
 export interface EstimateApprovalPrompt {
   orderId: string;
@@ -40,7 +41,7 @@ export interface EstimateApprovalGate {
   request: (input: EstimateApprovalRequest) => Promise<void>;
 }
 
-// The state lives outside React so the app shell only carries this small module: the logic and the dialog load on demand.
+// The state lives outside React; the app shell's confirm host shows the dialog while a question is open.
 let state: EstimateApprovalState = {
   prompt: null,
   dialog: null,
@@ -48,11 +49,6 @@ let state: EstimateApprovalState = {
   busy: false,
 };
 const listeners = new Set<() => void>();
-
-/** What the shell renders: the warning while a question is open. */
-export function getEstimateApprovalDialog(): ReactElement | null {
-  return state.prompt ? state.dialog : null;
-}
 
 export function getEstimateApprovalState(): EstimateApprovalState {
   return state;
@@ -65,9 +61,21 @@ export function subscribeEstimateApproval(listener: () => void): () => void {
   };
 }
 
+/** The confirm host of the app shell renders the dialog; an empty fragment takes it away again. */
+function showInShell(dialog: ReactElement | null): void {
+  requestEntityActionConfirm({
+    title: "",
+    description: "",
+    onConfirm: () => undefined,
+    element: dialog ?? createElement(Fragment),
+  });
+}
+
 export function setEstimateApprovalState(
   patch: Partial<EstimateApprovalState>,
 ): void {
+  const wasOpen = state.prompt !== null;
   state = Object.assign({}, state, patch);
+  if (state.prompt || wasOpen) showInShell(state.prompt ? state.dialog : null);
   listeners.forEach((listener) => listener());
 }
