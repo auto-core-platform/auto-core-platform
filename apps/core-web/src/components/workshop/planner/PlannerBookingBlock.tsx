@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
-import { AlertTriangle } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -28,10 +28,75 @@ function ConflictNote({ show }: { show: boolean }) {
   if (!show) return null
   return (
     <p data-testid="planner-booking-conflict" className="flex max-w-full items-center gap-1 truncate font-medium text-destructive">
-      <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
+      <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
       <span className="truncate">{t('planner.grid.conflict')}</span>
     </p>
   )
+}
+
+function OverlapMarker({ booking }: { booking: PlannerBooking }) {
+  const { t } = useTranslation('workshop')
+  const warning = booking.warnings?.[0]
+  if (!warning) return null
+  const text = t('planner.overlap.tooltip', {
+    mechanic: warning.mechanicName,
+    orders: booking.warnings?.map((entry) => entry.orderNumber).join(', '),
+  })
+  return (
+    <span
+      role="img"
+      title={text}
+      aria-label={text}
+      data-testid={`planner-overlap-${booking.orderId}`}
+      className="ml-auto shrink-0 text-warning"
+    >
+      <TriangleAlert className="size-3.5" aria-hidden />
+    </span>
+  )
+}
+
+function WeekTimeRow({
+  booking,
+  timezone,
+  status,
+}: {
+  booking: PlannerBooking
+  timezone: string
+  status: React.ReactNode
+}) {
+  return (
+    <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
+      <span>{formatTimeInZone(booking.scheduledStartAt, timezone)}–{formatTimeInZone(booking.scheduledEndAt, timezone)}</span>
+      {status}
+    </div>
+  )
+}
+
+function DayDetails({
+  booking,
+  status,
+  chip,
+}: {
+  booking: PlannerBooking
+  status: React.ReactNode
+  chip: React.ReactNode
+}) {
+  return (
+    <>
+      {status}
+      {chip}
+      {!chip && booking.mechanicName && (
+        <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
+      )}
+    </>
+  )
+}
+
+function bookingToneClass(booking: PlannerBooking, isConflict: boolean) {
+  if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
+  if (isConflict) return 'border-destructive/50 bg-destructive/10 text-foreground'
+  if (booking.warnings?.length) return 'border-warning/50 bg-card text-foreground'
+  return 'border-border bg-card text-foreground'
 }
 
 function BookingDetails({
@@ -54,22 +119,14 @@ function BookingDetails({
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
+        <OverlapMarker booking={booking} />
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       <ConflictNote show={isConflict} />
       {week ? (
-        <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
-          <span>{formatTimeInZone(booking.scheduledStartAt, week.timezone)}–{formatTimeInZone(booking.scheduledEndAt, week.timezone)}</span>
-          {status}
-        </div>
+        <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
       ) : (
-        <>
-          {status}
-          {chip}
-          {!chip && booking.mechanicName && (
-            <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
-          )}
-        </>
+        <DayDetails booking={booking} status={status} chip={chip} />
       )}
       {week && chip}
     </>
@@ -95,11 +152,7 @@ function blockClassName(opts: {
     isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',
-    booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
-      ? 'border-warning/40 bg-warning/10 text-warning'
-      : isConflict
-        ? 'border-destructive/50 bg-destructive/10 text-foreground'
-        : 'border-border bg-card text-foreground',
+    bookingToneClass(booking, isConflict),
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
 }

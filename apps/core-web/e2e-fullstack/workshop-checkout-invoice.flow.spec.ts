@@ -44,7 +44,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     await scanA11y(page, 'workshop-checkout-panel')
   })
 
-  test('issued invoice totals match the checkout panel (DE)', async ({ page, request }) => {
+  test('issued invoice totals match the checkout panel (DE)', async ({ page, request }, testInfo) => {
     const fixture = loadE2eFullstackFixture()
     const order = await createCompletedWorkshopOrder(request, fixture)
     await gotoWithReadySession(page, '/dashboard')
@@ -74,7 +74,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     expect(panelVatAfterDraft).toMatch(/18,00/)
     expect(panelTotalAfterDraft).toMatch(/108,00/)
 
-    const issued = await issueCheckoutDraftInvoice(page)
+    const issued = await issueCheckoutDraftInvoice(page, testInfo)
 
     expect(Number(issued.total_tax)).toBeCloseTo(18)
     expect(Number(issued.total_gross)).toBeCloseTo(108)

@@ -431,6 +431,12 @@
       "day": "Day",
       "week": "Week"
     },
+    "overlap": {
+      "count_one": "{{count}} double booking",
+      "count_other": "{{count}} double bookings",
+      "show": "Show",
+      "tooltip": "{{mechanic}} also on {{orders}} at the same time"
+    },
     "grid": {
       "closed": "Closed",
       "closedWithHoliday": "Closed — {{name}}",
@@ -453,6 +459,7 @@
       "goToSettings": "Go to Settings",
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
+      "closedDayDrop": "Workshop closed on {{date}}",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {
@@ -526,6 +533,9 @@
       "searchTote": "Search tote...",
       "searchToteAria": "Search tote",
       "noTote": "No staging tote found.",
+      "noToteHint": "Create totes in Settings → Storage locations.",
+      "createTote": "Create tote",
+      "noToteNoAccess": "Ask an admin to create totes.",
       "selectedTote": "Selected tote {{code}}",
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
@@ -1348,6 +1358,7 @@
     "noResults": "No compatible catalog items found.",
     "laborGroup": "Labor",
     "partsGroup": "Parts",
+    "freeText": "Free text, not in stock",
     "stock": "Stock: {{qty}}",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
@@ -2021,5 +2032,9 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed"
+  },
+  "issueConfirm": {
+    "finalNote": "The invoice number is assigned permanently.",
+    "recipient": "Recipient"
   }
 }
