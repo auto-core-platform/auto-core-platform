@@ -204,6 +204,7 @@
     "EXTERNAL_RESULT_REQUIRES_REVIEW": "Externes Begutachtungsergebnis muss geprüft werden — die Fälligkeit ist nicht verlässlich.",
     "E_FAILED_SCHEMA_VALIDATION": "Der Beleg hat ein ungültiges Format.",
     "E_RECEIPT_NOT_FOUND": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
+    "FIRST_REGISTRATION_MISSING": "Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.",
     "FISCAL_LOCK_DATE_CANNOT_REWIND": "Das Sperrdatum kann weder gelöscht noch auf ein früheres Datum zurückgesetzt werden.",
     "FISCAL_LOCK_DATE_MUST_BE_PAST": "Das Sperrdatum muss vor dem heutigen Tag liegen.",
     "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",

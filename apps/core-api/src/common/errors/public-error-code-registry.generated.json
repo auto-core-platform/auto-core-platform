@@ -810,6 +810,10 @@
       "public": false,
       "params": []
     },
+    "FIRST_REGISTRATION_MISSING": {
+      "public": false,
+      "params": []
+    },
     "FISCAL_LOCK_DATE_CANNOT_REWIND": {
       "public": true,
       "params": []
