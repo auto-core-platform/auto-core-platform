@@ -393,7 +393,7 @@ export class InventoryCountService {
     );
   }
 
-  /** Posted counts show what was booked; every other state shows what posting would book now. */
+  /** Posted counts show what was booked, completed counts what posting would book now (differing lines only); other states show no value. */
   private async lineCosts(
     client: Prisma.TransactionClient | PrismaService,
     access: CountAccess,
@@ -432,14 +432,22 @@ export class InventoryCountService {
         ),
       );
     }
+    if (count.status !== InventoryCountStatus.COMPLETED) {
+      return new Map();
+    }
+    const differing = count.lines.filter(
+      (line) =>
+        line.counted_qty !== null &&
+        !line.counted_qty.equals(line.expected_qty_snapshot),
+    );
     const resolved = await this.costs.resolve(
       client,
       access.tenantId,
       access.siteId,
-      count.lines.map((line) => line.catalog_item_id),
+      differing.map((line) => line.catalog_item_id),
     );
     return new Map(
-      count.lines.flatMap((line) => {
+      differing.flatMap((line) => {
         const cost = resolved.get(line.catalog_item_id);
         return cost
           ? [

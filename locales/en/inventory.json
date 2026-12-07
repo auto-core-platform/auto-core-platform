@@ -332,7 +332,7 @@
       "blocked": "Nothing posted. Stock would fall below reserved:",
       "summary_one": "{{count}} line with a difference, value {{value}}.",
       "summary_other": "{{count}} lines with a difference, value {{value}}.",
-      "blockedNoValuation": "Nothing posted. No average or last cost for:"
+      "blockedNoValuation": "Cannot post. No average or last cost for:"
     },
     "print": {
       "title": "Count sheet {{number}}",

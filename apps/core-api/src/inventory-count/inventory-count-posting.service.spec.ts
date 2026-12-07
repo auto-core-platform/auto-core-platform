@@ -9,69 +9,67 @@ const COST = {
 } as const;
 
 function buildHarness(costs: Map<string, typeof COST>) {
-  {
-    const calls: string[] = [];
-    const ledgerRows: unknown[][] = [];
-    const record =
-      (name: string, result: unknown = []) =>
-      () => {
-        calls.push(name);
-        return Promise.resolve(result);
-      };
-    const line = {
-      id: 'line-1',
-      catalog_item_id: 'item-1',
-      location_id: 'bin-1',
-      catalog_item: { sku: 'SKU-1' },
-      location: { code: 'BIN-1' },
-      entries: [{ quantity: new Decimal(8), ledger_seq_at_count: 5n }],
+  const calls: string[] = [];
+  const ledgerRows: unknown[][] = [];
+  const record =
+    (name: string, result: unknown = []) =>
+    () => {
+      calls.push(name);
+      return Promise.resolve(result);
     };
-    const tx = {
-      inventoryCount: {
-        updateMany: record('transition', { count: 1 }),
-        findFirstOrThrow: record('count', {
-          count_number: 'IV-1',
-          site_id: 'site-1',
-        }),
+  const line = {
+    id: 'line-1',
+    catalog_item_id: 'item-1',
+    location_id: 'bin-1',
+    catalog_item: { sku: 'SKU-1' },
+    location: { code: 'BIN-1' },
+    entries: [{ quantity: new Decimal(8), ledger_seq_at_count: 5n }],
+  };
+  const tx = {
+    inventoryCount: {
+      updateMany: record('transition', { count: 1 }),
+      findFirstOrThrow: record('count', {
+        count_number: 'IV-1',
+        site_id: 'site-1',
+      }),
+    },
+    inventoryCountLine: { findMany: record('lines', [line]) },
+    inventoryStock: {
+      findMany: (args: { select?: unknown }) => {
+        calls.push(args.select ? 'stock-lock-ids' : 'stock-read');
+        return Promise.resolve(
+          args.select
+            ? [{ id: 'stock-1' }]
+            : [
+                {
+                  catalog_item_id: 'item-1',
+                  location_id: 'bin-1',
+                  quantity_on_hand: new Decimal(10),
+                  quantity_reserved: new Decimal(0),
+                },
+              ],
+        );
       },
-      inventoryCountLine: { findMany: record('lines', [line]) },
-      inventoryStock: {
-        findMany: (args: { select?: unknown }) => {
-          calls.push(args.select ? 'stock-lock-ids' : 'stock-read');
-          return Promise.resolve(
-            args.select
-              ? [{ id: 'stock-1' }]
-              : [
-                  {
-                    catalog_item_id: 'item-1',
-                    location_id: 'bin-1',
-                    quantity_on_hand: new Decimal(10),
-                    quantity_reserved: new Decimal(0),
-                  },
-                ],
-          );
-        },
-        updateMany: record('stock-lock', { count: 1 }),
+      updateMany: record('stock-lock', { count: 1 }),
+    },
+    inventoryTransaction: { findMany: record('moves') },
+  };
+  const service = new InventoryCountPostingService(
+    {
+      $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx),
+    } as never,
+    {
+      recordTransactions: (rows: unknown[]) => {
+        calls.push('ledger');
+        ledgerRows.push(rows);
+        return Promise.resolve([]);
       },
-      inventoryTransaction: { findMany: record('moves') },
-    };
-    const service = new InventoryCountPostingService(
-      {
-        $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx),
-      } as never,
-      {
-        recordTransactions: (rows: unknown[]) => {
-          calls.push('ledger');
-          ledgerRows.push(rows);
-          return Promise.resolve([]);
-        },
-      } as never,
-      { recordTenantMutation: record('audit') } as never,
-      { lockForCostDecision: record('valuation-lock') } as never,
-      { resolve: record('cost', costs) } as never,
-    );
-    return { service, calls, ledgerRows };
-  }
+    } as never,
+    { recordTenantMutation: record('audit') } as never,
+    { lockForCostDecision: record('valuation-lock') } as never,
+    { resolve: record('cost', costs) } as never,
+  );
+  return { service, calls, ledgerRows };
 }
 
 describe('InventoryCountPostingService', () => {

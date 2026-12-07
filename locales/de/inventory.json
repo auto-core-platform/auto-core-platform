@@ -332,7 +332,7 @@
       "blocked": "Nichts gebucht. Bestand fiele unter Reserviert:",
       "summary_one": "{{count}} Position mit Differenz, Wert {{value}}.",
       "summary_other": "{{count}} Positionen mit Differenz, Wert {{value}}.",
-      "blockedNoValuation": "Nichts gebucht. Kein Ø- oder letzter EK für:"
+      "blockedNoValuation": "Nicht buchbar. Kein Ø- oder letzter EK für:"
     },
     "print": {
       "title": "Zählliste {{number}}",

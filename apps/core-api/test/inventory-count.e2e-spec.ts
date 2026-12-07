@@ -262,6 +262,35 @@ describe('Inventory count (e2e)', () => {
     });
   });
 
+  it('AUT-2113: a plus difference is booked with cost_basis and value_source and enters the average valuation', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 12);
+    await act(created.id, 'complete', 200);
+    const valuation = () =>
+      createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryValuation.findFirstOrThrow({
+        where: { catalog_item_id: itemId },
+      });
+    const before = await valuation();
+
+    await act(created.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('2');
+    expect(rows[0].cost_basis?.toString()).toBe('4.5');
+    expect(rows[0].value_source).toBe('AVG');
+    const after = await valuation();
+    expect(Number(after.valued_quantity)).toBe(
+      Number(before.valued_quantity) + 2,
+    );
+    expect(Number(after.average_unit_cost)).toBe(4.5);
+  });
+
   it('AUT-2113: an article without average or last cost refuses posting with INVENTORY_COUNT_POSTING_NO_VALUATION and books nothing', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     await tenantPrisma.catalogItem.update({

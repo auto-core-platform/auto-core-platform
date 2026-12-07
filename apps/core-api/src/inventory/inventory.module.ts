@@ -56,7 +56,6 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
   exports: [
     LedgerService,
     InventoryValuationService,
-    InventoryItemMutationsService,
     LocationService,
     AtpService,
     InventoryService,
