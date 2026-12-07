@@ -55,6 +55,7 @@ describe('HrLeaveService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
     service = new HrLeaveService(
       mockPrisma as any,
       mockTenantContext as any,
@@ -213,6 +214,88 @@ describe('HrLeaveService', () => {
       expect(result.id).toBe('leave-1');
       expect(result.minutesCharged).toBe(2850);
       expect(result.status).toBe('BOOKED');
+    });
+
+    it('locks the employee and runs all checks and the write on the same transaction client', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12875,
+      });
+      mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
+      const order: string[] = [];
+      const tx = {
+        employee: {
+          updateMany: jest.fn(() => {
+            order.push('lock');
+            return Promise.resolve({ count: 1 });
+          }),
+        },
+        employeeLeaveBalance: {
+          upsert: jest.fn(() => {
+            order.push('balance');
+            return Promise.resolve({
+              allowance_minutes: 12875,
+              carryover_minutes: 0,
+            });
+          }),
+        },
+        leaveRequest: {
+          findFirst: jest.fn(() => {
+            order.push('overlap');
+            return Promise.resolve(null);
+          }),
+          aggregate: jest.fn(() => {
+            order.push('aggregate');
+            return Promise.resolve({ _sum: { minutes_charged: 0 } });
+          }),
+          create: jest.fn(() => {
+            order.push('create');
+            return Promise.resolve({
+              id: 'leave-1',
+              employee_id: 'emp-1',
+              start_on: new Date('2026-09-01T00:00:00.000Z'),
+              end_on: new Date('2026-09-05T00:00:00.000Z'),
+              status: LeaveRequestStatus.BOOKED,
+              minutes_charged: 2850,
+              note: null,
+              created_by_user_id: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            });
+          }),
+        },
+      };
+      mockPrisma.$transaction.mockImplementationOnce(
+        (cb: (t: unknown) => unknown) => cb(tx),
+      );
+
+      await service.createMyLeave({ startOn: '2026-09-01', endOn: '2026-09-05' });
+
+      expect(order).toEqual([
+        'lock',
+        'overlap',
+        'balance',
+        'aggregate',
+        'create',
+      ]);
+      expect(mockPrisma.leaveRequest.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.leaveRequest.aggregate).not.toHaveBeenCalled();
+      expect(mockPrisma.leaveRequest.create).not.toHaveBeenCalled();
+      expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+    });
+
+    it('throws 404 when the employee row cannot be locked', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        annual_leave_minutes: 12875,
+      });
+      mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
+      mockPrisma.employee.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(
+        service.createMyLeave({ startOn: '2026-09-01', endOn: '2026-09-05' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrisma.leaveRequest.create).not.toHaveBeenCalled();
     });
   });
 
@@ -420,6 +503,7 @@ describe('HrLeaveService', () => {
     it('throws 409 when updated range overlaps another BOOKED request', async () => {
       mockPrisma.leaveRequest.findFirst
         .mockResolvedValueOnce(baseExisting) // initial lookup
+        .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED }) // reload in tx
         .mockResolvedValueOnce({
           id: 'other-booking',
           start_on: new Date('2026-09-01T00:00:00.000Z'),
@@ -450,6 +534,7 @@ describe('HrLeaveService', () => {
     it('throws 409 when updated minutes would exceed remaining balance', async () => {
       mockPrisma.leaveRequest.findFirst
         .mockResolvedValueOnce(baseExisting)
+        .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED })
         .mockResolvedValueOnce(null); // no overlap
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(10300);
       mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
@@ -474,6 +559,7 @@ describe('HrLeaveService', () => {
     it('successfully updates leave and returns updated DTO', async () => {
       mockPrisma.leaveRequest.findFirst
         .mockResolvedValueOnce(baseExisting)
+        .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED })
         .mockResolvedValueOnce(null); // no overlap
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
       mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
@@ -507,6 +593,88 @@ describe('HrLeaveService', () => {
       expect(result.startOn).toBe('2026-09-08');
       expect(result.minutesCharged).toBe(2850);
       expect(result.note).toBe('Updated note');
+    });
+
+    it('re-validates the transition under the lock and rejects a parallel cancel', async () => {
+      mockPrisma.leaveRequest.findFirst
+        .mockResolvedValueOnce(baseExisting)
+        .mockResolvedValueOnce({ status: LeaveRequestStatus.CANCELLED });
+      mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
+
+      await expect(
+        service.updateLeave('leave-1', {
+          startOn: '2026-09-08',
+          endOn: '2026-09-12',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+    });
+
+    it('runs lock, checks and update on the same transaction client', async () => {
+      mockPrisma.leaveRequest.findFirst.mockResolvedValueOnce(baseExisting);
+      mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
+      const order: string[] = [];
+      const tx = {
+        employee: {
+          updateMany: jest.fn(() => {
+            order.push('lock');
+            return Promise.resolve({ count: 1 });
+          }),
+        },
+        employeeLeaveBalance: {
+          upsert: jest.fn(() => {
+            order.push('balance');
+            return Promise.resolve({
+              allowance_minutes: 12875,
+              carryover_minutes: 0,
+            });
+          }),
+        },
+        leaveRequest: {
+          findFirst: jest
+            .fn()
+            .mockImplementationOnce(() => {
+              order.push('reload');
+              return Promise.resolve({ status: LeaveRequestStatus.BOOKED });
+            })
+            .mockImplementationOnce(() => {
+              order.push('overlap');
+              return Promise.resolve(null);
+            }),
+          aggregate: jest.fn(() => {
+            order.push('aggregate');
+            return Promise.resolve({ _sum: { minutes_charged: 0 } });
+          }),
+          update: jest.fn(() => {
+            order.push('update');
+            return Promise.resolve({
+              ...baseExisting,
+              start_on: new Date('2026-09-08T00:00:00.000Z'),
+              end_on: new Date('2026-09-12T00:00:00.000Z'),
+            });
+          }),
+        },
+      };
+      mockPrisma.$transaction.mockImplementationOnce(
+        (cb: (t: unknown) => unknown) => cb(tx),
+      );
+
+      await service.updateLeave('leave-1', {
+        startOn: '2026-09-08',
+        endOn: '2026-09-12',
+      });
+
+      expect(order).toEqual([
+        'lock',
+        'reload',
+        'overlap',
+        'balance',
+        'aggregate',
+        'update',
+      ]);
+      expect(mockPrisma.leaveRequest.aggregate).not.toHaveBeenCalled();
+      expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+      expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
     });
   });
 

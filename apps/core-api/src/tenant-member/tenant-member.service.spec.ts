@@ -20,9 +20,16 @@ const mockSystemPrisma = {
     upsert: jest.fn(),
     findFirst: jest.fn(),
     findFirstOrThrow: jest.fn(),
+    findUnique: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
   },
+  tenantRole: { findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+  tenantMemberRoleAssignment: {
+    createMany: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+  $executeRaw: jest.fn(),
   tenant: {
     updateMany: jest.fn(),
     findFirst: jest.fn(),
@@ -55,6 +62,7 @@ const mockPrisma = {
   tenant: {
     updateMany: jest.fn(),
   },
+  $executeRaw: jest.fn(),
   $transaction: jest.fn(),
 };
 
@@ -132,6 +140,15 @@ describe('TenantMemberService', () => {
       },
     );
     mockSystemPrisma.tenantMember.update.mockReset();
+    mockSystemPrisma.tenantMember.findUnique.mockReset();
+    mockSystemPrisma.tenantMember.findUnique.mockResolvedValue(null);
+    mockSystemPrisma.$executeRaw.mockReset();
+    mockSystemPrisma.$executeRaw.mockResolvedValue(1);
+    mockSystemPrisma.tenantRole.findMany.mockReset();
+    mockSystemPrisma.tenantRole.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenantRole.create.mockReset();
+    mockSystemPrisma.tenantMemberRoleAssignment.createMany.mockReset();
+    mockSystemPrisma.tenantMemberRoleAssignment.deleteMany.mockReset();
     mockSystemPrisma.auditLog.create.mockReset();
     mockSystemPrisma.auditLog.create.mockResolvedValue({ id: 'audit-1' });
     mockSystemPrisma.user.findFirst.mockReset();
@@ -456,6 +473,107 @@ describe('TenantMemberService', () => {
 
     expect(mockSystemPrisma.user.create).not.toHaveBeenCalled();
     expect(mockSystemPrisma.tenantMember.upsert).not.toHaveBeenCalled();
+  });
+
+  it('updates the shadow assignment and authorization version in the same transaction as a legacy role change', async () => {
+    const calls: string[] = [];
+    const member = (role: TenantMemberRole) => ({
+      id: 'membership-1',
+      tenant_id: 'tenant-a',
+      user_id: 'user-1',
+      role,
+      is_active: true,
+      createdAt: new Date('2026-04-23T10:00:00.000Z'),
+      updatedAt: new Date('2026-04-23T10:00:00.000Z'),
+      user: { id: 'user-1', email: 'a@autocore.com', firebaseUid: 'uid-1' },
+    });
+    mockSystemPrisma.tenantMember.findFirst.mockResolvedValue(
+      member(TenantMemberRole.ADMIN),
+    );
+    mockSystemPrisma.tenantMember.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => {
+        calls.push('authorization_version' in data ? 'shadow-version' : 'legacy-update');
+        return member(TenantMemberRole.TECH);
+      },
+    );
+    mockSystemPrisma.$executeRaw.mockImplementation(async () => {
+      calls.push('advisory-lock');
+      return 1;
+    });
+    mockSystemPrisma.tenantMember.findUnique.mockResolvedValue({
+      id: 'membership-1',
+      role: TenantMemberRole.TECH,
+      is_owner: false,
+      is_demo: false,
+      roleAssignments: [{ role_id: 'role-ADMIN' }],
+    });
+    mockSystemPrisma.tenantRole.create.mockImplementation(
+      async ({ data }: { data: { system_key: string } }) => ({
+        id: `role-${data.system_key}`,
+      }),
+    );
+    mockSystemPrisma.tenantMemberRoleAssignment.deleteMany.mockImplementation(
+      async () => {
+        calls.push('shadow-unassign');
+        return { count: 1 };
+      },
+    );
+    mockSystemPrisma.tenantMemberRoleAssignment.createMany.mockImplementation(
+      async () => {
+        calls.push('shadow-assign');
+        return { count: 1 };
+      },
+    );
+    mockSystemPrisma.user.findFirst.mockResolvedValue({
+      id: 'user-1',
+      firebaseUid: 'uid-1',
+      email: 'a@autocore.com',
+      active_tenant_id: null,
+      platformAdmin: null,
+      memberships: [],
+    });
+    mockFirebaseAuth.getUser.mockResolvedValue({ uid: 'uid-1', customClaims: {} });
+    mockFirebaseAuth.setCustomUserClaims.mockResolvedValue(undefined);
+    mockFirebaseAuth.revokeRefreshTokens.mockResolvedValue(undefined);
+
+    await service.update('membership-1', { role: TenantMemberRole.TECH });
+
+    expect(mockSystemPrisma.$transaction).toHaveBeenCalledTimes(1);
+    // The lock comes first; the re-entrant locks of the sync helpers follow the legacy write.
+    expect(calls).toEqual([
+      'advisory-lock',
+      'legacy-update',
+      'advisory-lock',
+      'advisory-lock',
+      'shadow-unassign',
+      'shadow-assign',
+      'shadow-version',
+    ]);
+    expect(
+      mockSystemPrisma.tenantMemberRoleAssignment.deleteMany,
+    ).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-a',
+        member_id: 'membership-1',
+        role_id: { in: ['role-ADMIN'] },
+      },
+    });
+    expect(
+      mockSystemPrisma.tenantMemberRoleAssignment.createMany,
+    ).toHaveBeenCalledWith({
+      data: [
+        { tenant_id: 'tenant-a', member_id: 'membership-1', role_id: 'role-TECH' },
+      ],
+      skipDuplicates: true,
+    });
+    expect(mockSystemPrisma.tenantMember.update).toHaveBeenLastCalledWith({
+      where: { id: 'membership-1' },
+      data: {
+        is_owner: false,
+        is_demo: false,
+        authorization_version: { increment: 1 },
+      },
+    });
   });
 
   it('updates a membership, revokes refresh tokens for security-sensitive changes, and emits claims refresh', async () => {

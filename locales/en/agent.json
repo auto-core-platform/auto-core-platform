@@ -27,6 +27,8 @@
     "amountGross": "gross",
     "taxBasisNotSet": "Tax basis not set",
     "orderNumber": "Order No.",
+    "site": "Site",
+    "otherSiteHint": "Approvable only in “{{site}}” – switch site",
     "orderNumberMissing": "Order No. not set",
     "customer": "Customer",
     "customerMissing": "Customer not set",
@@ -110,6 +112,7 @@
       "unknownError": "Not possible, please review singly",
       "requestError": "Bulk approval failed",
       "reasonNotPending": "Proposal is no longer pending",
+      "reasonStale": "Order changed meanwhile – please review",
       "reasonHumanOnly": "Can only be done manually"
     }
   },
