@@ -179,6 +179,8 @@ describe('PlatformAdminService', () => {
       _count: { memberships: 0 },
     });
     const financeSettingsCreate = jest.fn().mockResolvedValue(undefined);
+    const tenantRoleFindMany = jest.fn().mockResolvedValue([]);
+    const tenantRoleCreate = jest.fn().mockResolvedValue({ id: 'role-1' });
     const inspectionTemplateUpsert = jest.fn().mockResolvedValue({
       id: 'template-2',
     });
@@ -187,6 +189,8 @@ describe('PlatformAdminService', () => {
 
     mockSystemPrisma.$transaction.mockImplementation(async (callback) =>
       callback({
+        $executeRaw: jest.fn(),
+        tenantRole: { findMany: tenantRoleFindMany, create: tenantRoleCreate },
         tenant: { create: tenantCreate },
         financeSettings: { create: financeSettingsCreate },
         inspectionTemplate: { upsert: inspectionTemplateUpsert },
@@ -211,6 +215,11 @@ describe('PlatformAdminService', () => {
         },
       },
     });
+    expect(tenantRoleCreate.mock.calls.map(([arg]) => arg.data)).toEqual([
+      expect.objectContaining({ tenant_id: 'tenant-2', system_key: 'ADMIN' }),
+      expect.objectContaining({ tenant_id: 'tenant-2', system_key: 'TECH' }),
+      expect.objectContaining({ tenant_id: 'tenant-2', system_key: 'SALES' }),
+    ]);
     expect(financeSettingsCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({
         tenant_id: 'tenant-2',
