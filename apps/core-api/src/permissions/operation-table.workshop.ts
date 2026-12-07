@@ -159,6 +159,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.getStagingTotes': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.pickParts': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,

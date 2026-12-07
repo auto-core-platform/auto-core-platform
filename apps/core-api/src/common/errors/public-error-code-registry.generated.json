@@ -2577,6 +2577,12 @@
       "public": false,
       "params": []
     },
+    "STAGING_TOTE_OCCUPIED": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "STALE_CATALOG": {
       "public": false,
       "params": []

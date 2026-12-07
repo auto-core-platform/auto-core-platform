@@ -79,6 +79,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'LOCALE_UNSUPPORTED',
   'PLAN_STALE',
+  'STAGING_TOTE_OCCUPIED',
   'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   'PURCHASE_PAYMENT_AMOUNT_INVALID',
   'PURCHASE_PAYMENT_DATE_INVALID',
@@ -705,6 +706,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',

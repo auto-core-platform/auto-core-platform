@@ -584,6 +584,27 @@ describe('GlobalExceptionFilter', () => {
     });
   });
 
+  it('forwards the occupying order number for an occupied staging tote', () => {
+    filter.catch(
+      new ConflictException({
+        code: 'STAGING_TOTE_OCCUPIED',
+        message: 'Staging tote is held by WO-2026-0004',
+        orderNumber: 'WO-2026-0004',
+      }),
+      mockHost,
+    );
+
+    expect(mockStatus).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(mockJson).toHaveBeenCalledWith({
+      statusCode: 409,
+      message: 'Staging tote is held by WO-2026-0004',
+      error: 'Conflict',
+      code: 'STAGING_TOTE_OCCUPIED',
+      orderNumber: 'WO-2026-0004',
+      params: { orderNumber: 'WO-2026-0004' },
+    });
+  });
+
   it('forwards the live apply lease for an import apply conflict', () => {
     const leaseExpiresAt = '2026-10-28T12:00:00.000Z';
     filter.catch(applyInProgress(leaseExpiresAt), mockHost);
