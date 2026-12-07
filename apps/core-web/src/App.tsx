@@ -33,6 +33,7 @@ import { AdminPhoneNav } from '@/components/navigation/AdminPhoneNav'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
 import { useSidebarOpen } from '@/components/navigation/sidebar-state'
+import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/dashboard-widgets-scope'
@@ -148,10 +149,11 @@ function GlobalSearchHost({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const [typedAhead, consumeTypeAhead] = useGlobalSearchTypeAhead(open)
   if (!open) return null
   return (
     <React.Suspense fallback={null}>
-      <GlobalSearch open onOpenChange={onOpenChange} />
+      <GlobalSearch open onOpenChange={onOpenChange} initialQuery={typedAhead} onInitialQueryUsed={consumeTypeAhead} />
     </React.Suspense>
   )
 }

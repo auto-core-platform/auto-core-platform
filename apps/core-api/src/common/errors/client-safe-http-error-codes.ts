@@ -245,6 +245,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'CUSTOMER_BILL_TO_SELF',
+  'CUSTOMER_EMAIL_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -719,6 +720,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'candidateName',
     'candidatePhone',
   ],
+  // Names the customer of the same tenant that already uses the email (AUT-1238).
+  CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
   PICK_STOCK_SHORTAGE: ['missing', 'available'],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [

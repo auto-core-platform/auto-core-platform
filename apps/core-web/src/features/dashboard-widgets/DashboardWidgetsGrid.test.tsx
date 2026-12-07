@@ -336,3 +336,40 @@ describe('DashboardWidgetsGrid empty state', () => {
 })
 
 
+
+describe('DashboardWidgetsGrid list rows link to the record (AUT-1255)', () => {
+  const SOURCE_ROUTES: Array<[string, string, string]> = [
+    ['workshop-orders', '/workshop/orders', '/workshop/orders/r1'],
+    ['purchase-bills', '/purchase-bills', '/purchase-bills/r1'],
+    ['purchase-orders', '/purchase-orders', '/purchase-orders/r1'],
+    ['sales-orders', '/sales-orders', '/sales-orders/r1'],
+    ['inventory', '/inventory', '/inventory/r1/ledger'],
+    ['customers', '/customers', '/customers/r1'],
+    ['vendors', '/vendors', '/vendors/r1'],
+    ['vehicles', '/vehicles', '/vehicles/r1'],
+    ['pickerl-due', '/vehicles/pickerl-due', '/vehicles/r1'],
+  ]
+
+  it.each(SOURCE_ROUTES)('links every %s row to its record', async (sourceKey, href, expectedHref) => {
+    mocks.widgets = [widget('l', href, { sourceKey, displayType: 'list' })]
+    mocks.fetchWithAuth.mockImplementation(
+      async () => new Response(JSON.stringify({ data: [{ id: 'r1', order_number: 'MARK', vendor_invoice_number: 'MARK', sku: 'MARK', last_name: 'MARK', name: 'MARK', make: 'MARK', plate: 'MARK' }] })),
+    )
+
+    renderGrid()
+
+    const link = await screen.findByRole('link', { name: /MARK/ })
+    expect(link).toHaveAttribute('href', expectedHref)
+    expect(link).toHaveClass('min-h-11')
+  })
+
+  it('keeps a row without id as plain text instead of a dead link', async () => {
+    mocks.widgets = [widget('l', '/vehicles', { displayType: 'list' })]
+    mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: [{ make: 'BMW' }] })))
+
+    renderGrid()
+
+    await waitFor(() => expect(screen.getByText('BMW')).toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: /BMW/ })).not.toBeInTheDocument()
+  })
+})

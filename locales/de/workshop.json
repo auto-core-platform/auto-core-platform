@@ -511,6 +511,12 @@
     "tyre": {
       "urgent": "Dringend",
       "open": "Reifensatz {{label}} öffnen"
+    },
+    "extend": {
+      "trigger": "Ende von {{order}} ändern",
+      "plus30": "+30 Min",
+      "plus60": "+1 Std",
+      "untilClose": "Bis Betriebsschluss"
     }
   },
   "resumeWaitingTasks": {
@@ -579,6 +585,14 @@
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen"
+    },
+    "requests": {
+      "title": "Offene Anforderungen",
+      "assign": "Artikel zuordnen",
+      "searchPlaceholder": "Artikel suchen…",
+      "assigned": "Artikel zugeordnet.",
+      "assignFailed": "Zuordnen fehlgeschlagen.",
+      "loadFailed": "Laden fehlgeschlagen."
     }
   },
   "orders": {
@@ -599,7 +613,7 @@
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
-        "reschedule": "Termin verschieben"
+        "reschedule": "Termin ändern"
       },
       "columns": {
         "orderNo": "Auftragsnr.",
@@ -720,7 +734,12 @@
     "vin": "FIN",
     "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
-    "fuel": "Tankfüllung"
+    "fuel": "Tankfüllung",
+    "times": {
+      "edit": "Zeit ändern",
+      "invalid": "Ende muss nach dem Start liegen",
+      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -1305,6 +1324,7 @@
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen",
+      "extendSuccess": "Leihe verlängert",
       "noShowRecorded": "Nicht erschienen erfasst",
       "noShowFailed": "Erfassen fehlgeschlagen",
       "rateSaved": "Tagessatz gespeichert",
@@ -1314,6 +1334,32 @@
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "availability": {
+      "title": "Verfügbarkeit",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "free": "Frei",
+      "busyBy": "Belegt: {{customer}} bis {{date}}",
+      "busy": "Belegt",
+      "maintenance": "In Wartung",
+      "book": "Buchen",
+      "bookAria": "{{name}} buchen",
+      "invalidRange": "Ende muss nach dem Beginn liegen.",
+      "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
+      "loading": "Lädt…",
+      "empty": "Keine Ersatzfahrzeuge.",
+      "quickRange": "Schnellwahl",
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+    },
+    "extend": "Verlängern",
+    "extendDialog": {
+      "title": "Leihe verlängern",
+      "newReturn": "Neues Rückgabedatum",
+      "plusOneDay": "+1 Tag",
+      "untilOrderEnd": "Bis Auftragsende",
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
     },
     "fieldError": {
       "odometerRequired": "Kilometerstand fehlt",
@@ -1930,7 +1976,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",

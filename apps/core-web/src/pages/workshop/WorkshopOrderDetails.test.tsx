@@ -888,6 +888,82 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
     });
 
+    it("AUT-2073: saves a new start and end time for a planned order", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({});
+      setupDefaultMocks({
+        ...baseOrder,
+        status: "SCHEDULED",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      });
+      asMock(workshopApi.useUpdateWorkshopOrder).mockReturnValue(createMutationMock({ mutateAsync }));
+
+      renderComponent();
+
+      fireEvent.click(screen.getByTestId("order-times-trigger"));
+      fireEvent.change(screen.getByLabelText("Beginn"), { target: { value: "09:00" } });
+      fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "13:30" } });
+      fireEvent.click(screen.getByTestId("order-times-save"));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: "order-1",
+          bayId: "bay-1",
+          scheduledStartAt: "2026-08-21T07:00:00.000Z",
+          scheduledEndAt: "2026-08-21T11:30:00.000Z",
+        });
+      });
+    });
+
+    it("AUT-2073: a running order keeps its start, only the end can be extended", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({});
+      setupDefaultMocks({
+        ...baseOrder,
+        status: "IN_PROGRESS",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      });
+      asMock(workshopApi.useUpdateWorkshopOrder).mockReturnValue(createMutationMock({ mutateAsync }));
+
+      renderComponent();
+
+      expect(screen.queryByTestId("order-date-picker")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("order-times-trigger"));
+      expect(screen.getByLabelText("Beginn")).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "07:00" } });
+      expect(screen.getByTestId("order-times-save")).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "11:00" } });
+      fireEvent.click(screen.getByTestId("order-times-save"));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: "order-1",
+          bayId: "bay-1",
+          scheduledStartAt: "2026-08-21T06:00:00.000Z",
+          scheduledEndAt: "2026-08-21T09:00:00.000Z",
+        });
+      });
+    });
+
+    it("AUT-2073: offers no time editing for a completed order", () => {
+      setupDefaultMocks({
+        ...baseOrder,
+        status: "COMPLETED",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      });
+
+      renderComponent();
+
+      expect(screen.queryByTestId("order-times-trigger")).not.toBeInTheDocument();
+    });
+
     it("saves a task status from the command picker without waiting to close", async () => {
       const mutateAsync = vi.fn().mockResolvedValue({});
       asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(

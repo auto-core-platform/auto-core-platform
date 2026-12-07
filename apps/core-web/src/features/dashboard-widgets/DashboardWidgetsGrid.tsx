@@ -113,10 +113,10 @@ function DashboardWidgetCard({
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-        <div>
+        <div className="min-w-0">
           <button
             type="button"
-            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
             onClick={() => navigate(widget.href)}
             title={t('dashboard.openSourceTitle')}
           >

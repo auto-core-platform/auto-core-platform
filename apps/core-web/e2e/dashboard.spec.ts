@@ -121,6 +121,41 @@ test.describe('Blueprint: Dashboard Page', () => {
     await expect(page.getByText('OIL-005')).toBeVisible();
   });
 
+  test('WHEN a list widget row is clicked THEN the record detail opens (AUT-1255)', async ({ page }, testInfo) => {
+    await seedWidgetsForApp(page, [createListWidget()]);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([createMockInventoryItem({ id: 'item-1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' })]),
+        ),
+      });
+    });
+
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    // The smoke run has no backend: unrelated dashboard cards 502, so only this widget's own request counts.
+    page.on('response', (response) => {
+      if (response.url().includes('/api/inventory') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/dashboard');
+    const link = page.getByRole('link', { name: /BRK-001/ });
+    await expect(link).toHaveAttribute('href', '/inventory/item-1/ledger');
+    const box = await link.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await link.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1255-dashboard-list-row-link-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.waitForLoadState('networkidle');
+    expect(problems).toEqual([]);
+
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
+  });
+
   test('renders a metric widget with summed value', async ({ page }) => {
     const widget = createMetricWidget();
 

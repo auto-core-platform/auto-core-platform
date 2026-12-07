@@ -21,7 +21,6 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { buildCustomerDetailInclude } from './customer-detail.query.js';
-import { confirmationAfterEmailWrite } from './customer-contact-email.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
@@ -37,6 +36,8 @@ import {
 import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
 import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
+import { mapEmailTaken } from './customer-email-taken.js';
+import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanEditCustomerBlock,
   resolveCustomerBlockUpdate,
@@ -260,21 +261,27 @@ export class CustomerService {
         : undefined;
 
     const restCreateDto = omitCustomFields(createCustomerDto);
-    const created = await this.prisma.customer.create({
-      data: withPhoneDigits({
-        ...restCreateDto,
-        ...(createCustomerDto.vat_id !== undefined
-          ? { vat_id: normalizedVatId }
-          : {}),
-        ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
-          ? { block_reason: null }
-          : {}),
-        ...(validatedCustomFields !== undefined
-          ? { custom_fields: validatedCustomFields }
-          : {}),
-        tenant_id: tenantId,
-      }),
-    });
+    const created = await mapEmailTaken(
+      () =>
+        this.prisma.customer.create({
+          data: withPhoneDigits({
+            ...restCreateDto,
+            ...(createCustomerDto.vat_id !== undefined
+              ? { vat_id: normalizedVatId }
+              : {}),
+            ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
+              ? { block_reason: null }
+              : {}),
+            ...(validatedCustomFields !== undefined
+              ? { custom_fields: validatedCustomFields }
+              : {}),
+            tenant_id: tenantId,
+          }),
+        }),
+      this.prisma,
+      tenantId,
+      createCustomerDto.email,
+    );
     return this.maskCustomerCustomFields(created);
   }
 
@@ -417,27 +424,24 @@ export class CustomerService {
           )
         : undefined;
 
-    const restUpdateDto = omitCustomFields(updateCustomerDto);
-    const data: Prisma.CustomerUncheckedUpdateInput = {
-      ...restUpdateDto,
-      ...blockUpdate,
-      ...(validatedCustomFields !== undefined
-        ? { custom_fields: validatedCustomFields }
-        : {}),
-    };
-    if (updateCustomerDto.vat_id !== undefined) {
-      data.vat_id = normalizeCustomerVatId(updateCustomerDto.vat_id);
-    }
-    if (
-      confirmationAfterEmailWrite(existing.email, updateCustomerDto) === false
-    ) {
-      data.contact_email_ok = false;
-    }
+    const data = buildCustomerUpdateData(
+      existing.email,
+      updateCustomerDto,
+      blockUpdate,
+      validatedCustomFields,
+    );
 
-    const updated = await this.prisma.customer.update({
-      where: { id },
-      data: withPhoneDigits(data),
-    });
+    const updated = await mapEmailTaken(
+      () =>
+        this.prisma.customer.update({
+          where: { id },
+          data: withPhoneDigits(data),
+        }),
+      this.prisma,
+      tenantId,
+      updateCustomerDto.email,
+      id,
+    );
     return this.maskCustomerCustomFields(updated);
   }
 

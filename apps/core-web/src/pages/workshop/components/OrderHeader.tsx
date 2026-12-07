@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { OrderTimesEditor } from './OrderTimesEditor'
+import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
@@ -205,27 +207,22 @@ function PromisedTimeValue({
   notSet,
   ariaLabel,
 }: {
-  schedule: {
-    label: string
-    canEdit: boolean
-    pending: boolean
-    currentDate: string | null
-    options: InlineEditPickerOption[]
-    save: (date: string) => Promise<void>
-  }
+  schedule: WorkshopOrderScheduleView
   notSet: string
   ariaLabel: string
 }) {
   if (!schedule.canEdit) {
     return (
-      <div className='font-medium flex items-center'>
+      <div className='font-medium flex flex-wrap items-center'>
         <Clock className='w-4 h-4 mr-1.5 text-muted-foreground' />
         {schedule.label}
+        <OrderTimesEditor times={schedule.times} />
       </div>
     )
   }
 
   return (
+    <div className='flex flex-wrap items-center'>
     <InlineEditCommandPicker
       value={schedule.currentDate}
       options={schedule.options}
@@ -238,6 +235,8 @@ function PromisedTimeValue({
       testId='order-date-picker'
       onSave={schedule.save}
     />
+    <OrderTimesEditor times={schedule.times} />
+    </div>
   )
 }
 
@@ -311,14 +310,7 @@ export function CustomerVehicleInfo({
   canAssignTech?: boolean
   isAssigningTech?: boolean
   onAssignedTechChange?: (mechanicId: string | null) => void
-  schedule: {
-    label: string
-    canEdit: boolean
-    pending: boolean
-    currentDate: string | null
-    options: InlineEditPickerOption[]
-    save: (date: string) => Promise<void>
-  }
+  schedule: WorkshopOrderScheduleView
 }) {
   const { t } = useTranslation('workshop')
   const canAssign = canAssignTech && isWorkshopTechAssignableStatus(order.status)

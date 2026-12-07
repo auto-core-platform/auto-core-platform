@@ -358,9 +358,10 @@ describe('work order reschedule and task status in Cmd+K', () => {
     expect(updateTaskStatus).toHaveBeenCalledWith('order-1', 'task-1', 'WAITING_PARTS', 'IN_PROGRESS')
 
     const move = section?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReschedule)
-    expect(move?.children?.length).toBeGreaterThan(0)
-    expect(move?.children?.some((choice) => choice.id.endsWith('20260821'))).toBe(false)
-    move?.children?.[0]?.onSelect()
+    const dates = move?.children?.filter((choice) => /\d{8}$/.test(choice.id)) ?? []
+    expect(dates.length).toBeGreaterThan(0)
+    expect(dates.some((choice) => choice.id.endsWith('20260821'))).toBe(false)
+    dates[0]?.onSelect()
     expect(reschedule).toHaveBeenCalledWith(
       expect.objectContaining({
         orderId: 'order-1',
@@ -377,7 +378,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
     expect(section?.items.map((item) => item.id)).not.toContain(ENTITY_ACTION_IDS.workOrderTaskState)
   })
 
-  it('withholds reschedule when the order is not eligible', () => {
+  it('offers only extend and time editing for a running order', () => {
     const { section } = sectionFor('ADMIN')
     const inProgress = buildPaletteContextSection(
       { entity: 'workshop_order', id: order.id },
@@ -402,7 +403,13 @@ describe('work order reschedule and task status in Cmd+K', () => {
       },
     )
     expect(section?.items.map((item) => item.id)).toContain(ENTITY_ACTION_IDS.workOrderReschedule)
-    expect(inProgress?.items.map((item) => item.id)).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)
+    // AUT-2073: a running order cannot move to another day, but its end can be extended and its times edited.
+    const running = inProgress?.items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReschedule)
+    expect(running?.children?.map((child) => child.id.split('.').pop()).sort()).toEqual([
+      'editTimes',
+      'plus30',
+      'plus60',
+    ])
   })
 })
 
