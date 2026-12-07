@@ -85,7 +85,7 @@ export class WorkshopCapacityService {
       this.prisma.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, is_active: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, name: true, sort_order: true },
+        select: { id: true, name: true, sort_order: true, is_active: true },
       }),
       this.prisma.workshopHoliday.findMany({
         where: { tenant_id: tenantId, site_id: siteId },
@@ -140,11 +140,31 @@ export class WorkshopCapacityService {
       hoursFor: (date: string) =>
         effectiveHours(date, holidays, settings.openingHours),
     };
-    const activeBayIds = new Set(bays.map((bay) => bay.id));
-    // Orders on a retired bay are neither on a bay row nor unassigned: skip.
-    const orderRows = orders
-      .flatMap((order) => toCapacityOrderRows(order, week))
-      .filter((row) => row.bayId === null || activeBayIds.has(row.bayId));
+    const orderRows = orders.flatMap((order) =>
+      toCapacityOrderRows(order, week),
+    );
+    // Orders on a deactivated bay keep their own (inactive) row: never lost.
+    const knownBayIds = new Set(bays.map((bay) => bay.id));
+    const retiredBayIds = [
+      ...new Set(
+        orderRows
+          .map((row) => row.bayId)
+          .filter((id): id is string => id !== null && !knownBayIds.has(id)),
+      ),
+    ];
+    const retiredBays = retiredBayIds.length
+      ? await this.prisma.bay.findMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            id: { in: retiredBayIds },
+          },
+          select: { id: true, name: true, sort_order: true, is_active: true },
+        })
+      : [];
+    const allBays = [...bays, ...retiredBays].sort(
+      (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
+    );
 
     return {
       timezone,
@@ -152,10 +172,11 @@ export class WorkshopCapacityService {
       weekStart,
       days: buildCapacityDays(dayInputs, orderRows),
       bays: buildCapacityBays({
-        bays: bays.map((bay) => ({
+        bays: allBays.map((bay) => ({
           id: bay.id,
           name: bay.name,
           sortOrder: bay.sort_order,
+          isActive: bay.is_active,
         })),
         days: dayInputs,
         orders: orderRows,

@@ -98,6 +98,24 @@ export async function cappedTyreSetListCount(
   return cappedCountFromRows(rows);
 }
 
+/** Bounded match count for the Gewährleistung-due list (ADR-0035 §5); site-scoped, runs inside the scope-context snapshot. */
+export async function cappedGewaehrleistungDueListCount(
+  db: {
+    vehicleSale: Pick<Prisma.TransactionClient['vehicleSale'], 'findMany'>;
+  },
+  scope: { tenantId: string; siteId: string },
+  where: Prisma.VehicleSaleWhereInput,
+): Promise<CappedListCountResult> {
+  const rows = await db.vehicleSale.findMany({
+    where: {
+      AND: [where, { tenant_id: scope.tenantId, site_id: scope.siteId }],
+    },
+    select: { id: true },
+    take: LIST_COUNT_PROBE_TAKE,
+  });
+  return cappedCountFromRows(rows);
+}
+
 /** Bounded match count for suppliers (vendors, ADR-0035 §5); tenant-scoped. */
 export async function cappedVendorListCount(
   db: { vendor: Pick<Prisma.TransactionClient['vendor'], 'findMany'> },

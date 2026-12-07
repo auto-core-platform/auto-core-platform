@@ -1,0 +1,58 @@
+import { buildCustomerSearchWhere } from './customer-search-where.js';
+
+const vehicleClause = (tenantId: string, or: unknown[]) => ({
+  vehicles: { some: { tenant_id: tenantId, OR: expect.arrayContaining(or) } },
+});
+
+function branches(search: string, legacy: string[] = []) {
+  return (buildCustomerSearchWhere('t-1', search, legacy).OR ?? []) as object[];
+}
+
+describe('buildCustomerSearchWhere', () => {
+  it('requires every word in a name or email column ("Max Mustermann")', () => {
+    const [name] = branches('Max Mustermann');
+    const and = (name as { AND: { OR: unknown[] }[] }).AND;
+    expect(and).toHaveLength(2);
+    expect(and[0].OR).toContainEqual({
+      first_name: { contains: 'Max', mode: 'insensitive' },
+    });
+    expect(and[1].OR).toContainEqual({
+      email: { contains: 'Mustermann', mode: 'insensitive' },
+    });
+  });
+
+  it.each(['+43 664 1234567', '0664 1234567', '06641234567'])(
+    'normalizes the phone input %s to the same digits key',
+    (input) => {
+      expect(branches(input)).toContainEqual({
+        phone_digits: { contains: '06641234567' },
+      });
+    },
+  );
+
+  it('matches plates normalized like plate_normalized, tenant-scoped', () => {
+    for (const input of ['W-12345AB', 'W12345AB', 'w 12345 ab']) {
+      expect(branches(input)).toContainEqual(
+        vehicleClause('t-1', [{ plate_normalized: { contains: 'W12345AB' } }]),
+      );
+    }
+  });
+
+  it('matches a VIN case-insensitively, tenant-scoped', () => {
+    expect(branches('VWZZZ12345678901')).toContainEqual(
+      vehicleClause('t-1', [
+        { vin: { contains: 'VWZZZ12345678901', mode: 'insensitive' } },
+      ]),
+    );
+  });
+
+  it('adds no phone or vehicle branch for a plain short word', () => {
+    expect(branches('Ma')).toHaveLength(1);
+  });
+
+  it('keeps legacy external id matches', () => {
+    expect(branches('00123', ['c-1'])).toContainEqual({
+      id: { in: ['c-1'] },
+    });
+  });
+});

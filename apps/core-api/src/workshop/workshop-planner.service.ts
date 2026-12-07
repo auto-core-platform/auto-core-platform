@@ -17,7 +17,10 @@ import {
   type PlannerSlotsQueryDto,
   type PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
-import { buildPlannerGrid } from './workshop-planner.grid.js';
+import {
+  buildPlannerGrid,
+  type PlannerBayRow,
+} from './workshop-planner.grid.js';
 import {
   effectiveHours as effectiveHoursForDate,
   type EffectiveHours,
@@ -69,7 +72,7 @@ export class WorkshopPlannerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const [bays, settings, holidays, orders] = await Promise.all([
+    const [activeBays, settings, holidays, orders] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
           tenant_id: tenantId,
@@ -92,6 +95,12 @@ export class WorkshopPlannerService {
       }),
     ]);
 
+    const bays = await this.withRetiredBays(
+      activeBays,
+      orders,
+      tenantId,
+      siteId,
+    );
     const timezone = settings.timezone;
     const leaveRequests = await this.prisma.leaveRequest.findMany({
       where: {
@@ -128,6 +137,32 @@ export class WorkshopPlannerService {
       todayWindow,
       tyreSetsByVehicle,
     });
+  }
+
+  /** Deactivated bays that still carry planned orders stay on the grid, so those orders are never lost. */
+  private async withRetiredBays(
+    activeBays: PlannerBayRow[],
+    orders: Array<{ bay_id: string | null }>,
+    tenantId: string,
+    siteId: string,
+  ): Promise<PlannerBayRow[]> {
+    const known = new Set(activeBays.map((bay) => bay.id));
+    const retiredIds = [
+      ...new Set(
+        orders
+          .map((order) => order.bay_id)
+          .filter((id): id is string => id !== null && !known.has(id)),
+      ),
+    ];
+    if (retiredIds.length === 0) {
+      return activeBays;
+    }
+    const retired = await this.prisma.bay.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, id: { in: retiredIds } },
+    });
+    return [...activeBays, ...retired].sort(
+      (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
+    );
   }
 
   private canReadTyreSets(): boolean {
