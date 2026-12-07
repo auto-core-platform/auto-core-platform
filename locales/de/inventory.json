@@ -597,6 +597,7 @@
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
+      "odometerInvalid": "Nur ganze Kilometer, z. B. 45.300",
       "odometer": "Kilometerstand",
       "note": "Notiz",
       "workshopOrderId": "Werkstattauftrag",

@@ -1,10 +1,16 @@
 import type { Prisma, PrismaClient, TenantMemberRole } from '@prisma/client';
+import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
+import {
+  syncActivatedMemberShadow,
+  type ShadowTx,
+} from '../permissions/shadow-roles.js';
 import { advanceScopeEpoch } from './scope-epoch.js';
 
 export type ScopeEpochMemberWriteTx = Pick<
   Prisma.TransactionClient,
   'tenantMember' | 'tenant' | 'siteMembership'
->;
+> &
+  ShadowTx;
 
 type SiteMembershipPrisma = Pick<
   PrismaClient,
@@ -19,6 +25,7 @@ export async function upsertActiveTenantMemberWithMemberEpoch(
     role: TenantMemberRole;
   },
 ): Promise<{ id: string; role: TenantMemberRole }> {
+  await acquireTenantAuthorizationLock(tx, input.tenantId);
   const row = await tx.tenantMember.upsert({
     where: {
       tenant_id_user_id: {
@@ -43,6 +50,7 @@ export async function upsertActiveTenantMemberWithMemberEpoch(
     tenantId: input.tenantId,
     userId: input.userId,
   });
+  await syncActivatedMemberShadow(tx, input.tenantId, input.userId);
   return row;
 }
 

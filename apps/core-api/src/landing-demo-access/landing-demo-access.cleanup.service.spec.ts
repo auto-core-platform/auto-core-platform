@@ -54,7 +54,11 @@ describe('LandingDemoAccessCleanupService', () => {
       .fn<(fn: (tx: unknown) => unknown) => Promise<unknown>>()
       .mockImplementation(async (fn) =>
         fn({
+          $executeRaw: jest.fn(),
           tenantMember: {
+            findUnique: jest
+              .fn<(...args: unknown[]) => Promise<unknown>>()
+              .mockResolvedValue(null),
             update: tenantMemberUpdate,
             updateMany: tenantMemberUpdateMany,
           },

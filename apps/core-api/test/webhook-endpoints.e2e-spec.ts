@@ -355,6 +355,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
       const server = app.getHttpServer();
       const calls = [
         () => request(server).get('/webhook-endpoints'),
+        () => request(server).get('/webhook-event-types'),
         () =>
           request(server)
             .post('/webhook-endpoints')
@@ -437,6 +438,44 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
         .expect(400);
     });
 
+    it.each([['apointment.created'], ['appointment.created'], ['invoice.*']])(
+      'refuses the unknown event type %s with its own code',
+      async (type) => {
+        const res = await request(app.getHttpServer())
+          .post('/webhook-endpoints')
+          .set('Authorization', ownerA)
+          .send({ name: 'x', url: URL_OK, eventTypes: [type] })
+          .expect(400);
+        expect(res.body.code).toBe('WEBHOOK_EVENT_TYPE_UNKNOWN');
+      },
+    );
+
+    it('serves the event type catalog to admins', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/webhook-event-types')
+        .set('Authorization', adminA)
+        .expect(200);
+      expect(res.body.data.map((e: { type: string }) => e.type)).toEqual([
+        'workshop_order.scheduled.v1',
+        'workshop_estimate.decided.v1',
+        'workshop_order.ready.v1',
+      ]);
+    });
+
+    it('marks stored endpoints with unknown types in the list', async () => {
+      const { id } = await createOk(ownerA);
+      await prisma.$executeRaw`
+        UPDATE webhook_endpoints
+        SET event_types = ARRAY['apointment.created', 'workshop_order.ready.v1']
+        WHERE id = ${id} AND tenant_id = ${tenantA.tenantId}`;
+      const res = await request(app.getHttpServer())
+        .get('/webhook-endpoints')
+        .set('Authorization', ownerA)
+        .expect(200);
+      const row = res.body.data.find((e: { id: string }) => e.id === id);
+      expect(row.unknownEventTypes).toEqual(['apointment.created']);
+    });
+
     it('stores event filters and lists an empty state', async () => {
       const res = await request(app.getHttpServer())
         .post('/webhook-endpoints')
@@ -444,10 +483,14 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
         .send({
           name: 'Filtered',
           url: URL_OK,
-          eventTypes: ['invoice.created', 'tyre_set.*'],
+          eventTypes: ['workshop_order.ready.v1', 'workshop_estimate.*'],
         })
         .expect(201);
-      expect(res.body.eventTypes).toEqual(['invoice.created', 'tyre_set.*']);
+      expect(res.body.eventTypes).toEqual([
+        'workshop_order.ready.v1',
+        'workshop_estimate.*',
+      ]);
+      expect(res.body.unknownEventTypes).toEqual([]);
 
       const tenantC = await createTestTenant(prisma, 'webhooks-c');
       try {
