@@ -25,7 +25,7 @@ Links: der Baum. Rechts: **Lagerort anlegen**.
 | --- | --- |
 | **Name** | Pflicht. Beispiel: Hauptlager |
 | **Code (eindeutig)** | Pflicht |
-| **Typ** | Lager, Gang, Regal, Fach |
+| **Typ** | Lager, Gang, Regal, Fach, **Kundenlager**, **Bereitstellungsbehälter** |
 | **Übergeordneter Lagerort** | Bei Lager deaktiviert. Sonst eine bestehende Zeile wählen |
 
 **Lagerort anlegen** steht unten auf der rechten Karte.
@@ -38,6 +38,6 @@ Klicken Sie eine Zeile mit Kindern, um ein- oder auszuklappen. Bei Hover erschei
 Löschen ist nur erlaubt, wenn der Ort **keine Kinder** und **keinen Bestand** hat. Die Servermeldung ist maßgeblich. Es wird soft-gelöscht; der Name soll nicht als aktives Fach zurückkommen.
 </Warning>
 
-<Accordion title="Typen, die Sie hier nicht wählen">
-Das Produkt kennt auch Kundenlager und Bereitstellungsboxen für Werkstattabläufe. Dieses Einstellungsformular legt nur Lager, Gang, Regal und Fach an.
+<Accordion title="Kundenlager und Bereitstellungsbehälter">
+**Kundenlager** ist der Typ für Reifenregale im [Reifenlager](/workflows/tyre-storage). **Bereitstellungsbehälter** hängt unter einem **Lager** (**Lager als Übergeordneten Ort wählen.**) und ist der Zielbehälter in der [Teile-Kommissionierung](/workflows/workshop-pick).
 </Accordion>

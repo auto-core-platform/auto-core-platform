@@ -1,0 +1,36 @@
+---
+title: "Webhooks"
+description: "Signierte HTTPS-Ereignisse an eine eigene URL senden."
+---
+
+**Webhooks** schicken signierte HTTPS-Anfragen (Port 443) an Ihre URL, sobald in ACP etwas passiert. Private und lokale Ziele sind nicht erlaubt. Das Secret sehen Sie nur einmal.
+
+Nur **OWNER** und **ADMIN**.
+
+<Steps>
+  <Step title="Webhooks öffnen">
+    Zahnrad → **Webhooks**. Leer: **Noch keine Webhooks.**
+  </Step>
+  <Step title="Webhook anlegen">
+    **+ Webhook**. Dialog **Neuer Webhook**: **Name**, **URL**, **Ereignisse (optional)**. Ereignisse wählen Sie aus der Liste; **Alle Ereignisse** umfasst aktuelle und künftige Typen. Ein unbekannter Typ bleibt in der Auswahl stehen mit **Unbekannter Ereignistyp: dieser Webhook erhält ihn nie.** **Webhook anlegen**.
+  </Step>
+  <Step title="Secret sichern">
+    **Neues Webhook-Secret** wird einmal angezeigt. **Kopieren**, dann **Fertig**.
+  </Step>
+</Steps>
+
+In der Liste: **Aktiv**, **Pausiert** oder **Widerrufen**. **Testping** (Toast **Testping zugestellt** oder **Testping fehlgeschlagen**). **Secret erneuern** zeigt das neue Secret einmal; solange das alte noch gilt, steht **Altes Secret gültig**. **Aktivieren** setzt einen pausierten Webhook wieder auf **Aktiv**. **Widerrufen** ist endgültig (**Webhook widerrufen?**).
+
+Pausengründe: **Pausiert: Endpunkt lehnt die Signatur ab**, **Pausiert: Endpunkt existiert nicht mehr**, **Pausiert: wiederholte Zustellfehler**.
+
+Ereignisse in der Liste:
+
+| Ereignis | Wann |
+| --- | --- |
+| **Werkstattauftrag eingeplant** | Ein Werkstattauftrag wurde einem Termin zugewiesen. |
+| **Kostenvoranschlag entschieden** | Ein Kunde hat einen Kostenvoranschlag angenommen oder abgelehnt. |
+| **Werkstattauftrag fertig** | Ein Werkstattauftrag ist zur Abholung bereit. |
+
+Zustellung, Wiederholung und die Ablage fehlgeschlagener Zustellungen laufen im Hintergrund. Der Lauf steht unter [Geplante Core-API-Jobs](/operations/core-api-scheduled-jobs). In den Einstellungen gibt es dafür keinen eigenen Bildschirm.
+
+Verwandt: [API-Schlüssel](/settings/api-keys).
