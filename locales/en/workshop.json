@@ -452,6 +452,7 @@
       "goToSettings": "Go to Settings",
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
+      "closedDayDrop": "Workshop closed on {{date}}",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {
@@ -1361,6 +1362,7 @@
     "noResults": "No compatible catalog items found.",
     "laborGroup": "Labor",
     "partsGroup": "Parts",
+    "freeText": "Free text, not in stock",
     "stock": "Stock: {{qty}}",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",

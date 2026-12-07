@@ -399,6 +399,53 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2073-extend-menu-at-close-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2061: WHEN a week card is dropped on the closed Sunday THEN nothing moves and the closed-day hint shows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    let patchCount = 0
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const networkErrors: string[] = []
+    // Resource-load console lines are covered by the workshop response check below; unrelated unmocked shell calls (me/sites, saved-views) have no backend in this suite.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+        networkErrors.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') patchCount += 1
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await openLayout(page, 'week', overlapping.map((booking) => ({ ...booking })))
+    const card = page.getByTestId('planner-booking-0011')
+    const sunday = page.getByTestId(`planner-week-slot-${BAY_ID}__2026-08-23`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(sunday)])
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /Werkstatt am .* geschlossen/ })).toBeVisible()
+    expect(patchCount).toBe(0)
+    await expect(sunday.getByTestId('planner-booking-0011')).toHaveCount(0)
+    const origin = page.getByTestId(`planner-week-slot-${secondBay.id}__${monday}`)
+    await expect(origin.getByTestId('planner-booking-0011')).toBeVisible()
+    await expect(origin.getByTestId('planner-booking-0011')).toHaveCSS('opacity', '1')
+    // The drag overlay renders a second copy of the card until its drop animation ends.
+    await expect(page.getByTestId('planner-booking-0011')).toHaveCount(1)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(networkErrors).toEqual([])
+    await testInfo.attach('aut-2061-week-drop-closed-sunday-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const width of [1280, 375]) {
     test(`AUT-2062: WHEN a booking is dragged onto a past week day THEN the cell is greyed, takes no drop and sends no PATCH at ${width}px`, async ({ page }, testInfo) => {
       await page.clock.setFixedTime(new Date('2026-12-06T09:00:00.000Z'))
