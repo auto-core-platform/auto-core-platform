@@ -22,6 +22,11 @@ const ROLES: TenantMemberRole[] = [
   'ACCOUNTING',
 ];
 
+/** A past instant relative to now, so the spec does not depend on a calendar date. */
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
 function importItem(name: string) {
   return {
     name,
@@ -259,9 +264,9 @@ describe('Dashboard widgets (AUT-1256)', () => {
       widgets: [
         {
           ...importItem('Alt 1'),
-          createdAt: '2020-01-01T10:00:00.000Z',
+          createdAt: daysAgo(2),
         },
-        { ...importItem('Alt 2'), createdAt: '2020-01-02T10:00:00.000Z' },
+        { ...importItem('Alt 2'), createdAt: daysAgo(1) },
         { ...importItem('Kaputt'), href: 'javascript:alert(1)' },
       ],
     };
