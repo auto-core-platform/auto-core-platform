@@ -31,6 +31,20 @@ describe('PlannerAwayBar', () => {
         </PlannerAwayOrdersContext.Provider>
       </MemoryRouter>,
     )
-    expect(screen.getAllByText(/mechanicAway|Mechaniker abwesend/)).toHaveLength(1)
+    expect(screen.getAllByText(/mechanicAway|Abwesend/)).toHaveLength(1)
+  })
+
+  it.each([false, true])('marks an affected day card with tyreSets=%s', (withTyres) => {
+    const booking = { ...plannerBooking('0001', '08:00', '09:00'), mechanicName: 'Florian Brandl' }
+    render(
+      <MemoryRouter>
+        <PlannerAwayOrdersContext.Provider value={new Set(['0001'])}>
+          <PlannerBookingBlock
+            booking={withTyres ? { ...booking, tyreSets: [{ id: 's1', label: 'Winter', season: 'WINTER', locationCode: 'R1', binLabel: 'B1', worstStatus: 'URGENT' }] } : booking}
+          />
+        </PlannerAwayOrdersContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(screen.getAllByText(/mechanicAway|Abwesend/)).toHaveLength(1)
   })
 })

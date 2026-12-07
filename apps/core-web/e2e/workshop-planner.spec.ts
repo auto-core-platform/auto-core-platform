@@ -48,6 +48,11 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   async function setupPlannerRoutes(page: import('@playwright/test').Page, planner = mockPlanner) {
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      )
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -191,30 +196,72 @@ test.describe('Blueprint: Workshop Planner', () => {
     { ...layoutBooking('0023', monday, '08:00', '09:00'), mechanicId: 'emp-present', mechanicName: 'Present' },
   ]
 
+  const tyreSet = {
+    id: 'set-qa',
+    label: 'Winter QA',
+    season: 'WINTER' as const,
+    locationCode: 'QA1130R-R02',
+    binLabel: 'QA1130R-R02-B1',
+    worstStatus: 'URGENT' as const,
+  }
+
+  function collectBrowserProblems(page: Page) {
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+    })
+    return problems
+  }
+
   for (const mode of ['day', 'week'] as const) {
     for (const width of [1280, 375]) {
       test(`AUT-2067: ${mode} view marks orders of an absent mechanic at ${width}px`, async ({ page }, testInfo) => {
+        const problems = collectBrowserProblems(page)
         await page.setViewportSize({ width, height: 812 })
-        await openLayout(page, mode, awayBookings, [awayEntry])
+        await openLayout(page, mode, mode === 'day' ? awayBookings.filter((b) => b.orderId !== '0022') : awayBookings, [awayEntry])
 
         await expect(page.getByTestId(`planner-away-${monday}`)).toContainText('Florian Brandl')
         await expect(page.getByTestId('planner-away-filter')).toContainText(mode === 'day' ? '1' : '2')
         await expect(page.getByTestId('planner-booking-0021')).toContainText(P.grid.mechanicAway)
         await expect(page.getByTestId('planner-booking-0023')).not.toContainText(P.grid.mechanicAway)
         await expectNoPageOverflow(page)
+        expect(problems, 'console, page and network errors').toEqual([])
         await testInfo.attach(`aut-2067-${mode}-away-marked-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       })
     }
   }
 
   test('AUT-2067: the affected filter narrows the week to absent-mechanic orders', async ({ page }, testInfo) => {
+    const problems = collectBrowserProblems(page)
     await openLayout(page, 'week', awayBookings, [awayEntry])
     await page.getByTestId('planner-away-filter').click()
     await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
     await expect(page.getByTestId('planner-booking-0022')).toBeVisible()
     await expect(page.getByTestId('planner-booking-0023')).toHaveCount(0)
+    expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('aut-2067-week-affected-filter', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const mode of ['day', 'week'] as const) {
+    test(`AUT-2067: ${mode} card with a tyre chip still shows the absence text`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openLayout(page, mode, [{ ...awayBookings[0]!, tyreSets: [tyreSet] }], [awayEntry])
+      const card = page.getByTestId('planner-booking-0021')
+      await expect(card).toContainText(P.grid.mechanicAway)
+      await expect(page.getByTestId('planner-tyre-chip-0021')).toBeVisible()
+      const [cardBox, markerBox] = await Promise.all([
+        visibleBox(card),
+        visibleBox(card.getByText(P.grid.mechanicAway, { exact: true })),
+      ])
+      expect(markerBox.y + markerBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
+      await testInfo.attach(`aut-2067-${mode}-away-tyre-chip-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   test('AUT-2067: no absences shows no away bar and no marker', async ({ page }, testInfo) => {
     await openLayout(page, 'day', awayBookings, [])
@@ -224,14 +271,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2067-day-no-absence', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  const tyreSet = {
-    id: 'set-qa',
-    label: 'Winter QA',
-    season: 'WINTER' as const,
-    locationCode: 'QA1130R-R02',
-    binLabel: 'QA1130R-R02-B1',
-    worstStatus: 'URGENT' as const,
-  }
 
   for (const mode of ['day', 'week'] as const) {
     for (const width of [1280, 390, 375]) {

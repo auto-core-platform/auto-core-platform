@@ -87,7 +87,7 @@ function BookingDetails({
         <>
           {status}
           {chip}
-          {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
+          {(isMechanicAway || !chip) && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
         </>
       )}
       {week && isMechanicAway && <MechanicAwayMarker />}
