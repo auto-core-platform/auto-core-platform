@@ -103,10 +103,13 @@ export async function cappedGewaehrleistungDueListCount(
   db: {
     vehicleSale: Pick<Prisma.TransactionClient['vehicleSale'], 'findMany'>;
   },
+  scope: { tenantId: string; siteId: string },
   where: Prisma.VehicleSaleWhereInput,
 ): Promise<CappedListCountResult> {
   const rows = await db.vehicleSale.findMany({
-    where,
+    where: {
+      AND: [where, { tenant_id: scope.tenantId, site_id: scope.siteId }],
+    },
     select: { id: true },
     take: LIST_COUNT_PROBE_TAKE,
   });

@@ -518,10 +518,14 @@ export class VehicleStockQueryService {
     );
 
     const data = await this.prisma.vehicleSale.findMany({
-      where: gewaehrleistungDueWhere(tenantId, siteId, {
-        windowStart,
-        windowEnd,
-      }),
+      where: {
+        ...gewaehrleistungDueWhere(tenantId, siteId, {
+          windowStart,
+          windowEnd,
+        }),
+        tenant_id: tenantId,
+        site_id: siteId,
+      },
       select: {
         id: true,
         sale_number: true,

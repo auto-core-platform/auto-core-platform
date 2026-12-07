@@ -58,7 +58,9 @@ export class GewaehrleistungDueCursorListService {
           {
             findMany: (where, orderBy, take) =>
               tx.vehicleSale.findMany({
-                where,
+                where: {
+                  AND: [where, { tenant_id: tenantId, site_id: siteId }],
+                },
                 select: gewaehrleistungDueRowSelect,
                 orderBy,
                 take,
@@ -87,6 +89,7 @@ export class GewaehrleistungDueCursorListService {
         assertNoGewaehrleistungDueOffsetParams(query);
         return cappedGewaehrleistungDueListCount(
           tx,
+          { tenantId, siteId },
           buildGewaehrleistungDueCursorWhere(
             tenantId,
             siteId,
