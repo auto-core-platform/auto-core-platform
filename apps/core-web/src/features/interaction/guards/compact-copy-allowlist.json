@@ -119,7 +119,6 @@
     "pages/sales-orders/SalesOrderCreate.tsx::key:orders.create.description",
     "pages/sales/InvoiceDraftStatus.tsx::page-header-subtitle",
     "pages/settings-finance-tab.tsx::key:finance.lockDialog.description",
-    "pages/settings-page-content.tsx::key:storageLocations.add.description",
     "pages/stock-transfers/StockTransferDetailHeader.tsx::key:inventory:stockTransfers.detail.cancelDialog.description",
     "pages/stock-transfers/StockTransferDetailHeader.tsx::key:inventory:stockTransfers.detail.rejectDialog.description",
     "pages/stock-transfers/StockTransferDetailHeader.tsx::page-header-subtitle",
