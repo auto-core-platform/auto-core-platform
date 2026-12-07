@@ -24,6 +24,9 @@ type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
   addWidget: (input: CreateDashboardWidgetInput) => void
   removeWidget: (id: string) => void
+  restoreWidget: (widget: DashboardWidget, index: number) => void
+  /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
+  storageKey: string
   /** True while the server list of the active tenant is loading. */
   isLoading?: boolean
   /** True when the server list could not be loaded; `reload` fetches it again. */
@@ -62,6 +65,11 @@ function writeLocalWidgets(storageKey: string, widgets: DashboardWidget[]) {
   } catch {
     // Storage may be blocked: the list stays in memory for this session.
   }
+}
+
+/** True while this browser still holds pre-server widgets waiting for the additive import. */
+export function hasLegacyWidgets(storageKey: string): boolean {
+  return loadWidgets(storageKey).length > 0
 }
 
 /** Only the fields the API accepts: it rejects unknown properties. */
@@ -167,6 +175,32 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
     [patchList, queryClient, queryKey, tenantId],
   )
 
+  const restoreWidget = React.useCallback(
+    (widget: DashboardWidget, index: number) => {
+      let restored = false
+      patchList((list) => {
+        if (list.some((entry) => entry.id === widget.id) || list.length >= MAX_WIDGETS) return list
+        restored = true
+        const next = [...list]
+        next.splice(Math.min(Math.max(index, 0), next.length), 0, widget)
+        return next
+      })
+      if (!restored || !tenantId) return
+      // The import keeps the original createdAt, so the widget lands in its old slot of the createdAt-ordered list.
+      void fetchJsonWithAuth<ImportResult>('/api/dashboard-widgets/import', 'Failed to restore dashboard widget', {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ widgets: [{ ...widgetFields(widget), createdAt: widget.createdAt }] }),
+      })
+        .catch((error) => {
+          patchList((list) => list.filter((entry) => entry.id !== widget.id))
+          toast.error(getErrorMessage(error, i18n.t('common:dashboard.widgetSaveFailed')))
+        })
+        .finally(() => queryClient.invalidateQueries({ queryKey }))
+    },
+    [patchList, queryClient, queryKey, tenantId],
+  )
+
   const loaded = load && query.isSuccess && Boolean(tenantId)
   React.useEffect(() => {
     if (!loaded || !tenantId) return
@@ -187,7 +221,7 @@ export function useDashboardWidgets({ load = true }: { load?: boolean } = {}): D
   const reload = React.useCallback(() => void query.refetch(), [query])
 
   return React.useMemo(
-    () => ({ widgets, addWidget, removeWidget, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
-    [widgets, addWidget, removeWidget, tenantId, load, query.isPending, query.isError, reload],
+    () => ({ widgets, addWidget, removeWidget, restoreWidget, storageKey, isLoading: Boolean(tenantId) && load && query.isPending, isError: query.isError, reload }),
+    [widgets, addWidget, removeWidget, restoreWidget, storageKey, tenantId, load, query.isPending, query.isError, reload],
   )
 }

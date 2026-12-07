@@ -413,9 +413,9 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     customersGate.resolve()
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
 
-    // The dashboard layout is B's own (empty), never A's.
+    // The dashboard layout is B's own (role defaults), never A's.
     await page.getByRole('link', { name: 'Dashboard' }).first().click()
-    await expect(page.getByText(/Noch keine Widgets/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
   })
 })

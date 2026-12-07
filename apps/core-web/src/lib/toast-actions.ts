@@ -19,9 +19,10 @@ export function toastSuccessWithUndo(
   message: string,
   undoLabel: string,
   onUndo: () => void,
+  duration: number = UNDO_TOAST_DURATION_MS,
 ) {
   return toast.success(message, {
-    duration: UNDO_TOAST_DURATION_MS,
+    duration,
     action: { label: undoLabel, onClick: onUndo },
   })
 }

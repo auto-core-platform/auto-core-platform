@@ -37,6 +37,13 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.vendor'
   | 'dashboard.fields.year'
 
+export type DashboardWidgetTemplateKey =
+  | 'workshopToday'
+  | 'workshopReady'
+  | 'workshopOverdue'
+  | 'workshopByStatus'
+  | 'purchaseBillsOpen'
+
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
 export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 
@@ -71,6 +78,8 @@ export interface DashboardWidget {
   groupByField?: string
   metricCalculation?: DashboardWidgetMetricCalculation
   metricField?: string
+  /** Set on role defaults: the title is translated from this key, so it follows the language. */
+  templateKey?: DashboardWidgetTemplateKey
   createdAt: string
 }
 

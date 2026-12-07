@@ -80,6 +80,8 @@ test.describe('Blueprint: Dashboard Page', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     );
+    // A user who removed every widget keeps an empty dashboard (no role defaults are put back in).
+    await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
 
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
@@ -238,6 +240,58 @@ test.describe('Blueprint: Dashboard Page', () => {
     await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible();
   });
 
+  test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
+    // Distinct createdAt values: the server list is createdAt-ordered, and undo restores the original createdAt.
+    const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-03T00:00:00Z' });
+    const second = createListWidget({ id: 'w-second', name: 'Second Widget', createdAt: '2026-01-02T00:00:00Z' });
+    const third = createListWidget({ id: 'w-third', name: 'Third Widget', createdAt: '2026-01-01T00:00:00Z' });
+    await seedWidgetsForApp(page, [first, second, third]);
+    // "Failed to load resource" lines come from unrelated cards without a backend; network health is asserted per
+    // response on the widget endpoint instead.
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/inventory') && response.status() >= 400) {
+        errors.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+    });
+
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
+
+    await page
+      .getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') })
+      .click();
+
+    await expect(page.getByText('Second Widget')).toHaveCount(0);
+    await expect(page.getByText(DE_COMMON.dashboard.widgetRemoved)).toBeVisible();
+    // Wait for the enter animation so the screenshot shows the complete toast.
+    await expect(page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget })).toBeInViewport({ ratio: 1 });
+    await testInfo.attach('dashboard-widget-removed-undo-toast-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget }).click();
+
+    const titles = page.locator('.dashboard-widgets-grid h2');
+    await expect(page.getByText('Second Widget')).toBeVisible();
+    await expect(titles).toHaveText(['First Widget', 'Second Widget', 'Third Widget']);
+    await testInfo.attach('dashboard-widget-restored-after-undo-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(errors).toEqual([]);
+  });
+
   test('renders multiple widgets in the grid', async ({ page }) => {
     const listWidget = createListWidget();
     const metricWidget = createMetricWidget();
@@ -334,22 +388,39 @@ test.describe('Dashboard donut sample hint (AUT-1091)', () => {
 
 /**
  * Serves the widgets from the server list the app reads in E2E skip-auth mode (AUT-1256): the widgets of a user live
- * on the server per tenant, not in the browser.
+ * on the server per tenant, not in the browser. Mirrors the API: create takes a client id, import keeps createdAt
+ * (undo restores the old slot), and the list is ordered by createdAt desc, id asc.
  */
 async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets: MockWidget[]) {
   let stored = [...widgets];
+  const sorted = () =>
+    [...stored].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
     const request = route.request();
+    const path = new URL(request.url()).pathname;
     if (request.method() === 'DELETE') {
-      const id = decodeURIComponent(new URL(request.url()).pathname.split('/').pop() ?? '');
+      const id = decodeURIComponent(path.split('/').pop() ?? '');
       stored = stored.filter((widget) => widget.id !== id);
       await route.fulfill({ status: 204 });
+      return;
+    }
+    if (request.method() === 'POST' && path.endsWith('/import')) {
+      const body = request.postDataJSON() as { widgets: Array<Omit<MockWidget, 'id'> & { id?: string }> };
+      const imported = body.widgets.map((widget, index) => ({ ...widget, id: widget.id ?? `imported-${index}` } as MockWidget));
+      stored = [...imported, ...stored];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ imported: imported.length, skipped: 0 }) });
+      return;
+    }
+    if (request.method() === 'POST') {
+      const created = { ...request.postDataJSON(), createdAt: new Date().toISOString() } as MockWidget;
+      stored = [created, ...stored];
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
       return;
     }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ data: stored }),
+      body: JSON.stringify({ data: sorted() }),
     });
   });
 }

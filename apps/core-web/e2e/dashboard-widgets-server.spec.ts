@@ -102,6 +102,8 @@ async function openContext(browser: Browser, testInfo: TestInfo, server: WidgetS
   await attachServer(context, server)
   const page = await context.newPage()
   await mockScopeContextHandshake(page)
+  // These flows test the storage itself, not the AUT-1260 role defaults: mark them as already offered.
+  await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'))
   return { context, page, errors: trackErrors(page) }
 }
 
@@ -110,7 +112,9 @@ async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
 }
 
 const storedWidgetKeys = (page: Page) =>
-  page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('acp:dashboard-widgets:')))
+  page.evaluate(() =>
+    Object.keys(window.localStorage).filter((key) => key.startsWith('acp:dashboard-widgets:') && !key.endsWith(':defaults')),
+  )
 
 async function seedLegacyWidget(page: Page, name: string) {
   await page.addInitScript(
