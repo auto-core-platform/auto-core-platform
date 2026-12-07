@@ -155,7 +155,7 @@ export class PlannerBookingDto {
   @ApiPropertyOptional({
     type: [PlannerBookingWarningDto],
     description:
-      'Mechanic booked on another order at the same time; absent without conflict.',
+      'Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).',
   })
   warnings?: PlannerBookingWarningDto[];
 

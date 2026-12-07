@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { watchForErrors } from './helpers/quick-register'
 import { createMockBay } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
@@ -193,6 +194,7 @@ test.describe('Blueprint: Workshop Planner', () => {
   for (const mode of ['day', 'week'] as const) {
     for (const width of [1280, 375]) {
       test(`AUT-2068: ${mode} view marks a double-booked mechanic and counts it at ${width}px`, async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
         await page.setViewportSize({ width, height: 812 })
         await openLayout(page, mode, doubleBooked)
 
@@ -207,11 +209,13 @@ test.describe('Blueprint: Workshop Planner', () => {
         expect((await visibleBox(jump)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
         await expectNoPageOverflow(page)
         await testInfo.attach(`aut-2068-${mode}-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(problems).toEqual([])
       })
     }
   }
 
   test('AUT-2068: the jump opens the day of the first overlap from the week view', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     await openLayout(page, 'week', doubleBooked)
 
     await page.getByTestId('planner-overlap-notice').getByRole('button', { name: P.overlap.show }).click()
@@ -219,6 +223,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByTestId('planner-overlap-0012')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`date=${monday}`))
     await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
   test('AUT-2068: no notice and no marker without a double booking', async ({ page }, testInfo) => {
