@@ -46,6 +46,7 @@ type MetricAccumulator = {
   period: string;
   mechanicId: string | null;
   mechanicName: string | null;
+  mechanicInactive: boolean;
   availableMinutes: number;
   clockedHours: Prisma.Decimal;
   soldHours: Prisma.Decimal;
@@ -83,6 +84,11 @@ type InventoryBalance = {
 
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+/** Availability never counts days after today (site time zone). */
+function effectiveEndDate(to: string, today: string): string {
+  return to > today ? today : to;
 }
 
 function enumerateDates(from: string, to: string): string[] {
@@ -200,12 +206,14 @@ function createAccumulator(
   period: string,
   mechanicId: string | null,
   mechanicName: string | null,
+  mechanicInactive = false,
 ): MetricAccumulator {
   return {
     key,
     period,
     mechanicId,
     mechanicName,
+    mechanicInactive,
     availableMinutes: 0,
     clockedHours: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
@@ -230,6 +238,7 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     period: value.period,
     mechanic_id: value.mechanicId,
     mechanic_name: value.mechanicName,
+    mechanic_inactive: value.mechanicInactive,
     available_hours: availableHours.toFixed(2),
     clocked_hours: value.clockedHours.toFixed(2),
     sold_hours: value.soldHours.toFixed(2),
@@ -363,6 +372,7 @@ function createBuckets(
           rangeLabel(query),
           employee.id,
           employee.name,
+          !employee.is_active,
         ),
       ]),
     ),
@@ -411,7 +421,7 @@ function availableMinutesOnDate(
   return Number(available.mul(60).toFixed(0));
 }
 
-/** Adds scheduled availability at the site; returns mechanics without a site on some day. */
+/** Adds scheduled availability for active mechanics at the site; returns mechanics without a site on some day. */
 function addAvailableMinutes(
   buckets: ReportBuckets,
   data: Pick<
@@ -427,6 +437,8 @@ function addAvailableMinutes(
   );
   const employeesMissingSite = new Set<string>();
   for (const employee of data.employees) {
+    // Inactive mechanics have no target hours; they appear only via bookings/revenue.
+    if (!employee.is_active) continue;
     for (const date of dates) {
       const schedule = resolveSchedule(data.schedules, employee.id, date);
       if (!schedule || !schedule.site_id) {
@@ -856,6 +868,11 @@ export class WorkshopKpiReportsService {
   ): Promise<WorkshopKpiReportResponseDto> {
     const { tenantId, site } = await this.authorizeReportSite(query);
     const dates = enumerateDates(query.from, query.to);
+    const effectiveTo = effectiveEndDate(
+      query.to,
+      localDateForInstant(new Date(), site.timezone),
+    );
+    const availableDates = dates.filter((date) => date <= effectiveTo);
     const rangeStart = localDateStartUtc(query.from, site.timezone);
     const rangeEnd = localDateStartUtc(this.nextDate(query.to), site.timezone);
     const data = await this.loadReportData(
@@ -866,7 +883,11 @@ export class WorkshopKpiReportsService {
     );
 
     const buckets = createBuckets(query, site.timezone, data.employees, dates);
-    const employeesMissingSite = addAvailableMinutes(buckets, data, dates);
+    const employeesMissingSite = addAvailableMinutes(
+      buckets,
+      data,
+      availableDates,
+    );
     addClockedHours(
       buckets,
       data.closedEntries as ClosedLaborEntry[],
@@ -892,6 +913,7 @@ export class WorkshopKpiReportsService {
       meta: {
         from: query.from,
         to: query.to,
+        effective_to: effectiveTo,
         timezone: site.timezone,
         groupBy: query.groupBy,
         unassigned_mechanic_count: employeesMissingSite.size,
@@ -954,7 +976,7 @@ export class WorkshopKpiReportsService {
           tenant_id: tenantId,
           role: EmployeeRole.MECHANIC,
         },
-        select: { id: true, name: true },
+        select: { id: true, name: true, is_active: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
       }),
       this.prisma.employeeWorkSchedule.findMany({

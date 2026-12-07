@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -8,6 +12,11 @@ import type {
   PlannerGridResponseDto,
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
+import {
+  PLANNER_SLOTS_DEFAULT_LIMIT,
+  type PlannerSlotsQueryDto,
+  type PlannerSlotsResponseDto,
+} from './dto/workshop-planner-slots.dto.js';
 import { buildPlannerGrid } from './workshop-planner.grid.js';
 import {
   effectiveHours as effectiveHoursForDate,
@@ -19,7 +28,14 @@ import {
   plannerOrderFilter,
 } from './workshop-planner.queries.js';
 import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
-import { formatLocalDate } from './workshop-planner.time.js';
+import {
+  addIsoDays,
+  formatLocalDate,
+  isValidIsoDate,
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from './workshop-planner.time.js';
+import { pickSlotProposals } from './workshop-planner.next-slots.js';
 import {
   findWorkshopSlots,
   type WorkshopSlotCandidate,
@@ -29,8 +45,14 @@ import {
   plannerLeaveBounds,
   syntheticWindow,
 } from './workshop-planner.window.js';
-import { loadSiteSlotData } from './workshop-planner.slot-data.js';
+import {
+  loadSiteSlotData,
+  roundUpToSlotGrid,
+} from './workshop-planner.slot-data.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+
+/** Weeks (7 days each) searched for free slots before giving up. */
+const SLOT_SEARCH_WEEKS = 8;
 
 @Injectable()
 export class WorkshopPlannerService {
@@ -119,6 +141,85 @@ export class WorkshopPlannerService {
     openings: WorkshopOpeningHour[],
   ): EffectiveHours {
     return effectiveHoursForDate(isoDate, holidays, openings);
+  }
+
+  /**
+   * Next free slots for staff of the active site (phone booking). Same engine as the online booking: opening hours,
+   * holidays, booked bays and online holds. Searches week by week from `fromDate` and stops once `limit` proposals
+   * are found.
+   */
+  async findNextSlots(
+    query: PlannerSlotsQueryDto,
+  ): Promise<PlannerSlotsResponseDto> {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const settings = await this.settingsService.getSettingsForSite(
+      tenantId,
+      siteId,
+    );
+    const timeZone = settings.timezone;
+    const now = new Date();
+    const today = formatLocalDate(now, timeZone);
+    const requestedFrom = query.fromDate ?? today;
+    if (!isValidIsoDate(requestedFrom)) {
+      throw new BadRequestException('fromDate must be a valid date');
+    }
+    // A date in the past starts the search today: slots in the past are never offered.
+    const fromDate = requestedFrom < today ? today : requestedFrom;
+    const durationMinutes = roundUpToSlotGrid(
+      query.durationMinutes,
+      settings.slot_minutes,
+    );
+    const limit = query.limit ?? PLANNER_SLOTS_DEFAULT_LIMIT;
+    const midnight = (isoDate: string) => {
+      const { year, month, day } = parseLocalDate(isoDate);
+      return zonedWallClockToUtc(timeZone, year, month, day, 0, 0);
+    };
+
+    const found: WorkshopSlotCandidate[] = [];
+    let weekStart = fromDate;
+    for (let week = 0; week < SLOT_SEARCH_WEEKS; week += 1) {
+      const nextWeekStart = addIsoDays(weekStart, 7);
+      const windowStart = midnight(weekStart);
+      const result = await this.listAvailableSlots({
+        tenantId,
+        siteId,
+        from: (windowStart > now ? windowStart : now).toISOString(),
+        to: midnight(nextWeekStart).toISOString(),
+        durationMinutes,
+        bayId: query.bayId,
+      });
+      found.push(...result.slots);
+      weekStart = nextWeekStart;
+      if (pickSlotProposals(found, limit).length >= limit) {
+        break;
+      }
+    }
+
+    const picked = pickSlotProposals(found, limit);
+    const bays = picked.length
+      ? await this.prisma.bay.findMany({
+          where: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            id: { in: [...new Set(picked.map((slot) => slot.bayId))] },
+          },
+          select: { id: true, name: true },
+        })
+      : [];
+    const bayNames = new Map(bays.map((bay) => [bay.id, bay.name]));
+    return {
+      timezone: timeZone,
+      durationMinutes,
+      slots: picked.map((slot) => ({
+        bayId: slot.bayId,
+        bayName: bayNames.get(slot.bayId) ?? '',
+        startAt: slot.startAt.toISOString(),
+        endAt: slot.endAt.toISOString(),
+      })),
+    };
   }
 
   /**

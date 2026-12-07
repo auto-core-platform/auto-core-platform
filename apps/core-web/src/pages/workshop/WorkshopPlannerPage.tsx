@@ -247,7 +247,10 @@ function WorkshopPlannerBoard({
         sensors={drag.sensors}
         collisionDetection={pointerWithin}
         onDragStart={drag.handleDragStart}
+        onDragOver={drag.handleDragOver}
+        onDragCancel={drag.handleDragCancel}
         onDragEnd={drag.handleDragEnd}
+        autoScroll={{ threshold: { x: 0.1, y: 0.1 } }}
       >
         <PlannerModeGrid
           viewMode={viewMode}
@@ -270,6 +273,7 @@ function WorkshopPlannerBoard({
             <PlannerBookingBlock
               booking={drag.activeBooking}
               isDragging
+              targetLabel={drag.targetLabel}
               week={overlayWeek}
             />
           )}

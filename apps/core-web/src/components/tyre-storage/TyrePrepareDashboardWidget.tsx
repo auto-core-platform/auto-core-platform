@@ -13,7 +13,7 @@ import { formatIsoDateOnly } from '@/lib/format'
 function TyrePrepareDashboardWidgetContent() {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
-  const { data, isLoading, isError, refetch } = useTyrePrepareList(undefined)
+  const { data, isLoading, isError, refetch } = useTyrePrepareList(undefined, true, { cardTimeout: true })
   const items = data?.items ?? []
 
   return (
