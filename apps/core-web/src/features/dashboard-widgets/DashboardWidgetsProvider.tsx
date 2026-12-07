@@ -91,10 +91,10 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
 
   const restoreWidget = React.useCallback((widget: DashboardWidget, index: number) => {
     setWidgets((previous) => {
-      if (previous.some((entry) => entry.id === widget.id)) return previous
+      if (previous.some((entry) => entry.id === widget.id) || previous.length >= MAX_WIDGETS) return previous
       const next = [...previous]
       next.splice(Math.min(Math.max(index, 0), next.length), 0, widget)
-      return next.slice(0, MAX_WIDGETS)
+      return next
     })
   }, [])
 

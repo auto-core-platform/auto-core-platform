@@ -8,7 +8,7 @@ import { useRemoveWidgetWithUndo } from './use-remove-widget-with-undo'
 registerGermanUiForTests()
 
 const toastMock = vi.hoisted(() => vi.fn())
-vi.mock('sonner', () => ({ toast: toastMock }))
+vi.mock('sonner', () => ({ toast: { success: toastMock } }))
 
 const STORAGE_KEY = 'acp:dashboard-widgets:user-1'
 
@@ -31,12 +31,13 @@ function seed(ids: string[]) {
 }
 
 function Probe() {
-  const { widgets } = useDashboardWidgets()
+  const { widgets, addWidget } = useDashboardWidgets()
   const remove = useRemoveWidgetWithUndo()
   return (
     <div>
       <ul>{widgets.map((w) => <li key={w.id}>{w.id}:{w.href}:{w.displayType}</li>)}</ul>
       <button type="button" onClick={() => remove('b')}>remove-b</button>
+      <button type="button" onClick={() => addWidget({ name: 'New', sourceKey: 'vehicles', sourceLabel: 'V', href: '/vehicles', displayType: 'list' })}>add</button>
       <button type="button" onClick={() => remove('missing')}>remove-missing</button>
     </div>
   )
@@ -97,5 +98,17 @@ describe('useRemoveWidgetWithUndo (AUT-1257)', () => {
 
     expect(toastMock).not.toHaveBeenCalled()
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('refuses the restore when the list is full again, so no widget is dropped', () => {
+    seed(Array.from({ length: 30 }, (_, i) => (i === 1 ? 'b' : `w${i}`)))
+    renderProbe()
+    fireEvent.click(screen.getByText('remove-b'))
+    fireEvent.click(screen.getByText('add'))
+    const { action } = toastMock.mock.calls[0][1] as { action: { onClick: () => void } }
+    act(() => action.onClick())
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(30)
+    expect(screen.queryByText(/^b:/)).not.toBeInTheDocument()
   })
 })

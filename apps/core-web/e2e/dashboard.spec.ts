@@ -214,6 +214,20 @@ test.describe('Blueprint: Dashboard Page', () => {
     const second = createListWidget({ id: 'w-second', name: 'Second Widget' });
     const third = createListWidget({ id: 'w-third', name: 'Third Widget' });
     await seedWidgetsForApp(page, [first, second, third]);
+    // "Failed to load resource" lines come from unrelated cards without a backend; network health is asserted per
+    // response on the widget endpoint instead.
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/inventory') && response.status() >= 400) {
+        errors.push(`${response.status()} ${response.url()}`);
+      }
+    });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
     });
@@ -227,6 +241,8 @@ test.describe('Blueprint: Dashboard Page', () => {
 
     await expect(page.getByText('Second Widget')).toHaveCount(0);
     await expect(page.getByText(DE_COMMON.dashboard.widgetRemoved)).toBeVisible();
+    // Wait for the enter animation so the screenshot shows the complete toast.
+    await expect(page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget })).toBeInViewport({ ratio: 1 });
     await testInfo.attach('dashboard-widget-removed-undo-toast-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -241,6 +257,7 @@ test.describe('Blueprint: Dashboard Page', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+    expect(errors).toEqual([]);
   });
 
   test('renders multiple widgets in the grid', async ({ page }) => {
