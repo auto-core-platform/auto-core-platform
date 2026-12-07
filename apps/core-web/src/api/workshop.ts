@@ -840,11 +840,11 @@ export const useUpdateWorkshopTask = () => {
   return useMutation({
     ...updateWorkshopTaskOptimistic,
     mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
-      const { orderId, taskId, title, status, mechanicNotes, costBearer, estimateOverrideReason } = variables
+      const { orderId, taskId, ...body } = variables
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, status, mechanicNotes, costBearer, estimateOverrideReason }),
+        body: JSON.stringify(body),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task')

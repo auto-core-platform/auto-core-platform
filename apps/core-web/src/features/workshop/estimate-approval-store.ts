@@ -68,6 +68,6 @@ export function subscribeEstimateApproval(listener: () => void): () => void {
 export function setEstimateApprovalState(
   patch: Partial<EstimateApprovalState>,
 ): void {
-  state = { ...state, ...patch };
+  state = Object.assign({}, state, patch);
   listeners.forEach((listener) => listener());
 }
