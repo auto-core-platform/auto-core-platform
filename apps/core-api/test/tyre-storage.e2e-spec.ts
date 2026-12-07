@@ -2124,9 +2124,10 @@ describe('Tyre storage (e2e)', () => {
       expect(res.body.code).toBe('TYRE_SET_STATE_CHANGED');
     });
 
-    it('lets TECH tick but not list, refuses ACCOUNTING with 403', async () => {
+    it('lets TECH list and tick, refuses ACCOUNTING with 403', async () => {
       await asRole('TECH', async () => {
-        await list({ date: MON }).expect(403);
+        const res = await list({ date: MON }).expect(200);
+        expect(res.body.items.length).toBeGreaterThan(0);
         await tick(setStored, orderMon).expect(200);
         const row = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
           where: { tyre_set_id: setStored, workshop_order_id: orderMon },

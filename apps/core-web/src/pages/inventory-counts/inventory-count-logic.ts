@@ -6,26 +6,36 @@ export function canEnterCounts(status: InventoryCountStatus, access: Access | nu
   return can(access, 'stock.count') && (status === 'OPEN' || status === 'COUNTING')
 }
 
-/** Difference counted minus expected; null while not counted or while the expected quantity is hidden (blind count). */
-export function lineDifference(line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot'>): number | null {
+/**
+ * Difference the server books (or booked): counted minus on-hand at the count. Before completion the server has no
+ * figure yet, so the difference to the quantity at opening stands in; null while not counted or while that is hidden (blind count).
+ */
+export function lineDifference(
+  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference'>,
+): number | null {
+  if (line.bookingDifference != null) return Number(line.bookingDifference)
   if (line.countedQty == null || line.expectedQtySnapshot == null) return null
   return Number(line.countedQty) - Number(line.expectedQtySnapshot)
 }
 
 /** Value of the difference at the catalog cost price; null without a difference or a cost price. */
 export function lineDifferenceValue(
-  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'unitCost'>,
+  line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference' | 'unitCost'>,
 ): number | null {
   const difference = lineDifference(line)
   return difference == null || line.unitCost == null ? null : difference * Number(line.unitCost)
 }
 
-export function totalDifferenceValue(lines: readonly InventoryCountLine[]): number {
-  return lines.reduce((sum, line) => sum + (lineDifferenceValue(line) ?? 0), 0)
+/** Stock moved between opening and counting: on-hand at the count minus the quantity at opening; null when unknown or unchanged. */
+export function movedSinceOpen(line: Pick<InventoryCountLine, 'onHandAtCount' | 'expectedQtySnapshot'>): number | null {
+  if (line.onHandAtCount == null || line.expectedQtySnapshot == null) return null
+  const moved = Number(line.onHandAtCount) - Number(line.expectedQtySnapshot)
+  return moved === 0 ? null : moved
 }
 
-export function differingLineCount(lines: readonly InventoryCountLine[]): number {
-  return lines.filter((line) => (lineDifference(line) ?? 0) !== 0).length
+/** Lines nobody has entered a quantity for; completing counts them as 0 only on the user's decision. */
+export function uncountedLineCount(lines: readonly Pick<InventoryCountLine, 'countedQty'>[]): number {
+  return lines.filter((line) => line.countedQty == null).length
 }
 
 export type CounterProgress = {

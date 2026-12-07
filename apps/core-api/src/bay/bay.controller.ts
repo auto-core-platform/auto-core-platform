@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -15,6 +16,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { BayService } from './bay.service.js';
 import {
   BayDeactivationImpactDto,
@@ -28,6 +30,7 @@ import {
 
 @ApiTags('bays')
 @Controller('bays')
+@UseGuards(PermissionGuard)
 export class BayController {
   constructor(private readonly bayService: BayService) {}
 

@@ -70,6 +70,7 @@ function setup(opts: {
 }) {
   let seq = 0;
   const tx = {
+    workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
     $queryRaw: jest.fn().mockResolvedValue([]),
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(opts.order) },
     financeSettings: {

@@ -1466,6 +1466,12 @@
         "blockedLines"
       ]
     },
+    "INVENTORY_COUNT_UNCOUNTED_LINES": {
+      "public": true,
+      "params": [
+        "uncountedCount"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -3041,6 +3047,13 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "estimateStatus"
+      ]
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [
@@ -3086,6 +3099,10 @@
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,
       "params": []
     },

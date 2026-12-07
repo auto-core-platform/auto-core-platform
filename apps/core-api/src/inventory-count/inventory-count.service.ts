@@ -19,13 +19,18 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import type {
   AddInventoryCountLinesDto,
+  CompleteInventoryCountDto,
   CreateInventoryCountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
-import type { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import type {
+  InventoryCountPostingPreviewDto,
+  InventoryCountResponseDto,
+} from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
   recordCountEntry,
+  recordZeroEntries,
 } from './inventory-count-entry.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
@@ -314,13 +319,45 @@ export class InventoryCountService {
     return this.load(this.prisma, access, id);
   }
 
-  async complete(id: string): Promise<InventoryCountResponseDto> {
+  /**
+   * Completes counting. Lines nobody counted block this with a 409 unless the caller decides
+   * `uncountedAsZero`: then each gets a 0 entry in its count trail (AUT-2114), so posting books it.
+   */
+  async complete(
+    id: string,
+    dto: CompleteInventoryCountDto = {},
+  ): Promise<InventoryCountResponseDto> {
     const access = await this.access();
+    const userId = dto.uncountedAsZero ? await this.resolveUserId() : null;
     await this.prisma.$transaction(async (tx) => {
+      await this.requireStatus(tx, access, id, [COUNTING]);
+      const uncounted = await tx.inventoryCountLine.findMany({
+        where: {
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          count_id: id,
+          counted_qty: null,
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      if (uncounted.length > 0 && !dto.uncountedAsZero) {
+        throw new ConflictException({
+          code: 'INVENTORY_COUNT_UNCOUNTED_LINES',
+          message: `${uncounted.length} lines are not counted yet.`,
+          uncountedCount: String(uncounted.length),
+        });
+      }
+      await recordZeroEntries(tx, access, {
+        lineIds: uncounted.map((line) => line.id),
+        userId,
+      });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
         completed_at: new Date(),
       });
-      await this.auditCount(tx, id, 'inventory_count.complete', {});
+      await this.auditCount(tx, id, 'inventory_count.complete', {
+        uncountedAsZeroCount: uncounted.length,
+      });
     });
     return this.load(this.prisma, access, id);
   }
@@ -379,7 +416,21 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
-    return serializeInventoryCount(count);
+    const states = await this.posting.lineStates(
+      access,
+      id,
+      count.status,
+      count.count_number,
+    );
+    return serializeInventoryCount(count, undefined, states);
+  }
+
+  async postingPreview(id: string): Promise<InventoryCountPostingPreviewDto> {
+    const preview = await this.posting.preview(await this.access(), id);
+    return {
+      positionCount: preview.positionCount,
+      totalValue: preview.totalValue.toString(),
+    };
   }
 
   private async requireStatus(

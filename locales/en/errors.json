@@ -365,6 +365,7 @@
     "INVENTORY_COUNT_OVERLAP": "{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.",
     "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.",
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.",
+    "INVENTORY_COUNT_UNCOUNTED_LINES": "Cannot complete: {{uncountedCount}} uncounted.",
     "INVENTORY_REVISION_CONFLICT": "Inventory revision conflict.",
     "INVOICE_BILL_TO_CHANGED": "The bill-to customer of the order changed after the draft was created. Create the draft again.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",
@@ -745,6 +746,7 @@
     "WEBHOOK_URL_NOT_ALLOWED": "The webhook URL must be a public HTTPS address.",
     "WEEKLY_REPORT_RATE_LIMIT": "Weekly report rate limit.",
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.",
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": "Estimate {{estimateNumber}} was not approved by the customer. Record the approval or continue with a reason.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "This email already belongs to a customer with another name.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "A task is already planned for this notice.",
     "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": "This notice is already closed.",
@@ -756,6 +758,7 @@
     "WORKSHOP_ORDER_NOT_OPEN": "Waiting tasks can only be resumed while the order is open.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "No package version is valid for this vehicle today.",
     "WORKSHOP_ROLE_FORBIDDEN": "Workshop role forbidden.",
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": "Workshop closed on this day.",
     "WORKSHOP_TASK_CHANGED": "The tasks changed while they were being resumed. Reload the order and try again.",
     "ZERO_UNIT_PRICE": "Zero unit price."
   }
