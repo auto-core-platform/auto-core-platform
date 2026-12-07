@@ -131,6 +131,8 @@ describe('AgentProposalService reads', () => {
       order_number: 'WO-2026-0001',
       customer_id: 'cu-demo-1',
       vehicle_id: 've-demo-1',
+      site_id: 'site-1',
+      site: { name: 'Wien' },
       customer: {
         type: CustomerType.PRIVATE,
         company_name: null,
@@ -179,6 +181,22 @@ describe('AgentProposalService reads', () => {
         vehicle_id: 've-demo-1',
         vehicle_registration: 'W-DEMO 101',
         vehicle_description: '2019 Volkswagen Golf',
+        site_name: 'Wien',
+        in_active_site: true,
+      });
+    });
+
+    it('AUT-2221: marks the order of another authorized site with its name', async () => {
+      mockPrisma.agentProposal.findMany.mockResolvedValue([orderLineProposal()]);
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        { ...demoOrder, site_id: 'site-graz', site: { name: 'Graz' } },
+      ]);
+
+      const result = await service.listProposals({});
+
+      expect(summaryOf(result.data[0])).toMatchObject({
+        site_name: 'Graz',
+        in_active_site: false,
       });
     });
 
@@ -249,6 +267,8 @@ describe('AgentProposalService reads', () => {
         vehicle_id: 've-demo-1',
         vehicle_registration: null,
         vehicle_description: '2019 Volkswagen Golf',
+        site_name: 'Wien',
+        in_active_site: true,
       });
     });
 

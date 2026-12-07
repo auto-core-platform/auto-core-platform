@@ -37,6 +37,8 @@ import {
 } from './hr-leave.helpers.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
+type LeaveDb = Prisma.TransactionClient | PrismaService;
+
 export { formatUtcDateOnly, toUtcDateOnly };
 export type { CreateLeaveBookingInput, ValidatedDateRange };
 
@@ -58,6 +60,7 @@ export class HrLeaveService {
       Number(formatLocalDate(new Date(), calendar.timezone).slice(0, 4));
 
     const balance = await this.getOrUpsertBalance(
+      this.prisma,
       tenantId,
       me.id,
       year,
@@ -257,36 +260,54 @@ export class HrLeaveService {
       range,
     );
 
-    await this.assertNoOverlap(
-      tenantId,
-      existing.employee_id,
-      range,
-      existing.id,
-    );
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockEmployeeForLeave(tx, tenantId, existing.employee_id);
 
-    const balance = await this.getOrUpsertBalance(
-      tenantId,
-      existing.employee_id,
-      range.year,
-      existing.employee.annual_leave_minutes,
-    );
+      // Re-check under the lock: a parallel request may have cancelled it.
+      const current = await tx.leaveRequest.findFirst({
+        where: { id: existing.id, tenant_id: tenantId },
+        select: { status: true },
+      });
+      if (!current) {
+        throw new NotFoundException(`Leave request ${id} not found`);
+      }
+      validateLeaveTransition(current.status, 'update');
 
-    await this.assertSufficientBalance(
-      tenantId,
-      existing.employee_id,
-      range.year,
-      balance,
-      minutesCharged,
-      existing.id,
-    );
+      await this.assertNoOverlap(
+        tx,
+        tenantId,
+        existing.employee_id,
+        range,
+        existing.id,
+      );
 
-    const updated = await this.executeLeaveUpdate(
-      tenantId,
-      existing.id,
-      range,
-      minutesCharged,
-      dto.note,
-    );
+      const balance = await this.getOrUpsertBalance(
+        tx,
+        tenantId,
+        existing.employee_id,
+        range.year,
+        existing.employee.annual_leave_minutes,
+      );
+
+      await this.assertSufficientBalance(
+        tx,
+        tenantId,
+        existing.employee_id,
+        range.year,
+        balance,
+        minutesCharged,
+        existing.id,
+      );
+
+      return this.executeLeaveUpdate(
+        tx,
+        tenantId,
+        existing.id,
+        range,
+        minutesCharged,
+        dto.note,
+      );
+    });
 
     return toLeaveRequestDto(updated);
   }
@@ -386,14 +407,34 @@ export class HrLeaveService {
     });
   }
 
+  /**
+   * Serializes leave bookings per employee: the no-op write takes the row
+   * lock of the employee, which is held until the surrounding transaction
+   * ends. Concurrent bookings of the same employee queue up behind it.
+   */
+  private async lockEmployeeForLeave(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    employeeId: string,
+  ): Promise<void> {
+    const locked = await tx.employee.updateMany({
+      where: { id: employeeId, tenant_id: tenantId },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count === 0) {
+      throw new NotFoundException(`Employee ${employeeId} not found`);
+    }
+  }
+
   private async executeLeaveUpdate(
+    db: LeaveDb,
     tenantId: string,
     leaveId: string,
     range: ValidatedDateRange,
     minutesCharged: number,
     note?: string,
   ) {
-    return this.prisma.leaveRequest.update({
+    return db.leaveRequest.update({
       where: {
         tenant_id_id: {
           tenant_id: tenantId,
@@ -451,12 +492,13 @@ export class HrLeaveService {
    * the check (used during updates).
    */
   private async assertNoOverlap(
+    db: LeaveDb,
     tenantId: string,
     employeeId: string,
     range: ValidatedDateRange,
     excludeId?: string,
   ): Promise<void> {
-    const overlapping = await this.prisma.leaveRequest.findFirst({
+    const overlapping = await db.leaveRequest.findFirst({
       where: {
         tenant_id: tenantId,
         employee_id: employeeId,
@@ -482,6 +524,7 @@ export class HrLeaveService {
    * are excluded from the already-booked total (used during updates).
    */
   private async assertSufficientBalance(
+    db: LeaveDb,
     tenantId: string,
     employeeId: string,
     year: number,
@@ -489,7 +532,7 @@ export class HrLeaveService {
     minutesCharged: number,
     excludeId?: string,
   ): Promise<void> {
-    const aggregate = await this.prisma.leaveRequest.aggregate({
+    const aggregate = await db.leaveRequest.aggregate({
       where: {
         tenant_id: tenantId,
         employee_id: employeeId,
@@ -538,51 +581,58 @@ export class HrLeaveService {
       range,
     );
 
-    await this.assertNoOverlap(tenantId, employeeId, range);
+    const created = await this.prisma.$transaction(async (tx) => {
+      await this.lockEmployeeForLeave(tx, tenantId, employeeId);
 
-    const balance = await this.getOrUpsertBalance(
-      tenantId,
-      employeeId,
-      range.year,
-      annualLeaveMinutes,
-    );
+      await this.assertNoOverlap(tx, tenantId, employeeId, range);
 
-    await this.assertSufficientBalance(
-      tenantId,
-      employeeId,
-      range.year,
-      balance,
-      minutesCharged,
-    );
+      const balance = await this.getOrUpsertBalance(
+        tx,
+        tenantId,
+        employeeId,
+        range.year,
+        annualLeaveMinutes,
+      );
 
-    const created = await this.prisma.leaveRequest.create({
-      data: {
-        tenant_id: tenantId,
-        employee_id: employeeId,
-        start_on: range.startOnDate,
-        end_on: range.endOnDate,
-        status: LeaveRequestStatus.BOOKED,
-        minutes_charged: minutesCharged,
-        note: note?.trim() || null,
-        created_by_user_id: createdByUserId,
-      },
-      include: {
-        employee: {
-          select: { id: true, name: true, role: true },
+      await this.assertSufficientBalance(
+        tx,
+        tenantId,
+        employeeId,
+        range.year,
+        balance,
+        minutesCharged,
+      );
+
+      return tx.leaveRequest.create({
+        data: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          start_on: range.startOnDate,
+          end_on: range.endOnDate,
+          status: LeaveRequestStatus.BOOKED,
+          minutes_charged: minutesCharged,
+          note: note?.trim() || null,
+          created_by_user_id: createdByUserId,
         },
-      },
+        include: {
+          employee: {
+            select: { id: true, name: true, role: true },
+          },
+        },
+      });
     });
 
     return toLeaveRequestDto(created);
   }
 
   private async getOrUpsertBalance(
+    db: LeaveDb,
     tenantId: string,
     employeeId: string,
     year: number,
     defaultAllowance: number,
   ) {
-    return this.prisma.employeeLeaveBalance.upsert({
+    return db.employeeLeaveBalance.upsert({
       where: {
         tenant_id_employee_id_year: {
           tenant_id: tenantId,
