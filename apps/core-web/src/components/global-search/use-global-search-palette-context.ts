@@ -229,6 +229,15 @@ function usePalettePageItems(
   return enabled ? filterPaletteContextActions(listPageActions({ ...base, scanItems }), query) : []
 }
 
+/** Live state the page-level palette actions read (due tyre sets, report tab, open part requests). */
+function usePalettePageState(open: boolean, pathname: string) {
+  const onTyreList = pathname === APP_ROUTE_PATHS.tyreStorage
+  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
+  const reportsRecord = useVehicleStockReportsPaletteRecord()
+  const partRequests = useWorkshopPartRequestPaletteState()
+  return { dueCount, reportsRecord, partRequests }
+}
+
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
   const { t: inventoryT } = useTranslation('inventory')
@@ -237,10 +246,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
-  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
-  const reportsRecord = useVehicleStockReportsPaletteRecord()
-  const partRequests = useWorkshopPartRequestPaletteState()
+  const pageState = usePalettePageState(open, location.pathname)
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const contextEnabled = open && !entityPrefixFilter
@@ -258,9 +264,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
     access,
     translations,
     inventoryT,
-    dueCount,
-    reportsRecord,
-    partRequests,
+    ...pageState,
   })
   const contextSection = combinePageAndRecordActions(
     translations.nav('globalSearch.contextActions.heading'),
