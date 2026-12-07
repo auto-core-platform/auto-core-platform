@@ -6,6 +6,7 @@ import { CustomerDialog } from './CustomerDialog'
 import * as customersApi from '@/api/customers'
 import type { Customer } from '@/api/types'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
+import deCommon from '../../../../../locales/de/common.json'
 import { deCustomers } from '@/test/de-customers'
 
 const mockNavigate = vi.fn()
@@ -66,7 +67,7 @@ describe('CustomerDialog create flow', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(
         deCustomers.dialog.created,
-        expect.objectContaining({ action: expect.objectContaining({ label: 'Open' }) }),
+        expect.objectContaining({ action: expect.objectContaining({ label: deCommon.actions.open }) }),
       )
     })
     const [, toastOptions] = vi.mocked(toast.success).mock.calls[0] as unknown as [

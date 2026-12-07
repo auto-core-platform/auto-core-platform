@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
 import { Plus } from 'lucide-react'
+import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
@@ -288,6 +289,13 @@ export default function LoanerVehiclesPage() {
     setReturnBooking(booking)
   }
 
+  function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
+    setSelectedVehicleId(vehicleId)
+    setBookingPlannedFrom(range.from)
+    setBookingPlannedTo(range.to)
+    setBookingDialogOpen(true)
+  }
+
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
 
   const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
@@ -327,6 +335,8 @@ export default function LoanerVehiclesPage() {
           label={t('loaner.addVehicle')}
         />
       </div>
+
+      <LoanerAvailabilityCard onBook={bookFromAvailability} />
 
       <DataTable
         columns={columns}

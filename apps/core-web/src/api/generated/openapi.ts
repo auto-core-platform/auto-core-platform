@@ -2676,6 +2676,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/part-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open mechanic part requests without a catalog article */
+        get: operations["WorkshopController_listPartRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/part-requests/{lineItemId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a part request to a catalog article so it can be picked */
+        post: operations["WorkshopController_assignPartRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-availability": {
         parameters: {
             query?: never;
@@ -11841,6 +11875,26 @@ export interface components {
         AddWorkshopTaskLineFromCatalogResponseDto: {
             line: components["schemas"]["WorkshopCatalogLineItemResponseDto"];
             lineItemsVersion: number;
+        };
+        WorkshopPartRequestDto: {
+            lineItemId: string;
+            orderId: string;
+            orderNumber: string;
+            taskId: string;
+            taskTitle: string;
+            itemNo: string;
+            description: string;
+            qty: number;
+            mechanicName: string | null;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        WorkshopPartRequestListDto: {
+            data: components["schemas"]["WorkshopPartRequestDto"][];
+        };
+        AssignWorkshopPartRequestDto: {
+            /** Format: uuid */
+            catalogItemId: string;
         };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
@@ -23312,12 +23366,18 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Free-text search term for order number, customer, plate, or vehicle */
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23376,8 +23436,14 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23581,6 +23647,49 @@ export interface operations {
             };
             /** @description Catalog hit context conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_listPartRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPartRequestListDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_assignPartRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignWorkshopPartRequestDto"];
+            };
+        };
+        responses: {
+            /** @description The line is now waiting for picking. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

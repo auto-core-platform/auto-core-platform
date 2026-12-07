@@ -1,5 +1,6 @@
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
+import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import { isAbortError } from '@/lib/error-utils'
@@ -11,14 +12,18 @@ type WidgetSourceDefinition = {
   buildApiUrl: (queryParams: DataTableQueryParams) => string
   /** False when the API request carries no search term, so the widget's search is applied on the client only. */
   searchSentToApi?: false
+  /** `filter_*` fields the API applies exactly: they are not applied again on the client, so the server total stays exact. */
+  serverFilterFields?: readonly string[]
 }
 
 const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'workshop-orders',
     pathPrefix: '/workshop/orders',
+    serverFilterFields: Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP),
     buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/workshop/orders', queryParams, {
+      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(queryParams), {
+        exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
         searchFallbackFilterFields: [
           'order_number',
           'id',
@@ -172,11 +177,14 @@ export function resolveWidgetRequest(href: string): WidgetRequest | null {
     pageSize: MAX_LIST_PAGE_SIZE,
   }
 
+  // Fields the API applies exactly are dropped from the client filters, so rows are not narrowed twice.
+  const clientFilters = queryParams.filters.filter((filter) => !source.serverFilterFields?.includes(filter.field))
+
   const hasClientOnlySearch = Boolean(queryParams.search?.trim()) && source.searchSentToApi === false
   return {
     apiUrl: source.buildApiUrl(queryForDashboard),
-    queryParams,
-    hasClientOnlyFilters: queryParams.filters.length > 0 || hasClientOnlySearch,
+    queryParams: { ...queryParams, filters: clientFilters },
+    hasClientOnlyFilters: clientFilters.length > 0 || hasClientOnlySearch,
   }
 }
 

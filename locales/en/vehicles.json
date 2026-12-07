@@ -271,6 +271,7 @@
       "VEHICLE_CLASS_ASSUMED_M1": "The vehicle class is not stored; the §57a calculation assumes the usual M1 (passenger car) intervals.",
       "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Interval and tolerance tables follow the WKO guidance pages and are not individually cross-checked against RIS §57a here.",
       "NO_INSPECTION_RECORDS": "No inspection recorded — please record the latest sticker.",
+      "FIRST_REGISTRATION_MISSING": "First registration missing and no inspection recorded — due date cannot be calculated.",
       "TRANSITION_2027_TOLERANCE": "2027 transition: previous tolerance of −1/+4 months, latest end November 2027 (WKO, §132 para 37 no 3; WKO source, not checked against RIS).",
       "AUSTAUSCHPLAKETTE_NOT_TRACKED": "Replacement sticker hint: punching {{month}} (WKO §4; WKO source, not checked against RIS; issuance is not tracked in ACP)."
     },

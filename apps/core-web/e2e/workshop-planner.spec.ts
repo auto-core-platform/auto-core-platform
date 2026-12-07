@@ -466,6 +466,75 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  for (const width of [375, 1280]) {
+    test(`AUT-2073: WHEN a planned booking is extended by 1 h THEN the end moves and the start stays at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const orderPath = '/api/workshop/orders/0011'
+      const bookings = overlapping.map((booking) => ({ ...booking }))
+      const consoleErrors = collectBrowserErrors(page)
+      await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+        if (route.request().method() === 'PATCH') Object.assign(bookings[1]!, route.request().postDataJSON())
+        await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+      })
+      await openLayout(page, 'day', bookings)
+
+      await page.getByTestId('planner-extend-0011').click()
+      await expect(page.getByRole('menuitem', { name: /bis betriebsschluss/i })).toBeVisible()
+      await testInfo.attach(`aut-2073-extend-menu-open-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      const patch = page.waitForRequest((request) =>
+        new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+      )
+      await page.getByRole('menuitem', { name: '+1 Std' }).click()
+
+      expect((await patch).postDataJSON()).toEqual({
+        bayId: secondBay.id,
+        scheduledStartAt: `${monday}T06:00:00.000Z`,
+        scheduledEndAt: `${monday}T08:30:00.000Z`,
+      })
+      await expect(page.getByTestId('planner-booking-0011')).toContainText('WO-2026-0011')
+      expect(consoleErrors).toEqual([])
+      await testInfo.attach(`aut-2073-extend-plus-1h-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2073: WHEN a running order is extended THEN only the end changes, and a 409 shows an error toast', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    const running = { ...layoutBooking('0011', monday, '06:00', '07:30'), status: 'IN_PROGRESS' as const }
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      await route.fulfill({ status: 409, json: { statusCode: 409, message: 'Bay is already occupied by WO-2026-0012' } })
+    })
+    const consoleErrors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [running])
+
+    const patch = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: '+30 Min' }).click()
+
+    expect((await patch).postDataJSON()).toMatchObject({
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: `${monday}T08:00:00.000Z`,
+    })
+    await expect(page.getByText(P.page.rescheduleFailed).or(page.getByText(/already occupied/i)).first()).toBeInViewport({ ratio: 1 })
+    // Only the intentionally mocked 409 may fail.
+    expect(consoleErrors.filter((error) => !error.startsWith('409 '))).toEqual([])
+    await testInfo.attach('aut-2073-running-extend-conflict-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2073: WHEN a booking is already open until closing THEN the until-closing option is hidden', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [layoutBooking('0011', monday, '13:00', '15:00')])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await expect(page.getByRole('menuitem', { name: '+1 Std' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: /bis betriebsschluss/i })).toHaveCount(0)
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2073-extend-menu-at-close-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2061: WHEN a week card is dropped on the closed Sunday THEN nothing moves and the closed-day hint shows', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'
