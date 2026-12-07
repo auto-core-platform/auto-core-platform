@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList } from './cursor-list'
+import { resolveRelativeDay } from '@/lib/relative-day'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { resolveListSearch } from './data-table-query'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -27,11 +28,19 @@ function isWorkshopOrderCursorSort(sortField?: string): boolean {
   return sortField === undefined || Object.hasOwn(CURSOR_SORT_FIELDS, sortField)
 }
 
+function dayFilter(queryParams: DataTableQueryParams, field: string) {
+  const value = queryParams.filters.find((filter) => filter.field === field)?.value
+  return value ? resolveRelativeDay(value) : undefined
+}
+
 /** Search and customer filter exactly as the offset request sends them; `page` / `pageSize` never reach the cursor API. */
 function workshopOrderListFilters(queryParams: DataTableQueryParams) {
   return {
     search: resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS),
     customerId: queryParams.filters.find((filter) => filter.field === 'customer_id')?.value,
+    statuses: queryParams.filters.find((filter) => filter.field === 'statuses')?.value,
+    scheduledFrom: dayFilter(queryParams, 'scheduled_from'),
+    scheduledBefore: dayFilter(queryParams, 'scheduled_before'),
   }
 }
 
@@ -40,6 +49,9 @@ function workshopOrderEpisodeKey(queryParams: DataTableQueryParams) {
   return JSON.stringify({
     search: filters.search ?? '',
     customerId: filters.customerId ?? '',
+    statuses: filters.statuses ?? '',
+    scheduledFrom: filters.scheduledFrom ?? '',
+    scheduledBefore: filters.scheduledBefore ?? '',
     sortField: queryParams.sortField ?? '',
     sortDirection: queryParams.sortDirection ?? '',
   })

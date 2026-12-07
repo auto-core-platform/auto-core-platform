@@ -8732,6 +8732,24 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -8758,6 +8776,15 @@
             "required": false,
             "in": "query",
             "description": "Field name to sort by",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }
@@ -8834,10 +8861,37 @@
             }
           },
           {
+            "name": "scheduledBefore",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled before this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scheduledFrom",
+            "required": false,
+            "in": "query",
+            "description": "Only orders scheduled at or after this instant (ISO 8601).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
             "description": "Same search as the workshop order list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
             "schema": {
               "type": "string"
             }

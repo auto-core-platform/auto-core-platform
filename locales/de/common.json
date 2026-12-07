@@ -191,6 +191,17 @@
       "year": "Baujahr",
       "vehicle": "Fahrzeug",
       "dueMonth": "Fälligkeitsmonat"
+    },
+    "addWidget": "Widget hinzufügen",
+    "pickSourceTitle": "Widget hinzufügen",
+    "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
+    "pickSourceEmpty": "Keine Quelle verfügbar.",
+    "templates": {
+      "workshopToday": "Heute geplant",
+      "workshopReady": "Fertig zur Abholung",
+      "workshopOverdue": "Überfällig",
+      "workshopByStatus": "Aufträge nach Status",
+      "purchaseBillsOpen": "Offene Eingangsrechnungen"
     }
   },
   "savedViews": {

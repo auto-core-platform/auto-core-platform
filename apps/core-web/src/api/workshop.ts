@@ -453,7 +453,7 @@ async function parseErrorResponse(response: Response, fallbackMessage: string): 
 async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promise<WorkshopOrderResponse> {
   const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
     searchFallbackFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
-    exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+    exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
   })
 
   const response = await fetchWithAuth(url)
@@ -468,6 +468,15 @@ async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promi
 
 /** Old links and saved views put the search into these filters; the offset and the cursor list read them alike. */
 export const WORKSHOP_ORDER_SEARCH_FILTER_FIELDS = ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate']
+
+/** Filters the order API applies itself; `scheduled_*` accept `today` / `tomorrow` (dashboard links stay current). */
+export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
+  customer_id: 'customerId',
+  vehicle_id: 'vehicleId',
+  statuses: 'statuses',
+  scheduled_from: 'scheduledFrom',
+  scheduled_before: 'scheduledBefore',
+}
 
 export function useWorkshopOrders(
   queryParams?: DataTableQueryParams,
