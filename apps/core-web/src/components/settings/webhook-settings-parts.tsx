@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format'
 import { webhookState } from './webhook-endpoint-form'
+import { WebhookDeliveriesPanel, WebhookDeliverySummary } from './webhook-deliveries'
 
 export const WEBHOOK_BUTTON_CLASS = 'max-sm:min-h-11'
 
@@ -68,6 +69,8 @@ export function WebhookRow(props: {
       <p className='text-xs text-muted-foreground'>
         {endpoint.createdByEmail ?? t('webhooks.unknownCreator')} · {formatDateTime(endpoint.createdAt)}
       </p>
+      <WebhookDeliverySummary endpointId={endpoint.id} />
+      <WebhookDeliveriesPanel endpointId={endpoint.id} canReplay={state !== 'revoked'} />
       {state === 'revoked' ? null : (
         <div className='flex flex-wrap gap-2'>
           {state === 'disabled' ? (

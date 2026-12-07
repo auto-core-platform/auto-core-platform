@@ -95,3 +95,81 @@ export function useTestPingWebhookEndpoint() {
       postJson<WebhookTestPingResult>(`/api/webhook-endpoints/${id}/test-ping`, i18n.t('settings:webhooks.toast.pingFailed')),
   })
 }
+
+export type WebhookDelivery = components['schemas']['WebhookDeliveryResponseDto']
+export type WebhookDeliveryList = components['schemas']['WebhookDeliveryListResponseDto']
+export type WebhookDeliveryStatus = WebhookDelivery['status']
+export type WebhookReplayResult = Pick<components['schemas']['WebhookReplayResponseDto'], 'created' | 'requeued'>
+
+/** The API caps a delivery page at 100 rows. */
+export const WEBHOOK_DELIVERY_PAGE_SIZE = 100
+const REPLAY_MAX_ROUNDS = 10
+const DEAD_SCAN_MAX_PAGES = 20
+
+export const webhookDeliveryKeys = {
+  endpoint: (id: string) => [...webhookEndpointKeys.all, 'deliveries', id] as const,
+  list: (id: string, status: WebhookDeliveryStatus | null, limit: number) =>
+    [...webhookDeliveryKeys.endpoint(id), status ?? 'all', limit] as const,
+}
+
+async function fetchDeliveries(
+  id: string,
+  status: WebhookDeliveryStatus | null,
+  limit: number,
+  beforeSequence?: string | null,
+): Promise<WebhookDeliveryList> {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (status) params.set('status', status)
+  if (beforeSequence) params.set('beforeSequence', beforeSequence)
+  const response = await fetchWithAuth(`/api/webhook-endpoints/${id}/deliveries?${params.toString()}`)
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('settings:webhooks.deliveries.loadFailed'))
+  }
+  return response.json()
+}
+
+export function useWebhookDeliveries(id: string, status: WebhookDeliveryStatus | null, limit: number, enabled = true) {
+  return useQuery<WebhookDeliveryList>({
+    queryKey: webhookDeliveryKeys.list(id, status, limit),
+    enabled,
+    queryFn: () => fetchDeliveries(id, status, limit),
+  })
+}
+
+async function oldestDeadSequence(id: string): Promise<string | null> {
+  let oldest: string | null = null
+  let cursor: string | null = null
+  for (let page = 0; page < DEAD_SCAN_MAX_PAGES; page += 1) {
+    const result: WebhookDeliveryList = await fetchDeliveries(id, 'DEAD', WEBHOOK_DELIVERY_PAGE_SIZE, cursor)
+    if (result.data.length > 0) oldest = result.data[result.data.length - 1].sequence
+    if (!result.nextCursor) break
+    cursor = result.nextCursor
+  }
+  return oldest
+}
+
+/** Replays from `fromSequence` (one delivery) or, when it is null, from the oldest failed delivery. */
+export function useReplayWebhookDeliveries() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...webhookEndpointKeys.all, 'replay'],
+    mutationFn: async ({ id, fromSequence }: { id: string; fromSequence: string | null }): Promise<WebhookReplayResult> => {
+      let next: string | null = fromSequence ?? (await oldestDeadSequence(id))
+      const total: WebhookReplayResult = { created: 0, requeued: 0 }
+      for (let round = 0; next && round < REPLAY_MAX_ROUNDS; round += 1) {
+        const result: components['schemas']['WebhookReplayResponseDto'] = await postJson(
+          `/api/webhook-endpoints/${id}/replay`,
+          i18n.t('settings:webhooks.deliveries.replayFailed'),
+          { fromSequence: next },
+        )
+        total.created += result.created
+        total.requeued += result.requeued
+        next = result.nextFromSequence
+      }
+      return total
+    },
+    onSuccess: (_result, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: webhookDeliveryKeys.endpoint(id) })
+    },
+  })
+}

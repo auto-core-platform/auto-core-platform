@@ -42,6 +42,45 @@ const seeded: MockEndpoint = {
   disabledAt: null,
 };
 
+type MockDelivery = {
+  id: string;
+  eventId: string;
+  sequence: string;
+  eventType: string;
+  status: "PENDING" | "DELIVERED" | "DEAD";
+  attempts: number;
+  nextAttemptAt: string;
+  lastOutcome: string | null;
+  lastStatusCode: number | null;
+  deadReason: string | null;
+  deliveredAt: string | null;
+};
+
+const delivery = (n: number, patch: Partial<MockDelivery>): MockDelivery => ({
+  id: `aaaaaaaa-0000-4000-8000-00000000000${n}`,
+  eventId: `bbbbbbbb-0000-4000-8000-00000000000${n}`,
+  sequence: String(100 + n),
+  eventType: "appointment.created",
+  status: "DELIVERED",
+  attempts: 1,
+  nextAttemptAt: "2026-12-01T09:00:00.000Z",
+  lastOutcome: "DELIVERED",
+  lastStatusCode: 200,
+  deadReason: null,
+  deliveredAt: "2026-12-01T09:00:00.000Z",
+  ...patch,
+});
+
+const failedDelivery = (n: number): MockDelivery =>
+  delivery(n, {
+    status: "DEAD",
+    attempts: 9,
+    lastOutcome: "NETWORK_ERROR",
+    lastStatusCode: null,
+    deadReason: "RETRY_BUDGET_EXHAUSTED",
+    deliveredAt: null,
+  });
+
 async function enableFlag(page: Page, role: string, writeEnabled: boolean) {
   await page.addInitScript(
     ([r, enabled]) => {
@@ -53,8 +92,10 @@ async function enableFlag(page: Page, role: string, writeEnabled: boolean) {
 }
 
 /** Stateful fake of the webhook endpoint API; records every response body so tests can look for the secret. */
-async function mockWebhooks(page: Page, initial: MockEndpoint[]) {
+async function mockWebhooks(page: Page, initial: MockEndpoint[], initialDeliveries: MockDelivery[] = []) {
   const endpoints = [...initial];
+  const deliveries = [...initialDeliveries];
+  const replayBodies: unknown[] = [];
   const calls: { method: string; path: string }[] = [];
   const listBodies: string[] = [];
 
@@ -83,6 +124,26 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[]) {
       endpoints.unshift(created);
       return json(201, { ...created, secret: NEW_SECRET });
     }
+    if (path.endsWith("/deliveries") && method === "GET") {
+      const status = new URL(request.url()).searchParams.get("status");
+      const limit = Number(new URL(request.url()).searchParams.get("limit") ?? 50);
+      const rows = deliveries.filter((row) => !status || row.status === status);
+      return json(200, { data: rows.slice(0, limit), nextCursor: null });
+    }
+    if (path.endsWith("/replay") && method === "POST") {
+      const body = request.postDataJSON() as { fromSequence: string };
+      replayBodies.push(body);
+      let requeued = 0;
+      for (const row of deliveries) {
+        if (row.status === "DEAD" && BigInt(row.sequence) >= BigInt(body.fromSequence)) {
+          row.status = "PENDING";
+          row.attempts = 0;
+          row.deadReason = null;
+          requeued += 1;
+        }
+      }
+      return json(200, { created: 0, requeued, alreadyDelivered: 0, nextFromSequence: null });
+    }
     const target = endpoints.find((endpoint) => path.includes(endpoint.id));
     if (!target) return json(404, { message: "Not found" });
     if (path.endsWith("/rotate")) {
@@ -104,7 +165,7 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[]) {
     return json(200, { delivered: true, outcome: "DELIVERED", statusCode: 200 });
   });
 
-  return { calls, listBodies };
+  return { calls, listBodies, replayBodies };
 }
 
 async function openSettings(page: Page, path: string) {
@@ -286,6 +347,74 @@ test.describe("Blueprint: webhook settings", () => {
       await testInfo.attach(`webhooks-reenabled-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     });
   }
+
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`failed deliveries are visible and can be sent again (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", true);
+      const rows = [delivery(1, {}), failedDelivery(2), failedDelivery(3), delivery(4, { status: "PENDING", attempts: 3, lastOutcome: "HTTP_ERROR", lastStatusCode: 503, deliveredAt: null, nextAttemptAt: "2026-12-08T14:30:00.000Z" })];
+      const { replayBodies } = await mockWebhooks(page, [seeded], rows);
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await openSettings(page, "/settings/webhooks");
+
+      const row = page.getByTestId("webhook-row");
+      await expect(row.getByTestId("webhook-failed-count")).toHaveText(W.deliveries.failedCount.replace("{{count}}", "2"));
+      await expect(row.getByTestId("webhook-pending-count")).toHaveText(W.deliveries.openCount.replace("{{count}}", "1"));
+      await expect(row.getByTestId("webhook-last-delivery")).toContainText(W.deliveries.lastDelivered.split("{{")[0]);
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-delivery-summary-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      await row.getByRole("button", { name: W.deliveries.toggle }).click();
+      const list = row.getByTestId("webhook-deliveries");
+      await expect(list.getByTestId("webhook-delivery")).toHaveCount(4);
+      await expect(list).toContainText(W.deliveries.outcome.NETWORK_ERROR);
+      await expect(list).toContainText(W.deliveries.deadReason.RETRY_BUDGET_EXHAUSTED);
+      await expect(list).toContainText("HTTP 503");
+      await expect(list).not.toContainText("NETWORK_ERROR");
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-delivery-list-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+
+      await list.getByRole("button", { name: W.deliveries.filter.DEAD, exact: true }).click();
+      await expect(list.getByTestId("webhook-delivery")).toHaveCount(2);
+      if (viewport.width < 640) {
+        const box = await list.getByRole("button", { name: W.deliveries.replayAll }).boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+
+      await list.getByRole("button", { name: W.deliveries.replayFrom }).last().click();
+      await expect.poll(() => replayBodies).toEqual([{ fromSequence: "103" }]);
+      await expect(row.getByTestId("webhook-failed-count")).toHaveText(W.deliveries.failedCount.replace("{{count}}", "1"));
+
+      await list.getByRole("button", { name: W.deliveries.replayAll }).click();
+      await expect.poll(() => replayBodies).toEqual([{ fromSequence: "103" }, { fromSequence: "102" }]);
+      await expect(row.getByTestId("webhook-failed-count")).toHaveText(W.deliveries.failedCount.replace("{{count}}", "0"));
+      await expect(list.getByTestId("webhook-deliveries-empty")).toBeVisible();
+      expect(errors).toEqual([]);
+      await testInfo.attach(`webhooks-delivery-replayed-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
+    });
+  }
+
+  test("shows an empty delivery list and a list error with Retry", async ({ page }, testInfo) => {
+    await enableFlag(page, "OWNER", true);
+    await mockWebhooks(page, [seeded], []);
+    await openSettings(page, "/settings/webhooks");
+    const row = page.getByTestId("webhook-row");
+    await expect(row.getByTestId("webhook-last-delivery")).toHaveText(W.deliveries.noneDelivered);
+    await row.getByRole("button", { name: W.deliveries.toggle }).click();
+    await expect(row.getByTestId("webhook-deliveries-empty")).toHaveText(W.deliveries.empty);
+    await testInfo.attach("webhooks-delivery-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+
+    await page.route(/\/api\/webhook-endpoints\/[^/]+\/deliveries/, (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "boom" }) }),
+    );
+    await row.getByRole("button", { name: W.deliveries.filter.DEAD, exact: true }).click();
+    await expect(row.getByRole("button", { name: W.retry })).toBeVisible();
+    await testInfo.attach("webhooks-delivery-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
 
   test("Cmd+K reaches the webhook settings", async ({ page }, testInfo) => {
     await enableFlag(page, "ADMIN", true);

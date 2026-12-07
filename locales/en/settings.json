@@ -2071,6 +2071,47 @@
       "AUTH_FAILURES": "Paused: endpoint rejected our signature",
       "ENDPOINT_GONE": "Paused: endpoint no longer exists",
       "REPEATED_FAILURES": "Paused: repeated delivery failures"
+    },
+    "deliveries": {
+      "toggle": "Deliveries",
+      "filterLabel": "Filter deliveries",
+      "filter": {
+        "all": "All",
+        "PENDING": "Open",
+        "DEAD": "Failed",
+        "DELIVERED": "Delivered"
+      },
+      "status": {
+        "PENDING": "Open",
+        "DELIVERED": "Delivered",
+        "DEAD": "Failed"
+      },
+      "lastDelivered": "Last delivery: {{time}}",
+      "noneDelivered": "Nothing delivered yet",
+      "openCount": "Open: {{count}}",
+      "failedCount": "Failed: {{count}}",
+      "attempt": "Attempt {{count}}/{{max}}",
+      "nextAttempt": "Next: {{time}}",
+      "empty": "No deliveries.",
+      "loadFailed": "Could not load deliveries",
+      "moreHint": "Only the latest {{count}} are shown.",
+      "replayFrom": "Resend from here",
+      "replayAll": "Resend all failed",
+      "replayed": "{{count}} deliveries queued again",
+      "replayFailed": "Resend failed",
+      "outcome": {
+        "HTTP_ERROR": "Target returned an error",
+        "REDIRECT_NOT_FOLLOWED": "Redirect not allowed",
+        "BLOCKED_TARGET": "Target not allowed",
+        "PAYLOAD_TOO_LARGE": "Message too large",
+        "TIMEOUT": "Timed out",
+        "NETWORK_ERROR": "Target unreachable",
+        "DELIVERED": "Delivered"
+      },
+      "deadReason": {
+        "PERMANENT_FAILURE": "Permanent failure",
+        "RETRY_BUDGET_EXHAUSTED": "All attempts used"
+      }
     }
   }
 }

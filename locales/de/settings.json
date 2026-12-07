@@ -2071,6 +2071,47 @@
       "AUTH_FAILURES": "Pausiert: Endpunkt lehnt die Signatur ab",
       "ENDPOINT_GONE": "Pausiert: Endpunkt existiert nicht mehr",
       "REPEATED_FAILURES": "Pausiert: wiederholte Zustellfehler"
+    },
+    "deliveries": {
+      "toggle": "Zustellungen",
+      "filterLabel": "Zustellungen filtern",
+      "filter": {
+        "all": "Alle",
+        "PENDING": "Offen",
+        "DEAD": "Fehlgeschlagen",
+        "DELIVERED": "Zugestellt"
+      },
+      "status": {
+        "PENDING": "Offen",
+        "DELIVERED": "Zugestellt",
+        "DEAD": "Fehlgeschlagen"
+      },
+      "lastDelivered": "Letzte Zustellung: {{time}}",
+      "noneDelivered": "Noch nichts zugestellt",
+      "openCount": "Offen: {{count}}",
+      "failedCount": "Fehlgeschlagen: {{count}}",
+      "attempt": "Versuch {{count}}/{{max}}",
+      "nextAttempt": "Nächster: {{time}}",
+      "empty": "Keine Zustellungen.",
+      "loadFailed": "Zustellungen konnten nicht geladen werden",
+      "moreHint": "Nur die neuesten {{count}} werden angezeigt.",
+      "replayFrom": "Ab hier erneut senden",
+      "replayAll": "Alle fehlgeschlagenen erneut senden",
+      "replayed": "{{count}} Zustellungen werden erneut gesendet",
+      "replayFailed": "Erneut senden fehlgeschlagen",
+      "outcome": {
+        "HTTP_ERROR": "Fehlerantwort des Ziels",
+        "REDIRECT_NOT_FOLLOWED": "Weiterleitung nicht erlaubt",
+        "BLOCKED_TARGET": "Ziel nicht erlaubt",
+        "PAYLOAD_TOO_LARGE": "Nachricht zu groß",
+        "TIMEOUT": "Zeitüberschreitung",
+        "NETWORK_ERROR": "Ziel nicht erreichbar",
+        "DELIVERED": "Zugestellt"
+      },
+      "deadReason": {
+        "PERMANENT_FAILURE": "Dauerhafter Fehler",
+        "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
+      }
     }
   }
 }
