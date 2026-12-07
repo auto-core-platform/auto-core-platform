@@ -6,6 +6,7 @@ import { useRegisterIntake } from '../../api/workshop'
 import type { RegisterIntakePayload } from '../../api/types'
 import { Button } from '../ui/button'
 import { getErrorBody, getErrorCode } from '../../lib/error-utils'
+import { parseExistingVehicle, type ExistingVehicle } from './QuickRegisterExistingVehicle'
 
 const EMAIL_MATCH_CODE = 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH'
 
@@ -58,8 +59,9 @@ export function QuickRegisterCustomerMatch({ candidate, disabled, onChoose }: Qu
 }
 
 type CustomerMatch = { candidate: CustomerMatchCandidate; payload: RegisterIntakePayload }
+type VehicleMatch = { vehicle: ExistingVehicle; payload: RegisterIntakePayload }
 
-/** Submits the quick registration and holds the email-match prompt that a 409 raises (AUT-1943). */
+/** Submits the quick registration and holds the prompt a 409 raises: email match (AUT-1943) or existing VIN (AUT-1942). */
 export function useQuickRegisterSubmit(callbacks: {
     onRegistered: () => void
     onOtherError: (error: unknown) => void
@@ -68,10 +70,14 @@ export function useQuickRegisterSubmit(callbacks: {
     const { t } = useTranslation('workshop')
     const mutation = useRegisterIntake()
     const [match, setMatch] = useState<CustomerMatch | null>(null)
+    const [vehicleMatch, setVehicleMatch] = useState<VehicleMatch | null>(null)
     const { watch } = callbacks
     // Editing the form drops the prompt, so a retry never resends stale values.
     useEffect(() => {
-        const subscription = watch(() => setMatch(null))
+        const subscription = watch(() => {
+            setMatch(null)
+            setVehicleMatch(null)
+        })
         return () => subscription.unsubscribe()
     }, [watch])
     const submit = (payload: RegisterIntakePayload) => {
@@ -79,11 +85,14 @@ export function useQuickRegisterSubmit(callbacks: {
             onSuccess: () => {
                 toast.success(t('quickRegister.success'))
                 setMatch(null)
+                setVehicleMatch(null)
                 callbacks.onRegistered()
             },
             onError: (error) => {
                 const candidate = customerMatchFromError(error)
+                const vehicle = candidate ? null : parseExistingVehicle(error)
                 if (candidate) setMatch({ candidate, payload })
+                else if (vehicle) setVehicleMatch({ vehicle, payload })
                 else callbacks.onOtherError(error)
             },
         })
@@ -91,5 +100,21 @@ export function useQuickRegisterSubmit(callbacks: {
     const choose = (choice: CustomerMatchChoice) => {
         if (match) submit({ ...match.payload, ...choice })
     }
-    return { isPending: mutation.isPending, candidate: match?.candidate ?? null, submit, choose, clearMatch: () => setMatch(null) }
+    /** Hands the existing vehicle (same VIN) to the customer of the submitted values. */
+    const confirmOwnerChange = () => {
+        if (vehicleMatch) submit({ ...vehicleMatch.payload, confirmOwnerChange: true })
+    }
+    const clearMatch = () => {
+        setMatch(null)
+        setVehicleMatch(null)
+    }
+    return {
+        isPending: mutation.isPending,
+        candidate: match?.candidate ?? null,
+        existingVehicle: vehicleMatch?.vehicle ?? null,
+        submit,
+        choose,
+        confirmOwnerChange,
+        clearMatch,
+    }
 }

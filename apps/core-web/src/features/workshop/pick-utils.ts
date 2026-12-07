@@ -67,6 +67,32 @@ export function isWorkshopOrderPickEligible(order: WorkshopOrder | null | undefi
   return getRequiredPartLines(order).length > 0
 }
 
+/** Lines whose pick is already done (STAGED), issued (CONSUMED) or cancelled need no further picking (AUT-2042). */
+const CLOSED_PART_EXECUTION_STATUSES = new Set<string>(['STAGED', 'CONSUMED', 'CANCELLED'])
+
+/** Pickable PART lines that still have quantity to pick; the pick queue counts only these. */
+export function getOpenPickPartLines(order: WorkshopOrder | null | undefined): WorkshopRequiredPartLine[] {
+  if (!order) return []
+
+  const closedLineIds = new Set<string>()
+  for (const task of order.tasks ?? []) {
+    for (const lineItem of task.lineItems ?? []) {
+      if (lineItem.partExecutionStatus && CLOSED_PART_EXECUTION_STATUSES.has(lineItem.partExecutionStatus)) {
+        closedLineIds.add(lineItem.id)
+      }
+    }
+  }
+
+  return getRequiredPartLines(order).filter((line) => !closedLineIds.has(line.workshopTaskLineItemId))
+}
+
+/** Pick queue membership: eligible order status and at least one open pick line. */
+export function hasOpenPickQuantity(order: WorkshopOrder | null | undefined): boolean {
+  if (!order) return false
+  if (!PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has(order.status)) return false
+  return getOpenPickPartLines(order).length > 0
+}
+
 export function getTotalRequiredQuantity(lines: WorkshopRequiredPartLine[]): number {
   return lines.reduce((sum, line) => sum + line.requiredQuantity, 0)
 }
