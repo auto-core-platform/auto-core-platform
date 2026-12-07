@@ -31,7 +31,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { ScannerDuplicateWritesSection } from './ScannerDuplicateWritesSection'
 import { ScannerIntegrationCard } from './ScannerIntegrationCard'
 import { scannerEndpointUrl } from './scanner-endpoint'
-import { ScannerSecretsDialog, SecretField } from './ScannerSecretsDialog'
+import { ScannerSecretsDialog, CopyField } from './ScannerSecretsDialog'
 
 type CreateDialogProps = { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (secrets: ScannerSecrets) => void }
 
@@ -120,7 +120,7 @@ export function ScannerSettingsTab() {
           <InfoHint label={t('settings:scanner.infoLabel')}>
             <p>{t('settings:scanner.infoAvv')}</p>
             <div className='mt-2'>
-              <SecretField id='scanner-endpoint' label={t('settings:scanner.endpointLabel')} value={scannerEndpointUrl()} />
+              <CopyField id='scanner-endpoint' label={t('settings:scanner.endpointLabel')} value={scannerEndpointUrl()} />
             </div>
           </InfoHint>
         </div>
