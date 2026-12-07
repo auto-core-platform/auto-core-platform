@@ -25,6 +25,9 @@ const booking: PlannerBooking = {
   vehicle: { id: 'v1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-1' },
 }
 
+// Fixed clock before the fixture dates, so the past-drop guard stays time-stable.
+const BEFORE_FIXTURES = new Date('2026-08-20T10:00:00.000Z')
+
 const openings = [
   { weekday: 6, isClosed: false, openTime: '07:30', closeTime: '17:00' },
 ]
@@ -62,6 +65,7 @@ describe('planner-drag-reschedule', () => {
       openings,
       [],
       'Europe/Vienna',
+      BEFORE_FIXTURES,
     )
     expect(day?.bayId).toBe('bay-2')
 
@@ -71,6 +75,7 @@ describe('planner-drag-reschedule', () => {
       openings,
       [],
       'Europe/Vienna',
+      BEFORE_FIXTURES,
     )
     expect(week?.startIso).toBe('2026-08-22T08:00:00.000Z')
   })
@@ -134,6 +139,67 @@ describe('planner-drag-reschedule', () => {
       )
       expect(plannerClosedWeekDropDate('planner-week-slot-bay-1__2026-12-08', week, [])).toBeNull()
       expect(plannerClosedWeekDropDate('planner-slot-bay-1__2026-12-13T08:00:00.000Z', week, [])).toBeNull()
+    })
+  })
+
+  describe('drop on the past (AUT-2062)', () => {
+    const now = new Date('2026-12-06T12:00:00.000Z')
+
+    it('ignores a drop on a past week day', () => {
+      expect(
+        resolvePlannerDragReschedule(
+          booking,
+          'planner-week-slot-bay-1__2026-11-30',
+          openings,
+          [],
+          'Europe/Vienna',
+          now,
+        ),
+      ).toBeNull()
+    })
+
+    it('accepts a drop on today and on a future week day', () => {
+      const openAllWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        isClosed: false,
+        openTime: '07:30',
+        closeTime: '17:00',
+      }))
+      for (const date of ['2026-12-06', '2026-12-07']) {
+        expect(
+          resolvePlannerDragReschedule(
+            booking,
+            `planner-week-slot-bay-1__${date}`,
+            openAllWeek,
+            [],
+            'Europe/Vienna',
+            now,
+          )?.bayId,
+        ).toBe('bay-1')
+      }
+    })
+
+    it('ignores a drop on a day slot that started more than 15 minutes ago', () => {
+      expect(
+        resolvePlannerDragReschedule(
+          booking,
+          'planner-slot-bay-2__2026-12-06T11:00:00.000Z',
+          openings,
+          [],
+          'Europe/Vienna',
+          now,
+        ),
+      ).toBeNull()
+      expect(
+        resolvePlannerDragReschedule(
+          booking,
+          'planner-slot-bay-2__2026-12-06T12:00:00.000Z',
+          openings,
+          [],
+          'Europe/Vienna',
+          now,
+        )?.bayId,
+      ).toBe('bay-2')
     })
   })
 })

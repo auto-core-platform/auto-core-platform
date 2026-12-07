@@ -1,5 +1,6 @@
 import type { PlannerBooking } from '@/api/workshop'
 import { getEffectiveHours } from './planner-hours'
+import { isPastPlannerDate, isStartInPast } from './planner-past'
 import { localWallClockOnDate } from './planner-time'
 import type { components } from '@/api/generated/openapi'
 
@@ -69,6 +70,7 @@ export function resolvePlannerDragReschedule(
   openings: WorkshopOpeningHour[],
   holidays: PlannerHoliday[],
   timezone: string,
+  now: Date = new Date(),
 ): PlannerRescheduleRequest | null {
   if (!isPlannerDragReschedulable(booking)) return null
 
@@ -76,6 +78,7 @@ export function resolvePlannerDragReschedule(
   if (slotMatch) {
     const [, bayId, startIso] = slotMatch
     if (bayId && startIso) {
+      if (isStartInPast(startIso, now)) return null
       return buildDaySlotReschedule(booking, bayId, startIso)
     }
   }
@@ -84,6 +87,7 @@ export function resolvePlannerDragReschedule(
   if (weekMatch) {
     const [, bayId, date] = weekMatch
     if (bayId && date) {
+      if (isPastPlannerDate(date, now, timezone)) return null
       return buildWeekSlotReschedule(booking, bayId, date, openings, holidays, timezone)
     }
   }
