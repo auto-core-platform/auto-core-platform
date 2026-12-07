@@ -10,6 +10,7 @@ import {
   createLoanerFleetActions,
   loanerBookingActionId,
   runCancelLoanerBooking,
+  runMarkLoanerNoShow,
   type LoanerActionContext,
   type LoanerBookingActionBooking,
   type LoanerBookingsActionRecord,
@@ -52,13 +53,34 @@ describe('loaner registry actions', () => {
 
   // Catches a booking action offered in a state the page hides it in (e.g. return before hand-over).
   it.each([
-    ['RESERVED', [ENTITY_ACTION_IDS.loanerBookingHandOver, ENTITY_ACTION_IDS.loanerBookingCancel]],
-    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingProtocol]],
+    [
+      'RESERVED',
+      [
+        ENTITY_ACTION_IDS.loanerBookingHandOver,
+        ENTITY_ACTION_IDS.loanerBookingNoShow,
+        ENTITY_ACTION_IDS.loanerBookingCancel,
+      ],
+    ],
+    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingExtend, ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['RETURNED', [ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['CANCELLED', []],
   ] as const)('offers the page buttons of a %s booking', (status, offered) => {
     const enabled = bookingActions.filter((action) => action.isEnabled(recordOf(status))).map((action) => action.id)
     expect(enabled).toEqual(offered)
+  })
+
+  it('opens the extend dialog from the page and falls back to the loaner page from Cmd+K', () => {
+    const extend = vi.fn()
+    const navigate = vi.fn()
+    const onPage = find(ENTITY_ACTION_IDS.loanerBookingExtend, 'HANDED_OVER', { navigate, page: { extend } })
+    executeEntityAction(onPage!, recordOf('HANDED_OVER'), { navigate, page: { extend } })
+    expect(extend).toHaveBeenCalledWith('booking-HANDED_OVER')
+
+    const palette = find(ENTITY_ACTION_IDS.loanerBookingExtend, 'HANDED_OVER', { navigate })
+    executeEntityAction(palette!, recordOf('HANDED_OVER'), { navigate })
+    expect(navigate).toHaveBeenCalledWith(
+      expect.stringContaining('action=loanerBooking.extend.bookingHANDEDOVER'),
+    )
   })
 
   it('cancels only after the shared confirmation, from the page and from Cmd+K alike', () => {
@@ -74,6 +96,38 @@ describe('loaner registry actions', () => {
 
     request.onConfirm()
     expect(cancelLoanerBooking).toHaveBeenCalledWith('booking-RESERVED')
+  })
+
+  it('marks no-show only after the shared confirmation and only for reserved bookings', () => {
+    const markLoanerNoShow = vi.fn()
+    const context: LoanerActionContext = { navigate: vi.fn(), markLoanerNoShow }
+    const noShow = find(ENTITY_ACTION_IDS.loanerBookingNoShow, 'RESERVED', context)
+    expect(noShow?.destructive).toBe(true)
+
+    executeEntityAction(noShow!, recordOf('RESERVED'), context)
+    expect(markLoanerNoShow).not.toHaveBeenCalled()
+    const request = vi.mocked(requestEntityActionConfirm).mock.calls[0]![0]
+    expect(request.description).toContain('Alex Example')
+
+    request.onConfirm()
+    expect(markLoanerNoShow).toHaveBeenCalledWith('booking-RESERVED')
+    expect(find(ENTITY_ACTION_IDS.loanerBookingNoShow, 'HANDED_OVER', context)).toBeNull()
+  })
+
+  it('opens the loaner page with ?action=loanerBooking.noShow from Cmd+K', () => {
+    const navigate = vi.fn()
+    const noShow = find(ENTITY_ACTION_IDS.loanerBookingNoShow, 'RESERVED', { navigate })
+    executeEntityAction(noShow!, recordOf('RESERVED'), { navigate })
+    expect(navigate).toHaveBeenCalledWith(
+      '/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerBooking.noShow.bookingRESERVED',
+    )
+  })
+
+  it('toasts success or the error of a no-show', async () => {
+    await runMarkLoanerNoShow('b1', vi.fn().mockResolvedValue({}), t)
+    expect(toast.success).toHaveBeenCalledWith('loaner.toast.noShowRecorded')
+    await runMarkLoanerNoShow('b1', vi.fn().mockRejectedValue(new Error('boom')), t)
+    expect(toast.error).toHaveBeenCalledWith('loaner.toast.noShowFailed')
   })
 
   it('falls back to the loaner page with ?vehicle and ?action without double-confirming when cancelLoanerBooking is absent', () => {

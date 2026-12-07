@@ -3,11 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
+import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
+import * as extendApi from '@/api/loaner-booking-extend'
 import * as loanerApi from '@/api/loaner-vehicles'
 import * as workshopApi from '@/api/workshop'
 
 vi.mock('@/api/loaner-vehicles')
+vi.mock('@/api/loaner-booking-extend')
 vi.mock('@/api/workshop')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
@@ -116,11 +120,15 @@ describe('LoanerVehiclesPage', () => {
   const createBookingMutate = vi.fn()
   const handOverMutate = vi.fn()
   const returnMutate = vi.fn()
+  const extendMutate = vi.fn()
+  const noShowMutate = vi.fn()
 
   beforeEach(() => {
+    noShowMutate.mockResolvedValue({})
     createBookingMutate.mockResolvedValue({})
     handOverMutate.mockResolvedValue({})
     returnMutate.mockResolvedValue({})
+    extendMutate.mockResolvedValue({})
     updateVehicleMutate.mockResolvedValue({})
 
     vi.mocked(workshopApi.useWorkshopSearch).mockReturnValue({
@@ -142,6 +150,16 @@ describe('LoanerVehiclesPage', () => {
       data: { data: [] },
       isLoading: false,
     } as unknown as ReturnType<typeof loanerApi.useOverdueLoanerBookings>)
+
+    vi.mocked(loanerApi.useNotPickedUpLoanerBookings).mockReturnValue({
+      data: { data: [] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useNotPickedUpLoanerBookings>)
+
+    vi.mocked(loanerApi.useNoShowLoanerBooking).mockReturnValue({
+      mutateAsync: noShowMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof loanerApi.useNoShowLoanerBooking>)
 
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
       data: { data: [reservedBooking] },
@@ -166,6 +184,15 @@ describe('LoanerVehiclesPage', () => {
       mutateAsync: handOverMutate,
       isPending: false,
     } as unknown as ReturnType<typeof loanerApi.useHandOverLoanerBooking>)
+
+    vi.mocked(extendApi.useExtendLoanerBooking).mockReturnValue({
+      mutateAsync: extendMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof extendApi.useExtendLoanerBooking>)
+
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
 
     vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
       data: returnCostPreview,
@@ -219,6 +246,30 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getByText('Golf Ersatz')).toBeInTheDocument()
   })
 
+  it('lists a not picked up reservation with hand over, no-show and cancel, outside the overdue badge', async () => {
+    vi.mocked(loanerApi.useNotPickedUpLoanerBookings).mockReturnValue({
+      data: { data: [reservedBooking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useNotPickedUpLoanerBookings>)
+
+    renderPage('/workshop/loaner-vehicles')
+
+    expect(screen.getByText('Nicht abgeholt')).toBeInTheDocument()
+    expect(screen.getByText(/· seit/)).toBeInTheDocument()
+    expect(screen.queryByText('Überfällige Rückgaben')).not.toBeInTheDocument()
+    expect(screen.queryByText(/überfällig$/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Übergabe' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nicht erschienen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stornieren' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rückgabe' })).not.toBeInTheDocument()
+  })
+
+  it('shows no not-picked-up card when nothing is waiting', () => {
+    renderPage('/workshop/loaner-vehicles')
+
+    expect(screen.queryByText('Nicht abgeholt')).not.toBeInTheDocument()
+  })
+
   it('creates a booking with the expected payload', async () => {
     renderPage()
 
@@ -245,7 +296,8 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
-    expect(toast.error).toHaveBeenCalled()
+    expect(screen.getByText('Führerschein muss bestätigt werden')).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
     expect(handOverMutate).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
@@ -261,6 +313,13 @@ describe('LoanerVehiclesPage', () => {
         }),
       })
     })
+  })
+
+  it('WHEN hand-over is empty THEN km, fuel and licence errors are reported together', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+    expect(screen.getAllByRole('alert')).toHaveLength(3)
   })
 
   it('submits return with odometer and fuel payload', async () => {
@@ -380,6 +439,30 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 4500 } })
     })
+  })
+
+  it('rejects a return date before the start and offers order end as quick pick', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...handedOverBooking, workshopOrderId: 'order-1' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { scheduledEndAt: '2026-10-14T15:00:00.000Z' },
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
+
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Verlängern' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bis Auftragsende' }))
+    expect(screen.getByLabelText('Neues Rückgabedatum')).toHaveValue(
+      toLocalInput('2026-10-14T15:00:00.000Z'),
+    )
+
+    fireEvent.change(screen.getByLabelText('Neues Rückgabedatum'), { target: { value: '2026-10-01T08:00' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Verlängern' }).at(-1)!)
+
+    expect(extendMutate).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Rückgabe muss nach dem Start liegen')
   })
 
   it('WHEN LoanerVehiclesPage renders THEN no subtitle sits under the page title', () => {

@@ -290,8 +290,8 @@ test('Anti-criterion: the job never skips the full e2e suite or marks it optiona
     path.join(REPO_ROOT, '.github/workflows/build.yaml'),
     'utf8',
   )
-  assert.match(buildWorkflow, /needs:\s*\[backend,\s*backend-unit,\s*backend-e2e,\s*pdf-worker-image\]/)
-  assert.match(buildWorkflow, /needs:\s*\[frontend-unit,\s*frontend-e2e\]/)
+  assert.match(buildWorkflow, /needs:\s*\[changes,\s*backend,\s*backend-unit,\s*backend-e2e,\s*pdf-worker-image\]/)
+  assert.match(buildWorkflow, /needs:\s*\[changes,\s*frontend-unit,\s*frontend-e2e\]/)
   assert.match(buildWorkflow, /npm run bug-regression-at-base:test/)
 })
 

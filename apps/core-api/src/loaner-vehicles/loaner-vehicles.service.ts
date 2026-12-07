@@ -31,8 +31,8 @@ import type {
   LoanerAvailabilityQueryDto,
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
-import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { getLoanerNow } from './loaner-clock.js';
+import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import {
   computeLoanerReturnCost,
   resolveLoanerFeeLineAmount,
@@ -497,6 +497,11 @@ export class LoanerVehiclesService {
     ]);
 
     const existing = await this.findBookingOrThrow(tenantId, siteId, id);
+    const extendingHandedOver =
+      existing.status === LoanerBookingStatus.HANDED_OVER;
+    if (extendingHandedOver) {
+      this.assertOnlyPlannedToChange(dto);
+    }
 
     const plannedFrom = dto.plannedFrom
       ? this.parseDate(dto.plannedFrom, 'plannedFrom')
@@ -505,6 +510,14 @@ export class LoanerVehiclesService {
       ? this.parseDate(dto.plannedTo, 'plannedTo')
       : existing.planned_to;
     this.assertPlannedRange(plannedFrom, plannedTo);
+    if (extendingHandedOver) {
+      await this.assertNoFollowUpConflict(
+        tenantId,
+        siteId,
+        existing,
+        plannedTo,
+      );
+    }
 
     if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
       await this.assertNotOverdueOnLoan(
@@ -532,7 +545,9 @@ export class LoanerVehiclesService {
           where: {
             tenant_id: tenantId,
             id,
-            status: LoanerBookingStatus.RESERVED,
+            status: extendingHandedOver
+              ? LoanerBookingStatus.HANDED_OVER
+              : LoanerBookingStatus.RESERVED,
             loaner_vehicle: { site_id: siteId },
           },
           data: {
@@ -997,7 +1012,29 @@ export class LoanerVehiclesService {
     return 'ATTACHED';
   }
 
+  /** Handed-over loaners whose planned return has passed. */
   async listOverdue(asOfRaw?: string) {
+    return this.listBookingsDueBy(
+      asOfRaw,
+      LoanerBookingStatus.HANDED_OVER,
+      'planned_to',
+    );
+  }
+
+  /** Reservations whose planned pickup has passed without a hand-over. */
+  async listNotPickedUp(asOfRaw?: string) {
+    return this.listBookingsDueBy(
+      asOfRaw,
+      LoanerBookingStatus.RESERVED,
+      'planned_from',
+    );
+  }
+
+  private async listBookingsDueBy(
+    asOfRaw: string | undefined,
+    status: LoanerBookingStatus,
+    dueField: 'planned_from' | 'planned_to',
+  ) {
     this.authorization.assertReadAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
@@ -1009,11 +1046,11 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         loaner_vehicle: { site_id: siteId },
-        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
-        planned_to: { lt: asOf },
+        status,
+        [dueField]: { lt: asOf },
       },
       include: LOANER_BOOKING_INCLUDE,
-      orderBy: [{ planned_to: 'asc' }],
+      orderBy: [{ [dueField]: 'asc' }],
     });
 
     return {
@@ -1025,6 +1062,8 @@ export class LoanerVehiclesService {
   /**
    * Overdue loaner rows for the supervision triage inbox across every site
    * the caller may operate on. Does not require an active session site.
+   * Overdue returns (handed over, `planned_to` passed) and not-picked-up
+   * reservations (`planned_from` passed) are told apart by `reason`.
    */
   async listOverdueTriageCandidates(
     tenantId: string,
@@ -1039,29 +1078,42 @@ export class LoanerVehiclesService {
       where: {
         tenant_id: tenantId,
         loaner_vehicle: { site_id: { in: [...siteIds] } },
-        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
-        planned_to: { lt: asOf },
         returned_at: null,
+        OR: [
+          {
+            status: LoanerBookingStatus.HANDED_OVER,
+            planned_to: { lt: asOf },
+          },
+          {
+            status: LoanerBookingStatus.RESERVED,
+            planned_from: { lt: asOf },
+          },
+        ],
       },
       select: {
         id: true,
+        status: true,
         createdAt: true,
+        planned_from: true,
         planned_to: true,
         loaner_vehicle: { select: { site_id: true } },
       },
       orderBy: [{ planned_to: 'asc' }],
     });
 
-    return rows.map((row) => ({
-      kind: 'OVERDUE_LOANER' as const,
-      entity_id: row.id,
-      site_id: row.loaner_vehicle.site_id,
-      reason: 'LOANER_RETURN_OVERDUE',
-      created_at: row.createdAt,
-      due_at: row.planned_to,
-      record_link: '/workshop/loaner-vehicles',
-      allowed_action: 'OPEN_RECORD' as const,
-    }));
+    return rows.map((row) => {
+      const notPickedUp = row.status === LoanerBookingStatus.RESERVED;
+      return {
+        kind: 'OVERDUE_LOANER' as const,
+        entity_id: row.id,
+        site_id: row.loaner_vehicle.site_id,
+        reason: notPickedUp ? 'LOANER_NOT_PICKED_UP' : 'LOANER_RETURN_OVERDUE',
+        created_at: row.createdAt,
+        due_at: notPickedUp ? row.planned_from : row.planned_to,
+        record_link: '/workshop/loaner-vehicles',
+        allowed_action: 'OPEN_RECORD' as const,
+      };
+    });
   }
 
   /** @internal exposed for unit tests */
@@ -1281,6 +1333,52 @@ export class LoanerVehiclesService {
       throw new NotFoundException(`Loaner vehicle ${id} not found`);
     }
     return row;
+  }
+
+  /** A handed-over booking may only get a new return date. */
+  private assertOnlyPlannedToChange(dto: UpdateLoanerBookingDto): void {
+    if (
+      dto.plannedFrom !== undefined ||
+      dto.customerId !== undefined ||
+      dto.workshopOrderId !== undefined ||
+      dto.notes !== undefined
+    ) {
+      throw loanerInvalidHandoverStateException(
+        'Only the planned return date of a handed-over booking can be changed.',
+      );
+    }
+  }
+
+  /** Reports the next active booking of the vehicle that the new end would overlap. */
+  private async assertNoFollowUpConflict(
+    tenantId: string,
+    siteId: string,
+    existing: {
+      id: string;
+      loaner_vehicle_id: string;
+      planned_from: Date;
+    },
+    plannedTo: Date,
+  ): Promise<void> {
+    const next = await this.prisma.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        id: { not: existing.id },
+        loaner_vehicle_id: existing.loaner_vehicle_id,
+        loaner_vehicle: { site_id: siteId },
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+        planned_from: { lt: plannedTo },
+        planned_to: { gt: existing.planned_from },
+      },
+      include: LOANER_BOOKING_INCLUDE,
+      orderBy: [{ planned_from: 'asc' }],
+    });
+    if (next) {
+      throw loanerOverlapException(
+        { from: next.planned_from, to: next.planned_to },
+        next.customer,
+      );
+    }
   }
 
   private async findBookingOrThrow(

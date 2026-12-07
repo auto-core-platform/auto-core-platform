@@ -27,7 +27,11 @@ export function usePushThisDevice() {
         setPermission(getNotificationPermission())
         setDeviceId(getStoredDeviceId())
         setBusy(false)
-        await queryClient.invalidateQueries({ queryKey: pushKeys.devices() })
+        // Registering a mechanic's device also creates their default events on the server.
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: pushKeys.devices() }),
+          queryClient.invalidateQueries({ queryKey: pushKeys.preferences() }),
+        ])
       }
     },
     [queryClient],

@@ -509,6 +509,7 @@ const PALETTE_ITEMS: Record<
   /** Published by the mounted form (`usePublishCurrentRecordActions`), not derived from the route. */
   purchase_bill: () => [],
   stock_transfer: () => [],
+  inventory_count: () => [],
   invoice: ({ records, access, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(

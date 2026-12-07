@@ -59,7 +59,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     ],
   }
 
-  async function setupLoanerRoutes(page: import('@playwright/test').Page) {
+  async function setupLoanerRoutes(
+    page: import('@playwright/test').Page,
+    notPickedUp: unknown[] = [],
+  ) {
     await mockScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -93,6 +96,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({ data: [] }),
+        })
+      },
+    )
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/not-picked-up'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: notPickedUp }),
         })
       },
     )
@@ -381,6 +395,81 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test('hand-over with empty km and fuel shows field errors and sends no request', async ({ page }, testInfo) => {
+    let requests = 0
+    const problems = trackErrors(page)
+    await setupLoanerRoutes(page)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
+      async (route) => {
+        requests += 1
+        await route.fallback()
+      },
+    )
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+
+    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    expect(requests).toBe(0)
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-handover-empty-fields-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('hand-over empty fields at 375px', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    await expect(page.getByText('Führerschein muss bestätigt werden')).toBeVisible()
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-handover-empty-fields-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('return with empty km and fuel shows field errors', async ({ page }, testInfo) => {
+    let requests = 0
+    const problems = trackErrors(page)
+    const handedOver = { ...mockBookings.data[0], status: 'HANDED_OVER', odometerOut: 15000, fuelOut: 80, driverLicenceChecked: true }
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback()
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
+    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return'),
+      async (route) => {
+        requests += 1
+        await route.fallback()
+      },
+    )
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Rückgabe' }).click()
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
+    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
+    expect(requests).toBe(0)
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-return-empty-fields-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('return sends odometer payload', async ({ page }) => {
     let returnBody: Record<string, unknown> | undefined
     const handedOver = {
@@ -423,6 +512,127 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
+  })
+  test('not picked up reservation is listed with actions and is not overdue', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupLoanerRoutes(page, mockBookings.data)
+    await page.goto('/workshop/loaner-vehicles')
+
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toBeVisible()
+    await expect(page.getByText('Überfällige Rückgaben')).toHaveCount(0)
+    await expect(page.getByText(/\d+ überfällig/)).toHaveCount(0)
+    for (const name of ['Übergabe', 'Nicht erschienen', 'Stornieren']) {
+      await expect(page.getByRole('button', { name })).toBeVisible()
+    }
+    expect(errors).toEqual([])
+    await testInfo.attach('not-picked-up-card-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('not picked up card keeps its actions usable at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page, mockBookings.data)
+    await page.goto('/workshop/loaner-vehicles')
+
+    const noShow = page.getByRole('button', { name: 'Nicht erschienen' })
+    await expect(noShow).toBeVisible()
+    const box = await noShow.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('not-picked-up-card-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('no-show asks for confirmation, then posts the no-show and the reservation disappears', async ({
+    page,
+  }, testInfo) => {
+    let noShowCalls = 0
+    const errors = trackErrors(page)
+    await setupLoanerRoutes(page, mockBookings.data)
+    // Later routes win: the list is empty once the no-show was recorded.
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/not-picked-up'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: noShowCalls > 0 ? [] : mockBookings.data }),
+        })
+      },
+    )
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/no-show'),
+      async (route) => {
+        noShowCalls += 1
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...mockBookings.data[0], status: 'NO_SHOW' }),
+        })
+      },
+    )
+
+    await page.goto('/workshop/loaner-vehicles')
+    await page.getByRole('button', { name: 'Nicht erschienen' }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('Als nicht erschienen markieren?')
+    expect(noShowCalls).toBe(0)
+    await testInfo.attach('no-show-confirm-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: 'Nicht erschienen' }).click()
+
+    await expect.poll(() => noShowCalls).toBe(1)
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Nicht erschienen erfasst' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    expect(errors).toEqual([])
+    await testInfo.attach('no-show-recorded-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('failed no-show shows an error and keeps the reservation listed', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page, mockBookings.data)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/no-show'),
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Only reserved bookings can be marked as no-show.' }),
+        })
+      },
+    )
+
+    await page.goto('/workshop/loaner-vehicles')
+    await page.getByRole('button', { name: 'Nicht erschienen' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Nicht erschienen' }).click()
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toBeVisible()
+    await testInfo.attach('no-show-failed-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('without waiting reservations no not-picked-up card is shown', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+
+    await expect(page.getByText('Golf Ersatz')).toBeVisible()
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
+    await testInfo.attach('not-picked-up-empty-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   for (const viewport of [
@@ -626,5 +836,153 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     const toast = await expectMountedToast(page, 'Der Wagen ist von 07.12.2026 08:30 bis 07.12.2026 19:00 bereits gebucht.')
     await attachToastShots(page, testInfo, toast, 'loaner-booking-overlap-period-de')
     expect(problems).toEqual([])
+  })
+
+  test.describe('extend a handed-over booking', () => {
+    test.use({ locale: 'de-AT', timezoneId: 'Europe/Vienna' })
+
+    const handedOver = {
+      ...mockBookings.data[0],
+      status: 'HANDED_OVER',
+      odometerOut: 15000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      handedOverAt: '2026-10-10T09:00:00.000Z',
+    }
+    const LOANER_API = /\/api\/workshop\/loaner-/
+
+    function watchErrors(page: import('@playwright/test').Page, expectedStatus?: number) {
+      const errors: string[] = []
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          errors.push(message.text())
+        }
+      })
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('response', (response) => {
+        if (response.status() >= 400 && response.status() !== expectedStatus && LOANER_API.test(response.url())) {
+          errors.push(`${response.status()} ${response.url()}`)
+        }
+      })
+      return errors
+    }
+
+    async function setupHandedOver(page: import('@playwright/test').Page, overdue: () => boolean) {
+      await setupLoanerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [handedOver] }) })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: overdue() ? [handedOver] : [] }),
+        })
+      })
+    }
+
+    test('sends only plannedTo for +1 day (de, desktop)', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
+      let patchBody: Record<string, unknown> | undefined
+      await setupHandedOver(page, () => false)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: patchBody.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: '+1 Tag' }).click()
+      await testInfo.attach('extend-dialog-plus-one-day-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
+
+      await expect.poll(() => patchBody?.plannedTo).toBe('2026-10-13T18:00:00.000Z')
+      expect(Object.keys(patchBody ?? {})).toEqual(['plannedTo'])
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('extends from the overdue card and leaves the overdue list (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      let extended = false
+      await setupHandedOver(page, () => !extended)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        extended = true
+        const body = route.request().postDataJSON() as { plannedTo: string }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: body.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      const card = page.getByText('Überfällige Rückgaben').locator('xpath=../..')
+      await expect(card).toBeVisible()
+      await testInfo.attach('overdue-card-before-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await card.getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: '+1 Tag' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
+
+      await expect(page.getByText('Überfällige Rückgaben')).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await testInfo.attach('overdue-card-gone-after-extend-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('names the conflicting follow-up booking at 375px', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page, 409)
+      await setupHandedOver(page, () => true)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 409,
+            code: 'LOANER_BOOKING_OVERLAP',
+            message: 'overlap',
+            conflict: {
+              customerLabel: 'Next Customer',
+              plannedFrom: '2026-10-13T08:00:00.000Z',
+              plannedTo: '2026-10-15T18:00:00.000Z',
+            },
+          }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByText('Überfällige Rückgaben').locator('xpath=../..').getByRole('button', { name: 'Verlängern' }).click()
+      await page.getByRole('button', { name: '+1 Tag' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
+
+      await expect(page.getByRole('alert').filter({ hasText: 'Überschneidung mit Next Customer' })).toBeVisible()
+      await testInfo.attach('extend-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
   })
 })
