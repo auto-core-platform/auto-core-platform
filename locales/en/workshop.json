@@ -458,6 +458,8 @@
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
+      "noResults": "No results",
+      "customerNoVehicle": "No vehicle",
       "bay": "Bay",
       "selectBay": "Select bay",
       "mechanicOptional": "Mechanic (optional)",
