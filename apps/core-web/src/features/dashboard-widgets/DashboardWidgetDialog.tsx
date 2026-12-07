@@ -102,7 +102,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
     <DialogContent>
       <DialogHeader>
         <DialogTitle>{t(isEdit ? 'dashboard.editWidgetTitle' : 'dashboard.addWidgetTitle')}</DialogTitle>
-        <DialogDescription>{t(isEdit ? 'dashboard.editWidgetDescription' : 'dashboard.addWidgetDescription')}</DialogDescription>
+        <DialogDescription className="sr-only">{t(isEdit ? 'dashboard.editWidgetDescription' : 'dashboard.addWidgetDescription')}</DialogDescription>
       </DialogHeader>
 
       <div className="space-y-4">
