@@ -56,6 +56,7 @@ type UseLoanerPageActionsOptions = {
   openBooking: () => void
   openHandOver: (booking: LoanerBooking) => void
   openReturn: (booking: LoanerBooking) => void
+  openExtend: (booking: LoanerBooking) => void
 }
 
 /**
@@ -75,6 +76,7 @@ export function useLoanerPageActions({
   openBooking,
   openHandOver,
   openReturn,
+  openExtend,
 }: UseLoanerPageActionsOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -97,6 +99,7 @@ export function useLoanerPageActions({
       book: openBooking,
       handOver: withBooking(openHandOver),
       return: withBooking(openReturn),
+      extend: withBooking(openExtend),
     },
   }
 
@@ -135,7 +138,7 @@ export type LoanerBookingButtonProps = {
   size: 'sm'
 }
 
-/** Hand over, return, protocol, no-show and cancel of one booking; each shows only in the states it applies to. */
+/** Hand over, return, extend, protocol, no-show and cancel of one booking; each shows only in the states it applies to. */
 export function LoanerBookingActionButtons({
   booking,
   buttonProps,
@@ -159,6 +162,12 @@ export function LoanerBookingActionButtons({
         actionId={idFor(ENTITY_ACTION_IDS.loanerBookingReturn)}
         variant='default'
         label={t('loaner.return')}
+      />
+      <RegistryActionByIdButton
+        {...buttonProps}
+        actionId={idFor(ENTITY_ACTION_IDS.loanerBookingExtend)}
+        variant='outline'
+        label={t('loaner.extend')}
       />
       <RegistryActionByIdButton
         {...buttonProps}
