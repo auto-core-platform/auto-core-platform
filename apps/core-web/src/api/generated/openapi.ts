@@ -2338,6 +2338,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_previewCalendarImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/import": {
         parameters: {
             query?: never;
@@ -7593,6 +7609,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhook-event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEventTypeController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/v1/customers": {
         parameters: {
             query?: never;
@@ -10164,6 +10196,7 @@ export interface components {
         };
         CreateRevenueGroupDto: {
             name: string;
+            /** @example 20 */
             tax_rate: number;
             account_number: string;
             is_default?: boolean;
@@ -10843,6 +10876,52 @@ export interface components {
             openTime?: string;
             closeTime?: string;
         };
+        CalendarImpactHolidayDto: {
+            /**
+             * Format: uuid
+             * @description Existing holiday that this change replaces.
+             */
+            holidayId?: string;
+            /** @example 2026-12-07 */
+            observedOn: string;
+            repeatsAnnually?: boolean;
+            isClosed?: boolean;
+            /** @example 08:00 */
+            openTime?: string;
+            /** @example 12:00 */
+            closeTime?: string;
+        };
+        WorkshopOpeningHourDto: {
+            weekday: number;
+            isClosed: boolean;
+            /** @example 07:30 */
+            openTime: string;
+            /** @example 17:00 */
+            closeTime: string;
+        };
+        CalendarImpactRequestDto: {
+            holiday?: components["schemas"]["CalendarImpactHolidayDto"];
+            openingHours?: components["schemas"]["WorkshopOpeningHourDto"][];
+        };
+        /** @enum {string} */
+        CalendarImpactConflictReason: "CLOSED" | "OUTSIDE_HOURS";
+        CalendarImpactConflictDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @example WO-2026-0010 */
+            orderNumber: string;
+            customerName?: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string;
+            /** Format: date-time */
+            scheduledEndAt: string;
+            reason: components["schemas"]["CalendarImpactConflictReason"];
+        };
+        CalendarImpactResponseDto: {
+            /** @description Number of affected appointments. */
+            total: number;
+            conflicts: components["schemas"]["CalendarImpactConflictDto"][];
+        };
         ImportWorkshopHolidaysDto: {
             /** @example AT */
             countryIsoCode?: string;
@@ -10862,14 +10941,6 @@ export interface components {
             isClosed?: boolean;
             openTime?: string | null;
             closeTime?: string | null;
-        };
-        WorkshopOpeningHourDto: {
-            weekday: number;
-            isClosed: boolean;
-            /** @example 07:30 */
-            openTime: string;
-            /** @example 17:00 */
-            closeTime: string;
         };
         WorkshopSettingsResponseDto: {
             timezone: string;
@@ -13347,6 +13418,10 @@ export interface components {
             vehicle_registration: string | null;
             /** @example 2019 Volkswagen Golf */
             vehicle_description: string | null;
+            /** @description Name of the site that owns the order. */
+            site_name: string | null;
+            /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
+            in_active_site: boolean;
         };
         AgentProposalResponseDto: {
             id: string;
@@ -15369,8 +15444,13 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
             /** @description On-hand when the latest entry was counted (completed or posted counts). */
@@ -17402,6 +17482,8 @@ export interface components {
             name: string;
             url: string;
             eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
             enabled: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED";
@@ -17432,7 +17514,7 @@ export interface components {
              * @example https://partner.example.com/hooks
              */
             url: string;
-            /** @description Event type filters. Empty or omitted means all events. */
+            /** @description Event type filters from `GET /webhook-event-types` (wildcards only over known types). Empty or omitted means all events. Unknown types are refused with `WEBHOOK_EVENT_TYPE_UNKNOWN`. */
             eventTypes?: string[];
         };
         WebhookEndpointWithSecretResponseDto: {
@@ -17441,6 +17523,8 @@ export interface components {
             name: string;
             url: string;
             eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
             enabled: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED";
@@ -17509,6 +17593,13 @@ export interface components {
             alreadyDelivered: number;
             /** @description Set when more events follow: replay again from this sequence. Null when done. */
             nextFromSequence: string | null;
+        };
+        WebhookEventTypeDto: {
+            /** @example workshop_order.ready.v1 */
+            type: string;
+        };
+        WebhookEventTypeListResponseDto: {
+            data: components["schemas"]["WebhookEventTypeDto"][];
         };
         PublicAddressDto: {
             street?: string | null;
@@ -22648,6 +22739,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopHolidayDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_previewCalendarImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarImpactRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarImpactResponseDto"];
                 };
             };
         };
@@ -32924,6 +33038,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookEndpointResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEventTypeController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventTypeListResponseDto"];
                 };
             };
         };

@@ -111,4 +111,29 @@ describe('PlannerDayGrid', () => {
     const running = screen.getByTestId('planner-slot-bay-2__2026-12-06T10:30:00.000Z')
     expect(running.dataset.past).toBe(expectedPast)
   })
+
+  it('marks bookings outside the opening window as conflict and keeps in-window ones plain (AUT-2137)', () => {
+    const date = '2026-08-21'
+    const timezone = 'Europe/Vienna'
+    const hours = { isClosed: false, openTime: '07:30', closeTime: '17:00' }
+    render(
+      <MemoryRouter>
+        <PlannerDayGrid
+          bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+          date={date}
+          timezone={timezone}
+          hours={hours}
+          slots={buildSlots(hours, 60, timezone, date)}
+          bookings={[plannerBooking('0001', '08:00', '09:30'), plannerBooking('0002', '14:00', '16:00')]}
+          onSlotClick={() => undefined}
+          now={new Date('2026-08-01T00:00:00.000Z')}
+        />
+      </MemoryRouter>,
+    )
+
+    expect({
+      inside: screen.getByTestId('planner-booking-0001').dataset.conflict,
+      late: screen.getByTestId('planner-booking-0002').dataset.conflict,
+    }).toEqual({ inside: undefined, late: 'true' })
+  })
 })
