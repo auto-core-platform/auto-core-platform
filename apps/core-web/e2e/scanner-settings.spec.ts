@@ -242,7 +242,7 @@ test.describe("AUT-1188: scanner settings", () => {
 
     await page.getByRole("button", { name: S.infoLabel }).click();
     await expect(page.getByText(S.infoAvv)).toBeVisible();
-    const endpoint = page.getByLabel(S.endpointLabel);
+    const endpoint = page.getByRole("textbox", { name: S.endpointLabel, exact: true });
     await expect(endpoint).toBeVisible();
     const endpointValue = await endpoint.inputValue();
     expect(endpointValue).toMatch(/^https?:\/\/[^<>]+\/api\/integrations\/autoscan\/soap$/);
