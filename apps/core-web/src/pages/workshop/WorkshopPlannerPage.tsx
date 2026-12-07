@@ -7,8 +7,9 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
-import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
+import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
+import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
@@ -169,6 +170,12 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
       ) : (
         <>
           <PlannerClosedDayNotice show={showClosedDay} hours={dayHours} />
+          <PlannerOverlapNotice
+            bookings={bookings}
+            viewMode={viewMode}
+            timezone={plannerTimezone}
+            onShowDay={showDay}
+          />
           <WorkshopPlannerBoard
             showDay={showDay}
             viewMode={viewMode}

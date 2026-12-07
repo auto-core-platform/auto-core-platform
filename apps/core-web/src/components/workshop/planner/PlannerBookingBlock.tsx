@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
-import { UserX } from 'lucide-react'
+import { TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
@@ -36,10 +36,25 @@ function MechanicLine({ name, isAway }: { name?: string | null; isAway: boolean 
   return name ? <p className="max-w-full truncate text-muted-foreground">{name}</p> : null
 }
 
-function cardTone(booking: PlannerBooking, isMechanicAway: boolean) {
-  if (isMechanicAway) return 'border-destructive bg-card text-foreground'
-  if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
-  return 'border-border bg-card text-foreground'
+function OverlapMarker({ booking }: { booking: PlannerBooking }) {
+  const { t } = useTranslation('workshop')
+  const warning = booking.warnings?.[0]
+  if (!warning) return null
+  const text = t('planner.overlap.tooltip', {
+    mechanic: warning.mechanicName,
+    orders: booking.warnings?.map((entry) => entry.orderNumber).join(', '),
+  })
+  return (
+    <span
+      role="img"
+      title={text}
+      aria-label={text}
+      data-testid={`planner-overlap-${booking.orderId}`}
+      className="ml-auto shrink-0 text-warning"
+    >
+      <TriangleAlert className="size-3.5" aria-hidden />
+    </span>
+  )
 }
 
 function WeekTimeRow({
@@ -57,6 +72,33 @@ function WeekTimeRow({
       {status}
     </div>
   )
+}
+
+function DayDetails({
+  booking,
+  status,
+  chip,
+  isMechanicAway,
+}: {
+  booking: PlannerBooking
+  status: React.ReactNode
+  chip: React.ReactNode
+  isMechanicAway: boolean
+}) {
+  return (
+    <>
+      {status}
+      {chip}
+      {(isMechanicAway || !chip) && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
+    </>
+  )
+}
+
+function cardTone(booking: PlannerBooking, isMechanicAway: boolean) {
+  if (isMechanicAway) return 'border-destructive bg-card text-foreground'
+  if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
+  if (booking.warnings?.length) return 'border-warning/50 bg-card text-foreground'
+  return 'border-border bg-card text-foreground'
 }
 
 function BookingDetails({
@@ -79,16 +121,13 @@ function BookingDetails({
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
+        <OverlapMarker booking={booking} />
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       {week ? (
         <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
       ) : (
-        <>
-          {status}
-          {chip}
-          {(isMechanicAway || !chip) && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
-        </>
+        <DayDetails booking={booking} status={status} chip={chip} isMechanicAway={isMechanicAway} />
       )}
       {week && isMechanicAway && <MechanicAwayMarker />}
       {week && chip}
