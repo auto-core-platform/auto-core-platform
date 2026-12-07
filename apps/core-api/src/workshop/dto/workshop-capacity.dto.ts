@@ -80,6 +80,13 @@ export class WorkshopCapacityDayDto {
   @ApiProperty({ example: 9.5 })
   capacityHours!: number;
 
+  @ApiProperty({
+    example: 6.5,
+    description:
+      'Planned hours of all active orders that day, including orders without a bay.',
+  })
+  bookedHours!: number;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   holidayName!: string | null;
 }
@@ -137,4 +144,11 @@ export class WorkshopCapacityWeekDto {
 
   @ApiProperty({ type: [WorkshopCapacityBayDto] })
   bays!: WorkshopCapacityBayDto[];
+
+  @ApiProperty({
+    type: [WorkshopCapacityCellDto],
+    description:
+      'Active orders without a bay, one cell per day (no capacity of their own).',
+  })
+  unassigned!: WorkshopCapacityCellDto[];
 }

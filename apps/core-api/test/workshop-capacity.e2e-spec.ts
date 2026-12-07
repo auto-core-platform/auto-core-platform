@@ -21,7 +21,20 @@ type CapacityWeek = {
   timezone: string;
   today: string;
   weekStart: string;
-  days: Array<{ date: string; isClosed: boolean; capacityHours: number }>;
+  days: Array<{
+    date: string;
+    isClosed: boolean;
+    capacityHours: number;
+    bookedHours: number;
+  }>;
+  unassigned: Array<{
+    date: string;
+    capacityHours: number;
+    bookedHours: number;
+    freeHours: number;
+    isOverbooked: boolean;
+    orders: Array<{ orderNumber: string; plannedLaborHours: number }>;
+  }>;
   bays: Array<{
     name: string;
     days: Array<{
@@ -152,6 +165,14 @@ describe('Workshop capacity week (e2e)', () => {
       status: WorkshopOrderStatus.SCHEDULED,
       scheduledStartAt: '2026-10-12T06:00:00.000Z',
       laborHours: ['5'],
+    });
+
+    await createOrder({
+      orderNumber: 'WO-CAP-7',
+      bayId: null,
+      status: WorkshopOrderStatus.INTAKE,
+      scheduledStartAt: `${WEEK_START}T07:00:00.000Z`,
+      laborHours: ['0.4'],
     });
 
     // Friday before WEEK_START, still in progress.
@@ -299,7 +320,7 @@ describe('Workshop capacity week (e2e)', () => {
 
   async function createOrder(input: {
     orderNumber: string;
-    bayId: string;
+    bayId: string | null;
     status: WorkshopOrderStatus;
     scheduledStartAt: string | null;
     laborHours: string[];
@@ -435,6 +456,29 @@ describe('Workshop capacity week (e2e)', () => {
       freeHours: 2.5,
       isOverbooked: false,
     });
+  });
+
+  it('lists active orders without a bay in the unassigned row and counts them in the day total', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+
+    expect(week.unassigned).toHaveLength(week.days.length);
+    expect(week.unassigned[0]).toMatchObject({
+      date: WEEK_START,
+      capacityHours: 0,
+      bookedHours: 0.4,
+      freeHours: 0,
+      isOverbooked: false,
+    });
+    expect(week.unassigned[0].orders.map((o) => o.orderNumber)).toEqual([
+      'WO-CAP-7',
+    ]);
+    expect(week.unassigned[1].orders).toEqual([]);
+    // Bay 1 (6.5 h) + unassigned (0.4 h); the retired-bay order stays out.
+    expect(week.days[0].bookedHours).toBe(6.9);
+    expect(week.days[1].bookedHours).toBe(10);
+    expect(
+      week.bays.flatMap((bay) => bay.days.flatMap((d) => d.orders)),
+    ).not.toContainEqual(expect.objectContaining({ orderNumber: 'WO-CAP-7' }));
   });
 
   it('leaves out other sites, other tenants, retired bays and finished orders', async () => {
