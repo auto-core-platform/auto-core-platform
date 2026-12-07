@@ -2,6 +2,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
+import { DE_SHELL } from './helpers/de-shell';
 import { createMockInventoryItem, createMockSalesOrder, createMockListResponse } from './utils/mock-factories';
 
 /**
@@ -242,9 +243,9 @@ test.describe('Blueprint: Dashboard Page', () => {
 
   test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
     // Distinct createdAt values: the server list is createdAt-ordered, and undo restores the original createdAt.
-    const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-03T00:00:00Z' });
+    const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-01T00:00:00Z' });
     const second = createListWidget({ id: 'w-second', name: 'Second Widget', createdAt: '2026-01-02T00:00:00Z' });
-    const third = createListWidget({ id: 'w-third', name: 'Third Widget', createdAt: '2026-01-01T00:00:00Z' });
+    const third = createListWidget({ id: 'w-third', name: 'Third Widget', createdAt: '2026-01-03T00:00:00Z' });
     await seedWidgetsForApp(page, [first, second, third]);
     // "Failed to load resource" lines come from unrelated cards without a backend; network health is asserted per
     // response on the widget endpoint instead.
@@ -389,12 +390,13 @@ test.describe('Dashboard donut sample hint (AUT-1091)', () => {
 /**
  * Serves the widgets from the server list the app reads in E2E skip-auth mode (AUT-1256): the widgets of a user live
  * on the server per tenant, not in the browser. Mirrors the API: create takes a client id, import keeps createdAt
- * (undo restores the old slot), and the list is ordered by createdAt desc, id asc.
+ * (undo restores the old slot), and the list is ordered by createdAt asc, id asc (new widgets come last).
  */
 async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets: MockWidget[]) {
   let stored = [...widgets];
+  let importCount = 0;
   const sorted = () =>
-    [...stored].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+    [...stored].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -406,14 +408,14 @@ async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets:
     }
     if (request.method() === 'POST' && path.endsWith('/import')) {
       const body = request.postDataJSON() as { widgets: Array<Omit<MockWidget, 'id'> & { id?: string }> };
-      const imported = body.widgets.map((widget, index) => ({ ...widget, id: widget.id ?? `imported-${index}` } as MockWidget));
-      stored = [...imported, ...stored];
+      const imported = body.widgets.map((widget) => ({ ...widget, id: widget.id ?? `imported-${importCount++}` } as MockWidget));
+      stored = [...stored, ...imported];
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ imported: imported.length, skipped: 0 }) });
       return;
     }
     if (request.method() === 'POST') {
       const created = { ...request.postDataJSON(), createdAt: new Date().toISOString() } as MockWidget;
-      stored = [created, ...stored];
+      stored = [...stored, created];
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
       return;
     }
@@ -423,4 +425,227 @@ async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets:
       body: JSON.stringify({ data: sorted() }),
     });
   });
+  return () => sorted();
 }
+
+test.describe('Dashboard widget edit and order (AUT-1258)', () => {
+  type Page = import('@playwright/test').Page;
+  const watchErrors = (page: Page) => {
+    const errors = { console: [] as string[], page: [] as string[], responses: [] as string[] };
+    page.on('console', (message) => {
+      // Resource-load errors of unmocked, unrelated endpoints are covered by the response check below.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.console.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.page.push(error.message));
+    page.on('response', (res) => {
+      if (/\/api\/(inventory|sales-orders|customers)/.test(res.url()) && res.status() >= 400) {
+        errors.responses.push(`${res.request().method()} ${res.url()} ${res.status()}`);
+      }
+    });
+    return errors;
+  };
+  const expectNoErrors = (errors: ReturnType<typeof watchErrors>) => {
+    expect(errors.console, 'console errors').toEqual([]);
+    expect(errors.page, 'page errors').toEqual([]);
+    expect(errors.responses, 'failed API responses').toEqual([]);
+  };
+  const emptyInventory = (page: import('@playwright/test').Page) =>
+    page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      });
+    });
+
+  // The onboarding card probes the step lists with pageSize=1 on every dashboard visit; answer those so unrelated
+  // 502s stay out of the error watch. Wider list reads fall through to the test's own mocks.
+  test.beforeEach(async ({ page }) => {
+    for (const path of ['/api/customers', '/api/vehicles', '/api/inventory', '/api/workshop/orders']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), async (route) => {
+        if (new URL(route.request().url()).searchParams.get('pageSize') !== '1') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([])),
+        });
+      });
+    }
+  });
+
+
+  test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-a', name: 'Erstes Widget', createdAt: '2026-01-02T00:00:00Z' }),
+      createListWidget({ id: 'w-b', name: 'Zweites Widget', createdAt: '2026-01-01T00:00:00Z' }),
+    ]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+
+    await page.getByRole('button', { name: 'Menü für Widget Zweites Widget' }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Widget bearbeiten' });
+    await expect(dialog.getByLabel('Widget-Name')).toHaveValue('Zweites Widget');
+    await dialog.getByLabel('Widget-Name').fill('Wichtigste Kennzahl');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await page.getByRole('button', { name: 'Menü für Widget Wichtigste Kennzahl' }).click();
+    await page.getByRole('menuitem', { name: 'Nach oben' }).click();
+
+    await page.reload();
+    const titles = page.locator('.dashboard-widgets-grid button[title]');
+    await expect(titles).toHaveText(['Wichtigste Kennzahl', 'Erstes Widget']);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await grid.scrollIntoViewIfNeeded();
+    expectNoErrors(errors);
+    await testInfo.attach('aut-1258-widget-renamed-moved-de-1280', {
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN display type, grouping and sum column are edited THEN the card shows the new display', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    const getStored = await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-sum', name: 'Umsatz', sourceKey: 'sales-orders', sourceLabel: 'Kundenaufträge', href: '/sales-orders', createdAt: '2026-01-02T00:00:00Z' }),
+      createListWidget({ id: 'w-donut', name: 'Teile nach Marke', createdAt: '2026-01-01T00:00:00Z' }),
+    ]);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            createMockSalesOrder({ id: 'so-1', order_number: 'SO-2026-0001', total_amount: '1250.00' }),
+            createMockSalesOrder({ id: 'so-2', order_number: 'SO-2026-0002', total_amount: '750.00' }),
+          ]),
+        ),
+      });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            createMockInventoryItem({ id: '1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch' }),
+            createMockInventoryItem({ id: '2', sku: 'OIL-005', name: 'Engine Oil', brand: 'Castrol' }),
+          ]),
+        ),
+      });
+    });
+    await page.goto('/dashboard');
+
+    // Liste -> Kennzahl (Summe of Gesamtbetrag)
+    await page.getByRole('button', { name: 'Menü für Widget Umsatz' }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Widget bearbeiten' });
+    await dialog.getByRole('combobox', { name: 'Anzeigeart' }).click();
+    await page.getByRole('option', { name: 'Kennzahl' }).click();
+    await dialog.getByRole('combobox', { name: 'Berechnen' }).click();
+    await page.getByRole('option', { name: 'Summe (Zahlen / Währung)' }).click();
+    await dialog.getByRole('combobox', { name: 'Summenspalte' }).click();
+    await page.getByRole('option', { name: 'Gesamtbetrag' }).click();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+
+    // Liste -> Donut (grouped by Marke)
+    await page.getByRole('button', { name: 'Menü für Widget Teile nach Marke' }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    dialog = page.getByRole('dialog', { name: 'Widget bearbeiten' });
+    await dialog.getByRole('combobox', { name: 'Anzeigeart' }).click();
+    await page.getByRole('option', { name: 'Donut-Diagramm' }).click();
+    await dialog.getByRole('combobox', { name: 'Gruppieren nach' }).click();
+    await page.getByRole('option', { name: 'Marke' }).click();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+
+    // The replace via delete + import keeps name, display and position; the server row gets a fresh id.
+    expect(getStored()).toMatchObject([
+      { name: 'Umsatz', displayType: 'metric', metricCalculation: 'sum', metricField: 'total_amount' },
+      { name: 'Teile nach Marke', displayType: 'donut', groupByField: 'brand' },
+    ]);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await expect(grid.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
+    await expect(grid.locator('.recharts-wrapper')).toBeVisible();
+    expectNoErrors(errors);
+    await grid.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1258-widget-display-edited-de-1280', {
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN a widget is added from a list THEN it appears last on the dashboard', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
+    await emptyInventory(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      });
+    });
+    await page.goto('/customers');
+    await page.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Widget-Name').fill('Neues Widget');
+    await dialog.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto('/dashboard');
+    await expect(page.locator('.dashboard-widgets-grid button[title]')).toHaveText(['Erstes Widget', 'Neues Widget']);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await grid.scrollIntoViewIfNeeded();
+    expectNoErrors(errors);
+    await testInfo.attach('aut-1258-widget-added-last-de-1280', {
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the widget menu is opened at 375px THEN trigger and items are at least 44px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+
+    const trigger = page.getByRole('button', { name: 'Menü für Widget Erstes Widget' });
+    const triggerBox = await trigger.boundingBox();
+    expect(triggerBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await trigger.click();
+    for (const name of ['Bearbeiten', 'Nach oben', 'Nach unten']) {
+      const box = await page.getByRole('menuitem', { name }).boundingBox();
+      expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44);
+    }
+    await testInfo.attach('aut-1258-widget-menu-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the locale is English THEN the menu texts are English', async ({ page }, testInfo) => {
+    await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'First widget' })]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: DE_SHELL.user.accountEmail }).click();
+    await page.getByTestId('language-option-en').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Menu for widget First widget' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeVisible();
+    await testInfo.attach('aut-1258-widget-menu-en-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});

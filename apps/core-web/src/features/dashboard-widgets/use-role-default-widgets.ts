@@ -28,7 +28,7 @@ export function useRoleDefaultWidgets({ access, widgets, isLoading, isError, sto
     seeded.current = true
     window.localStorage.setItem(markerKey, '1')
     if (widgets.length > 0 || hasLegacyWidgets(storageKey)) return
-    // `addWidget` prepends, so the defaults go in reversed to keep the template order.
-    defaultWidgetsForAccess(access).reverse().forEach(addWidget)
+    // `addWidget` appends, so the defaults go in in template order.
+    defaultWidgetsForAccess(access).forEach(addWidget)
   }, [defaultsPending, isLoading, isError, widgets.length, markerKey, storageKey, access, addWidget])
 }

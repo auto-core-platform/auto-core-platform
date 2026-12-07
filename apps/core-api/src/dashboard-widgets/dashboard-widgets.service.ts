@@ -134,7 +134,8 @@ export class DashboardWidgetsService {
     const { tenantId, userId } = await this.resolveCallerContext();
     const rows = await this.prisma.dashboardWidget.findMany({
       where: { tenant_id: tenantId, user_id: userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      // Oldest first: the dashboard appends new widgets at the end (AUT-1258).
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: DASHBOARD_WIDGET_LIMIT,
     });
     return { data: rows.map(mapWidget) };

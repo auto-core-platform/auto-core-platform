@@ -59,7 +59,7 @@ type StoredWidget = Record<string, unknown> & { id: string; createdAt: string }
 
 /**
  * In-memory widget server (AUT-1256): the defaults are added through POST /api/dashboard-widgets, so the mock must
- * keep them and serve them back on the refetch, ordered like the real API (createdAt desc, id asc).
+ * keep them and serve them back on the refetch, ordered like the real API (createdAt asc, id asc).
  */
 async function mockWidgetStore(page: Page) {
   let stored: StoredWidget[] = []
@@ -85,7 +85,7 @@ async function mockWidgetStore(page: Page) {
       await route.fulfill({ ...json(created), status: 201 })
       return
     }
-    const data = [...stored].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+    const data = [...stored].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
     await route.fulfill(json({ data }))
   })
 }
