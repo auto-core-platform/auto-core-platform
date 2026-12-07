@@ -109,8 +109,12 @@ for (const viewport of [
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.street)).toHaveValue('Hauptstraße 1');
+      const street = page.getByLabel(DE_CUSTOMERS.dialog.street);
+      if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
+      await expect(street).toHaveValue('Hauptstraße 1');
+      // The screenshot has to show the street value that survived Edit, so bring it into view first.
+      await street.scrollIntoViewIfNeeded();
+      await expect(street).toBeInViewport();
       await expect(page.getByRole('alert')).toHaveCount(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
@@ -133,9 +137,16 @@ for (const viewport of [
       // The toast slides in; the screenshot is only evidence once it has settled and nothing covers it.
       await expect(toast).toHaveCSS('opacity', '1');
       await expect(toast).toHaveAttribute('data-mounted', 'true');
-      await page.waitForTimeout(500);
-      const box = await toast.boundingBox();
-      expect(box).not.toBeNull();
+      // Settled means its position stopped changing between two reads.
+      let previous = '';
+      await expect
+        .poll(async () => {
+          const current = JSON.stringify(await toast.boundingBox());
+          const settled = current === previous;
+          previous = current;
+          return settled;
+        })
+        .toBe(true);
       const hit = await toast.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
