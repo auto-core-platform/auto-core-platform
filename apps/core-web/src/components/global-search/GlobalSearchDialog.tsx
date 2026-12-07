@@ -37,6 +37,7 @@ import {
   type PaletteContextAction,
   type PaletteContextActionSection,
 } from './global-search-context-actions'
+import { TypeAheadSeedContext } from './type-ahead-seed'
 import { useGlobalSearchPaletteContext } from './use-global-search-palette-context'
 import { truncate } from './global-search-format'
 import { getPaletteSections, getSavedViewManageSection } from './global-search-navigation'
@@ -90,6 +91,13 @@ function navigatePaletteHref(
     return
   }
   navigate(href)
+}
+
+function handlePalettePaste(
+  event: React.ClipboardEvent<HTMLInputElement>,
+  openTyreLabel: (text: string) => boolean,
+) {
+  if (openTyreLabel(event.clipboardData.getData('text'))) event.preventDefault()
 }
 
 function handlePaletteInputKeyDown(
@@ -374,20 +382,13 @@ function SearchPalette({
   open,
   onOpenChange,
   onOpenCommand,
-  initialQuery = '',
-  onInitialQueryUsed,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onOpenCommand: () => void
-  initialQuery?: string
-  onInitialQueryUsed?: () => void
 }) {
   const { t } = useTranslation(['nav', 'settings'])
-  const [search, setSearch] = React.useState(initialQuery)
-  React.useEffect(() => {
-    onInitialQueryUsed?.()
-  }, [onInitialQueryUsed])
+  const [search, setSearch] = React.useState(React.useContext(TypeAheadSeedContext))
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
@@ -471,9 +472,7 @@ function SearchPalette({
         placeholder={subPage.placeholder}
         value={search}
         onValueChange={setSearch}
-        onPaste={(event) => {
-          if (openTyreLabel(event.clipboardData.getData('text'))) event.preventDefault()
-        }}
+        onPaste={(event) => handlePalettePaste(event, openTyreLabel)}
         onKeyDown={(event) =>
           handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage, openTyreLabel)
         }
@@ -509,8 +508,11 @@ function SearchPalette({
   )
 }
 
-function GlobalSearchDialogContent({ open, onOpenChange, initialQuery, onInitialQueryUsed }: GlobalSearchDialogProps) {
+function GlobalSearchDialogContent({ open, onOpenChange, onInitialQueryUsed }: GlobalSearchDialogProps) {
   const [commandMode, setCommandMode] = React.useState(false)
+  React.useEffect(() => {
+    onInitialQueryUsed?.()
+  }, [onInitialQueryUsed])
   const navigate = useNavigate()
 
   React.useEffect(() => {
@@ -539,13 +541,11 @@ function GlobalSearchDialogContent({ open, onOpenChange, initialQuery, onInitial
       open={open}
       onOpenChange={onOpenChange}
       onOpenCommand={() => setCommandMode(true)}
-      initialQuery={initialQuery}
-      onInitialQueryUsed={onInitialQueryUsed}
     />
   )
 }
 
-export function GlobalSearchDialog({ open, onOpenChange, initialQuery, onInitialQueryUsed }: GlobalSearchDialogProps) {
+export function GlobalSearchDialog({ open, onOpenChange, initialQuery = '', onInitialQueryUsed }: GlobalSearchDialogProps) {
   const { status, retry } = useLazyNamespaceBundleReady(GLOBAL_SEARCH_LAZY_NAMESPACES)
 
   if (status !== 'ready') {
@@ -562,10 +562,13 @@ export function GlobalSearchDialog({ open, onOpenChange, initialQuery, onInitial
     )
   }
 
-  return <GlobalSearchDialogContent
-      open={open}
-      onOpenChange={onOpenChange}
-      initialQuery={initialQuery}
-      onInitialQueryUsed={onInitialQueryUsed}
-    />
+  return (
+    <TypeAheadSeedContext.Provider value={initialQuery}>
+      <GlobalSearchDialogContent
+        open={open}
+        onOpenChange={onOpenChange}
+        onInitialQueryUsed={onInitialQueryUsed}
+      />
+    </TypeAheadSeedContext.Provider>
+  )
 }
