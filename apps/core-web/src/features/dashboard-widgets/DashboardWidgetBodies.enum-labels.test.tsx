@@ -64,6 +64,7 @@ describe('dashboard widget enum labels (AUT-1254)', () => {
     const source = dashboardWidgetSourcesByKey['workshop-orders']
     expect(formatFieldValue('SOME_NEW_CODE', source, 'status')).not.toContain('SOME_NEW_CODE')
     expect(formatFieldValue(undefined, source, 'status')).toBe('')
+    expect(formatFieldValue('XYZ', dashboardWidgetSourcesByKey.customers, 'type')).toBe('Unbekannt')
   })
 
   it('WHEN a field is not an enum THEN the value stays as sent', () => {

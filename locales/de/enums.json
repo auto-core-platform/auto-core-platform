@@ -547,6 +547,7 @@
   },
   "customerType": {
     "PRIVATE": "Privat",
-    "COMPANY": "Unternehmen"
+    "COMPANY": "Unternehmen",
+    "generic": "Unbekannt"
   }
 }
