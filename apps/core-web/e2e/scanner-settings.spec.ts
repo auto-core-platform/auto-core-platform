@@ -88,6 +88,11 @@ const options = {
 };
 
 async function mockSettingsBootstrap(page: Page) {
+  for (const path of ["/api/me/sites", "/api/saved-views"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+  }
   await page.route(AutoCorePage.apiRouteMatcher("/api/finance/settings"), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockFinanceSettings()) }),
   );
