@@ -39,6 +39,7 @@ import {
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { formatIsoDateTimeInZone, zonedWallClockToUtc } from '@/lib/format'
 import type { components } from '@/api/generated/openapi'
+import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -54,7 +55,7 @@ type PlannerCreateSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   prefill: PlannerCreatePrefill | null
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   timezone: string
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
@@ -255,7 +256,7 @@ export function PlannerCreateSheet({
                   <SelectValue placeholder={t('planner.createSheet.selectBay')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {bays.map((bay) => (
+                  {bookablePlannerBays(bays).map((bay) => (
                     <SelectItem key={bay.id} value={bay.id}>{bay.name}</SelectItem>
                   ))}
                 </SelectContent>

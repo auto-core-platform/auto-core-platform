@@ -27,3 +27,11 @@ export const PUSH_USER_EVENT_TYPES = [
 export function isPushEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.PUSH_ENABLED?.trim() === 'true';
 }
+
+/** Events a mechanic gets on from the first device registration, so the estimate approval reaches them (AUT-2212). */
+export const PUSH_MECHANIC_DEFAULT_EVENTS = [
+  NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
+] as const;
+
+/** Tenant role of mechanic-mode sessions. */
+export const PUSH_MECHANIC_ROLE = 'TECH';

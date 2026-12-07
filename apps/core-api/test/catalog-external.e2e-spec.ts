@@ -641,6 +641,24 @@ describe('Catalog external search (e2e)', () => {
     });
   });
 
+  it('returns 502 without adapter id when aftermarket provider fails', async () => {
+    const { workshopOrder, task } = await createResolvedPeugeotOrder();
+
+    const response = await request(app.getHttpServer())
+      .get('/api/catalog/external/search')
+      .query({
+        workshopOrderId: workshopOrder.id,
+        taskId: task.id,
+        concern: 'PARTS',
+        q: SANDBOX_CATALOG_QUERY.ERROR,
+        source: 'AFTERMARKET',
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(502);
+
+    expect(response.body.message).toBe('Catalog provider request failed');
+  });
+
   it('returns aftermarket list when source=AFTERMARKET after OEM hit', async () => {
     const { workshopOrder, task } = await createResolvedPeugeotOrder();
 

@@ -1,5 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { LocationType, Prisma, TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -36,6 +37,7 @@ type CountBody = {
     bookingDifference: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
+    recountRequested: boolean;
     entries: { quantity: string }[];
   }[];
 };
@@ -95,6 +97,20 @@ describe('Inventory count (e2e)', () => {
       .post(`/api/inventory-counts/${countId}/lines/${lineId}/entries`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ quantity })
+      .expect(expected);
+    return res.body as CountBody;
+  }
+
+  async function recount(
+    id: string,
+    lineIds: string[],
+    expected = 200,
+    authorization = `Bearer ${adminToken}`,
+  ): Promise<CountBody> {
+    const res = await http()
+      .post(`/api/inventory-counts/${id}/recount`)
+      .set('Authorization', authorization)
+      .send({ lineIds })
       .expect(expected);
     return res.body as CountBody;
   }
@@ -927,6 +943,63 @@ describe('Inventory count (e2e)', () => {
     expect(cancelled.status).toBe('CANCELLED');
     expect(await countAdjustments()).toHaveLength(0);
     await act(completed.id, 'post', 409);
+  });
+
+  it('AUT-2115: a completed count goes back to COUNTING for one line, keeps entries, audits, and posts the recount', async () => {
+    const completed = await countedAndCompleted(25);
+    const lineId = completed.lines[0].id;
+
+    const reopened = await recount(completed.id, [lineId]);
+
+    expect(reopened.status).toBe('COUNTING');
+    expect(reopened.finishedCounterIds).toEqual([]);
+    expect(reopened.lines[0].recountRequested).toBe(true);
+    expect(reopened.lines[0].entries).toHaveLength(1);
+    const audit = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).auditLog.findFirst({
+      where: {
+        entity_type: 'INVENTORY_COUNT',
+        entity_id: completed.id,
+        source: 'inventory_count.recount_request',
+      },
+    });
+    expect(audit?.after).toMatchObject({ lineIds: [lineId] });
+
+    const recounted = await enter(completed.id, lineId, 6);
+    expect(recounted.lines[0].recountRequested).toBe(false);
+    expect(recounted.lines[0].entries).toHaveLength(2);
+    await act(completed.id, 'complete', 200);
+    await act(completed.id, 'post', 200);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('6');
+  });
+
+  it('AUT-2115: completing again clears a recount mark that was not worked off, so the line can be sent back again', async () => {
+    const completed = await countedAndCompleted(25);
+    const lineId = completed.lines[0].id;
+    await recount(completed.id, [lineId]);
+
+    const again = await act(completed.id, 'complete', 200);
+
+    expect(again.status).toBe('COMPLETED');
+    expect(again.lines[0].recountRequested).toBe(false);
+    const second = await recount(completed.id, [lineId]);
+    expect(second.lines[0].recountRequested).toBe(true);
+  });
+
+  it('AUT-2115: recount is refused unless the count is COMPLETED, for foreign lines and for non-adjust roles', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await recount(created.id, [opened.lines[0].id], 409);
+    await enter(created.id, opened.lines[0].id, 10);
+    await act(created.id, 'complete', 200);
+    await recount(created.id, [randomUUID()], 400);
+    const sales = await memberBearer(TenantMemberRole.SALES);
+    await recount(created.id, [opened.lines[0].id], 403, sales);
+    expect((await act(created.id, 'cancel', 200)).status).toBe('CANCELLED');
+    await recount(created.id, [opened.lines[0].id], 409);
   });
 
   /** A site count over two bins with 10 each; only the first line is counted, so the second stays open. */

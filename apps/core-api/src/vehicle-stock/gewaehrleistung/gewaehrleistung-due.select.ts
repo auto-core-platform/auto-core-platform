@@ -30,3 +30,39 @@ export const gewaehrleistungDueSaleSelect = {
     },
   },
 } satisfies Prisma.VehicleSaleSelect;
+
+/** REST row of the cursor list: the shared select without the MCP-only `customer.type`. */
+export const gewaehrleistungDueRowSelect = {
+  ...gewaehrleistungDueSaleSelect,
+  customer: {
+    select: {
+      id: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
+    },
+  },
+} satisfies Prisma.VehicleSaleSelect;
+
+/**
+ * Visibility of the Gewährleistung-due list: consumer sales of the active site whose base period ends inside the
+ * window. Shared by the unpaged list, the cursor list and its capped count.
+ */
+export function gewaehrleistungDueWhere(
+  tenantId: string,
+  siteId: string,
+  window: { windowStart: Date; windowEnd: Date },
+): Prisma.VehicleSaleWhereInput {
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
+    customer: { is: { tenant_id: tenantId } },
+    status: 'INVOICED',
+    buyer_is_consumer: true,
+    gewaehrleistung_ends_on: {
+      gte: window.windowStart,
+      lte: window.windowEnd,
+    },
+  };
+}

@@ -168,7 +168,7 @@ export class CustomerController {
     name: 'search',
     required: false,
     description:
-      'Free-text search term for customer name, company name, email, or legacy ID',
+      'Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID',
     schema: { type: 'string' },
   })
   @ApiQuery({

@@ -863,6 +863,56 @@
         "yearToBeforeFrom": "Baujahr bis muss größer oder gleich Baujahr von sein"
       }
     },
+    "workValues": {
+      "title": "Arbeitswerte",
+      "add": "Hinzufügen",
+      "addTitle": "Arbeitswert anlegen",
+      "editTitle": "Arbeitswert bearbeiten",
+      "code": "Code",
+      "text": "Beschreibung",
+      "aw": "AW",
+      "rate": "Stundensatz (€)",
+      "category": "Kategorie",
+      "noCategory": "Keine Kategorie",
+      "allCategories": "Alle Kategorien",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "showInactive": "Inaktive zeigen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "retry": "Erneut versuchen",
+      "empty": "Keine Arbeitswerte",
+      "searchAria": "Arbeitswerte suchen",
+      "searchPlaceholder": "Code oder Text",
+      "awValue": "{{aw}} AW",
+      "editAria": "Arbeitswert {{code}} bearbeiten",
+      "prev": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {{page}} von {{last}}",
+      "errors": {
+        "code": "Code angeben",
+        "description": "Beschreibung angeben",
+        "aw": "AW ab 0 angeben",
+        "rate": "Stundensatz über 0 angeben",
+        "duplicate": "Code bereits vergeben"
+      },
+      "bulk": {
+        "open": "Stundensatz ändern",
+        "title": "Stundensatz ändern",
+        "rate": "Neuer Stundensatz (€)",
+        "preview": "{{count}} Positionen, {{changed}} ändern sich auf {{rate}}",
+        "apply": "Anwenden",
+        "applied": "Stundensatz geändert",
+        "note": "Gilt für aktive Werte im Filter. Bestehende Auftragspositionen behalten ihren Satz.",
+        "noteAria": "Hinweis zur Sammeländerung"
+      },
+      "toast": {
+        "saved": "Arbeitswert gespeichert",
+        "saveFailed": "Arbeitswert nicht gespeichert",
+        "loadFailed": "Arbeitswerte nicht geladen",
+        "bulkFailed": "Stundensatz nicht geändert"
+      }
+    },
     "priceGroups": {
       "title": "Preisgruppen",
       "add": "Hinzufügen",
@@ -1065,7 +1115,15 @@
       "updateNameFailed": "Name des Arbeitsplatzes konnte nicht aktualisiert werden",
       "updateStatusFailed": "Status des Arbeitsplatzes konnte nicht aktualisiert werden",
       "sortOrderUpdated": "Sortierreihenfolge des Arbeitsplatzes aktualisiert",
-      "updateSortOrderFailed": "Sortierreihenfolge des Arbeitsplatzes konnte nicht aktualisiert werden"
+      "updateSortOrderFailed": "Sortierreihenfolge des Arbeitsplatzes konnte nicht aktualisiert werden",
+      "impactFailed": "Termine konnten nicht geprüft werden"
+    },
+    "deactivate": {
+      "title": "Arbeitsplatz deaktivieren?",
+      "openOrders_one": "{{count}} offener Auftrag auf {{name}}. Erst umplanen?",
+      "openOrders_other": "{{count}} offene Aufträge auf {{name}}. Erst umplanen?",
+      "plannerLink": "Zum Planer",
+      "confirm": "Trotzdem deaktivieren"
     }
   },
   "team": {
@@ -2121,6 +2179,50 @@
       "workshop_order_ready_v1": {
         "name": "Werkstattauftrag fertig",
         "description": "Ein Werkstattauftrag ist zur Abholung bereit."
+      }
+    },
+    "deliveries": {
+      "toggle": "Zustellungen",
+      "filterLabel": "Zustellungen filtern",
+      "filter": {
+        "all": "Alle",
+        "PENDING": "Offen",
+        "DEAD": "Fehlgeschlagen",
+        "DELIVERED": "Zugestellt"
+      },
+      "status": {
+        "PENDING": "Offen",
+        "DELIVERED": "Zugestellt",
+        "DEAD": "Fehlgeschlagen"
+      },
+      "lastDelivered": "Letzte Zustellung: {{time}}",
+      "noneDelivered": "Noch nichts zugestellt",
+      "openCount": "Offen: {{count}}",
+      "failedCount": "Fehlgeschlagen: {{count}}",
+      "attempt": "Versuch {{count}}/{{max}}",
+      "nextAttempt": "Nächster: {{time}}",
+      "empty": "Keine Zustellungen.",
+      "loadFailed": "Zustellungen konnten nicht geladen werden",
+      "moreHint": "Nur die neuesten {{count}} werden angezeigt.",
+      "replayFrom": "Ab hier erneut senden",
+      "replayAll": "Alle fehlgeschlagenen erneut senden",
+      "replayed_one": "{{count}} Zustellung wird erneut gesendet",
+      "replayed_other": "{{count}} Zustellungen werden erneut gesendet",
+      "replayedNone": "Nichts erneut zu senden (älter als 30 Tage?)",
+      "loading": "Wird geladen…",
+      "replayFailed": "Erneut senden fehlgeschlagen",
+      "outcome": {
+        "HTTP_ERROR": "Fehlerantwort des Ziels",
+        "REDIRECT_NOT_FOLLOWED": "Weiterleitung nicht erlaubt",
+        "BLOCKED_TARGET": "Ziel nicht erlaubt",
+        "PAYLOAD_TOO_LARGE": "Nachricht zu groß",
+        "TIMEOUT": "Zeitüberschreitung",
+        "NETWORK_ERROR": "Ziel nicht erreichbar",
+        "DELIVERED": "Zugestellt"
+      },
+      "deadReason": {
+        "PERMANENT_FAILURE": "Dauerhafter Fehler",
+        "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
     }
   }

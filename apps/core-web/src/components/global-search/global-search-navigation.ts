@@ -78,6 +78,16 @@ export function getSettingsSection(
         label: i18n.t(`settings:${SETTINGS_TAB_LABEL_KEYS[tab]}`),
         description: i18n.t('nav:modules.settings'),
       })),
+      ...(can(context.access, 'labor.operation.manage')
+        ? [
+            {
+              href: `${getSettingsSectionPath('labor')}#operations`,
+              icon: Settings,
+              label: i18n.t('settings:labor.workValues.title'),
+              description: i18n.t('nav:modules.settings'),
+            },
+          ]
+        : []),
       // Section inside the labor tab; owners and admins maintain price groups.
       ...(canManage
         ? [
