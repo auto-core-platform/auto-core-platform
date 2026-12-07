@@ -25,7 +25,12 @@ export type PlannerGridSettings = {
   openingHours: WorkshopOpeningHour[];
 };
 
-export type PlannerBayRow = { id: string; name: string; sort_order: number };
+export type PlannerBayRow = {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+};
 
 export type PlannerLeaveRow = {
   id: string;
@@ -98,7 +103,12 @@ export function expandPlannerHolidays(
 }
 
 function toPlannerBay(bay: PlannerBayRow): PlannerBayDto {
-  return { id: bay.id, name: bay.name, sortOrder: bay.sort_order };
+  return {
+    id: bay.id,
+    name: bay.name,
+    sortOrder: bay.sort_order,
+    isActive: bay.is_active,
+  };
 }
 
 function toOpeningDto(hour: WorkshopOpeningHour): WorkshopOpeningHourDto {

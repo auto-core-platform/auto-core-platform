@@ -227,6 +227,54 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2136: WHEN a bay is inactive but still has orders THEN it keeps its own row marked inaktiv at ${width}px`, async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          errors.push(message.text())
+        }
+      })
+      page.on('response', (response) => {
+        if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+          errors.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`)
+        }
+      })
+      page.on('requestfailed', (request) => {
+        if (new URL(request.url()).pathname.startsWith('/api/workshop')) {
+          errors.push(`${request.method()} ${new URL(request.url()).pathname} failed`)
+        }
+      })
+      await page.setViewportSize({ width, height: 812 })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+        const week = buildWeek('2026-10-12', false)
+        // Like the API: a deactivated bay has no capacity, nothing free, never overbooked.
+        week.bays = week.bays.map((bay) =>
+          bay.name === 'Bay 3'
+            ? {
+                ...bay,
+                isActive: false,
+                days: bay.days.map((cell) => ({ ...cell, capacityHours: 0, freeHours: 0, isOverbooked: false })),
+              }
+            : { ...bay, isActive: true },
+        )
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+      })
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
+      await expect(page.getByRole('link', { name: /WO-DEMO-301/ })).toBeVisible()
+      // The inactive bay offers no capacity: no free-hours status in its row.
+      await expect(page.getByRole('row').filter({ hasText: 'Bay 3 (inaktiv)' }).getByText(/frei/)).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`capacity-inactive-bay-row-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('shows no unassigned row when every order has a bay', async ({ page }, testInfo) => {
     await setupCapacityRoutes(page, [], false)
     const corePage = new AutoCorePage(page, C.page.title)

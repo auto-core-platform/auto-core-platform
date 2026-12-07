@@ -4,6 +4,7 @@ import { GUARDS_METADATA } from '@nestjs/common/constants.js';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import { HrController } from '../hr/hr.controller.js';
 import { MechanicController } from '../mechanic/mechanic.controller.js';
+import { PushController } from '../push/push.controller.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { TyreStorageController } from '../tyre-storage/tyre-storage.controller.js';
 
@@ -50,4 +51,13 @@ describe('mechanic navigation endpoints are open to mechanic-mode sessions (AUT-
       expect([handler.method, isOpenToMechanics(handler)]).toEqual([handler.method, true]);
     }
   });
+});
+
+describe('mechanic notifications endpoints are open to mechanic-mode sessions (AUT-2212)', () => {
+  it.each(['listDevices', 'registerDevice', 'revokeDevice', 'getPreferences', 'updatePreferences', 'sendTest'])(
+    'push endpoint %s loads without 403',
+    (method) => {
+      expect([method, isOpenToMechanics({ controller: PushController, method })]).toEqual([method, true]);
+    },
+  );
 });

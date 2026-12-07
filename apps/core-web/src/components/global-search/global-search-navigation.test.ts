@@ -47,10 +47,13 @@ describe('global search navigation targets', () => {
   it('deep links settings tabs and hides the admin-only ones from other roles', () => {
     const admin = hrefs(getSettingsSection(context('ADMIN'), getNavigationSection(context('ADMIN'))))
     const sales = hrefs(getSettingsSection(context('SALES'), getNavigationSection(context('SALES'))))
+    const tech = hrefs(getSettingsSection(context('TECH'), getNavigationSection(context('TECH'))))
 
     expect(admin).toContain('/settings/team')
     expect(admin).toContain('/settings/sites')
     expect(admin).toContain('/settings/labor#price-groups')
+    expect(admin).toContain('/settings/labor#operations')
+    expect(tech).not.toContain('/settings/labor#operations')
     expect(sales).not.toContain('/settings/labor#price-groups')
     expect(admin).toContain('/settings/scanner')
     expect(admin).toContain('/settings/scanner#duplicate-writes')

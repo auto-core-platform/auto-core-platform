@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import type { WebhookEndpoint } from '@/api/webhook-endpoints'
+import type { WebhookEndpoint, WebhookEndpointListItem } from '@/api/webhook-endpoints'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,13 +21,14 @@ import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format'
 import { WebhookEventPicker } from './webhook-event-picker'
 import { webhookState } from './webhook-endpoint-form'
+import { WebhookDeliveriesPanel, WebhookDeliverySummary } from './webhook-deliveries'
 
 export const WEBHOOK_BUTTON_CLASS = 'max-sm:min-h-11'
 
 export type SecretReveal = { secret: string; rotated: boolean }
 
 export function WebhookRow(props: {
-  endpoint: WebhookEndpoint
+  endpoint: WebhookEndpointListItem
   pingPending: boolean
   onEnable: () => void
   enablePending: boolean
@@ -79,6 +80,8 @@ export function WebhookRow(props: {
       <p className='text-xs text-muted-foreground'>
         {endpoint.createdByEmail ?? t('webhooks.unknownCreator')} · {formatDateTime(endpoint.createdAt)}
       </p>
+      <WebhookDeliverySummary stats={endpoint} />
+      <WebhookDeliveriesPanel endpointId={endpoint.id} canReplay={state !== 'revoked'} deadCount={endpoint.deadCount} />
       {state === 'revoked' ? null : (
         <div className='flex flex-wrap gap-2'>
           {state === 'disabled' ? (

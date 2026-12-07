@@ -110,8 +110,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
 
       - name: Restore workspace dependencies
         id: node-modules
@@ -127,7 +125,15 @@ jobs:
         if: steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
+      - name: Restore Prisma Client
+        id: prisma-client
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.prisma
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
+
       - name: Generate Prisma Client
+        if: steps.prisma-client.outputs.cache-hit != 'true'
         run: npm exec --workspace=core-api -- prisma generate
 
       - name: Overlay PR tests onto base and assert they fail
