@@ -274,6 +274,7 @@ describe('Operational Document Retarget (e2e)', () => {
         status: 'SCHEDULED',
         bayId: baySiteA.id,
         scheduledStartAt: start.toISOString(),
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: end.toISOString(),
       })
       .expect(201);

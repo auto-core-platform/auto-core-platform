@@ -433,6 +433,8 @@
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
       "bookSlot": "Book {{label}}",
+      "past": "Past",
+      "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}"
@@ -532,6 +534,9 @@
       "colPart": "Part",
       "colTask": "Task",
       "colRequired": "Required",
+      "colPicked": "Staged",
+      "colOpen": "Open",
+      "linePicked": "Complete",
       "colPickQty": "Pick Qty",
       "qtyAria": "Quantity for {{description}} ({{itemNo}})",
       "noParts": "No pickable parts were found for this workshop order.",
