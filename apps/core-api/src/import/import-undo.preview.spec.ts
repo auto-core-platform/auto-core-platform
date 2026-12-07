@@ -96,9 +96,7 @@ describe('ImportUndoPreviewService', () => {
       role: 'TECH',
     });
 
-    await expect(service.previewUndo(jobId)).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(service.previewUndo(jobId)).rejects.toThrow(ForbiddenException);
   });
 
   it('throws NotFoundException when job does not exist', async () => {
@@ -300,6 +298,44 @@ describe('ImportUndoPreviewService', () => {
     );
     expect(preview.conflicts).toHaveLength(1);
     expect(preview.conflicts[0].entityId).toBe('cust-conflict');
+    expect(preview.conflicts[0].reason).toBe(
+      UNDO_BLOCKED_REASONS.MODIFIED_SINCE_IMPORT,
+    );
+  });
+
+  it('reports a FAILED job without appliedAt as conflict using failed_at, even after later job writes', async () => {
+    const failedAt = new Date('2026-10-30T10:00:00.000Z');
+    mockPrisma.importJob.findFirst.mockResolvedValue({
+      id: jobId,
+      tenant_id: tenantId,
+      entity_type: ImportEntityType.CUSTOMER,
+      status: ImportJobStatus.FAILED,
+      appliedAt: null,
+      failed_at: failedAt,
+      createdAt: new Date(failedAt.getTime() - 60_000),
+      // An earlier undo run moved updatedAt well past the edit below.
+      updatedAt: new Date(failedAt.getTime() + 3_600_000),
+      totals_json: { create: 1, update: 0 },
+    });
+    mockPrisma.importJobRow.findMany
+      .mockResolvedValueOnce([
+        {
+          row_no: 1,
+          action: ImportRowAction.CREATE,
+          entity_id: 'cust-edited',
+          normalized_json: { first_name: 'Edited', last_name: 'Customer' },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    mockCustomers([
+      { id: 'cust-edited', updatedAt: new Date(failedAt.getTime() + 60_000) },
+    ]);
+
+    const preview = await service.previewUndo(jobId);
+
+    expect(preview.counts.conflicts).toBe(1);
+    expect(preview.counts.toDelete).toBe(0);
+    expect(preview.conflicts[0].entityId).toBe('cust-edited');
     expect(preview.conflicts[0].reason).toBe(
       UNDO_BLOCKED_REASONS.MODIFIED_SINCE_IMPORT,
     );
