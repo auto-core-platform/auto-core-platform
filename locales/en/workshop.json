@@ -585,6 +585,14 @@
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts"
+    },
+    "requests": {
+      "title": "Open requests",
+      "assign": "Assign article",
+      "searchPlaceholder": "Search article…",
+      "assigned": "Article assigned.",
+      "assignFailed": "Assigning failed.",
+      "loadFailed": "Loading failed."
     }
   },
   "orders": {

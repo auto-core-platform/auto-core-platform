@@ -47,6 +47,8 @@ interface CustomerDialogProps {
      * submits only once per opening, so a double click cannot create the customer twice.
      */
     onCreate?: (payload: Partial<Customer>) => void
+    /** Create mode only: values the form starts with, such as the entries of a refused create. */
+    initialValues?: Partial<Customer>
 }
 
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
@@ -73,7 +75,12 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     payment_terms_text: '',
 }
 
-export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, onCreate }: CustomerDialogProps) {
+/** Edit starts from the customer; create from the defaults, overlaid with the entries of a refused create. */
+function formValues(customer?: Customer, initialValues?: Partial<Customer>): Partial<Customer> {
+    return customer ?? { ...DEFAULT_CUSTOMER, ...initialValues }
+}
+
+export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, onCreate, initialValues }: CustomerDialogProps) {
     const { t } = useTranslation('customers')
     useEffect(() => {
         void ensureNamespaceLoaded('customers')
@@ -82,7 +89,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const isEdit = !!customer
 
     const form = useForm<Partial<Customer>>({
-        defaultValues: customer || DEFAULT_CUSTOMER,
+        defaultValues: formValues(customer, initialValues),
     })
 
     const isOpen = controlledOpen ?? open
@@ -99,12 +106,8 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     useEffect(() => {
-        if (customer) {
-            form.reset(customer)
-        } else {
-            form.reset(DEFAULT_CUSTOMER)
-        }
-    }, [customer, form])
+        form.reset(formValues(customer, initialValues))
+    }, [customer, initialValues, form])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)

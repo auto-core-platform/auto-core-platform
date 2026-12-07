@@ -99,6 +99,11 @@ export type RowInteractionState = {
   rowAccessibleName?: string
 }
 
+/** A refused create stays as a row, but its Edit and Dismiss actions must be operable. */
+function hasPendingFailure(rowData: object): boolean {
+  return Boolean((rowData as { pendingFailure?: string }).pendingFailure)
+}
+
 export function getRowInteraction<TData extends object>(
   row: DataTableBodyRowModel<TData>,
   rowBehaviour: DataTableRowBehaviour<TData> | undefined,
@@ -332,7 +337,7 @@ export function DataTableBodyRow<TData extends object>({
       }
       tabIndex={interactionLocked ? -1 : tabIndex}
       className={getBodyRowClassName(rowData, showClickableStyles)}
-      aria-disabled={interactionLocked || isDataTablePendingRow(rowData) ? true : undefined}
+      aria-disabled={interactionLocked || (isDataTablePendingRow(rowData) && !hasPendingFailure(rowData)) ? true : undefined}
     >
       {row.getVisibleCells().map((cell) => {
         const cellContent = flexRender(
