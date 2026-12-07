@@ -295,7 +295,7 @@
       "emptyLines": "No lines.",
       "expected": "Expected",
       "onHandAtCount": "On hand at count",
-      "movedSinceOpen": "{{delta}} moved since opening",
+      "movedSinceOpen": "{{delta}} since opening",
       "hidden": "Hidden",
       "counted": "Counted",
       "difference": "Difference",
@@ -341,7 +341,6 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "postFailed": "Could not post the stocktake.",
-      "postPreviewFailed": "Could not load the posting preview.",
       "cancelFailed": "Could not cancel the stocktake.",
       "entryFailed": "Could not save the count."
     },

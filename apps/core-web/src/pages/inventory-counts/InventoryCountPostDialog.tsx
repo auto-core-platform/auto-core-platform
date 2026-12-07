@@ -30,7 +30,7 @@ function PostSummary({ preview }: { preview: UseQueryResult<InventoryCountPostin
   }
   return (
     <p className="text-sm text-muted-foreground" role={preview.isError ? 'alert' : undefined}>
-      {preview.isError ? t('inventory:inventoryCounts.errors.postPreviewFailed') : t('common:shell.loading')}
+      {preview.isError ? t('inventory:inventoryCounts.errors.detailLoadFailed') : t('common:shell.loading')}
     </p>
   )
 }
