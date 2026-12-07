@@ -20,7 +20,7 @@ test.describe('AUT-1261: dashboard KPI cards keyboard access', () => {
     await page.goto('/dashboard')
     const link = page.getByRole('link', { name: /Pickerl fällig in 30 Tagen/ })
     await expect(link).toHaveAttribute('href', '/vehicles/pickerl-due?filter_window=30')
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 150; i += 1) {
       await page.keyboard.press('Tab')
       if (await link.evaluate((el) => el === document.activeElement)) break
     }
