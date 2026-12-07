@@ -79,6 +79,13 @@
       "serverConfirmedReason": "Open snapshots expected quantities, complete and post are guarded status moves, and post books stock adjustments. The server decides the result, including a refusal for stock below reserved."
     },
     {
+      "operationId": "inventory-count.recount",
+      "owningHook": "useRequestInventoryRecount",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending lines back for a recount is a guarded status move from completed to counting. The line shows the request only after the server has accepted it."
+    },
+    {
       "operationId": "inventory-count.entry",
       "owningHook": "useWriteInventoryCountEntry",
       "sourceFile": "api/inventory-counts.ts",
@@ -210,6 +217,20 @@
       "sourceFile": "api/labor.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
+    },
+    {
+      "operationId": "labor.operation.save",
+      "owningHook": "useSaveLaborOperation",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Operation codes are unique per tenant; the server validates code, category and rates and answers with the saved operation before the list shows it."
+    },
+    {
+      "operationId": "labor.operation.bulk-rate",
+      "owningHook": "useBulkLaborRate",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server counts and updates the matching active operations of the tenant; the client cannot predict which rows change."
     },
     {
       "operationId": "customer.create",
@@ -582,6 +603,13 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "loaner.noShow",
+      "owningHook": "useNoShowLoanerBooking",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Marking a reservation as no-show only succeeds while the booking is still reserved, sets NO_SHOW and frees the loaner vehicle on the server."
+    },
+    {
       "operationId": "loaner.vehicle.updateRate",
       "owningHook": "useUpdateLoanerVehicle",
       "sourceFile": "api/loaner-vehicles.ts",
@@ -601,6 +629,13 @@
       "sourceFile": "api/custom-fields.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Creating a custom field definition enforces OWNER/ADMIN role, Art. 9 keyword blocking/confirmation, per-entity field limits, key uniqueness, and audit logging on the server."
+    },
+    {
+      "operationId": "loaner.extend-booking",
+      "owningHook": "useExtendLoanerBooking",
+      "sourceFile": "api/loaner-booking-extend.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Extending a handed-over booking is checked on the server against follow-up reservations of the same vehicle; the conflicting booking is reported back."
     },
     {
       "operationId": "custom-field.update",
@@ -762,6 +797,13 @@
       "sourceFile": "api/webhook-endpoints.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
+    },
+    {
+      "operationId": "webhook-endpoint.replay",
+      "owningHook": "useReplayWebhookDeliveries",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replay requeues failed deliveries on the server; the list refreshes from the server result and shows its error."
     },
     {
       "operationId": "hr.attendance.correctOrCancel",

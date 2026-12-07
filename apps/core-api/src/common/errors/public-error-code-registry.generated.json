@@ -447,6 +447,13 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_EMAIL_TAKEN": {
+      "public": true,
+      "params": [
+        "existingCustomerId",
+        "existingCustomerName"
+      ]
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -800,6 +807,10 @@
       "params": []
     },
     "E_RECEIPT_NOT_FOUND": {
+      "public": false,
+      "params": []
+    },
+    "FIRST_REGISTRATION_MISSING": {
       "public": false,
       "params": []
     },
@@ -3061,6 +3072,10 @@
     },
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
+      "params": []
+    },
+    "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
+      "public": true,
       "params": []
     },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {

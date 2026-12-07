@@ -206,6 +206,14 @@
       "droppedOn": "{{order}} was dropped on {{column}}.",
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
+    },
+    "handover": {
+      "title": "Hand over order in progress?",
+      "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
+      "descriptionNoTask": "The order is already started. Hand over to {{to}}?",
+      "cancel": "Cancel",
+      "openOnly": "Open tasks only",
+      "all": "Hand over all"
     }
   },
   "mechanic": {
@@ -215,6 +223,7 @@
       "backToQueue": "Go to mechanic queue"
     },
     "queue": {
+      "notifications": "Notifications",
       "title": "My Queue",
       "description": "Your active work orders — tap a task to open it.",
       "refreshAria": "Refresh queue",
@@ -420,6 +429,8 @@
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
     "dealerStock": "Dealer stock",
+    "taskMechanics": "Tasks with: {{names}}",
+    "unknownMechanic": "Unknown",
     "scheduleOverdueMinutes": "Overdue by {{count}} min",
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
@@ -447,6 +458,7 @@
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "inactiveBay": "inactive",
       "awayLabel": "Away",
       "mechanicAway": "Away",
       "affected_one": "{{count}} order affected",
@@ -499,6 +511,12 @@
     "tyre": {
       "urgent": "Urgent",
       "open": "Open tyre set {{label}}"
+    },
+    "extend": {
+      "trigger": "Change end of {{order}}",
+      "plus30": "+30 min",
+      "plus60": "+1 h",
+      "untilClose": "Until closing"
     }
   },
   "resumeWaitingTasks": {
@@ -567,6 +585,14 @@
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts"
+    },
+    "requests": {
+      "title": "Open requests",
+      "assign": "Assign article",
+      "searchPlaceholder": "Search article…",
+      "assigned": "Article assigned.",
+      "assignFailed": "Assigning failed.",
+      "loadFailed": "Loading failed."
     }
   },
   "orders": {
@@ -587,7 +613,7 @@
         "jobCardPdf": "Job card PDF",
         "assignMechanic": "Assign mechanic",
         "taskState": "Task status",
-        "reschedule": "Reschedule"
+        "reschedule": "Change booking"
       },
       "columns": {
         "orderNo": "Order No.",
@@ -708,7 +734,12 @@
     "vin": "VIN",
     "plate": "Plate",
     "mileage": "Mileage",
-    "fuel": "Fuel"
+    "fuel": "Fuel",
+    "times": {
+      "edit": "Change time",
+      "invalid": "End must be after start",
+      "endOnly": "Running order: only the end can be extended"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -916,7 +947,8 @@
       "bay": "Bay",
       "today": "Today",
       "unassigned": "No bay",
-      "dayBooked": "{{hours}} booked"
+      "dayBooked": "{{hours}} booked",
+      "inactiveBay": "inactive"
     },
     "cell": {
       "closed": "Closed",
@@ -1251,6 +1283,9 @@
     "cancelBooking": "Cancel",
     "overdueTitle": "Overdue returns",
     "overdueUntil": "{{customer}} · until {{date}}",
+    "notPickedUpTitle": "Not picked up",
+    "notPickedUpSince": "{{customer}} · since {{date}}",
+    "noShow": "No-show",
     "addDialogTitle": "Add loaner vehicle",
     "searchVehicle": "Search vehicle",
     "searchVehiclePlaceholder": "Plate, VIN, model…",
@@ -1283,15 +1318,15 @@
       "customerRequired": "Customer is required",
       "bookingCreated": "Booking created",
       "bookingFailed": "Booking failed",
-      "odometerRequired": "Valid odometer reading required",
-      "fuelRange": "Fuel level must be between 0 and 100%",
-      "licenceRequired": "Driver licence must be confirmed",
       "handOverSuccess": "Handover logged",
       "handOverFailed": "Handover failed",
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed",
+      "extendSuccess": "Loan extended",
+      "noShowRecorded": "No-show recorded",
+      "noShowFailed": "Recording failed",
       "rateSaved": "Daily rate saved",
       "rateInvalid": "Invalid daily rate",
       "cost": {
@@ -1299,6 +1334,39 @@
         "reasonRequired": "Reason needed for changed cost"
       },
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+    },
+    "availability": {
+      "title": "Availability",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "free": "Free",
+      "busyBy": "Booked: {{customer}} until {{date}}",
+      "busy": "Booked",
+      "maintenance": "In maintenance",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "invalidRange": "End must be after start.",
+      "loadFailed": "Could not load availability.",
+      "loading": "Loading…",
+      "empty": "No loaner vehicles.",
+      "quickRange": "Quick range",
+      "overdueAt": "Overdue at {{customer}} since {{date}}"
+    },
+    "extend": "Extend",
+    "extendDialog": {
+      "title": "Extend loan",
+      "newReturn": "New return date",
+      "plusOneDay": "+1 day",
+      "untilOrderEnd": "Until order end",
+      "invalidDate": "Return must be after the start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
+    },
+    "fieldError": {
+      "odometerRequired": "Odometer missing",
+      "odometerInvalid": "Odometer invalid",
+      "fuelRequired": "Fuel level missing",
+      "fuelRange": "Fuel level: 0–100%",
+      "licenceRequired": "Driver licence must be confirmed"
     },
     "cost": {
       "title": "Cost",
@@ -1900,10 +1968,16 @@
     "loanerCancelConfirmDescription": "The booking for {{customer}} is cancelled. The loaner vehicle is free again afterwards.",
     "loanerCancelConfirm": "Cancel booking",
     "loanerCancelKeep": "Keep booking",
+    "loanerNoShow": "Mark loaner booking as no-show",
+    "loanerNoShowConfirmTitle": "Mark as no-show?",
+    "loanerNoShowConfirmDescription": "The booking for {{customer}} is recorded as no-show. The loaner vehicle is free again afterwards.",
+    "loanerNoShowConfirm": "No-show",
+    "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
     "bookingRequestReject": "Reject booking request",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Extend loaner vehicle loan"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",

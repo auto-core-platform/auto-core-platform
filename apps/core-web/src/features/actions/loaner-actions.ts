@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, FileText, LogIn, LogOut, Printer } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, FileText, LogIn, LogOut, Printer, UserX } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { LoanerBooking } from '@/api/loaner-vehicles'
@@ -44,12 +44,15 @@ export type LoanerPageHandlers = {
   book?: () => void
   handOver?: (bookingId: string) => void
   return?: (bookingId: string) => void
+  extend?: (bookingId: string) => void
 }
 
 export type LoanerActionContext = {
   navigate: NavigateFunction
   /** Cancels through the same mutation as the page (toast and invalidation included). */
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
+  /** Marks a reservation as no-show through the same mutation as the page. */
+  markLoanerNoShow?: (bookingId: string) => void | Promise<void>
   page?: LoanerPageHandlers
 }
 
@@ -95,6 +98,19 @@ export async function runCancelLoanerBooking(
     toast.success(t('loaner.toast.bookingCancelled'))
   } catch (error: unknown) {
     toast.error(getErrorMessage(error, t('loaner.toast.cancelFailed')))
+  }
+}
+
+export async function runMarkLoanerNoShow(
+  bookingId: string,
+  markNoShow: (id: string) => Promise<unknown>,
+  t: TFunction<'workshop'>,
+) {
+  try {
+    await markNoShow(bookingId)
+    toast.success(t('loaner.toast.noShowRecorded'))
+  } catch (error: unknown) {
+    toast.error(getErrorMessage(error, t('loaner.toast.noShowFailed')))
   }
 }
 
@@ -178,12 +194,43 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       },
     }),
     bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingExtend,
+      kind: 'dialog',
+      label: t('registryActions.loanerExtend'),
+      icon: CalendarPlus,
+      isAvailable: (booking) => booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.extend) context.page.extend(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
+    bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingProtocol,
       kind: 'navigate',
       label: t('registryActions.loanerProtocol'),
       icon: FileText,
       isAvailable: (booking) => booking.status === 'HANDED_OVER' || booking.status === 'RETURNED',
       runChild: (booking, { navigate }) => navigate(loanerBookingProtocolPath(booking.id)),
+    }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingNoShow,
+      kind: 'run',
+      label: t('registryActions.loanerNoShow'),
+      icon: UserX,
+      isAvailable: (booking) => booking.status === 'RESERVED',
+      confirm: (booking, context) =>
+        context.markLoanerNoShow
+          ? {
+              title: t('registryActions.loanerNoShowConfirmTitle'),
+              description: t('registryActions.loanerNoShowConfirmDescription', { customer: booking.customerLabel }),
+              confirmLabel: t('registryActions.loanerNoShowConfirm'),
+              cancelLabel: t('registryActions.loanerNoShowKeep'),
+            }
+          : undefined,
+      runChild: (booking, context, childId) => {
+        if (context.markLoanerNoShow) void context.markLoanerNoShow(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingCancel,

@@ -13,6 +13,12 @@ import { WorkshopOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import {
+  applyBoardHandover,
+  assertHandoverConfirmed,
+  findRunningBoardWork,
+  NO_RUNNING_BOARD_WORK,
+} from './workshop-board-handover.helpers.js';
 
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
@@ -208,6 +214,7 @@ export class WorkshopBoardService {
           id: task.id,
           title: task.title,
           status: task.status,
+          mechanicId: task.mechanic_id,
           lineItems: task.line_items.map((li) => ({
             id: li.id,
             type: li.type,
@@ -240,6 +247,7 @@ export class WorkshopBoardService {
       select: {
         id: true,
         status: true,
+        mechanic_id: true,
         bay_id: true,
         scheduled_start_at: true,
         scheduled_end_at: true,
@@ -264,8 +272,23 @@ export class WorkshopBoardService {
       bayId: dto.bayId,
     });
 
-    // Single-row update — last-write-wins (per ADR-0013). The event commits with the write.
+    const mechanicChanges =
+      dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
+    // The running-work lookup, the update and the event share one transaction, so labor time started in between is not missed and the event commits with the write.
     await this.prisma.$transaction(async (tx) => {
+      const running = mechanicChanges
+        ? await findRunningBoardWork(tx, tenantId, order.id)
+        : NO_RUNNING_BOARD_WORK;
+      assertHandoverConfirmed(running, dto.handover);
+      if (dto.handover) {
+        await applyBoardHandover(tx, {
+          tenantId,
+          handover: dto.handover,
+          running,
+          previousMechanicId: order.mechanic_id,
+        });
+      }
+      // Single-row update — last-write-wins (per ADR-0013)
       const updateResult = await tx.workshopOrder.updateMany({
         where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
         data: {

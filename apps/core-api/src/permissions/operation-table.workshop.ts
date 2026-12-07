@@ -165,6 +165,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.listPartRequests': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.assignPartRequest': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.updateTask': op(
     'workshop.task.update',
     BACK_OFFICE_DEMO,
@@ -437,6 +449,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'LoanerBookingsController.overdue': op(
+    'loaner.booking.read',
+    EVERY_ROLE,
+    'site',
+  ),
+  'LoanerBookingsController.notPickedUp': op(
     'loaner.booking.read',
     EVERY_ROLE,
     'site',

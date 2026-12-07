@@ -124,6 +124,28 @@ test.describe('AUT-663: global search palette', () => {
     await expect(page.getByRole('option', { name: /WO-2026-0042.*Anderer Standort/ })).toBeVisible();
   });
 
+  test('WHEN +43 664 1234567 is typed THEN the request keeps the plus and the customer is shown without errors', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = [];
+    const errors: string[] = [];
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`));
+    page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/search') && !response.url().includes('capped-count') && errors.push(`${response.status()} ${response.url()}`));
+    await mockSearch(page, requests, async () => [SEARCH_RESPONSE.groups[0]]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('+43 664 1234567');
+
+    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+    await expect(input).toHaveValue('+43 664 1234567');
+    expect(requests).toHaveLength(1);
+    expect(requests[0].q).toBe('+43 664 1234567');
+    expect(errors).toEqual([]);
+    await testInfo.attach('global-search-plus-phone-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('sends a prefix as the types filter', async ({ page }) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests);
@@ -190,6 +212,74 @@ test.describe('AUT-663: global search palette', () => {
       await expect(previous).toHaveCount(0);
     });
   }
+
+  test.describe('AUT-2257: type-ahead on the first open after a page load', () => {
+    const orderId = 'f0000000-0000-4000-8000-000000000003';
+    const ROUTES = [
+      { name: 'dashboard', path: '/dashboard' },
+      { name: 'customers', path: '/customers' },
+      { name: 'work order', path: `/workshop/orders/${orderId}` },
+    ];
+
+    async function slowSearchChunk(page: Page) {
+      // Hold the lazy chunk back so keystrokes arrive before the palette input exists.
+      await page.route(/GlobalSearch/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+    }
+
+    for (const { name, path } of ROUTES) {
+      for (const width of [1280, 375]) {
+        test(`keeps text typed right after Ctrl+K on ${name} at ${width}px`, async ({ page }, testInfo) => {
+          const requests: SearchRequest[] = [];
+          await mockSearch(page, requests);
+          if (name === 'work order') {
+            await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+              route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
+            );
+          }
+          await page.setViewportSize({ width, height: 812 });
+          await slowSearchChunk(page);
+          await page.goto(path);
+          await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
+          await page.keyboard.press('ControlOrMeta+k');
+          await page.keyboard.type('qa');
+
+          const input = page.getByPlaceholder(PLACEHOLDER);
+          await expect(input).toBeVisible({ timeout: 15_000 });
+          await expect(input).toHaveValue('qa');
+          await expect(input).toBeFocused();
+          await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+          expect(requests.map((request) => request.q)).toContain('qa');
+          await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
+            body: await page.screenshot(), contentType: 'image/png',
+          });
+        });
+      }
+    }
+
+    for (const width of [1280, 375]) {
+    test(`still types into a warm palette and reopens it at ${width}px`, async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+      const input = await openPalette(page);
+      await input.fill('first');
+      await page.keyboard.press('Escape');
+      await expect(input).toHaveCount(0);
+
+      await page.waitForTimeout(1000);
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.keyboard.type('qa');
+      const reopened = page.getByPlaceholder(PLACEHOLDER);
+      await expect(reopened).toHaveValue('qa');
+      await testInfo.attach(`search-type-ahead-warm-reopen-${width}`, {
+        body: await page.screenshot(), contentType: 'image/png',
+      });
+    });
+    }
+  });
 
   test.describe('AUT-692: context actions from the action registry', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';

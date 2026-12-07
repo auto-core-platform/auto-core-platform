@@ -175,6 +175,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_LINE_CANCELLED',
   'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   'WARRANTY_CLAIM_STATE_CHANGED',
+  'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
   'NOT_A_CATALOG_LINE',
   // ADR-0037 guarded parts price (AUT-929).
   'GUARDED_REQUEST_INVALID',
@@ -244,6 +245,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'CUSTOMER_BILL_TO_SELF',
+  'CUSTOMER_EMAIL_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -715,6 +717,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'candidateName',
     'candidatePhone',
   ],
+  // Names the customer of the same tenant that already uses the email (AUT-1238).
+  CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
   PICK_STOCK_SHORTAGE: ['missing', 'available'],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [

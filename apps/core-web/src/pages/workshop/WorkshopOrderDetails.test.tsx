@@ -30,6 +30,7 @@ import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants";
 import { workshopScheduleDateOptions } from "./workshop-schedule-date";
 import errorsDe from "../../../../../locales/de/errors.json" with { type: "json" };
 import { fetchWithAuth } from "@/api/client";
+import { BoardHandoverHost } from "@/features/actions/BoardHandoverHost";
 import { changeUiLanguage } from "@/lib/i18n";
 import { registerGermanUiForTests } from "@/test/german-ui";
 
@@ -666,6 +667,81 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
     });
 
+    it("asks before handing over a started order and retries with the chosen mode", async () => {
+      const conflict = Object.assign(new Error("confirm"), {
+        status: 409,
+        data: { code: "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED" },
+      });
+      const assignBoardMutateAsync = vi
+        .fn()
+        .mockRejectedValueOnce(conflict)
+        .mockResolvedValue({});
+      asMock(workshopApi.useAssignBoard).mockReturnValue(
+        createMutationMock({ mutateAsync: assignBoardMutateAsync }),
+      );
+      asMock(workshopApi.useWorkshopResources).mockReturnValue({
+        data: {
+          mechanics: [
+            { id: "mech-1", name: "Alex Tech", isActive: true, role: "MECHANIC", sortOrder: 1 },
+          ],
+          bays: [],
+        },
+        isLoading: false,
+      });
+
+      renderComponent();
+      render(<BoardHandoverHost />);
+
+      fireEvent.click(screen.getByTestId("assigned-tech-select"));
+      fireEvent.click(screen.getByRole("option", { name: "Alex Tech" }));
+
+      fireEvent.click(await screen.findByTestId("board-handover-all"));
+
+      await waitFor(() => {
+        expect(assignBoardMutateAsync).toHaveBeenLastCalledWith({
+          orderId: "order-1",
+          mechanicId: "mech-1",
+          handover: "ALL",
+        });
+      });
+      expect(assignBoardMutateAsync).toHaveBeenCalledTimes(2);
+      expect(toast.success).toHaveBeenCalledWith(orderDetailToast.technicianAssigned);
+    });
+
+    it("keeps a started order with its mechanic when the handover dialog is cancelled", async () => {
+      const conflict = Object.assign(new Error("confirm"), {
+        status: 409,
+        data: { code: "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED" },
+      });
+      const assignBoardMutateAsync = vi.fn().mockRejectedValue(conflict);
+      asMock(workshopApi.useAssignBoard).mockReturnValue(
+        createMutationMock({ mutateAsync: assignBoardMutateAsync }),
+      );
+      asMock(workshopApi.useWorkshopResources).mockReturnValue({
+        data: {
+          mechanics: [
+            { id: "mech-1", name: "Alex Tech", isActive: true, role: "MECHANIC", sortOrder: 1 },
+          ],
+          bays: [],
+        },
+        isLoading: false,
+      });
+
+      renderComponent();
+      render(<BoardHandoverHost />);
+
+      fireEvent.click(screen.getByTestId("assigned-tech-select"));
+      fireEvent.click(screen.getByRole("option", { name: "Alex Tech" }));
+      fireEvent.click(await screen.findByTestId("board-handover-cancel"));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId("board-handover-dialog")).not.toBeInTheDocument();
+      });
+      expect(assignBoardMutateAsync).toHaveBeenCalledTimes(1);
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
     it("disables assigned tech select when the order is invoiced", () => {
       setupDefaultMocks(invoicedOrder);
       asMock(workshopApi.useWorkshopResources).mockReturnValue({
@@ -810,6 +886,82 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(new Date(payload.scheduledEndAt).getTime() - new Date(payload.scheduledStartAt).getTime()).toBe(
         90 * 60 * 1000,
       );
+    });
+
+    it("AUT-2073: saves a new start and end time for a planned order", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({});
+      setupDefaultMocks({
+        ...baseOrder,
+        status: "SCHEDULED",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      });
+      asMock(workshopApi.useUpdateWorkshopOrder).mockReturnValue(createMutationMock({ mutateAsync }));
+
+      renderComponent();
+
+      fireEvent.click(screen.getByTestId("order-times-trigger"));
+      fireEvent.change(screen.getByLabelText("Beginn"), { target: { value: "09:00" } });
+      fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "13:30" } });
+      fireEvent.click(screen.getByTestId("order-times-save"));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: "order-1",
+          bayId: "bay-1",
+          scheduledStartAt: "2026-08-21T07:00:00.000Z",
+          scheduledEndAt: "2026-08-21T11:30:00.000Z",
+        });
+      });
+    });
+
+    it("AUT-2073: a running order keeps its start, only the end can be extended", async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({});
+      setupDefaultMocks({
+        ...baseOrder,
+        status: "IN_PROGRESS",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      });
+      asMock(workshopApi.useUpdateWorkshopOrder).mockReturnValue(createMutationMock({ mutateAsync }));
+
+      renderComponent();
+
+      expect(screen.queryByTestId("order-date-picker")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId("order-times-trigger"));
+      expect(screen.getByLabelText("Beginn")).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "07:00" } });
+      expect(screen.getByTestId("order-times-save")).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "11:00" } });
+      fireEvent.click(screen.getByTestId("order-times-save"));
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: "order-1",
+          bayId: "bay-1",
+          scheduledStartAt: "2026-08-21T06:00:00.000Z",
+          scheduledEndAt: "2026-08-21T09:00:00.000Z",
+        });
+      });
+    });
+
+    it("AUT-2073: offers no time editing for a completed order", () => {
+      setupDefaultMocks({
+        ...baseOrder,
+        status: "COMPLETED",
+        bayId: "bay-1",
+        bay_id: "bay-1",
+        scheduledStartAt: "2026-08-21T06:00:00.000Z",
+        scheduledEndAt: "2026-08-21T07:30:00.000Z",
+      });
+
+      renderComponent();
+
+      expect(screen.queryByTestId("order-times-trigger")).not.toBeInTheDocument();
     });
 
     it("saves a task status from the command picker without waiting to close", async () => {

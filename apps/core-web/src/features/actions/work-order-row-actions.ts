@@ -11,11 +11,17 @@ import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
-import { getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { askBoardHandover } from './board-handover-prompt'
+import {
+  BOARD_HANDOVER_CONFIRMATION_CODE,
+  type BoardHandoverMode,
+} from '@/pages/workshop/workshop-board-handover'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE, i18n } from '@/lib/i18n'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 import {
+  canEditWorkshopOrderTimes,
   canRescheduleWorkshopOrder,
   shiftScheduleToLocalDate,
   workshopScheduleDateOptions,
@@ -70,7 +76,10 @@ export type WorkshopOrderRescheduleRequest = {
   bayId: string
   startIso: string
   endIso: string
-  date: string
+  /** Target day for a move. */
+  date?: string
+  /** Keeps the start and lengthens the end instead of moving the day. */
+  extendMinutes?: number
 }
 
 export type WorkshopOrderRowActionContext = {
@@ -109,16 +118,36 @@ export function sanitizeActionIdSegment(raw: string): string {
   return cleaned.length > 0 ? cleaned : 'item'
 }
 
+export interface AssignMechanicNames {
+  /** Display name of the mechanic the order moves to; null when the order becomes unassigned. */
+  to: string | null
+}
+
+type AssignMechanicPayload = { orderId: string; mechanicId: string | null; handover?: BoardHandoverMode }
+
 export async function runAssignWorkshopOrderMechanic(
   orderId: string,
   mechanicId: string | null,
   currentMechanicId: string | null | undefined,
-  mutateAssign: (payload: { orderId: string; mechanicId: string | null }) => Promise<unknown>,
+  mutateAssign: (payload: AssignMechanicPayload) => Promise<unknown>,
   t: TFunction<'workshop'>,
+  names: AssignMechanicNames = { to: null },
 ) {
   if (mechanicId === (currentMechanicId ?? null)) return
   try {
-    await mutateAssign({ orderId, mechanicId })
+    try {
+      await mutateAssign({ orderId, mechanicId })
+    } catch (error: unknown) {
+      // Started work or open labor time: ask like the board does, then retry with the choice.
+      if (getErrorCode(error) !== BOARD_HANDOVER_CONFIRMATION_CODE) throw error
+      const handover = await askBoardHandover({
+        fromName: null,
+        toName: names.to ?? t('board.unassigned'),
+        taskTitles: [],
+      })
+      if (!handover) return
+      await mutateAssign({ orderId, mechanicId, handover })
+    }
     toast.success(
       mechanicId
         ? t('orderDetail.toast.technicianAssigned')
@@ -139,12 +168,19 @@ export async function runRescheduleWorkshopOrder(
   }) => Promise<unknown>,
   t: TFunction<'workshop'>,
 ) {
-  const next = shiftScheduleToLocalDate(
-    request.startIso,
-    request.endIso,
-    request.date,
-    DEFAULT_TIME_ZONE,
-  )
+  const next = request.extendMinutes
+    ? {
+        scheduledStartAt: request.startIso,
+        scheduledEndAt: new Date(
+          new Date(request.endIso).getTime() + request.extendMinutes * 60_000,
+        ).toISOString(),
+      }
+    : shiftScheduleToLocalDate(
+        request.startIso,
+        request.endIso,
+        request.date ?? '',
+        DEFAULT_TIME_ZONE,
+      )
   if (!next) return
   try {
     await mutateOrder({ id: request.orderId, bayId: request.bayId, ...next })
@@ -345,6 +381,37 @@ export function createWorkshopOrderTyreMeasurementAction(
   }
 }
 
+const EDIT_TIMES_ACTION_ID = `${ENTITY_ACTION_IDS.workOrderReschedule}.editTimes`
+
+/** Planned and running orders: change the times on the order page or lengthen the end (start stays). */
+function buildExtendChildren(
+  row: WorkshopOrderListRow,
+  context: WorkshopOrderRowActionContext,
+  t: TFunction<'workshop'>,
+): EntityActionChild<WorkshopOrderListRow, WorkshopOrderRowActionContext>[] {
+  if (!context.reschedule || !canEditWorkshopOrderTimes(row)) return []
+  return [
+    {
+      id: EDIT_TIMES_ACTION_ID,
+      label: t('orderHeader.times.edit'),
+      run: (record, ctx) =>
+        ctx.navigate(`${workshopOrderDetailPath(record.id)}?action=${EDIT_TIMES_ACTION_ID}`),
+    },
+    ...([30, 60] as const).map((minutes) => ({
+      id: `${ENTITY_ACTION_IDS.workOrderReschedule}.plus${minutes}`,
+      label: t(`planner.extend.plus${minutes}`),
+      run: (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) =>
+        ctx.reschedule?.({
+          orderId: record.id,
+          bayId: record.bayId ?? '',
+          startIso: record.scheduledStartAt ?? '',
+          endIso: record.scheduledEndAt ?? '',
+          extendMinutes: minutes,
+        }),
+    })),
+  ]
+}
+
 function buildRescheduleChildren(
   row: WorkshopOrderListRow,
   context: WorkshopOrderRowActionContext,
@@ -384,8 +451,11 @@ function workshopOrderRescheduleAction(
     label: t('orders.list.actions.reschedule'),
     icon: Calendar,
     isAllowed: () => true,
-    isEnabled: (row) => canRescheduleWorkshopOrder(row),
-    children: (row, context) => buildRescheduleChildren(row, context),
+    isEnabled: canEditWorkshopOrderTimes,
+    children: (row, context) => [
+      ...buildExtendChildren(row, context, t),
+      ...buildRescheduleChildren(row, context),
+    ],
     run: () => {},
   }
 }

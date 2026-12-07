@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildSlots, getEffectiveHours, isBookingInHoursConflict } from './planner-hours'
+import { buildDayWindow, buildSlots, closingTimeOf, getEffectiveHours, isBookingInHoursConflict } from './planner-hours'
 
 const weekdayOpenings = [
   { weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' },
@@ -39,6 +39,16 @@ describe('planner-hours', () => {
     expect(slots).toHaveLength(2)
     expect(slots[0].label).toBe('10:00')
     expect(slots[1].label).toBe('11:00')
+  })
+
+  it('has no closing time on a closed day, so "until closing" is not offered (AUT-2073)', () => {
+    const sunday = getEffectiveHours('2026-12-06', weekdayOpenings, [])
+    expect(sunday.isClosed).toBe(true)
+    expect(closingTimeOf(sunday, buildDayWindow(sunday, 'Europe/Vienna', '2026-12-06'))).toBeNull()
+
+    const friday = getEffectiveHours('2026-08-21', weekdayOpenings, [])
+    const window = buildDayWindow(friday, 'Europe/Vienna', '2026-08-21')
+    expect(closingTimeOf(friday, window)).toEqual(window.end)
   })
 
   describe('isBookingInHoursConflict (AUT-2137)', () => {

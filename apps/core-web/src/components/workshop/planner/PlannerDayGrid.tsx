@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
-import { buildDayWindow, isBookingInHoursConflict } from '@/features/workshop/planner/planner-hours'
+import { buildDayWindow, closingTimeOf, isBookingInHoursConflict } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
+import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { PlannerExtendMenu } from './PlannerExtendMenu'
+import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 
 type PlannerDayGridProps = {
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   date: string
   timezone: string
   slots: PlannerSlot[]
@@ -24,13 +27,21 @@ const SLOT_MIN_WIDTH = 48
 const CARD_MIN_WIDTH = 120
 // Room for the full shelf and the Dringend marker on one line (AUT-1124).
 const TYRE_CARD_MIN_WIDTH = 272
+// The extend trigger's 44px column next to the card header (AUT-2073); tyre cards already fit it.
+const EXTEND_TRIGGER_WIDTH = 44
 const TIMELINE_MIN_WIDTH = 480
 const LANE_HEIGHT_REM = 6
+
+function cardMinWidth(booking: PlannerBooking, canExtend: boolean) {
+  if (booking.tyreSets?.length) return TYRE_CARD_MIN_WIDTH
+  return canExtend && hasExtendTrigger(booking) ? CARD_MIN_WIDTH + EXTEND_TRIGGER_WIDTH : CARD_MIN_WIDTH
+}
 
 function buildDayTimeline(
   slots: PlannerSlot[],
   bookings: PlannerBooking[],
   { start, end }: ReturnType<typeof buildDayWindow>,
+  canExtend: boolean,
 ) {
   const first = start.getTime()
   const last = end.getTime()
@@ -51,7 +62,7 @@ function buildDayTimeline(
     ...bookingSpans.map(({ booking, start, end }) => ({
       start,
       end,
-      width: booking.tyreSets?.length ? TYRE_CARD_MIN_WIDTH : CARD_MIN_WIDTH,
+      width: cardMinWidth(booking, canExtend),
     })),
   ]) {
     if (!minimumWidthsByEnd.has(span.start)) minimumWidthsByEnd.set(span.start, [])
@@ -91,9 +102,11 @@ type PositionedBooking = ReturnType<typeof buildDayTimeline>['positionedBookings
 
 function DayBookingLanes({
   bookings,
+  dayEnd,
   isConflict,
 }: {
   bookings: PositionedBooking[]
+  dayEnd: Date | null
   isConflict: (booking: PlannerBooking) => boolean
 }) {
   const laneEnds: number[] = []
@@ -111,18 +124,15 @@ function DayBookingLanes({
       className="pointer-events-none relative"
       style={{ height: `${Math.max(1, laneEnds.length) * LANE_HEIGHT_REM}rem` }}
     >
-      {bookingsWithLanes.map(({ booking, left, width, lane }) => (
-        <PlannerBookingBlock
-          key={booking.orderId}
-          booking={booking}
-          isConflict={isConflict(booking)}
-          style={{
-            left: `${left}%`,
-            width: `${width}%`,
-            top: `${lane * LANE_HEIGHT_REM + 0.25}rem`,
-          }}
-        />
-      ))}
+      {bookingsWithLanes.map(({ booking, left, width, lane }) => {
+        const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
+        return (
+          <React.Fragment key={booking.orderId}>
+            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} />
+            <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
+          </React.Fragment>
+        )
+      })}
     </div>
   )
 }
@@ -135,17 +145,20 @@ function DroppableSlot({
   bayId,
   slot,
   isPast,
+  isInactiveBay,
   onSlotClick,
 }: {
   bayId: string
   slot: PlannerSlot
   isPast: boolean
+  /** Deactivated bay: no new bookings and no drops. */
+  isInactiveBay: boolean
   onSlotClick: (bayId: string, startIso: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const startIso = slot.start.toISOString()
   const droppableId = slotDroppableId(bayId, startIso)
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast })
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
 
   return (
     <button
@@ -153,9 +166,9 @@ function DroppableSlot({
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      disabled={isPast}
+      disabled={isPast || isInactiveBay}
       className={`h-full border-r border-border transition-colors disabled:cursor-not-allowed ${
-        isPast ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
+        isPast || isInactiveBay ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
       aria-label={isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })}
@@ -175,10 +188,13 @@ export function PlannerDayGrid({
 }: PlannerDayGridProps) {
   const { t } = useTranslation('workshop')
   const dayWindow = buildDayWindow(hours, timezone, date)
+  const closingTime = closingTimeOf(hours, dayWindow)
   const isConflict = (booking: PlannerBooking) => isBookingInHoursConflict(booking, hours, timezone, date, now)
-  const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow)
+  const canExtend = React.useContext(PlannerExtendContext) !== undefined
+  const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow, canExtend)
   const rows = bays.map((bay) => ({
     ...bay,
+    label: plannerBayLabel(bay, t('planner.grid.inactiveBay')),
     bookings: positionedBookings.filter(({ booking }) => booking.bayId === bay.id),
   }))
 
@@ -187,10 +203,10 @@ export function PlannerDayGrid({
       <div className="space-y-3">
         {rows.map((bay) => (
           <div key={bay.id} className="rounded-lg border border-border bg-muted/50 p-3">
-            <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
+            <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} isConflict={isConflict} />
+                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
               </div>
             </div>
           </div>
@@ -223,7 +239,7 @@ export function PlannerDayGrid({
         {rows.map((bay) => (
           <React.Fragment key={bay.id}>
             <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
-              {bay.name}
+              {bay.label}
             </div>
             <div className="relative col-start-2 col-end-[-1] border-b border-border">
               <div className="absolute inset-0 grid" style={{ gridTemplateColumns: slotColumns }}>
@@ -233,11 +249,12 @@ export function PlannerDayGrid({
                     bayId={bay.id}
                     slot={slot}
                     isPast={isPastPlannerSlot(slot.start, now)}
+                    isInactiveBay={bay.isActive === false}
                     onSlotClick={onSlotClick}
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} isConflict={isConflict} />
+              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
             </div>
           </React.Fragment>
         ))}

@@ -5,7 +5,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { useGewaehrleistungDueList } from '@/api/vehicle-stock'
+import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -46,8 +46,8 @@ export default function GewaehrleistungDueList() {
   const [windowDays, setWindowDays] = useState<(typeof WINDOWS)[number]>(30)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { setPagination } = tableState
-  const { data, isLoading, isError } = useGewaehrleistungDueList(windowDays)
   const { search } = queryParams
+  const listState = useGewaehrleistungDueListState(windowDays, queryParams)
   const previousFilters = useRef({ windowDays, search })
   useEffect(() => {
     if (
@@ -64,7 +64,7 @@ export default function GewaehrleistungDueList() {
 
   const rows = useMemo<DueRow[]>(
     () =>
-      (data?.data ?? []).map((row) => ({
+      listState.rows.map((row) => ({
         id: row.id,
         vehicleId: row.vehicle.id,
         vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
@@ -78,7 +78,7 @@ export default function GewaehrleistungDueList() {
           ? formatDueDate(row.presumption_ends_on)
           : emDash,
       })),
-    [data, emDash],
+    [listState.rows, emDash],
   )
 
   const { sortField, sortDirection } = queryParams
@@ -99,10 +99,13 @@ export default function GewaehrleistungDueList() {
     })
   }, [search, sortField, sortDirection, rows])
 
-  const pageRows = filteredRows.slice(
-    tableState.pagination.pageIndex * tableState.pagination.pageSize,
-    (tableState.pagination.pageIndex + 1) * tableState.pagination.pageSize,
-  )
+  // Infinite mode shows every loaded block; the unpaged list is searched, sorted and paged here.
+  const pageRows = listState.infinite
+    ? rows
+    : filteredRows.slice(
+        tableState.pagination.pageIndex * tableState.pagination.pageSize,
+        (tableState.pagination.pageIndex + 1) * tableState.pagination.pageSize,
+      )
 
   const columns = useMemo<ColumnDef<DueRow>[]>(
     () => [
@@ -168,14 +171,13 @@ export default function GewaehrleistungDueList() {
           ))}
         </select>
       </label>
-      {isError ? (
+      {!listState.infinite && listState.isError ? (
         <p role="alert">{t('gewaehrleistungDue.loadError')}</p>
       ) : null}
       <DataTable
         columns={columns}
         data={pageRows}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
-        isLoading={isLoading}
         emptyStateMessage={t('gewaehrleistungDue.empty')}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
@@ -184,6 +186,7 @@ export default function GewaehrleistungDueList() {
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
         }}
         {...tableState}
+        {...(listState.infinite ? listState.tableProps : { isLoading: listState.isLoading })}
       />
     </div>
   )

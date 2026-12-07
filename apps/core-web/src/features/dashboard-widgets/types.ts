@@ -42,10 +42,14 @@ export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 
 export type DashboardWidgetFieldType = 'categorical' | 'number' | 'currency'
 
+/** Wire values of this field are enum codes; the widget shows the label the source list shows. */
+export type DashboardWidgetEnumFormat = 'status' | 'customerType'
+
 export interface DashboardWidgetFieldDefinition {
   key: string
   labelKey: DashboardFieldLabelKey
   type: DashboardWidgetFieldType
+  enumFormat?: DashboardWidgetEnumFormat
 }
 
 export interface DashboardWidgetTableSource {
@@ -53,6 +57,8 @@ export interface DashboardWidgetTableSource {
   labelKey: DashboardSourceLabelKey
   fields: DashboardWidgetFieldDefinition[]
   listPreviewFields: string[]
+  /** Route of the record behind a list row; null when the row has no id. Omitted when the source has no detail page. */
+  detailHref?: (row: unknown) => string | null
 }
 
 export interface DashboardWidget {

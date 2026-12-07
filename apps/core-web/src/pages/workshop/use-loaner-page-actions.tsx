@@ -19,6 +19,7 @@ import {
   LOANER_VEHICLE_SEARCH_PARAM,
   loanerBookingActionId,
   runCancelLoanerBooking,
+  runMarkLoanerNoShow,
   toLoanerBookingActionBooking,
   type LoanerActionContext,
   type LoanerBookingActionDefinition,
@@ -35,20 +36,27 @@ function toBookingsRecord(vehicleId: string, bookings: LoanerBooking[]): LoanerB
   }
 }
 
+function collectKnownBookings(...lists: Array<LoanerBookingListResponse | undefined>): LoanerBooking[] {
+  return lists.flatMap((list) => list?.data ?? [])
+}
+
 type UseLoanerPageActionsOptions = {
   /** All bookings and the overdue ones, to find a booking by id. */
   bookingsData: LoanerBookingListResponse | undefined
   overdueData: LoanerBookingListResponse | undefined
+  notPickedUpData: LoanerBookingListResponse | undefined
   selectedVehicleId: string | null
   /** Bookings of the selected vehicle (the timeline). */
   vehicleBookings: LoanerBooking[]
   /** The selected fleet vehicle, once the fleet loaded. */
   selectedVehicle: { id: string } | undefined
   cancelBooking: (bookingId: string) => Promise<unknown>
+  markNoShow: (bookingId: string) => Promise<unknown>
   openAddVehicle: () => void
   openBooking: () => void
   openHandOver: (booking: LoanerBooking) => void
   openReturn: (booking: LoanerBooking) => void
+  openExtend: (booking: LoanerBooking) => void
 }
 
 /**
@@ -58,14 +66,17 @@ type UseLoanerPageActionsOptions = {
 export function useLoanerPageActions({
   bookingsData,
   overdueData,
+  notPickedUpData,
   selectedVehicleId,
   vehicleBookings,
   selectedVehicle,
   cancelBooking,
+  markNoShow,
   openAddVehicle,
   openBooking,
   openHandOver,
   openReturn,
+  openExtend,
 }: UseLoanerPageActionsOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -74,7 +85,7 @@ export function useLoanerPageActions({
   const fleetActions = useMemo(() => createLoanerFleetActions(t), [t])
   const bookingActions = useMemo(() => createLoanerBookingActions(t), [t])
 
-  const knownBookings = [...(bookingsData?.data ?? []), ...(overdueData?.data ?? [])]
+  const knownBookings = collectKnownBookings(bookingsData, overdueData, notPickedUpData)
   const withBooking = (open: (booking: LoanerBooking) => void) => (bookingId: string) => {
     const booking = knownBookings.find((candidate) => candidate.id === bookingId)
     if (booking) open(booking)
@@ -82,11 +93,13 @@ export function useLoanerPageActions({
   const runContext: LoanerActionContext = {
     navigate,
     cancelLoanerBooking: (bookingId) => runCancelLoanerBooking(bookingId, cancelBooking, t),
+    markLoanerNoShow: (bookingId) => runMarkLoanerNoShow(bookingId, markNoShow, t),
     page: {
       addVehicle: openAddVehicle,
       book: openBooking,
       handOver: withBooking(openHandOver),
       return: withBooking(openReturn),
+      extend: withBooking(openExtend),
     },
   }
 
@@ -116,7 +129,7 @@ export function useLoanerPageActions({
   }
 }
 
-type LoanerBookingButtonProps = {
+export type LoanerBookingButtonProps = {
   definitions: LoanerBookingActionDefinition[]
   record: LoanerBookingsActionRecord
   runContext: LoanerActionContext
@@ -125,7 +138,7 @@ type LoanerBookingButtonProps = {
   size: 'sm'
 }
 
-/** Hand over, return, protocol and cancel of one booking; each shows only in the states it applies to. */
+/** Hand over, return, extend, protocol, no-show and cancel of one booking; each shows only in the states it applies to. */
 export function LoanerBookingActionButtons({
   booking,
   buttonProps,
@@ -152,11 +165,23 @@ export function LoanerBookingActionButtons({
       />
       <RegistryActionByIdButton
         {...buttonProps}
+        actionId={idFor(ENTITY_ACTION_IDS.loanerBookingExtend)}
+        variant='outline'
+        label={t('loaner.extend')}
+      />
+      <RegistryActionByIdButton
+        {...buttonProps}
         actionId={idFor(ENTITY_ACTION_IDS.loanerBookingProtocol)}
         variant='outline'
         showIcon
         icon={Printer}
         label={t('loaner.protocol')}
+      />
+      <RegistryActionByIdButton
+        {...buttonProps}
+        actionId={idFor(ENTITY_ACTION_IDS.loanerBookingNoShow)}
+        variant='outline'
+        label={t('loaner.noShow')}
       />
       <RegistryActionByIdButton
         {...buttonProps}
