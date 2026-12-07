@@ -278,6 +278,13 @@ describe('Workshop planner booking (e2e)', () => {
       role: 'MECHANIC',
     });
     const stamp = Date.now();
+    const at = (hour: number) => {
+      const day = new Date(stamp + 30 * 24 * 60 * 60 * 1000);
+      day.setUTCHours(hour, 0, 0, 0);
+      return day;
+    };
+    const dayStart = at(0);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
     const [vehicleOne, vehicleTwo, vehicleThree, bayTwo] = await Promise.all([
       ...[1, 2, 3].map((n) =>
         prisma.vehicle.create({
@@ -301,7 +308,7 @@ describe('Workshop planner booking (e2e)', () => {
         },
       }),
     ]);
-    const book = async (vehicleId: string, onBayId: string, end: string) =>
+    const book = async (vehicleId: string, onBayId: string, end: Date) =>
       (
         await request(app.getHttpServer())
           .post('/api/workshop/orders')
@@ -312,17 +319,13 @@ describe('Workshop planner booking (e2e)', () => {
             status: 'SCHEDULED',
             bayId: onBayId,
             mechanicId: mechanic.id,
-            scheduledStartAt: '2026-12-07T13:00:00.000Z',
-            scheduledEndAt: end,
+            scheduledStartAt: at(13).toISOString(),
+            scheduledEndAt: end.toISOString(),
           })
           .expect(201)
       ).body as { id: string; order_number: string };
-    const first = await book(vehicleOne.id, bayId, '2026-12-07T15:00:00.000Z');
-    const second = await book(
-      vehicleTwo.id,
-      bayTwo.id,
-      '2026-12-07T16:00:00.000Z',
-    );
+    const first = await book(vehicleOne.id, bayId, at(15));
+    const second = await book(vehicleTwo.id, bayTwo.id, at(16));
 
     // Same mechanic and time in a second site of the tenant: must not warn.
     const legalEntity = await prisma.legalEntity.findFirstOrThrow({
@@ -361,8 +364,8 @@ describe('Workshop planner booking (e2e)', () => {
         bay_id: otherSiteBay.id,
         odometer: 1000,
         fuel_level: 40,
-        scheduled_start_at: new Date('2026-12-07T13:00:00.000Z'),
-        scheduled_end_at: new Date('2026-12-07T14:00:00.000Z'),
+        scheduled_start_at: at(13),
+        scheduled_end_at: at(14),
       },
     });
 
@@ -422,16 +425,16 @@ describe('Workshop planner booking (e2e)', () => {
         bay_id: foreignBay.id,
         odometer: 1000,
         fuel_level: 40,
-        scheduled_start_at: new Date('2026-12-07T13:00:00.000Z'),
-        scheduled_end_at: new Date('2026-12-07T14:00:00.000Z'),
+        scheduled_start_at: at(13),
+        scheduled_end_at: at(14),
       },
     });
 
     const res = await request(app.getHttpServer())
       .get('/api/workshop/planner')
       .query({
-        from: '2026-12-07T00:00:00.000Z',
-        to: '2026-12-08T00:00:00.000Z',
+        from: dayStart.toISOString(),
+        to: dayEnd.toISOString(),
       })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
