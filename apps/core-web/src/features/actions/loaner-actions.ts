@@ -44,6 +44,7 @@ export type LoanerPageHandlers = {
   book?: () => void
   handOver?: (bookingId: string) => void
   return?: (bookingId: string) => void
+  extend?: (bookingId: string) => void
 }
 
 export type LoanerActionContext = {
@@ -189,6 +190,17 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
         if (context.page?.return) context.page.return(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingExtend,
+      kind: 'dialog',
+      label: t('registryActions.loanerExtend'),
+      icon: CalendarPlus,
+      isAvailable: (booking) => booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.extend) context.page.extend(booking.id)
         else openOnLoanerPage(booking, context, childId)
       },
     }),
