@@ -72,12 +72,7 @@ async function openMenu(page: Page) {
   await expect(page.getByTestId(`planner-mechanic-option-${FREE.id}`)).toBeVisible()
 }
 
-const VIEWPORTS = [
-  { width: 375, menuShot: 'planner-mechanic-menu-absence-de-375', doneShot: 'planner-mechanic-reassigned-de-375' },
-  { width: 1280, menuShot: 'planner-mechanic-menu-absence-de-1280', doneShot: 'planner-mechanic-reassigned-de-1280' },
-]
-
-for (const { width, menuShot, doneShot } of VIEWPORTS) {
+for (const width of [375, 1280]) {
   test(`WHEN the mechanic is sick THEN the planner card menu lists absence and reassigns without leaving the planner at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const problems: string[] = []
@@ -92,7 +87,7 @@ for (const { width, menuShot, doneShot } of VIEWPORTS) {
     await expect(page.getByTestId(`planner-mechanic-option-${FREE.id}`)).toContainText('8:00 h frei')
     const box = await page.getByTestId(`planner-mechanic-option-${FREE.id}`).boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
-    await testInfo.attach(menuShot, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`planner-mechanic-menu-absence-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByTestId(`planner-mechanic-option-${FREE.id}`).click()
 
@@ -100,7 +95,7 @@ for (const { width, menuShot, doneShot } of VIEWPORTS) {
     await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     expect(problems).toEqual([])
-    await testInfo.attach(doneShot, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`planner-mechanic-reassigned-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
 
