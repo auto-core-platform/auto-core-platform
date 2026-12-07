@@ -310,6 +310,7 @@
       "priority": "Priority",
       "markup": "Markup (%)",
       "markupPlaceholder": "e.g. 35",
+      "markupRequired": "Enter a markup or prefer the RRP.",
       "brand": "Brand (optional)",
       "allBrands": "All brands",
       "revenueGroup": "Revenue group (optional)",
@@ -333,6 +334,10 @@
       "ROUND_90": "To .90",
       "ROUND_99": "To .99",
       "WHOLE_EURO": "Whole euro"
+    },
+    "zeroMarkup": {
+      "title": "0% markup: retail price = cost price",
+      "confirm": "Save with 0%"
     },
     "toast": {
       "nameRequired": "Please enter a name",
