@@ -84,21 +84,32 @@ describe('Bay permissions (AUT-2139 e2e)', () => {
     await call('delete', `${BAYS}/${bayId}`, owner).expect(200);
   });
 
+  type Method = 'get' | 'post' | 'patch' | 'delete';
+  const cases: Array<[string, Method, () => string, boolean]> = [
+    ['list', 'get', () => BAYS, false],
+    ['detail', 'get', () => `${BAYS}/${bayId}`, false],
+    ['create', 'post', () => BAYS, true],
+    ['update', 'patch', () => `${BAYS}/${bayId}`, true],
+    ['delete', 'delete', () => `${BAYS}/${bayId}`, false],
+  ];
+
   describe.each(['ACCOUNTING', 'TECH'] as const)('%s', (role) => {
-    it.each([
-      ['list', 'get', () => BAYS, false],
-      ['detail', 'get', () => `${BAYS}/${bayId}`, false],
-      ['create', 'post', () => BAYS, true],
-      ['update', 'patch', () => `${BAYS}/${bayId}`, true],
-      ['delete', 'delete', () => `${BAYS}/${bayId}`, false],
-    ] as const)('gets 403 on %s', async (_label, method, url, withBody) => {
-      const res = await call(
-        method,
-        url(),
-        denied[role],
-        withBody ? { name: 'Denied', isActive: false } : undefined,
-      );
-      expect(res.status).toBe(403);
-    });
+    it.each(cases)(
+      'gets 403 on %s',
+      async (
+        _label: string,
+        method: Method,
+        url: () => string,
+        withBody: boolean,
+      ) => {
+        const res = await call(
+          method,
+          url(),
+          denied[role],
+          withBody ? { name: 'Denied', isActive: false } : undefined,
+        );
+        expect(res.status).toBe(403);
+      },
+    );
   });
 });
