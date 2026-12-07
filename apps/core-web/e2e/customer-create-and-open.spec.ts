@@ -16,7 +16,7 @@ function watchForErrors(page: Page, expectedStatus?: number) {
   const problems: string[] = [];
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
-    if (expectedStatus && message.text().includes(String(expectedStatus))) return;
+    if (expectedStatus && message.text().includes(`status of ${expectedStatus}`)) return;
     problems.push(`console: ${message.text()}`);
   });
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
