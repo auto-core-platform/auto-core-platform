@@ -1,4 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { CatalogProviderError } from './providers/catalog-provider.error.js';
 import type {
   CatalogAssemblyGroupNode,
@@ -34,6 +39,8 @@ type OemConcernSnapshot = {
 
 @Injectable()
 export class CatalogRouterService {
+  private readonly logger = new Logger(CatalogRouterService.name);
+
   constructor(
     @Inject(CatalogAdapterRegistry)
     private readonly adapters: CatalogAdapterRegistry,
@@ -51,7 +58,11 @@ export class CatalogRouterService {
       params;
 
     if (source === 'AFTERMARKET') {
-      const items = await this.searchAftermarket(context, concern, settings);
+      const items = await this.searchAftermarketOrThrow(
+        context,
+        concern,
+        settings,
+      );
       return {
         concern,
         sourceUsed: 'AFTERMARKET',
@@ -101,7 +112,15 @@ export class CatalogRouterService {
       return [];
     }
 
-    return provider.listAssemblyGroups(params.context, adapterId);
+    try {
+      return await provider.listAssemblyGroups(params.context, adapterId);
+    } catch (error) {
+      this.rethrowAsBadGateway(error, {
+        tenantId: params.context.tenantId,
+        concern: 'PARTS',
+        adapterId,
+      });
+    }
   }
 
   private async searchAutoChain(params: {
@@ -116,7 +135,7 @@ export class CatalogRouterService {
       params.concern,
     );
     if (!oemAdapterId) {
-      const items = await this.searchAftermarket(
+      const items = await this.searchAftermarketOrThrow(
         params.context,
         params.concern,
         params.settings,
@@ -151,7 +170,7 @@ export class CatalogRouterService {
       params.concern,
     );
     if (!oemAdapterId) {
-      const items = await this.searchAftermarket(
+      const items = await this.searchAftermarketOrThrow(
         params.context,
         params.concern,
         params.settings,
@@ -167,82 +186,70 @@ export class CatalogRouterService {
       };
     }
 
+    let oemItems: CatalogPartsHit[] | CatalogLaborHit[];
     try {
-      const oemItems = await this.searchOem(
+      oemItems = await this.searchOem(
         params.context,
         params.concern,
         oemAdapterId,
       );
-      if (oemItems.length > 0) {
-        return {
-          concern: params.concern,
-          sourceUsed: 'OEM',
-          oemStatus: 'HIT',
-          fallbackRequired: false,
-          fallbackReason: null,
-          retryOemAvailable: true,
-          items: oemItems,
-        };
-      }
-
-      if (!params.allowAftermarketFallback) {
-        return {
-          concern: params.concern,
-          sourceUsed: 'OEM',
-          oemStatus: 'EMPTY',
-          fallbackRequired: true,
-          fallbackReason: 'EMPTY',
-          retryOemAvailable: true,
-          items: [],
-        };
-      }
-
-      const aftermarketItems = await this.searchAftermarket(
-        params.context,
-        params.concern,
-        params.settings,
-      );
-      return {
-        concern: params.concern,
-        sourceUsed: 'AFTERMARKET',
-        oemStatus: 'EMPTY',
-        fallbackRequired: false,
-        fallbackReason: 'EMPTY',
-        retryOemAvailable: true,
-        items: aftermarketItems,
-      };
     } catch (error) {
       if (!(error instanceof CatalogProviderError)) {
         throw error;
       }
+      return this.resolveOemFallback(params, 'ERROR');
+    }
 
-      if (!params.allowAftermarketFallback) {
-        return {
-          concern: params.concern,
-          sourceUsed: 'OEM',
-          oemStatus: 'ERROR',
-          fallbackRequired: true,
-          fallbackReason: 'ERROR',
-          retryOemAvailable: true,
-          items: [],
-        };
-      }
-
-      const aftermarketItems = await this.searchAftermarket(
-        params.context,
-        params.concern,
-        params.settings,
-      );
+    if (oemItems.length > 0) {
       return {
         concern: params.concern,
-        sourceUsed: 'AFTERMARKET',
-        oemStatus: 'ERROR',
+        sourceUsed: 'OEM',
+        oemStatus: 'HIT',
         fallbackRequired: false,
-        fallbackReason: 'ERROR',
+        fallbackReason: null,
         retryOemAvailable: true,
-        items: aftermarketItems,
+        items: oemItems,
       };
     }
+
+    return this.resolveOemFallback(params, 'EMPTY');
+  }
+
+  private async resolveOemFallback(
+    params: {
+      context: CatalogSearchContext;
+      concern: CatalogSearchConcern;
+      settings: ProviderSettingsSnapshot;
+      allowAftermarketFallback: boolean;
+    },
+    status: 'EMPTY' | 'ERROR',
+  ): Promise<CatalogExternalSearchResult> {
+    if (!params.allowAftermarketFallback) {
+      return {
+        concern: params.concern,
+        sourceUsed: 'OEM',
+        oemStatus: status,
+        fallbackRequired: true,
+        fallbackReason: status,
+        retryOemAvailable: true,
+        items: [],
+      };
+    }
+
+    const items = await this.searchAftermarketOrThrow(
+      params.context,
+      params.concern,
+      params.settings,
+    );
+    return {
+      concern: params.concern,
+      sourceUsed: 'AFTERMARKET',
+      oemStatus: status,
+      fallbackRequired: false,
+      fallbackReason: status,
+      retryOemAvailable: true,
+      items,
+    };
   }
 
   private async searchOem(
@@ -255,6 +262,42 @@ export class CatalogRouterService {
     }
 
     return this.adapters.getLaborProvider().search(context, adapterId);
+  }
+
+  private async searchAftermarketOrThrow(
+    context: CatalogSearchContext,
+    concern: CatalogSearchConcern,
+    settings: ProviderSettingsSnapshot,
+  ): Promise<CatalogPartsHit[] | CatalogLaborHit[]> {
+    try {
+      return await this.searchAftermarket(context, concern, settings);
+    } catch (error) {
+      this.rethrowAsBadGateway(error, {
+        tenantId: context.tenantId,
+        concern,
+        adapterId:
+          concern === 'PARTS'
+            ? settings.defaultPartsAftermarketAdapterId
+            : settings.defaultLaborAftermarketAdapterId,
+      });
+    }
+  }
+
+  private rethrowAsBadGateway(
+    error: unknown,
+    info: {
+      tenantId: string;
+      concern: CatalogSearchConcern;
+      adapterId: string | null;
+    },
+  ): never {
+    if (!(error instanceof CatalogProviderError)) {
+      throw error;
+    }
+    this.logger.warn(
+      `Catalog provider failed tenantId=${info.tenantId} concern=${info.concern} adapterId=${info.adapterId ?? 'none'}: ${error.message}`,
+    );
+    throw new BadGatewayException('Catalog provider request failed');
   }
 
   private async searchAftermarket(

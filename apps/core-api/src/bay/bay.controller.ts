@@ -19,6 +19,7 @@ import {
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { BayService } from './bay.service.js';
 import {
+  BayDeactivationImpactDto,
   BayDeleteResponseDto,
   BayResponseDto,
   BaysListResponseDto,
@@ -46,6 +47,12 @@ export class BayController {
   @ApiOkResponse({ type: BayResponseDto })
   findOne(@Param('id') id: string) {
     return this.bayService.findOne(id);
+  }
+
+  @Get(':id/deactivation-impact')
+  @ApiOkResponse({ type: BayDeactivationImpactDto })
+  getDeactivationImpact(@Param('id') id: string) {
+    return this.bayService.getDeactivationImpact(id);
   }
 
   @Post()

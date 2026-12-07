@@ -1,5 +1,32 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { lockFinanceSettingsAndAssertOpen } from './fiscal-lock.helpers.js';
+import {
+  isInLockedFiscalPeriod,
+  lockFinanceSettingsAndAssertOpen,
+} from './fiscal-lock.helpers.js';
+
+describe('isInLockedFiscalPeriod (AUT-2225)', () => {
+  const lock = new Date('2026-11-30T00:00:00.000Z');
+
+  it.each([
+    '2026-11-30T00:00:00.000Z',
+    '2026-11-30T10:00:00.000Z',
+    '2026-11-30T12:00:00.000Z',
+    '2026-11-29T12:00:00.000Z',
+  ])('locks %s', (iso) => {
+    expect(isInLockedFiscalPeriod(new Date(iso), lock)).toBe(true);
+  });
+
+  it.each(['2026-12-01T12:00:00.000Z', '2026-11-30T23:30:00.000Z'])(
+    'keeps %s open (already 1 December in Vienna)',
+    (iso) => {
+      expect(isInLockedFiscalPeriod(new Date(iso), lock)).toBe(false);
+    },
+  );
+
+  it('is open without lock date', () => {
+    expect(isInLockedFiscalPeriod(new Date('2020-01-01'), null)).toBe(false);
+  });
+});
 
 describe('lockFinanceSettingsAndAssertOpen', () => {
   const tx = {
@@ -69,5 +96,19 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
 
     expect(tx.$queryRaw).toHaveBeenCalled();
     expect(tx.financeSettings.findFirst).toHaveBeenCalled();
+  });
+
+  it('rejects a timestamp on the lock day itself (AUT-2225)', async () => {
+    tx.financeSettings.findFirst.mockResolvedValue({
+      lock_date: new Date('2026-11-30T00:00:00.000Z'),
+    });
+
+    await expect(
+      lockFinanceSettingsAndAssertOpen(
+        tx as never,
+        'tenant-1',
+        new Date('2026-11-30T10:00:00.000Z'),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
   });
 });

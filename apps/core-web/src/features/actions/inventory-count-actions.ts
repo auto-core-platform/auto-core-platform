@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, ClipboardCheck, Play, Plus, Printer } from 'lucide-react'
+import { Ban, Check, ClipboardCheck, Play, Plus, Printer, RotateCcw } from 'lucide-react'
 
 import { can } from '@/access/access'
-import type { InventoryCount, InventoryCountAction, InventoryCountStatus } from '@/api/inventory-counts'
+import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { uncountedLineCount } from '@/pages/inventory-counts/inventory-count-logic'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -92,4 +92,40 @@ export function createInventoryCountDetailActions(
       run: (_count, context) => context.run('cancel'),
     },
   ]
+}
+
+export type InventoryCountLineContext = {
+  requestRecount: (lineId: string) => void
+}
+
+/** Sends one line of a completed count back for a recount; needs `stock.adjust` like completing (the server checks again). */
+export function createInventoryCountLineRecountAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<InventoryCountLine, InventoryCountLineContext> {
+  return {
+    id: ENTITY_ACTION_IDS.inventoryCountLineRecount,
+    kind: 'run',
+    label: t('inventoryCounts.detail.requestRecount'),
+    icon: RotateCcw,
+    isAllowed: (access) => can(access, 'stock.adjust'),
+    isEnabled: (line) => !line.recountRequested,
+    run: (line, context) => context.requestRecount(line.id),
+  }
+}
+
+/** Palette entries of a count's visible lines: the same recount action, one entry per line, named "SKU @ bin". */
+export function createInventoryCountLineRecountPaletteActions(
+  t: TFunction<'inventory'>,
+  lines: readonly InventoryCountLine[],
+): EntityActionDefinition<Pick<InventoryCount, 'id' | 'status'>, InventoryCountLineContext>[] {
+  const base = createInventoryCountLineRecountAction(t)
+  return lines.map((line) => ({
+    id: `${base.id}.${line.id}`,
+    kind: 'run',
+    label: `${base.label}: ${line.sku} @ ${line.locationCode}`,
+    icon: base.icon,
+    isAllowed: base.isAllowed,
+    isEnabled: (count) => count.status === 'COMPLETED' && base.isEnabled(line),
+    run: (_count, context) => context.requestRecount(line.id),
+  }))
 }

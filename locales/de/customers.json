@@ -52,7 +52,7 @@
     "title": "Kunden",
     "description": "Kundenstamm und CRM verwalten.",
     "addCustomer": "Kunde",
-    "searchPlaceholder": "Kunden durchsuchen…",
+    "searchPlaceholder": "Name, Telefon, Kennzeichen oder FIN…",
     "empty": "Noch keine Kunden angelegt.",
     "emptyAction": "Kunde anlegen",
     "saveViewTitle": "Kunden",
@@ -240,6 +240,8 @@
     "editEntries": "Bearbeiten",
     "createUnconfirmed": "Kunde nicht bestätigt. Bitte prüfen Sie die Kundenliste, bevor Sie ihn erneut anlegen.",
     "checkFields": "Bitte die markierten Felder prüfen.",
+    "moreDetails": "Weitere Angaben",
+    "requiredHint": "* Pflichtfeld",
     "errors": {
       "email": "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.",
       "invalid": "Bitte diese Angabe prüfen.",
