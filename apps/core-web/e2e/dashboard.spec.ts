@@ -139,13 +139,25 @@ test.describe('Blueprint: Dashboard Page', () => {
       });
     });
 
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/dashboard');
     const link = page.getByRole('link', { name: /BRK-001/ });
     await expect(link).toHaveAttribute('href', '/inventory/item-1/ledger');
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await link.scrollIntoViewIfNeeded();
     await testInfo.attach('aut-1255-dashboard-list-row-link-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.waitForLoadState('networkidle');
+    expect(problems).toEqual([]);
 
     await link.focus();
     await page.keyboard.press('Enter');
