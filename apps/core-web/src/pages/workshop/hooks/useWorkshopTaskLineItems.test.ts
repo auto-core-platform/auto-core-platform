@@ -95,6 +95,17 @@ describe('useWorkshopTaskLineItems', () => {
       expect(uiItems[0].actualHours).toBeNull()
     })
 
+    it('buildApiLineItemsPayload sends the stock link only for new part lines', () => {
+      const payload = buildApiLineItemsPayload([
+        { id: 'li-task-1', type: 'PART', itemNo: 'A', description: 'a', qty: 1, unitPrice: 1, catalogItemId: 'cat-1' },
+        { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'B', description: 'b', qty: 1, unitPrice: 1, catalogItemId: 'cat-2' },
+        { id: 'li-task-2', type: 'PART', itemNo: 'C', description: 'c', qty: 1, unitPrice: 1 },
+      ])
+      expect(payload[0].catalogItemId).toBe('cat-1')
+      expect(payload[1].catalogItemId).toBeUndefined()
+      expect(payload[2].catalogItemId).toBeUndefined()
+    })
+
     it('buildApiLineItemsPayload serializes items with null coalescing', () => {
       const input: TaskLineItemInput[] = [
         {

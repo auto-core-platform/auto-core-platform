@@ -20,6 +20,8 @@ import { findOccupyingHolds } from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
+export const WORKSHOP_SCHEDULE_DAY_CLOSED_CODE = 'WORKSHOP_SCHEDULE_DAY_CLOSED';
+
 export type BookedWindow = {
   bayId: string;
   mechanicId: string | null;
@@ -35,6 +37,11 @@ const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+/** Keeps an unparsable request string as-is so assertCanBook answers 400 instead of toISOString throwing. */
+function isoOrRaw(raw: string | undefined, parsed: Date): string {
+  return raw ?? parsed.toISOString();
+}
 
 function assertStartNotInPast(start: Date, allowed?: boolean): void {
   if (!allowed && start.getTime() < Date.now() - PAST_START_TOLERANCE_MS) {
@@ -374,14 +381,15 @@ export class WorkshopScheduleService {
       dto,
     );
 
-    return this.assertCanBook(
+    // After assertCanBook: it validates start/end first, so invalid dates stay a 400.
+    const booked = await this.assertCanBook(
       {
         status: WorkshopOrderStatus.SCHEDULED,
         vehicleId: existing.vehicle_id,
         bayId,
         mechanicId,
-        scheduledStartAt: start.toISOString(),
-        scheduledEndAt: end.toISOString(),
+        scheduledStartAt: isoOrRaw(dto.scheduledStartAt, start),
+        scheduledEndAt: isoOrRaw(dto.scheduledEndAt, end),
         // An unchanged start (e.g. only the bay moves on a running intake) is not a new past booking.
         allowPastStart:
           dto.allowPastStart ||
@@ -390,5 +398,48 @@ export class WorkshopScheduleService {
       orderId,
       tx,
     );
+    await this.assertDayOpenIfMoved(existing, { start, end }, tx);
+    return booked;
+  }
+
+  /** Rejects a moved window whose local start day is closed (weekday or holiday) at the active site. */
+  private async assertDayOpenIfMoved(
+    existing: {
+      scheduled_start_at: Date | null;
+      scheduled_end_at: Date | null;
+    },
+    window: { start: Date; end: Date },
+    tx?: Prisma.TransactionClient,
+  ): Promise<void> {
+    const { start, end } = window;
+    if (
+      start.getTime() === existing.scheduled_start_at?.getTime() &&
+      end.getTime() === existing.scheduled_end_at?.getTime()
+    ) {
+      return;
+    }
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const db = tx ?? this.prisma;
+    const settings = await this.settingsService.getSettingsForSite(
+      tenantId,
+      siteId,
+    );
+    const holidays = await db.workshopHoliday.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+    });
+    const date = formatLocalDate(start, settings.timezone);
+    const hours = this.plannerService.effectiveHours(
+      date,
+      holidays,
+      settings.openingHours,
+    );
+    if (hours.isClosed) {
+      throw new UnprocessableEntityException({
+        code: WORKSHOP_SCHEDULE_DAY_CLOSED_CODE,
+        message: `${WORKSHOP_SCHEDULE_DAY_CLOSED_CODE}: The workshop is closed on ${date}.`,
+        date,
+      });
+    }
   }
 }

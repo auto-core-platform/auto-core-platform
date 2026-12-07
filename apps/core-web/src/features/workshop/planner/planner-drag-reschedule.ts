@@ -1,5 +1,5 @@
 import type { PlannerBooking } from '@/api/workshop'
-import { buildDayWindow, getEffectiveHours, type EffectiveHours } from './planner-hours'
+import { getEffectiveHours } from './planner-hours'
 import { isPastPlannerDate, isStartInPast } from './planner-past'
 import { localWallClockOnDate } from './planner-time'
 import type { components } from '@/api/generated/openapi'
@@ -40,18 +40,28 @@ export function buildDaySlotReschedule(
 export function resolveWeekSlotStartIso(
   booking: PlannerBooking,
   weekDate: string,
-  hours: EffectiveHours,
   timezone: string,
 ): string {
-  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
-    return buildDayWindow(hours, timezone, weekDate).start.toISOString()
-  }
+  // Always keep the wall-clock time: never snap the start to 00:00 (AUT-2061).
   const preservedStart = localWallClockOnDate(
     new Date(booking.scheduledStartAt),
     weekDate,
     timezone,
   )
   return preservedStart.toISOString()
+}
+
+const WEEK_SLOT_ID = /^planner-week-slot-(.+)__(\d{4}-\d{2}-\d{2})$/
+
+/** Local date of a week-grid drop target when that day is closed (weekday or holiday), else null. */
+export function plannerClosedWeekDropDate(
+  overId: string,
+  openings: WorkshopOpeningHour[],
+  holidays: PlannerHoliday[],
+): string | null {
+  const date = overId.match(WEEK_SLOT_ID)?.[2]
+  if (!date) return null
+  return getEffectiveHours(date, openings, holidays).isClosed ? date : null
 }
 
 export function resolvePlannerDragReschedule(
@@ -73,7 +83,7 @@ export function resolvePlannerDragReschedule(
     }
   }
 
-  const weekMatch = overId.match(/^planner-week-slot-(.+)__(\d{4}-\d{2}-\d{2})$/)
+  const weekMatch = overId.match(WEEK_SLOT_ID)
   if (weekMatch) {
     const [, bayId, date] = weekMatch
     if (bayId && date) {
@@ -92,13 +102,12 @@ export function buildWeekSlotReschedule(
   openings: WorkshopOpeningHour[],
   holidays: PlannerHoliday[],
   timezone: string,
-): PlannerRescheduleRequest {
-  const hours = getEffectiveHours(weekDate, openings, holidays)
-  const startIso = resolveWeekSlotStartIso(booking, weekDate, hours, timezone)
+): PlannerRescheduleRequest | null {
+  if (getEffectiveHours(weekDate, openings, holidays).isClosed) return null
   return {
     orderId: booking.orderId,
     bayId,
-    startIso,
+    startIso: resolveWeekSlotStartIso(booking, weekDate, timezone),
     durationMs: plannerBookingDurationMs(booking),
   }
 }

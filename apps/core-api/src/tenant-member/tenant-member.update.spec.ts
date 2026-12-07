@@ -97,6 +97,7 @@ describe('membership role change when the audit insert fails', () => {
     const systemPrisma = {
       tenantMember: {
         findFirst: jest.fn().mockResolvedValue(membership),
+        findUnique: jest.fn().mockResolvedValue(null),
         findFirstOrThrow: jest.fn().mockResolvedValue(committedMembership),
         update,
         count: jest.fn().mockResolvedValue(1),
@@ -105,6 +106,7 @@ describe('membership role change when the audit insert fails', () => {
       tenant: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      $executeRaw: jest.fn().mockResolvedValue(1),
       user: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'user-1',

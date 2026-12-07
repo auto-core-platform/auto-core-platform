@@ -1466,6 +1466,20 @@
         "blockedLines"
       ]
     },
+    "INVENTORY_COUNT_POSTING_NO_VALUATION": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
+    },
+    "INVENTORY_COUNT_UNCOUNTED_LINES": {
+      "public": true,
+      "params": [
+        "uncountedCount"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -1847,6 +1861,10 @@
     },
     "MANUAL_EXPIRY_AMBIGUITY": {
       "public": false,
+      "params": []
+    },
+    "MARGIN_RULE_MARKUP_REQUIRED": {
+      "public": true,
       "params": []
     },
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
@@ -3035,6 +3053,10 @@
       "public": true,
       "params": []
     },
+    "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -3046,6 +3068,13 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "estimateStatus"
+      ]
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
@@ -3092,6 +3121,10 @@
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": {
       "public": true,
       "params": []
     },
