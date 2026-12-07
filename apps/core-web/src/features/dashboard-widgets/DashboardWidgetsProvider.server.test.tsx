@@ -77,8 +77,8 @@ function installServer(initial: Record<string, Stored[]>, options: { importConfl
   return { calls, setTenant: (id: string) => (activeTenant = id) }
 }
 
-function Probe() {
-  const { widgets, addWidget, removeWidget, isLoading, isError } = useDashboardWidgets()
+function Probe({ load = true }: { load?: boolean }) {
+  const { widgets, addWidget, removeWidget, isLoading, isError } = useDashboardWidgets({ load })
   return (
     <div>
       <span data-testid="state">{isLoading ? 'loading' : isError ? 'error' : 'ready'}</span>
@@ -108,11 +108,15 @@ function Probe() {
   )
 }
 
-function renderProvider(tenantId: string | null, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderProvider(
+  tenantId: string | null,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  load = true,
+) {
   const tree = (id: string | null) => (
     <QueryClientProvider client={client}>
       <DashboardWidgetsProvider userKey="user-1" tenantId={id}>
-        <Probe />
+        <Probe load={load} />
       </DashboardWidgetsProvider>
     </QueryClientProvider>
   )
@@ -157,6 +161,7 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
 
     fireEvent.click(screen.getByText('add'))
     expect(await screen.findByText('Neu')).toBeTruthy()
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'POST')).toBe(true))
     const post = server.calls.find((c) => c.method === 'POST')
     expect(post?.url).toBe('/api/dashboard-widgets')
     expect(post?.body).toMatchObject({ name: 'Neu', sourceKey: 'workshop-orders', displayType: 'list' })
@@ -164,7 +169,7 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
 
     fireEvent.click(screen.getByText('remove Neu'))
     await waitFor(() => expect(screen.queryByText('Neu')).toBeNull())
-    expect(server.calls.some((c) => c.method === 'DELETE')).toBe(true)
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE')).toBe(true))
   })
 
   it('takes over the widgets of this browser once and clears the local copy', async () => {
@@ -211,6 +216,16 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
 
     await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('error'))
     expect(screen.queryByRole('listitem')).toBeNull()
+  })
+
+  it('an add-only consumer (list toolbar) saves the widget without requesting the list', async () => {
+    const server = installServer({ 'tenant-a': [] })
+    renderProvider('tenant-a', undefined, false)
+
+    fireEvent.click(screen.getByText('add'))
+
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(server.calls.filter((c) => c.method === 'GET' && c.url === '/api/dashboard-widgets')).toHaveLength(0)
   })
 
   it('stays on this device without an active tenant and never calls the API', async () => {

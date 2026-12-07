@@ -30,7 +30,7 @@ type AddToDashboardButtonProps = {
 export function AddToDashboardButton({ source }: AddToDashboardButtonProps) {
   const { t } = useTranslation('common')
   const location = useLocation()
-  const { addWidget } = useDashboardWidgets()
+  const { addWidget } = useDashboardWidgets({ load: false })
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState('')
   const [displayType, setDisplayType] = React.useState<DashboardWidgetDisplayType>('list')
