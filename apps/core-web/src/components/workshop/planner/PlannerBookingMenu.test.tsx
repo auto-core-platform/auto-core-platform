@@ -8,6 +8,7 @@ import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import { toast } from 'sonner'
+import * as handoverPrompt from '@/features/actions/board-handover-prompt'
 
 vi.mock('@/api/workshop')
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -102,6 +103,20 @@ describe('PlannerBookingMenu', () => {
     fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String)))
+  })
+
+  it('names the target mechanic in the handover confirmation', async () => {
+    const ask = vi.spyOn(handoverPrompt, 'askBoardHandover').mockResolvedValue(null)
+    mutateAsync.mockRejectedValueOnce({
+      data: { code: 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED' },
+    })
+    renderBlock(['workshop.board.read', 'workshop.board.assign'])
+    openMenu()
+
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+
+    await waitFor(() => expect(ask).toHaveBeenCalledWith(expect.objectContaining({ toName: 'Lukas' })))
+    ask.mockRestore()
   })
 
   it('opens the order from the menu', async () => {

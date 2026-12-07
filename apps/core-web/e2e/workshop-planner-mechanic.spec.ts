@@ -37,6 +37,8 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 async function setup(page: Page, assignStatus = 200) {
   const assigns: Array<Record<string, unknown>> = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
     route.fulfill(json({ timezone: planner.timezone, slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: planner.openings })),
   )
@@ -73,6 +75,10 @@ async function openMenu(page: Page) {
 for (const width of [375, 1280]) {
   test(`WHEN the mechanic is sick THEN the planner card menu lists absence and reassigns without leaving the planner at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
+    const problems: string[] = []
+    page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('response', (res) => res.status() >= 400 && problems.push(`http ${res.status()}: ${res.url()}`))
     const assigns = await setup(page)
     await openMenu(page)
 
@@ -88,6 +94,7 @@ for (const width of [375, 1280]) {
     await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id }])
     await expect(page).toHaveURL(/\/workshop\/planner/)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(problems).toEqual([])
     await testInfo.attach(`planner-mechanic-reassigned-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }

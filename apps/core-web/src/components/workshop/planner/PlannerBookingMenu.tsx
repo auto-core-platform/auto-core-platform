@@ -60,6 +60,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
       booking.mechanicId,
       assignBoard.mutateAsync,
       t,
+      { to: options.find((option) => option.id === mechanicId)?.name ?? null },
     )
 
   return (
@@ -103,7 +104,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
             {options.map((option) => (
               <DropdownMenuItem
                 key={option.id}
-                disabled={option.away}
+                disabled={option.away || assignBoard.isPending}
                 data-testid={`planner-mechanic-option-${option.id}`}
                 className="min-h-11 flex-col items-start gap-0 md:min-h-0"
                 onSelect={() => assign(option.id)}
@@ -125,7 +126,11 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
               </DropdownMenuItem>
             ))}
             {booking.mechanicId && (
-              <DropdownMenuItem className="min-h-11 md:min-h-0" onSelect={() => assign(null)}>
+              <DropdownMenuItem
+                disabled={assignBoard.isPending}
+                className="min-h-11 md:min-h-0"
+                onSelect={() => assign(null)}
+              >
                 {t('planner.bookingMenu.unassign')}
               </DropdownMenuItem>
             )}
