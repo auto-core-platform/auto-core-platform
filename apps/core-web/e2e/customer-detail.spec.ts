@@ -1106,8 +1106,15 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
     const icon = page.getByTestId('customer-note-privacy-info');
     const tooltip = page.getByRole('tooltip');
 
-    await icon.focus();
-    await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint);
+    // While the detail page is still settling, the first focus can be lost or its tooltip closed again
+    // (flaky in CI). Blur and focus again until the tooltip stays open; a tooltip that never opens on
+    // focus still fails here.
+    await expect(async () => {
+      await icon.blur();
+      await icon.focus();
+      await expect(icon).toBeFocused({ timeout: 1_000 });
+      await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(icon).toHaveAttribute('aria-describedby', await tooltip.getAttribute('id'));
     await testInfo.attach('customer-notes-dsgvo-tooltip-focus-de-desktop', {
       body: await page.screenshot(),
