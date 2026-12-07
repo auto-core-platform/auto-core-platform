@@ -3047,6 +3047,13 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "estimateStatus"
+      ]
+    },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,
       "params": [

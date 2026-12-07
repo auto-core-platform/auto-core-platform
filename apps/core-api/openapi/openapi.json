@@ -31053,6 +31053,11 @@
           "workshopOrderId": {
             "type": "string",
             "example": "workshop-order-id"
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
           }
         },
         "required": [
@@ -38869,6 +38874,11 @@
             "format": "uuid",
             "nullable": true,
             "description": "Warranty claim of the order this task belongs to."
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
           }
         }
       },

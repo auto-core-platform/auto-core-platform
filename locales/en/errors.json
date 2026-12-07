@@ -746,6 +746,7 @@
     "WEBHOOK_URL_NOT_ALLOWED": "The webhook URL must be a public HTTPS address.",
     "WEEKLY_REPORT_RATE_LIMIT": "Weekly report rate limit.",
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.",
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": "Estimate {{estimateNumber}} was not approved by the customer. Record the approval or continue with a reason.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "This email already belongs to a customer with another name.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "A task is already planned for this notice.",
     "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": "This notice is already closed.",

@@ -746,6 +746,7 @@
     "WEBHOOK_URL_NOT_ALLOWED": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
     "WEEKLY_REPORT_RATE_LIMIT": "Limit für Wochenbericht erreicht.",
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Intervall- und Toleranztabellen folgen WKO-Hinweisseiten; sie sind in diesem Motor nicht einzeln gegen RIS §57a geprüft.",
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": "Der Kostenvoranschlag {{estimateNumber}} wurde vom Kunden nicht freigegeben. Freigabe erfassen oder mit Begründung fortfahren.",
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",
     "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": "Der Hinweis ist bereits abgeschlossen.",
