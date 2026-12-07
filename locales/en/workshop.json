@@ -173,6 +173,9 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "loadError": {
+      "title": "Could not load board"
+    },
     "reassign": {
       "title": "Reassign",
       "hintAria": "About Reassign",

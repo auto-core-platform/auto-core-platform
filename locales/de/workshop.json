@@ -173,6 +173,9 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "loadError": {
+      "title": "Board konnte nicht geladen werden"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
