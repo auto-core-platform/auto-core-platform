@@ -341,6 +341,7 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "postFailed": "Could not post the stocktake.",
+      "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not cancel the stocktake.",
       "entryFailed": "Could not save the count."
     },

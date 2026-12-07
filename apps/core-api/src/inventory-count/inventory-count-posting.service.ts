@@ -232,49 +232,83 @@ export class InventoryCountPostingService {
     status: InventoryCountStatus,
     countNumber: string,
   ): Promise<Map<string, CountLineState>> {
+    if (status === InventoryCountStatus.POSTED) {
+      return this.postedLineStates(access, countId, countNumber);
+    }
     const states = new Map<string, CountLineState>();
-    if (
-      status !== InventoryCountStatus.COMPLETED &&
-      status !== InventoryCountStatus.POSTED
-    ) {
+    if (status !== InventoryCountStatus.COMPLETED) {
       return states;
     }
-    const { tenantId, siteId } = access;
+    // Completed counts are short-lived (posted or cancelled soon), so the
+    // movement window since the entries stays bounded. Read-only and not in
+    // one transaction: `post` recomputes under lock, this is display only.
     const inputs = await this.loadPostingInputs(
       this.prisma,
-      tenantId,
+      access.tenantId,
       countId,
-      siteId,
+      access.siteId,
       false,
     );
-    const booked =
-      status === InventoryCountStatus.POSTED
-        ? await this.prisma.inventoryTransaction.groupBy({
-            by: ['item_id', 'location_id'],
-            where: {
-              tenant_id: tenantId,
-              site_id: siteId,
-              type: TransactionType.ADJUSTMENT,
-              reason: INVENTORY_COUNT_REASON,
-              reference_id: countNumber,
-            },
-            _sum: { quantity: true },
-          })
-        : [];
+    for (const input of inputs) {
+      states.set(input.lineId, {
+        onHandAtCount: input.onHandAtCount,
+        difference: input.countedQty.sub(input.onHandAtCount),
+      });
+    }
+    return states;
+  }
+
+  /**
+   * A posted count is fixed: the booked difference is the sum of its own
+   * adjustments, and on-hand at count is counted minus that difference. No scan
+   * of the movements since the count, however old it is.
+   */
+  private async postedLineStates(
+    access: CountAccess,
+    countId: string,
+    countNumber: string,
+  ): Promise<Map<string, CountLineState>> {
+    const { tenantId, siteId } = access;
+    const [lines, booked] = await Promise.all([
+      this.prisma.inventoryCountLine.findMany({
+        where: {
+          tenant_id: tenantId,
+          count_id: countId,
+          counted_qty: { not: null },
+        },
+        select: {
+          id: true,
+          catalog_item_id: true,
+          location_id: true,
+          counted_qty: true,
+        },
+      }),
+      this.prisma.inventoryTransaction.groupBy({
+        by: ['item_id', 'location_id'],
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          type: TransactionType.ADJUSTMENT,
+          reason: INVENTORY_COUNT_REASON,
+          reference_id: countNumber,
+        },
+        _sum: { quantity: true },
+      }),
+    ]);
     const bookedByKey = new Map(
       booked.map((row) => [
         `${row.item_id}|${row.location_id}`,
         row._sum.quantity ?? new Decimal(0),
       ]),
     );
-    for (const input of inputs) {
-      states.set(input.lineId, {
-        onHandAtCount: input.onHandAtCount,
-        difference:
-          status === InventoryCountStatus.POSTED
-            ? (bookedByKey.get(`${input.itemId}|${input.locationId}`) ??
-              new Decimal(0))
-            : input.countedQty.sub(input.onHandAtCount),
+    const states = new Map<string, CountLineState>();
+    for (const line of lines) {
+      const difference =
+        bookedByKey.get(`${line.catalog_item_id}|${line.location_id}`) ??
+        new Decimal(0);
+      states.set(line.id, {
+        onHandAtCount: (line.counted_qty ?? new Decimal(0)).sub(difference),
+        difference,
       });
     }
     return states;

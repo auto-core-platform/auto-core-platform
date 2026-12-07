@@ -102,17 +102,15 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
         </p>
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
           testId="inventory-count-expected"
         />
-        <Stat
-          label={t('inventoryCounts.detail.onHandAtCount')}
-          value={line.onHandAtCount == null ? dash : formatNumber(line.onHandAtCount)}
-          testId="inventory-count-on-hand"
-        />
+        {line.onHandAtCount == null ? null : (
+          <Stat label={t('inventoryCounts.detail.onHandAtCount')} value={formatNumber(line.onHandAtCount)} testId="inventory-count-on-hand" />
+        )}
         <Stat label={t('inventoryCounts.detail.counted')} value={line.countedQty == null ? dash : formatNumber(line.countedQty)} />
         <Stat
           label={t('inventoryCounts.detail.difference')}

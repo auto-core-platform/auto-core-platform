@@ -64,7 +64,7 @@ export function useInventoryCountPostingPreview(countId: string, enabled: boolea
     gcTime: 0,
     queryFn: async () => {
       const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/posting-preview`)
-      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.detailLoadFailed'))
+      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.postPreviewFailed'))
       return (await response.json()) as InventoryCountPostingPreview
     },
   })

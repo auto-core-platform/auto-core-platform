@@ -304,17 +304,11 @@ describe('Inventory count (e2e)', () => {
     expect((await stockRow()).quantity_on_hand.toString()).toBe('8');
   });
 
-  it('AUT-2112: the preview is stock.adjust only and scoped to the active site', async () => {
+  it('AUT-2112: the preview is stock.adjust only', async () => {
     const completed = await countedAndCompleted(8);
     const sales = await memberBearer(TenantMemberRole.SALES);
 
     await preview(completed.id, 403, sales);
-    await http()
-      .get(
-        '/api/inventory-counts/00000000-0000-4000-8000-000000000000/posting-preview',
-      )
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(404);
   });
 
   it('scenario 3: a recount keeps both entries and the line shows the latest', async () => {
@@ -682,7 +676,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
-  it('answers 404 and changes nothing for a count of another site on open, cancel, complete and post', async () => {
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post and preview', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -718,6 +712,7 @@ describe('Inventory count (e2e)', () => {
     await act(foreign[0].id, 'cancel', 404);
     await act(foreign[1].id, 'complete', 404);
     await act(foreign[2].id, 'post', 404);
+    await preview(foreign[2].id, 404);
 
     const after = await tenantPrisma.inventoryCount.findMany({
       where: { site_id: otherSite.id },

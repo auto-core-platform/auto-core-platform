@@ -219,6 +219,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await mockCounts(page, countIn('POSTED', { lines: [booked], lineCount: 1, countedLineCount: 1 }))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await expect(page.getByTestId('inventory-count-difference').first()).toHaveText('-4')
+    await page.getByTestId('inventory-count-difference').first().scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-posted-booked-difference-de-375')
 
     await mockCounts(page, countIn('COMPLETED'), { preview: 'fail' })
