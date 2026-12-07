@@ -1863,6 +1863,10 @@
       "public": false,
       "params": []
     },
+    "MARGIN_RULE_MARKUP_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
       "public": false,
       "params": []
@@ -3040,6 +3044,10 @@
       "params": []
     },
     "WEBHOOK_ENDPOINT_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_EVENT_TYPE_UNKNOWN": {
       "public": true,
       "params": []
     },

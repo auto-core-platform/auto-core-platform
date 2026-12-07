@@ -10,6 +10,10 @@ import { assertTenantAdmin } from '../site/site.authorization.js';
 import type { CreateMarginRuleDto } from './dto/create-margin-rule.dto.js';
 import type { UpdateMarginRuleDto } from './dto/update-margin-rule.dto.js';
 import {
+  assertMarkupOrRrp,
+  assertMarkupOrRrpOnUpdate,
+} from './margin-rule.validation.js';
+import {
   type MarginRuleResponseDto,
   type PriceJumpThresholdResponseDto,
   type UpdatePriceJumpThresholdDto,
@@ -66,6 +70,8 @@ export class MarginRuleService {
     ) {
       throw new BadRequestException('cost_min cannot be greater than cost_max');
     }
+
+    assertMarkupOrRrp(dto.markup_percent, dto.use_supplier_rrp ?? false);
 
     if (dto.brand_id != null) {
       const brand = await this.prisma.brand.findFirst({
@@ -178,6 +184,8 @@ export class MarginRuleService {
     ) {
       throw new BadRequestException('cost_min cannot be greater than cost_max');
     }
+
+    assertMarkupOrRrpOnUpdate(dto, existing);
 
     const updated = await this.prisma.marginRule.update({
       where: { id },
