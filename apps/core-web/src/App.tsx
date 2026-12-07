@@ -33,7 +33,7 @@ import { AdminPhoneNav } from '@/components/navigation/AdminPhoneNav'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
 import { useSidebarOpen } from '@/components/navigation/sidebar-state'
-import { useGlobalSearchPreload, useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
+import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
@@ -70,9 +70,9 @@ import LoginPage from '@/pages/LoginPage'
 import { PlatformOnlyShell } from '@/components/shell/PlatformOnlyShell'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 
-const loadGlobalSearch = () =>
-  import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch }))
-const GlobalSearch = React.lazy(loadGlobalSearch)
+const GlobalSearch = React.lazy(() =>
+  import('@/components/GlobalSearch').then((m) => ({ default: m.GlobalSearch })),
+)
 const LandingDemoEmailLinkCompletionPage = React.lazy(
   () => import('@/pages/LandingDemoEmailLinkCompletionPage'),
 )
@@ -142,7 +142,6 @@ function GlobalSearchHost({
   onOpenChange: (open: boolean) => void
 }) {
   const typedAhead = useGlobalSearchTypeAhead(open)
-  useGlobalSearchPreload(loadGlobalSearch)
   if (!open) return null
   return (
     <React.Suspense fallback={null}>
