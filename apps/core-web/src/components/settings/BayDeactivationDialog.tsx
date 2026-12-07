@@ -32,7 +32,7 @@ export function BayDeactivationDialog({ request, onConfirm, onCancel }: BayDeact
           <AlertDialogTitle>{t('bays.deactivate.title')}</AlertDialogTitle>
           <AlertDialogDescription>
             {request
-              ? t('bays.deactivate.description', { count: request.openOrders, name: request.name })
+              ? t('bays.deactivate.openOrders', { count: request.openOrders, name: request.name })
               : null}
           </AlertDialogDescription>
         </AlertDialogHeader>

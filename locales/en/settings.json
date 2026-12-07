@@ -1022,8 +1022,8 @@
     },
     "deactivate": {
       "title": "Deactivate bay?",
-      "description_one": "{{count}} open order on {{name}}. Reschedule first?",
-      "description_other": "{{count}} open orders on {{name}}. Reschedule first?",
+      "openOrders_one": "{{count}} open order on {{name}}. Reschedule first?",
+      "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
     }
