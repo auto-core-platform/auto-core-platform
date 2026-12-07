@@ -655,7 +655,7 @@
   "SITE_DEACTIVATION_BLOCKED": "Deaktivieren nicht möglich: offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge vorhanden.",
   "LEAVE_OVERLAP": "Überschneidet sich mit Urlaub {{startOn}} – {{endOn}}.",
   "LEAVE_INSUFFICIENT_BALANCE": "Zu wenig Resturlaub: {{requestedHours}} Std. nötig, {{remainingHours}} Std. frei.",
-  "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, Fehlmenge {{missing}}, verfügbar {{available}}.",
+  "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, {{pickable}} verfügbar.",
   "VENDOR_HAS_LINKED_RECORDS": "Lieferant kann nicht gelöscht werden. Verknüpft – Bestellungen: {{purchaseOrders}}, Eingangsrechnungen: {{purchaseInvoices}}, Fahrzeugankäufe: {{vehiclePurchases}}, Artikelzuordnungen: {{vendorArticles}}.",
   "VEHICLE_ALREADY_EXISTS": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",

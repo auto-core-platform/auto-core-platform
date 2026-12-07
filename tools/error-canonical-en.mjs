@@ -437,7 +437,7 @@ export const CANONICAL_EN_MESSAGES = {
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   PICK_STOCK_SHORTAGE:
-    '{{itemNo}}: {{requested}} needed, short by {{missing}}, available {{available}}.',
+    '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:

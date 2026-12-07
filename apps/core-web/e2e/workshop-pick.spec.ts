@@ -595,8 +595,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const expectedMessage = deErrorCode('PICK_STOCK_SHORTAGE')
       .replace('{{itemNo}}', '06J-115-403-Q')
       .replace('{{requested}}', '2')
-      .replace('{{missing}}', '1')
-      .replace('{{available}}', '0');
+      .replace('{{pickable}}', '1');
     const rowAlert = page.getByRole('alert').filter({ hasText: expectedMessage });
     await expect(rowAlert).toBeVisible();
     await expect(
