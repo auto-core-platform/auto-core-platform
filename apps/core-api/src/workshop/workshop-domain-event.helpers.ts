@@ -180,3 +180,20 @@ export async function appendWorkshopOrderRescheduledIfMoved(
     await appendWorkshopOrderRescheduledDomainEvent(tx, store, input);
   }
 }
+
+/** domain_events.site_id is required: an order without a site changes status silently. */
+export async function appendWorkshopOrderStatusChangedIfSited(
+  tx: DomainEventTxClient,
+  store: DomainEventStoreService,
+  input: Omit<
+    Parameters<typeof appendWorkshopOrderStatusChangedDomainEvent>[2],
+    'siteId'
+  > & { siteId: string | null | undefined },
+): Promise<void> {
+  if (input.siteId) {
+    await appendWorkshopOrderStatusChangedDomainEvent(tx, store, {
+      ...input,
+      siteId: input.siteId,
+    });
+  }
+}

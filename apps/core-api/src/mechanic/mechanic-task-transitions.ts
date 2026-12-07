@@ -1,5 +1,8 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
+import {
+  appendWorkshopOrderStatusChangedDomainEvent,
+  appendWorkshopOrderStatusChangedIfSited,
+} from '../workshop/workshop-domain-event.helpers.js';
 import { ConflictException } from '@nestjs/common';
 import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import {
@@ -317,19 +320,13 @@ export async function completeLaborAndTask(
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
     if (completed.count > 0) {
-      if (params.siteId) {
-        await appendWorkshopOrderStatusChangedDomainEvent(
-          tx,
-          domainEventStore,
-          {
-            tenantId,
-            siteId: params.siteId,
-            orderId,
-            fromStatus: WorkshopOrderStatus.IN_PROGRESS,
-            toStatus: WorkshopOrderStatus.COMPLETED,
-          },
-        );
-      }
+      await appendWorkshopOrderStatusChangedIfSited(tx, domainEventStore, {
+        tenantId,
+        siteId: params.siteId,
+        orderId,
+        fromStatus: WorkshopOrderStatus.IN_PROGRESS,
+        toStatus: WorkshopOrderStatus.COMPLETED,
+      });
       await vehicleLedger.completeStockPrep(
         tx,
         tenantId,
