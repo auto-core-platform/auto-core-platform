@@ -155,13 +155,8 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   if (isError && widgets.length === 0) {
     return (
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-3 pt-6">
-          <p role="alert" className="text-sm text-destructive">
-            {t('dashboard.widgetsLoadFailed')}
-          </p>
-          <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={reload}>
-            {t('dashboard.retry')}
-          </Button>
+        <CardContent className="pt-6">
+          <DashboardCardError showPlaceholder={false} message={t('dashboard.widgetsLoadFailed')} onRetry={() => reload?.()} />
         </CardContent>
       </Card>
     )

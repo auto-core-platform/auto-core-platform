@@ -157,7 +157,7 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
 
     const failure = phone.page.getByRole('alert').filter({ hasText: DE_COMMON.dashboard.widgetsLoadFailed })
     await expect(failure).toBeVisible()
-    const retry = failure.locator('..').getByRole('button', { name: DE_COMMON.dashboard.retry })
+    const retry = failure.getByRole('button', { name: DE_COMMON.dashboard.retry })
     expect((await retry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await attachScreenshot(phone.page, testInfo, 'aut-1256-dashboard-load-error-de-375')
 
