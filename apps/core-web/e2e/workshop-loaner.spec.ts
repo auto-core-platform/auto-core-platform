@@ -554,7 +554,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const customer = createMockCustomer({ id: 'cust-pilot', first_name: 'Max', last_name: 'Mustermann' })
-        await setupLoanerRoutes(page)
+      await setupLoanerRoutes(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
         if (route.request().method() !== 'POST') {
           await route.fallback()
@@ -696,10 +696,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
-    // Only the intended 500 (and its browser console echo) may appear.
-    expect(
-      errors.filter((entry) => !entry.startsWith('500: ') && !entry.includes('status of 500')),
-    ).toEqual([])
+    // Only the intended availability 500 (and its browser console echo) may appear.
+    const isIntended500 = (entry: string) =>
+      (entry.startsWith('500: ') && entry.includes('/api/workshop/loaner-vehicles/availability')) ||
+      entry.includes('status of 500')
+    expect(errors.filter((entry) => !isIntended500(entry))).toEqual([])
   })
 
   test('hand-over on a vehicle still on loan names the cause (AUT-1995)', async ({ page }, testInfo) => {
