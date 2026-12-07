@@ -32,9 +32,8 @@ const VISIBLE_BOOKINGS = 2
 
 function weekCellTone(isPast: boolean, isOver: boolean, isClosed: boolean): string {
   if (isPast) return 'bg-muted text-muted-foreground'
-  if (isClosed) return isOver ? 'bg-muted/50 cursor-not-allowed' : 'bg-muted/50'
   if (isOver) return 'bg-muted'
-  return 'bg-card hover:bg-muted/50'
+  return isClosed ? 'bg-muted/50' : 'bg-card hover:bg-muted/50'
 }
 
 function WeekCellNote({ isPast, hours }: { isPast: boolean; hours: EffectiveHours }) {
