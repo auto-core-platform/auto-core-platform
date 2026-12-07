@@ -22,6 +22,7 @@ import type {
   AddInventoryCountLinesDto,
   CompleteInventoryCountDto,
   CreateInventoryCountDto,
+  RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
 import type {
@@ -365,8 +366,61 @@ export class InventoryCountService {
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
         completed_at: new Date(),
       });
+      // Lines sent back but not recounted lose the mark, so the reviewer can ask for them again.
+      await tx.inventoryCountLine.updateMany({
+        where: {
+          count_id: id,
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          recount_requested: true,
+        },
+        data: { recount_requested: false },
+      });
       await this.auditCount(tx, id, 'inventory_count.complete', {
         uncountedAsZeroCount: uncounted.length,
+      });
+    });
+    return this.load(this.prisma, access, id);
+  }
+
+  /**
+   * Review step: sends the chosen lines back for a recount. The count returns to COUNTING, earlier entries stay,
+   * the counters' "finished" marks are cleared so they can report again.
+   */
+  async requestRecount(
+    id: string,
+    dto: RequestInventoryRecountDto,
+  ): Promise<InventoryCountResponseDto> {
+    const access = await this.access();
+    const lineIds = [...new Set(dto.lineIds)];
+    await this.prisma.$transaction(async (tx) => {
+      const found = await tx.inventoryCountLine.count({
+        where: {
+          id: { in: lineIds },
+          count_id: id,
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+        },
+      });
+      if (found !== lineIds.length) {
+        throw new BadRequestException(
+          'Every line must belong to this inventory count.',
+        );
+      }
+      await transitionInventoryCount(tx, access, id, [COMPLETED], COUNTING, {
+        completed_at: null,
+        finished_counter_ids: [],
+      });
+      await tx.inventoryCountLine.updateMany({
+        where: {
+          id: { in: lineIds },
+          count_id: id,
+          tenant_id: access.tenantId,
+        },
+        data: { recount_requested: true },
+      });
+      await this.auditCount(tx, id, 'inventory_count.recount_request', {
+        lineIds,
       });
     });
     return this.load(this.prisma, access, id);

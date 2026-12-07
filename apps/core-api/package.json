@@ -143,9 +143,11 @@
         "ts-jest",
         {
           "useESM": true,
+          "diagnostics": false,
           "tsconfig": {
             "rootDir": ".",
-            "module": "ESNext"
+            "module": "ESNext",
+            "isolatedModules": true
           }
         }
       ]

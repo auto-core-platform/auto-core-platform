@@ -5,7 +5,7 @@ import { fetchWithAuth } from './client'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useCursorList } from './cursor-list'
+import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { buildDataTableUrl, resolveListSearch } from './data-table-query'
 import type { components } from './generated/openapi'
@@ -56,6 +56,10 @@ export const vehicleStockKeys = {
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,
   due: (days: 30 | 60 | 90) => ['vehicle-gewaehrleistung', 'due', days] as const,
+  /** Cursor chain, separate from the unpaged list so one mode never restarts the other. */
+  cursorLists: () => [...vehicleGewaehrleistungKeys.all, 'cursor'] as const,
+  cursorList: (params: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.cursorLists(), params] as const,
+  cappedCount: (filters: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.all, 'capped-count', filters] as const,
 }
 
 type GewaehrleistungDueResponse = components['schemas']['GewaehrleistungDueListResponseDto']
@@ -64,9 +68,10 @@ type CreateVehicleSaleDto = components['schemas']['CreateVehicleSaleDto']
 type PatchVehicleSaleDto = components['schemas']['PatchVehicleSaleDto']
 export type VehicleSaleTradeInInput = components['schemas']['UpsertVehicleSaleTradeInDto']
 
-export function useGewaehrleistungDueList(days: 30 | 60 | 90) {
+export function useGewaehrleistungDueList(days: 30 | 60 | 90, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<GewaehrleistungDueResponse>({
     queryKey: vehicleGewaehrleistungKeys.due(days),
+    enabled,
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=${days}`)
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')

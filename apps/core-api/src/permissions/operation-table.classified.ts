@@ -8,6 +8,10 @@ import {
 } from './operation-helpers.js';
 import type { OperationTable } from './operation-types.js';
 
+/** Push is open to mechanic-mode sessions (AUT-2212). */
+const PUSH_READ_ROLES = [...BACK_OFFICE_DEMO_ACCOUNTING, 'TECH'] as const;
+const PUSH_WRITE_ROLES = [...BACK_OFFICE_ACCOUNTING, 'TECH'] as const;
+
 export const CLASSIFIED_OPERATIONS: OperationTable = {
   'AppController.getHello': classified(
     'session',
@@ -66,30 +70,30 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'PushController.listDevices': classified(
     'session',
     'Own push devices of the signed-in user.',
-    BACK_OFFICE_DEMO_ACCOUNTING,
+    PUSH_READ_ROLES,
   ),
   'PushController.registerDevice': ownSession(
     'Own push devices of the signed-in user.',
-    BACK_OFFICE_ACCOUNTING,
+    PUSH_WRITE_ROLES,
   ),
   'PushController.revokeDevice': ownSession(
     'Own push devices of the signed-in user.',
-    BACK_OFFICE_ACCOUNTING,
+    PUSH_WRITE_ROLES,
   ),
   'PushController.getPreferences': classified(
     'session',
     'Own push preferences of the signed-in user.',
-    BACK_OFFICE_DEMO_ACCOUNTING,
+    PUSH_READ_ROLES,
   ),
   'PushController.updatePreferences': classified(
     'session',
     'Own push preferences of the signed-in user.',
-    BACK_OFFICE_ACCOUNTING,
+    PUSH_WRITE_ROLES,
   ),
   'PushController.sendTest': classified(
     'session',
     'Test push to the own devices.',
-    BACK_OFFICE_ACCOUNTING,
+    PUSH_WRITE_ROLES,
   ),
   'PlatformAdminController.findAll': classified(
     'platform_admin',
