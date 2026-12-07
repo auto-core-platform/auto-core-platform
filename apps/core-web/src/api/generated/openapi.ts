@@ -9541,6 +9541,8 @@ export interface components {
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
+            /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -11703,6 +11705,8 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -15382,8 +15386,13 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
@@ -18805,8 +18814,12 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
                 search?: string;
+                /** @description Sort direction (default: desc) */
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field (default: occurredAt) */
+                sortField?: "occurredAt" | "action" | "entityType" | "entityId";
                 /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };

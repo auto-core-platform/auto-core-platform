@@ -11,6 +11,7 @@ import {
   InventoryCountScope,
   InventoryCountStatus,
   Prisma,
+  StockAdjustmentReason,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -34,11 +35,18 @@ import {
   recordZeroEntries,
 } from './inventory-count-entry.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
-import { InventoryCountPostingService } from './inventory-count-posting.service.js';
+import { InventoryCountCostService } from './inventory-count-cost.service.js';
+import {
+  InventoryCountPostingService,
+  type CountLineState,
+} from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
 import {
   INVENTORY_COUNT_INCLUDE,
+  lineCostKey,
   serializeInventoryCount,
+  type InventoryCountWithLines,
+  type LineCostByKey,
 } from './inventory-count-serializer.js';
 import {
   invalidCountState,
@@ -79,6 +87,8 @@ export class InventoryCountService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(InventoryCountPostingService)
     private readonly posting: InventoryCountPostingService,
+    @Inject(InventoryCountCostService)
+    private readonly costs: InventoryCountCostService,
   ) {}
 
   async list(): Promise<InventoryCountResponseDto[]> {
@@ -476,7 +486,12 @@ export class InventoryCountService {
       count.status,
       count.count_number,
     );
-    return serializeInventoryCount(count, undefined, states);
+    return serializeInventoryCount(
+      count,
+      undefined,
+      states,
+      await this.lineCosts(client, access, count, states),
+    );
   }
 
   async postingPreview(id: string): Promise<InventoryCountPostingPreviewDto> {
@@ -485,6 +500,76 @@ export class InventoryCountService {
       positionCount: preview.positionCount,
       totalValue: preview.totalValue.toString(),
     };
+  }
+
+  /** Posted counts show what was booked, completed counts what posting would book now (lines it books a difference for only); other states show no value. */
+  private async lineCosts(
+    client: Prisma.TransactionClient | PrismaService,
+    access: CountAccess,
+    count: InventoryCountWithLines,
+    states: ReadonlyMap<string, CountLineState>,
+  ): Promise<LineCostByKey> {
+    if (count.status === InventoryCountStatus.POSTED) {
+      const booked = await client.inventoryTransaction.findMany({
+        where: {
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          reference_id: count.count_number,
+          reason: StockAdjustmentReason.INVENTORY_COUNT,
+          cost_basis: { not: null },
+          value_source: { not: null },
+        },
+        select: {
+          item_id: true,
+          location_id: true,
+          cost_basis: true,
+          value_source: true,
+        },
+      });
+      return new Map(
+        booked.flatMap((row) =>
+          row.cost_basis && row.value_source
+            ? [
+                [
+                  lineCostKey(row.item_id, row.location_id),
+                  {
+                    unitCost: row.cost_basis.toString(),
+                    valueSource: row.value_source,
+                  },
+                ] as const,
+              ]
+            : [],
+        ),
+      );
+    }
+    if (count.status !== InventoryCountStatus.COMPLETED) {
+      return new Map();
+    }
+    const differing = count.lines.filter(
+      (line) => !(states.get(line.id)?.difference.isZero() ?? true),
+    );
+    const resolved = await this.costs.resolve(
+      client,
+      access.tenantId,
+      access.siteId,
+      differing.map((line) => line.catalog_item_id),
+    );
+    return new Map(
+      differing.flatMap((line) => {
+        const cost = resolved.get(line.catalog_item_id);
+        return cost
+          ? [
+              [
+                lineCostKey(line.catalog_item_id, line.location_id),
+                {
+                  unitCost: cost.unitCost.toString(),
+                  valueSource: cost.valueSource,
+                },
+              ] as const,
+            ]
+          : [];
+      }),
+    );
   }
 
   private async requireStatus(

@@ -325,13 +325,20 @@
       "pageOf": "Seite {{page}} von {{total}}",
       "requestRecount": "Nachzählen anfordern",
       "requestRecountAria": "Nachzählen anfordern: {{sku}} in {{location}}",
-      "recountBadge": "Nachzählung angefordert"
+      "recountBadge": "Nachzählung angefordert",
+      "unvalued": "Ohne Wert",
+      "valueSource": {
+        "AVG": "Ø-EK",
+        "LAST_EK": "Letzter EK",
+        "MANUAL": "Manuell"
+      }
     },
     "post": {
       "title": "Differenzen buchen",
       "blocked": "Nichts gebucht. Bestand fiele unter Reserviert:",
       "summary_one": "{{count}} Position mit Differenz, Wert {{value}}.",
       "summary_other": "{{count}} Positionen mit Differenz, Wert {{value}}.",
+      "blockedNoValuation": "Nicht buchbar. Kein Ø- oder letzter EK für:",
       "uncounted_one": "{{count}} Position ungezählt, sie wird nicht gebucht.",
       "uncounted_other": "{{count}} Positionen ungezählt, sie werden nicht gebucht."
     },

@@ -102,7 +102,10 @@ describe('InvoicesController', () => {
       });
 
       expect(result).toBe(mockInvoice);
-      expect(invoicesService.createDraftInvoice).toHaveBeenCalledWith('wo-456');
+      expect(invoicesService.createDraftInvoice).toHaveBeenCalledWith(
+        'wo-456',
+        undefined,
+      );
     });
   });
 

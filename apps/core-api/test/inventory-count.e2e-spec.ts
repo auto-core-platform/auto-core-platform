@@ -30,6 +30,8 @@ type CountBody = {
   lines: {
     id: string;
     sku: string;
+    unitCost: string | null;
+    unitCostSource: string | null;
     expectedQtySnapshot: string | null;
     onHandAtCount: string | null;
     bookingDifference: string | null;
@@ -249,6 +251,96 @@ describe('Inventory count (e2e)', () => {
       },
       { userId: testTenant.firebaseUid, activeSiteId: siteId },
     );
+  });
+
+  it('AUT-2113: the difference is booked with cost_basis and value_source, and the line shows exactly that value', async () => {
+    const completed = await countedAndCompleted(8);
+    const preview = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((preview.body as CountBody).lines[0]).toMatchObject({
+      unitCost: '4.5',
+      unitCostSource: 'AVG',
+    });
+
+    await act(completed.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].cost_basis?.toString()).toBe('4.5');
+    expect(rows[0].value_source).toBe('AVG');
+    const posted = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((posted.body as CountBody).lines[0]).toMatchObject({
+      unitCost: '4.5',
+      unitCostSource: 'AVG',
+    });
+  });
+
+  it('AUT-2113: a plus difference is booked with cost_basis and value_source and enters the average valuation', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 12);
+    await act(created.id, 'complete', 200);
+    const valuation = () =>
+      createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryValuation.findFirstOrThrow({
+        where: { catalog_item_id: itemId },
+      });
+    const before = await valuation();
+
+    await act(created.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('2');
+    expect(rows[0].cost_basis?.toString()).toBe('4.5');
+    expect(rows[0].value_source).toBe('AVG');
+    const after = await valuation();
+    expect(Number(after.valued_quantity)).toBe(
+      Number(before.valued_quantity) + 2,
+    );
+    expect(Number(after.average_unit_cost)).toBe(4.5);
+  });
+
+  it('AUT-2113: an article without average or last cost refuses posting with INVENTORY_COUNT_POSTING_NO_VALUATION and books nothing', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    await tenantPrisma.catalogItem.update({
+      where: { id: itemId },
+      data: { cost_price: null },
+    });
+    await tenantPrisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: binId,
+        quantity_on_hand: 10,
+      },
+    });
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 8);
+    await act(created.id, 'complete', 200);
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_POSTING_NO_VALUATION',
+      sku: 'COUNT-PART-001',
+      locationCode: 'BIN-COUNT-1',
+    });
+    expect(await countAdjustments()).toHaveLength(0);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('10');
   });
 
   it('scenario 2: 3 received after the entry and before posting, posting still writes -2', async () => {

@@ -1446,7 +1446,11 @@
       "pdfFailed": "PDF generation failed"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
-    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines)."
+    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "orderClosedNote": {
+      "invoiced": "Order invoiced – estimate can no longer be sent",
+      "completed": "Order completed – estimate can no longer be sent"
+    }
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",
@@ -2038,6 +2042,21 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed"
+  },
+  "estimateGate": {
+    "title": "Estimate {{number}} not approved",
+    "recordApproval": "Record approval",
+    "proceedWithoutApproval": "Continue without approval",
+    "confirmProceed": "Continue",
+    "cancel": "Cancel",
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "Why without approval?",
+    "status": {
+      "DRAFT": "Draft – not sent yet",
+      "SENT": "Sent – awaiting customer",
+      "DECLINED": "Declined by the customer",
+      "EXPIRED": "Expired"
+    }
   },
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",

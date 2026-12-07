@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { InventoryCountScope, InventoryCountStatus } from '@prisma/client';
+import {
+  InventoryCountScope,
+  InventoryCountStatus,
+  StockAdjustmentValueSource,
+} from '@prisma/client';
 
 export class InventoryCountEntryResponseDto {
   @ApiProperty() id!: string;
@@ -30,9 +34,16 @@ export class InventoryCountLineResponseDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'Catalog cost price; values the difference.',
+    description:
+      'Unit value the difference is booked at (posted: was booked at); null without a valuation basis.',
   })
   unitCost!: string | null;
+  @ApiPropertyOptional({
+    enum: StockAdjustmentValueSource,
+    nullable: true,
+    description: 'Source of unitCost: average cost (AVG) or last EK (LAST_EK).',
+  })
+  unitCostSource!: StockAdjustmentValueSource | null;
   @ApiProperty() addedOnScanner!: boolean;
   @ApiProperty({
     description: 'A reviewer asked for this line to be counted again.',
