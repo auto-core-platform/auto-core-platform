@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { EmployeeRole, WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -26,11 +27,109 @@ export type BookedWindow = {
   end: Date;
 };
 
+/** Tolerance for "now" so a slot starting right now stays bookable (AUT-2062). */
+const PAST_START_TOLERANCE_MS = 15 * 60 * 1000;
+
 const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+function assertStartNotInPast(start: Date, allowed?: boolean): void {
+  if (!allowed && start.getTime() < Date.now() - PAST_START_TOLERANCE_MS) {
+    throw new UnprocessableEntityException({
+      code: 'SCHEDULE_START_IN_PAST',
+      message:
+        'The scheduled start lies in the past. Pick a time from now on, or confirm a retroactive entry.',
+    });
+  }
+}
+
+function isSameInstant(a: Date | null, b: Date): boolean {
+  return a !== null && a.getTime() === b.getTime();
+}
+
+type RescheduleExisting = {
+  vehicle_id: string;
+  bay_id: string | null;
+  mechanic_id: string | null;
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+  status: WorkshopOrderStatus;
+};
+
+type RescheduleChange = {
+  bayId?: string;
+  mechanicId?: string | null;
+  scheduledStartAt?: string;
+  scheduledEndAt?: string;
+};
+
+/** Validates a SCHEDULED booking request and returns its window (no past starts unless allowed). */
+function parseBookingWindow(dto: CreateWorkshopOrderDto) {
+  if (dto.status !== WorkshopOrderStatus.SCHEDULED) {
+    throw new BadRequestException('assertCanBook is for SCHEDULED orders');
+  }
+  if (!dto.bayId || !dto.scheduledStartAt || !dto.scheduledEndAt) {
+    throw new BadRequestException(
+      'SCHEDULED orders require bayId, scheduledStartAt, and scheduledEndAt',
+    );
+  }
+
+  const start = new Date(dto.scheduledStartAt);
+  const end = new Date(dto.scheduledEndAt);
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    end <= start
+  ) {
+    throw new BadRequestException(
+      'scheduledEndAt must be after scheduledStartAt',
+    );
+  }
+
+  assertStartNotInPast(start, dto.allowPastStart);
+  return { bayId: dto.bayId, start, end };
+}
+
+function assertReschedulable(status: WorkshopOrderStatus): void {
+  if (
+    status !== WorkshopOrderStatus.SCHEDULED &&
+    status !== WorkshopOrderStatus.INTAKE
+  ) {
+    throw new BadRequestException(
+      'Schedule changes are allowed only for SCHEDULED or INTAKE orders',
+    );
+  }
+}
+
+/** Merges the patch over the stored schedule and validates that a full window results. */
+function resolveRescheduleTarget(
+  existing: RescheduleExisting,
+  dto: RescheduleChange,
+) {
+  assertReschedulable(existing.status);
+
+  const bayId = dto.bayId ?? existing.bay_id;
+  const start = dto.scheduledStartAt
+    ? new Date(dto.scheduledStartAt)
+    : existing.scheduled_start_at;
+  const end = dto.scheduledEndAt
+    ? new Date(dto.scheduledEndAt)
+    : existing.scheduled_end_at;
+
+  if (!bayId || !start || !end) {
+    throw new BadRequestException(
+      'Reschedule requires bayId, scheduledStartAt, and scheduledEndAt',
+    );
+  }
+
+  const mechanicId =
+    dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
+
+  return { bayId, start, end, mechanicId };
+}
 
 @Injectable()
 export class WorkshopScheduleService {
@@ -47,33 +146,14 @@ export class WorkshopScheduleService {
     excludeOrderId?: string,
     tx?: Prisma.TransactionClient,
   ): Promise<BookedWindow> {
-    if (dto.status !== WorkshopOrderStatus.SCHEDULED) {
-      throw new BadRequestException('assertCanBook is for SCHEDULED orders');
-    }
-    if (!dto.bayId || !dto.scheduledStartAt || !dto.scheduledEndAt) {
-      throw new BadRequestException(
-        'SCHEDULED orders require bayId, scheduledStartAt, and scheduledEndAt',
-      );
-    }
-
-    const start = new Date(dto.scheduledStartAt);
-    const end = new Date(dto.scheduledEndAt);
-    if (
-      Number.isNaN(start.getTime()) ||
-      Number.isNaN(end.getTime()) ||
-      end <= start
-    ) {
-      throw new BadRequestException(
-        'scheduledEndAt must be after scheduledStartAt',
-      );
-    }
+    const { bayId, start, end } = parseBookingWindow(dto);
 
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const db = tx ?? this.prisma;
     const locked = await db.bay.updateMany({
       where: {
-        id: dto.bayId,
+        id: bayId,
         tenant_id: tenantId,
         site_id: siteId,
         is_active: true,
@@ -81,7 +161,7 @@ export class WorkshopScheduleService {
       data: { updatedAt: new Date() },
     });
     if (locked.count === 0) {
-      throw new NotFoundException(`Bay ${dto.bayId} not found`);
+      throw new NotFoundException(`Bay ${bayId} not found`);
     }
 
     const mechanicId: string | null = dto.mechanicId ?? null;
@@ -105,13 +185,13 @@ export class WorkshopScheduleService {
       db,
       tenantId,
       siteId,
-      bayId: dto.bayId,
+      bayId,
       start,
       end,
       excludeOrderId,
     });
 
-    return { bayId: dto.bayId, mechanicId, start, end };
+    return { bayId, mechanicId, start, end };
   }
 
   /**
@@ -285,34 +365,14 @@ export class WorkshopScheduleService {
       mechanicId?: string | null;
       scheduledStartAt?: string;
       scheduledEndAt?: string;
+      allowPastStart?: boolean;
     },
     tx?: Prisma.TransactionClient,
   ): Promise<BookedWindow> {
-    if (
-      existing.status !== WorkshopOrderStatus.SCHEDULED &&
-      existing.status !== WorkshopOrderStatus.INTAKE
-    ) {
-      throw new BadRequestException(
-        'Schedule changes are allowed only for SCHEDULED or INTAKE orders',
-      );
-    }
-
-    const bayId = dto.bayId ?? existing.bay_id;
-    const start = dto.scheduledStartAt
-      ? new Date(dto.scheduledStartAt)
-      : existing.scheduled_start_at;
-    const end = dto.scheduledEndAt
-      ? new Date(dto.scheduledEndAt)
-      : existing.scheduled_end_at;
-
-    if (!bayId || !start || !end) {
-      throw new BadRequestException(
-        'Reschedule requires bayId, scheduledStartAt, and scheduledEndAt',
-      );
-    }
-
-    const mechanicId =
-      dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
+    const { bayId, start, end, mechanicId } = resolveRescheduleTarget(
+      existing,
+      dto,
+    );
 
     return this.assertCanBook(
       {
@@ -322,6 +382,10 @@ export class WorkshopScheduleService {
         mechanicId,
         scheduledStartAt: start.toISOString(),
         scheduledEndAt: end.toISOString(),
+        // An unchanged start (e.g. only the bay moves on a running intake) is not a new past booking.
+        allowPastStart:
+          dto.allowPastStart ||
+          isSameInstant(existing.scheduled_start_at, start),
       },
       orderId,
       tx,

@@ -613,6 +613,7 @@
     "SCANNER_STORAGE_UNKNOWN": "Storage location is not mapped to this scanner.",
     "SCANNER_USER_INVALID": "The user is not an active member of this tenant.",
     "SCANNER_USER_NOT_LINKED": "Scanner user not linked.",
+    "SCHEDULE_START_IN_PAST": "The appointment lies in the past. Pick a time from now on.",
     "SEAT_HEATING": "Seat heating.",
     "SELECTION_NOT_OFFERED": "The selection was not offered. Please choose from the provided options.",
     "SELLER_IDENTITY_INCOMPLETE": "Business details are incomplete for send. Complete them.",
