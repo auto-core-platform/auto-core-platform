@@ -14,6 +14,8 @@ import {
   TenantMemberRole,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
+import { syncActivatedMemberShadow } from '../permissions/shadow-roles.js';
 import type { ActionCodeSettings } from 'firebase-admin/auth';
 import {
   getFirebaseAdminApp,
@@ -620,6 +622,7 @@ export class LandingDemoAccessService implements OnModuleInit {
     }
 
     await this.systemPrisma.$transaction(async (tx) => {
+      await acquireTenantAuthorizationLock(tx, input.demoTenantId);
       await tx.tenantMember.upsert({
         where: {
           tenant_id_user_id: {
@@ -645,6 +648,7 @@ export class LandingDemoAccessService implements OnModuleInit {
         tenantId: input.demoTenantId,
         userId: user.id,
       });
+      await syncActivatedMemberShadow(tx, input.demoTenantId, user.id);
     });
 
     const demoSite = await this.systemPrisma.site.findFirst({

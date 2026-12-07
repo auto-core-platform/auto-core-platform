@@ -10,7 +10,7 @@ const make = (id: string, over: Partial<AgentProposal> = {}) =>
     tier: 'PROPOSE',
     status: 'PENDING',
     effective_summary: { target_type: 'WorkshopOrder', target_id: 'order-1', amount_eur: 10 },
-    workshop_order_summary: { id: 'order-1', order_number: 'WO-1', customer_name: null, vehicle_registration: null, vehicle_description: null },
+    workshop_order_summary: { id: 'order-1', order_number: 'WO-1', customer_name: null, vehicle_registration: null, vehicle_description: null, site_name: 'Wien', in_active_site: true },
     ...over,
   }) as unknown as AgentProposal
 const row = (proposal: AgentProposal) => ({ type: 'proposal' as const, proposal })
@@ -39,5 +39,12 @@ describe('groupLineProposals', () => {
     expect(isBatchApprovable(make('a'))).toBe(true)
     expect(isBatchApprovable(make('a', { tier: 'HUMAN_ONLY' }))).toBe(false)
     expect(isBatchApprovable(make('a', { status: 'EXECUTED' }))).toBe(false)
+  })
+
+  it('AUT-2221: never offers a proposal of another site for bulk approval', () => {
+    const foreign = make('a', {
+      workshop_order_summary: { id: 'order-1', order_number: 'WO-1', customer_name: null, vehicle_registration: null, vehicle_description: null, site_name: 'Graz', in_active_site: false },
+    } as never)
+    expect(isBatchApprovable(foreign)).toBe(false)
   })
 })

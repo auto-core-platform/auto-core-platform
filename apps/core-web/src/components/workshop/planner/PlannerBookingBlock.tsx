@@ -17,8 +17,21 @@ interface PlannerBookingBlockProps {
   booking: PlannerBooking
   style?: React.CSSProperties
   isDragging?: boolean
+  /** Booked on a closed day or outside opening hours (AUT-2137). */
+  isConflict?: boolean
   targetLabel?: string | null
   week?: { date: string; timezone: string }
+}
+
+function ConflictNote({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return (
+    <p data-testid="planner-booking-conflict" className="flex max-w-full items-center gap-1 truncate font-medium text-destructive">
+      <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
+      <span className="truncate">{t('planner.grid.conflict')}</span>
+    </p>
+  )
 }
 
 function MechanicAwayMarker() {
@@ -101,9 +114,10 @@ function DayDetails({
   )
 }
 
-function cardTone(booking: PlannerBooking, isMechanicAway: boolean) {
+function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: boolean) {
   if (isMechanicAway) return 'border-destructive bg-card text-foreground'
   if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
+  if (isConflict) return 'border-destructive/50 bg-destructive/10 text-foreground'
   if (booking.warnings?.length) return 'border-warning/50 bg-card text-foreground'
   return 'border-border bg-card text-foreground'
 }
@@ -112,11 +126,13 @@ function BookingDetails({
   booking,
   isMoving,
   isMechanicAway,
+  isConflict,
   week,
 }: {
   booking: PlannerBooking
   isMoving: boolean
   isMechanicAway: boolean
+  isConflict: boolean
   week: PlannerBookingBlockProps['week']
 }) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
@@ -131,6 +147,7 @@ function BookingDetails({
         <OverlapMarker booking={booking} />
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
+      <ConflictNote show={isConflict} />
       {week ? (
         <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
       ) : (
@@ -152,16 +169,17 @@ function blockClassName(opts: {
   isDraggable: boolean
   isActive: boolean
   isMechanicAway: boolean
+  isConflict: boolean
   week: PlannerBookingBlockProps['week']
 }) {
-  const { booking, isDragging, isDraggable, isActive, isMechanicAway, week } = opts
+  const { booking, isDragging, isDraggable, isActive, isMechanicAway, isConflict, week } = opts
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
     isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',
-    cardTone(booking, isMechanicAway),
+    cardTone(booking, isMechanicAway, isConflict),
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
 }
@@ -179,6 +197,7 @@ export function PlannerBookingBlock({
   booking,
   style,
   isDragging = false,
+  isConflict = false,
   targetLabel,
   week,
 }: PlannerBookingBlockProps) {
@@ -206,12 +225,13 @@ export function PlannerBookingBlock({
       ref={setNodeRef}
       style={{ ...style, ...dragStyle }}
       data-testid={`planner-booking-${booking.orderId}`}
+      data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
-      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, week })}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, week })}
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} week={week} />
+      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} />
       <DragTargetLabel label={isDragging ? targetLabel : null} />
     </button>
   )
