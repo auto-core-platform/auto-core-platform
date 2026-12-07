@@ -458,6 +458,72 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByRole('heading', { name: 'WO-2026-0200' })).toBeVisible()
   })
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2075: customer hit lists vehicles and one click selects one at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const corePage = new AutoCorePage(page, P.page.title)
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: {
+              vehicles: [],
+              customers: [
+                {
+                  id: 'cust-1', first_name: 'Max', last_name: 'Mustermann', phone: '+43 664 1234567',
+                  vehicles: [
+                    { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345AB' },
+                    { id: 'veh-2', make: 'Skoda', model: 'Octavia', year: 2018, plate: 'W-777X' },
+                  ],
+                },
+              ],
+            },
+            meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+          }),
+        }),
+      )
+      await corePage.navigate('/workshop/planner?date=2026-08-21')
+      await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+      await page.locator('#planner-search').fill('Mustermann')
+
+      const customerRow = page.getByTestId('planner-search-customer')
+      await expect(customerRow).toContainText('Max Mustermann')
+      await expect(customerRow).toContainText('+43 664 1234567')
+      const golf = customerRow.getByRole('button', { name: /Golf/ })
+      await expect(golf).toBeVisible()
+      await expect(customerRow.getByRole('button', { name: /Octavia/ })).toBeVisible()
+      expect((await golf.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const octavia = customerRow.getByRole('button', { name: /Octavia/ })
+      await expect(golf).toHaveAttribute('aria-pressed', 'false')
+      await golf.click()
+      await expect(golf).toHaveAttribute('aria-pressed', 'true')
+      await expect(octavia).toHaveAttribute('aria-pressed', 'false')
+      await testInfo.attach(`aut-2075-customer-vehicles-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2075: zero hits show the empty state', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, P.page.title)
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: { vehicles: [], customers: [] },
+          meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+        }),
+      }),
+    )
+    await corePage.navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.locator('#planner-search').fill('Unbekannt')
+    await expect(page.getByTestId('planner-search-empty')).toHaveText(P.createSheet.noResults)
+    await testInfo.attach('aut-2075-search-empty-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('Shows no bays empty state', async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page, { ...mockPlanner, bays: [] })
