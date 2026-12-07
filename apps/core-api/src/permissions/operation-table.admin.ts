@@ -51,6 +51,31 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'Copy a permitted saved view into own personal views.',
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
+  'DashboardWidgetsController.list': classified(
+    'session',
+    "List the caller's own dashboard widgets in the active tenant.",
+    EVERY_ROLE,
+  ),
+  'DashboardWidgetsController.importStatus': classified(
+    'session',
+    'Check whether the caller already imported local dashboard widgets for this tenant.',
+    EVERY_ROLE,
+  ),
+  'DashboardWidgetsController.importWidgets': classified(
+    'session',
+    'Import local dashboard widgets once per (tenant, user).',
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.create': classified(
+    'session',
+    "Create one of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.remove': classified(
+    'session',
+    "Delete one of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'CustomFieldsController.listDefinitions': op(
     'custom_field.definition.read',
     BACK_OFFICE_DEMO,

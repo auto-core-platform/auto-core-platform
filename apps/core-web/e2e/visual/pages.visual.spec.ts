@@ -79,10 +79,7 @@ const PAGES: VisualPage[] = [
     name: 'dashboard',
     path: '/dashboard',
     mock: async (page) => {
-      await page.addInitScript(
-        (value) => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', value),
-        JSON.stringify(widgets),
-      );
+      await mockJson(page, '/api/dashboard-widgets', { data: widgets });
       await mockJson(
         page,
         '/api/inventory',

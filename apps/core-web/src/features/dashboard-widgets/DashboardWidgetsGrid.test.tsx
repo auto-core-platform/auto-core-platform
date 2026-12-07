@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +14,7 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   widgets: [] as DashboardWidget[],
+  store: {} as { isLoading?: boolean, isError?: boolean, reload?: () => void },
   capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } as { nova: boolean, pickerl57a: boolean, kaufvertragAt: boolean, willhabenExport: boolean } | null,
 }))
 
@@ -23,7 +24,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('./DashboardWidgetsProvider', () => ({
-  useDashboardWidgets: () => ({ widgets: mocks.widgets, removeWidget: vi.fn() }),
+  useDashboardWidgets: () => ({ widgets: mocks.widgets, removeWidget: vi.fn(), ...mocks.store }),
 }))
 
 function widget(id: string, href: string, overrides: Partial<DashboardWidget> = {}): DashboardWidget {
@@ -61,6 +62,7 @@ function requestedUrls() {
 }
 
 beforeEach(() => {
+  mocks.store = {}
   mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
   mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: VEHICLES })))
 })
@@ -284,6 +286,30 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     expect(screen.getByText('Fahrzeuge Gesamt')).toBeInTheDocument()
     expect(screen.getByText('Fahrzeuge Donut-Diagramm')).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
+  })
+})
+
+describe('DashboardWidgetsGrid server-backed list (AUT-1256)', () => {
+  it('WHEN the widgets are still loading THEN it says so instead of the empty state', () => {
+    mocks.widgets = []
+    mocks.store = { isLoading: true }
+
+    renderGrid()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Widgets werden geladen')
+    expect(screen.queryByText('Noch keine Widgets vorhanden.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the widgets cannot be loaded THEN it shows an error with a retry that reloads', () => {
+    const reload = vi.fn()
+    mocks.widgets = []
+    mocks.store = { isError: true, reload }
+
+    renderGrid()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Widgets konnten nicht geladen werden.')
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
 

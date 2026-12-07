@@ -46,9 +46,9 @@ async function seedLegacyVehicleWidgets(page: Page) {
     metricCalculation: widget.metricCalculation,
     createdAt: '2026-01-01T00:00:00.000Z',
   }))
-  await page.addInitScript((widgets) => {
-    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(widgets))
-  }, payload)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: payload }) }),
+  )
 }
 
 async function mockVehiclesApi(page: Page) {

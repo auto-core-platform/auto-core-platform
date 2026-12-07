@@ -547,6 +547,18 @@
       "public": true,
       "params": []
     },
+    "DASHBOARD_WIDGETS_ALREADY_IMPORTED": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_LIMIT": {
+      "public": true,
+      "params": []
+    },
     "DEFAULT_LOCATION_HOLDS_STOCK": {
       "public": true,
       "params": []

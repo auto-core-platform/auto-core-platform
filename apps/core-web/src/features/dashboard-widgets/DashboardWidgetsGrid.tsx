@@ -136,9 +136,36 @@ function DashboardWidgetCard({
 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
-  const { widgets, removeWidget } = useDashboardWidgets()
+  const { widgets, removeWidget, isLoading, isError, reload } = useDashboardWidgets()
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('dashboard.loadingWidgets')}
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (isError && widgets.length === 0) {
+    return (
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-3 pt-6">
+          <p role="alert" className="text-sm text-destructive">
+            {t('dashboard.widgetsLoadFailed')}
+          </p>
+          <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={reload}>
+            {t('dashboard.retry')}
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
 
   if (widgets.length === 0) {
     return (

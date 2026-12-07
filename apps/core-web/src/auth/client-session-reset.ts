@@ -14,9 +14,10 @@ import { clearListScrollAnchors } from '@/lib/list-scroll-anchors'
  * - `context`: tenant or site switch by the same user. Drops the cache and the tenant session storage only, so
  *   saved views, the dashboard layout, onboarding state and the push registration survive the switch.
  *
- * Saved views (`acp:saved-views:<userId>:<tenantId>`, AUT-880) and the dashboard layout
- * (`acp:dashboard-widgets:<userId>`) are keyed by user id and are never removed here: the product decision for AUT-819
- * keeps them across sign-out, and the providers only ever read the key of the signed-in user (and active tenant).
+ * Saved views (`acp:saved-views:<userId>:<tenantId>`, AUT-880) are keyed by user id and are never removed here: the
+ * product decision for AUT-819 keeps them across sign-out, and the provider only reads the key of the signed-in user
+ * (and active tenant). The dashboard layout lives on the server per user and tenant (AUT-1256); the former browser key
+ * (`acp:dashboard-widgets:<userId>`) is only read once to import it and is removed after that.
  */
 
 export type ClientSessionResetScope = 'session' | 'context'

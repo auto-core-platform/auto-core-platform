@@ -168,12 +168,13 @@ function AppShell({
   const [deviceId] = React.useState(getOrCreateDeviceId)
 
   const effectiveUserKey = userId ?? userEmail ?? `anon-${deviceId}`
+  const activeTenantId = activeTenant?.id ?? null
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
 
   return (
-    <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenant?.id ?? null}>
-      <DashboardWidgetsProvider userKey={effectiveUserKey}>
+    <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
+      <DashboardWidgetsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
         <RealtimeDashboardSyncProvider>
           <>
             <NewVersionAvailableBanner />

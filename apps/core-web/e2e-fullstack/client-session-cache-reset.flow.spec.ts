@@ -293,6 +293,28 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
         }),
       })
     })
+    // The dashboard layout lives on the server per user and tenant (AUT-1256): A has a widget, B's is empty.
+    await page.route('**/api/dashboard-widgets', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: state.switched
+            ? []
+            : [
+                {
+                  id: 'widget-a',
+                  name: DASHBOARD_WIDGET_A,
+                  sourceKey: 'customers',
+                  sourceLabel: 'customers',
+                  href: '/customers',
+                  displayType: 'list',
+                  createdAt: '2026-10-30T10:00:00.000Z',
+                },
+              ],
+        }),
+      })
+    })
     await routeCustomerListAfterSwitch(page, state, customersGate.promise)
 
     await gotoWithReadySession(page, '/customers')
@@ -300,20 +322,6 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
       page.locator('[data-table-row="true"]').filter({ hasText: fixture.customerLabel }),
     ).toBeVisible()
 
-    // Per-user dashboard layout of the previous user on this shared browser.
-    await page.evaluate(() => {
-      localStorage.setItem('acp:dashboard-widgets:e2e-fullstack-user', JSON.stringify([
-        {
-          id: 'widget-a',
-          name: 'A Dashboard Widget',
-          sourceKey: 'customers',
-          sourceLabel: 'customers',
-          href: '/customers',
-          displayType: 'list',
-          createdAt: '2026-10-30T10:00:00.000Z',
-        },
-      ]))
-    })
     await page.reload()
     await expect(page.getByRole('link', { name: SAVED_VIEW_A })).toBeVisible()
     await expect(
@@ -353,10 +361,5 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await page.getByRole('link', { name: 'Dashboard' }).first().click()
     await expect(page.getByText(/Noch keine Widgets/)).toBeVisible()
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
-
-    const nextUserWidgets = await page.evaluate(() =>
-      localStorage.getItem('acp:dashboard-widgets:e2e-fullstack-user-b'),
-    )
-    expect(nextUserWidgets ?? '').not.toContain(DASHBOARD_WIDGET_A)
   })
 })

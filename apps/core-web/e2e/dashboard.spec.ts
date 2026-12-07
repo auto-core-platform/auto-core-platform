@@ -9,13 +9,13 @@ import { createMockInventoryItem, createMockSalesOrder, createMockListResponse }
  *
  * Tests cover:
  *   1. Page load with header (h1 "Dashboard", subtitle).
- *   2. Empty state when no widgets are saved in localStorage.
+ *   2. Empty state when the server holds no widgets.
  *   3. Widget rendering for "list" display type with mocked API data.
  *   4. Widget rendering for "metric" display type.
  *   5. Widget empty-data state ("No data for this widget.").
  *   6. Widget removal via the X button.
  *
- * All API calls are mocked and widget state is seeded via localStorage
+ * All API calls are mocked and widget state is served by a mocked /api/dashboard-widgets
  * so tests are deterministic and do not depend on database seed state.
  */
 
@@ -77,15 +77,9 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 
   test('shows empty state when no widgets are saved', async ({ page }) => {
-    // Clear any stale localStorage before navigating
-    await page.addInitScript(() => {
-      // Remove all dashboard widget keys
-      for (const key of Object.keys(window.localStorage)) {
-        if (key.startsWith('acp:dashboard-widgets:')) {
-          window.localStorage.removeItem(key);
-        }
-      }
-    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
 
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
@@ -304,20 +298,23 @@ test.describe('Dashboard donut sample hint (AUT-1091)', () => {
 })
 
 /**
- * Seeds widgets into the app's localStorage using the exact storage key
- * that the DashboardWidgetsProvider will read from in E2E skip-auth mode.
- *
- * The skip-auth flow uses a fixed email as the effective user key, so we can
- * seed the single deterministic storage entry without monkey-patching
- * localStorage access.
+ * Serves the widgets from the server list the app reads in E2E skip-auth mode (AUT-1256): the widgets of a user live
+ * on the server per tenant, not in the browser.
  */
 async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets: MockWidget[]) {
-  const serialized = JSON.stringify(widgets);
-  await page.addInitScript(
-    ({ value }: { value: string }) => {
-      const storageKey = 'acp:dashboard-widgets:e2e-test-user';
-      window.localStorage.setItem(storageKey, value);
-    },
-    { value: serialized },
-  );
+  let stored = [...widgets];
+  await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
+    const request = route.request();
+    if (request.method() === 'DELETE') {
+      const id = decodeURIComponent(new URL(request.url()).pathname.split('/').pop() ?? '');
+      stored = stored.filter((widget) => widget.id !== id);
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: stored }),
+    });
+  });
 }
