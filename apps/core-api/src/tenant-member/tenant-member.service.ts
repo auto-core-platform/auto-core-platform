@@ -62,6 +62,8 @@ import {
 import type { Prisma, TenantMemberRole } from '@prisma/client';
 import type { AuditActorContext } from '../prisma/prisma-audit.extension.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
+import { syncMemberShadowFromLegacy } from '../permissions/shadow-roles.js';
 import { cleanupSavedViewsForRemovedMember } from '../saved-views/saved-views.cleanup.js';
 
 type MembershipGuardClient = Pick<
@@ -286,6 +288,7 @@ export class TenantMemberService {
     });
 
     const membership = await this.systemPrisma.$transaction(async (tx) => {
+      await acquireTenantAuthorizationLock(tx, tenantId);
       if (guardChange) await lockTenantMemberChanges(tx, tenantId);
       const before = await tx.tenantMember.findFirst({
         where: { tenant_id: tenantId, user_id: userId },
@@ -321,6 +324,11 @@ export class TenantMemberService {
         kind: 'member',
         tenantId,
         userId,
+      });
+      await syncMemberShadowFromLegacy(tx, {
+        tenantId,
+        userId,
+        activationChanged: !before?.is_active,
       });
       const committed = await tx.tenantMember.findFirstOrThrow({
         where: { id: row.id, tenant_id: tenantId },
@@ -367,6 +375,7 @@ export class TenantMemberService {
     );
     const { existingMembership, updatedMembership } =
       await this.systemPrisma.$transaction(async (tx) => {
+        await acquireTenantAuthorizationLock(tx, tenantId);
         await lockTenantMemberChanges(tx, tenantId);
         const existingMembership = await readMembershipOrThrow(
           tx,
@@ -386,6 +395,11 @@ export class TenantMemberService {
           kind: 'member',
           tenantId,
           userId: row.user_id,
+        });
+        await syncMemberShadowFromLegacy(tx, {
+          tenantId,
+          userId: row.user_id,
+          activationChanged: row.is_active !== existingMembership.is_active,
         });
         const committed = await tx.tenantMember.findFirstOrThrow({
           where: { id: row.id, tenant_id: tenantId },
@@ -431,6 +445,7 @@ export class TenantMemberService {
     const existingMembership = await this.findMembershipOrThrow(id, tenantId);
 
     await this.prisma.$transaction(async (tx) => {
+      await acquireTenantAuthorizationLock(tx, tenantId);
       await lockTenantMemberChanges(tx, tenantId);
       const current = await readMembershipOrThrow(tx, id, tenantId);
       await this.assertChangeAllowed(tx, tenantId, current, { remove: true });

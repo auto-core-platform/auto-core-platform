@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/components/settings/workshop-hours-settings-panel')
@@ -49,6 +50,7 @@ const { mocks, defaultSettings, sampleHoliday } = vi.hoisted(() => {
     importHolidaysMutateAsync: vi.fn(),
     createHolidayMutateAsync: vi.fn(),
     updateHolidayMutateAsync: vi.fn(),
+    previewImpactMutateAsync: vi.fn(),
   }
 
   return { mocks, defaultSettings, sampleHoliday }
@@ -63,6 +65,13 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(mocks.role),
+}))
+
+vi.mock('@/api/client', () => ({
+  fetchWithAuth: async (_url: string, init: { body: string }) => {
+    const data: unknown = await mocks.previewImpactMutateAsync(JSON.parse(init.body))
+    return { ok: true, json: () => Promise.resolve(data) }
+  },
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -122,6 +131,9 @@ describe('WorkshopHoursSettingsPanel', () => {
     mocks.importHolidaysMutateAsync.mockReset()
     mocks.createHolidayMutateAsync.mockReset()
     mocks.updateHolidayMutateAsync.mockReset()
+    mocks.previewImpactMutateAsync.mockReset()
+    vi.mocked(toast.error).mockClear()
+    mocks.previewImpactMutateAsync.mockResolvedValue({ total: 0, conflicts: [] })
     mocks.updateSettingsMutateAsync.mockResolvedValue(defaultSettings)
     mocks.importHolidaysMutateAsync.mockResolvedValue({
       imported: 2,
@@ -240,5 +252,149 @@ describe('WorkshopHoursSettingsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
 
     expect(mocks.refetchSettings).toHaveBeenCalledTimes(1)
+  })
+
+  describe('calendar impact check (AUT-2137)', () => {
+    const conflict = {
+      orderId: 'order-10',
+      orderNumber: 'WO-2026-0010',
+      customerName: 'Muster GmbH',
+      scheduledStartAt: '2026-12-12T09:00:00.000Z',
+      scheduledEndAt: '2026-12-12T10:30:00.000Z',
+      reason: 'CLOSED' as const,
+    }
+
+    function closeSaturdayAndSave() {
+      renderTab()
+      fireEvent.click(document.getElementById('weekday-closed-6') as HTMLElement)
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+    }
+
+    it('lists affected appointments before saving closed hours and saves only after confirmation', async () => {
+      mocks.previewImpactMutateAsync.mockResolvedValue({ total: 1, conflicts: [conflict] })
+      closeSaturdayAndSave()
+
+      const dialog = await screen.findByTestId('calendar-impact-dialog')
+      expect(dialog).toHaveTextContent('WO-2026-0010')
+      expect(dialog).toHaveTextContent('Muster GmbH')
+      expect(dialog).toHaveTextContent(deSettings.workshopHours.impact.reason.CLOSED)
+      expect(screen.getByRole('link', { name: deSettings.workshopHours.impact.openPlanner })).toHaveAttribute(
+        'href',
+        '/workshop/planner?date=2026-12-12',
+      )
+      expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        openingHours: expect.arrayContaining([expect.objectContaining({ weekday: 6, isClosed: true })]),
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.impact.saveAnyway }))
+      await waitFor(() => {
+        expect(mocks.updateSettingsMutateAsync).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    it('does not save when the dialog is cancelled', async () => {
+      mocks.previewImpactMutateAsync.mockResolvedValue({ total: 1, conflicts: [conflict] })
+      closeSaturdayAndSave()
+
+      fireEvent.click(await screen.findByRole('button', { name: deSettings.workshopHours.impact.cancel }))
+      await waitFor(() => {
+        expect(screen.queryByTestId('calendar-impact-dialog')).not.toBeInTheDocument()
+      })
+      expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('saves right away when no appointment is affected (empty state)', async () => {
+      closeSaturdayAndSave()
+
+      await waitFor(() => {
+        expect(mocks.updateSettingsMutateAsync).toHaveBeenCalledTimes(1)
+      })
+      expect(screen.queryByTestId('calendar-impact-dialog')).not.toBeInTheDocument()
+    })
+
+    it('does not save when the impact check fails (error state)', async () => {
+      mocks.previewImpactMutateAsync.mockRejectedValue(new Error('boom'))
+      closeSaturdayAndSave()
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledTimes(1)
+      })
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledTimes(1)
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        openingHours: expect.arrayContaining([expect.objectContaining({ weekday: 6, isClosed: true })]),
+      })
+      expect(toast.error).toHaveBeenCalledWith(deSettings.workshopHours.impact.checkFailed)
+      expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('checks a new holiday and saves it after confirmation', async () => {
+      mocks.previewImpactMutateAsync.mockResolvedValue({
+        total: 1,
+        conflicts: [{ ...conflict, orderId: 'order-1', orderNumber: 'WO-2026-0001' }],
+      })
+      renderTab()
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidays.createButton }))
+      fireEvent.change(screen.getByLabelText(deSettings.workshopHours.holidayDialog.name), {
+        target: { value: 'Betriebsversammlung' },
+      })
+      fireEvent.change(screen.getByLabelText(deSettings.workshopHours.holidayDialog.date), {
+        target: { value: '2026-12-07' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidayDialog.create }))
+
+      expect(await screen.findByTestId('calendar-impact-dialog')).toHaveTextContent('WO-2026-0001')
+      expect(mocks.createHolidayMutateAsync).not.toHaveBeenCalled()
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        holiday: {
+          holidayId: undefined,
+          observedOn: '2026-12-07',
+          repeatsAnnually: false,
+          isClosed: true,
+          openTime: undefined,
+          closeTime: undefined,
+        },
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.impact.saveAnyway }))
+      await waitFor(() => {
+        expect(mocks.createHolidayMutateAsync).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    it('checks an edited holiday with its id and saves it only after confirmation', async () => {
+      mocks.holidays = [sampleHoliday]
+      mocks.updateHolidayMutateAsync.mockResolvedValue(sampleHoliday)
+      mocks.previewImpactMutateAsync.mockResolvedValue({ total: 1, conflicts: [conflict] })
+      renderTab()
+
+      fireEvent.click(screen.getByText('Betriebsurlaub'))
+      fireEvent.change(screen.getByLabelText(deSettings.workshopHours.holidayDialog.date), {
+        target: { value: '2026-12-12' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidayDialog.save }))
+
+      expect(await screen.findByTestId('calendar-impact-dialog')).toHaveTextContent('WO-2026-0010')
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        holiday: {
+          holidayId: 'holiday-1',
+          observedOn: '2026-12-12',
+          repeatsAnnually: false,
+          isClosed: true,
+          openTime: undefined,
+          closeTime: undefined,
+        },
+      })
+      expect(mocks.updateHolidayMutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.impact.saveAnyway }))
+      await waitFor(() => {
+        expect(mocks.updateHolidayMutateAsync).toHaveBeenCalledTimes(1)
+      })
+      expect(mocks.updateHolidayMutateAsync).toHaveBeenCalledWith({
+        id: 'holiday-1',
+        payload: expect.objectContaining({ observedOn: '2026-12-12' }),
+      })
+    })
   })
 })

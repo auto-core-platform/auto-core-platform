@@ -597,6 +597,7 @@
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
+      "odometerInvalid": "Whole kilometres only, e.g. 45,300",
       "odometer": "Odometer",
       "note": "Note",
       "workshopOrderId": "Workshop order",

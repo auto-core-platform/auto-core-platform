@@ -11,7 +11,10 @@ import { ApiKeyRequestAuditInterceptor } from './api-keys/api-key-request-audit.
 import { ApiKeyRequestAuditService } from './api-keys/api-key-request-audit.service.js';
 import { TenantApiKeyController } from './api-keys/tenant-api-key.controller.js';
 import { TenantApiKeyService } from './api-keys/tenant-api-key.service.js';
-import { WebhookEndpointController } from './webhooks/webhook-endpoint.controller.js';
+import {
+  WebhookEndpointController,
+  WebhookEventTypeController,
+} from './webhooks/webhook-endpoint.controller.js';
 import { WebhookEndpointService } from './webhooks/webhook-endpoint.service.js';
 import {
   defaultWebhookNetwork,
@@ -47,6 +50,7 @@ import { PublicWorkshopOrdersController } from './v1/public-workshop-orders.cont
   controllers: [
     TenantApiKeyController,
     WebhookEndpointController,
+    WebhookEventTypeController,
     PublicCustomersController,
     PublicVehiclesController,
     PublicInvoicesController,

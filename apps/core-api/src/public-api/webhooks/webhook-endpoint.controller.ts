@@ -18,6 +18,7 @@ import {
   WebhookEndpointListResponseDto,
   WebhookEndpointResponseDto,
   WebhookEndpointWithSecretResponseDto,
+  WebhookEventTypeListResponseDto,
   WebhookTestPingResponseDto,
 } from './dto/webhook-endpoint.dto.js';
 import { WebhookEndpointService } from './webhook-endpoint.service.js';
@@ -97,5 +98,18 @@ export class WebhookEndpointController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<WebhookEndpointResponseDto> {
     return this.endpoints.revoke(id);
+  }
+}
+
+/** Catalog of event types an endpoint can subscribe to (AUT-2201). */
+@ApiTags('webhook-endpoints')
+@Controller('webhook-event-types')
+export class WebhookEventTypeController {
+  constructor(private readonly endpoints: WebhookEndpointService) {}
+
+  @Get()
+  @ApiOkResponse({ type: WebhookEventTypeListResponseDto })
+  list(): Promise<WebhookEventTypeListResponseDto> {
+    return this.endpoints.listEventTypes();
   }
 }
