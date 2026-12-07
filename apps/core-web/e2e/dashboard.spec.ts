@@ -334,6 +334,29 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
       { value: JSON.stringify(widgets) },
     );
 
+  type Page = import('@playwright/test').Page;
+  const watchErrors = (page: Page) => {
+    const errors = { console: [] as string[], page: [] as string[], responses: [] as string[] };
+    page.on('console', (message) => {
+      // Resource-load errors of unmocked, unrelated endpoints are covered by the response check below.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.console.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.page.push(error.message));
+    page.on('response', (res) => {
+      if (/\/api\/(inventory|sales-orders|customers)/.test(res.url()) && res.status() >= 400) {
+        errors.responses.push(`${res.request().method()} ${res.url()} ${res.status()}`);
+      }
+    });
+    return errors;
+  };
+  const expectNoErrors = (errors: ReturnType<typeof watchErrors>) => {
+    expect(errors.console, 'console errors').toEqual([]);
+    expect(errors.page, 'page errors').toEqual([]);
+    expect(errors.responses, 'failed API responses').toEqual([]);
+  };
+  const storedWidgets = (page: Page) =>
+    page.evaluate(() => JSON.parse(window.localStorage.getItem('acp:dashboard-widgets:e2e-test-user') ?? '[]') as Array<Record<string, unknown>>);
+
   const emptyInventory = (page: import('@playwright/test').Page) =>
     page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       await route.fulfill({
@@ -345,6 +368,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
 
 
   test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
     await seedWidgetsOnce(page, [
       createListWidget({ id: 'w-a', name: 'Erstes Widget' }),
       createListWidget({ id: 'w-b', name: 'Zweites Widget' }),
@@ -365,8 +389,111 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     await page.reload();
     const titles = page.locator('.dashboard-widgets-grid button[title]');
     await expect(titles).toHaveText(['Wichtigste Kennzahl', 'Erstes Widget']);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await grid.scrollIntoViewIfNeeded();
+    expectNoErrors(errors);
     await testInfo.attach('aut-1258-widget-renamed-moved-de-1280', {
-      body: await page.screenshot(),
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN display type, grouping and sum column are edited THEN the card shows the new display', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await seedWidgetsOnce(page, [
+      createListWidget({ id: 'w-sum', name: 'Umsatz', sourceKey: 'sales-orders', sourceLabel: 'Kundenaufträge', href: '/sales-orders' }),
+      createListWidget({ id: 'w-donut', name: 'Teile nach Marke' }),
+    ]);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            createMockSalesOrder({ id: 'so-1', order_number: 'SO-2026-0001', total_amount: '1250.00' }),
+            createMockSalesOrder({ id: 'so-2', order_number: 'SO-2026-0002', total_amount: '750.00' }),
+          ]),
+        ),
+      });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            createMockInventoryItem({ id: '1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch' }),
+            createMockInventoryItem({ id: '2', sku: 'OIL-005', name: 'Engine Oil', brand: 'Castrol' }),
+          ]),
+        ),
+      });
+    });
+    await page.goto('/dashboard');
+
+    // Liste -> Kennzahl (Summe of Gesamtbetrag)
+    await page.getByRole('button', { name: 'Menü für Widget Umsatz' }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Widget bearbeiten' });
+    await dialog.getByRole('combobox', { name: 'Anzeigeart' }).click();
+    await page.getByRole('option', { name: 'Kennzahl' }).click();
+    await dialog.getByRole('combobox', { name: 'Berechnen' }).click();
+    await page.getByRole('option', { name: 'Summe (Zahlen / Währung)' }).click();
+    await dialog.getByRole('combobox', { name: 'Summenspalte' }).click();
+    await page.getByRole('option', { name: 'Gesamtbetrag' }).click();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+
+    // Liste -> Donut (grouped by Marke)
+    await page.getByRole('button', { name: 'Menü für Widget Teile nach Marke' }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    dialog = page.getByRole('dialog', { name: 'Widget bearbeiten' });
+    await dialog.getByRole('combobox', { name: 'Anzeigeart' }).click();
+    await page.getByRole('option', { name: 'Donut-Diagramm' }).click();
+    await dialog.getByRole('combobox', { name: 'Gruppieren nach' }).click();
+    await page.getByRole('option', { name: 'Marke' }).click();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+
+    expect(await storedWidgets(page)).toMatchObject([
+      { id: 'w-sum', displayType: 'metric', metricCalculation: 'sum', metricField: 'total_amount' },
+      { id: 'w-donut', displayType: 'donut', groupByField: 'brand' },
+    ]);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await expect(grid.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
+    await expect(grid.locator('.recharts-wrapper')).toBeVisible();
+    expectNoErrors(errors);
+    await grid.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1258-widget-display-edited-de-1280', {
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN a widget is added from a list THEN it appears last on the dashboard', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
+    await emptyInventory(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      });
+    });
+    await page.goto('/customers');
+    await page.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Widget-Name').fill('Neues Widget');
+    await dialog.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto('/dashboard');
+    await expect(page.locator('.dashboard-widgets-grid button[title]')).toHaveText(['Erstes Widget', 'Neues Widget']);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await grid.scrollIntoViewIfNeeded();
+    expectNoErrors(errors);
+    await testInfo.attach('aut-1258-widget-added-last-de-1280', {
+      body: await grid.screenshot(),
       contentType: 'image/png',
     });
   });

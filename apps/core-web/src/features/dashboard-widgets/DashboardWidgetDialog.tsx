@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { defaultBuiltInWidgetTitleKey } from '@/features/dashboard-widgets/widget-display-name'
+import { defaultBuiltInWidgetTitleKey, resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import type {
   DashboardWidget,
   DashboardWidgetDisplayType,
@@ -87,7 +87,8 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
       setGroupByField(widget.groupByField ?? categoricalFields[0]?.key ?? '')
       setMetricCalculation(widget.metricCalculation ?? 'count')
       setMetricField(widget.metricField ?? numericFields[0]?.key ?? '')
-      setName(widget.name)
+      // Prefill what the card shows: built-in and legacy names are translated, so they stay recognisable as defaults.
+      setName(resolveDashboardWidgetDisplayName(widget, source, t))
       return
     }
     setDisplayType('list')
@@ -95,7 +96,7 @@ export function DashboardWidgetDialog({ open, onOpenChange, source, widget, onSu
     setMetricCalculation('count')
     setMetricField(numericFields[0]?.key ?? '')
     setName(builtInNameFor('list', 'count'))
-  }, [open, widget, builtInNameFor, categoricalFields, numericFields])
+  }, [open, widget, source, t, builtInNameFor, categoricalFields, numericFields])
 
   return (
   <Dialog open={open} onOpenChange={onOpenChange}>
