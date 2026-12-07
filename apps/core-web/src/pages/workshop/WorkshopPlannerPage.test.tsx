@@ -137,6 +137,9 @@ describe('WorkshopPlannerPage', () => {
   const updateMutate = vi.fn()
 
   beforeEach(() => {
+    // Fixed clock: the fixtures sit on 2026-08-21 and the planner refuses drops on the past (AUT-2062).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-21T05:00:00.000Z'))
     vi.clearAllMocks()
     capturedOnDragEnd = null
     window.localStorage.clear()
@@ -172,6 +175,7 @@ describe('WorkshopPlannerPage', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
 
   it('renders title, view toggle, and create action', () => {
@@ -290,6 +294,28 @@ describe('WorkshopPlannerPage', () => {
         scheduledEndAt: '2026-08-22T09:00:00.000Z',
       }),
     )
+  })
+
+  it('does not PATCH when a booking is dropped on a past week day (AUT-2062)', () => {
+    window.localStorage.setItem('workshop-planner-view', 'week')
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={['/workshop/planner?date=2026-08-21']}>
+          <WorkshopPlannerPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    capturedOnDragEnd?.({
+      active: { id: 'order-scheduled' },
+      over: { id: 'planner-week-slot-bay-1__2026-08-17' },
+    })
+
+    expect(updateMutate).not.toHaveBeenCalled()
+    expect(
+      screen.getByTestId('planner-week-slot-bay-1__2026-08-17').dataset.past,
+    ).toBe('true')
   })
 
   // Scenario 4: a reschedule needs the server's capacity and conflict checks, so the booking waits where it is.

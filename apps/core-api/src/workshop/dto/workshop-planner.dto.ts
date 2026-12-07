@@ -104,6 +104,20 @@ export class PlannerTyreSetDto {
   worstStatus!: 'GOOD' | 'RECOMMENDED' | 'URGENT' | null;
 }
 
+export class PlannerBookingWarningDto {
+  @ApiProperty({ enum: ['MECHANIC_OVERLAP'] })
+  type!: 'MECHANIC_OVERLAP';
+
+  @ApiProperty({ description: 'Other order the mechanic is booked on.' })
+  orderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty()
+  mechanicName!: string;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -137,6 +151,13 @@ export class PlannerBookingDto {
 
   @ApiProperty({ type: PlannerVehicleDto })
   vehicle!: PlannerVehicleDto;
+
+  @ApiPropertyOptional({
+    type: [PlannerBookingWarningDto],
+    description:
+      'Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).',
+  })
+  warnings?: PlannerBookingWarningDto[];
 
   @ApiPropertyOptional({
     type: [PlannerTyreSetDto],

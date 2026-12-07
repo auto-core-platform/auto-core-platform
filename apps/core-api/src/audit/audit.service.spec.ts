@@ -185,6 +185,7 @@ describe('AuditService', () => {
             lte: new Date('2026-08-14T23:59:59Z'),
           },
           OR: [
+            { entity_type: { contains: 'search-term', mode: 'insensitive' } },
             { entity_id: { contains: 'search-term', mode: 'insensitive' } },
             { actor_email: { contains: 'search-term', mode: 'insensitive' } },
             { request_id: { contains: 'search-term', mode: 'insensitive' } },

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LocationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -90,13 +90,16 @@ export class CatalogService {
       workshopOrderId,
     );
 
+    const siteId = await this.siteContext.getSiteId();
     const vehicle = await this.fetchVehicleForOrder(
       tenantId,
+      siteId,
       trimmedWorkshopOrderId,
     );
     const { laborOperations, masterParts, catalogItems } =
       await this.querySearchEntities(
         tenantId,
+        siteId,
         trimmedQuery,
         vehicle,
         makeBrandId ?? vehicle.make_brand_id,
@@ -137,9 +140,9 @@ export class CatalogService {
 
   private async fetchVehicleForOrder(
     tenantId: string,
+    siteId: string,
     workshopOrderId: string,
   ) {
-    const siteId = await this.siteContext.getSiteId();
     const workshopOrder = await this.prisma.workshopOrder.findFirst({
       where: { id: workshopOrderId, tenant_id: tenantId, site_id: siteId },
       select: {
@@ -182,6 +185,7 @@ export class CatalogService {
 
   private async querySearchEntities(
     tenantId: string,
+    siteId: string,
     query: string,
     vehicle: {
       make: string;
@@ -280,6 +284,16 @@ export class CatalogService {
             },
           },
           stocks: {
+            where: {
+              tenant_id: tenantId,
+              location: {
+                tenant_id: tenantId,
+                site_id: siteId,
+                type: {
+                  notIn: [LocationType.staging_tote, LocationType.in_transit],
+                },
+              },
+            },
             select: {
               quantity_on_hand: true,
               location: {
@@ -288,6 +302,7 @@ export class CatalogService {
                 },
               },
             },
+            orderBy: [{ location: { code: 'asc' } }],
           },
         },
         orderBy: [{ sku: 'asc' }],
@@ -321,6 +336,7 @@ export class CatalogService {
   ) {
     const partResults: Array<{
       id: string;
+      catalogItemId: string | null;
       supplierPartNumber: string;
       oemNumber: string | null;
       description: string;
@@ -347,6 +363,7 @@ export class CatalogService {
       );
       partResults.push({
         id: item.id,
+        catalogItemId: item.id,
         supplierPartNumber: item.sku,
         oemNumber: null,
         description: item.name,
@@ -369,6 +386,7 @@ export class CatalogService {
       seenPartNumbers.add(normalizedPartNumber);
       partResults.push({
         id: part.id,
+        catalogItemId: null,
         supplierPartNumber: part.supplier_part_number,
         oemNumber: part.oem_number,
         description: part.description,

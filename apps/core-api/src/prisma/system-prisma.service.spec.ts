@@ -104,6 +104,9 @@ describe('createSystemPrismaTransactionClient', () => {
     customer: { findMany: jest.fn() },
     vehicle: { findMany: jest.fn() },
     auditLog: { create: jest.fn(), findMany: jest.fn() },
+    tenantRole: { findMany: jest.fn() },
+    tenantMemberRoleAssignment: { createMany: jest.fn() },
+    $executeRaw: jest.fn(),
   };
 
   it('forwards allowlisted delegates', () => {
