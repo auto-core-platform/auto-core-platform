@@ -576,7 +576,8 @@ export const PUBLIC_API_ERROR_CODES = [
   "WEBHOOK_URL_NOT_ALLOWED",
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH",
   "WORKSHOP_ORDER_NOT_ESTIMATABLE",
-  "WORKSHOP_ROLE_FORBIDDEN"
+  "WORKSHOP_ROLE_FORBIDDEN",
+  "WORKSHOP_SCHEDULE_DAY_CLOSED"
 ] as const
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number]
 export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, readonly string[]>> = {

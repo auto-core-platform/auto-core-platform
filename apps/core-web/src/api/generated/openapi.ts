@@ -11717,6 +11717,11 @@ export interface components {
             grossUnitPrice?: number | null;
             /** Format: uuid */
             laborOperationId?: string;
+            /**
+             * Format: uuid
+             * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
+             */
+            catalogItemId?: string;
             standardAw?: number;
             actualHours?: number;
             internalCostRate?: number;
@@ -13985,6 +13990,11 @@ export interface components {
         CatalogPartSearchItemDto: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: uuid
+             * @description Stock item id when the hit is a stock item; null for a master-part hit (free text when added).
+             */
+            catalogItemId: string | null;
             supplierPartNumber: string;
             oemNumber: string | null;
             description: string;
