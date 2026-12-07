@@ -367,7 +367,7 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       },
     });
     const mainSiteId = await resolveTestMainSiteId(basePrisma, tenantId);
-    const bin = await basePrisma.storageLocation.create({
+    const bin = await prisma.storageLocation.create({
       data: {
         tenant_id: tenantId,
         site_id: mainSiteId,
@@ -376,7 +376,7 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
         type: 'bin',
       },
     });
-    await basePrisma.inventoryStock.create({
+    await prisma.inventoryStock.create({
       data: {
         tenant_id: tenantId,
         catalog_item_id: catalogItem.id,
@@ -416,7 +416,7 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
     expect(row.part_execution_status).toBe('PENDING_PICK');
 
     // Same as the catalog path: the new line holds an OPEN ON_HAND reservation for the full quantity.
-    const reservations = await basePrisma.partsReservation.findMany({
+    const reservations = await prisma.partsReservation.findMany({
       where: { tenant_id: tenantId, workshop_task_line_item_id: row.id },
     });
     expect(reservations).toEqual([
