@@ -20,6 +20,9 @@ type Options = {
     finish: () => void
 }
 
+/** `open`: wait for the server, then land on the new customer; on a refusal the dialog stays with all input. */
+export type CustomerSubmitMode = 'create' | 'open'
+
 /** Submit flow of the customer dialog: edit and create wait for the server, list create goes behind a pending row. */
 export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames, setError, finish }: Options) {
     const { t } = useTranslation('customers')
@@ -28,19 +31,23 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
     const updateMutation = useUpdateCustomer()
     const claimSubmit = useSubmitOnce(isOpen)
 
-    const save = async (payload: Partial<Customer>) => {
+    const save = async (payload: Partial<Customer>, openAfter: boolean) => {
         if (customer) {
             await updateMutation.mutateAsync({ id: customer.id, data: payload })
             toast.success(t('dialog.updated'))
             return
         }
         const created = await createMutation.mutateAsync(payload)
+        if (openAfter) {
+            toast.success(t('dialog.created'))
+            return created.id
+        }
         toastSuccessWithOpen(t('dialog.created'), () => navigate(`/customers/${created.id}`))
     }
 
-    const onSubmit = async (formData: Partial<Customer>) => {
+    const submitWith = (mode: CustomerSubmitMode) => async (formData: Partial<Customer>) => {
         const payload = buildCustomerPayload(formData, customer)
-        if (!customer && onCreate) {
+        if (!customer && onCreate && mode === 'create') {
             if (claimSubmit()) {
                 onCreate(payload)
                 finish()
@@ -48,8 +55,10 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
             return
         }
         try {
-            await save(payload)
+            const openId = await save(payload, mode === 'open')
             finish()
+            // After finish: closing the dialog rewrites the URL, so the navigation has to come last.
+            if (openId) navigate(`/customers/${openId}`)
         } catch (error) {
             // A refused field is marked on the field itself; the toast then only points at it.
             const marked = markRefusedFields(error, fieldNames, setError, t)
@@ -57,5 +66,5 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
         }
     }
 
-    return { onSubmit, isPending: createMutation.isPending || updateMutation.isPending }
+    return { onSubmit: submitWith('create'), onSubmitDefault: onCreate && !customer ? submitWith('open') : submitWith('create'), isPending: createMutation.isPending || updateMutation.isPending }
 }

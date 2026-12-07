@@ -638,3 +638,66 @@ describe('CustomerDialog salutation fields (AUT-1168)', () => {
     expect(screen.queryByLabelText(deCustomers.salutation.letterSalutation)).toBeNull()
   })
 })
+
+describe('CustomerDialog create and open (AUT-1241)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  function setup(create: ReturnType<typeof vi.fn>, onCreate = vi.fn(), onOpenChange = vi.fn()) {
+    vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
+      mutateAsync: create,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useCreateCustomer>)
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={onOpenChange} onCreate={onCreate} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Pendler' } })
+    return { onCreate, onOpenChange }
+  }
+
+  it('offers both buttons and makes "create and open" the default submit', () => {
+    setup(vi.fn())
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createCustomer })).toHaveAttribute('type', 'button')
+    expect(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen })).toHaveAttribute('type', 'submit')
+  })
+
+  it('navigates to the new customer after the server confirmed, without a pending row', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'cust-9' })
+    const { onCreate, onOpenChange } = setup(create)
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/customers/cust-9'))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('stays in the dialog with all input when the server refuses (409)', async () => {
+    const create = vi.fn().mockRejectedValue({ status: 409 })
+    const { onOpenChange } = setup(create)
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(screen.getByLabelText(deCustomers.dialog.lastName)).toHaveValue('Pendler')
+  })
+
+  it('plain create keeps the pending-row path and does not navigate', async () => {
+    const create = vi.fn()
+    const { onCreate } = setup(create)
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1))
+    expect(create).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})
