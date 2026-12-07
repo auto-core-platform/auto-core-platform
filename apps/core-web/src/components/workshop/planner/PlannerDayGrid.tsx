@@ -152,7 +152,7 @@ function DroppableSlot({
       data-past={isPast ? 'true' : undefined}
       disabled={isPast}
       className={`h-full border-r border-border transition-colors disabled:cursor-not-allowed ${
-        isPast ? 'bg-muted/70' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
+        isPast ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
       aria-label={isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })}

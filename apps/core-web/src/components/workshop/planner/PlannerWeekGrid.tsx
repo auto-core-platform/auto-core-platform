@@ -31,7 +31,7 @@ type PlannerWeekGridProps = {
 const VISIBLE_BOOKINGS = 2
 
 function weekCellTone(isPast: boolean, isOver: boolean, isClosed: boolean): string {
-  if (isPast) return 'bg-muted/70 text-muted-foreground'
+  if (isPast) return 'bg-muted text-muted-foreground'
   if (isOver) return 'bg-muted'
   return isClosed ? 'bg-muted/50' : 'bg-card hover:bg-muted/50'
 }

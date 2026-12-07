@@ -68,6 +68,9 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
   test('uses the existing vehicle and continues with the service dialog', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
     const problems = watchForErrors(page, EXPECTED_409)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf/notices'), (route) =>
+      route.fulfill({ status: 200, json: { data: [], open_count: 0 } }),
+    )
     await submitWithExistingVin(page, bodies)
     await page.getByRole('button', { name: qr.useExisting }).click()
 
