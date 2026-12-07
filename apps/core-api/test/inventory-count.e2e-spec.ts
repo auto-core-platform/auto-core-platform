@@ -818,6 +818,7 @@ describe('Inventory count (e2e)', () => {
     const created = await createCount();
     const opened = await act(created.id, 'open', 200);
     await recount(created.id, [opened.lines[0].id], 409);
+    await enter(created.id, opened.lines[0].id, 10);
     await act(created.id, 'complete', 200);
     await recount(created.id, [randomUUID()], 400);
     const sales = await memberBearer(TenantMemberRole.SALES);
