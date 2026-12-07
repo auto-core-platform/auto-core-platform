@@ -21,7 +21,7 @@ export type OnboardingChecklistProgress = {
 
 /** One row of the list is enough to know a step is done; the tenant scope is applied by the API. */
 async function hasAnyRow(path: string): Promise<boolean> {
-  const response = await fetchWithAuth(`${path}?limit=1`)
+  const response = await fetchWithAuth(`${path}?page=1&pageSize=1`)
   if (!response.ok) throw new Error(`Failed to check onboarding step ${path}`)
   const body = (await response.json()) as { data?: unknown[] }
   return Array.isArray(body.data) && body.data.length > 0

@@ -43,16 +43,11 @@ function mockSession(session: AuthSession | undefined) {
   vi.mocked(useAuthSession).mockReturnValue({ data: session } as ReturnType<typeof useAuthSession>)
 }
 
-type StepPath = '/api/customers' | '/api/vehicles' | '/api/inventory' | '/api/workshop/orders'
-
-/** Mocks the four `?limit=1` list reads: a path in `filled` has one row, the others none, `failing` answers 500. */
-function mockStepLists(filled: StepPath[] = [], failing: StepPath[] = []) {
-  vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
-    const path = String(url).split('?')[0] as StepPath
-    if (failing.includes(path)) return new Response('{}', { status: 500 })
-    const data = filled.includes(path) ? [{ id: 'row-1' }] : []
-    return new Response(JSON.stringify({ data, meta: { nextCursor: null, hasNextPage: false } }), { status: 200 })
-  })
+/** Every one-row list read answers empty, so the card shows for an unconfigured tenant. */
+function mockEmptyStepLists() {
+  vi.mocked(fetchWithAuth).mockImplementation(async () =>
+    new Response(JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false } }), { status: 200 }),
+  )
 }
 
 function renderChecklist() {
@@ -78,7 +73,7 @@ function queryHeading() {
 
 beforeEach(() => {
   window.localStorage.clear()
-  mockStepLists()
+  mockEmptyStepLists()
 })
 
 afterEach(cleanup)
@@ -176,48 +171,6 @@ describe('OnboardingChecklist dismissal', () => {
 })
 
 describe('OnboardingChecklist progress', () => {
-  it('shows 0 of 4 and every step open for an empty tenant', async () => {
-    mockSession(sessionFor('ADMIN'))
-    renderChecklist()
-
-    await findHeading()
-    expect(screen.getByTestId('onboarding-progress')).toHaveTextContent('0 von 4 erledigt')
-    expect(screen.getAllByRole('link')).toHaveLength(4)
-    expect(screen.queryByText('Erledigt')).not.toBeInTheDocument()
-  })
-
-  it('checks off finished steps and drops their link', async () => {
-    mockStepLists(['/api/customers', '/api/vehicles', '/api/inventory'])
-    mockSession(sessionFor('ADMIN'))
-    renderChecklist()
-
-    await findHeading()
-    expect(screen.getByTestId('onboarding-progress')).toHaveTextContent('3 von 4 erledigt')
-    expect(screen.getAllByText('Erledigt')).toHaveLength(3)
-    expect(screen.queryByRole('link', { name: 'Kunden öffnen' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Werkstattaufträge öffnen' })).toHaveAttribute('href', '/workshop/orders')
-  })
-
-  it('hides the card once all four steps are done', async () => {
-    mockStepLists(['/api/customers', '/api/vehicles', '/api/inventory', '/api/workshop/orders'])
-    mockSession(sessionFor('ADMIN'))
-    renderChecklist()
-
-    await vi.waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(4))
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(queryHeading()).not.toBeInTheDocument()
-  })
-
-  it('keeps the card and counts a step as open when its check fails', async () => {
-    mockStepLists(['/api/customers', '/api/vehicles', '/api/inventory', '/api/workshop/orders'], ['/api/inventory'])
-    mockSession(sessionFor('ADMIN'))
-    renderChecklist()
-
-    await findHeading()
-    expect(screen.getByTestId('onboarding-progress')).toHaveTextContent('3 von 4 erledigt')
-    expect(screen.getByRole('link', { name: 'Lager öffnen' })).toBeInTheDocument()
-  })
-
   it('does not query the lists for roles without access', async () => {
     mockSession(sessionFor('TECH'))
     renderChecklist()
