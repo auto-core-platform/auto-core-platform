@@ -12,7 +12,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'Autoscout24DmsPushController',
   'BankReconciliationController',
   'BayController',
-  'BrandController',
   'CanonicalMigrationImportController',
   'CatalogController',
   'CreditNotesController',
