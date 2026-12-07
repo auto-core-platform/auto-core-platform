@@ -99,8 +99,7 @@ describe('Labor permissions (AUT-2140 e2e)', () => {
     await call('get', '/api/labor/categories', ownerBearer).expect(200);
     await call('get', '/api/labor/packages', ownerBearer).expect(200);
     await call('post', '/api/labor/categories', ownerBearer, {
-      code: `SYN-${Date.now()}`,
-      name: 'Synthetic category',
+      name: `Synthetic category ${Date.now()}`,
     }).expect(201);
   });
 });
