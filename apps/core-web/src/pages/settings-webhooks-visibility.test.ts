@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import { grantableApiKeyScopeOptions } from '@/api/api-keys'
-import { parseEventTypes, webhookState } from '@/components/settings/webhook-endpoint-form'
+import { eventTypeKey, toggleEventType, webhookState } from '@/components/settings/webhook-endpoint-form'
 import { getNavigationSection, getSettingsSection } from '@/components/global-search/global-search-navigation'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getVisibleTabs, getVisibleTabsForSession } from './settings-page-tabs'
@@ -59,9 +59,14 @@ describe('grantable API key scopes (AUT-874 in the picker)', () => {
 })
 
 describe('webhook endpoint helpers', () => {
-  it('parses event filters', () => {
-    expect(parseEventTypes('a.b, c.d  a.b,')).toEqual(['a.b', 'c.d'])
-    expect(parseEventTypes('  ')).toEqual([])
+  it('toggles event types; none selected means all events', () => {
+    expect(toggleEventType([], 'a.b')).toEqual(['a.b'])
+    expect(toggleEventType(['a.b', 'c.d'], 'a.b')).toEqual(['c.d'])
+    expect(toggleEventType(['a.b'], 'a.b')).toEqual([])
+  })
+
+  it('builds locale keys without dots', () => {
+    expect(eventTypeKey('workshop_order.ready.v1')).toBe('workshop_order_ready_v1')
   })
 
   it('derives the state', () => {

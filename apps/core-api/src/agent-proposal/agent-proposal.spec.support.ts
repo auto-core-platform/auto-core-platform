@@ -29,6 +29,7 @@ export function createAgentProposalSpecHarness() {
 
   const mockSiteContext: any = {
     getSiteId: jest.fn().mockResolvedValue('site-1'),
+    resolveSiteId: jest.fn().mockResolvedValue('site-1'),
     listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
   };
   const mockWorkshopIntake: any = {
