@@ -30,14 +30,26 @@ describe('fuzzy-match', () => {
     expect(fuzzySimilarity(['x'], [null, undefined])).toBe(0);
   });
 
-  it('keeps at least one anchor intact after a single typo', () => {
-    const word = 'mustermann';
+  it('qualifies the correct word for every single-typo query through some fragment group', () => {
+    const row = 'mustermann';
     for (const typo of ['musterman', 'mustremann', 'mustermnn', 'mstermann']) {
       expect(
-        candidateAnchors(word).some((anchor) => typo.includes(anchor)),
+        candidateAnchors(typo).some((group) =>
+          group.every((fragment) => row.includes(fragment)),
+        ),
       ).toBe(true);
     }
     expect(candidateAnchors('abc')).toEqual([]);
+  });
+
+  it('does not qualify a word that only shares one common fragment', () => {
+    for (const other of ['hartmann', 'hofmann', 'hermann']) {
+      expect(
+        candidateAnchors('mustremann').some((group) =>
+          group.every((fragment) => other.includes(fragment)),
+        ),
+      ).toBe(false);
+    }
   });
 
   it('accepts one edit on plates and rejects two', () => {
@@ -59,7 +71,7 @@ describe('fuzzy-match', () => {
     const result = await appendFuzzyMatches({
       limit: 5,
       exact: [{ row: { id: 'a' }, score: TIER_SCORE.contains }],
-      anchors: ['mus'],
+      anchors: [['mus']],
       fetchCandidates: () =>
         Promise.resolve([{ id: 'a' }, { id: 'b' }, { id: 'c' }]),
       similarity: (row) => (row.id === 'b' ? 0.9 : 0.5),
@@ -78,7 +90,7 @@ describe('fuzzy-match', () => {
     const none = await appendFuzzyMatches({
       limit: 5,
       exact: [],
-      anchors: ['mus'],
+      anchors: [['mus']],
       fetchCandidates,
       similarity: () => 0.2,
     });

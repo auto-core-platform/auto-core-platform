@@ -438,6 +438,20 @@ function validateProviderRegistryEntry(
   }
 }
 
+/** The similarity candidate query: tenant-scoped `OR` of fragment `contains` conditions (single or AND-ed). */
+function isFragmentCandidateWhere(where: any): boolean {
+  const isContains = (condition: any): boolean =>
+    Object.values(condition ?? {}).every(
+      (filter: any) => filter?.contains && filter?.mode === 'insensitive',
+    );
+  return (
+    Array.isArray(where?.OR) &&
+    where.OR.every((condition: any) =>
+      condition.AND ? condition.AND.every(isContains) : isContains(condition),
+    )
+  );
+}
+
 function assertProviderQueryContract(
   p: SearchProvider,
   calls: Call[],
@@ -464,7 +478,10 @@ function assertProviderQueryContract(
     // AUT-1248: the similarity candidate query reads a bounded window, ranked and cut to the limit in memory.
     if (
       call.args?.take !== limit &&
-      call.args?.take !== FUZZY_CANDIDATE_LIMIT
+      !(
+        call.args?.take === FUZZY_CANDIDATE_LIMIT &&
+        isFragmentCandidateWhere(call.args?.where)
+      )
     ) {
       throw new Error(
         `Search provider "${p.type}" must set take=${limit}, got ${String(call.args?.take)}`,
@@ -1317,21 +1334,43 @@ describe('fuzzy matching (AUT-1248)', () => {
     phone: null,
   };
 
-  /** Exact, prefix and contains tiers find nothing; only the candidate query (OR of anchors) returns rows. */
-  function candidateOnlyMock(rows: unknown[]) {
-    return jest
-      .fn()
-      .mockImplementation((args: any) =>
-        Promise.resolve(
-          args.where.OR?.some((c: any) => c.last_name?.contains) ? rows : [],
-        ),
+  function containsMatch(condition: any, row: any): boolean {
+    return Object.entries(condition).every(([field, filter]: [string, any]) =>
+      String(row[field] ?? '')
+        .toLowerCase()
+        .includes(String(filter.contains).toLowerCase()),
+    );
+  }
+
+  function whereMatches(where: any, row: any): boolean {
+    const group = (condition: any) =>
+      condition.AND
+        ? condition.AND.every((c: any) => containsMatch(c, row))
+        : containsMatch(condition, row);
+    return (where.OR ?? []).some(group);
+  }
+
+  /**
+   * Evaluates the candidate query against `rows` like the database would (fragment `contains`, AND/OR, `take`), in the
+   * provider's order. Queries that are not fragment candidate queries (exact, prefix, contains tiers) find nothing.
+   */
+  function candidateOnlyMock(field: string, rows: Record<string, unknown>[]) {
+    return jest.fn().mockImplementation((args: any) => {
+      const fragmentQuery = args.where.OR?.some(
+        (c: any) => c[field]?.contains || c.AND?.some((a: any) => a[field]),
       );
+      return Promise.resolve(
+        fragmentQuery
+          ? rows.filter((row) => whereMatches(args.where, row)).slice(0, args.take)
+          : [],
+      );
+    });
   }
 
   it.each(['Musterman', 'Mustremann', 'Mustermnn'])(
     'finds Max Mustermann for the typo %s as a tenant-scoped similarity hit',
     async (typo) => {
-      const findMany = candidateOnlyMock([CUSTOMER]);
+      const findMany = candidateOnlyMock('last_name', [CUSTOMER]);
       const results = await provider(
         createSearchProviders({ customer: { findMany } } as never),
         'customer',
@@ -1345,16 +1384,41 @@ describe('fuzzy matching (AUT-1248)', () => {
     },
   );
 
-  it('finds the part "Bremsbelag" for "Bremsbelg"', async () => {
-    const findMany = jest
-      .fn()
-      .mockImplementation((args: any) =>
-        Promise.resolve(
-          args.where.OR?.some((c: any) => c.name?.contains)
-            ? [{ id: 'p1', sku: 'BB-1', name: 'Bremsbelag vorne' }]
-            : [],
-        ),
-      );
+  it('finds the customer "Turboschrauber" for a typo', async () => {
+    const turbo = { ...CUSTOMER, id: 'c2', first_name: 'Karl', last_name: 'Turboschrauber' };
+    const findMany = candidateOnlyMock('last_name', [turbo]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Turboschraber'));
+    expect(results).toMatchObject([{ id: 'c2', fuzzy: true }]);
+  });
+
+  it('still finds the target when more than 100 other rows share a fragment and sort before it', async () => {
+    const decoys = Array.from({ length: 150 }, (_, i) => ({
+      ...CUSTOMER,
+      id: `d${i}`,
+      first_name: 'Anna',
+      last_name: `${['Hart', 'Hof', 'Kauf', 'Leh', 'Her'][i % 5]}${i}mann`,
+    }));
+    const findMany = candidateOnlyMock('last_name', [...decoys, CUSTOMER]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Mustremann'));
+    expect(results).toMatchObject([{ id: 'c1', fuzzy: true }]);
+  });
+
+  it('finds the part "Bremsbelag" for "Bremsbelg" among many alphabetically earlier parts', async () => {
+    const decoys = Array.from({ length: 150 }, (_, i) => ({
+      id: `x${i}`,
+      sku: `X${i}`,
+      name: `Bremsscheibe ${i}`,
+    }));
+    const findMany = candidateOnlyMock('name', [
+      ...decoys,
+      { id: 'p1', sku: 'BB-1', name: 'Bremsbelag vorne' },
+    ]);
     const results = await provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
@@ -1363,7 +1427,7 @@ describe('fuzzy matching (AUT-1248)', () => {
   });
 
   it('does not return unrelated names', async () => {
-    const findMany = candidateOnlyMock([
+    const findMany = candidateOnlyMock('last_name', [
       { ...CUSTOMER, last_name: 'Zimmermann', first_name: 'Anna' },
     ]);
     const results = await provider(
@@ -1401,69 +1465,33 @@ describe('fuzzy matching (AUT-1248)', () => {
     }
   });
 
-  it('wires vendor and employee names', async () => {
-    const vendor = jest
-      .fn()
-      .mockImplementation((args: any) =>
-        Promise.resolve(
-          args.where.OR?.some((c: any) => c.name?.contains)
-            ? [
-                {
-                  id: 'v1',
-                  name: 'Autoteile Huber',
-                  email: 'a@b.at',
-                  account_number: 'K1',
-                },
-              ]
-            : [],
-        ),
-      );
+  it.each([
+    {
+      type: 'vendor' as const,
+      model: 'vendor',
+      q: 'Autotele Huber',
+      row: { id: 'v1', name: 'Autoteile Huber', email: 'a@b.at', account_number: 'K1' },
+    },
+    {
+      type: 'employee' as const,
+      model: 'employee',
+      q: 'Hanes Gruber',
+      row: { id: 'e1', name: 'Hannes Gruber', user: null },
+    },
+  ])('wires the $type name', async ({ type, model, q, row }) => {
+    const findMany = candidateOnlyMock('name', [row]);
     const found = await provider(
-      createSearchProviders({ vendor: { findMany: vendor } } as never),
-      'vendor',
-    ).search(ctx('Autotele Huber'));
-    expect(found).toMatchObject([{ id: 'v1', fuzzy: true }]);
-    const employee = jest
-      .fn()
-      .mockImplementation((args: any) =>
-        Promise.resolve(
-          args.where.OR?.some((c: any) => c.name?.contains)
-            ? [{ id: 'e1', name: 'Hannes Gruber', user: null }]
-            : [],
-        ),
-      );
-    const staff = await provider(
-      createSearchProviders({ employee: { findMany: employee } } as never),
-      'employee',
-    ).search(ctx('Hanes Gruber'));
-    expect(staff).toMatchObject([{ id: 'e1', fuzzy: true }]);
+      createSearchProviders({ [model]: { findMany } } as never),
+      type,
+    ).search(ctx(q));
+    expect(found).toMatchObject([{ id: row.id, fuzzy: true }]);
   });
 
   it('matches a plate with one differing character only', async () => {
-    const findMany = jest.fn().mockImplementation((args: any) =>
-      Promise.resolve(
-        args.where.OR?.some((c: any) => c.plate_normalized?.contains)
-          ? [
-              {
-                id: 'v1',
-                make: 'VW',
-                model: 'Golf',
-                plate: 'W 12345 A',
-                vin: null,
-                site_id: null,
-              },
-              {
-                id: 'v2',
-                make: 'VW',
-                model: 'Polo',
-                plate: 'W 99999 B',
-                vin: null,
-                site_id: null,
-              },
-            ]
-          : [],
-      ),
-    );
+    const findMany = candidateOnlyMock('plate_normalized', [
+      { id: 'v1', make: 'VW', model: 'Golf', plate: 'W 12345 A', plate_normalized: 'W12345A', vin: null, site_id: null },
+      { id: 'v2', make: 'VW', model: 'Polo', plate: 'W 99999 B', plate_normalized: 'W99999B', vin: null, site_id: null },
+    ]);
     const results = await provider(
       createSearchProviders({ vehicle: { findMany } } as never),
       'vehicle',

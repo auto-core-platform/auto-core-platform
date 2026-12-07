@@ -6,16 +6,17 @@ import type { ScoredRow } from './search-ranking.js';
  *
  * Raw SQL is banned in application code (ADR-0013), so `similarity()` is not available. Candidates come from a
  * typed, tenant-scoped ILIKE query on short fragments of the term (served by the AUT-661/664 trigram GIN indexes);
- * the trigram similarity is then computed here with the same model as pg_trgm (`word_similarity`).
+ * the trigram similarity (plain pg_trgm `similarity()` per word, Jaccard over trigrams) is then computed here. Thresholds
+ * are therefore not interchangeable with DB-side `word_similarity`.
  */
 
-/** Minimum word similarity for a hit (pg_trgm `word_similarity` start value); `SEARCH_FUZZY_THRESHOLD` overrides it. */
+/** Minimum word similarity for a hit (start value 0.4 from the ticket); `SEARCH_FUZZY_THRESHOLD` overrides it. */
 export const DEFAULT_FUZZY_THRESHOLD = 0.4;
 /** Fuzzy hits are only added while there are fewer exact/prefix/contains hits than this. */
 export const FUZZY_FEW_EXACT = 3;
 /** Shortest term that may be matched fuzzily; shorter input has too few trigrams. */
 const MIN_FUZZY_TERM_LENGTH = 4;
-const MAX_ANCHORS = 8;
+const MAX_FRAGMENTS = 6;
 /** Upper bound of candidate rows read per query before similarity is computed. */
 export const FUZZY_CANDIDATE_LIMIT = 100;
 /** Fuzzy scores stay below the contains tier (0.5), so exact and prefix hits always rank first. */
@@ -100,24 +101,31 @@ export function withinOneEdit(a: string, b: string): boolean {
 }
 
 /**
- * Fragments of the term; one typo (or a swap) leaves at least one of them intact, so a row with a single typo is a
- * candidate. Longer words use longer fragments to keep the candidate set small.
+ * Candidate conditions as groups: a row qualifies when it contains every fragment of at least one group (groups are
+ * OR-ed, the fragments of a group AND-ed). The term is cut into non-overlapping fragments and each group omits one of
+ * them, because a single typo (or swap) damages at most one fragment. Requiring all remaining fragments keeps the
+ * candidate window free of unrelated rows that merely share one common fragment ("mann"). With fewer than three
+ * fragments each fragment is its own group.
  */
-export function candidateAnchors(term: string): string[] {
-  const text = normalize(term).replace(/[^a-z0-9]/g, '');
-  const size = text.length >= 9 ? 4 : 3;
-  if (text.length < MIN_FUZZY_TERM_LENGTH) return [];
-  const anchors: string[] = [];
+export function fragmentGroups(text: string, size: number): string[][] {
+  const chunks: string[] = [];
   for (
     let i = 0;
-    i + size <= text.length && anchors.length < MAX_ANCHORS;
-    i += 2
+    i + size <= text.length && chunks.length < MAX_FRAGMENTS;
+    i += size
   ) {
-    anchors.push(text.slice(i, i + size));
+    chunks.push(text.slice(i, i + size));
   }
-  const tail = text.slice(-size);
-  if (!anchors.includes(tail)) anchors.push(tail);
-  return anchors;
+  if (chunks.length < 3) return chunks.map((chunk) => [chunk]);
+  return chunks.map((_, skipped) =>
+    chunks.filter((_chunk, index) => index !== skipped),
+  );
+}
+
+export function candidateAnchors(term: string): string[][] {
+  const text = normalize(term).replace(/[^a-z0-9]/g, '');
+  if (text.length < MIN_FUZZY_TERM_LENGTH) return [];
+  return fragmentGroups(text, text.length >= 12 ? 4 : 3);
 }
 
 /** Fuzzy applies to free-text names only, never to identifiers (document numbers, VIN, SKU, e-mail). */
@@ -133,9 +141,9 @@ export interface FuzzyOptions<T extends { id: string }> {
   /** Rows already found by the exact, prefix and contains tiers. */
   exact: ScoredRow<T>[];
   /** Fragments the candidate query looks for; empty means the input is not fuzzy-eligible. */
-  anchors: string[];
+  anchors: string[][];
   /** Tenant-scoped candidate query: rows containing one of the anchors in a fuzzy field (at most `take`). */
-  fetchCandidates: (anchors: string[], take: number) => Promise<T[]>;
+  fetchCandidates: (anchors: string[][], take: number) => Promise<T[]>;
   /** 0..1; rows below the threshold are dropped. */
   similarity: (row: T) => number;
   threshold?: number;
@@ -174,7 +182,7 @@ export async function appendFuzzyMatches<T extends { id: string }>({
 export function nameFuzzy<T>(
   query: ParsedSearchQuery,
   fields: (row: T) => (string | null | undefined)[],
-): { anchors: string[]; similarity: (row: T) => number } {
+): { anchors: string[][]; similarity: (row: T) => number } {
   const longest = [...query.terms].sort((a, b) => b.length - a.length)[0];
   return {
     anchors: isFuzzyEligible(query) ? candidateAnchors(longest) : [],
@@ -186,14 +194,10 @@ export function nameFuzzy<T>(
 export function plateFuzzy<T>(
   query: ParsedSearchQuery,
   plateOf: (row: T) => string | null,
-): { anchors: string[]; similarity: (row: T) => number } {
+): { anchors: string[][]; similarity: (row: T) => number } {
   const plate = query.kind === 'plate' ? query.plate : null;
-  const half = plate ? Math.ceil(plate.length / 2) : 0;
   return {
-    anchors:
-      plate && plate.length >= 4
-        ? [plate.slice(0, half), plate.slice(half)]
-        : [],
+    anchors: plate && plate.length >= 4 ? fragmentGroups(plate, 2) : [],
     similarity: (row) => {
       const other = plateOf(row);
       return plate && other && withinOneEdit(plate, other) ? 1 : 0;
@@ -201,14 +205,20 @@ export function plateFuzzy<T>(
   };
 }
 
-/** `OR` of `field contains anchor` conditions for a candidate query. */
+/** `OR` over the fields and fragment groups; a group with several fragments requires all of them. */
 export function anchorConditions<W>(
   fields: readonly string[],
-  anchors: string[],
+  anchors: string[][],
 ): W[] {
+  const contains = (field: string, anchor: string) => ({
+    [field]: { contains: anchor, mode: 'insensitive' },
+  });
   return fields.flatMap((field) =>
     anchors.map(
-      (anchor) => ({ [field]: { contains: anchor, mode: 'insensitive' } }) as W,
+      (group) =>
+        (group.length === 1
+          ? contains(field, group[0])
+          : { AND: group.map((anchor) => contains(field, anchor)) }) as W,
     ),
   );
 }

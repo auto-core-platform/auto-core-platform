@@ -848,13 +848,19 @@ describe('Global search (e2e)', () => {
       const hit = typo[0].results.find((r) => r.id === ids.customer);
       expect(hit).toMatchObject({ fuzzy: true });
       expect(hit!.score).toBeLessThan(0.5);
+      const swapped = await groupsFor(adminToken, `searcahble${SUFFIX}`, {
+        types: 'customer',
+      });
+      expect(
+        swapped[0].results.find((r) => r.id === ids.customer),
+      ).toMatchObject({ fuzzy: true });
 
       const exact = await groupsFor(adminToken, `searchable${SUFFIX}`, {
         types: 'customer',
       });
-      expect(
-        exact[0].results.find((r) => r.id === ids.customer)?.fuzzy,
-      ).toBeUndefined();
+      const exactHit = exact[0].results.find((r) => r.id === ids.customer);
+      expect(exactHit).toBeDefined();
+      expect(exactHit!.fuzzy).toBeUndefined();
 
       const orderTypo = await groupsFor(
         adminToken,
