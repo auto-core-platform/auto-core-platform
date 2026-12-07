@@ -3,7 +3,7 @@ import type { DashboardWidget, DashboardWidgetTemplateKey } from '@/features/das
 
 export type DashboardWidgetTemplate = Pick<
   DashboardWidget,
-  'sourceKey' | 'href' | 'displayType' | 'groupByField' | 'templateKey'
+  'sourceKey' | 'href' | 'displayType' | 'groupByField' | 'metricCalculation' | 'templateKey'
 > & {
   templateKey: DashboardWidgetTemplateKey
   /** The widget is only put in for members who may read its source. */
@@ -19,21 +19,24 @@ export const DASHBOARD_WIDGET_TEMPLATES: readonly DashboardWidgetTemplate[] = [
     permission: 'workshop.order.read',
     sourceKey: 'workshop-orders',
     href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_from=today&filter_scheduled_before=tomorrow`,
-    displayType: 'list',
+    displayType: 'metric',
+    metricCalculation: 'count',
   },
   {
     templateKey: 'workshopReady',
     permission: 'workshop.order.read',
     sourceKey: 'workshop-orders',
     href: '/workshop/orders?filter_statuses=COMPLETED',
-    displayType: 'list',
+    displayType: 'metric',
+    metricCalculation: 'count',
   },
   {
     templateKey: 'workshopOverdue',
     permission: 'workshop.order.read',
     sourceKey: 'workshop-orders',
     href: `/workshop/orders?filter_statuses=${OPEN_ORDER_STATUSES}&filter_scheduled_before=today`,
-    displayType: 'list',
+    displayType: 'metric',
+    metricCalculation: 'count',
   },
   {
     templateKey: 'workshopByStatus',
@@ -60,6 +63,7 @@ export function defaultWidgetsForAccess(access: Access): Omit<DashboardWidget, '
     href: template.href,
     displayType: template.displayType,
     groupByField: template.groupByField,
+    metricCalculation: template.metricCalculation,
     // The title is translated from `templateKey` when shown; the stored name is only a fallback.
     name: template.templateKey,
     sourceLabel: template.sourceKey,

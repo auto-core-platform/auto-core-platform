@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { AddWidgetSourceDialog } from '@/features/dashboard-widgets/AddWidgetSourceDialog'
 import { defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
@@ -148,6 +149,8 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const [neverConfigured] = useState(() => window.localStorage.getItem(storageKey) === null)
   const seeded = useRef(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
+  useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
 
@@ -162,8 +165,11 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   // The default widget titles live in the lazy workshop bundle.
   if (bundleStatus !== 'ready') return null
 
+  const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
+
   if (widgets.length === 0) {
     return (
+      <>
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-center gap-3">
@@ -175,13 +181,15 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
               {tw('dashboard.addWidget')}
             </Button>
           </div>
-          <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
         </CardContent>
       </Card>
+      {picker}
+      </>
     )
   }
 
   return (
+    <>
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
       {visibleWidgets.map((widget) => {
         const source = sourcesByKey[widget.sourceKey]
@@ -211,5 +219,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         return <DashboardWidgetCard key={widget.id} widget={widget} source={source} onRemove={() => removeWidget(widget.id)} />
       })}
     </div>
+    {picker}
+    </>
   )
 }
