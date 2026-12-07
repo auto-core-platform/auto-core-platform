@@ -194,6 +194,7 @@ export class AgentProposalReadService {
       return summaries;
     }
 
+    const activeSiteId = await this.siteContext.resolveSiteId();
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
@@ -205,6 +206,8 @@ export class AgentProposalReadService {
         order_number: true,
         customer_id: true,
         vehicle_id: true,
+        site_id: true,
+        site: { select: { name: true } },
         customer: {
           select: {
             type: true,
@@ -220,7 +223,7 @@ export class AgentProposalReadService {
     });
 
     for (const order of orders) {
-      summaries.set(order.id, toWorkshopOrderSummary(order));
+      summaries.set(order.id, toWorkshopOrderSummary(order, activeSiteId));
     }
     return summaries;
   }

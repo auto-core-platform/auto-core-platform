@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -27,6 +31,7 @@ import {
 } from '@prisma/client';
 import {
   CreateTyreWheelDto,
+  TyreEvaluationResponseDto,
   TyreMeasurementResponseDto,
 } from '../../tyre-measurement/tyre-measurement.dto.js';
 
@@ -419,6 +424,15 @@ export class TyreSetResponseDto {
     description: 'Most recent tyre measurement linked to this set.',
   })
   latestMeasurement?: TyreMeasurementResponseDto | null;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    nullable: true,
+    additionalProperties: { $ref: getSchemaPath(TyreEvaluationResponseDto) },
+    description:
+      'Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement.',
+  })
+  recordedEvaluation?: Record<string, TyreEvaluationResponseDto> | null;
 
   @ApiPropertyOptional({
     type: TyreSetNextWorkshopOrderDto,
