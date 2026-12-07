@@ -10,6 +10,8 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
+import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -99,6 +101,7 @@ export default function LoanerVehiclesPage() {
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false)
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
+  const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
 
   const [vehicleSearch, setVehicleSearch] = useState('')
   const [debouncedVehicleSearch, setDebouncedVehicleSearch] = useState('')
@@ -309,6 +312,7 @@ export default function LoanerVehiclesPage() {
     openBooking: () => setBookingDialogOpen(true),
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
+    openExtend: setExtendBooking,
   })
 
   return (
@@ -421,12 +425,20 @@ export default function LoanerVehiclesPage() {
                     date: formatDateTime(booking.plannedTo),
                   })}
                 </span>
-                <RegistryActionByIdButton
-                  {...bookingButtonProps(booking)}
-                  actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
-                  variant='outline'
-                  label={t('loaner.return')}
-                />
+                <div className='flex flex-wrap gap-2'>
+                  <RegistryActionByIdButton
+                    {...bookingButtonProps(booking)}
+                    actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingExtend, booking.id)}
+                    variant='outline'
+                    label={t('loaner.extend')}
+                  />
+                  <RegistryActionByIdButton
+                    {...bookingButtonProps(booking)}
+                    actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
+                    variant='outline'
+                    label={t('loaner.return')}
+                  />
+                </div>
               </div>
             ))}
           </CardContent>
@@ -610,6 +622,8 @@ export default function LoanerVehiclesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LoanerExtendDialog booking={extendBooking} onClose={() => setExtendBooking(null)} />
 
       <LoanerReturnDialog booking={returnBooking} onClose={() => setReturnBooking(null)} />
     </div>

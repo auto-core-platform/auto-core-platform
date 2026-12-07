@@ -3,11 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
+import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
+import * as extendApi from '@/api/loaner-booking-extend'
 import * as loanerApi from '@/api/loaner-vehicles'
 import * as workshopApi from '@/api/workshop'
 
 vi.mock('@/api/loaner-vehicles')
+vi.mock('@/api/loaner-booking-extend')
 vi.mock('@/api/workshop')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
@@ -116,6 +120,7 @@ describe('LoanerVehiclesPage', () => {
   const createBookingMutate = vi.fn()
   const handOverMutate = vi.fn()
   const returnMutate = vi.fn()
+  const extendMutate = vi.fn()
   const noShowMutate = vi.fn()
 
   beforeEach(() => {
@@ -123,6 +128,7 @@ describe('LoanerVehiclesPage', () => {
     createBookingMutate.mockResolvedValue({})
     handOverMutate.mockResolvedValue({})
     returnMutate.mockResolvedValue({})
+    extendMutate.mockResolvedValue({})
     updateVehicleMutate.mockResolvedValue({})
 
     vi.mocked(workshopApi.useWorkshopSearch).mockReturnValue({
@@ -192,6 +198,15 @@ describe('LoanerVehiclesPage', () => {
       mutateAsync: handOverMutate,
       isPending: false,
     } as unknown as ReturnType<typeof loanerApi.useHandOverLoanerBooking>)
+
+    vi.mocked(extendApi.useExtendLoanerBooking).mockReturnValue({
+      mutateAsync: extendMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof extendApi.useExtendLoanerBooking>)
+
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
 
     vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
       data: returnCostPreview,
@@ -519,6 +534,30 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 4500 } })
     })
+  })
+
+  it('rejects a return date before the start and offers order end as quick pick', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...handedOverBooking, workshopOrderId: 'order-1' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { scheduledEndAt: '2026-10-14T15:00:00.000Z' },
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
+
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Verlängern' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bis Auftragsende' }))
+    expect(screen.getByLabelText('Neues Rückgabedatum')).toHaveValue(
+      toLocalInput('2026-10-14T15:00:00.000Z'),
+    )
+
+    fireEvent.change(screen.getByLabelText('Neues Rückgabedatum'), { target: { value: '2026-10-01T08:00' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Verlängern' }).at(-1)!)
+
+    expect(extendMutate).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Rückgabe muss nach dem Start liegen')
   })
 
   it('WHEN LoanerVehiclesPage renders THEN no subtitle sits under the page title', () => {

@@ -1305,6 +1305,7 @@
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen",
+      "extendSuccess": "Leihe verlängert",
       "noShowRecorded": "Nicht erschienen erfasst",
       "noShowFailed": "Erfassen fehlgeschlagen",
       "rateSaved": "Tagessatz gespeichert",
@@ -1331,6 +1332,15 @@
       "empty": "Keine Ersatzfahrzeuge.",
       "quickRange": "Schnellwahl",
       "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+    },
+    "extend": "Verlängern",
+    "extendDialog": {
+      "title": "Leihe verlängern",
+      "newReturn": "Neues Rückgabedatum",
+      "plusOneDay": "+1 Tag",
+      "untilOrderEnd": "Bis Auftragsende",
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
     },
     "fieldError": {
       "odometerRequired": "Kilometerstand fehlt",
@@ -1947,7 +1957,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
