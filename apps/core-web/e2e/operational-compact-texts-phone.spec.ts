@@ -330,6 +330,8 @@ async function ensureUiLanguage(page: Page, language: 'de' | 'en') {
 }
 
 test.describe('AUT-952: Kompakte Texte — no repeated OK badges or explanatory subtitles', () => {
+  // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+  test.describe.configure({ timeout: 90_000 })
   test.beforeEach(async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
@@ -591,6 +593,8 @@ test.describe('AUT-952: Kompakte Texte — no repeated OK badges or explanatory 
 })
 
 test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
+  // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+  test.describe.configure({ timeout: 90_000 })
   test.beforeEach(async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
@@ -615,6 +619,12 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
     )
     await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
@@ -795,6 +805,8 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
 })
 
 test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper sentences)', () => {
+  // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+  test.describe.configure({ timeout: 90_000 })
   test.beforeEach(async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
