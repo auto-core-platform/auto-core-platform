@@ -23,7 +23,7 @@ export function DashboardLinkCard({ to, title, children, className }: DashboardL
         <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
           <Link
             to={to}
-            className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            className="max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {title}
           </Link>
