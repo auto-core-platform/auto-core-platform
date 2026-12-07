@@ -87,9 +87,16 @@ function DayDetails({
 }) {
   return (
     <>
-      {status}
+      {isMechanicAway && chip ? (
+        <div className="flex max-w-full min-w-0 items-center gap-1">
+          {status}
+          <MechanicAwayMarker />
+        </div>
+      ) : (
+        status
+      )}
       {chip}
-      {(isMechanicAway || !chip) && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
+      {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
     </>
   )
 }

@@ -325,6 +325,10 @@ test.describe('Blueprint: Workshop Planner', () => {
       const card = page.getByTestId('planner-booking-0021')
       await expect(card).toContainText(P.grid.mechanicAway)
       await expect(page.getByTestId('planner-tyre-chip-0021')).toBeVisible()
+      const plate = await visibleBox(card.getByText('W-0021A', { exact: true }))
+      const box = await visibleBox(card)
+      expect(plate.height).toBeGreaterThan(8)
+      expect(plate.y + plate.height).toBeLessThanOrEqual(box.y + box.height + 0.5)
       const [cardBox, markerBox] = await Promise.all([
         visibleBox(card),
         visibleBox(card.getByText(P.grid.mechanicAway, { exact: true })),
@@ -335,7 +339,7 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   test('AUT-2067: no absences shows no away bar and no marker', async ({ page }, testInfo) => {
-    await openLayout(page, 'day', awayBookings, [])
+    await openLayout(page, 'day', awayBookings.filter((b) => b.orderId !== '0022'), [])
     await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
     await expect(page.getByTestId('planner-away-bar')).toHaveCount(0)
     await expect(page.getByTestId('planner-booking-0021')).not.toContainText(P.grid.mechanicAway)
