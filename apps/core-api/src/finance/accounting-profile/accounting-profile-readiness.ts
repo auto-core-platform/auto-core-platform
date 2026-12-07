@@ -4,6 +4,7 @@ import {
   type AccountingMappingRule,
   type SourceCategoryDefinition,
   FIXED_SOURCE_CATEGORY_KEYS,
+  normalizeAccountingTaxRate,
 } from './accounting-profile.types.js';
 
 export type AccountingProfileReadinessInput = {
@@ -31,7 +32,8 @@ function hasMappingForCategory(
     (rule) =>
       rule.sourceCategoryKey === category.key &&
       rule.taxMode === category.taxMode &&
-      rule.taxRate === category.taxRate &&
+      normalizeAccountingTaxRate(rule.taxRate) ===
+        normalizeAccountingTaxRate(category.taxRate) &&
       rule.revenueAccount.trim().length > 0 &&
       (rule.taxTreatment === 'automatic' ||
         (rule.taxTreatment === 'manual_bu' && Boolean(rule.buKey?.trim()))),
@@ -88,7 +90,7 @@ export function buildRequiredSourceCategories(
     key: `revenue_group:${group.id}`,
     label: group.name,
     taxMode: 'STANDARD' as const,
-    taxRate: group.tax_rate.toString(),
+    taxRate: normalizeAccountingTaxRate(group.tax_rate.toString()),
     suggestedRevenueAccount: group.account_number,
   }));
 
@@ -97,14 +99,18 @@ export function buildRequiredSourceCategories(
       key: FIXED_SOURCE_CATEGORY_KEYS.LABOR,
       label: 'Labor / workshop services',
       taxMode: 'STANDARD',
-      taxRate: revenueGroups[0]?.tax_rate.toString() ?? '20.00',
+      taxRate: normalizeAccountingTaxRate(
+        revenueGroups[0]?.tax_rate.toString() ?? '20.00',
+      ),
       suggestedRevenueAccount: null,
     },
     {
       key: FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
       label: 'Manual invoice lines',
       taxMode: 'STANDARD',
-      taxRate: revenueGroups[0]?.tax_rate.toString() ?? '20.00',
+      taxRate: normalizeAccountingTaxRate(
+        revenueGroups[0]?.tax_rate.toString() ?? '20.00',
+      ),
       suggestedRevenueAccount: null,
     },
     {

@@ -93,6 +93,26 @@ describe('accounting-profile.validation', () => {
     expect(patch.mappingRules).toEqual([]);
   });
 
+  it('normalizes the tax rate of saved mapping rules to two decimals', () => {
+    const patch = validateAccountingProfilePatch(
+      {
+        mappingRules: [
+          {
+            sourceCategoryKey: 'revenue_group:1',
+            sourceCategoryLabel: 'Parts',
+            taxMode: 'STANDARD',
+            taxRate: '20',
+            revenueAccount: '4000',
+            taxTreatment: 'automatic',
+          },
+        ],
+      },
+      deContext,
+    );
+
+    expect(patch.mappingRules?.[0]?.taxRate).toBe('20.00');
+  });
+
   it('rejects manual_bu without buKey', () => {
     expect(() =>
       validateAccountingProfilePatch(

@@ -46,6 +46,14 @@ export type ResolvedAccountingAllocation = {
   currency: 'EUR';
 };
 
+/** Canonical tax-rate text ("20", "20.0", "20.00" -> "20.00"). */
+export function normalizeAccountingTaxRate(value: string): string {
+  const parsed = Number(value);
+  return value.trim() !== '' && Number.isFinite(parsed)
+    ? parsed.toFixed(2)
+    : value.trim();
+}
+
 export function revenueGroupSourceCategoryKey(revenueGroupId: number): string {
   return `revenue_group:${revenueGroupId}`;
 }

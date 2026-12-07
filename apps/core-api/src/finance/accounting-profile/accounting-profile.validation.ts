@@ -12,7 +12,10 @@ import {
   type AccountingProfileSerializerParams,
   type AccountingProfileSerializerParamsInput,
 } from './accounting-profile.serializer-params.js';
-import { type AccountingMappingRule } from './accounting-profile.types.js';
+import {
+  type AccountingMappingRule,
+  normalizeAccountingTaxRate,
+} from './accounting-profile.types.js';
 
 export function normalizeOptionalString(
   value: string | undefined | null,
@@ -109,7 +112,9 @@ function parseMappingRules(value: unknown): AccountingMappingRule[] {
         index,
       ),
       taxMode,
-      taxRate: requireStringField(rule.taxRate, 'taxRate', index),
+      taxRate: normalizeAccountingTaxRate(
+        requireStringField(rule.taxRate, 'taxRate', index),
+      ),
       revenueAccount,
       taxTreatment,
       buKey: taxTreatment === 'manual_bu' ? buKey : null,
