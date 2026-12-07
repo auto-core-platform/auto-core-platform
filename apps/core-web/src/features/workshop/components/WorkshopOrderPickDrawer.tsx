@@ -42,11 +42,8 @@ import {
 } from '@/components/ui/table'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
-import {
-  getRequiredPartLines,
-  getTotalOpenQuantity,
-  isWorkshopOrderPickEligible,
-} from '@/features/workshop/pick-utils'
+import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
+import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -165,7 +162,7 @@ function WorkshopOrderPickDrawerBody({
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
-  const requiredPartLines = useMemo(() => getRequiredPartLines(order), [order])
+  const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)

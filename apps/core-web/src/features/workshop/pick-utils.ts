@@ -25,10 +25,6 @@ export interface WorkshopRequiredPartLine {
   itemNo: string
   description: string
   requiredQuantity: number
-  /** Already staged or consumed (AUT-2041). */
-  pickedQuantity: number
-  /** Still to pick: required minus picked, never negative. */
-  openQuantity: number
 }
 
 export function getRequiredPartLines(order: WorkshopOrder | null | undefined): WorkshopRequiredPartLine[] {
@@ -43,8 +39,6 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         continue
       }
 
-      const pickedQuantity = Math.max(0, Number(lineItem.pickedQty ?? 0) || 0)
-
       lines.push({
         workshopTaskLineItemId: lineItem.id,
         taskId: task.id,
@@ -52,8 +46,6 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         itemNo: lineItem.itemNo,
         description: lineItem.description,
         requiredQuantity,
-        pickedQuantity,
-        openQuantity: Math.max(0, requiredQuantity - pickedQuantity),
       })
     }
   }
@@ -95,8 +87,4 @@ export function hasOpenPickQuantity(order: WorkshopOrder | null | undefined): bo
 
 export function getTotalRequiredQuantity(lines: WorkshopRequiredPartLine[]): number {
   return lines.reduce((sum, line) => sum + line.requiredQuantity, 0)
-}
-
-export function getTotalOpenQuantity(lines: WorkshopRequiredPartLine[]): number {
-  return lines.reduce((sum, line) => sum + line.openQuantity, 0)
 }

@@ -2,11 +2,11 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import type { WorkshopOrder } from "@/api/types";
+import { getPickDrawerLines, getTotalOpenQuantity } from "./pick-quantities";
 import {
   PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES,
   getOpenPickPartLines,
   getRequiredPartLines,
-  getTotalOpenQuantity,
   hasOpenPickQuantity,
   getWorkshopCustomerDisplayName,
   isWorkshopOrderPickEligible,
@@ -208,7 +208,7 @@ describe("pick-utils", () => {
       ],
     } as Partial<WorkshopOrder>);
 
-    const lines = getRequiredPartLines(order);
+    const lines = getPickDrawerLines(order);
     expect(lines.map((l) => [l.pickedQuantity, l.openQuantity])).toEqual([
       [1, 1],
       [0, 2],
