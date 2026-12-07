@@ -2338,6 +2338,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_previewCalendarImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/import": {
         parameters: {
             query?: never;
@@ -6047,6 +6063,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/posting-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview what posting would book now (read-only) */
+        get: operations["InventoryCountController_postingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -7570,6 +7603,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WebhookEndpointController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEventTypeController_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9507,6 +9556,8 @@ export interface components {
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
+            /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -10145,6 +10196,7 @@ export interface components {
         };
         CreateRevenueGroupDto: {
             name: string;
+            /** @example 20 */
             tax_rate: number;
             account_number: string;
             is_default?: boolean;
@@ -10824,6 +10876,52 @@ export interface components {
             openTime?: string;
             closeTime?: string;
         };
+        CalendarImpactHolidayDto: {
+            /**
+             * Format: uuid
+             * @description Existing holiday that this change replaces.
+             */
+            holidayId?: string;
+            /** @example 2026-12-07 */
+            observedOn: string;
+            repeatsAnnually?: boolean;
+            isClosed?: boolean;
+            /** @example 08:00 */
+            openTime?: string;
+            /** @example 12:00 */
+            closeTime?: string;
+        };
+        WorkshopOpeningHourDto: {
+            weekday: number;
+            isClosed: boolean;
+            /** @example 07:30 */
+            openTime: string;
+            /** @example 17:00 */
+            closeTime: string;
+        };
+        CalendarImpactRequestDto: {
+            holiday?: components["schemas"]["CalendarImpactHolidayDto"];
+            openingHours?: components["schemas"]["WorkshopOpeningHourDto"][];
+        };
+        /** @enum {string} */
+        CalendarImpactConflictReason: "CLOSED" | "OUTSIDE_HOURS";
+        CalendarImpactConflictDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @example WO-2026-0010 */
+            orderNumber: string;
+            customerName?: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string;
+            /** Format: date-time */
+            scheduledEndAt: string;
+            reason: components["schemas"]["CalendarImpactConflictReason"];
+        };
+        CalendarImpactResponseDto: {
+            /** @description Number of affected appointments. */
+            total: number;
+            conflicts: components["schemas"]["CalendarImpactConflictDto"][];
+        };
         ImportWorkshopHolidaysDto: {
             /** @example AT */
             countryIsoCode?: string;
@@ -10843,14 +10941,6 @@ export interface components {
             isClosed?: boolean;
             openTime?: string | null;
             closeTime?: string | null;
-        };
-        WorkshopOpeningHourDto: {
-            weekday: number;
-            isClosed: boolean;
-            /** @example 07:30 */
-            openTime: string;
-            /** @example 17:00 */
-            closeTime: string;
         };
         WorkshopSettingsResponseDto: {
             timezone: string;
@@ -11669,6 +11759,8 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -13326,6 +13418,10 @@ export interface components {
             vehicle_registration: string | null;
             /** @example 2019 Volkswagen Golf */
             vehicle_description: string | null;
+            /** @description Name of the site that owns the order. */
+            site_name: string | null;
+            /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
+            in_active_site: boolean;
         };
         AgentProposalResponseDto: {
             id: string;
@@ -15348,10 +15444,19 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
+            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            onHandAtCount?: string | null;
+            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            bookingDifference?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -15408,6 +15513,19 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+        };
+        CompleteInventoryCountDto: {
+            /**
+             * @description Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused.
+             * @default false
+             */
+            uncountedAsZero: boolean;
+        };
+        InventoryCountPostingPreviewDto: {
+            /** @description Lines posting would book an adjustment for. */
+            positionCount: number;
+            /** @description Value of those differences at cost price. */
+            totalValue: string;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -16324,6 +16442,10 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
+            recordedEvaluation?: {
+                [key: string]: components["schemas"]["TyreEvaluationResponseDto"];
+            } | null;
             /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
             nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
@@ -17360,6 +17482,8 @@ export interface components {
             name: string;
             url: string;
             eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
             enabled: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED";
@@ -17390,7 +17514,7 @@ export interface components {
              * @example https://partner.example.com/hooks
              */
             url: string;
-            /** @description Event type filters. Empty or omitted means all events. */
+            /** @description Event type filters from `GET /webhook-event-types` (wildcards only over known types). Empty or omitted means all events. Unknown types are refused with `WEBHOOK_EVENT_TYPE_UNKNOWN`. */
             eventTypes?: string[];
         };
         WebhookEndpointWithSecretResponseDto: {
@@ -17399,6 +17523,8 @@ export interface components {
             name: string;
             url: string;
             eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
             enabled: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED";
@@ -17467,6 +17593,13 @@ export interface components {
             alreadyDelivered: number;
             /** @description Set when more events follow: replay again from this sequence. Null when done. */
             nextFromSequence: string | null;
+        };
+        WebhookEventTypeDto: {
+            /** @example workshop_order.ready.v1 */
+            type: string;
+        };
+        WebhookEventTypeListResponseDto: {
+            data: components["schemas"]["WebhookEventTypeDto"][];
         };
         PublicAddressDto: {
             street?: string | null;
@@ -18744,8 +18877,12 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
                 search?: string;
+                /** @description Sort direction (default: desc) */
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field (default: occurredAt) */
+                sortField?: "occurredAt" | "action" | "entityType" | "entityId";
                 /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
@@ -22602,6 +22739,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopHolidayDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_previewCalendarImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarImpactRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarImpactResponseDto"];
                 };
             };
         };
@@ -29768,7 +29928,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -29776,6 +29940,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_postingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
                 };
             };
         };
@@ -32839,6 +33024,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookEndpointResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEventTypeController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventTypeListResponseDto"];
                 };
             };
         };

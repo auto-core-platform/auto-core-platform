@@ -9,6 +9,7 @@ import { parseAccountingProfileSerializerParams } from './accounting-profile.ser
 import {
   type AccountingMappingRule,
   type SourceCategoryDefinition,
+  normalizeAccountingMappingRules,
 } from './accounting-profile.types.js';
 
 export type AccountingProfileResponse = {
@@ -41,7 +42,7 @@ function parseMappingRules(value: unknown): AccountingMappingRule[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value as AccountingMappingRule[];
+  return normalizeAccountingMappingRules(value as AccountingMappingRule[]);
 }
 
 export function toAccountingProfileResponse(

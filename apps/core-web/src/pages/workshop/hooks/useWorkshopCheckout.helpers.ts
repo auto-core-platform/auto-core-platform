@@ -1,6 +1,7 @@
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
+import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
 import { resolveCheckoutFooterTotal } from '@/lib/workshop-checkout-billing'
@@ -24,7 +25,12 @@ export function createWorkshopCheckoutEventHandlers(params: {
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
-  createDraftInvoice: { mutateAsync: (orderId: string) => Promise<Invoice & { invoices?: unknown[] }> }
+  createDraftInvoice: {
+    mutateAsync: (
+      input: string | { orderId: string; estimateOverrideReason?: string },
+    ) => Promise<Invoice & { invoices?: unknown[] }>
+  }
+  estimateGate?: EstimateApprovalGate
   setCheckoutInvoiceIdOverride: React.Dispatch<React.SetStateAction<string | null>>
   fetchedInvoice: Invoice | null | undefined
   lineDiscountOverrides: Record<string, DiscountState>
@@ -61,11 +67,24 @@ export function createWorkshopCheckoutEventHandlers(params: {
     params.setIsCheckoutOpen((previous) => !previous)
   }
 
-  const handleCreateDraftInCheckout = async () => {
+  const createDraft = async (reason?: string): Promise<void> => {
     if (!params.canCreateDraftInCheckout || !params.orderId) return
-    const id = await executeCreateDraftInvoice(params.orderId, params.createDraftInvoice)
+    const gate = params.estimateGate
+    const orderId = params.orderId
+    const resume = (text?: string) => createDraft(text ?? '')
+    // Ask before sending, so the refusal of the server stays a backstop.
+    if (reason === undefined && gate && (await gate.intercept(orderId, resume))) return
+    const id = await executeCreateDraftInvoice(
+      orderId,
+      params.createDraftInvoice,
+      gate && {
+        reason: reason || undefined,
+        onNotApproved: (estimateNumber) => void gate.request({ orderId, estimateNumber, resume }),
+      },
+    )
     if (id) params.setCheckoutInvoiceIdOverride(id)
   }
+  const handleCreateDraftInCheckout = () => createDraft()
 
   const handleIssueInvoiceInCheckout = async (override?: {
     overrideCustomerBlock: true
