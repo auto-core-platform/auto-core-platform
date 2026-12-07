@@ -10,6 +10,8 @@ const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
 
+const DialogClose = DialogPrimitive.Close
+
 const DialogPortal = DialogPrimitive.Portal
 
 const DialogOverlay = React.forwardRef<
@@ -277,6 +279,7 @@ export {
   DialogPortal,
   DialogOverlay,
   DialogTrigger,
+  DialogClose,
   DialogContent,
   DialogHeader,
   DialogFooter,

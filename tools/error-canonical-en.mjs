@@ -12,6 +12,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SCHEDULE_START_IN_PAST:
+    "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
   SITE_CODE_TAKEN: "This site code is already in use.",
@@ -42,6 +44,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
+  LOANER_FEE_REASON_REQUIRED: "A reason is required for changed or not customer-billed loaner cost.",
   LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",

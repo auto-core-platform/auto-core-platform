@@ -3327,6 +3327,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/{id}/return-cost-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_returnCostPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}/return": {
         parameters: {
             query?: never;
@@ -11335,6 +11351,8 @@ export interface components {
             notes?: string;
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
+            allowPastStart?: boolean;
         };
         WorkshopCustomerSummaryDto: {
             id: string;
@@ -11374,6 +11392,8 @@ export interface components {
             itemNo: string;
             description: string;
             qty: number;
+            /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
+            pickedQty?: number;
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
@@ -11523,6 +11543,8 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+            /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
+            allowPastStart?: boolean;
         };
         UndoWorkshopOrderNotesDto: {
             /** @description Notes value before the edit being undone. Omit or null to restore an empty field. */
@@ -12377,7 +12399,7 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
-            dailyRateCents?: Record<string, never>;
+            dailyRateCents?: number | null;
             insuranceNote?: Record<string, never>;
             active?: boolean;
         };
@@ -12420,6 +12442,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * @description Set on return: what happened with the loaner cost.
+             * @enum {string}
+             */
+            feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
         };
@@ -12452,10 +12479,31 @@ export interface components {
             licenceCheckedById?: string;
             damageNotesOut?: string;
         };
+        LoanerReturnCostPreviewDto: {
+            dailyRateCents: number | null;
+            plannedDays: number;
+            actualDays: number;
+            lateDays: number;
+            suggestedCents: number;
+            fuelOut: number | null;
+            workshopOrderId: string | null;
+            orderInvoiced: boolean;
+            /** @description Only with split invoicing can goodwill/warranty be booked as cost bearer. */
+            splitInvoicingEnabled: boolean;
+        };
         ReturnLoanerBookingDto: {
             odometerIn: number;
             fuelIn: number;
             damageNotesIn?: string;
+            /**
+             * @description Who bears the loaner cost (default CUSTOMER).
+             * @enum {string}
+             */
+            costBearer?: "CUSTOMER" | "GOODWILL" | "WARRANTY";
+            /** @description Loaner cost in cents; defaults to the proposal (actual days x daily rate). */
+            feeCents?: number;
+            /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
+            feeReason?: string;
         };
         /** @enum {string} */
         PushPlatform: "IOS" | "ANDROID" | "DESKTOP";
@@ -16900,7 +16948,7 @@ export interface components {
             items: components["schemas"]["BookingRequestListItemDto"][];
         };
         AcceptBookingRequestDto: {
-            /** @description Existing customer; matched by email or created when omitted. */
+            /** @description Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created. */
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
@@ -24504,6 +24552,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerBookingResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerBookingsController_returnCostPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerReturnCostPreviewDto"];
                 };
             };
         };
