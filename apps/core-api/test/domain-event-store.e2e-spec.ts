@@ -111,6 +111,7 @@ describe('Domain event store (e2e, AUT-536)', () => {
         status: 'SCHEDULED',
         bayId,
         scheduledStartAt: '2026-09-01T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-09-01T09:00:00.000Z',
       })
       .expect(201);
@@ -155,6 +156,7 @@ describe('Domain event store (e2e, AUT-536)', () => {
         status: 'SCHEDULED',
         bayId,
         scheduledStartAt: '2026-09-02T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-09-02T09:00:00.000Z',
       })
       .expect(500);
@@ -187,6 +189,7 @@ describe('Domain event store (e2e, AUT-536)', () => {
         status: 'SCHEDULED',
         bayId,
         scheduledStartAt: '2026-09-03T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-09-03T09:00:00.000Z',
       })
       .expect(201);

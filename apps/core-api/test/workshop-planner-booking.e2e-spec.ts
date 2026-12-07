@@ -138,6 +138,7 @@ describe('Workshop planner booking (e2e)', () => {
   it('serializes overlapping bay bookings to one 201 and one 409', async () => {
     const window = {
       scheduledStartAt: '2026-08-21T08:00:00.000Z',
+      allowPastStart: true, // fixed legacy fixture date
       scheduledEndAt: '2026-08-21T09:00:00.000Z',
     };
 
@@ -166,6 +167,67 @@ describe('Workshop planner booking (e2e)', () => {
 
     const statuses = [first.status, second.status].sort((a, b) => a - b);
     expect(statuses).toEqual([201, 409]);
+  });
+
+  it('rejects create and reschedule into the past with 422 SCHEDULE_START_IN_PAST (AUT-2062)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Tiguan',
+        year: 2023,
+        vin: `VIN-PLAN-PAST-${Date.now()}`,
+      },
+    });
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const window = (offsetDays: number) => {
+      const start = new Date(Date.now() + offsetDays * DAY_MS);
+      return {
+        scheduledStartAt: start.toISOString(),
+        scheduledEndAt: new Date(
+          start.getTime() + 2 * 60 * 60 * 1000,
+        ).toISOString(),
+      };
+    };
+
+    const pastCreate = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        ...window(-7),
+      })
+      .expect(422);
+    expect(pastCreate.body.code).toBe('SCHEDULE_START_IN_PAST');
+
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        ...window(30),
+      })
+      .expect(201);
+
+    const pastPatch = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${created.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ bayId, ...window(-6) })
+      .expect(422);
+    expect(pastPatch.body.code).toBe('SCHEDULE_START_IN_PAST');
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${created.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ bayId, ...window(-6), allowPastStart: true })
+      .expect(200);
   });
 
   it('returns booked mechanic leave without blocking an away mechanic booking', async () => {
@@ -260,6 +322,7 @@ describe('Workshop planner booking (e2e)', () => {
         bayId,
         mechanicId: mechanic.id,
         scheduledStartAt: '2026-08-24T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-08-24T09:00:00.000Z',
       })
       .expect(201);
