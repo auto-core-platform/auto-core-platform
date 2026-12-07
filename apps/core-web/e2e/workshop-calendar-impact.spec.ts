@@ -46,7 +46,7 @@ const json = (body: unknown, status = 200) => ({
 })
 
 async function mockHoursApis(page: Page, conflicts: unknown[]) {
-  const writes = { settings: 0, holidays: 0 }
+  const writes = { settings: 0, holidays: 0, impactBodies: [] as unknown[] }
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), async (route) => {
     if (route.request().method() === 'PUT') {
       writes.settings += 1
@@ -77,9 +77,10 @@ async function mockHoursApis(page: Page, conflicts: unknown[]) {
     }
     await route.fulfill(json({ data: [] }))
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/impact'), (route) =>
-    route.fulfill(json({ total: conflicts.length, conflicts })),
-  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/impact'), (route) => {
+    writes.impactBodies.push(route.request().postDataJSON())
+    return route.fulfill(json({ total: conflicts.length, conflicts }))
+  })
   return writes
 }
 
@@ -126,6 +127,10 @@ test.describe('AUT-2137: calendar changes check booked appointments', () => {
 
     const dialog = page.getByTestId('calendar-impact-dialog')
     await expect(dialog.getByText('WO-2026-0001')).toBeVisible()
+    // Only the fields the impact DTO accepts (the API rejects unknown properties such as name).
+    expect(writes.impactBodies).toEqual([
+      { holiday: { observedOn: '2026-12-07', repeatsAnnually: false, isClosed: true } },
+    ])
     await expect(dialog.getByRole('link', { name: deSettings.workshopHours.impact.openPlanner })).toHaveAttribute(
       'href',
       '/workshop/planner?date=2026-12-07',

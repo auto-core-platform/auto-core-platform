@@ -136,7 +136,7 @@ describe('WorkshopCalendarImpactService', () => {
     expect(result).toEqual({ total: 0, conflicts: [] });
   });
 
-  it('ignores a holiday that the edit replaces', async () => {
+  it('keeps an unrelated holiday in place when another holiday is checked', async () => {
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([
       {
         id: 'h-1',
@@ -154,8 +154,29 @@ describe('WorkshopCalendarImpactService', () => {
         observedOn: '2037-12-08',
       },
     });
-    // Not the same id: the existing holiday stays, Monday order was already in conflict.
+    // Different id: the stored holiday stays, so Monday was already closed (no new conflict).
     expect(result.total).toBe(0);
+  });
+
+  it('replaces the edited holiday and reports the appointment it newly hits', async () => {
+    const holidayId = '11111111-1111-4111-8111-111111111111';
+    mockPrisma.workshopHoliday.findMany.mockResolvedValue([
+      {
+        id: holidayId,
+        name: 'Short day',
+        observed_on: new Date('2037-12-07T00:00:00.000Z'),
+        repeats_annually: false,
+        is_closed: false,
+        open_time: '07:30',
+        close_time: '17:00',
+      },
+    ]);
+    const result = await service.check({
+      holiday: { holidayId, observedOn: '2037-12-07', isClosed: true },
+    });
+
+    expect(result.conflicts.map((row) => row.orderNumber)).toEqual(['WO-1']);
+    expect(result.conflicts[0].reason).toBe('CLOSED');
   });
 
   it('rejects non-admin roles with 403', async () => {

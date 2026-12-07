@@ -134,7 +134,19 @@ export function WorkshopHolidayDialog({
       }
     }
 
-    await impactGuard.run({ holiday: { ...payload, holidayId: holiday?.id } }, save)
+    await impactGuard.run(
+      {
+        holiday: {
+          holidayId: holiday?.id,
+          observedOn: payload.observedOn,
+          repeatsAnnually: payload.repeatsAnnually,
+          isClosed: payload.isClosed,
+          openTime: payload.openTime,
+          closeTime: payload.closeTime,
+        },
+      },
+      save,
+    )
   }
 
   return (

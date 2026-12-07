@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/components/settings/workshop-hours-settings-panel')
@@ -131,6 +132,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     mocks.createHolidayMutateAsync.mockReset()
     mocks.updateHolidayMutateAsync.mockReset()
     mocks.previewImpactMutateAsync.mockReset()
+    vi.mocked(toast.error).mockClear()
     mocks.previewImpactMutateAsync.mockResolvedValue({ total: 0, conflicts: [] })
     mocks.updateSettingsMutateAsync.mockResolvedValue(defaultSettings)
     mocks.importHolidaysMutateAsync.mockResolvedValue({
@@ -316,8 +318,13 @@ describe('WorkshopHoursSettingsPanel', () => {
       closeSaturdayAndSave()
 
       await waitFor(() => {
-        expect(mocks.previewImpactMutateAsync).toHaveBeenCalled()
+        expect(toast.error).toHaveBeenCalledTimes(1)
       })
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledTimes(1)
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        openingHours: expect.arrayContaining([expect.objectContaining({ weekday: 6, isClosed: true })]),
+      })
+      expect(toast.error).toHaveBeenCalledWith(deSettings.workshopHours.impact.checkFailed)
       expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
     })
 
@@ -338,15 +345,55 @@ describe('WorkshopHoursSettingsPanel', () => {
 
       expect(await screen.findByTestId('calendar-impact-dialog')).toHaveTextContent('WO-2026-0001')
       expect(mocks.createHolidayMutateAsync).not.toHaveBeenCalled()
-      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith(
-        expect.objectContaining({
-          holiday: expect.objectContaining({ observedOn: '2026-12-07', isClosed: true }),
-        }),
-      )
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        holiday: {
+          holidayId: undefined,
+          observedOn: '2026-12-07',
+          repeatsAnnually: false,
+          isClosed: true,
+          openTime: undefined,
+          closeTime: undefined,
+        },
+      })
 
       fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.impact.saveAnyway }))
       await waitFor(() => {
         expect(mocks.createHolidayMutateAsync).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    it('checks an edited holiday with its id and saves it only after confirmation', async () => {
+      mocks.holidays = [sampleHoliday]
+      mocks.updateHolidayMutateAsync.mockResolvedValue(sampleHoliday)
+      mocks.previewImpactMutateAsync.mockResolvedValue({ total: 1, conflicts: [conflict] })
+      renderTab()
+
+      fireEvent.click(screen.getByText('Betriebsurlaub'))
+      fireEvent.change(screen.getByLabelText(deSettings.workshopHours.holidayDialog.date), {
+        target: { value: '2026-12-12' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.holidayDialog.save }))
+
+      expect(await screen.findByTestId('calendar-impact-dialog')).toHaveTextContent('WO-2026-0010')
+      expect(mocks.previewImpactMutateAsync).toHaveBeenCalledWith({
+        holiday: {
+          holidayId: 'holiday-1',
+          observedOn: '2026-12-12',
+          repeatsAnnually: false,
+          isClosed: true,
+          openTime: undefined,
+          closeTime: undefined,
+        },
+      })
+      expect(mocks.updateHolidayMutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.impact.saveAnyway }))
+      await waitFor(() => {
+        expect(mocks.updateHolidayMutateAsync).toHaveBeenCalledTimes(1)
+      })
+      expect(mocks.updateHolidayMutateAsync).toHaveBeenCalledWith({
+        id: 'holiday-1',
+        payload: expect.objectContaining({ observedOn: '2026-12-12' }),
       })
     })
   })

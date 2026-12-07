@@ -301,6 +301,23 @@ describe('Workshop settings and holidays (e2e)', () => {
 
     expect(response.body).toEqual({ total: 0, conflicts: [] });
 
+    // Exact field set the holiday dialog sends (edit of an existing holiday).
+    const dialogResponse = await request(app.getHttpServer())
+      .post('/api/workshop/holidays/impact')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        holiday: {
+          holidayId: '11111111-1111-4111-8111-111111111111',
+          observedOn: IMPACT_PROBE_DATE,
+          repeatsAnnually: false,
+          isClosed: false,
+          openTime: '08:00',
+          closeTime: '12:00',
+        },
+      })
+      .expect(200);
+    expect(dialogResponse.body).toEqual({ total: 0, conflicts: [] });
+
     await request(app.getHttpServer())
       .post('/api/workshop/holidays/impact')
       .set('Authorization', `Bearer ${authToken}`)
