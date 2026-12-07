@@ -52,7 +52,7 @@
     "title": "Kunden",
     "description": "Kundenstamm und CRM verwalten.",
     "addCustomer": "Kunde",
-    "searchPlaceholder": "Kunden durchsuchen…",
+    "searchPlaceholder": "Name, Telefon, Kennzeichen oder FIN…",
     "empty": "Noch keine Kunden angelegt.",
     "emptyAction": "Kunde anlegen",
     "saveViewTitle": "Kunden",
