@@ -12,6 +12,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SCHEDULE_START_IN_PAST:
+    "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
   SITE_CODE_TAKEN: "This site code is already in use.",
@@ -42,6 +44,7 @@ export const CANONICAL_EN_MESSAGES = {
   TENANT_MEMBER_LAST_OWNER: "The last active owner cannot be changed or removed.",
   LOANER_BOOKING_OVERLAP: "The vehicle is already booked from {{bookedFrom}} to {{bookedTo}}.",
   LOANER_RETURN_BEFORE_HANDOVER: "Hand the vehicle over before returning it.",
+  LOANER_FEE_REASON_REQUIRED: "A reason is required for changed or not customer-billed loaner cost.",
   LOANER_ODOMETER_IN_INVALID: "Odometer must be at least {{minOdometer}} (reading at handover).",
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
@@ -63,6 +66,8 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  VEHICLE_ALREADY_EXISTS:
+    'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
@@ -363,12 +368,14 @@ export const CANONICAL_EN_MESSAGES = {
     "The package items are invalid. Check operation, part, quantity and text.",
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
+  WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:
     "No package version is valid for this vehicle today.",
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
   EMPLOYEE_USER_ALREADY_LINKED:
@@ -380,6 +387,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The price change exceeds the allowed threshold. Check the new price.',
   RRP_MISSING_FOR_MARGIN_RULE:
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
+  MARGIN_RULE_MARKUP_REQUIRED:
+    'Enter a markup, or prefer the supplier RRP.',
   LIST_CURSOR_INVALID:
     'This list cursor is invalid or does not match the current filters.',
   LIST_CURSOR_SORT_UNSUPPORTED:
@@ -406,8 +415,12 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_UNCOUNTED_LINES:
+    'Cannot complete: {{uncountedCount}} uncounted.',
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
+  INVENTORY_COUNT_POSTING_NO_VALUATION:
+    'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   PICK_STOCK_SHORTAGE:

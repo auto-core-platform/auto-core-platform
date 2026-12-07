@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format'
+import { WebhookEventPicker } from './webhook-event-picker'
 import { webhookState } from './webhook-endpoint-form'
 
 export const WEBHOOK_BUTTON_CLASS = 'max-sm:min-h-11'
@@ -53,12 +54,22 @@ export function WebhookRow(props: {
           <Badge variant='outline'>{t('webhooks.allEvents')}</Badge>
         ) : (
           endpoint.eventTypes.map((type) => (
-            <Badge key={type} variant='outline'>
+            <Badge
+              key={type}
+              variant='outline'
+              data-testid={endpoint.unknownEventTypes.includes(type) ? 'webhook-unknown-event' : undefined}
+              className={endpoint.unknownEventTypes.includes(type) ? 'border-destructive text-destructive' : undefined}
+            >
               {type}
             </Badge>
           ))
         )}
       </div>
+      {endpoint.unknownEventTypes.length > 0 ? (
+        <p data-testid='webhook-unknown-events-note' className='text-xs text-destructive'>
+          {t('webhooks.unknownEvents')}
+        </p>
+      ) : null}
       {state === 'disabled' && endpoint.disabledReason ? (
         <p data-testid='webhook-disabled-reason' className='text-xs text-destructive'>
           {t(`webhooks.disabledReason.${endpoint.disabledReason}`)}
@@ -90,13 +101,15 @@ export function WebhookRow(props: {
   )
 }
 
-export type WebhookFormValues = { name: string; url: string; events: string }
+export type WebhookFormValues = { name: string; url: string; events: string[] }
 
 export function WebhookCreateDialog(props: {
   open: boolean
   values: WebhookFormValues
   error: string | null
   pending: boolean
+  eventCatalog: readonly string[]
+  eventCatalogFailed: boolean
   onChange: (values: WebhookFormValues) => void
   onOpenChange: (open: boolean) => void
   onSubmit: (event: React.FormEvent) => void
@@ -133,15 +146,12 @@ export function WebhookCreateDialog(props: {
               onChange={(event) => onChange({ ...values, url: event.target.value })}
             />
           </div>
-          <div className='space-y-2'>
-            <Label htmlFor='webhook-events'>{t('webhooks.createDialog.events')}</Label>
-            <Input
-              id='webhook-events'
-              value={values.events}
-              placeholder={t('webhooks.createDialog.eventsPlaceholder')}
-              onChange={(event) => onChange({ ...values, events: event.target.value })}
-            />
-          </div>
+          <WebhookEventPicker
+            catalog={props.eventCatalog}
+            selected={values.events}
+            loadFailed={props.eventCatalogFailed}
+            onChange={(events) => onChange({ ...values, events })}
+          />
           {props.error ? (
             <p role='alert' className='text-sm text-destructive'>
               {props.error}

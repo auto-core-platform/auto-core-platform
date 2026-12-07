@@ -8,6 +8,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantUserContact } from '../common/services/tenant-user-contact.util.js';
 import type { PendingActionExecutor } from '../pending-action-executor/pending-action-executor.service.js';
 import { deleteCommandReplays } from '../workshop-command/workshop-command-session-cleanup.js';
+import { StaleProposalTargetException } from '../pending-action-executor/pending-action-executor.util.js';
 import { siteBoundExecutionContext } from './site-bound-pending-actions.js';
 import { proposalUserAuditBase } from './agent-proposal-decision-audit.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
@@ -158,6 +159,7 @@ export async function markExecutionFailed(params: {
   const { prisma, agentActionLog, proposal, tenantId, approverId, error } =
     params;
   const reason = error instanceof Error ? error.message : 'Execution failed';
+  const stale = error instanceof StaleProposalTargetException;
   try {
     await prisma.$transaction(async (tx) => {
       const failed = await tx.agentProposal.updateMany({
@@ -168,12 +170,16 @@ export async function markExecutionFailed(params: {
             in: [AgentProposalStatus.PENDING, AgentProposalStatus.APPROVED],
           },
         },
-        data: {
-          status: AgentProposalStatus.FAILED,
-          reason,
-        },
+        data: stale
+          ? {
+              status: AgentProposalStatus.PENDING,
+              reason,
+              decided_by: null,
+              decided_at: null,
+            }
+          : { status: AgentProposalStatus.FAILED, reason },
       });
-      if (failed.count === 0) return;
+      if (failed.count === 0 || stale) return;
       await deleteCommandReplays(tx, tenantId, [proposal.command_id]);
       await agentActionLog.recordInTransaction(
         {
