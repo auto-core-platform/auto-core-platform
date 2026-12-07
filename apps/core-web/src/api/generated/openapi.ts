@@ -7609,6 +7609,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhook-event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEventTypeController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/v1/customers": {
         parameters: {
             query?: never;
@@ -17465,6 +17481,8 @@ export interface components {
             name: string;
             url: string;
             eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
             enabled: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED";
@@ -17495,7 +17513,7 @@ export interface components {
              * @example https://partner.example.com/hooks
              */
             url: string;
-            /** @description Event type filters. Empty or omitted means all events. */
+            /** @description Event type filters from `GET /webhook-event-types` (wildcards only over known types). Empty or omitted means all events. Unknown types are refused with `WEBHOOK_EVENT_TYPE_UNKNOWN`. */
             eventTypes?: string[];
         };
         WebhookEndpointWithSecretResponseDto: {
@@ -17504,6 +17522,8 @@ export interface components {
             name: string;
             url: string;
             eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
             enabled: boolean;
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED";
@@ -17572,6 +17592,13 @@ export interface components {
             alreadyDelivered: number;
             /** @description Set when more events follow: replay again from this sequence. Null when done. */
             nextFromSequence: string | null;
+        };
+        WebhookEventTypeDto: {
+            /** @example workshop_order.ready.v1 */
+            type: string;
+        };
+        WebhookEventTypeListResponseDto: {
+            data: components["schemas"]["WebhookEventTypeDto"][];
         };
         PublicAddressDto: {
             street?: string | null;
@@ -32996,6 +33023,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookEndpointResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEventTypeController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEventTypeListResponseDto"];
                 };
             };
         };
