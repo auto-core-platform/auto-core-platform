@@ -282,6 +282,33 @@ describe('MarginRulesTab', () => {
     expect(createMutation.mutateAsync).not.toHaveBeenCalled()
   })
 
+  it('shows a field error and does not save when markup and RRP preference are both missing', async () => {
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Ohne Aufschlag' } })
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+
+    expect(await screen.findByText(deSettings.marginRules.form.markupRequired)).toBeInTheDocument()
+    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('asks for confirmation before saving a 0 % markup', async () => {
+    createMutation.mutateAsync.mockResolvedValue({})
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Null' } })
+    fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+
+    expect(await screen.findByText(deSettings.marginRules.zeroMarkup.title)).toBeInTheDocument()
+    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.marginRules.zeroMarkup.confirm }))
+    await waitFor(() =>
+      expect(createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ markup_percent: 0 })),
+    )
+  })
+
   it('shows error when markup_percent < 0 on submit', async () => {
     renderTab()
 

@@ -458,6 +458,7 @@
     "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
     "LOCALE_UNSUPPORTED": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
     "MANUAL_EXPIRY_AMBIGUITY": "Am selben Tag mehrere manuelle Begutachtungen mit unterschiedlicher Plaketten-Gültigkeit.",
+    "MARGIN_RULE_MARKUP_REQUIRED": "Bitte einen Aufschlag angeben oder die UVP bevorzugen.",
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margenregelung: Verkäuferland wird nicht unterstützt.",
     "MAX_ATTEMPTS_EXCEEDED": "Maximale Versuchsanzahl überschritten.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",

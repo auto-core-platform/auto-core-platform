@@ -305,6 +305,7 @@
       "priority": "Priorität",
       "markup": "Aufschlag (%)",
       "markupPlaceholder": "z.B. 35",
+      "markupRequired": "Bitte einen Aufschlag angeben oder UVP bevorzugen.",
       "brand": "Marke (optional)",
       "allBrands": "Alle Marken",
       "revenueGroup": "Erlösgruppe (optional)",
@@ -328,6 +329,11 @@
       "ROUND_90": "Auf .90",
       "ROUND_99": "Auf .99",
       "WHOLE_EURO": "Voller Euro"
+    },
+    "zeroMarkup": {
+      "title": "Aufschlag 0 % bestätigen",
+      "description": "Der Verkaufspreis entspricht dann dem Einkaufspreis.",
+      "confirm": "Mit 0 % speichern"
     },
     "toast": {
       "nameRequired": "Bitte geben Sie eine Bezeichnung ein",

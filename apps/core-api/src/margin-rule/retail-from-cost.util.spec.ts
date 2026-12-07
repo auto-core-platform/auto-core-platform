@@ -47,9 +47,12 @@ describe('retailFromCost and roundPrice', () => {
     it('returns null when rules array is empty or no rule matches', () => {
       expect(retailFromCost(50, null, [])).toBeNull();
       expect(
-        retailFromCost(50, null, [
-          { priority: 1, brand_id: 999, markup_percent: 20 },
-        ], { brandId: 100 }),
+        retailFromCost(
+          50,
+          null,
+          [{ priority: 1, brand_id: 999, markup_percent: 20 }],
+          { brandId: 100 },
+        ),
       ).toBeNull();
     });
 
@@ -71,7 +74,9 @@ describe('retailFromCost and roundPrice', () => {
       });
 
       it('returns null when cost is NaN', () => {
-        expect(retailFromCost(Number.NaN, null, [defaultMarkupRule])).toBeNull();
+        expect(
+          retailFromCost(Number.NaN, null, [defaultMarkupRule]),
+        ).toBeNull();
       });
     });
 
@@ -143,7 +148,10 @@ describe('retailFromCost and roundPrice', () => {
         };
 
         // Pass in reverse priority order
-        const result = retailFromCost(100, null, [lowPriorityRule, highPriorityRule]);
+        const result = retailFromCost(100, null, [
+          lowPriorityRule,
+          highPriorityRule,
+        ]);
         expect(result).toBe(140);
       });
 
@@ -186,9 +194,9 @@ describe('retailFromCost and roundPrice', () => {
         ).toBe(125);
 
         // Falls back when context has no brand
-        expect(
-          retailFromCost(100, null, [brandRule, fallbackRule], {}),
-        ).toBe(125);
+        expect(retailFromCost(100, null, [brandRule, fallbackRule], {})).toBe(
+          125,
+        );
       });
 
       it('matches revenue group when revenue_group_id is specified', () => {
@@ -204,11 +212,15 @@ describe('retailFromCost and roundPrice', () => {
         };
 
         expect(
-          retailFromCost(100, null, [revGroupRule, fallbackRule], { revenueGroupId: 7 }),
+          retailFromCost(100, null, [revGroupRule, fallbackRule], {
+            revenueGroupId: 7,
+          }),
         ).toBe(160);
 
         expect(
-          retailFromCost(100, null, [revGroupRule, fallbackRule], { revenueGroupId: 8 }),
+          retailFromCost(100, null, [revGroupRule, fallbackRule], {
+            revenueGroupId: 8,
+          }),
         ).toBe(110);
       });
 

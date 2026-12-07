@@ -523,6 +523,7 @@
   "RESOURCE_AMBIGUOUS": "Die Angabe ist nicht eindeutig. Bitte treffen Sie eine Auswahl.",
   "RESOURCE_MISSING": "Für diese Angabe fehlt ein passender Eintrag.",
   "RESULT_UNCONFIRMED": "Ergebnis nicht bestätigt.",
+  "MARGIN_RULE_MARKUP_REQUIRED": "Bitte einen Aufschlag angeben oder die UVP bevorzugen.",
   "REVIEW_REQUIRED": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
   "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
   "SAFETY_VEST": "Warnweste.",
