@@ -2180,6 +2180,50 @@
         "name": "Workshop order ready",
         "description": "A workshop order is ready for pickup."
       }
+    },
+    "deliveries": {
+      "toggle": "Deliveries",
+      "filterLabel": "Filter deliveries",
+      "filter": {
+        "all": "All",
+        "PENDING": "Open",
+        "DEAD": "Failed",
+        "DELIVERED": "Delivered"
+      },
+      "status": {
+        "PENDING": "Open",
+        "DELIVERED": "Delivered",
+        "DEAD": "Failed"
+      },
+      "lastDelivered": "Last delivery: {{time}}",
+      "noneDelivered": "Nothing delivered yet",
+      "openCount": "Open: {{count}}",
+      "failedCount": "Failed: {{count}}",
+      "attempt": "Attempt {{count}}/{{max}}",
+      "nextAttempt": "Next: {{time}}",
+      "empty": "No deliveries.",
+      "loadFailed": "Could not load deliveries",
+      "moreHint": "Only the latest {{count}} are shown.",
+      "replayFrom": "Resend from here",
+      "replayAll": "Resend all failed",
+      "replayed_one": "{{count}} delivery queued again",
+      "replayed_other": "{{count}} deliveries queued again",
+      "replayedNone": "Nothing to resend (older than 30 days?)",
+      "loading": "Loading…",
+      "replayFailed": "Resend failed",
+      "outcome": {
+        "HTTP_ERROR": "Target returned an error",
+        "REDIRECT_NOT_FOLLOWED": "Redirect not allowed",
+        "BLOCKED_TARGET": "Target not allowed",
+        "PAYLOAD_TOO_LARGE": "Message too large",
+        "TIMEOUT": "Timed out",
+        "NETWORK_ERROR": "Target unreachable",
+        "DELIVERED": "Delivered"
+      },
+      "deadReason": {
+        "PERMANENT_FAILURE": "Permanent failure",
+        "RETRY_BUDGET_EXHAUSTED": "All attempts used"
+      }
     }
   }
 }

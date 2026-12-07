@@ -17654,7 +17654,7 @@ export interface components {
              */
             token: string;
         };
-        WebhookEndpointResponseDto: {
+        WebhookEndpointListItemDto: {
             /** Format: uuid */
             id: string;
             name: string;
@@ -17681,9 +17681,18 @@ export interface components {
             disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
             /** Format: date-time */
             disabledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Time of the most recent successful delivery.
+             */
+            lastDeliveredAt: string | null;
+            /** @description Deliveries waiting for a first or next attempt. */
+            pendingCount: number;
+            /** @description Dead-lettered (failed) deliveries. */
+            deadCount: number;
         };
         WebhookEndpointListResponseDto: {
-            data: components["schemas"]["WebhookEndpointResponseDto"][];
+            data: components["schemas"]["WebhookEndpointListItemDto"][];
         };
         CreateWebhookEndpointDto: {
             name: string;
@@ -17730,6 +17739,34 @@ export interface components {
             /** @enum {string} */
             outcome: "DELIVERED" | "HTTP_ERROR" | "REDIRECT_NOT_FOLLOWED" | "BLOCKED_TARGET" | "PAYLOAD_TOO_LARGE" | "TIMEOUT" | "NETWORK_ERROR";
             statusCode: number | null;
+        };
+        WebhookEndpointResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            /** @description True while the previous secret is still accepted after a rotation. */
+            previousSecretActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByEmail: string | null;
+            /** Format: date-time */
+            secretRotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /**
+             * @description Set when the endpoint was switched off automatically.
+             * @enum {string|null}
+             */
+            disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
+            /** Format: date-time */
+            disabledAt: string | null;
         };
         WebhookDeliveryResponseDto: {
             /** Format: uuid */

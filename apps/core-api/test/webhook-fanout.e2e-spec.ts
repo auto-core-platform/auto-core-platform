@@ -401,6 +401,9 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
       expect(list.body.data[0]).toMatchObject({
         enabled: false,
         disabledReason: 'REPEATED_FAILURES',
+        deadCount: 1,
+        pendingCount: 1,
+        lastDeliveredAt: null,
       });
       // Nothing is sent while it is off; once re-enabled it takes up the next event.
       expect(posts).toHaveLength(WEBHOOK_MAX_ATTEMPTS);
