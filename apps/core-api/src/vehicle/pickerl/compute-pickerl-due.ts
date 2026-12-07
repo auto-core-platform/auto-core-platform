@@ -61,7 +61,7 @@ const WKO_GUIDANCE_WARNING: PickerlWarning = {
 const FIRST_REGISTRATION_MISSING_WARNING: PickerlWarning = {
   code: 'FIRST_REGISTRATION_MISSING',
   message:
-    'Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.',
+    'First registration missing and no inspection recorded — due date cannot be calculated.',
 };
 
 const NO_INSPECTION_RECORDS_WARNING: PickerlWarning = {
