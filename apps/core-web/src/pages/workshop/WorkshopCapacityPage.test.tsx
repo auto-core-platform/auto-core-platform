@@ -49,9 +49,11 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays()): WorkshopCapacityW
       openTime: day.openTime,
       closeTime: day.closeTime,
       capacityHours: day.capacityHours,
+      bookedHours: 0,
       holidayName: null,
     })),
     bays,
+    unassigned: dayDefinitions.map((day) => emptyCell(day.date, 0)),
   }
 }
 
@@ -212,6 +214,48 @@ describe('WorkshopCapacityPage', () => {
       'Bay 2',
     ])
     expect(screen.getAllByRole('columnheader')).toHaveLength(8)
+  })
+
+  it('shows a row for orders without a bay and the day total', () => {
+    const week = buildWeek()
+    week.days[0].bookedHours = 6.9
+    week.unassigned[0] = {
+      ...emptyCell('2026-10-12', 0),
+      bookedHours: 0.4,
+      freeHours: 0,
+      orders: [
+        {
+          orderId: 'order-9',
+          orderNumber: 'WO-CAP-9',
+          status: 'INTAKE',
+          occupancyKind: 'BOOKING',
+          plate: 'W-9',
+          plannedLaborHours: 0.4,
+          scheduledStartAt: '2026-10-12T07:00:00.000Z',
+          carriedOverFrom: null,
+          dayIndex: 1,
+          dayCount: 1,
+        },
+      ],
+    }
+    mockCapacity({ data: week })
+    renderPage()
+
+    expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
+      cap.weekGrid.unassigned,
+      'Bay 1',
+      'Bay 2',
+    ])
+    expect(screen.getByRole('link', { name: /WO-CAP-9/ })).toHaveAttribute('href', '/workshop/orders/order-9')
+    expect(
+      screen.getByText(i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formattedHours(6.9) })),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the unassigned row when every order has a bay', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('capacity-unassigned-row')).not.toBeInTheDocument()
   })
 
   it('shows the free hours per cell and links each order chip to the order', () => {
