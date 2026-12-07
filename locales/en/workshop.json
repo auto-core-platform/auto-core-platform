@@ -440,7 +440,8 @@
       "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
-      "moreOrders_other": "Show {{count}} more orders on {{date}}"
+      "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "conflict": "Outside hours"
     },
     "page": {
       "title": "Workshop Planner",

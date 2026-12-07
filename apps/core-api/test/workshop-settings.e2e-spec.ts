@@ -278,7 +278,29 @@ describe('Workshop settings and holidays (e2e)', () => {
       })
       .expect(403);
 
+    await request(app.getHttpServer())
+      .post('/api/workshop/holidays/impact')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({ holiday: { observedOn: '2037-12-07' } })
+      .expect(403);
+
     await cleanupTestTenantGraph(basePrisma, salesTenant.tenantId);
+  });
+
+  it('POST /holidays/impact returns an empty list when no appointment is affected', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/workshop/holidays/impact')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ holiday: { observedOn: '2037-12-07', isClosed: true } })
+      .expect(200);
+
+    expect(response.body).toEqual({ total: 0, conflicts: [] });
+
+    await request(app.getHttpServer())
+      .post('/api/workshop/holidays/impact')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({})
+      .expect(400);
   });
 
   it('POST /holidays/import imports AT public days for current and next year', async () => {

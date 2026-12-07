@@ -15,6 +15,7 @@ import {
   useWorkshopSettings,
 } from '@/api/workshop'
 import { DataTable } from '@/components/data-table/DataTable'
+import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
 import { WorkshopHolidayDialog } from '@/components/settings/WorkshopHolidayDialog'
 import {
   buildWorkshopHolidayColumns,
@@ -107,6 +108,7 @@ export function WorkshopHoursSettingsPanel() {
   const importHolidaysMutation = useImportWorkshopHolidays()
 
   const [formState, setFormState] = React.useState<SettingsFormState | null>(null)
+  const impactGuard = useCalendarImpactGuard(settings?.timezone ?? 'Europe/Vienna')
   const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
   const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
 
@@ -206,13 +208,15 @@ export function WorkshopHoursSettingsPanel() {
       })),
     }
 
-    await commitSettingsTabMutation({
-      mutateAsync: updateSettingsMutation.mutateAsync,
-      payload,
-      onSaved: (saved) => setFormState(settingsToFormState(saved)),
-      successMessage: t('workshopHours.toast.saved'),
-      failureMessage: t('workshopHours.toast.saveFailed'),
-    })
+    await impactGuard.run({ openingHours: payload.openingHours }, () =>
+      commitSettingsTabMutation({
+        mutateAsync: updateSettingsMutation.mutateAsync,
+        payload,
+        onSaved: (saved) => setFormState(settingsToFormState(saved)),
+        successMessage: t('workshopHours.toast.saved'),
+        failureMessage: t('workshopHours.toast.saveFailed'),
+      }),
+    )
   }
 
   const handleImportHolidays = async () => {
@@ -402,7 +406,7 @@ export function WorkshopHoursSettingsPanel() {
 
           {canManage ? (
             <SettingsSubmitRow
-              pending={updateSettingsMutation.isPending}
+              pending={updateSettingsMutation.isPending || impactGuard.isChecking}
               label={t('workshopHours.saveHours')}
             />
           ) : null}
@@ -463,7 +467,9 @@ export function WorkshopHoursSettingsPanel() {
         open={holidayDialogOpen}
         onOpenChange={setHolidayDialogOpen}
         holiday={editingHoliday}
+        timezone={formState.timezone}
       />
+      {impactGuard.dialog}
     </div>
   )
 }

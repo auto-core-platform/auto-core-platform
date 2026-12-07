@@ -8,6 +8,7 @@ import {
   useCreateWorkshopHoliday,
   useUpdateWorkshopHoliday,
 } from '@/api/workshop'
+import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -27,6 +28,7 @@ type WorkshopHolidayDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   holiday?: WorkshopHoliday | null
+  timezone: string
 }
 
 type FormState = {
@@ -69,6 +71,7 @@ export function WorkshopHolidayDialog({
   open,
   onOpenChange,
   holiday,
+  timezone,
 }: WorkshopHolidayDialogProps) {
   const { t } = useTranslation(['settings', 'common'])
   const createMutation = useCreateWorkshopHoliday()
@@ -81,7 +84,8 @@ export function WorkshopHolidayDialog({
   }, [holiday, open])
 
   const isEditing = Boolean(holiday)
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const impactGuard = useCalendarImpactGuard(timezone)
+  const isPending = createMutation.isPending || updateMutation.isPending || impactGuard.isChecking
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -115,18 +119,22 @@ export function WorkshopHolidayDialog({
           }),
     }
 
-    try {
-      if (isEditing && holiday) {
-        await updateMutation.mutateAsync({ id: holiday.id, payload })
-        toast.success(t('workshopHours.holidayDialog.toast.updated'))
-      } else {
-        await createMutation.mutateAsync(payload)
-        toast.success(t('workshopHours.holidayDialog.toast.created'))
+    const save = async () => {
+      try {
+        if (isEditing && holiday) {
+          await updateMutation.mutateAsync({ id: holiday.id, payload })
+          toast.success(t('workshopHours.holidayDialog.toast.updated'))
+        } else {
+          await createMutation.mutateAsync(payload)
+          toast.success(t('workshopHours.holidayDialog.toast.created'))
+        }
+        onOpenChange(false)
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t('workshopHours.holidayDialog.toast.saveFailed')))
       }
-      onOpenChange(false)
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('workshopHours.holidayDialog.toast.saveFailed')))
     }
+
+    await impactGuard.run({ holiday: { ...payload, holidayId: holiday?.id } }, save)
   }
 
   return (
@@ -234,6 +242,7 @@ export function WorkshopHolidayDialog({
             </Button>
           </DialogFooter>
         </form>
+        {impactGuard.dialog}
       </DialogContent>
     </Dialog>
   )

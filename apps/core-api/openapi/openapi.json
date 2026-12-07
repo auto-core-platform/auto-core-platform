@@ -8170,6 +8170,38 @@
         ]
       }
     },
+    "/api/workshop/holidays/impact": {
+      "post": {
+        "operationId": "WorkshopController_previewCalendarImpact",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarImpactRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarImpactResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/holidays/import": {
       "post": {
         "operationId": "WorkshopController_importHolidays",
@@ -35881,6 +35913,143 @@
           "observedOn"
         ]
       },
+      "CalendarImpactHolidayDto": {
+        "type": "object",
+        "properties": {
+          "holidayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing holiday that this change replaces."
+          },
+          "observedOn": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "repeatsAnnually": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "closeTime": {
+            "type": "string",
+            "example": "12:00"
+          }
+        },
+        "required": [
+          "observedOn"
+        ]
+      },
+      "WorkshopOpeningHourDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "example": "07:30"
+          },
+          "closeTime": {
+            "type": "string",
+            "example": "17:00"
+          }
+        },
+        "required": [
+          "weekday",
+          "isClosed",
+          "openTime",
+          "closeTime"
+        ]
+      },
+      "CalendarImpactRequestDto": {
+        "type": "object",
+        "properties": {
+          "holiday": {
+            "$ref": "#/components/schemas/CalendarImpactHolidayDto"
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOpeningHourDto"
+            }
+          }
+        }
+      },
+      "CalendarImpactConflictReason": {
+        "type": "string",
+        "enum": [
+          "CLOSED",
+          "OUTSIDE_HOURS"
+        ]
+      },
+      "CalendarImpactConflictDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "WO-2026-0010"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarImpactConflictReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "scheduledEndAt",
+          "reason"
+        ]
+      },
+      "CalendarImpactResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Number of affected appointments."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarImpactConflictDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "conflicts"
+        ]
+      },
       "ImportWorkshopHolidaysDto": {
         "type": "object",
         "properties": {
@@ -35942,33 +36111,6 @@
             "nullable": true
           }
         }
-      },
-      "WorkshopOpeningHourDto": {
-        "type": "object",
-        "properties": {
-          "weekday": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 7
-          },
-          "isClosed": {
-            "type": "boolean"
-          },
-          "openTime": {
-            "type": "string",
-            "example": "07:30"
-          },
-          "closeTime": {
-            "type": "string",
-            "example": "17:00"
-          }
-        },
-        "required": [
-          "weekday",
-          "isClosed",
-          "openTime",
-          "closeTime"
-        ]
       },
       "WorkshopSettingsResponseDto": {
         "type": "object",

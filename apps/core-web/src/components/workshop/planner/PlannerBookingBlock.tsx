@@ -2,6 +2,8 @@ import * as React from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
+import { AlertTriangle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -15,17 +17,32 @@ interface PlannerBookingBlockProps {
   booking: PlannerBooking
   style?: React.CSSProperties
   isDragging?: boolean
+  /** Booked on a closed day or outside opening hours (AUT-2137). */
+  isConflict?: boolean
   targetLabel?: string | null
   week?: { date: string; timezone: string }
+}
+
+function ConflictNote({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return (
+    <p data-testid="planner-booking-conflict" className="flex max-w-full items-center gap-1 truncate font-medium text-destructive">
+      <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
+      <span className="truncate">{t('planner.grid.conflict')}</span>
+    </p>
+  )
 }
 
 function BookingDetails({
   booking,
   isMoving,
+  isConflict,
   week,
 }: {
   booking: PlannerBooking
   isMoving: boolean
+  isConflict: boolean
   week: PlannerBookingBlockProps['week']
 }) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
@@ -39,6 +56,7 @@ function BookingDetails({
         <span className="block truncate font-medium">{booking.orderNumber}</span>
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
+      <ConflictNote show={isConflict} />
       {week ? (
         <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
           <span>{formatTimeInZone(booking.scheduledStartAt, week.timezone)}–{formatTimeInZone(booking.scheduledEndAt, week.timezone)}</span>
@@ -67,9 +85,10 @@ function blockClassName(opts: {
   isDragging: boolean
   isDraggable: boolean
   isActive: boolean
+  isConflict: boolean
   week: PlannerBookingBlockProps['week']
 }) {
-  const { booking, isDragging, isDraggable, isActive, week } = opts
+  const { booking, isDragging, isDraggable, isActive, isConflict, week } = opts
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
@@ -78,7 +97,9 @@ function blockClassName(opts: {
     !isDragging && isActive && 'opacity-40',
     booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
       ? 'border-warning/40 bg-warning/10 text-warning'
-      : 'border-border bg-card text-foreground',
+      : isConflict
+        ? 'border-destructive/50 bg-destructive/10 text-foreground'
+        : 'border-border bg-card text-foreground',
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
 }
@@ -96,6 +117,7 @@ export function PlannerBookingBlock({
   booking,
   style,
   isDragging = false,
+  isConflict = false,
   targetLabel,
   week,
 }: PlannerBookingBlockProps) {
@@ -122,12 +144,13 @@ export function PlannerBookingBlock({
       ref={setNodeRef}
       style={{ ...style, ...dragStyle }}
       data-testid={`planner-booking-${booking.orderId}`}
+      data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
-      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, week })}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isConflict, week })}
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} week={week} />
+      <BookingDetails booking={booking} isMoving={isMoving} isConflict={isConflict} week={week} />
       <DragTargetLabel label={isDragging ? targetLabel : null} />
     </button>
   )

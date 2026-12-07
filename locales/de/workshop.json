@@ -440,7 +440,8 @@
       "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
-      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen"
+      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "conflict": "Außerhalb der Zeiten"
     },
     "page": {
       "title": "Werkstattplaner",
