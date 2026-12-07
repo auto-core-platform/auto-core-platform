@@ -96,11 +96,12 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await testInfo.attach('aut-1852-reassign-done-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the resources request fails THEN assigned orders stay visible in Neu zuweisen', async ({ page }, testInfo) => {
+  test('WHEN the resources request fails THEN the load error is shown instead of the Neu zuweisen column (AUT-1853)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await setup(page, { resourcesStatus: 500 })
-    await expect(page.getByTestId('board-column-reassign')).toContainText('WO-1')
-    await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(orders.length)
+    await expect(page.getByText(DE_WORKSHOP.board.loadError.title)).toBeVisible()
+    await expect(page.getByTestId('board-column-reassign')).toHaveCount(0)
+    await expect(page.locator('[data-testid^="workshop-order-card-"]')).toHaveCount(0)
     // Only the deliberate 500 on the resources request (and the browser's console echo of it) is expected.
     expect(errors.filter((e) => !e.includes('/api/workshop/resources') && !e.includes('status of 500'))).toEqual([])
     await testInfo.attach('aut-1852-reassign-resources-error-de', { body: await page.screenshot(), contentType: 'image/png' })
