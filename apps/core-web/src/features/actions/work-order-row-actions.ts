@@ -11,7 +11,12 @@ import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
-import { getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { askBoardHandover } from './board-handover-prompt'
+import {
+  BOARD_HANDOVER_CONFIRMATION_CODE,
+  type BoardHandoverMode,
+} from '@/pages/workshop/workshop-board-handover'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE, i18n } from '@/lib/i18n'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
@@ -113,16 +118,36 @@ export function sanitizeActionIdSegment(raw: string): string {
   return cleaned.length > 0 ? cleaned : 'item'
 }
 
+export interface AssignMechanicNames {
+  /** Display name of the mechanic the order moves to; null when the order becomes unassigned. */
+  to: string | null
+}
+
+type AssignMechanicPayload = { orderId: string; mechanicId: string | null; handover?: BoardHandoverMode }
+
 export async function runAssignWorkshopOrderMechanic(
   orderId: string,
   mechanicId: string | null,
   currentMechanicId: string | null | undefined,
-  mutateAssign: (payload: { orderId: string; mechanicId: string | null }) => Promise<unknown>,
+  mutateAssign: (payload: AssignMechanicPayload) => Promise<unknown>,
   t: TFunction<'workshop'>,
+  names: AssignMechanicNames = { to: null },
 ) {
   if (mechanicId === (currentMechanicId ?? null)) return
   try {
-    await mutateAssign({ orderId, mechanicId })
+    try {
+      await mutateAssign({ orderId, mechanicId })
+    } catch (error: unknown) {
+      // Started work or open labor time: ask like the board does, then retry with the choice.
+      if (getErrorCode(error) !== BOARD_HANDOVER_CONFIRMATION_CODE) throw error
+      const handover = await askBoardHandover({
+        fromName: null,
+        toName: names.to ?? t('board.unassigned'),
+        taskTitles: [],
+      })
+      if (!handover) return
+      await mutateAssign({ orderId, mechanicId, handover })
+    }
     toast.success(
       mechanicId
         ? t('orderDetail.toast.technicianAssigned')

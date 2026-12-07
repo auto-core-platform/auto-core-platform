@@ -96,6 +96,7 @@ function serializeLine(
     unitCost: cost?.unitCost ?? null,
     unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
+    recountRequested: line.recount_requested,
     countedQty: line.counted_qty?.toString() ?? null,
     onHandAtCount: state?.onHandAtCount.toString() ?? null,
     bookingDifference: state?.difference.toString() ?? null,

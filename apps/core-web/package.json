@@ -11,6 +11,8 @@
     "build:e2e": "cross-env VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite build --mode e2e --outDir dist-e2e --emptyOutDir",
     "build:pwa": "cross-env VITE_APP_VERSION=v1.0.0-pwa vite build --mode production --outDir dist-pwa --emptyOutDir",
     "test:e2e": "npm run build:e2e && npm run build:pwa && playwright test --project=chromium --project=chromium-mobile --project=chromium-dev-server --project=chromium-pwa",
+    "test:e2e:shard": "node scripts/run-e2e-sharded.mjs",
+    "test:e2e:last-failed": "playwright test --last-failed --project=chromium --project=chromium-mobile --project=chromium-dev-server --project=chromium-pwa",
     "test:visual": "npm run build:e2e && npm run build:pwa && playwright test --project=visual",
     "test:visual:update": "npm run build:e2e && npm run build:pwa && playwright test --project=visual --update-snapshots",
     "test:e2e:fullstack": "node ./e2e-fullstack/run-harness.mjs",

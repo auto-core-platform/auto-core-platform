@@ -8,6 +8,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
+import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -17,6 +18,8 @@ import {
   useHandOverLoanerBooking,
   useLoanerBookings,
   useLoanerFleet,
+  useNoShowLoanerBooking,
+  useNotPickedUpLoanerBookings,
   useOverdueLoanerBookings,
   getLoanerBookingCustomerLabel,
   type LoanerBooking,
@@ -32,7 +35,6 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -51,6 +53,8 @@ import {
 } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
+import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { LoanerDailyRateField } from './LoanerDailyRateField'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
 import { formatLoanerDailyRate } from './loaner-return-cost'
@@ -96,6 +100,7 @@ export default function LoanerVehiclesPage() {
   })
   const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet()
   const { data: overdueData } = useOverdueLoanerBookings()
+  const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
@@ -122,11 +127,13 @@ export default function LoanerVehiclesPage() {
   const [handOverFuel, setHandOverFuel] = useState('')
   const [handOverLicenceChecked, setHandOverLicenceChecked] = useState(false)
   const [handOverDamageNotes, setHandOverDamageNotes] = useState('')
+  const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
 
 
   const createVehicle = useCreateLoanerVehicle()
   const createBooking = useCreateLoanerBooking()
   const cancelBooking = useCancelLoanerBooking()
+  const noShowBooking = useNoShowLoanerBooking()
   const handOver = useHandOverLoanerBooking()
 
   const { data: workshopSearchData } = useWorkshopSearch(debouncedVehicleSearch)
@@ -248,21 +255,13 @@ export default function LoanerVehiclesPage() {
   }
 
   function validateHandOverInputs() {
-    const odometer = Number(handOverOdometer)
-    const fuel = Number(handOverFuel)
-    if (!Number.isFinite(odometer) || odometer < 0) {
-      toast.error(t('loaner.toast.odometerRequired'))
-      return false
-    }
-    if (!Number.isFinite(fuel) || fuel < 0 || fuel > 100) {
-      toast.error(t('loaner.toast.fuelRange'))
-      return false
-    }
-    if (!handOverLicenceChecked) {
-      toast.error(t('loaner.toast.licenceRequired'))
-      return false
-    }
-    return true
+    const errors = validateLoanerProtocol({
+      odometer: handOverOdometer,
+      fuel: handOverFuel,
+      licenceChecked: handOverLicenceChecked,
+    })
+    setHandOverErrors(errors)
+    return !hasLoanerProtocolErrors(errors)
   }
 
   async function handleHandOver() {
@@ -289,6 +288,7 @@ export default function LoanerVehiclesPage() {
     setHandOverFuel('')
     setHandOverLicenceChecked(false)
     setHandOverDamageNotes('')
+    setHandOverErrors({})
     setHandOverBooking(booking)
   }
 
@@ -301,10 +301,12 @@ export default function LoanerVehiclesPage() {
   const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
     bookingsData,
     overdueData,
+    notPickedUpData,
     selectedVehicleId,
     vehicleBookings,
     selectedVehicle,
     cancelBooking: cancelBooking.mutateAsync,
+    markNoShow: noShowBooking.mutateAsync,
     openAddVehicle: () => setAddVehicleOpen(true),
     openBooking: () => setBookingDialogOpen(true),
     openHandOver: openHandOverDialog,
@@ -399,6 +401,8 @@ export default function LoanerVehiclesPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />
 
       {overdueCount > 0 ? (
         <Card className='border-destructive/30 bg-destructive/5'>
@@ -566,36 +570,26 @@ export default function LoanerVehiclesPage() {
             <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
           </DialogHeader>
           <div className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='handover-odometer'>{t('loaner.odometer')}</Label>
-              <Input
-                id='handover-odometer'
-                type='number'
-                className='h-12 text-lg'
-                value={handOverOdometer}
-                onChange={(event) => setHandOverOdometer(event.target.value)}
-              />
-            </div>
-            <div className='space-y-2'>
-              <Label htmlFor='handover-fuel'>{t('loaner.fuel')}</Label>
-              <Input
-                id='handover-fuel'
-                type='number'
-                className='h-12 text-lg'
-                value={handOverFuel}
-                onChange={(event) => setHandOverFuel(event.target.value)}
-              />
-            </div>
-            <div className='flex items-center gap-3'>
-              <Checkbox
-                id='handover-licence'
-                checked={handOverLicenceChecked}
-                onCheckedChange={(checked) => setHandOverLicenceChecked(checked === true)}
-              />
-              <Label htmlFor='handover-licence' className='text-base'>
-                {t('loaner.licenceChecked')}
-              </Label>
-            </div>
+            <LoanerNumberField
+              id='handover-odometer'
+              label={t('loaner.odometer')}
+              value={handOverOdometer}
+              error={handOverErrors.odometer}
+              onChange={setHandOverOdometer}
+            />
+            <LoanerNumberField
+              id='handover-fuel'
+              label={t('loaner.fuel')}
+              value={handOverFuel}
+              error={handOverErrors.fuel}
+              onChange={setHandOverFuel}
+            />
+            <LoanerLicenceField
+              checked={handOverLicenceChecked}
+              label={t('loaner.licenceChecked')}
+              error={handOverErrors.licence}
+              onChange={setHandOverLicenceChecked}
+            />
             <div className='space-y-2'>
               <Label htmlFor='handover-damage'>{t('loaner.damageOut')}</Label>
               <textarea
