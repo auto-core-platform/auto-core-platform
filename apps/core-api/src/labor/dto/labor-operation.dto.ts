@@ -180,6 +180,50 @@ export class ListLaborOperationsQueryDto {
   sortDirection?: 'asc' | 'desc';
 }
 
+export class BulkLaborOperationRateDto {
+  @ApiProperty({ description: 'New hourly rate (> 0)', minimum: 0.01 })
+  @IsNumber()
+  @Min(0.01)
+  hourlyRate!: number;
+
+  @ApiPropertyOptional({
+    description: 'Only active operations of this category',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Only active operations matching code or description',
+  })
+  @IsOptional()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    description: 'When true, only count the affected operations',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
+}
+
+export class BulkLaborOperationRateResponseDto {
+  @ApiProperty({ description: 'Operations matched by the filter' })
+  count!: number;
+
+  @ApiProperty({
+    description: 'Operations whose rate differs from the new rate',
+  })
+  changedCount!: number;
+
+  @ApiProperty({ description: 'False for a preview' })
+  applied!: boolean;
+}
+
 // -- Response DTOs ----------------------------------------------------------
 
 export class LaborOperationCategoryDto {

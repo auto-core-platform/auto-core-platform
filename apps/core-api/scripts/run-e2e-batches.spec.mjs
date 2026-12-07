@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildDbUrl, parsePrepareDbArgs } from './prepare-e2e-dbs.mjs';
 import {
+  assignBalancedE2eShard,
   buildListTestsArgs,
   chunkItems,
   discoverE2eBatches,
+  parseDbUrlsOption,
   parseJestTestList,
   parseShardOption,
 } from './run-e2e-batches.mjs';
@@ -96,4 +99,65 @@ test('shards cover every backend E2E suite exactly once', async () => {
   }
 
   assert.deepEqual(shardedSuites.sort(), everySuite);
+});
+
+test('assignBalancedE2eShard covers every suite exactly once and separates heavy suites', async () => {
+  const everySuite = (await discoverE2eBatches()).flat().sort();
+  const weights = {
+    'test/list-cursor-foundation.e2e-spec.ts': 40,
+    'test/inventory-price-fence.e2e-spec.ts': 38,
+    'test/inventory-count.e2e-spec.ts': 30,
+    'test/tenant-isolation-regression.e2e-spec.ts': 25,
+  };
+
+  const shardedSuites = [];
+  for (let index = 1; index <= 4; index += 1) {
+    const slice = assignBalancedE2eShard(everySuite, { index, count: 4 }, weights);
+    assert.ok(slice.length > 0);
+    shardedSuites.push(...slice);
+  }
+
+  assert.equal(new Set(shardedSuites).size, everySuite.length);
+  assert.deepEqual(shardedSuites.sort(), everySuite);
+
+  const heavyBins = Object.keys(weights).map((key) => {
+    for (let index = 1; index <= 4; index += 1) {
+      const slice = assignBalancedE2eShard(everySuite, { index, count: 4 }, weights);
+      if (slice.some((file) => file.replaceAll('\\', '/').endsWith(`/${key}`))) {
+        return index;
+      }
+    }
+    return -1;
+  });
+  assert.deepEqual(heavyBins.sort(), [1, 2, 3, 4]);
+});
+
+test('parseDbUrlsOption parses --db-urls flag and E2E_DATABASE_URLS env', () => {
+  assert.deepEqual(
+    parseDbUrlsOption(['--db-urls=postgres://a/1, postgres://a/2'], {}),
+    ['postgres://a/1', 'postgres://a/2'],
+  );
+  assert.deepEqual(
+    parseDbUrlsOption([], { E2E_DATABASE_URLS: 'postgres://b/1,postgres://b/2' }),
+    ['postgres://b/1', 'postgres://b/2'],
+  );
+  assert.deepEqual(parseDbUrlsOption([], {}), []);
+});
+
+test('parsePrepareDbArgs parses --count and --prefix options and validates bounds', () => {
+  assert.deepEqual(parsePrepareDbArgs([]), { count: 2, prefix: null });
+  assert.deepEqual(parsePrepareDbArgs(['--count=4', '--prefix=e2e_db']), {
+    count: 4,
+    prefix: 'e2e_db',
+  });
+  assert.throws(() => parsePrepareDbArgs(['--count=0']), RangeError);
+  assert.throws(() => parsePrepareDbArgs(['--count=17']), RangeError);
+  assert.throws(() => parsePrepareDbArgs(['--count=abc']), RangeError);
+});
+
+test('buildDbUrl replaces database pathname cleanly', () => {
+  assert.equal(
+    buildDbUrl('postgresql://postgres:postgres@127.0.0.1:5432/auto_core_test', 'auto_core_test_shard_1'),
+    'postgresql://postgres:postgres@127.0.0.1:5432/auto_core_test_shard_1',
+  );
 });

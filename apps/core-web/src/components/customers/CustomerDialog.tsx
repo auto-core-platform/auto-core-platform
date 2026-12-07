@@ -29,6 +29,9 @@ import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
 import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
+import { CustomerAddressFields } from './CustomerAddressFields'
+import { CustomerMoreDetails } from './CustomerMoreDetails'
+import { hasMoreDetails } from './customer-more-details'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
@@ -45,6 +48,9 @@ interface CustomerDialogProps {
      */
     onCreate?: (payload: Partial<Customer>) => void
 }
+
+/** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
+const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 const DEFAULT_CUSTOMER: Partial<Customer> = {
     type: 'PRIVATE',
@@ -116,7 +122,14 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent fullScreenOnPhone className="sm:max-w-[600px]">
+            <DialogContent
+                fullScreenOnPhone
+                className="sm:max-w-[600px]"
+                onOpenAutoFocus={(event) => {
+                    event.preventDefault()
+                    form.setFocus(form.getValues('type') === 'COMPANY' ? 'company_name' : 'first_name')
+                }}
+            >
                 <DialogHeader>
                     <DialogTitle>{isEdit ? t('dialog.editTitle') : t('dialog.addTitle')}</DialogTitle>
                 </DialogHeader>
@@ -153,22 +166,9 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                     rules={nameRule('company_name', t('dialog.errors.companyNameRequired'))}
                                     render={({ field }) => (
                                         <FormItem className="sm:col-span-2">
-                                            <FormLabel>{t('dialog.companyName')}</FormLabel>
+                                            <FormLabel className={REQUIRED_LABEL_CLASS}>{t('dialog.companyName')}</FormLabel>
                                             <FormControl>
-                                                <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="vat_id"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>{t('dialog.vatId')}</FormLabel>
-                                            <FormControl>
-                                                <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.vat_id} />
+                                                <Input aria-required {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -198,9 +198,9 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 rules={nameRule('last_name', t('dialog.errors.nameRequired'))}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>{t('dialog.lastName')}</FormLabel>
+                                        <FormLabel className={type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS}>{t('dialog.lastName')}</FormLabel>
                                         <FormControl>
-                                            <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
+                                            <Input aria-required={type !== 'COMPANY'} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -208,22 +208,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             />
                         </div>
 
-                        <CustomerSalutationFields control={form.control} />
-
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
-                                control={form.control}
-                                name="email"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('dialog.email')}</FormLabel>
-                                        <FormControl>
-                                            <Input type="email" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.email} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
                             <FormField
                                 control={form.control}
                                 name="phone"
@@ -232,6 +217,19 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                         <FormLabel>{t('dialog.phone')}</FormLabel>
                                         <FormControl>
                                             <Input type="tel" autoComplete="tel" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.phone} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="email"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>{t('dialog.email')}</FormLabel>
+                                        <FormControl>
+                                            <Input type="email" {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.email} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -263,73 +261,18 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             )}
                         />
 
-                        <div className="space-y-4">
-                            <h4 className="font-medium">{t('dialog.addressSection')}</h4>
-                            <FormField
-                                control={form.control}
-                                name="address_street"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('dialog.street')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_street} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <FormField
-                                    control={form.control}
-                                    name="address_zip"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>{t('dialog.zip')}</FormLabel>
-                                            <FormControl>
-                                                <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="address_city"
-                                    render={({ field }) => (
-                                        <FormItem className="sm:col-span-2">
-                                            <FormLabel>{t('dialog.city')}</FormLabel>
-                                            <FormControl>
-                                                <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            </div>
-                             <FormField
-                                control={form.control}
-                                name="address_country"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('dialog.country')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
-                        <CustomerPaymentTermsFields control={form.control} />
-                        <CustomerPriceGroupField control={form.control} enabled={isOpen} />
-                        {canEditBlock ? (
-                            <CustomerDialogBlockFields
-                                control={form.control}
-                                blockLevel={blockLevel}
-                            />
-                        ) : null}
+                        <CustomerMoreDetails control={form.control} setFocus={form.setFocus} defaultOpen={hasMoreDetails(customer)}>
+                            <CustomerSalutationFields control={form.control} />
+                            <CustomerAddressFields control={form.control} />
+                            <CustomerPaymentTermsFields control={form.control} />
+                            <CustomerPriceGroupField control={form.control} enabled={isOpen} />
+                            {canEditBlock ? (
+                                <CustomerDialogBlockFields control={form.control} blockLevel={blockLevel} />
+                            ) : null}
+                        </CustomerMoreDetails>
                     </form>
                 </Form>
+                <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>
                 <DialogFooter className="max-sm:gap-2">
                     <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
                         {t('dialog.cancel')}

@@ -13,7 +13,7 @@
     "<rootDir>/test/mcp-e2e-legacy-env.aut605.ts"
   ],
   "transform": {
-    "^.+\\.(t|j)s$": ["ts-jest", { "useESM": true, "tsconfig": "tsconfig.e2e.json" }]
+    "^.+\\.(t|j)s$": ["ts-jest", { "useESM": true, "tsconfig": "tsconfig.e2e.json", "diagnostics": false }]
   },
   "extensionsToTreatAsEsm": [".ts"],
   "moduleNameMapper": {

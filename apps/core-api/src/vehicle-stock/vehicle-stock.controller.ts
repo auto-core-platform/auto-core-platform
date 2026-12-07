@@ -15,6 +15,7 @@ import {
   ApiOperation,
   ApiQuery,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { VehicleStockStatus } from '@prisma/client';
 import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
@@ -30,9 +31,11 @@ import {
   VehicleStockMarginRoleTotalsDto,
 } from './dto/vehicle-stock-reports.dto.js';
 import {
+  GewaehrleistungDueCursorPageResponseDto,
   GewaehrleistungDueListQueryDto,
   GewaehrleistungDueListResponseDto,
 } from './dto/gewaehrleistung-due-list.dto.js';
+import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import {
@@ -42,13 +45,18 @@ import {
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
 @ApiTags('vehicle-stock')
-@ApiExtraModels(VehicleStockMarginRoleTotalsDto)
+@ApiExtraModels(
+  VehicleStockMarginRoleTotalsDto,
+  GewaehrleistungDueListResponseDto,
+  GewaehrleistungDueCursorPageResponseDto,
+)
 @Controller('vehicle-stock')
 export class VehicleStockController {
   constructor(
     private readonly stock: VehicleStockQueryService,
     private readonly moves: VehicleStockMoveService,
     private readonly reports: VehicleStockReportsService,
+    private readonly gewaehrleistungDueCursorList: GewaehrleistungDueCursorListService,
   ) {}
 
   @Get('capped-count')
@@ -142,12 +150,51 @@ export class VehicleStockController {
     return this.reports.margin(query);
   }
 
+  @Get('gewaehrleistung-due/capped-count')
+  @ApiOperation({
+    operationId: 'VehicleStockController_gewaehrleistungDueCappedCount',
+    summary: 'Bounded match count for the Gewährleistung-due list (ADR-0035)',
+  })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  gewaehrleistungDueCappedCount(
+    @Query() query: GewaehrleistungDueListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.gewaehrleistungDueCursorList.cappedListCount(
+      query,
+      scopeContext,
+    );
+  }
+
   @Get('gewaehrleistung-due')
   @ApiOperation({
     summary: 'List consumer vehicle sales nearing base-period end',
   })
-  @ApiOkResponse({ type: GewaehrleistungDueListResponseDto })
-  gewaehrleistungDue(@Query() query: GewaehrleistungDueListQueryDto) {
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(GewaehrleistungDueListResponseDto) },
+        { $ref: getSchemaPath(GewaehrleistungDueCursorPageResponseDto) },
+      ],
+    },
+  })
+  @ApiListCursorModeQuery()
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  gewaehrleistungDue(
+    @Query() query: GewaehrleistungDueListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor' || query.cursor) {
+      return this.gewaehrleistungDueCursorList.findAllWithCursor(
+        query,
+        scopeContext,
+      );
+    }
     return this.stock.listGewaehrleistungDue(query);
   }
 
