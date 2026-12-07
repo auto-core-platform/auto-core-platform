@@ -764,6 +764,13 @@
       "serverConfirmedReason": "A test ping performs a real signed delivery to the target; only the server knows the outcome."
     },
     {
+      "operationId": "webhook-endpoint.replay",
+      "owningHook": "useReplayWebhookDeliveries",
+      "sourceFile": "api/webhook-endpoints.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replay requeues failed deliveries on the server; the list refreshes from the server result and shows its error."
+    },
+    {
       "operationId": "hr.attendance.correctOrCancel",
       "owningHook": "useAttendanceEventMutation",
       "sourceFile": "api/hr.ts",
