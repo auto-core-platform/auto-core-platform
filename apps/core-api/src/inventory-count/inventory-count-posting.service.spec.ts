@@ -3,9 +3,15 @@ import { InventoryCountPostingService } from './inventory-count-posting.service.
 
 import Decimal = Prisma.Decimal;
 
-describe('InventoryCountPostingService lock order', () => {
-  it('locks valuation rows before stock rows, and reads only after both', async () => {
+const COST = {
+  unitCost: new Decimal('4.5'),
+  valueSource: 'AVG',
+} as const;
+
+function buildHarness(costs: Map<string, typeof COST>) {
+  {
     const calls: string[] = [];
+    const ledgerRows: unknown[][] = [];
     const record =
       (name: string, result: unknown = []) =>
       () => {
@@ -53,10 +59,24 @@ describe('InventoryCountPostingService lock order', () => {
       {
         $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx),
       } as never,
-      { recordTransactions: record('ledger') } as never,
+      {
+        recordTransactions: (rows: unknown[]) => {
+          calls.push('ledger');
+          ledgerRows.push(rows);
+          return Promise.resolve([]);
+        },
+      } as never,
       { recordTenantMutation: record('audit') } as never,
       { lockForCostDecision: record('valuation-lock') } as never,
+      { resolve: record('cost', costs) } as never,
     );
+    return { service, calls, ledgerRows };
+  }
+}
+
+describe('InventoryCountPostingService', () => {
+  it('locks valuation rows before stock rows, and reads only after both', async () => {
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]));
 
     await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
 
@@ -66,5 +86,35 @@ describe('InventoryCountPostingService lock order', () => {
     expect(order('stock-lock')).toBeLessThan(order('stock-read'));
     expect(order('stock-read')).toBeLessThan(order('moves'));
     expect(order('moves')).toBeLessThan(order('ledger'));
+  });
+
+  it('AUT-2113: books each difference with the resolved cost and its source', async () => {
+    const { service, ledgerRows } = buildHarness(new Map([['item-1', COST]]));
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(ledgerRows[0]).toEqual([
+      expect.objectContaining({
+        itemId: 'item-1',
+        quantity: new Decimal(-2),
+        costBasis: COST.unitCost,
+        valueSource: 'AVG',
+      }),
+    ]);
+  });
+
+  it('AUT-2113: refuses with INVENTORY_COUNT_POSTING_NO_VALUATION and books nothing without a valuation basis', async () => {
+    const { service, calls } = buildHarness(new Map());
+
+    await expect(
+      service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1'),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'INVENTORY_COUNT_POSTING_NO_VALUATION',
+        sku: 'SKU-1',
+        locationCode: 'BIN-1',
+      }),
+    });
+    expect(calls).not.toContain('ledger');
   });
 });

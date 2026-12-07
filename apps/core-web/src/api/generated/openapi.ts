@@ -15328,8 +15328,13 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];

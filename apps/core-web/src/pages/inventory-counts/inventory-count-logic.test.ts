@@ -9,6 +9,7 @@ import {
   filterLines,
   LINES_PAGE_SIZE,
   pageOfLines,
+  unvaluedDifferingLines,
   lineDifference,
   lineDifferenceValue,
   parseBlockedLines,
@@ -45,6 +46,11 @@ describe('inventory count line math', () => {
 
   it('has no value without a cost price', () => {
     expect(lineDifferenceValue(line({ unitCost: null }))).toBeNull()
+  })
+
+  it('flags differing lines without a valuation basis', () => {
+    const lines = [line(), line({ id: 'l2', unitCost: null }), line({ id: 'l3', unitCost: null, countedQty: '10' })]
+    expect(unvaluedDifferingLines(lines).map((entry) => entry.id)).toEqual(['l2'])
   })
 
   it('sums values and counts only differing lines', () => {

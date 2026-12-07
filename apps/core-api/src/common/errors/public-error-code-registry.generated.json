@@ -1466,6 +1466,14 @@
         "blockedLines"
       ]
     },
+    "INVENTORY_COUNT_POSTING_NO_VALUATION": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []

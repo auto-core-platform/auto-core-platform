@@ -13,6 +13,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
+import { InventoryCountCostService } from './inventory-count-cost.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   onHandAtLedgerSeq,
@@ -66,6 +67,18 @@ function alreadyBookedByOtherCount(
   );
 }
 
+/** Booking needs an average or last purchase cost, like a manual correction: without one the line is blocked. */
+function noValuationBasis(
+  countNumber: string,
+  blocked: readonly CountPostingBlockedLine[],
+): UnprocessableEntityException {
+  return blockedPosting(
+    'INVENTORY_COUNT_POSTING_NO_VALUATION',
+    `Posting ${countNumber} needs an average or last purchase cost for:`,
+    blocked,
+  );
+}
+
 /** A site-wide count posts hundreds of lines in one transaction. */
 const POSTING_TRANSACTION_OPTIONS = {
   maxWait: 10_000,
@@ -111,6 +124,8 @@ export class InventoryCountPostingService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(InventoryValuationService)
     private readonly valuation: InventoryValuationService,
+    @Inject(InventoryCountCostService)
+    private readonly costs: InventoryCountCostService,
   ) {}
 
   /**
@@ -149,16 +164,39 @@ export class InventoryCountPostingService {
       if (plan.blocked.length > 0) {
         throw blockedBelowReserved(count.count_number, plan.blocked);
       }
+      const costs = await this.costs.resolve(
+        tx,
+        tenantId,
+        count.site_id,
+        plan.rows.map((row) => row.itemId),
+      );
+      const unvalued = plan.rows.filter((row) => !costs.has(row.itemId));
+      if (unvalued.length > 0) {
+        const inputById = new Map(inputs.map((input) => [input.lineId, input]));
+        throw noValuationBasis(
+          count.count_number,
+          unvalued.map((row) => ({
+            lineId: row.lineId,
+            sku: inputById.get(row.lineId)?.sku ?? '',
+            locationCode: inputById.get(row.lineId)?.locationCode ?? '',
+          })),
+        );
+      }
       await this.ledger.recordTransactions(
-        plan.rows.map((row) => ({
-          itemId: row.itemId,
-          locationId: row.locationId,
-          quantity: row.difference,
-          type: TransactionType.ADJUSTMENT,
-          referenceId: count.count_number,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          createdByUserId: userId,
-        })),
+        plan.rows.map((row) => {
+          const cost = costs.get(row.itemId)!;
+          return {
+            itemId: row.itemId,
+            locationId: row.locationId,
+            quantity: row.difference,
+            type: TransactionType.ADJUSTMENT,
+            referenceId: count.count_number,
+            reason: StockAdjustmentReason.INVENTORY_COUNT,
+            costBasis: cost.unitCost,
+            valueSource: cost.valueSource,
+            createdByUserId: userId,
+          };
+        }),
         tx,
       );
       await this.audit.recordTenantMutation(

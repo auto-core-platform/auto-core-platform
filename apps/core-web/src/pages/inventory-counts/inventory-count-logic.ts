@@ -12,7 +12,7 @@ export function lineDifference(line: Pick<InventoryCountLine, 'countedQty' | 'ex
   return Number(line.countedQty) - Number(line.expectedQtySnapshot)
 }
 
-/** Value of the difference at the catalog cost price; null without a difference or a cost price. */
+/** Value of the difference at the unit value the server books it at (average or last EK); null without a difference or a valuation basis. */
 export function lineDifferenceValue(
   line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'unitCost'>,
 ): number | null {
@@ -22,6 +22,11 @@ export function lineDifferenceValue(
 
 export function totalDifferenceValue(lines: readonly InventoryCountLine[]): number {
   return lines.reduce((sum, line) => sum + (lineDifferenceValue(line) ?? 0), 0)
+}
+
+/** Lines with a difference the server cannot value; posting them is refused. */
+export function unvaluedDifferingLines(lines: readonly InventoryCountLine[]): InventoryCountLine[] {
+  return lines.filter((line) => (lineDifference(line) ?? 0) !== 0 && line.unitCost == null)
 }
 
 export function differingLineCount(lines: readonly InventoryCountLine[]): number {

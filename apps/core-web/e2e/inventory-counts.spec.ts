@@ -182,6 +182,36 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
   })
 
+  test('AUT-2113: line and dialog show the same booked value with its source', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const value = await page.getByTestId('inventory-count-value').first().innerText()
+    expect(value).toContain(T.detail.valueSource.AVG)
+    const amount = value.split(' · ')[0]
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByRole('dialog')).toContainText(amount)
+    await attach(page, testInfo, 'inventory-count-value-source-de-1280')
+  })
+
+  test('AUT-2113: a differing line without valuation basis is flagged before posting and cannot be posted', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const count = countIn('COMPLETED')
+    count.lines = count.lines.map((line) => (line.id === 'count-line-2' ? { ...line, countedQty: '3' } : line))
+    const mock = await mockCounts(page, count)
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-value').nth(1)).toHaveText(T.detail.unvalued)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    const blocked = page.getByTestId('inventory-count-blocked')
+    await expect(blocked).toContainText(T.post.blockedNoValuation)
+    await expect(blocked).toContainText('BRAKE-02 @ BIN-B2')
+    await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/post`)
+    await attach(page, testInfo, 'inventory-count-post-no-valuation-de-375')
+  })
+
   test('Scenario 4: a back-office user without stock.adjust does not see Buchen', async ({ page }, testInfo) => {
     await setRole(page, 'SALES')
     await page.setViewportSize({ width: 1280, height: 800 })

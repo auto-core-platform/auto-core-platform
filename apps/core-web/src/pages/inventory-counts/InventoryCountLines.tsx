@@ -93,6 +93,9 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
   const value = lineDifferenceValue(line)
+  const source = line.unitCostSource ? ` · ${t(`inventoryCounts.detail.valueSource.${line.unitCostSource}`)}` : ''
+  const unvalued = (difference ?? 0) !== 0 && line.unitCost == null
+  const valueText = value == null ? (unvalued ? t('inventoryCounts.detail.unvalued') : dash) : `${formatCurrency(value)}${source}`
   return (
     <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -112,7 +115,7 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
           label={t('inventoryCounts.detail.difference')}
           value={difference == null ? dash : formatNumber(difference, { signDisplay: 'exceptZero' })}
         />
-        <Stat label={t('inventoryCounts.detail.value')} value={value == null ? dash : formatCurrency(value)} />
+        <Stat label={t('inventoryCounts.detail.value')} value={valueText} testId="inventory-count-value" />
       </dl>
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       {line.entries.length > 0 ? (
