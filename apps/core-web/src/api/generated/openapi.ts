@@ -6047,6 +6047,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/posting-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview what posting would book now (read-only) */
+        get: operations["InventoryCountController_postingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -15332,6 +15349,10 @@ export interface components {
             unitCost?: string | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
+            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            onHandAtCount?: string | null;
+            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            bookingDifference?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -15388,6 +15409,12 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+        };
+        InventoryCountPostingPreviewDto: {
+            /** @description Lines posting would book an adjustment for. */
+            positionCount: number;
+            /** @description Value of those differences at cost price. */
+            totalValue: string;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -29756,6 +29783,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_postingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
                 };
             };
         };

@@ -22,7 +22,10 @@ import type {
   CreateInventoryCountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
-import type { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import type {
+  InventoryCountPostingPreviewDto,
+  InventoryCountResponseDto,
+} from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
   recordCountEntry,
@@ -379,7 +382,21 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
-    return serializeInventoryCount(count);
+    const states = await this.posting.lineStates(
+      access,
+      id,
+      count.status,
+      count.count_number,
+    );
+    return serializeInventoryCount(count, undefined, states);
+  }
+
+  async postingPreview(id: string): Promise<InventoryCountPostingPreviewDto> {
+    const preview = await this.posting.preview(await this.access(), id);
+    return {
+      positionCount: preview.positionCount,
+      totalValue: preview.totalValue.toString(),
+    };
   }
 
   private async requireStatus(

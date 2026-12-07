@@ -5,14 +5,13 @@ import { toAccess } from '@/access/access'
 import {
   canEnterCounts,
   counterProgress,
-  differingLineCount,
   filterLines,
   LINES_PAGE_SIZE,
   pageOfLines,
   lineDifference,
   lineDifferenceValue,
   parseBlockedLines,
-  totalDifferenceValue,
+  movedSinceOpen,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -24,6 +23,8 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     locationId: 'b1',
     locationCode: 'BIN-1',
     expectedQtySnapshot: '10',
+    onHandAtCount: null,
+    bookingDifference: null,
     unitCost: '2.50',
     addedOnScanner: false,
     countedQty: '8',
@@ -47,10 +48,19 @@ describe('inventory count line math', () => {
     expect(lineDifferenceValue(line({ unitCost: null }))).toBeNull()
   })
 
-  it('sums values and counts only differing lines', () => {
-    const lines = [line(), line({ id: 'l2', countedQty: '10' }), line({ id: 'l3', countedQty: '11' })]
-    expect(totalDifferenceValue(lines)).toBe(-2.5)
-    expect(differingLineCount(lines)).toBe(2)
+  it('uses the difference the server books, not the quantity at opening', () => {
+    const moved = line({ countedQty: '12', onHandAtCount: '12', bookingDifference: '0' })
+    expect(lineDifference(moved)).toBe(0)
+    expect(lineDifferenceValue(moved)).toBe(0)
+    expect(lineDifference(line({ countedQty: '8', onHandAtCount: '12', bookingDifference: '-4' }))).toBe(-4)
+  })
+
+  it('reports stock moved since opening only when it differs', () => {
+    expect(movedSinceOpen(line({ onHandAtCount: '12' }))).toBe(2)
+    expect(movedSinceOpen(line({ onHandAtCount: '7' }))).toBe(-3)
+    expect(movedSinceOpen(line({ onHandAtCount: '10' }))).toBeNull()
+    expect(movedSinceOpen(line())).toBeNull()
+    expect(movedSinceOpen(line({ onHandAtCount: '12', expectedQtySnapshot: null }))).toBeNull()
   })
 })
 

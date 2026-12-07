@@ -294,6 +294,8 @@
       "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
       "emptyLines": "Keine Positionen.",
       "expected": "Soll",
+      "onHandAtCount": "Bestand beim Zählen",
+      "movedSinceOpen": "{{delta}} seit Öffnen bewegt",
       "hidden": "Verborgen",
       "counted": "Gezählt",
       "difference": "Differenz",
@@ -339,6 +341,7 @@
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
+      "postPreviewFailed": "Vorschau konnte nicht geladen werden.",
       "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden."
     },
