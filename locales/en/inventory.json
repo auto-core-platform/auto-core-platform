@@ -314,12 +314,16 @@
       "filters": {
         "all": "All",
         "differences": "Differences only",
-        "uncounted": "Uncounted only"
+        "uncounted": "Uncounted only",
+        "recount": "Recount only"
       },
       "noMatches": "No matching lines.",
       "previous": "Previous",
       "next": "Next",
-      "pageOf": "Page {{page}} of {{total}}"
+      "pageOf": "Page {{page}} of {{total}}",
+      "requestRecount": "Request recount",
+      "requestRecountAria": "Request recount: {{sku}} in {{location}}",
+      "recountBadge": "Recount requested"
     },
     "post": {
       "title": "Post differences",
@@ -340,7 +344,8 @@
       "completeFailed": "Could not complete the stocktake.",
       "postFailed": "Could not post the stocktake.",
       "cancelFailed": "Could not cancel the stocktake.",
-      "entryFailed": "Could not save the count."
+      "entryFailed": "Could not save the count.",
+      "recountFailed": "Could not request the recount."
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",

@@ -69,17 +69,23 @@ export function parseBlockedLines(value: unknown): string[] {
 
 export const LINES_PAGE_SIZE = 50
 
-export type LineFilter = 'all' | 'differences' | 'uncounted'
+export type LineFilter = 'all' | 'differences' | 'uncounted' | 'recount'
 
 /** Lines matching the search (SKU, item name, bin) and the filter; differences need an expected quantity, so a blind count has none. */
 export function filterLines(lines: readonly InventoryCountLine[], search: string, filter: LineFilter): InventoryCountLine[] {
   const needle = search.trim().toLowerCase()
   return lines.filter((line) => {
     if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle))) return false
+    if (filter === 'recount') return line.recountRequested
     if (filter === 'uncounted') return line.countedQty == null
     if (filter === 'differences') return (lineDifference(line) ?? 0) !== 0
     return true
   })
+}
+
+/** Counters see only the requested lines once a reviewer sent some back for a recount. */
+export function defaultLineFilter(count: Pick<InventoryCount, 'status' | 'lines'>): LineFilter {
+  return count.status === 'COUNTING' && count.lines.some((line) => line.recountRequested) ? 'recount' : 'all'
 }
 
 export function pageOfLines<T>(lines: readonly T[], page: number): { rows: T[]; pageCount: number; page: number } {

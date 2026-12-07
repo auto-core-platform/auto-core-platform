@@ -6047,6 +6047,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send lines back for a recount (COMPLETED to COUNTING, entries are kept) */
+        post: operations["InventoryCountController_requestRecount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -15331,6 +15348,8 @@ export interface components {
             /** @description Catalog cost price; values the difference. */
             unitCost?: string | null;
             addedOnScanner: boolean;
+            /** @description A reviewer asked for this line to be counted again. */
+            recountRequested: boolean;
             countedQty?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
@@ -15388,6 +15407,10 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+        };
+        RequestInventoryRecountDto: {
+            /** @description Count lines to count again. */
+            lineIds: string[];
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -29749,6 +29772,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_requestRecount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInventoryRecountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

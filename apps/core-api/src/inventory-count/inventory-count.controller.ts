@@ -17,6 +17,7 @@ import {
 import {
   AddInventoryCountLinesDto,
   CreateInventoryCountDto,
+  RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
 import { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
@@ -98,6 +99,20 @@ export class InventoryCountController {
   @ApiOkResponse({ type: InventoryCountResponseDto })
   complete(@Param('id') id: string) {
     return this.service.complete(id);
+  }
+
+  @Post(':id/recount')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Send lines back for a recount (COMPLETED to COUNTING, entries are kept)',
+  })
+  @ApiOkResponse({ type: InventoryCountResponseDto })
+  requestRecount(
+    @Param('id') id: string,
+    @Body() dto: RequestInventoryRecountDto,
+  ) {
+    return this.service.requestRecount(id, dto);
   }
 
   @Post(':id/post')

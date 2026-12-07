@@ -34,6 +34,10 @@ export class InventoryCountLineResponseDto {
   })
   unitCost!: string | null;
   @ApiProperty() addedOnScanner!: boolean;
+  @ApiProperty({
+    description: 'A reviewer asked for this line to be counted again.',
+  })
+  recountRequested!: boolean;
   @ApiPropertyOptional({ type: String, nullable: true }) countedQty!:
     string | null;
   @ApiProperty({ type: [InventoryCountEntryResponseDto] })

@@ -314,12 +314,16 @@
       "filters": {
         "all": "Alle",
         "differences": "Nur Differenzen",
-        "uncounted": "Nur ungezählt"
+        "uncounted": "Nur ungezählt",
+        "recount": "Nur Nachzählung"
       },
       "noMatches": "Keine passenden Positionen.",
       "previous": "Zurück",
       "next": "Weiter",
-      "pageOf": "Seite {{page}} von {{total}}"
+      "pageOf": "Seite {{page}} von {{total}}",
+      "requestRecount": "Nachzählen anfordern",
+      "requestRecountAria": "Nachzählen anfordern: {{sku}} in {{location}}",
+      "recountBadge": "Nachzählung angefordert"
     },
     "post": {
       "title": "Differenzen buchen",
@@ -340,7 +344,8 @@
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
       "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
-      "entryFailed": "Zählung konnte nicht gespeichert werden."
+      "entryFailed": "Zählung konnte nicht gespeichert werden.",
+      "recountFailed": "Nachzählung fehlgeschlagen."
     },
     "cancelConfirm": {
       "title": "Inventur abbrechen?",

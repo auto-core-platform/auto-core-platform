@@ -33,7 +33,7 @@ export async function recordCountEntry(
   });
   await tx.inventoryCountLine.update({
     where: { id: entry.lineId },
-    data: { counted_qty: entry.quantity },
+    data: { counted_qty: entry.quantity, recount_requested: false },
   });
 }
 

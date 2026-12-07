@@ -38,7 +38,7 @@ function countIn(status: MockCount['status'], overrides: Partial<MockCount> = {}
   })
 }
 
-type Mock = { count: MockCount; calls: string[]; created: unknown[]; blockPost: boolean }
+type Mock = { count: MockCount; calls: string[]; created: unknown[]; blockPost: boolean; recounts: string[][] }
 
 async function setRole(page: Page, role: string) {
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
@@ -49,8 +49,8 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean } = {}): Promise<Mock> {
-  const mock: Mock = { count: initial ?? countIn('DRAFT'), calls: [], created: [], blockPost: options.blockPost ?? false }
+async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean; failRecount?: boolean } = {}): Promise<Mock> {
+  const mock: Mock = { count: initial ?? countIn('DRAFT'), calls: [], created: [], blockPost: options.blockPost ?? false, recounts: [] }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await ensureDefaultScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -72,6 +72,12 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) mock.count = countIn('COMPLETED')
+    else if (key === `POST /${COUNT_ID}/recount`) {
+      const ids = (request.postDataJSON() as { lineIds: string[] }).lineIds
+      mock.recounts.push(ids)
+      if (options.failRecount) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
+      mock.count = countIn('COUNTING', { lines: mock.count.lines.map((l) => ({ ...l, recountRequested: ids.includes(l.id) })), finishedCounterIds: [] })
+    }
     else if (key === `POST /${COUNT_ID}/post`) {
       if (mock.blockPost) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
@@ -281,5 +287,80 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect((await controlsShorterThan44(page.getByRole('dialog'))).filter((entry) => !entry.startsWith('button[inventory-count-blind]'))).toEqual([])
     expect((await page.locator('label', { has: page.getByTestId('inventory-count-blind') }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
     await attach(page, testInfo, 'inventory-count-create-dialog-de-375')
+  })
+
+  test('AUT-2115 happy path: a reviewer sends one conspicuous line back and counters see only that line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await attach(page, testInfo, 'inventory-count-completed-recount-buttons-de-1280')
+    await page.getByRole('button', { name: T.detail.requestRecountAria.replace('{{sku}}', 'BRAKE-02').replace('{{location}}', 'BIN-B2') }).click()
+
+    expect(mock.recounts).toEqual([['count-line-2']])
+    await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
+    const lines = page.getByTestId('inventory-count-line')
+    await expect(lines).toHaveCount(1)
+    await expect(lines.first()).toContainText('BRAKE-02')
+    await expect(lines.first().getByTestId('inventory-count-recount-badge')).toHaveText(T.detail.recountBadge)
+    await expect(lines.first().getByRole('button', { name: T.detail.enter })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-recount-requested-filter-de-1280')
+
+    await page.getByLabel(T.detail.filter, { exact: true }).click()
+    await page.getByRole('option', { name: T.detail.filters.all, exact: true }).click()
+    await expect(lines).toHaveCount(2)
+  })
+
+  test('AUT-2115 tablet: counters see only the requested lines at 768 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    const flagged = linesFor('COUNTING').map((l) => ({ ...l, recountRequested: l.id === 'count-line-2' }))
+    await mockCounts(page, countIn('COUNTING', { lines: flagged }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await expect(page.getByTestId('inventory-count-recount-badge')).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-recount-filter-de-768')
+  })
+
+  test('AUT-2115 phone: the recount button is a 44 px target at 375 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByRole('button', { name: T.detail.requestRecount, exact: false })).toHaveCount(2)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.locator('#main-content'))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-recount-button-de-375')
+  })
+
+  test('AUT-2115 role matrix: a user without stock.adjust sees no recount button', async ({ page }, testInfo) => {
+    await setRole(page, 'SALES')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await expect(page.getByRole('button', { name: T.detail.requestRecount, exact: false })).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-no-recount-without-adjust-de-1280')
+  })
+
+  test('AUT-2115 error state: a refused recount shows an error and the count stays completed', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COMPLETED'), { failRecount: true })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.detail.requestRecount, exact: false }).first().click()
+
+    await expect(page.getByText(T.errors.recountFailed).first()).toBeVisible()
+    expect(mock.count.status).toBe('COMPLETED')
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await attach(page, testInfo, 'inventory-count-recount-failed-de-1280')
+  })
+
+  test('AUT-2115 empty state: the recount filter without requested lines shows no matches', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByLabel(T.detail.filter, { exact: true }).click()
+    await page.getByRole('option', { name: T.detail.filters.recount, exact: true }).click()
+    await expect(page.getByText(T.detail.noMatches)).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-recount-filter-empty-de-1280')
   })
 })

@@ -78,6 +78,7 @@ function serializeLine(
       : line.expected_qty_snapshot.toString(),
     unitCost: line.catalog_item.cost_price?.toString() ?? null,
     addedOnScanner: line.added_on_scanner,
+    recountRequested: line.recount_requested,
     countedQty: line.counted_qty?.toString() ?? null,
     entries: line.entries.map(serializeEntry),
   };

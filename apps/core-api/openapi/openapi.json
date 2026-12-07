@@ -19951,6 +19951,47 @@
         ]
       }
     },
+    "/api/inventory-counts/{id}/recount": {
+      "post": {
+        "operationId": "InventoryCountController_requestRecount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestInventoryRecountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send lines back for a recount (COMPLETED to COUNTING, entries are kept)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/inventory-counts/{id}/post": {
       "post": {
         "operationId": "InventoryCountController_post",
@@ -51478,6 +51519,10 @@
           "addedOnScanner": {
             "type": "boolean"
           },
+          "recountRequested": {
+            "type": "boolean",
+            "description": "A reviewer asked for this line to be counted again."
+          },
           "countedQty": {
             "type": "string",
             "nullable": true
@@ -51497,6 +51542,7 @@
           "locationId",
           "locationCode",
           "addedOnScanner",
+          "recountRequested",
           "entries"
         ]
       },
@@ -51700,6 +51746,21 @@
         },
         "required": [
           "quantity"
+        ]
+      },
+      "RequestInventoryRecountDto": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "description": "Count lines to count again.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lineIds"
         ]
       },
       "PlatformTenantResponseDto": {

@@ -7110,6 +7110,8 @@ model InventoryCountLine {
   location              StorageLocation       @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id])
   expected_qty_snapshot Decimal               @db.Decimal(10, 3)
   added_on_scanner      Boolean               @default(false)
+  /// Set when a reviewer sent the line back for a recount; cleared by the next entry.
+  recount_requested     Boolean               @default(false)
   /// Latest entry quantity; null until counted.
   counted_qty           Decimal?              @db.Decimal(10, 3)
   entries               InventoryCountEntry[]

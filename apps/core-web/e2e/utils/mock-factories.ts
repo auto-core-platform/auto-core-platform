@@ -1089,6 +1089,7 @@ export const createMockInventoryCountLine = (
   expectedQtySnapshot: '10',
   unitCost: '5.00',
   addedOnScanner: false,
+  recountRequested: false,
   countedQty: null,
   entries: [],
   ...overrides,

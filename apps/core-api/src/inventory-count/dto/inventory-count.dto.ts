@@ -100,3 +100,12 @@ export class WriteInventoryCountEntryDto {
   @MaxLength(100)
   installationId?: string;
 }
+
+export class RequestInventoryRecountDto {
+  @ApiProperty({ type: [String], description: 'Count lines to count again.' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @IsUUID(undefined, { each: true })
+  lineIds!: string[];
+}

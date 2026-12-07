@@ -5,6 +5,7 @@ import { toAccess } from '@/access/access'
 import {
   canEnterCounts,
   counterProgress,
+  defaultLineFilter,
   differingLineCount,
   filterLines,
   LINES_PAGE_SIZE,
@@ -26,6 +27,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     expectedQtySnapshot: '10',
     unitCost: '2.50',
     addedOnScanner: false,
+    recountRequested: false,
     countedQty: '8',
     entries: [],
     ...overrides,
@@ -115,6 +117,14 @@ describe('filterLines and pageOfLines', () => {
     expect(filterLines(lines, 'bin-b', 'all').map((l) => l.id)).toEqual(['b'])
     expect(filterLines(lines, '', 'differences').map((l) => l.id)).toEqual(['b'])
     expect(filterLines(lines, '', 'uncounted').map((l) => l.id)).toEqual(['c'])
+  })
+
+  it('AUT-2115: the recount filter shows only requested lines and counters default to it while counting', () => {
+    const flagged = [...lines, line({ id: 'd', recountRequested: true })]
+    expect(filterLines(flagged, '', 'recount').map((l) => l.id)).toEqual(['d'])
+    expect(defaultLineFilter({ status: 'COUNTING', lines: flagged })).toBe('recount')
+    expect(defaultLineFilter({ status: 'COUNTING', lines })).toBe('all')
+    expect(defaultLineFilter({ status: 'COMPLETED', lines: flagged })).toBe('all')
   })
 
   it('cuts 120 lines into pages of 50 and clamps the page', () => {

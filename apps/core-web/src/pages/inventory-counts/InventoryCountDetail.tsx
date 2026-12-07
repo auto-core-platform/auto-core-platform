@@ -7,6 +7,7 @@ import { useAccess } from '@/access/use-access'
 import {
   useInventoryCount,
   useInventoryCountAction,
+  useRequestInventoryRecount,
   useWriteInventoryCountEntry,
   type InventoryCount,
 } from '@/api/inventory-counts'
@@ -23,7 +24,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
-import { canEnterCounts } from './inventory-count-logic'
+import { can } from '@/access/access'
+import { canEnterCounts, defaultLineFilter } from './inventory-count-logic'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
@@ -70,8 +72,11 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
 
 function LinesCard({ count }: { count: InventoryCount }) {
   const { t } = useTranslation('inventory')
-  const canEnter = canEnterCounts(count.status, useAccess())
+  const access = useAccess()
+  const canEnter = canEnterCounts(count.status, access)
   const write = useWriteInventoryCountEntry(count.id)
+  const recount = useRequestInventoryRecount(count.id)
+  const initialFilter = defaultLineFilter(count)
   return (
     <Card>
       <CardHeader className="flex-row items-center gap-2 space-y-0">
@@ -85,10 +90,14 @@ function LinesCard({ count }: { count: InventoryCount }) {
           </p>
         ) : (
           <InventoryCountLines
+            key={initialFilter}
             lines={count.lines}
+            initialFilter={initialFilter}
             actions={{
+              canRequestRecount: count.status === 'COMPLETED' && can(access, 'stock.adjust'),
+              onRequestRecount: (lineId) => recount.mutateAsync([lineId]),
               canEnter,
-              isWriting: write.isPending,
+              isWriting: write.isPending || recount.isPending,
               onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
             }}
           />

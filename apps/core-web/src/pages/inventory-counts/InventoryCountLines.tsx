@@ -14,6 +14,8 @@ type LineActions = {
   canEnter: boolean
   isWriting: boolean
   onEnter: (lineId: string, quantity: number) => Promise<unknown>
+  canRequestRecount: boolean
+  onRequestRecount: (lineId: string) => Promise<unknown>
 }
 
 function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -88,6 +90,26 @@ function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineA
   )
 }
 
+function RecountButton({ line, actions }: { line: InventoryCountLine; actions: LineActions }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="min-h-11"
+      disabled={actions.isWriting}
+      aria-label={t('inventoryCounts.detail.requestRecountAria', { sku: line.sku, location: line.locationCode })}
+      onClick={() => {
+        actions.onRequestRecount(line.id).catch((error: unknown) => {
+          toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
+        })
+      }}
+    >
+      {t('inventoryCounts.detail.requestRecount')}
+    </Button>
+  )
+}
+
 function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineActions }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
@@ -114,6 +136,12 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
         />
         <Stat label={t('inventoryCounts.detail.value')} value={value == null ? dash : formatCurrency(value)} />
       </dl>
+      {line.recountRequested ? (
+        <p className="text-sm font-medium text-warning" data-testid="inventory-count-recount-badge">
+          {t('inventoryCounts.detail.recountBadge')}
+        </p>
+      ) : null}
+      {actions.canRequestRecount && !line.recountRequested ? <RecountButton line={line} actions={actions} /> : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       {line.entries.length > 0 ? (
         <Collapsible>
@@ -131,13 +159,13 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
   )
 }
 
-const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted']
+const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
-export function InventoryCountLines({ lines, actions }: { lines: InventoryCountLine[]; actions: LineActions }) {
+export function InventoryCountLines({ lines, actions, initialFilter = 'all' }: { lines: InventoryCountLine[]; actions: LineActions; initialFilter?: LineFilter }) {
   const { t } = useTranslation('inventory')
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<LineFilter>('all')
+  const [filter, setFilter] = useState<LineFilter>(initialFilter)
   const [page, setPage] = useState(0)
   const matching = filterLines(lines, search, filter)
   const view = pageOfLines(matching, page)
