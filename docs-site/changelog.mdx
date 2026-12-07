@@ -5,6 +5,44 @@ description: "Was sich in Auto Core Platform für Werkstatt- und Büro-Anwender 
 
 Aktuelle Releases, nach Woche gruppiert. Für Schritt-für-Schritt-Anleitungen nutzen Sie die Rollen-Karten auf der [Willkommensseite](/introduction).
 
+<Update label="30. November – 7. Dezember 2026" description="Buchung, Finanzen, Lager und Werkstatt">
+  Die Releases vom 1. und 6. Dezember 2026 sind in dieser Woche enthalten. Was danach bis zum 7. Dezember hinzukam, steht im zweiten Block und gehört nicht zum Release vom 6. Dezember.
+
+  **Online-Buchung.** Zahnrad → **Online-Buchung**, **Buchungslink** und **Terminarten**. Öffentliche Seite **Termin buchen** mit Bestätigungscode. **Buchungsanfragen**: **Annehmen** oder **Ablehnen**. Siehe [Online-Buchung](/workflows/online-booking).
+
+  **Offene Posten** sind in diesem Release noch nicht in der Seitenleiste; der Block danach beschreibt die Seite.
+
+  **Reifenlager.** **Geringste Profiltiefe (mm)**, optional **3 Punkte**. Ein Schritt **Satz → Messung → Lager**. Liste mit **Regal / Platz**, **Fällig zum Wechsel**, Etikett und **Reifen vorbereiten**. Fotos am Auftrag auch ohne Annahme und für Mechaniker. Einstellungen unter [Reifenlager](/settings/tyre-storage).
+
+  **Scanner.** Dieselben sechs Module, zusätzlich **Mögliche Doppelbuchungen** und Buchung auf den **Standardplatz**, wenn kein Wareneingangsplatz gesetzt ist. Siehe [Scanner (autoscan)](/integrations/autoscan).
+
+  **Lager und Inventur.** Spalte **Verfügbar**. **Inventuren** anlegen, zählen, **Abschließen**, **Differenzen buchen**. Überlappende Inventuren buchen dieselbe Differenz nicht zweimal.
+
+  **Kommissionierung.** Offene Aufträge, **Bereitgestellt** und **Offen**, Reservierung mit benannter **Fehlmenge**, **Teile erhalten**. Kundenauftrag: **Kommissioniert**, **Kommissionierung zurücksetzen**, Abbuchung beim Ausstellen. Siehe [Teile-Kommissionierung](/workflows/workshop-pick).
+
+  **API und Webhooks.** **Termine (schreiben)**, wenn der Mandant es freischaltet. **Webhooks** mit Ereignisliste, Secret einmal, **Testping**. Siehe [API-Schlüssel](/settings/api-keys) und [Webhooks](/settings/webhooks).
+
+  **Arbeit.** **Preisgruppen**, **Arbeitspakete**, **Preisgruppe** am Kunden, **Kleinmaterial-Pauschale** am Rechtsträger.
+
+  **Import.** Assistent: **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte** (mit **Marke**), **Lieferant**, **Teile**, **Reifensätze**. Inaktive Kunden ohne offene Vorgänge werden übersprungen.
+
+  **Kunden und Aufträge.** Pflichtname, **Anrede**, **Rechnungsempfänger**, **Sperrstatus**, **Zahlungsziel (Tage)**. Rechnung **Bezahlt** / **Offen** / **Teilweise bezahlt**. **Nach Kostenträger teilen**. Bestätigung vor **Rechnung ausstellen**.
+
+  **Agenten.** Lesbare Kartentitel, Links, **Nur ausstehend** mandantenweit, **Alle genehmigen**.
+
+  **Suche.** **Reifensätze** in der globalen Suche. Weitere **Strg+K**-Aktionen auf Auftrag, Einkauf, Personal und Bestand. Siehe [Tastenkürzel](/workflows/keyboard-shortcuts).
+
+  **Personal.** **Urlaub (Tage)** beim Anlegen; die Liste zeigt weiter **Urlaub (Min.)** und **Rest (Min.)**. **Stempelung nachtragen**, **Korrigieren**, **Stornieren**. **Gehen**, **Pause** und **Arzt** beenden laufende Auftragszeit.
+
+  **Einkauf.** Suche in **Eingangsrechnungen**, **Zahlung erfassen**, freie Position, **EK** statt Verkaufspreis, doppelte Lieferantennummer abgelehnt, gesendete Bestellung **Nur lesbar**.
+
+  **Bank.** Ausgestellte Rechnungen zuordenbar, **Andere Rechnung suchen**, **Schwach** bestätigt **Enter** nicht. Siehe [Bankabgleich](/workflows/bank-reconciliation).
+
+  **Mechaniker, Pickerl, Mandant.** **Aufgabe abschließen?** vor dem Abschluss. **Pickerl erfasst** füllt die nächste Plakette vor. Mandant anlegen lädt den ersten Admin ein; Deaktivieren nur über den Dialog. **Sperrdatum** vor heute. Standorte **+ Standort**.
+
+  **Nach dem Release vom 6. Dezember (bis 7. Dezember).** **Offene Posten** mit **Rechnungen** / **Kunden**, Altersstruktur und **CSV exportieren**. Online-Buchung aus schaltet offene Anfragen ab; Kennzeichen eines anderen Kunden wird abgelehnt; Marke, Modell und Baujahr werden nicht erfunden. Inventur: Differenz gegen **Bestand beim Zählen**, Rückfrage bei ungezählten Positionen, Buchung mit Wert. Kommissionierung nur offener Aufträge, Behälter **Bereitstellungsbehälter**, Katalogbezug aus der Zeilensuche. Webhook-Ereignisse nur aus dem Katalog. KVA-Liste scrollt; Warnung, wenn der KVA nicht freigegeben ist; öffentlicher Einzelpreis **(netto)**. Planer lehnt geschlossene und vergangene Tage ab, markiert Doppelbelegung und Abwesenheiten. Board zeigt Termin und Verzug, **Neu zuweisen**, **Erneut versuchen**. Kapazität: Sonntag, laufende Aufträge, **Ohne Hebebühne**, **Freien Termin suchen**. KPIs **Kennzahlen bis heute**, ohne inaktive Mechaniker; Gutschriften mindern die Zahlen. Schnellanlage fragt bei anderer E-Mail und ändert eine vorhandene FIN nicht still. Halterwechsel behält den Verlauf. Ersatzwagen: Kosten auf den Auftrag, überfällige Wagen nicht reservierbar. **Pickerl fällig** sucht die ganze Liste. Audit-Logs seitenweise vom Server. Margenregel braucht Aufschlag oder UVP. Erlösgruppe prüft den Satz. Rechtsträger speichert ungültige Felder nicht. Team: keine Selbstsperre, Einladung mit Passwort-Link. Lieferant ohne Marke. Eigener Mandant lässt sich nicht deaktivieren. Fehlgeschlagene Sammel-Genehmigungen bleiben mit Grund sichtbar; ein Vorschlag an einem anderen Standort ist **Nur in „…“ genehmigbar – Standort wechseln**.
+</Update>
+
 <Update label="23.–30. November 2026" description="Bank, Lager, Kunden und Einstellungen">
   **Bankabgleich.** Für **OWNER**/**ADMIN**, wenn der Mandant die Funktion aktiviert hat: **Kontoauszug hochladen** (camt.053), Vorschläge **Bestätigen** oder **Ignorieren**, Tastatur **↑/↓**, **1–3**, **Enter**, **I**. **Rückgängig** bleibt auf **Zugeordnet** und **Ignoriert**; in einer gesperrten Periode lautet der Toast **Fiskalperiode ist gesperrt.** Siehe [Bankabgleich](/workflows/bank-reconciliation).
 

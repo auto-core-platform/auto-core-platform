@@ -634,6 +634,7 @@
     "SOURCE_DOCUMENT_REQUIRED": "Rechnungen ohne zugrunde liegenden Auftrag sind nicht möglich. Bitte legen Sie die Rechnung aus einem Kundenauftrag an.",
     "SPLIT_INVOICING_DISABLED": "Geteilte Rechnungsstellung ist nicht aktiviert. Es ist nur der Kostenträger Kunde möglich.",
     "SPLIT_INVOICING_USE_APP": "Der Auftrag hat Positionen mit anderem Kostenträger als Kunde. Bitte erstellen Sie die Rechnungen in der App.",
+    "STAGING_TOTE_OCCUPIED": "Der Behälter ist bereits von einem anderen Auftrag belegt. Bitte einen anderen wählen.",
     "STALE_CATALOG": "Die Katalogversion ist veraltet und muss erneut geprüft werden.",
     "STALE_UNSENT": "Die Mitteilung wurde nicht innerhalb des Sendezeitraums versendet.",
     "STATION_MISMATCH": "Station stimmt nicht überein.",

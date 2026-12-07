@@ -1,0 +1,107 @@
+import { ConflictException } from '@nestjs/common';
+import { LocationType, WorkshopOrderStatus } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service.js';
+
+/** Statuses of a workshop order that keep its staging tote occupied. */
+export const TOTE_OCCUPYING_ORDER_STATUSES: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.SCHEDULED,
+  WorkshopOrderStatus.INTAKE,
+  WorkshopOrderStatus.IN_PROGRESS,
+];
+
+export const STAGING_TOTE_OCCUPIED_CODE = 'STAGING_TOTE_OCCUPIED';
+
+type Db = PrismaService | Prisma.TransactionClient;
+
+export interface StagingToteOption {
+  id: string;
+  code: string;
+  name: string;
+  occupiedByOrderNumber: string | null;
+}
+
+/**
+ * The one tote rule of web and scanner: every active staging tote of the site with the open order (other than
+ * `exceptOrderId`) that holds it, lowest code first.
+ */
+export async function loadStagingToteOptions(
+  db: Db,
+  tenantId: string,
+  siteId: string,
+  exceptOrderId?: string,
+): Promise<StagingToteOption[]> {
+  const [totes, holders] = await Promise.all([
+    db.storageLocation.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        type: LocationType.staging_tote,
+        deletedAt: null,
+      },
+      orderBy: { code: 'asc' },
+      select: { id: true, code: true, name: true },
+    }),
+    db.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        staging_location_id: { not: null },
+        status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+        ...(exceptOrderId ? { id: { not: exceptOrderId } } : {}),
+      },
+      orderBy: { order_number: 'asc' },
+      select: { staging_location_id: true, order_number: true },
+    }),
+  ]);
+  const holderByTote = new Map<string, string>();
+  for (const holder of holders) {
+    if (
+      holder.staging_location_id &&
+      !holderByTote.has(holder.staging_location_id)
+    ) {
+      holderByTote.set(holder.staging_location_id, holder.order_number);
+    }
+  }
+  return totes.map((tote) => ({
+    ...tote,
+    occupiedByOrderNumber: holderByTote.get(tote.id) ?? null,
+  }));
+}
+
+/** The free tote with the lowest code, or `null` when all are taken. */
+export function suggestFreeTote(
+  options: readonly StagingToteOption[],
+): StagingToteOption | null {
+  return (
+    options.find((option) => option.occupiedByOrderNumber === null) ?? null
+  );
+}
+
+/** Refuses a tote that another open order of the site already holds (names that order). */
+export async function assertToteNotOccupied(
+  db: Db,
+  tenantId: string,
+  siteId: string,
+  orderId: string,
+  toteId: string,
+): Promise<void> {
+  const [holder] = await db.workshopOrder.findMany({
+    take: 1,
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      staging_location_id: toteId,
+      id: { not: orderId },
+      status: { in: TOTE_OCCUPYING_ORDER_STATUSES },
+    },
+    select: { order_number: true },
+  });
+  if (holder) {
+    throw new ConflictException({
+      code: STAGING_TOTE_OCCUPIED_CODE,
+      message: `Staging tote is occupied by order ${holder.order_number}.`,
+      orderNumber: holder.order_number,
+    });
+  }
+}

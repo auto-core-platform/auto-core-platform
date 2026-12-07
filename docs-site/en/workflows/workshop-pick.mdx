@@ -1,19 +1,33 @@
 ---
-title: "Parts pick queue"
-description: "See which jobs still need parts pulled, then pick into the order."
+title: "Parts pick"
+description: "Pick open workshop orders, reserve stock, and confirm staged parts."
 ---
 
-From **Workshop Orders**, click **Parts pick queue** in the top-right corner. Rows: order no., customer, vehicle, part lines, required qty, status. Click the row to open the pick drawer.
+On **Workshop Orders**, top right, choose **Parts pick queue**. Hint: *Parts to pick for open workshop orders.* The queue lists only open orders that still have catalog parts to pick. Fully staged orders leave the list. Free-text parts (for example a mechanic’s **Request Part**) appear neither in the queue nor in the drawer.
+
+Search: **Search parts pick queue...** Columns: **Order No.**, **Customer**, **Vehicle**, **Part Lines**, **Total Qty**, **Opened**, **Status**.
 
 <Steps>
-  <Step title="Open the queue">
-    Jobs with required part lines land here.
+  <Step title="Open the drawer">
+    Click a row to open **Pick Parts**. If the order is not in intake or in progress: **This workshop order is not in a pick-eligible state.**
   </Step>
-  <Step title="Pick">
-    Open the row’s pick drawer. The header shows order status in your UI language. Only **catalog part lines** appear — free-text parts (for example from mechanic **Request part**) are not in the queue or in the drawer. Pull quantities against the required lines. Stock moves through the inventory ledger.
+  <Step title="Tote and quantity">
+    **Destination Tote** → **Select staging tote...** The columns show **Required**, **Staged** and **Open**. **Shortage** names the quantity that is not covered. **Pick All** fills the open quantities. **Confirm Pick**. Toast: **Parts picked and staged successfully.**
   </Step>
 </Steps>
 
-<Check>
-If required qty is zero, the job should not sit in the parts pick queue. Add part lines on the workshop order first.
-</Check>
+Picking reserves stock. When stock is short, the message is **Shortage …, available …**
+
+With no tote: **No staging tote found.** and **Create totes in Settings → Storage locations.** **Create tote** opens [Storage locations](/en/settings/storage-locations). Without access to storage locations: **Ask an admin to create totes.** Create type **Staging tote** under a warehouse.
+
+The mechanic confirms staged parts with **Parts received**. See [Mechanic queue](/en/workflows/mechanic).
+
+## Parts request
+
+**Request Part** sets status **Requested**. The line can point at a catalog item. The parts desk gets **Part requested** (the same name under [Notifications](/en/settings/notifications)). From line search you can save a part linked to the catalog item; with no match the line stays **Free text, not in stock**. Search shows **Stock**.
+
+## Sales orders
+
+On the [sales order](/en/workflows/sales-orders) the **Picked** column shows how much has already been pulled. Those parts sit on the storage location **Kommissionierplatz** (code `KOM`) until the invoice consumes them. **Reset picking** (dialog **Reset picking?**, text *The parts go back to their bins.*) puts them back. Toast **Picking reset**.
+
+**Issue invoice** from the sales order deducts stock for catalog lines. Picked quantity the invoice does not consume is released. Only lines with an article can be picked (**Only lines with an article can be picked.**). An invoiced order: **An invoiced sales order cannot be picked.**

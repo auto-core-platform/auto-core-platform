@@ -9388,6 +9388,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/staging-totes": {
+      "get": {
+        "operationId": "WorkshopController_getStagingTotes",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staging totes of the active site, occupied ones named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagingTotesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-parts": {
       "post": {
         "operationId": "WorkshopController_pickParts",
@@ -39675,6 +39706,51 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "WorkshopStagingToteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occupiedByOrderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "occupiedByOrderNumber"
+        ]
+      },
+      "WorkshopStagingTotesResponseDto": {
+        "type": "object",
+        "properties": {
+          "totes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagingToteDto"
+            }
+          },
+          "suggestedLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "totes",
+          "suggestedLocationId"
         ]
       },
       "PickWorkshopPartsLineDto": {

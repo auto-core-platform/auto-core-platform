@@ -243,6 +243,8 @@
     "importedCount_other": "{{count}} Ansichten übernommen"
   },
   "onboarding": {
+    "progress": "{{done}} von {{total}} erledigt",
+    "done": "Erledigt",
     "title": "Werkstatt einrichten",
     "description": "Vier Schritte bis zum ersten Auftrag am Board.",
     "dismissAria": "Onboarding-Checkliste ausblenden",
