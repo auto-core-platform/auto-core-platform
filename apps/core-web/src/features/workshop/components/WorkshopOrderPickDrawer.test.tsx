@@ -9,6 +9,8 @@ import * as locationsApi from '@/api/locations'
 import * as workshopApi from '@/api/workshop'
 import * as authSessionApi from '@/api/auth-session'
 import { accessForRole } from '@/access/test-access'
+import { toAccess } from '@/access/access'
+import { MemoryRouter } from 'react-router-dom'
 
 const qtyLabel = deWorkshop.pick.drawer.qtyAria
   .replace('{{description}}', 'Air filter')
@@ -17,7 +19,19 @@ const qtyLabel = deWorkshop.pick.drawer.qtyAria
 vi.mock('@/api/locations')
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
+const accessState = vi.hoisted(() => ({ withoutLocationManage: false }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => {
+    const access = accessForRole('SALES')
+    return accessState.withoutLocationManage
+      ? toAccess({
+          permissions: [...access.permissions].filter((p) => p !== 'stock.location.manage'),
+          uiProfile: 'STANDARD',
+          permissionsVersion: 'test-no-location-manage',
+        })
+      : access
+  },
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -49,6 +63,7 @@ describe('WorkshopOrderPickDrawer', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    accessState.withoutLocationManage = false
 
     mocked(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } })
     mocked(locationsApi.useLocations).mockReturnValue({
@@ -289,6 +304,34 @@ describe('WorkshopOrderPickDrawer', () => {
 
     const header = within(document.querySelector('[data-pick-drawer-header="true"]') as HTMLElement)
     expect(header.getByText(expectedBadge, { exact: true })).toBeInTheDocument()
+  })
+  describe('empty tote list', () => {
+    const renderEmpty = () => {
+      mocked(locationsApi.useLocations).mockReturnValue({ data: [], isLoading: false })
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('', 2), isLoading: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <MemoryRouter>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      fireEvent.click(screen.getByRole('combobox'))
+    }
+
+    it('explains the next step and links to the location settings', () => {
+      renderEmpty()
+      expect(screen.getByText(deWorkshop.pick.drawer.noTote)).toBeInTheDocument()
+      expect(screen.getByText(deWorkshop.pick.drawer.noToteHint)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: deWorkshop.pick.drawer.createTote })).toHaveAttribute('href', '/settings/locations')
+    })
+
+    it('shows no link without location permission', () => {
+      accessState.withoutLocationManage = true
+      renderEmpty()
+      expect(screen.getByText(deWorkshop.pick.drawer.noToteNoAccess)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: deWorkshop.pick.drawer.createTote })).not.toBeInTheDocument()
+    })
   })
 })
 
