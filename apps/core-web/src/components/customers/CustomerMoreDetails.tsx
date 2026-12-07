@@ -20,14 +20,21 @@ interface CustomerMoreDetailsProps {
 export function CustomerMoreDetails({ control, setFocus, defaultOpen, children }: CustomerMoreDetailsProps) {
   const { t } = useTranslation('customers')
   const [open, setOpen] = useState(defaultOpen)
-  const { errors } = useFormState({ control })
+  const { errors, submitCount } = useFormState({ control })
   const firstError = MORE_DETAILS_FIELDS.find((name) => errors[name])
+  const [focusRequest, setFocusRequest] = useState(0)
 
+  // Every submit (also a repeated one with the same error) reopens the section and asks for focus.
   useEffect(() => {
     if (!firstError) return
     setOpen(true)
-    setFocus(firstError)
-  }, [firstError, setFocus])
+    setFocusRequest((n) => n + 1)
+  }, [firstError, submitCount])
+
+  // Focus once the section is no longer hidden.
+  useEffect(() => {
+    if (focusRequest > 0 && open && firstError) setFocus(firstError)
+  }, [focusRequest, open, firstError, setFocus])
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="space-y-4">

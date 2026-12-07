@@ -108,6 +108,11 @@ for (const viewport of [
       for (const label of [D.street, D.zip, D.city, D.country, D.paymentTerms.days, D.paymentTerms.text]) {
         await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeVisible();
       }
+      for (const label of [DE_CUSTOMERS.salutation.title, DE_CUSTOMERS.salutation.titleSuffix, DE_CUSTOMERS.salutation.letterSalutation]) {
+        await expect(page.getByRole('dialog').getByLabel(label, { exact: true })).toBeAttached();
+      }
+      await expect(page.getByRole('dialog').getByTestId('customer-price-group-select')).toBeAttached();
+      await expect(page.getByRole('dialog').getByRole('combobox', { name: DE_CUSTOMERS.block.label })).toBeAttached();
       await testInfo.attach(`customer-create-more-details-open-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -126,6 +131,15 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+    });
+
+    test('WHEN the type is company THEN only the company name is required, not the last name', async ({ page }) => {
+      await mockCustomers(page, () => undefined);
+      await openDialog(page);
+      await page.getByRole('combobox', { name: D.type }).click();
+      await page.getByRole('option', { name: D.company }).click();
+      await expect(page.getByLabel(D.companyName)).toHaveAttribute('aria-required', 'true');
+      await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'false');
     });
 
     test('WHEN the core fields are filled with the keyboard only THEN Enter in the e-mail field creates the customer', async ({ page }, testInfo) => {

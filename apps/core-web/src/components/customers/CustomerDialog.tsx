@@ -198,9 +198,9 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 rules={nameRule('last_name', t('dialog.errors.nameRequired'))}
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className={REQUIRED_LABEL_CLASS}>{t('dialog.lastName')}</FormLabel>
+                                        <FormLabel className={type === 'COMPANY' ? undefined : REQUIRED_LABEL_CLASS}>{t('dialog.lastName')}</FormLabel>
                                         <FormControl>
-                                            <Input aria-required {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
+                                            <Input aria-required={type !== 'COMPANY'} {...field} value={field.value ?? ''} maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

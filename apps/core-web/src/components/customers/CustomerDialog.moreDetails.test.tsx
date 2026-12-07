@@ -106,10 +106,25 @@ describe('CustomerDialog core fields and "more details"', () => {
     expect(createCustomer).not.toHaveBeenCalled()
   })
 
+  it('reopens the section on a repeated invalid submit', async () => {
+    mockApi()
+    renderDialog()
+    fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fireEvent.change(screen.getByLabelText(dialog.paymentTerms.days), { target: { value: '-3' } })
+    fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
+    await waitFor(() => expect(moreTrigger().getAttribute('aria-expanded')).toBe('true'))
+
+    fireEvent.click(moreTrigger())
+    expect(moreTrigger().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
+    await waitFor(() => expect(moreTrigger().getAttribute('aria-expanded')).toBe('true'))
+  })
+
   it('marks the company name as required for a company and focuses it', async () => {
     mockApi()
     renderDialog({ type: 'COMPANY', company_name: '' })
     expect(screen.getByLabelText(dialog.companyName).getAttribute('aria-required')).toBe('true')
+    expect(screen.getByLabelText(dialog.lastName).getAttribute('aria-required')).toBe('false')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(dialog.companyName)))
   })
 })
