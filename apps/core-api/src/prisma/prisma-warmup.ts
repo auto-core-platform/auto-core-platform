@@ -1,5 +1,12 @@
 import type { Logger } from '@nestjs/common';
 
+/** Nil-UUID scope: exercises the query path but can never match tenant data. */
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+const WARMUP_QUERY = {
+  select: { id: true },
+  where: { tenant_id: NIL_UUID, site_id: NIL_UUID },
+} as const;
+
 /** Connections opened up front so the first requests do not queue on connect. */
 export const WARMUP_CONNECTIONS = 4;
 
@@ -14,7 +21,10 @@ export interface WarmupTx {
 }
 
 interface WarmupHolidayDelegate {
-  findFirst(args: { select: { id: true } }): Promise<unknown>;
+  findFirst(args: {
+    select: { id: true };
+    where: { tenant_id: string; site_id: string };
+  }): Promise<unknown>;
 }
 
 /**
@@ -31,11 +41,11 @@ export async function warmUpPrisma(
   try {
     await Promise.all(
       Array.from({ length: WARMUP_CONNECTIONS }, () =>
-        client.workshopHoliday.findFirst({ select: { id: true } }),
+        client.workshopHoliday.findFirst(WARMUP_QUERY),
       ),
     );
     await client.$transaction(async (tx) => {
-      await tx.workshopHoliday.findFirst({ select: { id: true } });
+      await tx.workshopHoliday.findFirst(WARMUP_QUERY);
     });
     logger.log(`Prisma warm-up finished in ${Date.now() - startedAt} ms.`);
   } catch (error) {
