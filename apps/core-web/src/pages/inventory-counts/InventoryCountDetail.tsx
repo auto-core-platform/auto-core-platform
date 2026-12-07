@@ -23,7 +23,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
-import { canEnterCounts } from './inventory-count-logic'
+import { canEnterCounts, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
@@ -68,7 +69,7 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
   )
 }
 
-function LinesCard({ count }: { count: InventoryCount }) {
+function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; filter: LineFilter; onFilterChange: (filter: LineFilter) => void }) {
   const { t } = useTranslation('inventory')
   const canEnter = canEnterCounts(count.status, useAccess())
   const write = useWriteInventoryCountEntry(count.id)
@@ -86,6 +87,8 @@ function LinesCard({ count }: { count: InventoryCount }) {
         ) : (
           <InventoryCountLines
             lines={count.lines}
+            filter={filter}
+            onFilterChange={onFilterChange}
             actions={{
               canEnter,
               isWriting: write.isPending,
@@ -107,6 +110,8 @@ export default function InventoryCountDetail() {
   const { data: count, isLoading, error } = useInventoryCount(id)
   useDocumentTitle(count?.countNumber)
   const [postOpen, setPostOpen] = useState(false)
+  const [completeOpen, setCompleteOpen] = useState(false)
+  const [lineFilter, setLineFilter] = useState<LineFilter>('all')
   const actionMutation = useInventoryCountAction(id)
 
   const context: InventoryCountDetailContext = {
@@ -114,6 +119,7 @@ export default function InventoryCountDetail() {
       actionMutation.mutate(action, {
         onError: (error) => toast.error(getErrorMessage(error, t(`inventoryCounts.errors.${action}Failed`))),
       }),
+    openComplete: () => setCompleteOpen(true),
     openPost: () => setPostOpen(true),
     print: () => window.print(),
   }
@@ -131,7 +137,14 @@ export default function InventoryCountDetail() {
     <div className="space-y-6">
       <CountHeader count={count} context={context} />
       <InventoryCountProgress count={count} />
-      <LinesCard count={count} />
+      <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
+      <InventoryCountCompleteDialog
+        uncounted={uncountedLineCount(count.lines)}
+        open={completeOpen}
+        onOpenChange={setCompleteOpen}
+        onShowUncounted={() => setLineFilter('uncounted')}
+        onCompleteAsZero={() => actionMutation.mutateAsync({ action: 'complete', uncountedAsZero: true })}
+      />
       <InventoryCountPostDialog count={count} open={postOpen} onOpenChange={setPostOpen} onPost={() => actionMutation.mutateAsync('post')} />
       <InventoryCountPrintSheet count={count} />
     </div>

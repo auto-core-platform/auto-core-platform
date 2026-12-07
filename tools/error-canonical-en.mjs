@@ -412,6 +412,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_UNCOUNTED_LINES:
+    'Cannot complete: {{uncountedCount}} uncounted.',
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:
