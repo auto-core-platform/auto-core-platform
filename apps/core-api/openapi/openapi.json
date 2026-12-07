@@ -24846,6 +24846,27 @@
         ]
       }
     },
+    "/api/webhook-event-types": {
+      "get": {
+        "operationId": "WebhookEventTypeController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEventTypeListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
     "/api/public/v1/customers": {
       "get": {
         "operationId": "PublicCustomersController_list",
@@ -33611,7 +33632,10 @@
             "type": "string"
           },
           "tax_rate": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 20
           },
           "account_number": {
             "type": "string"
@@ -44844,6 +44868,15 @@
             "type": "string",
             "nullable": true,
             "example": "2019 Volkswagen Golf"
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the site that owns the order."
+          },
+          "in_active_site": {
+            "type": "boolean",
+            "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
           }
         },
         "required": [
@@ -44853,7 +44886,9 @@
           "customer_id",
           "vehicle_id",
           "vehicle_registration",
-          "vehicle_description"
+          "vehicle_description",
+          "site_name",
+          "in_active_site"
         ]
       },
       "AgentProposalResponseDto": {
@@ -57969,6 +58004,13 @@
               "type": "string"
             }
           },
+          "unknownEventTypes": {
+            "description": "Stored event type filters that match no known event type. Such an endpoint never receives them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -58022,6 +58064,7 @@
           "name",
           "url",
           "eventTypes",
+          "unknownEventTypes",
           "enabled",
           "status",
           "previousSecretActive",
@@ -58061,7 +58104,7 @@
             "description": "HTTPS URL on port 443. Private and local targets are refused."
           },
           "eventTypes": {
-            "description": "Event type filters. Empty or omitted means all events.",
+            "description": "Event type filters from `GET /webhook-event-types` (wildcards only over known types). Empty or omitted means all events. Unknown types are refused with `WEBHOOK_EVENT_TYPE_UNKNOWN`.",
             "type": "array",
             "items": {
               "type": "string"
@@ -58087,6 +58130,13 @@
             "type": "string"
           },
           "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknownEventTypes": {
+            "description": "Stored event type filters that match no known event type. Such an endpoint never receives them.",
             "type": "array",
             "items": {
               "type": "string"
@@ -58149,6 +58199,7 @@
           "name",
           "url",
           "eventTypes",
+          "unknownEventTypes",
           "enabled",
           "status",
           "previousSecretActive",
@@ -58314,6 +58365,32 @@
           "requeued",
           "alreadyDelivered",
           "nextFromSequence"
+        ]
+      },
+      "WebhookEventTypeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "workshop_order.ready.v1"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "WebhookEventTypeListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEventTypeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PublicAddressDto": {
