@@ -1,0 +1,99 @@
+import { Injectable } from '@nestjs/common';
+import { ScopeContextSnapshotService } from '../../auth/scope-context/scope-context-snapshot.service.js';
+import {
+  cappedGewaehrleistungDueListCount,
+  fetchKeysetListPage,
+} from '../../common/list-cursor/index.js';
+import {
+  GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
+  assertNoGewaehrleistungDueOffsetParams,
+  buildGewaehrleistungDueCursorWhere,
+  gewaehrleistungDueFilterContext,
+  resolveGewaehrleistungDueCursorLimit,
+  resolveGewaehrleistungDueCursorSort,
+  type GewaehrleistungDueCursorQuery,
+} from './gewaehrleistung-due-cursor.js';
+import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
+
+/**
+ * Cursor list and capped count of the Gewährleistung-due list (ADR-0035), both behind the Scope Context
+ * (ADR-0038). The unpaged list stays in {@link VehicleStockQueryService.listGewaehrleistungDue}.
+ */
+@Injectable()
+export class GewaehrleistungDueCursorListService {
+  constructor(private readonly scopeContext: ScopeContextSnapshotService) {}
+
+  findAllWithCursor(
+    query: GewaehrleistungDueCursorQuery,
+    scopeContextHeader: string | undefined,
+  ) {
+    return this.scopeContext.read(
+      scopeContextHeader,
+      { id: 'VehicleStockController.gewaehrleistungDue' },
+      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+        assertNoGewaehrleistungDueOffsetParams(query);
+        const { field, direction, config } =
+          resolveGewaehrleistungDueCursorSort(
+            query.sortField,
+            query.sortDirection,
+          );
+        return fetchKeysetListPage(
+          {
+            endpoint: GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
+            tenantId,
+            siteId,
+            scopeContextDigest,
+            filterHashInput: gewaehrleistungDueFilterContext(query),
+            sortField: field,
+            sortDirection: direction,
+            sortConfig: config,
+            cursor: query.cursor,
+            limit: resolveGewaehrleistungDueCursorLimit(query.limit),
+            baseWhere: buildGewaehrleistungDueCursorWhere(
+              tenantId,
+              siteId,
+              query.endsWithinDays,
+            ),
+          },
+          {
+            findMany: (where, orderBy, take) =>
+              tx.vehicleSale.findMany({
+                where,
+                select: gewaehrleistungDueRowSelect,
+                orderBy,
+                take,
+              }),
+            mapRow: (row) => row,
+            readSortValue: (row, prismaField) =>
+              row[prismaField as keyof typeof row],
+          },
+        );
+      },
+    );
+  }
+
+  /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
+  cappedListCount(
+    query: Pick<
+      GewaehrleistungDueCursorQuery,
+      'endsWithinDays' | 'page' | 'pageSize'
+    >,
+    scopeContextHeader: string | undefined,
+  ) {
+    return this.scopeContext.read(
+      scopeContextHeader,
+      { id: 'VehicleStockController.gewaehrleistungDueCappedCount' },
+      ({ tx, tenantId, siteId }) => {
+        assertNoGewaehrleistungDueOffsetParams(query);
+        return cappedGewaehrleistungDueListCount(
+          tx,
+          buildGewaehrleistungDueCursorWhere(
+            tenantId,
+            siteId,
+            query.endsWithinDays,
+          ),
+        );
+      },
+    );
+  }
+}

@@ -45,6 +45,7 @@ import {
   gewaehrleistungDueWindow,
   viennaIsoDay,
 } from './gewaehrleistung/gewaehrleistung-status.js';
+import { gewaehrleistungDueWhere } from './gewaehrleistung/gewaehrleistung-due.select.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 
 const STOCK_SORT_WHITELIST = [
@@ -517,15 +518,10 @@ export class VehicleStockQueryService {
     );
 
     const data = await this.prisma.vehicleSale.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
-        customer: { is: { tenant_id: tenantId } },
-        status: 'INVOICED',
-        buyer_is_consumer: true,
-        gewaehrleistung_ends_on: { gte: windowStart, lte: windowEnd },
-      },
+      where: gewaehrleistungDueWhere(tenantId, siteId, {
+        windowStart,
+        windowEnd,
+      }),
       select: {
         id: true,
         sale_number: true,
