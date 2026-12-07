@@ -30,6 +30,8 @@ import type {
 } from './dto/push.dto.js';
 import {
   PUSH_MAX_ACTIVE_DEVICES_PER_USER,
+  PUSH_MECHANIC_DEFAULT_EVENTS,
+  PUSH_MECHANIC_ROLE,
   PUSH_TEST_LIMIT_PER_HOUR,
   PUSH_TEST_WINDOW_MS,
 } from './push.constants.js';
@@ -96,6 +98,21 @@ export class PushService {
             revoked_at: now,
             revoked_reason: PushDeviceRevokedReason.REPLACED,
           },
+        });
+      }
+      if (
+        this.tenantContext.getAuthenticatedUser()?.role === PUSH_MECHANIC_ROLE
+      ) {
+        // Opt-in rows are what resolvePushRecipients reads; a mechanic who never chose gets the useful default once.
+        await tx.pushPreference.createMany({
+          data: [
+            {
+              tenant_id: tenantId,
+              user_id: userId,
+              enabled_events: [...PUSH_MECHANIC_DEFAULT_EVENTS],
+            },
+          ],
+          skipDuplicates: true,
         });
       }
       return saved;

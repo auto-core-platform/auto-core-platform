@@ -46,6 +46,8 @@ secrets/gsm-mapping.json
 # playwright test artifacts
 apps/core-web/playwright-report/
 apps/core-web/test-results/
+apps/core-web/blob-report/
+apps/core-web/first-attempt/
 
 # Local env overrides
 .env*.local
@@ -68,3 +70,6 @@ infra/.terraform/
 
 # Fallow cache
 .fallow/
+
+# Jest cache
+apps/core-api/.jest-cache/

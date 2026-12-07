@@ -23,12 +23,13 @@ import {
   SLOT_SEARCH_MAX_HOURS,
   SLOT_SEARCH_MIN_HOURS,
 } from '@/features/workshop/planner/free-slots'
+import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 /** `?action=find-slot&hours=3`: the target of the Cmd+K command "Freier Termin 3 h". */
 export const FREE_SLOT_SEARCH_ACTION_ID = 'find-slot'
 const ANY_BAY = 'all'
 
-type FreeSlotSearchProps = { bays: Array<{ id: string; name: string }> }
+type FreeSlotSearchProps = { bays: PlannerBayLike[] }
 
 function FreeSlotResults({ search }: { search: SlotSearch }) {
   const { t } = useTranslation('workshop')
@@ -139,7 +140,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY_BAY}>{t('capacity.slots.anyBay')}</SelectItem>
-              {bays.map((bay) => (
+              {bookablePlannerBays(bays).map((bay) => (
                 <SelectItem key={bay.id} value={bay.id}>
                   {bay.name}
                 </SelectItem>

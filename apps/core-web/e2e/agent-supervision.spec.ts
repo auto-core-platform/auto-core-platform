@@ -279,6 +279,68 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     })
   }
 
+  test.describe('AUT-1245 touch targets', () => {
+    test.use({ hasTouch: true })
+    for (const viewport of [
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      test(`WHEN the inbox is opened with touch at ${viewport.width}px THEN approve and reject are at least 44px high, 8px apart, without page scroll`, async ({ page }, testInfo) => {
+        test.setTimeout(90_000)
+        const problems: string[] = []
+        page.on('console', (msg) => {
+          if (msg.type() === 'error') problems.push(`console: ${msg.text()}`)
+        })
+        page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`))
+        page.on('response', (res) => {
+          if (res.status() >= 400) problems.push(`${res.status()}: ${res.url()}`)
+        })
+        await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+        )
+        await page.setViewportSize(viewport)
+        const corePage = new AutoCorePage(page, DE_AGENT.header.title)
+        await corePage.navigate('/agent/supervision')
+        await waitForSupervisionShell(page)
+
+        const approve = page.getByTestId('approve-btn-prop-1')
+        const reject = page.getByTestId('reject-btn-prop-1')
+        await expect(approve).toBeVisible()
+        const approveBox = (await approve.boundingBox())!
+        const rejectBox = (await reject.boundingBox())!
+        expect(approveBox.height).toBeGreaterThanOrEqual(44)
+        expect(rejectBox.height).toBeGreaterThanOrEqual(44)
+        const gap = Math.max(rejectBox.x - (approveBox.x + approveBox.width), approveBox.x - (rejectBox.x + rejectBox.width))
+        const stackedGap = Math.max(rejectBox.y - (approveBox.y + approveBox.height), approveBox.y - (rejectBox.y + rejectBox.height))
+        expect(Math.max(gap, stackedGap)).toBeGreaterThanOrEqual(8)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+        await testInfo.attach(`aut-1245-touch-targets-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(problems).toEqual([])
+      })
+    }
+  })
+
+  test.describe('AUT-1245 mouse stays compact', () => {
+    test.use({ hasTouch: false })
+    test('WHEN the inbox is opened with a mouse at 1024px THEN approve and reject stay compact (below 44px)', async ({ page }, testInfo) => {
+      test.setTimeout(90_000)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      )
+      await page.setViewportSize({ width: 1024, height: 768 })
+      const corePage = new AutoCorePage(page, DE_AGENT.header.title)
+      await corePage.navigate('/agent/supervision')
+      await waitForSupervisionShell(page)
+
+      const approve = page.getByTestId('approve-btn-prop-1')
+      const reject = page.getByTestId('reject-btn-prop-1')
+      await expect(approve).toBeVisible()
+      expect((await approve.boundingBox())!.height).toBeLessThan(44)
+      expect((await reject.boundingBox())!.height).toBeLessThan(44)
+      await testInfo.attach('aut-1245-touch-targets-de-1024-mouse', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+
   test('switches tabs to Activity view, exercises date filters, and passes axe a11y', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_AGENT.header.title)
     await corePage.navigate('/agent/supervision')

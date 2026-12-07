@@ -10,7 +10,7 @@ import { invoiceKeys } from "@/api/sales";
 import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
-import { vehicleStockKeys } from "@/api/vehicle-stock";
+import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendors";
 import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
@@ -96,7 +96,7 @@ const entityInvalidationMap: Record<
   },
   VEHICLE_SALE: {
     dashboardSourceKeys: ["vehicle-stock"],
-    domainQueryKeys: [vehicleStockKeys.all],
+    domainQueryKeys: [vehicleStockKeys.all, vehicleGewaehrleistungKeys.all],
   },
   ATTENDANCE_EVENT: {
     dashboardSourceKeys: [],

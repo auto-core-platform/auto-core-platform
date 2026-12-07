@@ -121,6 +121,10 @@ export class WorkshopCapacityBayDto {
   @ApiProperty()
   sortOrder!: number;
 
+  /** False for a deactivated bay that still carries scheduled orders. */
+  @ApiProperty()
+  isActive!: boolean;
+
   @ApiProperty({ type: [WorkshopCapacityCellDto] })
   days!: WorkshopCapacityCellDto[];
 }

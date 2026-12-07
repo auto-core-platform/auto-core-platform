@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw, ScanLine } from 'lucide-react'
+import { Bell, RefreshCw, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { useHrMeClock, usePunchClock } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
 import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
+import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
 import { MechanicQueuePunch } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
@@ -24,6 +25,7 @@ export default function MechanicQueuePage() {
   const { data: clockResponse, error: clockError } = useHrMeClock()
   const { mutate: punchClock, isPending: isPunchPending } = usePunchClock()
   const [search, setSearch] = useState('')
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const scanEnabled = useTyreQrScanEnabled()
 
   useClockErrorToast(clockError)
@@ -87,6 +89,14 @@ export default function MechanicQueuePage() {
           <Button
             variant="outline"
             className="min-h-11 min-w-11"
+            onClick={() => setNotificationsOpen(true)}
+            aria-label={t('mechanic.queue.notifications')}
+          >
+            <Bell className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="outline"
+            className="min-h-11 min-w-11"
             onClick={() => void refetch()}
             aria-label={t('mechanic.queue.refreshAria')}
           >
@@ -111,6 +121,9 @@ export default function MechanicQueuePage() {
         onRetry={() => void refetch()}
         onPrefetch={prefetchTaskDetail}
       />
+      {notificationsOpen ? (
+        <MechanicNotificationsSheet onClose={() => setNotificationsOpen(false)} />
+      ) : null}
     </div>
   )
 }
