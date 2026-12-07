@@ -90,6 +90,7 @@ export const ENTITY_ACTION_IDS = {
   loanerVehicleBook: 'loanerVehicle.book',
   loanerBookingHandOver: 'loanerBooking.handOver',
   loanerBookingReturn: 'loanerBooking.return',
+  loanerBookingExtend: 'loanerBooking.extend',
   loanerBookingProtocol: 'loanerBooking.protocol',
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',

@@ -1305,6 +1305,7 @@
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed",
+      "extendSuccess": "Loan extended",
       "noShowRecorded": "No-show recorded",
       "noShowFailed": "Recording failed",
       "rateSaved": "Daily rate saved",
@@ -1314,6 +1315,15 @@
         "reasonRequired": "Reason needed for changed cost"
       },
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+    },
+    "extend": "Extend",
+    "extendDialog": {
+      "title": "Extend loan",
+      "newReturn": "New return date",
+      "plusOneDay": "+1 day",
+      "untilOrderEnd": "Until order end",
+      "invalidDate": "Return must be after the start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
     },
     "fieldError": {
       "odometerRequired": "Odometer missing",
@@ -1930,7 +1940,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
     "bookingRequestReject": "Reject booking request",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Extend loaner vehicle loan"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",

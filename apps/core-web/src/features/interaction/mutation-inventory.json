@@ -631,6 +631,13 @@
       "serverConfirmedReason": "Creating a custom field definition enforces OWNER/ADMIN role, Art. 9 keyword blocking/confirmation, per-entity field limits, key uniqueness, and audit logging on the server."
     },
     {
+      "operationId": "loaner.extend-booking",
+      "owningHook": "useExtendLoanerBooking",
+      "sourceFile": "api/loaner-booking-extend.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Extending a handed-over booking is checked on the server against follow-up reservations of the same vehicle; the conflicting booking is reported back."
+    },
+    {
       "operationId": "custom-field.update",
       "owningHook": "useUpdateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",

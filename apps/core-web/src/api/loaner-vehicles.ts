@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import type { components } from './generated/openapi'
 
 const LOANER_VEHICLES_API = '/api/workshop/loaner-vehicles'
-const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
+export const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
 
 export type LoanerVehicle = components['schemas']['LoanerVehicleResponseDto'] & {
   vehicle?: {
