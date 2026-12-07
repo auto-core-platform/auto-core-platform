@@ -134,6 +134,23 @@ describe('TyreSetDetailPage', () => {
     expect(card.getAllByText('Knapp')).toHaveLength(1)
   })
 
+  it('lists duplicate and blank scanner DOT slots once without key warnings (AUT-2091)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    Object.assign(state.tyreSet, { dotCodes: ['2423', '2423', '', '2423'], treadDepthMm: { FL: 5 }, recordedEvaluation: { FL: evaluation('GOOD', [], { ageMonths: 30, productionWeek: 24, productionYear: 2023 }) } })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getAllByText('2423 · 30 Monate')).toHaveLength(1)
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('falls back to the minimum age for legacy DOTs without exact age (AUT-2091)', async () => {
+    Object.assign(state.tyreSet, { dotCodes: ['242'], treadDepthMm: { FL: 5 }, recordedEvaluation: { FL: evaluation('GOOD', [], { ageMonths: null, minimumAgeMonths: 300, productionWeek: 24, productionYear: null }) } })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getByText('242 · Mindestens 300 Monate')).toBeVisible()
+  })
+
   it('shows no badge when the backend could not evaluate the tread (AUT-2091)', async () => {
     Object.assign(state.tyreSet, { treadDepthMm: { FL: 3.2 } })
     renderPage()

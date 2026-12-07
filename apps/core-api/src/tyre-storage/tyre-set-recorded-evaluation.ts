@@ -27,7 +27,14 @@ function positionDotCode(
         : undefined;
     if (typeof mapped === 'string' && mapped) return mapped;
   }
-  return row.dot_codes.length === 1 ? (row.dot_codes[0] ?? null) : null;
+  const codes = row.dot_codes.map((code) => code.trim());
+  const distinct = [...new Set(codes.filter(Boolean))];
+  if (distinct.length === 1) return distinct[0] ?? null;
+  // Scanner depot lists store one slot per wheel in FL/FR/RL/RR order (ADR-0044 §9).
+  const slot = POSITIONS.indexOf(position as (typeof POSITIONS)[number]);
+  return codes.length === POSITIONS.length && slot >= 0
+    ? codes[slot] || null
+    : null;
 }
 
 function usableDot(code: string | null, asOf: Date): string | null {

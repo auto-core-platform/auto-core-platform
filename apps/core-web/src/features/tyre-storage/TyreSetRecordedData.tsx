@@ -24,11 +24,12 @@ function badgeStatus(evaluation: Evaluation | undefined): 'URGENT' | 'RECOMMENDE
 /** Backend evaluations carry the parsed DOT, not its code: match by production week and year. */
 function matchesDot(dot: string, evaluation: Evaluation): boolean {
   const parsed = evaluation.dot
-  if (!parsed) return false
-  const digits = dot.trim().slice(-4)
-  const week = Number(digits.slice(0, 2))
-  if (parsed.productionWeek !== week) return false
-  return parsed.productionYear === null || parsed.productionYear === 2000 + Number(digits.slice(2))
+  const digits = /(\d{4}|\d{3})$/.exec(dot.trim())?.[1]
+  if (!parsed || !digits) return false
+  if (parsed.productionWeek !== Number(digits.slice(0, 2))) return false
+  return digits.length === 3
+    ? parsed.productionYear === null
+    : parsed.productionYear === 2000 + Number(digits.slice(2))
 }
 
 function DotLine({ dot, evaluated }: { dot: string; evaluated: Evaluation[] }) {
@@ -53,7 +54,7 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const prefix = 'inventory:tyreStorage.detail.recorded'
   const brandModel = [tyreSet.brand, tyreSet.model].filter(Boolean).join(' ')
   const treads = treadEntries(tyreSet.treadDepthMm)
-  const dots = tyreSet.dotCodes ?? []
+  const dots = [...new Set((tyreSet.dotCodes ?? []).map((code) => code.trim()).filter(Boolean))]
   const evaluations = tyreSet.recordedEvaluation ?? {}
   const evaluated = Object.values(evaluations)
   const rows: { key: string; label: string; value: React.ReactNode }[] = [

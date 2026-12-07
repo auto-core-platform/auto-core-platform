@@ -59,8 +59,30 @@ describe('evaluateRecordedTyreSet (AUT-2091)', () => {
     expect(result?.RL?.status).toBe('RECOMMENDED');
   });
 
+  it('treats duplicate and blank scanner slots as one DOT', async () => {
+    const result = await evaluateRecordedTyreSet(
+      prismaFor('AT'),
+      SCOPE,
+      row('SUMMER', { FL: 5, RR: 5 }, ['1012', '', '1012', '1012']),
+      ASOF,
+    );
+    expect(result?.FL?.reasonCodes).toContain('DOT_REPLACEMENT_RECOMMENDED');
+    expect(result?.RR?.reasonCodes).toContain('DOT_REPLACEMENT_RECOMMENDED');
+  });
+
+  it('maps a 4-slot positional scanner list to FL/FR/RL/RR', async () => {
+    const result = await evaluateRecordedTyreSet(
+      prismaFor('AT'),
+      SCOPE,
+      row('SUMMER', { FL: 5, RL: 5 }, ['2423', '2423', '1012', '2423']),
+      ASOF,
+    );
+    expect(result?.FL?.reasonCodes).not.toContain('DOT_REPLACEMENT_RECOMMENDED');
+    expect(result?.RL?.reasonCodes).toContain('DOT_REPLACEMENT_RECOMMENDED');
+  });
+
   it('leaves the DOT off when several DOTs exist without a position mapping', async () => {
-    const result = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['2423', '1012']), ASOF);
+    const result = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['2423', '1012', '2423']), ASOF);
     expect(result?.FL?.dot).toBeNull();
   });
 
