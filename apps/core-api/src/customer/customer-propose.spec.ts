@@ -1,4 +1,7 @@
-import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   applyCustomerCreateProposal,
@@ -46,11 +49,13 @@ type Harness = {
 
 function createHarness(rows: Record<string, unknown>[] = []): Harness {
   const customer = {
-    findMany: jest.fn().mockImplementation(async ({ where }) =>
-      rows.filter(
-        (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
+    findMany: jest
+      .fn()
+      .mockImplementation(async ({ where }) =>
+        rows.filter(
+          (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
+        ),
       ),
-    ),
     findFirst: jest.fn().mockImplementation(async ({ where }) => {
       const found = rows.find(
         (row) =>
@@ -60,9 +65,11 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
       return found ?? null;
     }),
     create: jest.fn().mockImplementation(async ({ data }) => customerRow(data)),
-    update: jest.fn().mockImplementation(async ({ data }) =>
-      customerRow({ ...(rows[0] ?? {}), ...data }),
-    ),
+    update: jest
+      .fn()
+      .mockImplementation(async ({ data }) =>
+        customerRow({ ...(rows[0] ?? {}), ...data }),
+      ),
   };
   const agentProposal = { findFirst: jest.fn().mockResolvedValue(null) };
   const prisma = {
@@ -411,7 +418,8 @@ describe('customer proposals (AUT-613)', () => {
       expect(harness.customer.update).not.toHaveBeenCalled();
     });
 
-    it('refuses a stale proposal', async () => {      const harness = createHarness([customerRow()]);
+    it('refuses a stale proposal', async () => {
+      const harness = createHarness([customerRow()]);
       const proposal = await enrichCustomerUpdateProposal(
         { prisma: harness.prisma, tenantId: TENANT_ID },
         {
@@ -473,7 +481,10 @@ describe('customer bill-to proposals (AUT-638)', () => {
       customerRow({ default_bill_to_customer_id: null }),
     ]);
 
-    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    const proposal = await enrichCustomerUpdateProposal(
+      ctx(harness),
+      billToInput,
+    );
 
     expect(proposal.changes).toEqual({ default_bill_to_customer_id: PAYER_ID });
     expect(harness.customer.update).not.toHaveBeenCalled();
@@ -488,7 +499,10 @@ describe('customer bill-to proposals (AUT-638)', () => {
         default_bill_to_customer_id: null,
       }),
     ]);
-    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    const proposal = await enrichCustomerUpdateProposal(
+      ctx(harness),
+      billToInput,
+    );
     harness.customer.findMany.mockResolvedValue([]);
     Object.assign(harness.customer, { count: jest.fn().mockResolvedValue(0) });
 
@@ -510,7 +524,10 @@ describe('customer bill-to proposals (AUT-638)', () => {
         default_bill_to_customer_id: '00000000-0000-4000-8000-000000000042',
       }),
     ]);
-    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    const proposal = await enrichCustomerUpdateProposal(
+      ctx(harness),
+      billToInput,
+    );
 
     await expect(
       applyCustomerUpdateProposal(ctx(harness), proposal),
@@ -519,10 +536,12 @@ describe('customer bill-to proposals (AUT-638)', () => {
   });
 });
 
-async function findCandidates(harness: Harness, input: Record<string, unknown>) {
-  const { findDuplicateCandidates } = await import(
-    './customer-duplicate-check.js'
-  );
+async function findCandidates(
+  harness: Harness,
+  input: Record<string, unknown>,
+) {
+  const { findDuplicateCandidates } =
+    await import('./customer-duplicate-check.js');
   return findDuplicateCandidates(harness.prisma, TENANT_ID, {
     first_name: (input.first_name as string) ?? null,
     last_name: (input.last_name as string) ?? null,
@@ -530,7 +549,6 @@ async function findCandidates(harness: Harness, input: Record<string, unknown>) 
     email: (input.email as string) ?? null,
     phone: (input.phone as string) ?? null,
     vat_id: (input.vat_id as string) ?? null,
-    address_zip:
-      ((input.address as { zip?: string } | undefined)?.zip) ?? null,
+    address_zip: (input.address as { zip?: string } | undefined)?.zip ?? null,
   });
 }

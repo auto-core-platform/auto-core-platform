@@ -579,6 +579,14 @@
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts"
+    },
+    "requests": {
+      "title": "Open requests",
+      "assign": "Assign article",
+      "searchPlaceholder": "Search article…",
+      "assigned": "Article assigned.",
+      "assignFailed": "Assigning failed.",
+      "loadFailed": "Loading failed."
     }
   },
   "orders": {
@@ -1305,6 +1313,7 @@
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed",
+      "extendSuccess": "Loan extended",
       "noShowRecorded": "No-show recorded",
       "noShowFailed": "Recording failed",
       "rateSaved": "Daily rate saved",
@@ -1314,6 +1323,32 @@
         "reasonRequired": "Reason needed for changed cost"
       },
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+    },
+    "availability": {
+      "title": "Availability",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "free": "Free",
+      "busyBy": "Booked: {{customer}} until {{date}}",
+      "busy": "Booked",
+      "maintenance": "In maintenance",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "invalidRange": "End must be after start.",
+      "loadFailed": "Could not load availability.",
+      "loading": "Loading…",
+      "empty": "No loaner vehicles.",
+      "quickRange": "Quick range",
+      "overdueAt": "Overdue at {{customer}} since {{date}}"
+    },
+    "extend": "Extend",
+    "extendDialog": {
+      "title": "Extend loan",
+      "newReturn": "New return date",
+      "plusOneDay": "+1 day",
+      "untilOrderEnd": "Until order end",
+      "invalidDate": "Return must be after the start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
     },
     "fieldError": {
       "odometerRequired": "Odometer missing",
@@ -1930,7 +1965,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
     "bookingRequestReject": "Reject booking request",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Extend loaner vehicle loan"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",

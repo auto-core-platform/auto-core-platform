@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import type { components } from './generated/openapi'
 
 const LOANER_VEHICLES_API = '/api/workshop/loaner-vehicles'
-const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
+export const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
 
 export type LoanerVehicle = components['schemas']['LoanerVehicleResponseDto'] & {
   vehicle?: {
@@ -40,6 +40,8 @@ export type LoanerBookingListResponse = {
   data: LoanerBooking[]
   asOf?: string
 }
+
+export type LoanerAvailabilityResponse = components['schemas']['LoanerAvailabilityResponseDto']
 
 export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBookingDto']
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
@@ -79,6 +81,20 @@ export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = tru
       return fetchJsonWithAuth(
         query ? `${LOANER_VEHICLES_API}?${query}` : LOANER_VEHICLES_API,
         "Failed to fetch loaner fleet",
+      );
+    },
+  });
+}
+
+export function useLoanerAvailability(from: string, to: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<LoanerAvailabilityResponse>({
+    queryKey: loanerKeys.availability(from, to),
+    enabled,
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return fetchJsonWithAuth(
+        `${LOANER_VEHICLES_API}/availability?${params.toString()}`,
+        "Failed to fetch loaner availability",
       );
     },
   });
