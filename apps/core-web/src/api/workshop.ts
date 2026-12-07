@@ -38,7 +38,7 @@ import {
   hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
 
-export const WORKSHOP_API = '/api/workshop'
+const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
 const CATALOG_API = '/api/catalog'
 const PICK_LIST_SOURCE_PAGE_SIZE = 100
@@ -72,7 +72,6 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
-  stagingTotes: (id?: string) => [...workshopKeys.all, 'staging-totes', ...(id ? [id] : [])] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
@@ -447,7 +446,7 @@ function comparePickListOrders(
   return direction * (leftCreatedAt - rightCreatedAt)
 }
 
-export async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
+async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
   return parseHttpError(response, fallbackMessage)
 }
 
@@ -986,7 +985,6 @@ export const usePickWorkshopParts = () => {
     onSuccess: (_result, { orderId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.stagingTotes() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },

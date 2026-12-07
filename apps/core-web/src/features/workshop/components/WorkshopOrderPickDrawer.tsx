@@ -11,7 +11,7 @@ import {
   useWorkshopPickAvailability,
   workshopKeys,
 } from '@/api/workshop'
-import { useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
+import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
@@ -322,13 +322,14 @@ function WorkshopOrderPickDrawerBody({
           items,
         },
       })
+      queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(t('pick.drawer.success'))
       onOpenChange(false)
     } catch (error) {
       const status = getErrorStatus(error)
       if (status === 409 && getErrorCode(error) === 'STAGING_TOTE_OCCUPIED') {
         setFormError(t('pick.drawer.toteOccupiedError', { order: getOccupyingOrder(error) }))
-        queryClient.invalidateQueries({ queryKey: workshopKeys.stagingTotes(orderId) })
+        queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
         return
       }
 
