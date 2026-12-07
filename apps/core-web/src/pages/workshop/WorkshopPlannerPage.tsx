@@ -240,6 +240,32 @@ type WorkshopPlannerBoardProps = Pick<
   | 'drag'
 >
 
+function PlannerBookingDragOverlay({
+  drag,
+  viewMode,
+  anchorDate,
+  timezone,
+}: {
+  drag: WorkshopPlannerPageViewProps['drag']
+  viewMode: PlannerViewMode
+  anchorDate: string
+  timezone: string
+}) {
+  const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone } : undefined
+  return (
+    <DragOverlay>
+      {drag.activeBooking && (
+        <PlannerBookingBlock
+          booking={drag.activeBooking}
+          isDragging
+          targetLabel={drag.targetLabel}
+          week={overlayWeek}
+        />
+      )}
+    </DragOverlay>
+  )
+}
+
 function PlannerBoardProviders({
   pendingMoves,
   extendBooking,
@@ -284,8 +310,6 @@ function WorkshopPlannerBoard({
     viewMode === 'day' ? [anchorDate] : weekDates,
     plannerTimezone,
   )
-  const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined
-
   return (
     <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
       <div className="space-y-6">
@@ -321,16 +345,7 @@ function WorkshopPlannerBoard({
           onShowDay={showDay}
         />
 
-        <DragOverlay>
-          {drag.activeBooking && (
-            <PlannerBookingBlock
-              booking={drag.activeBooking}
-              isDragging
-              targetLabel={drag.targetLabel}
-              week={overlayWeek}
-            />
-          )}
-        </DragOverlay>
+        <PlannerBookingDragOverlay drag={drag} viewMode={viewMode} anchorDate={anchorDate} timezone={plannerTimezone} />
       </DndContext>
       </div>
     </PlannerBoardProviders>
