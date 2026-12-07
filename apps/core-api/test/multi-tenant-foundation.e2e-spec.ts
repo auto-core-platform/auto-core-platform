@@ -18,8 +18,8 @@ describe('Multi-tenant foundation schema', () => {
     );
 
     expect(schema).toContain('model Tenant {');
-    expect(schema).toContain('slug                      String          @unique');
-    expect(schema).toContain('is_active                 Boolean         @default(true)');
+    expect(schema).toMatch(/\n\s+slug\s+String\s+@unique/);
+    expect(schema).toMatch(/\n\s+is_active\s+Boolean\s+@default\(true\)/);
     expect(schema).not.toContain('TenantPlan');
     expect(schema).not.toMatch(/\n\s+plan\s+TenantPlan/);
     expect(realtimeExtension).not.toMatch(/TENANT:\s*true/);

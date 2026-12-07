@@ -51,6 +51,7 @@ export const DE_FULLSTACK_WORKSHOP = {
   mechanicQueueTitle: workshopDe.mechanic.queue.title,
   checkout: workshopDe.checkout,
   checkoutSummary: workshopDe.checkoutSummary,
+  issueConfirm: workshopDe.issueConfirm,
 } as const
 
 export const DE_FULLSTACK_STATUS = deEnums.status

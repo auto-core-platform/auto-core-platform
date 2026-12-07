@@ -708,6 +708,7 @@ describe('invoice-creation.helpers', () => {
       financeSettings: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
     };
 

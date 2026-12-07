@@ -494,6 +494,7 @@ function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineItem[] {
     standardAw: item.standardAw ?? null,
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
+    catalogItemId: item.catalogItemId ?? null,
   }))
 }
 

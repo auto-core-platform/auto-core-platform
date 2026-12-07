@@ -20,6 +20,7 @@ import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval/pu
 import { PublicEstimateApprovalService } from './public-estimate-approval/public-estimate-approval.service.js';
 import { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
+import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
@@ -155,6 +156,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopPdfRenderer,
     WorkshopSettingsService,
     WorkshopHolidayService,
+    WorkshopCalendarImpactService,
     WorkshopPlannerService,
     WorkshopPublicAppointmentSlotService,
     WorkshopCapacityService,

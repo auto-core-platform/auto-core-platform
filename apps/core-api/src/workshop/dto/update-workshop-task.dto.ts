@@ -1,6 +1,12 @@
 import { CostBearer, WorkshopTaskStatus } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class UpdateWorkshopTaskDto {
   @IsString()
@@ -33,4 +39,14 @@ export class UpdateWorkshopTaskDto {
   @IsUUID()
   @IsOptional()
   warrantyClaimId?: string | null;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer.',
+  })
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  estimateOverrideReason?: string;
 }

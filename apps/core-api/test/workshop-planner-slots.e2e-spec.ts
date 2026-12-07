@@ -7,6 +7,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
+  createMemberBearer,
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
@@ -24,6 +25,7 @@ describe('Workshop planner next free slots (e2e)', () => {
   let bayId: string;
   let salesToken: string;
   let mechanicToken: string;
+  let accountingBearer: string;
   let otherTenantId: string;
   let otherBayId: string;
   let techUserId: string | undefined;
@@ -37,6 +39,12 @@ describe('Workshop planner next free slots (e2e)', () => {
     const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
     const authService = app.get(AuthService);
     salesToken = createTestAuthToken(authService, tenant, { role: 'SALES' });
+    accountingBearer = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenant,
+      'ACCOUNTING',
+    );
     const techFirebaseUid = `slots-tech-${randomUUID()}`;
     const techEmail = `${techFirebaseUid}@example.com`;
     const techUser = await basePrisma.user.create({
@@ -123,6 +131,25 @@ describe('Workshop planner next free slots (e2e)', () => {
       .get(url)
       .set('Authorization', `Bearer ${mechanicToken}`)
       .expect(403);
+  });
+
+  it.each([
+    '/api/workshop/planner/slots?durationMinutes=180',
+    `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
+  ])('returns 403 on %s for ACCOUNTING without planner.read', async (url) => {
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', accountingBearer)
+      .expect(403);
+  });
+
+  it('keeps the planner grid readable for SALES', async () => {
+    await request(app.getHttpServer())
+      .get(
+        `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
+      )
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(200);
   });
 
   it('rejects a missing or out-of-range duration with 400', async () => {
