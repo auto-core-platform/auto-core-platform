@@ -39,18 +39,18 @@ export function InventoryCountCompleteDialog({ uncounted, open, onOpenChange, on
         <p className="text-sm" data-testid="inventory-count-complete-uncounted">
           {t('inventoryCounts.complete.uncounted', { count: uncounted })}
         </p>
-        <Button
-          type="button"
-          variant="link"
-          className="h-auto min-h-11 justify-start px-0"
-          onClick={() => {
-            onShowUncounted()
-            onOpenChange(false)
-          }}
-        >
-          {t('inventoryCounts.complete.showUncounted')}
-        </Button>
         <DialogFooter className="max-sm:gap-2">
+          <Button
+            type="button"
+            variant="link"
+            className="min-h-11"
+            onClick={() => {
+              onShowUncounted()
+              onOpenChange(false)
+            }}
+          >
+            {t('inventoryCounts.complete.showUncounted')}
+          </Button>
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
             {t('inventoryCounts.complete.back')}
           </Button>
