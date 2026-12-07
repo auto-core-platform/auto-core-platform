@@ -10,9 +10,20 @@ import {
 import { Badge } from "@/components/ui/badge"
 import type { RevenueGroup } from "@/api/types"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { isInvalidTaxRate } from "@/components/revenue-group-tax-rate"
 
 interface RevenueGroupTableProps {
     groups: RevenueGroup[]
+}
+
+function TaxRate({ rate }: { rate: number | string }) {
+    const { t } = useTranslation('settings')
+    if (!isInvalidTaxRate(rate)) return <>{rate}%</>
+    return (
+        <span className="text-destructive">
+            {rate}% <Badge variant="destructive">{t('revenueGroups.table.invalidRate')}</Badge>
+        </span>
+    )
 }
 
 export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
@@ -28,7 +39,7 @@ export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
                         <div className="min-w-0 space-y-1">
                             <p className="break-words font-medium">{group.name}</p>
                             <p className="text-sm text-muted-foreground">
-                                {t('revenueGroups.table.taxRate')}: {group.tax_rate}%
+                                {t('revenueGroups.table.taxRate')}: <TaxRate rate={group.tax_rate} />
                             </p>
                             <p className="text-sm text-muted-foreground">
                                 {t('revenueGroups.table.accountNumber')}:{' '}
@@ -61,7 +72,7 @@ export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
                     {groups.map((group) => (
                         <TableRow key={group.id}>
                             <TableCell className="font-medium">{group.name}</TableCell>
-                            <TableCell>{group.tax_rate}%</TableCell>
+                            <TableCell><TaxRate rate={group.tax_rate} /></TableCell>
                             <TableCell>
                                 <code className="bg-muted px-1 py-0.5 rounded text-xs">
                                     {group.account_number}
