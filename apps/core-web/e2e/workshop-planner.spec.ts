@@ -389,11 +389,13 @@ test.describe('Blueprint: Workshop Planner', () => {
 
   test('AUT-2073: WHEN a booking is already open until closing THEN the until-closing option is hidden', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
     await openLayout(page, 'day', [layoutBooking('0011', monday, '13:00', '15:00')])
 
     await page.getByTestId('planner-extend-0011').click()
     await expect(page.getByRole('menuitem', { name: '+1 Std' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: /bis betriebsschluss/i })).toHaveCount(0)
+    expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2073-extend-menu-at-close-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

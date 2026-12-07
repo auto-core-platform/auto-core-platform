@@ -31,6 +31,14 @@ test.describe('AUT-2073: order detail times', () => {
     page.on('console', (message) => {
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
     })
+    // Real 4xx/5xx from unmocked workshop endpoints fail the test; only the mocked 409 PATCH is allowed.
+    page.on('response', (response) => {
+      const { pathname } = new URL(response.url())
+      const mockedConflict = response.status() === 409 && response.request().method() === 'PATCH'
+      if (response.status() >= 400 && pathname.startsWith('/api/workshop') && !mockedConflict) {
+        errors.push(`${response.status()} ${pathname}`)
+      }
+    })
     return errors
   }
 
@@ -82,8 +90,19 @@ test.describe('AUT-2073: order detail times', () => {
     await page.getByLabel('Ende').fill('11:00')
     await page.getByTestId('order-times-save').click()
 
-    const toast = page.getByText(/konnte nicht verschoben|already occupied/i).first()
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /konnte nicht verschoben/i })
+    await expect(toast).toBeVisible()
     await expect(toast).toBeInViewport({ ratio: 1 })
+    // Sonner fades and slides the toast in: wait until it is fully opaque and nothing covers it.
+    await expect
+      .poll(() =>
+        toast.evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+          return getComputedStyle(el).opacity === '1' && !!top && el.contains(top)
+        }),
+      )
+      .toBe(true)
     await expect(page.getByTestId('order-times-editor')).toBeVisible()
     expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2073-order-times-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })

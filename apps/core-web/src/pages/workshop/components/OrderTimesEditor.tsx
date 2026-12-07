@@ -27,7 +27,8 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
 
   if (!times.canEdit) return null
 
-  const valid = TIME_PATTERN.test(start) && TIME_PATTERN.test(end) && end > start && (!times.endOnly || end > times.end)
+  const timesOk = TIME_PATTERN.test(start) && TIME_PATTERN.test(end)
+  const valid = timesOk && end > start && (!times.endOnly || end > times.end)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -61,7 +62,7 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
           </div>
         </div>
         {times.endOnly && <p className="text-xs text-muted-foreground">{t('orderHeader.times.endOnly')}</p>}
-        {!valid && start !== '' && end !== '' && (
+        {timesOk && end <= start && (
           <p className="text-xs text-destructive" role="alert">{t('orderHeader.times.invalid')}</p>
         )}
         <Button type="submit" className="min-h-11 w-full" disabled={!valid || times.pending} data-testid="order-times-save">

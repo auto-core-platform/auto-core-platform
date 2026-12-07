@@ -45,13 +45,13 @@ function BookingDetails({
           {status}
         </div>
       ) : (
-        <>
+        <div className="flex min-w-0 flex-col pr-11">
           {status}
           {chip}
           {!chip && booking.mechanicName && (
-            <p className="max-w-full truncate pr-11 text-muted-foreground">{booking.mechanicName}</p>
+            <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
           )}
-        </>
+        </div>
       )}
       {week && chip}
     </>
