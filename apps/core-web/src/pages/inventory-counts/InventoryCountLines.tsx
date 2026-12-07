@@ -1,7 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
+import { createInventoryCountLineRecountAction, createInventoryCountLineRecountPaletteActions } from '@/features/actions/inventory-count-actions'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
+import type { InventoryCount, InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
@@ -14,6 +18,9 @@ type LineActions = {
   canEnter: boolean
   isWriting: boolean
   onEnter: (lineId: string, quantity: number) => Promise<unknown>
+  count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'>
+  canRequestRecount: boolean
+  onRequestRecount: (lineId: string) => Promise<unknown>
 }
 
 function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -88,6 +95,53 @@ function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineA
   )
 }
 
+function RecountButton({ line, actions }: { line: InventoryCountLine; actions: LineActions }) {
+  const { t } = useTranslation('inventory')
+  const access = useAccess()
+  const action = useMemo(() => createInventoryCountLineRecountAction(t), [t])
+  const context = useRecountContext(actions.onRequestRecount)
+  return (
+    <RegistryActionButton
+      action={action}
+      record={line}
+      runContext={context}
+      access={access}
+      showIcon={false}
+      className="min-h-11"
+      disabled={actions.isWriting}
+      aria-label={t('inventoryCounts.detail.requestRecountAria', { sku: line.sku, location: line.locationCode })}
+    />
+  )
+}
+
+/** Recount run context: failures surface as a toast, the line list stays as it is. */
+function useRecountContext(onRequestRecount: LineActions['onRequestRecount']) {
+  const { t } = useTranslation('inventory')
+  return useMemo(
+    () => ({
+      requestRecount: (lineId: string) => {
+        onRequestRecount(lineId).catch((error: unknown) => {
+          toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
+        })
+      },
+    }),
+    [onRequestRecount, t],
+  )
+}
+
+/** Cmd+K entries for the visible lines of a completed count. */
+function usePublishRecountPaletteActions(lines: readonly InventoryCountLine[], actions: LineActions) {
+  const { t } = useTranslation('inventory')
+  const access = useAccess()
+  const definitions = useMemo(
+    () => createInventoryCountLineRecountPaletteActions(t, actions.canRequestRecount ? lines : []),
+    [t, lines, actions.canRequestRecount],
+  )
+  const records = useMemo(() => [actions.count], [actions.count])
+  const context = useRecountContext(actions.onRequestRecount)
+  usePublishMountedRecordActions('inventory_count', records, definitions, context, access, actions.count.countNumber)
+}
+
 /** Value of the difference with its source; "unvalued" only where the server values differences (completed, posted). */
 function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
@@ -133,6 +187,12 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
           {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}
         </p>
       )}
+      {line.recountRequested ? (
+        <p className="text-sm font-medium text-warning" data-testid="inventory-count-recount-badge">
+          {t('inventoryCounts.detail.recountBadge')}
+        </p>
+      ) : null}
+      {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       {line.entries.length > 0 ? (
         <Collapsible>
@@ -150,7 +210,7 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
   )
 }
 
-const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted']
+const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted', 'recount']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({
@@ -169,8 +229,9 @@ export function InventoryCountLines({
   const { t } = useTranslation('inventory')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
-  const matching = filterLines(lines, search, filter)
-  const view = pageOfLines(matching, page)
+  const matching = useMemo(() => filterLines(lines, search, filter), [lines, search, filter])
+  const view = useMemo(() => pageOfLines(matching, page), [matching, page])
+  usePublishRecountPaletteActions(view.rows, actions)
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">

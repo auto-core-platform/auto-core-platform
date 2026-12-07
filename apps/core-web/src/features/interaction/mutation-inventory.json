@@ -79,6 +79,13 @@
       "serverConfirmedReason": "Open snapshots expected quantities, complete and post are guarded status moves, and post books stock adjustments. The server decides the result, including a refusal for stock below reserved."
     },
     {
+      "operationId": "inventory-count.recount",
+      "owningHook": "useRequestInventoryRecount",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending lines back for a recount is a guarded status move from completed to counting. The line shows the request only after the server has accepted it."
+    },
+    {
       "operationId": "inventory-count.entry",
       "owningHook": "useWriteInventoryCountEntry",
       "sourceFile": "api/inventory-counts.ts",
@@ -594,6 +601,13 @@
       "sourceFile": "api/saved-views.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
+    },
+    {
+      "operationId": "loaner.noShow",
+      "owningHook": "useNoShowLoanerBooking",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Marking a reservation as no-show only succeeds while the booking is still reserved, sets NO_SHOW and frees the loaner vehicle on the server."
     },
     {
       "operationId": "loaner.vehicle.updateRate",

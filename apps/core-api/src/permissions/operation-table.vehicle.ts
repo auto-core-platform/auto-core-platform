@@ -288,6 +288,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'VehicleStockController.gewaehrleistungDueCappedCount': op(
+    'vehicle_stock.gewaehrleistung.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'VehicleStockController.detail': op(
     'vehicle_stock.read',
     BACK_OFFICE_DEMO,

@@ -309,6 +309,7 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   ),
   'InventoryCountController.cancel': op('stock.count', BACK_OFFICE, 'site'),
   'InventoryCountController.complete': op('stock.adjust', ADMINS, 'site'),
+  'InventoryCountController.requestRecount': op('stock.adjust', ADMINS, 'site'),
   'InventoryCountController.postingPreview': op('stock.adjust', ADMINS, 'site'),
   'InventoryCountController.post': op('stock.adjust', ADMINS, 'site', [
     'fiscal_lock',
@@ -317,6 +318,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   'BayController.findOne': op('bay.read', BACK_OFFICE_DEMO, 'site'),
   'BayController.create': op('bay.create', BACK_OFFICE_DEMO, 'site'),
   'BayController.update': op('bay.update', BACK_OFFICE_DEMO, 'site'),
+  'BayController.getDeactivationImpact': op(
+    'bay.update',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'BayController.remove': op('bay.delete', BACK_OFFICE, 'site', [
     'business_state',
   ]),

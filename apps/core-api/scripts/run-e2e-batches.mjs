@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packWeightedShards, parseShardSpec } from '../../../tools/ci-shard-lib.mjs';
 
 const batchSize = 12;
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -22,23 +23,36 @@ export function parseJestTestList(output) {
   return output.split(/\r?\n/).map((file) => file.trim()).filter(Boolean);
 }
 
-const shardPattern = /^--shard=(\d+)\/(\d+)$/;
-
 export function parseShardOption(args) {
   const option = args.find((arg) => arg === '--shard' || arg.startsWith('--shard='));
-  if (option === undefined) {
-    return null;
-  }
+  return option === undefined ? null : parseShardSpec(option);
+}
 
-  const match = shardPattern.exec(option);
-  const index = Number(match?.[1]);
-  const count = Number(match?.[2]);
-  if (!match || count < 1 || index < 1 || index > count) {
-    throw new RangeError(
-      `Invalid ${option}: expected --shard=<index>/<count> with 1 <= index <= count.`,
-    );
+export function normalizeE2eSuiteKey(filePath) {
+  const normalized = filePath.replaceAll('\\', '/');
+  const idx = normalized.lastIndexOf('/test/');
+  return idx >= 0 ? normalized.slice(idx + 1) : normalized;
+}
+
+/**
+ * Assigns backend E2E suites across `shard.count` shards using deterministic LPT greedy
+ * bin-packing so heavy suites land on separate shards.
+ */
+export function assignBalancedE2eShard(testFiles, shard, weights = {}, defaultWeight = 4) {
+  if (!shard) {
+    return [...testFiles];
   }
-  return { index, count };
+  const bins = packWeightedShards(testFiles, shard.count, normalizeE2eSuiteKey, weights, defaultWeight);
+  return bins[shard.index - 1] ?? [];
+}
+
+export function parseDbUrlsOption(args = [], env = process.env) {
+  const flag = args.find((arg) => arg.startsWith('--db-urls='));
+  const raw = flag ? flag.slice('--db-urls='.length) : (env.E2E_DATABASE_URLS ?? '');
+  return raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 export function buildListTestsArgs(shard = null) {
@@ -78,6 +92,52 @@ export async function discoverE2eBatches(size = batchSize, shard = null) {
   return chunkItems(testFiles, size);
 }
 
+function assertBatchSucceeded(result) {
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    process.exit(result.status ?? 1);
+  }
+}
+
+export function runJestBatchesSequentially(batches, buildArgs, childEnv = process.env) {
+  for (const [index, batch] of batches.entries()) {
+    console.log(
+      `Running backend E2E batch ${index + 1}/${batches.length} (${batch.length} suites).`,
+    );
+    const result = spawnSync(
+      process.execPath,
+      buildArgs(batch),
+      { cwd: apiDirectory, env: childEnv, stdio: 'inherit' },
+    );
+    assertBatchSucceeded(result);
+  }
+}
+
+export function runCliEntrypoint(metaUrl, runFn) {
+  if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(metaUrl)) {
+    runFn().catch((error) => {
+      console.error(error);
+      process.exitCode = 1;
+    });
+  }
+}
+
+function buildDefaultBatchArgs(jestPath, batch) {
+  return [
+    '--max-old-space-size=6144',
+    '--experimental-vm-modules',
+    jestPath,
+    '--config',
+    './test/jest-e2e.json',
+    '--ci',
+    '--runInBand',
+    '--runTestsByPath',
+    ...batch,
+  ];
+}
+
 async function runBatchedE2e() {
   const shard = parseShardOption(process.argv.slice(2));
   const batches = await discoverE2eBatches(batchSize, shard);
@@ -85,39 +145,7 @@ async function runBatchedE2e() {
   const shardLabel = shard ? ` in shard ${shard.index}/${shard.count}` : '';
   console.log(`Backend E2E: ${suiteCount} suites${shardLabel}.`);
   const jestPath = path.resolve(apiDirectory, '../../node_modules/jest/bin/jest.js');
-
-  for (const [index, batch] of batches.entries()) {
-    console.log(
-      `Running backend E2E batch ${index + 1}/${batches.length} (${batch.length} suites).`,
-    );
-    const result = spawnSync(
-      process.execPath,
-      [
-        '--max-old-space-size=6144',
-        '--experimental-vm-modules',
-        jestPath,
-        '--config',
-        './test/jest-e2e.json',
-        '--ci',
-        '--runInBand',
-        '--runTestsByPath',
-        ...batch,
-      ],
-      { cwd: apiDirectory, env: process.env, stdio: 'inherit' },
-    );
-
-    if (result.error) {
-      throw result.error;
-    }
-    if (result.status !== 0) {
-      process.exit(result.status ?? 1);
-    }
-  }
+  runJestBatchesSequentially(batches, (batch) => buildDefaultBatchArgs(jestPath, batch), process.env);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  runBatchedE2e().catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
-}
+runCliEntrypoint(import.meta.url, runBatchedE2e);
