@@ -23,23 +23,23 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-function createTask(lineQty: number) {
+function createTask(lineQty: number, pickedQty?: number) {
   return {
     id: 'task-1',
     title: 'Inspect',
     lineItems: [
-      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty },
+      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }) },
     ],
   }
 }
 
-function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS') {
+function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number) {
   return {
     id: 'order-1',
     order_number: 'WO-2026-0001',
     status,
     customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace' },
-    tasks: [createTask(lineQty)],
+    tasks: [createTask(lineQty, pickedQty)],
     staging_location_id: tote,
     stagingLocationId: tote,
   }
@@ -111,6 +111,47 @@ describe('WorkshopOrderPickDrawer', () => {
 
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
     expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+  })
+
+  // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
+  it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1', 2, 'IN_PROGRESS', 1),
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const quantityInput = screen.getByLabelText(qtyLabel)
+    expect(quantityInput).toHaveValue(1)
+    expect(screen.getByRole('columnheader', { name: deWorkshop.pick.drawer.colPicked })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: deWorkshop.pick.drawer.colOpen })).toBeInTheDocument()
+
+    fireEvent.change(quantityInput, { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll }))
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+  })
+
+  it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1', 2, 'IN_PROGRESS', 2),
+      isLoading: false,
+    })
+    const { container } = render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByLabelText(qtyLabel)).not.toBeInTheDocument()
+    expect(container.ownerDocument.querySelector('[data-line-done="true"]')).not.toBeNull()
+    expect(screen.getByRole('img', { name: deWorkshop.pick.drawer.linePicked })).toBeInTheDocument()
+    expect(screen.queryByText(deWorkshop.pick.drawer.linePicked)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
   })
 
   it('uses the localized pick failure when a mutation throws raw diagnostic text', async () => {
