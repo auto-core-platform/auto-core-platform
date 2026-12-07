@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export class AssignBoardDto {
   @ApiProperty({ description: 'Workshop order ID to assign' })
@@ -25,4 +25,14 @@ export class AssignBoardDto {
   @IsOptional()
   @IsUUID()
   bayId?: string | null;
+
+  @ApiProperty({
+    description:
+      'Confirms the handover of an order with started work. ALL: the new mechanic takes over everything and open labor time ends. OPEN_TASKS_ONLY: started tasks stay with the previous mechanic.',
+    enum: ['ALL', 'OPEN_TASKS_ONLY'],
+    required: false,
+  })
+  @IsOptional()
+  @IsIn(['ALL', 'OPEN_TASKS_ONLY'])
+  handover?: 'ALL' | 'OPEN_TASKS_ONLY';
 }

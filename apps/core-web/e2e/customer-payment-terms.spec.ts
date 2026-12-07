@@ -43,6 +43,7 @@ for (const viewport of [
 
       await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Ada');
       await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Lovelace');
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
       const days = page.getByLabel(TERMS.days);
       await days.scrollIntoViewIfNeeded();
       if (viewport.width < 640) {

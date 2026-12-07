@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
-import { getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
+import { formatFieldValue, getValueByPath, stringifyValue, toNumber } from '@/features/dashboard-widgets/utils'
 import { isTruncated, widgetCount, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { formatCurrency, formatNumber } from '@/lib/format'
 
@@ -33,7 +33,7 @@ function appendGroupFilterToHref(href: string, field: string, value: string): st
 function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, noPreviewLabel: string): string {
   const previewFields = source.listPreviewFields.length > 0 ? source.listPreviewFields : source.fields.map((field) => field.key)
   const text = previewFields
-    .map((fieldKey) => stringifyValue(getValueByPath(row, fieldKey)))
+    .map((fieldKey) => formatFieldValue(getValueByPath(row, fieldKey), source, fieldKey))
     .filter(Boolean)
     .join(' · ')
   return text || noPreviewLabel
@@ -41,6 +41,7 @@ function renderListPreviewRow(row: unknown, source: DashboardWidgetTableSource, 
 
 function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   const { t } = useTranslation('common')
+  useTranslation('enums') // re-render on language change: enum labels are read from the active language
   return (
     <ul className="space-y-2">
       {data.rows.slice(0, 5).map((row, index) => (
@@ -86,18 +87,25 @@ function WidgetMetricBody({ widget, source, data }: WidgetBodyProps) {
   )
 }
 
-function WidgetDonutBody({ widget, data }: WidgetBodyProps) {
+function WidgetDonutBody({ widget, source, data }: WidgetBodyProps) {
   const { t } = useTranslation('common')
+  useTranslation('enums')
   const navigate = useNavigate()
   const donutData = useMemo(() => {
     if (!widget.groupByField) return []
-    const counts = new Map<string, number>()
+    // Grouped by wire value; the label is for display only, the click filters with the wire value.
+    const groups = new Map<string, { name: string; value: number }>()
     for (const row of data.rows) {
-      const key = stringifyValue(getValueByPath(row, widget.groupByField)) || t('dashboard.unknownGroup')
-      counts.set(key, (counts.get(key) ?? 0) + 1)
+      const raw = stringifyValue(getValueByPath(row, widget.groupByField))
+      const group = groups.get(raw) ?? {
+        name: formatFieldValue(raw, source, widget.groupByField) || t('dashboard.unknownGroup'),
+        value: 0,
+      }
+      group.value += 1
+      groups.set(raw, group)
     }
-    return Array.from(counts.entries()).map(([name, value]) => ({ name, value }))
-  }, [data.rows, t, widget.groupByField])
+    return Array.from(groups.entries()).map(([raw, group]) => ({ raw, ...group }))
+  }, [data.rows, t, source, widget.groupByField])
 
   return (
     <div className="h-[280px]">
@@ -110,11 +118,12 @@ function WidgetDonutBody({ widget, data }: WidgetBodyProps) {
             outerRadius={85}
             onClick={(entry) => {
               if (!widget.groupByField) return
-              navigate(appendGroupFilterToHref(widget.href, widget.groupByField, String(entry.name)))
+              const raw = (entry.payload as { raw?: string } | undefined)?.raw ?? ''
+              navigate(appendGroupFilterToHref(widget.href, widget.groupByField, raw))
             }}
           >
             {donutData.map((entry, index) => (
-              <Cell key={`${widget.id}-${entry.name}`} fill={DONUT_COLORS[index % DONUT_COLORS.length]} stroke="var(--card)" />
+              <Cell key={`${widget.id}-${entry.raw}`} fill={DONUT_COLORS[index % DONUT_COLORS.length]} stroke="var(--card)" />
             ))}
           </Pie>
           <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: 'var(--popover-foreground)' }} />

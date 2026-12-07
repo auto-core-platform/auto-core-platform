@@ -3,7 +3,10 @@ import { SiteContextService } from '../../common/services/site-context.service.j
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { GewaehrleistungDueListQueryDto } from '../dto/gewaehrleistung-due-list.dto.js';
-import { gewaehrleistungDueSaleSelect } from './gewaehrleistung-due.select.js';
+import {
+  gewaehrleistungDueSaleSelect,
+  gewaehrleistungDueWhere,
+} from './gewaehrleistung-due.select.js';
 import {
   gewaehrleistungDueWindow,
   viennaIsoDay,
@@ -30,13 +33,12 @@ export class GewaehrleistungDueListReadService {
 
     const data = await this.prisma.vehicleSale.findMany({
       where: {
+        ...gewaehrleistungDueWhere(tenantId, siteId, {
+          windowStart,
+          windowEnd,
+        }),
         tenant_id: tenantId,
         site_id: siteId,
-        vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
-        customer: { is: { tenant_id: tenantId } },
-        status: 'INVOICED',
-        buyer_is_consumer: true,
-        gewaehrleistung_ends_on: { gte: windowStart, lte: windowEnd },
       },
       select: gewaehrleistungDueSaleSelect,
       orderBy: [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }],

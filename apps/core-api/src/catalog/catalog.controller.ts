@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import {
+  ApiBadGatewayResponse,
   ApiExtraModels,
   ApiConflictResponse,
   ApiOkResponse,
@@ -52,12 +53,14 @@ export class CatalogController {
   @ApiOkResponse({ type: CatalogExternalSearchResponseDto })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   @ApiConflictResponse({ description: 'Workshop context conflict' })
+  @ApiBadGatewayResponse({ description: 'Catalog provider unavailable' })
   externalSearch(@Query() query: CatalogExternalSearchQueryDto) {
     return this.catalogExternalService.search(query);
   }
 
   @Get('external/assembly-groups')
   @ApiOkResponse({ type: CatalogAssemblyGroupsResponseDto })
+  @ApiBadGatewayResponse({ description: 'Catalog provider unavailable' })
   externalAssemblyGroups(@Query() query: CatalogAssemblyGroupsQueryDto) {
     return this.catalogExternalService.listAssemblyGroups(query);
   }

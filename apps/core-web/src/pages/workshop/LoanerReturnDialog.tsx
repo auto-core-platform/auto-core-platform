@@ -16,9 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
+import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import {
   buildReturnCostPayload,
   checkLoanerReturnCost,
@@ -43,6 +44,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const [odometer, setOdometer] = useState('')
   const [fuel, setFuel] = useState('')
   const [damageNotes, setDamageNotes] = useState('')
+  const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
 
   useEffect(() => {
@@ -50,16 +52,9 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   }, [preview])
 
   function validate() {
-    const odometerValue = Number(odometer)
-    const fuelValue = Number(fuel)
-    if (!Number.isFinite(odometerValue) || odometerValue < 0) {
-      toast.error(t('loaner.toast.odometerRequired'))
-      return false
-    }
-    if (!Number.isFinite(fuelValue) || fuelValue < 0 || fuelValue > 100) {
-      toast.error(t('loaner.toast.fuelRange'))
-      return false
-    }
+    const fieldErrors = validateLoanerProtocol({ odometer, fuel })
+    setErrors(fieldErrors)
+    if (hasLoanerProtocolErrors(fieldErrors)) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
     if (check !== 'ok') {
       toast.error(t(`loaner.toast.cost.${check}`))
@@ -99,26 +94,20 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
           <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
         </DialogHeader>
         <form className='space-y-4' onSubmit={handleSubmit}>
-          <div className='space-y-2'>
-            <Label htmlFor='return-odometer'>{t('loaner.odometer')}</Label>
-            <Input
-              id='return-odometer'
-              type='number'
-              className='h-12 text-lg'
-              value={odometer}
-              onChange={(event) => setOdometer(event.target.value)}
-            />
-          </div>
-          <div className='space-y-2'>
-            <Label htmlFor='return-fuel'>{t('loaner.fuel')}</Label>
-            <Input
-              id='return-fuel'
-              type='number'
-              className='h-12 text-lg'
-              value={fuel}
-              onChange={(event) => setFuel(event.target.value)}
-            />
-          </div>
+          <LoanerNumberField
+            id='return-odometer'
+            label={t('loaner.odometer')}
+            value={odometer}
+            error={errors.odometer}
+            onChange={setOdometer}
+          />
+          <LoanerNumberField
+            id='return-fuel'
+            label={t('loaner.fuel')}
+            value={fuel}
+            error={errors.fuel}
+            onChange={setFuel}
+          />
           {preview && costForm ? (
             <LoanerReturnCostSection preview={preview} fuelIn={fuel} form={costForm} onChange={setCostForm} />
           ) : null}
