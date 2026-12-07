@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { toast } from 'sonner'
+import deCommon from '../../../../locales/de/common.json'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   UNDO_TOAST_DURATION_MS,
@@ -24,7 +25,7 @@ describe('toastSuccessWithOpen', () => {
     toastSuccessWithOpen('Customer created', onOpen)
 
     expect(toast.success).toHaveBeenCalledWith('Customer created', {
-      action: { label: 'Öffnen', onClick: onOpen },
+      action: { label: deCommon.actions.open, onClick: onOpen },
     })
     const [, toastOptions] = vi.mocked(toast.success).mock.calls[0] as unknown as [
       string,

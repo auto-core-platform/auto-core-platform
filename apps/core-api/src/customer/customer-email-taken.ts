@@ -3,21 +3,16 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 
 export const CUSTOMER_EMAIL_TAKEN_CODE = 'CUSTOMER_EMAIL_TAKEN';
 
-function isEmailUniqueViolation(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) {
-    return false;
-  }
-  const { code, meta } = error as {
-    code?: unknown;
-    meta?: { target?: unknown };
-  };
-  if (code !== 'P2002') {
-    return false;
-  }
-  const target = meta?.target;
-  return Array.isArray(target)
-    ? target.includes('email')
-    : typeof target === 'string' && target.includes('email');
+/**
+ * Prisma 7 with the pg adapter does not reliably fill `meta.target`, so only the code is checked here.
+ * The tenant-scoped email lookup then proves whether the email caused the conflict.
+ */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
 }
 
 function displayName(customer: {
@@ -41,7 +36,7 @@ async function rethrowAsEmailTaken(
   email: string | null | undefined,
   excludeCustomerId?: string,
 ): Promise<never> {
-  if (!isEmailUniqueViolation(error) || !email) {
+  if (!isUniqueViolation(error) || !email) {
     throw error;
   }
   const existing = await prisma.customer.findFirst({

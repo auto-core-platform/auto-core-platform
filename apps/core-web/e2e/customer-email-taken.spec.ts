@@ -125,8 +125,21 @@ for (const viewport of [
       });
       await submitPetra(page);
 
-      await expect(page.getByText(DE_CUSTOMERS.dialog.created)).toBeVisible();
-      await expect(page.getByRole('button', { name: deCommon.actions.open, exact: true })).toBeVisible();
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: DE_CUSTOMERS.dialog.created });
+      await expect(toast).toBeVisible();
+      await expect(toast.getByRole('button', { name: deCommon.actions.open, exact: true })).toBeVisible();
+      // The toast slides in; the screenshot is only evidence once it has settled and nothing covers it.
+      await expect(toast).toHaveCSS('opacity', '1');
+      await expect(toast).toHaveAttribute('data-mounted', 'true');
+      await page.waitForTimeout(500);
+      const box = await toast.boundingBox();
+      expect(box).not.toBeNull();
+      const hit = await toast.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return el.contains(top);
+      });
+      expect(hit).toBe(true);
       await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-created-toast-open-de-${viewport.width}`, {

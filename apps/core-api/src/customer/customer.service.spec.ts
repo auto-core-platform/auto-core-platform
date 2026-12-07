@@ -584,12 +584,32 @@ describe('CustomerService', () => {
       );
     });
 
-    it('rethrows any other database error unchanged', async () => {
-      const other = { code: 'P2002', meta: { target: ['tenant_id', 'sku'] } };
-      mockPrisma.customer.create.mockRejectedValueOnce(other);
+    it('maps the violation without meta.target (Prisma adapter error shape)', async () => {
+      mockPrisma.customer.create.mockRejectedValueOnce({ code: 'P2002' });
+      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
 
       await expect(
-        service.create({ first_name: 'Petra', last_name: 'Pendler' }),
+        service.create({
+          first_name: 'Petra',
+          last_name: 'Pendler',
+          email: 'petra.pendler@example.at',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_EMAIL_TAKEN' },
+      });
+    });
+
+    it('rethrows a unique violation when no customer of the tenant holds the email', async () => {
+      const other = { code: 'P2002', meta: { target: ['tenant_id', 'sku'] } };
+      mockPrisma.customer.create.mockRejectedValueOnce(other);
+      mockPrisma.customer.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.create({
+          first_name: 'Petra',
+          last_name: 'Pendler',
+          email: 'petra.pendler@example.at',
+        }),
       ).rejects.toBe(other);
     });
   });

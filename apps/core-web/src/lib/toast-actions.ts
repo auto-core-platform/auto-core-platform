@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 
 import { i18n } from '@/lib/i18n'
+
 export const UNDO_TOAST_DURATION_MS = 6000
 
 /**
