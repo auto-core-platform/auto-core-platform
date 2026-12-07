@@ -320,6 +320,27 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     }
   })
 
+  test.describe('AUT-1245 mouse stays compact', () => {
+    test.use({ hasTouch: false })
+    test('WHEN the inbox is opened with a mouse at 1024px THEN approve and reject stay compact (below 44px)', async ({ page }, testInfo) => {
+      test.setTimeout(90_000)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      )
+      await page.setViewportSize({ width: 1024, height: 768 })
+      const corePage = new AutoCorePage(page, DE_AGENT.header.title)
+      await corePage.navigate('/agent/supervision')
+      await waitForSupervisionShell(page)
+
+      const approve = page.getByTestId('approve-btn-prop-1')
+      const reject = page.getByTestId('reject-btn-prop-1')
+      await expect(approve).toBeVisible()
+      expect((await approve.boundingBox())!.height).toBeLessThan(44)
+      expect((await reject.boundingBox())!.height).toBeLessThan(44)
+      await testInfo.attach('aut-1245-touch-targets-de-1024-mouse', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+
   test('switches tabs to Activity view, exercises date filters, and passes axe a11y', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_AGENT.header.title)
     await corePage.navigate('/agent/supervision')
