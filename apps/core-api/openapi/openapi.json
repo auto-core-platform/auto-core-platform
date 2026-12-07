@@ -15584,6 +15584,37 @@
         ]
       }
     },
+    "/api/labor/operations/bulk-rate": {
+      "post": {
+        "operationId": "LaborController_bulkUpdateRate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkLaborOperationRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkLaborOperationRateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -46452,6 +46483,55 @@
           "description",
           "standardAw",
           "hourlyRate"
+        ]
+      },
+      "BulkLaborOperationRateDto": {
+        "type": "object",
+        "properties": {
+          "hourlyRate": {
+            "type": "number",
+            "description": "New hourly rate (> 0)",
+            "minimum": 0.01
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Only active operations of this category",
+            "format": "uuid"
+          },
+          "search": {
+            "type": "string",
+            "description": "Only active operations matching code or description"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "When true, only count the affected operations",
+            "default": false
+          }
+        },
+        "required": [
+          "hourlyRate"
+        ]
+      },
+      "BulkLaborOperationRateResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Operations matched by the filter"
+          },
+          "changedCount": {
+            "type": "number",
+            "description": "Operations whose rate differs from the new rate"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview"
+          }
+        },
+        "required": [
+          "count",
+          "changedCount",
+          "applied"
         ]
       },
       "UpdateLaborOperationDto": {

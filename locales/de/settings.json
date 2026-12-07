@@ -863,6 +863,56 @@
         "yearToBeforeFrom": "Baujahr bis muss größer oder gleich Baujahr von sein"
       }
     },
+    "workValues": {
+      "title": "Arbeitswerte",
+      "add": "Hinzufügen",
+      "addTitle": "Arbeitswert anlegen",
+      "editTitle": "Arbeitswert bearbeiten",
+      "code": "Code",
+      "text": "Beschreibung",
+      "aw": "AW",
+      "rate": "Stundensatz (€)",
+      "category": "Kategorie",
+      "noCategory": "Keine Kategorie",
+      "allCategories": "Alle Kategorien",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "showInactive": "Inaktive zeigen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "retry": "Erneut versuchen",
+      "empty": "Keine Arbeitswerte",
+      "searchAria": "Arbeitswerte suchen",
+      "searchPlaceholder": "Code oder Text",
+      "awValue": "{{aw}} AW",
+      "editAria": "Arbeitswert {{code}} bearbeiten",
+      "prev": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {{page}} von {{last}}",
+      "errors": {
+        "code": "Code angeben",
+        "description": "Beschreibung angeben",
+        "aw": "AW ab 0 angeben",
+        "rate": "Stundensatz über 0 angeben",
+        "duplicate": "Code bereits vergeben"
+      },
+      "bulk": {
+        "open": "Stundensatz ändern",
+        "title": "Stundensatz ändern",
+        "rate": "Neuer Stundensatz (€)",
+        "preview": "{{count}} Positionen, {{changed}} ändern sich auf {{rate}}",
+        "apply": "Anwenden",
+        "applied": "Stundensatz geändert",
+        "note": "Gilt für aktive Werte im Filter. Bestehende Auftragspositionen behalten ihren Satz.",
+        "noteAria": "Hinweis zur Sammeländerung"
+      },
+      "toast": {
+        "saved": "Arbeitswert gespeichert",
+        "saveFailed": "Arbeitswert nicht gespeichert",
+        "loadFailed": "Arbeitswerte nicht geladen",
+        "bulkFailed": "Stundensatz nicht geändert"
+      }
+    },
     "priceGroups": {
       "title": "Preisgruppen",
       "add": "Hinzufügen",

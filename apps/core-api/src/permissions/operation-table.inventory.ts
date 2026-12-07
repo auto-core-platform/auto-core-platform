@@ -169,6 +169,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'LaborController.bulkUpdateRate': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'LaborController.updateOperation': op(
     'labor.operation.manage',
     BACK_OFFICE,
