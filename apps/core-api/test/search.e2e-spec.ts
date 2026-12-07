@@ -841,6 +841,30 @@ describe('Global search (e2e)', () => {
       }
     });
 
+    it('AUT-1248: finds a customer with a typo as a similarity hit, but not a document number with a typo', async () => {
+      const typo = await groupsFor(adminToken, `searchabel${SUFFIX}`, {
+        types: 'customer',
+      });
+      const hit = typo[0].results.find((r) => r.id === ids.customer);
+      expect(hit).toMatchObject({ fuzzy: true });
+      expect(hit!.score).toBeLessThan(0.5);
+
+      const exact = await groupsFor(adminToken, `searchable${SUFFIX}`, {
+        types: 'customer',
+      });
+      expect(
+        exact[0].results.find((r) => r.id === ids.customer)?.fuzzy,
+      ).toBeUndefined();
+
+      const orderTypo = await groupsFor(
+        adminToken,
+        `WO-APP-${Number(SUFFIX) + 1}`,
+      );
+      expect(orderTypo.flatMap((g) => g.results).some((r) => r.fuzzy)).toBe(
+        false,
+      );
+    });
+
     it('finds customers and vehicles by incadea external_id (exact and prefix)', async () => {
       for (const q of [`INC-C-${SUFFIX}`, `INC-C-`]) {
         const groups = await groupsFor(adminToken, q, { types: 'customer' });

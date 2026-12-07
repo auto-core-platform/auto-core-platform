@@ -45,6 +45,8 @@ export interface SearchResult {
   subtitle: string | null;
   href: string;
   score: number;
+  /** Similarity hit for a probable typo, shown as "Did you mean". */
+  fuzzy?: true;
   siteId?: string;
 }
 

@@ -10,6 +10,12 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import {
+  anchorConditions,
+  appendFuzzyMatches,
+  fuzzyFlag,
+  nameFuzzy,
+} from '../fuzzy-match.js';
 import { customerMatchWhere } from './customer-match.js';
 import { findMatchingExternalEntityIds } from './external-id-match.js';
 import { customerLabel, joinParts } from './search-format.js';
@@ -36,7 +42,7 @@ type CustomerRow = {
   phone?: string | null;
 };
 
-function toResult({ row, score }: ScoredRow<CustomerRow>): SearchResult {
+function toResult({ row, score, fuzzy }: ScoredRow<CustomerRow>): SearchResult {
   return {
     type: 'customer',
     id: row.id,
@@ -45,6 +51,7 @@ function toResult({ row, score }: ScoredRow<CustomerRow>): SearchResult {
     subtitle: joinParts([row.email, row.phone]),
     href: `/customers/${row.id}`,
     score,
+    ...fuzzyFlag({ fuzzy }),
   };
 }
 
@@ -56,7 +63,7 @@ export class CustomerSearchProvider implements SearchProvider {
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
     const restricted = ctx.role === 'TECH';
-    const rows = await collectMatches<
+    const exact = await collectMatches<
       CustomerRow,
       { tier: MatchTier; match: Prisma.CustomerWhereInput | null }
     >(
@@ -87,6 +94,28 @@ export class CustomerSearchProvider implements SearchProvider {
         });
       },
     );
+    const rows = await appendFuzzyMatches<CustomerRow>({
+      limit: ctx.limit,
+      exact,
+      ...nameFuzzy(ctx.query, (row: CustomerRow) => [
+        row.first_name,
+        row.last_name,
+        row.company_name,
+      ]),
+      fetchCandidates: (anchors, take) =>
+        this.prisma.customer.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            OR: anchorConditions<Prisma.CustomerWhereInput>(
+              ['first_name', 'last_name', 'company_name'],
+              anchors,
+            ),
+          },
+          select: restricted ? BASE_SELECT : FULL_SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
+    });
     return rows.map(toResult);
   }
 }

@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { normalizePlate } from '../../vehicle/vehicle-plate.util.js';
 import {
   collectMatches,
   type MatchTier,
@@ -10,6 +11,12 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import {
+  anchorConditions,
+  appendFuzzyMatches,
+  fuzzyFlag,
+  plateFuzzy,
+} from '../fuzzy-match.js';
 import { findMatchingExternalEntityIds } from './external-id-match.js';
 import { joinParts } from './search-format.js';
 import { vehicleMatchWhere } from './vehicle-match.js';
@@ -42,7 +49,11 @@ export function vehicleSubtitle(row: VehicleSearchRow): string | null {
   return joinParts([row.plate, row.vin]);
 }
 
-function toResult({ row, score }: ScoredRow<VehicleSearchRow>): SearchResult {
+function toResult({
+  row,
+  score,
+  fuzzy,
+}: ScoredRow<VehicleSearchRow>): SearchResult {
   return {
     type: 'vehicle',
     id: row.id,
@@ -50,6 +61,7 @@ function toResult({ row, score }: ScoredRow<VehicleSearchRow>): SearchResult {
     subtitle: vehicleSubtitle(row),
     href: `/vehicles/${row.id}`,
     score,
+    ...fuzzyFlag({ fuzzy }),
   };
 }
 
@@ -61,7 +73,7 @@ export class VehicleSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const rows = await collectMatches<
+    const exact = await collectMatches<
       VehicleSearchRow,
       { tier: MatchTier; match: Prisma.VehicleWhereInput | null }
     >(
@@ -90,6 +102,27 @@ export class VehicleSearchProvider implements SearchProvider {
         });
       },
     );
+    const rows = await appendFuzzyMatches<VehicleSearchRow>({
+      limit: ctx.limit,
+      exact,
+      ...plateFuzzy(ctx.query, (row: VehicleSearchRow) =>
+        row.plate ? normalizePlate(row.plate) : null,
+      ),
+      fetchCandidates: (anchors, take) =>
+        this.prisma.vehicle.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            inventory_role: 'CUSTOMER',
+            OR: anchorConditions<Prisma.VehicleWhereInput>(
+              ['plate_normalized'],
+              anchors,
+            ),
+          },
+          select: VEHICLE_SEARCH_SELECT,
+          orderBy: VEHICLE_SEARCH_ORDER_BY,
+          take,
+        }),
+    });
     return rows.map(toResult);
   }
 }

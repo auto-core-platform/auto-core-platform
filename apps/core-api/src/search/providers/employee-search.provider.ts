@@ -6,6 +6,12 @@ import {
   type MatchTier,
   type ScoredRow,
 } from '../search-ranking.js';
+import {
+  anchorConditions,
+  appendFuzzyMatches,
+  fuzzyFlag,
+  nameFuzzy,
+} from '../fuzzy-match.js';
 import type {
   ParsedSearchQuery,
   SearchContext,
@@ -40,7 +46,7 @@ function matchWhere(
     : { name: tierFilter(tier, query.text) };
 }
 
-function toResult({ row, score }: ScoredRow<EmployeeRow>): SearchResult {
+function toResult({ row, score, fuzzy }: ScoredRow<EmployeeRow>): SearchResult {
   return {
     type: 'employee',
     id: row.id,
@@ -48,6 +54,7 @@ function toResult({ row, score }: ScoredRow<EmployeeRow>): SearchResult {
     subtitle: row.user?.email ?? null,
     href: '/hr/employees',
     score,
+    ...fuzzyFlag({ fuzzy }),
   };
 }
 
@@ -58,7 +65,7 @@ export class EmployeeSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const rows = await collectMatches<EmployeeRow, Prisma.EmployeeWhereInput>(
+    const exact = await collectMatches<EmployeeRow, Prisma.EmployeeWhereInput>(
       ctx,
       (tier) => matchWhere(ctx.query, tier),
       (match) =>
@@ -69,6 +76,21 @@ export class EmployeeSearchProvider implements SearchProvider {
           take: ctx.limit,
         }),
     );
+    const rows = await appendFuzzyMatches<EmployeeRow>({
+      limit: ctx.limit,
+      exact,
+      ...nameFuzzy(ctx.query, (row: EmployeeRow) => [row.name]),
+      fetchCandidates: (anchors, take) =>
+        this.prisma.employee.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            OR: anchorConditions<Prisma.EmployeeWhereInput>(['name'], anchors),
+          },
+          select: SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
+    });
     return rows.map(toResult);
   }
 }

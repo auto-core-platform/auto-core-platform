@@ -129,6 +129,7 @@
     "emptyHint": "Vollständigen Namen (Vor- und Nachname), Kennzeichen, FIN oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
+    "didYouMean": "Meinten Sie …",
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",
     "removeRecent": "„{{title}}“ aus den zuletzt geöffneten Einträgen entfernen",

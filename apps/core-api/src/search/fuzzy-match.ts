@@ -1,0 +1,219 @@
+import type { ParsedSearchQuery } from './search.types.js';
+import type { ScoredRow } from './search-ranking.js';
+
+/**
+ * Fault-tolerant matching shared by the search providers (AUT-1248).
+ *
+ * Raw SQL is banned in application code (ADR-0013), so `similarity()` is not available. Candidates come from a
+ * typed, tenant-scoped ILIKE query on short fragments of the term (served by the AUT-661/664 trigram GIN indexes);
+ * the trigram similarity is then computed here with the same model as pg_trgm (`word_similarity`).
+ */
+
+/** Minimum word similarity for a hit (pg_trgm `word_similarity` start value); `SEARCH_FUZZY_THRESHOLD` overrides it. */
+export const DEFAULT_FUZZY_THRESHOLD = 0.4;
+/** Fuzzy hits are only added while there are fewer exact/prefix/contains hits than this. */
+export const FUZZY_FEW_EXACT = 3;
+/** Shortest term that may be matched fuzzily; shorter input has too few trigrams. */
+const MIN_FUZZY_TERM_LENGTH = 4;
+const MAX_ANCHORS = 8;
+/** Upper bound of candidate rows read per query before similarity is computed. */
+export const FUZZY_CANDIDATE_LIMIT = 100;
+/** Fuzzy scores stay below the contains tier (0.5), so exact and prefix hits always rank first. */
+const FUZZY_SCORE_CEILING = 0.4;
+
+export function fuzzyThreshold(
+  env: string | undefined = process.env.SEARCH_FUZZY_THRESHOLD,
+): number {
+  const value = Number(env);
+  return env && Number.isFinite(value) && value > 0 && value <= 1
+    ? value
+    : DEFAULT_FUZZY_THRESHOLD;
+}
+
+function normalize(value: string): string {
+  return value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+function words(value: string): string[] {
+  return normalize(value)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/** pg_trgm trigram set of one word: padded with two leading and one trailing space. */
+function trigrams(word: string): Set<string> {
+  const padded = `  ${word} `;
+  const set = new Set<string>();
+  for (let i = 0; i + 3 <= padded.length; i++) set.add(padded.slice(i, i + 3));
+  return set;
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  let shared = 0;
+  for (const gram of a) if (b.has(gram)) shared++;
+  return shared / (a.size + b.size - shared);
+}
+
+/** Best similarity of one term against any word of the text (1 when the word is equal). */
+export function wordSimilarity(term: string, text: string): number {
+  const termGrams = trigrams(normalize(term));
+  let best = 0;
+  for (const word of words(text)) {
+    best = Math.max(best, jaccard(termGrams, trigrams(word)));
+  }
+  return best;
+}
+
+/** Every term must be similar to some field; the score is the weakest term's best field. */
+export function fuzzySimilarity(
+  terms: string[],
+  fields: (string | null | undefined)[],
+): number {
+  const texts = fields.filter((field): field is string => !!field);
+  if (terms.length === 0 || texts.length === 0) return 0;
+  return Math.min(
+    ...terms.map((term) =>
+      Math.max(...texts.map((text) => wordSimilarity(term, text))),
+    ),
+  );
+}
+
+/** Edit distance of at most one (insert, delete, replace, swap of neighbours). */
+export function withinOneEdit(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const restA = a.slice(i);
+  const restB = b.slice(i);
+  if (restA.length === restB.length) {
+    return (
+      restA.slice(1) === restB.slice(1) ||
+      (restA[0] === restB[1] &&
+        restA[1] === restB[0] &&
+        restA.slice(2) === restB.slice(2))
+    );
+  }
+  return restA.length > restB.length
+    ? restA.slice(1) === restB
+    : restB.slice(1) === restA;
+}
+
+/**
+ * Fragments of the term; one typo (or a swap) leaves at least one of them intact, so a row with a single typo is a
+ * candidate. Longer words use longer fragments to keep the candidate set small.
+ */
+export function candidateAnchors(term: string): string[] {
+  const text = normalize(term).replace(/[^a-z0-9]/g, '');
+  const size = text.length >= 9 ? 4 : 3;
+  if (text.length < MIN_FUZZY_TERM_LENGTH) return [];
+  const anchors: string[] = [];
+  for (
+    let i = 0;
+    i + size <= text.length && anchors.length < MAX_ANCHORS;
+    i += 2
+  ) {
+    anchors.push(text.slice(i, i + size));
+  }
+  const tail = text.slice(-size);
+  if (!anchors.includes(tail)) anchors.push(tail);
+  return anchors;
+}
+
+/** Fuzzy applies to free-text names only, never to identifiers (document numbers, VIN, SKU, e-mail). */
+export function isFuzzyEligible(query: ParsedSearchQuery): boolean {
+  return (
+    query.kind === 'name' &&
+    query.terms.some((term) => term.length >= MIN_FUZZY_TERM_LENGTH)
+  );
+}
+
+export interface FuzzyOptions<T extends { id: string }> {
+  limit: number;
+  /** Rows already found by the exact, prefix and contains tiers. */
+  exact: ScoredRow<T>[];
+  /** Fragments the candidate query looks for; empty means the input is not fuzzy-eligible. */
+  anchors: string[];
+  /** Tenant-scoped candidate query: rows containing one of the anchors in a fuzzy field (at most `take`). */
+  fetchCandidates: (anchors: string[], take: number) => Promise<T[]>;
+  /** 0..1; rows below the threshold are dropped. */
+  similarity: (row: T) => number;
+  threshold?: number;
+}
+
+/**
+ * Appends similarity hits behind the exact hits when there are only a few of them. Similarity hits score below every
+ * match tier and are never duplicates of an exact hit.
+ */
+export async function appendFuzzyMatches<T extends { id: string }>({
+  limit,
+  exact,
+  anchors,
+  fetchCandidates,
+  similarity,
+  threshold = fuzzyThreshold(),
+}: FuzzyOptions<T>): Promise<ScoredRow<T>[]> {
+  if (exact.length >= FUZZY_FEW_EXACT || anchors.length === 0) return exact;
+  const seen = new Set(exact.map(({ row }) => row.id));
+  const candidates = await fetchCandidates(anchors, FUZZY_CANDIDATE_LIMIT);
+  const similar = candidates
+    .filter((row) => !seen.has(row.id))
+    .map((row) => ({ row, value: similarity(row) }))
+    .filter(({ value }) => value >= threshold)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, limit)
+    .map(({ row, value }) => ({
+      row,
+      score: value * FUZZY_SCORE_CEILING,
+      fuzzy: true,
+    }));
+  return [...exact, ...similar];
+}
+
+/** Name-like input: anchors of the longest term, and the similarity of all terms against the row's text fields. */
+export function nameFuzzy<T>(
+  query: ParsedSearchQuery,
+  fields: (row: T) => (string | null | undefined)[],
+): { anchors: string[]; similarity: (row: T) => number } {
+  const longest = [...query.terms].sort((a, b) => b.length - a.length)[0];
+  return {
+    anchors: isFuzzyEligible(query) ? candidateAnchors(longest) : [],
+    similarity: (row) => fuzzySimilarity(query.terms, fields(row)),
+  };
+}
+
+/** Plate input: at most one differing character on the normalised plate. */
+export function plateFuzzy<T>(
+  query: ParsedSearchQuery,
+  plateOf: (row: T) => string | null,
+): { anchors: string[]; similarity: (row: T) => number } {
+  const plate = query.kind === 'plate' ? query.plate : null;
+  const half = plate ? Math.ceil(plate.length / 2) : 0;
+  return {
+    anchors:
+      plate && plate.length >= 4
+        ? [plate.slice(0, half), plate.slice(half)]
+        : [],
+    similarity: (row) => {
+      const other = plateOf(row);
+      return plate && other && withinOneEdit(plate, other) ? 1 : 0;
+    },
+  };
+}
+
+/** `OR` of `field contains anchor` conditions for a candidate query. */
+export function anchorConditions<W>(
+  fields: readonly string[],
+  anchors: string[],
+): W[] {
+  return fields.flatMap((field) =>
+    anchors.map(
+      (anchor) => ({ [field]: { contains: anchor, mode: 'insensitive' } }) as W,
+    ),
+  );
+}
+
+/** Marks a result as a similarity hit ("Meinten Sie …"). */
+export function fuzzyFlag({ fuzzy }: { fuzzy?: boolean }): { fuzzy?: true } {
+  return fuzzy ? { fuzzy: true } : {};
+}

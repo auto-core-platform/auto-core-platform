@@ -98,6 +98,32 @@ export function SearchResultGroup({
   )
 }
 
+/** Similarity hits of every type (probable typos), shown after the exact groups. */
+export function DidYouMeanGroup({
+  results,
+  onSelect,
+}: {
+  results: SearchResult[]
+  onSelect: (result: SearchResult) => void
+}) {
+  const { t } = useTranslation('nav')
+  if (results.length === 0) return null
+
+  return (
+    <CommandGroup heading={t('globalSearch.didYouMean')} data-testid="global-search-did-you-mean">
+      {results.map((result) => (
+        <ResultRow
+          key={`${result.type}:${result.id}`}
+          item={result}
+          value={`fuzzy:${result.type}:${result.id}`}
+          badge={i18n.t(SEARCH_TYPE_REGISTRY[result.type].labelKey)}
+          onSelect={() => onSelect(result)}
+        />
+      ))}
+    </CommandGroup>
+  )
+}
+
 export function RecentItemsGroup({
   items,
   onSelect,
@@ -152,6 +178,16 @@ export function PrefixHelp() {
   )
 }
 
+/** Similarity hits move out of their type group into one "Did you mean" list, best match first. */
+function splitSimilarResults(groups: SearchGroup[]): { exactGroups: SearchGroup[]; similar: SearchResult[] } {
+  const similar = groups.flatMap((group) => group.results.filter((result) => result.fuzzy))
+  similar.sort((a, b) => b.score - a.score)
+  return {
+    exactGroups: groups.map((group) => ({ ...group, results: group.results.filter((result) => !result.fuzzy) })),
+    similar,
+  }
+}
+
 /** Everything under the input once the user has typed: loading, a failed request, per-type groups or "no match". */
 export function SearchResults({
   groups,
@@ -178,10 +214,12 @@ export function SearchResults({
   const showSpinner = useDelayedFlag(isLoading, INTERACTION_LOADING_TIMINGS.refreshIndicatorDelayMs)
   const siteNames = new Map(sites.map((site) => [site.id, site.name]))
   const groupsByType = new Map<string, SearchGroup>(groups.map((group) => [group.type, group]))
-  const orderedGroups = Object.keys(SEARCH_TYPE_REGISTRY)
-    .map((type) => groupsByType.get(type))
-    .filter((group) => group !== undefined)
-  const hasGroups = orderedGroups.some((group) => group.results.length > 0 || group.error)
+  const { exactGroups: orderedGroups, similar } = splitSimilarResults(
+    Object.keys(SEARCH_TYPE_REGISTRY)
+      .map((type) => groupsByType.get(type))
+      .filter((group) => group !== undefined),
+  )
+  const hasGroups = similar.length > 0 || orderedGroups.some((group) => group.results.length > 0 || group.error)
   const isEmpty = !hasGroups && !hasSections && !isSearching && !error
 
   return (
@@ -203,6 +241,7 @@ export function SearchResults({
           onSelect={onSelect}
         />
       ))}
+      <DidYouMeanGroup results={similar} onSelect={onSelect} />
       {hasGroups || showSpinner || error ? <CommandSeparator /> : null}
     </>
   )

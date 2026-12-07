@@ -6,6 +6,12 @@ import {
   type MatchTier,
   type ScoredRow,
 } from '../search-ranking.js';
+import {
+  anchorConditions,
+  appendFuzzyMatches,
+  fuzzyFlag,
+  nameFuzzy,
+} from '../fuzzy-match.js';
 import type {
   ParsedSearchQuery,
   SearchContext,
@@ -43,7 +49,7 @@ function matchWhere(
   };
 }
 
-function toResult({ row, score }: ScoredRow<PartRow>): SearchResult {
+function toResult({ row, score, fuzzy }: ScoredRow<PartRow>): SearchResult {
   return {
     type: 'part',
     id: row.id,
@@ -51,6 +57,7 @@ function toResult({ row, score }: ScoredRow<PartRow>): SearchResult {
     subtitle: row.sku,
     href: `/inventory/${row.id}/ledger?sku=${encodeURIComponent(row.sku)}`,
     score,
+    ...fuzzyFlag({ fuzzy }),
   };
 }
 
@@ -62,7 +69,7 @@ export class PartSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const rows = await collectMatches<PartRow, Prisma.CatalogItemWhereInput>(
+    const exact = await collectMatches<PartRow, Prisma.CatalogItemWhereInput>(
       ctx,
       (tier) => matchWhere(ctx.query, tier),
       (match) =>
@@ -73,6 +80,24 @@ export class PartSearchProvider implements SearchProvider {
           take: ctx.limit,
         }),
     );
+    const rows = await appendFuzzyMatches<PartRow>({
+      limit: ctx.limit,
+      exact,
+      ...nameFuzzy(ctx.query, (row: PartRow) => [row.name]),
+      fetchCandidates: (anchors, take) =>
+        this.prisma.catalogItem.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            OR: anchorConditions<Prisma.CatalogItemWhereInput>(
+              ['name'],
+              anchors,
+            ),
+          },
+          select: SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
+    });
     return rows.map(toResult);
   }
 }

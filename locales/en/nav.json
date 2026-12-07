@@ -129,6 +129,7 @@
     "emptyHint": "Try a full name (first and last), a plate, a VIN or an order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
+    "didYouMean": "Did you mean …",
     "otherSite": "Other site",
     "recent": "Recently opened",
     "removeRecent": "Remove “{{title}}” from recently opened",
