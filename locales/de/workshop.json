@@ -215,6 +215,7 @@
       "backToQueue": "Zur Mechaniker-Warteschlange"
     },
     "queue": {
+      "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
       "description": "Ihre aktiven Aufträge. Tippen Sie auf eine Aufgabe, um sie zu öffnen.",
       "refreshAria": "Warteschlange aktualisieren",
