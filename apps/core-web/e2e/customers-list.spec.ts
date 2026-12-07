@@ -164,17 +164,33 @@ test.describe('Customers list row navigation (AUT-220)', () => {
     await testInfo.attach('aut-953-customers-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('WHEN a plate is typed in the customer search at 375px THEN the hint names the fields and the API gets the term', async ({ page }, testInfo) => {
+  test('WHEN a plate is typed in the customer search at 375px THEN only the matching customer is listed without errors', async ({ page }, testInfo) => {
+    const errors: string[] = [];
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`));
+    page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/customers') && !response.url().includes('capped-count') && errors.push(`${response.status()} ${response.url()}`));
+    const max = customers.find((customer) => customer.id === 'cust-max')!;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      const searched = new URL(route.request().url()).searchParams.get('search') === 'W-12345AB';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse(searched ? [max] : customers)),
+      });
+    });
     await page.setViewportSize({ width: 375, height: 844 });
     const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
     await corePage.navigate('/customers');
 
     const input = page.getByPlaceholder('Name, Telefon, Kennzeichen oder FIN…');
     await expect(input).toBeVisible();
-    const request = page.waitForRequest((req) => req.url().includes('/api/customers') && req.url().includes('search='));
     await input.fill('W-12345AB');
-    expect(decodeURIComponent((await request).url())).toContain('search=W-12345AB');
+    const rows = page.locator('[data-table-row="true"]');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Mustermann3');
     await expectNoPageScroll(page);
+    expect(errors).toEqual([]);
     await testInfo.attach('customers-search-plate-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

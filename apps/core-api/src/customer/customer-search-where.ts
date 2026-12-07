@@ -45,7 +45,7 @@ function vehicleWhere(
 ): Prisma.CustomerWhereInput | null {
   const or: Prisma.VehicleWhereInput[] = [];
   const plate = normalizePlate(search);
-  if (plate && plate.length >= MIN_PLATE_LENGTH) {
+  if (plate && plate.length >= MIN_PLATE_LENGTH && /\d/.test(plate)) {
     or.push({ plate_normalized: { contains: plate } });
   }
   const compact = search.replace(/\s+/g, '');

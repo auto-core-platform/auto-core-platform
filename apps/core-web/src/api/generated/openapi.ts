@@ -20849,7 +20849,7 @@ export interface operations {
                 pagination?: "offset" | "cursor";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
-                /** @description Free-text search term for customer name, company name, email, or legacy ID */
+                /** @description Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID */
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
