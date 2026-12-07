@@ -5,9 +5,13 @@ const LINE_ACTIONS = new Set(['workshop_order.add_line', 'workshop_order.propose
 export const isLineProposal = (proposal: AgentProposal) =>
   LINE_ACTIONS.has(proposal.action_type)
 
-/** A proposal the supervisor may approve in bulk: pending and not reserved for a human. */
+/** The order of the proposal belongs to another site than the active one (AUT-2221). */
+export const isOtherSiteProposal = (proposal: AgentProposal) =>
+  proposal.workshop_order_summary?.in_active_site === false
+
+/** A proposal the supervisor may approve in bulk: pending, not reserved for a human, in the active site. */
 export const isBatchApprovable = (proposal: AgentProposal) =>
-  proposal.status === 'PENDING' && proposal.tier !== 'HUMAN_ONLY'
+  proposal.status === 'PENDING' && proposal.tier !== 'HUMAN_ONLY' && !isOtherSiteProposal(proposal)
 
 export interface ProposalGroup {
   /** The workshop order id. */

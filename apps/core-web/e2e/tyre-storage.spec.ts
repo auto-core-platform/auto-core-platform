@@ -475,6 +475,54 @@ test.describe('Reifenlager', () => {
     })
   })
 
+  test('Auslagern with a thousands separator in the odometer sends the integer (AUT-2090)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const bodies: unknown[] = []
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') { await route.continue(); return }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockTyreSet) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-out'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockTyreSet) })
+    })
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkOut }).click()
+    const odometer = page.getByLabel(DE_INVENTORY.tyreStorage.actionDialog.odometer)
+    const confirm = page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.confirm })
+    await odometer.fill('45,3')
+    await expect(odometer).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText(DE_INVENTORY.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
+    await expect(confirm).toBeDisabled()
+    await testInfo.attach('aut-2090-odometer-invalid-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await odometer.fill('45,300')
+    await odometer.blur()
+    await expect(odometer).toHaveValue('45.300')
+    await testInfo.attach('aut-2090-odometer-formatted-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.click()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ odometer: 45300 })
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('replaces the storage rows with the checkout date after Auslagern', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const corePage = new AutoCorePage(page, 'Reifenlager')
@@ -1654,5 +1702,72 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     await palette.getByRole('option', { name: new RegExp(deNav.globalSearch.quickActions.createTyreSet.label) }).click()
     await expect(page.getByRole('dialog', { name: EINLAGERN.title })).toBeVisible()
     await testInfo.attach('aut-1130-cmdk-opens-flow-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('AUT-2091: recorded set data without measurement', () => {
+  const importedSet = {
+    ...mockTyreSet,
+    season: 'WINTER',
+    rimType: 'STEEL',
+    brand: 'Michelin',
+    model: 'Primacy 4+',
+    dotCodes: ['2423'],
+    treadDepthMm: { FL: 3.2, FR: 3.2, RL: 3.5, RR: 3.5 },
+    conditionNotes: 'Profil knapp, Erneuerung empfehlen',
+    latestMeasurement: null,
+    recordedEvaluation: Object.fromEntries(
+      (['FL', 'FR', 'RL', 'RR'] as const).map((position) => [
+        position,
+        { status: 'URGENT', reasonCodes: ['AT_WINTER_TREAD_INSUFFICIENT'], dot: { ageMonths: 38, minimumAgeMonths: 38, productionWeek: 24, productionYear: 2023 } },
+      ]),
+    ),
+  }
+
+  async function openDetail(page: Page, tyreSet: typeof importedSet) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ json: [] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) =>
+      route.fulfill({ json: tyreSet }),
+    )
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    return page.getByTestId('tyre-set-recorded-data')
+  }
+
+  for (const [width, height] of [[1280, 900], [375, 812]] as const) {
+    test(`WHEN a set has no measurement THEN brand, model, DOT, tread per wheel, condition, count and rim show with low tread marked (DE ${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const card = await openDetail(page, importedSet)
+      await expect(card).toContainText('Michelin Primacy 4+')
+      await expect(card).toContainText('2423')
+      await expect(card).toContainText('Stahl')
+      await expect(card).toContainText('Profil knapp, Erneuerung empfehlen')
+      await expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
+      await expect(card.getByText('2423 · 38 Monate')).toBeVisible()
+      await expect(page.getByText(deWorkshop.tyreReport.empty)).toBeVisible()
+      await expectNoPageScroll(page)
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2091-recorded-data-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN a set has no measurement THEN the recorded-data card renders in English (EN 375)', async ({ page }, testInfo) => {
+    await page.addInitScript(([key]) => window.localStorage.setItem(key, 'en'), [UI_LANGUAGE_STORAGE_KEY])
+    await page.setViewportSize({ width: 375, height: 812 })
+    const card = await openDetail(page, importedSet)
+    await expect(card).toContainText('Recorded set data')
+    await expect(card).toContainText('Michelin Primacy 4+')
+    await card.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2091-recorded-data-en-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN a set has a measurement THEN no recorded-data block is shown (EN 1280)', async ({ page }, testInfo) => {
+    await page.addInitScript(([key]) => window.localStorage.setItem(key, 'en'), [UI_LANGUAGE_STORAGE_KEY])
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const card = await openDetail(page, { ...importedSet, latestMeasurement: measurement } as typeof importedSet)
+    await expect(page.getByRole('heading', { name: enWorkshop.tyreReport.title })).toBeVisible()
+    await expect(card).toHaveCount(0)
+    await testInfo.attach('aut-2091-with-measurement-no-duplicate-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

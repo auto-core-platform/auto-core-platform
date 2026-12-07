@@ -291,6 +291,36 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
   })
 
+  // AUT-2023: after invoicing, the open draft is not sendable and the card says so instead of a misleading tooltip.
+  it('says the order is invoiced and offers no send button for an unsent draft', () => {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    renderCard('INVOICED', true)
+
+    expect(screen.getByTestId('estimate-order-closed-note').textContent).toBe(
+      'Auftrag abgerechnet – KVA nicht mehr versendbar',
+    )
+    expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
+    expect(screen.queryByTitle('Versand an Kunden derzeit nicht verfügbar')).toBeNull()
+  })
+
+  it('says the order is completed for an unsent draft of a completed order', () => {
+    store.versions = [DRAFT_V1]
+    renderCard('COMPLETED')
+
+    expect(screen.getByTestId('estimate-order-closed-note').textContent).toBe(
+      'Auftrag abgeschlossen – KVA nicht mehr versendbar',
+    )
+    expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
+  })
+
+  it('shows no closed-order note while the order is still open', () => {
+    store.versions = [DRAFT_V1]
+    renderCard()
+
+    expect(screen.queryByTestId('estimate-order-closed-note')).toBeNull()
+  })
+
   it('disables sending while customer sending is off, and says why', () => {
     store.versions = [DRAFT_V1]
     renderCard()

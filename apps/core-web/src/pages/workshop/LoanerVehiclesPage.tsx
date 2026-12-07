@@ -18,7 +18,6 @@ import {
   useLoanerBookings,
   useLoanerFleet,
   useOverdueLoanerBookings,
-  useReturnLoanerBooking,
   getLoanerBookingCustomerLabel,
   type LoanerBooking,
   type LoanerVehicle,
@@ -53,12 +52,16 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
+import { LoanerDailyRateField } from './LoanerDailyRateField'
+import { LoanerReturnDialog } from './LoanerReturnDialog'
+import { formatLoanerDailyRate } from './loaner-return-cost'
 
 type FleetRow = {
   id: string
   displayName: string
   vehicleLabel: string
   status: LoanerVehicle['status']
+  dailyRate: string
   active: boolean
 }
 
@@ -122,16 +125,11 @@ export default function LoanerVehiclesPage() {
   const [handOverDamageNotes, setHandOverDamageNotes] = useState('')
   const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
 
-  const [returnOdometer, setReturnOdometer] = useState('')
-  const [returnFuel, setReturnFuel] = useState('')
-  const [returnDamageNotes, setReturnDamageNotes] = useState('')
-  const [returnErrors, setReturnErrors] = useState<LoanerProtocolErrors>({})
 
   const createVehicle = useCreateLoanerVehicle()
   const createBooking = useCreateLoanerBooking()
   const cancelBooking = useCancelLoanerBooking()
   const handOver = useHandOverLoanerBooking()
-  const returnLoaner = useReturnLoanerBooking()
 
   const { data: workshopSearchData } = useWorkshopSearch(debouncedVehicleSearch)
   const vehicleSearchResults =
@@ -177,9 +175,10 @@ export default function LoanerVehiclesPage() {
       displayName: vehicle.displayName,
       vehicleLabel: fleetVehicleLabel(vehicle),
       status: vehicle.status,
+      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
       active: vehicle.active,
     }))
-  }, [fleetData])
+  }, [fleetData, t])
 
   const columns: ColumnDef<FleetRow>[] = [
     {
@@ -191,6 +190,10 @@ export default function LoanerVehiclesPage() {
       accessorKey: 'vehicleLabel',
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.vehicle')} />,
+    },
+    {
+      accessorKey: 'dailyRate',
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.cost.dailyRate')} />,
     },
     {
       accessorKey: 'status',
@@ -275,30 +278,6 @@ export default function LoanerVehiclesPage() {
     }
   }
 
-  function validateReturnInputs() {
-    const errors = validateLoanerProtocol({ odometer: returnOdometer, fuel: returnFuel })
-    setReturnErrors(errors)
-    return !hasLoanerProtocolErrors(errors)
-  }
-
-  async function handleReturn() {
-    if (!returnBooking || !validateReturnInputs()) return
-    try {
-      await returnLoaner.mutateAsync({
-        id: returnBooking.id,
-        data: {
-          odometerIn: Number(returnOdometer),
-          fuelIn: Number(returnFuel),
-          damageNotesIn: returnDamageNotes.trim() || undefined,
-        },
-      })
-      toast.success(t('loaner.toast.returnSuccess'))
-      setReturnBooking(null)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.returnFailed')))
-    }
-  }
-
   function openHandOverDialog(booking: LoanerBooking) {
     setHandOverOdometer('')
     setHandOverFuel('')
@@ -309,10 +288,6 @@ export default function LoanerVehiclesPage() {
   }
 
   function openReturnDialog(booking: LoanerBooking) {
-    setReturnOdometer('')
-    setReturnFuel('')
-    setReturnDamageNotes('')
-    setReturnErrors({})
     setReturnBooking(booking)
   }
 
@@ -370,11 +345,12 @@ export default function LoanerVehiclesPage() {
 
       {selectedVehicleId && selectedVehicle ? (
         <Card>
-          <CardHeader className='flex flex-row items-center justify-between space-y-0'>
+          <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-3 space-y-0'>
             <div>
               <CardTitle>{t('loaner.bookingsTitle', { name: selectedVehicle.displayName })}</CardTitle>
               <p className='text-sm text-muted-foreground'>{fleetVehicleLabel(selectedVehicle)}</p>
             </div>
+            <LoanerDailyRateField vehicle={selectedVehicle} />
             <RegistryActionByIdButton
               {...fleetButtonProps}
               actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
@@ -626,46 +602,7 @@ export default function LoanerVehiclesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(returnBooking)} onOpenChange={(open) => !open && setReturnBooking(null)}>
-        <DialogContent className='max-w-lg'>
-          <DialogHeader>
-            <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className='space-y-4'>
-            <LoanerNumberField
-              id='return-odometer'
-              label={t('loaner.odometer')}
-              value={returnOdometer}
-              error={returnErrors.odometer}
-              onChange={setReturnOdometer}
-            />
-            <LoanerNumberField
-              id='return-fuel'
-              label={t('loaner.fuel')}
-              value={returnFuel}
-              error={returnErrors.fuel}
-              onChange={setReturnFuel}
-            />
-            <div className='space-y-2'>
-              <Label htmlFor='return-damage'>{t('loaner.damageIn')}</Label>
-              <textarea
-                id='return-damage'
-                className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                value={returnDamageNotes}
-                onChange={(event) => setReturnDamageNotes(event.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter className='gap-2 sm:gap-0'>
-            <Button variant='outline' onClick={() => setReturnBooking(null)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button className='h-11 px-6 text-base' onClick={handleReturn} disabled={returnLoaner.isPending}>
-              {t('loaner.saveReturn')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LoanerReturnDialog booking={returnBooking} onClose={() => setReturnBooking(null)} />
     </div>
   )
 }

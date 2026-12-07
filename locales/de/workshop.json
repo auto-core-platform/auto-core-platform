@@ -173,6 +173,9 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "loadError": {
+      "title": "Board konnte nicht geladen werden"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
@@ -428,14 +431,30 @@
       "day": "Tag",
       "week": "Woche"
     },
+    "overlap": {
+      "count_one": "{{count}} Überbuchung",
+      "count_other": "{{count}} Überbuchungen",
+      "show": "Anzeigen",
+      "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
+    },
     "grid": {
       "closed": "Geschlossen",
       "closedWithHoliday": "Geschlossen — {{name}}",
       "bay": "Hebebühne",
       "bookSlot": "{{label}} buchen",
+      "past": "Vergangen",
+      "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
-      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen"
+      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "awayLabel": "Abwesend",
+      "mechanicAway": "Abwesend",
+      "affected_one": "{{count}} Auftrag betroffen",
+      "affected_other": "{{count}} Aufträge betroffen",
+      "filterAffected": "Nur betroffene",
+      "filterAll": "Alle anzeigen",
+      "awayRegion": "Abwesenheiten",
+      "conflict": "Außerhalb der Zeiten"
     },
     "page": {
       "title": "Werkstattplaner",
@@ -447,6 +466,7 @@
       "goToSettings": "Zu den Einstellungen",
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
+      "closedDayDrop": "Werkstatt am {{date}} geschlossen",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {
@@ -456,6 +476,8 @@
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
+      "noResults": "Keine Treffer",
+      "customerNoVehicle": "Kein Fahrzeug",
       "bay": "Hebebühne",
       "selectBay": "Hebebühne wählen",
       "mechanicOptional": "Mechaniker (optional)",
@@ -518,6 +540,9 @@
       "searchTote": "Behälter suchen…",
       "searchToteAria": "Behälter suchen",
       "noTote": "Kein Bereitstellungsbehälter gefunden.",
+      "noToteHint": "Behälter unter Einstellungen → Lagerorte anlegen.",
+      "createTote": "Behälter anlegen",
+      "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
@@ -527,6 +552,9 @@
       "colPart": "Teil",
       "colTask": "Aufgabe",
       "colRequired": "Benötigt",
+      "colPicked": "Bereitgelegt",
+      "colOpen": "Offen",
+      "linePicked": "Komplett",
       "colPickQty": "Komm.-Menge",
       "qtyAria": "Menge für {{description}} ({{itemNo}})",
       "noParts": "Keine kommissionierbaren Teile für diesen Auftrag.",
@@ -794,6 +822,14 @@
     "register": "Registrieren",
     "success": "Fahrzeug erfolgreich registriert",
     "error": "Fahrzeug konnte nicht registriert werden",
+    "existingTitle": "Fahrzeug existiert bereits",
+    "existingHintLabel": "Hinweis zum Halterwechsel",
+    "existingHint": "Halter wechseln überschreibt Halter und Kennzeichen ab heute. Der bisherige Halter bleibt im Verlauf. Offene Vorgänge bleiben beim bisherigen Halter.",
+    "existingVehicle": "Fahrzeug",
+    "existingOwner": "Halter",
+    "existingOwnerLine": "Halter: {{name}}",
+    "useExisting": "Dieses Fahrzeug verwenden",
+    "changeOwner": "Halter wechseln",
     "match": {
       "title": "Kunde mit dieser E-Mail vorhanden",
       "useExisting": "Diesen Kunden verwenden",
@@ -1252,7 +1288,14 @@
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
-      "cancelFailed": "Stornieren fehlgeschlagen"
+      "cancelFailed": "Stornieren fehlgeschlagen",
+      "rateSaved": "Tagessatz gespeichert",
+      "rateInvalid": "Ungültiger Tagessatz",
+      "cost": {
+        "amountInvalid": "Ungültiger Kostenbetrag",
+        "reasonRequired": "Grund für abweichende Kosten angeben"
+      },
+      "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
     },
     "fieldError": {
       "odometerRequired": "Kilometerstand fehlt",
@@ -1260,6 +1303,29 @@
       "fuelRequired": "Tankfüllung fehlt",
       "fuelRange": "Tankfüllung: 0–100 %",
       "licenceRequired": "Führerschein muss bestätigt werden"
+    },
+    "cost": {
+      "title": "Kosten",
+      "dailyRate": "Tagessatz",
+      "noRate": "Kein Tagessatz",
+      "days": "Tage (tatsächlich / geplant)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Verspätung",
+      "lateValue": "{{count}} Tag(e)",
+      "fuel": "Tank (Ausgabe → Rückgabe)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Vorschlag",
+      "bearer": "Kostenträger",
+      "amount": "Betrag (€)",
+      "reason": "Grund",
+      "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
+      "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
+      "bearers": {
+        "CUSTOMER": "Kunde",
+        "GOODWILL": "Kulanz (Haus)",
+        "WARRANTY": "Hersteller"
+      },
+      "previewFailed": "Kosten konnten nicht berechnet werden."
     }
   },
   "taskList": {
@@ -1303,6 +1369,7 @@
     "noResults": "Keine passenden Katalogpositionen gefunden.",
     "laborGroup": "Arbeit",
     "partsGroup": "Teile",
+    "freeText": "Freitext, nicht im Lager",
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
@@ -1384,7 +1451,11 @@
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
-    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen)."
+    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "orderClosedNote": {
+      "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
+      "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
+    }
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",
@@ -1956,6 +2027,10 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
+    "candidatesTitle": "Kunde auswählen",
+    "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "candidateBlocked": "Gesperrt",
+    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "accepted": "Anfrage angenommen",
     "rejectTitle": "Anfrage ablehnen?",
@@ -1972,5 +2047,24 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen"
+  },
+  "estimateGate": {
+    "title": "KVA {{number}} nicht freigegeben",
+    "recordApproval": "Freigabe erfassen",
+    "proceedWithoutApproval": "Ohne Freigabe fortfahren",
+    "confirmProceed": "Fortfahren",
+    "cancel": "Abbrechen",
+    "reasonLabel": "Grund",
+    "reasonPlaceholder": "Warum ohne Freigabe?",
+    "status": {
+      "DRAFT": "Entwurf – noch nicht gesendet",
+      "SENT": "Gesendet – Kunde ausstehend",
+      "DECLINED": "Vom Kunden abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    }
+  },
+  "issueConfirm": {
+    "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
+    "recipient": "Empfänger"
   }
 }

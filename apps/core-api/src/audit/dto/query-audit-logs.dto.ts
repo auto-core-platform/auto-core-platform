@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -11,6 +12,14 @@ import {
   Min,
 } from 'class-validator';
 import { AuditLogAction } from '@prisma/client';
+
+export const AUDIT_SORT_FIELDS = [
+  'occurredAt',
+  'action',
+  'entityType',
+  'entityId',
+] as const;
+export type AuditSortField = (typeof AUDIT_SORT_FIELDS)[number];
 
 const DATE_FILTER_PATTERN = /^\d{4}-\d{2}-\d{2}(T.+)?$/;
 const DATE_FILTER_MESSAGE =
@@ -63,7 +72,8 @@ export class QueryAuditLogsDto {
   actorUserId?: string;
 
   @ApiPropertyOptional({
-    description: 'Free-text search across entityId, actorEmail, and requestId',
+    description:
+      'Free-text search across entityType, entityId, actorEmail, and requestId',
   })
   @IsOptional()
   @IsString()
@@ -84,4 +94,20 @@ export class QueryAuditLogsDto {
   @IsISO8601({ strict: true }, { message: DATE_FILTER_MESSAGE })
   @Matches(DATE_FILTER_PATTERN, { message: DATE_FILTER_MESSAGE })
   endDate?: string;
+
+  @ApiPropertyOptional({
+    enum: AUDIT_SORT_FIELDS,
+    description: 'Sort field (default: occurredAt)',
+  })
+  @IsOptional()
+  @IsIn(AUDIT_SORT_FIELDS)
+  sortField?: AuditSortField;
+
+  @ApiPropertyOptional({
+    enum: ['asc', 'desc'],
+    description: 'Sort direction (default: desc)',
+  })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
 }

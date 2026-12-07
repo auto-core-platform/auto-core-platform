@@ -1,0 +1,41 @@
+import {
+  WEBHOOK_EVENT_TYPES,
+  unknownWebhookEventTypes,
+} from './webhook-event-catalog.js';
+
+describe('unknownWebhookEventTypes', () => {
+  it('lists the three domain event types', () => {
+    expect(WEBHOOK_EVENT_TYPES).toEqual([
+      'workshop_order.scheduled.v1',
+      'workshop_estimate.decided.v1',
+      'workshop_order.ready.v1',
+    ]);
+  });
+
+  it('accepts known types and wildcards over known prefixes', () => {
+    expect(
+      unknownWebhookEventTypes([
+        'workshop_order.ready.v1',
+        'workshop_order.*',
+        '*',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('flags typos, invented types and wildcards without a match', () => {
+    expect(
+      unknownWebhookEventTypes([
+        'apointment.created',
+        'appointment.created',
+        'workshop_order.ready',
+        'invoice.*',
+        'workshop_order.ready.v1',
+      ]),
+    ).toEqual([
+      'apointment.created',
+      'appointment.created',
+      'workshop_order.ready',
+      'invoice.*',
+    ]);
+  });
+});

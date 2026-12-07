@@ -173,6 +173,9 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "loadError": {
+      "title": "Could not load board"
+    },
     "reassign": {
       "title": "Reassign",
       "hintAria": "About Reassign",
@@ -428,14 +431,30 @@
       "day": "Day",
       "week": "Week"
     },
+    "overlap": {
+      "count_one": "{{count}} double booking",
+      "count_other": "{{count}} double bookings",
+      "show": "Show",
+      "tooltip": "{{mechanic}} also on {{orders}} at the same time"
+    },
     "grid": {
       "closed": "Closed",
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
       "bookSlot": "Book {{label}}",
+      "past": "Past",
+      "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
-      "moreOrders_other": "Show {{count}} more orders on {{date}}"
+      "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "awayLabel": "Away",
+      "mechanicAway": "Away",
+      "affected_one": "{{count}} order affected",
+      "affected_other": "{{count}} orders affected",
+      "filterAffected": "Affected only",
+      "filterAll": "Show all",
+      "awayRegion": "Absences",
+      "conflict": "Outside hours"
     },
     "page": {
       "title": "Workshop Planner",
@@ -447,6 +466,7 @@
       "goToSettings": "Go to Settings",
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
+      "closedDayDrop": "Workshop closed on {{date}}",
       "rescheduleFailed": "Failed to reschedule workshop order"
     },
     "createSheet": {
@@ -456,6 +476,8 @@
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
+      "noResults": "No results",
+      "customerNoVehicle": "No vehicle",
       "bay": "Bay",
       "selectBay": "Select bay",
       "mechanicOptional": "Mechanic (optional)",
@@ -518,6 +540,9 @@
       "searchTote": "Search tote...",
       "searchToteAria": "Search tote",
       "noTote": "No staging tote found.",
+      "noToteHint": "Create totes in Settings → Storage locations.",
+      "createTote": "Create tote",
+      "noToteNoAccess": "Ask an admin to create totes.",
       "selectedTote": "Selected tote {{code}}",
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
@@ -527,6 +552,9 @@
       "colPart": "Part",
       "colTask": "Task",
       "colRequired": "Required",
+      "colPicked": "Staged",
+      "colOpen": "Open",
+      "linePicked": "Complete",
       "colPickQty": "Pick Qty",
       "qtyAria": "Quantity for {{description}} ({{itemNo}})",
       "noParts": "No pickable parts were found for this workshop order.",
@@ -794,6 +822,14 @@
     "register": "Register",
     "success": "Vehicle registered successfully",
     "error": "Failed to register vehicle",
+    "existingTitle": "Vehicle already exists",
+    "existingHintLabel": "Owner change note",
+    "existingHint": "Changing the owner overwrites owner and plate as of today. The previous owner stays in the history. Open items stay with the previous owner.",
+    "existingVehicle": "Vehicle",
+    "existingOwner": "Owner",
+    "existingOwnerLine": "Owner: {{name}}",
+    "useExisting": "Use this vehicle",
+    "changeOwner": "Change owner",
     "match": {
       "title": "Customer with this email exists",
       "useExisting": "Use this customer",
@@ -1252,7 +1288,14 @@
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
-      "cancelFailed": "Cancellation failed"
+      "cancelFailed": "Cancellation failed",
+      "rateSaved": "Daily rate saved",
+      "rateInvalid": "Invalid daily rate",
+      "cost": {
+        "amountInvalid": "Invalid cost amount",
+        "reasonRequired": "Reason needed for changed cost"
+      },
+      "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
     },
     "fieldError": {
       "odometerRequired": "Odometer missing",
@@ -1260,6 +1303,29 @@
       "fuelRequired": "Fuel level missing",
       "fuelRange": "Fuel level: 0–100%",
       "licenceRequired": "Driver licence must be confirmed"
+    },
+    "cost": {
+      "title": "Cost",
+      "dailyRate": "Daily rate",
+      "noRate": "No daily rate",
+      "days": "Days (actual / planned)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Late",
+      "lateValue": "{{count}} day(s)",
+      "fuel": "Fuel (out → in)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Proposal",
+      "bearer": "Cost bearer",
+      "amount": "Amount (€)",
+      "reason": "Reason",
+      "noOrder": "No order linked: cost is not booked.",
+      "orderInvoiced": "Order already invoiced: cost is not booked.",
+      "bearers": {
+        "CUSTOMER": "Customer",
+        "GOODWILL": "Goodwill (house)",
+        "WARRANTY": "Manufacturer"
+      },
+      "previewFailed": "Cost could not be calculated."
     }
   },
   "taskList": {
@@ -1303,6 +1369,7 @@
     "noResults": "No compatible catalog items found.",
     "laborGroup": "Labor",
     "partsGroup": "Parts",
+    "freeText": "Free text, not in stock",
     "stock": "Stock: {{qty}}",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
@@ -1384,7 +1451,11 @@
       "pdfFailed": "PDF generation failed"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
-    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines)."
+    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "orderClosedNote": {
+      "invoiced": "Order invoiced – estimate can no longer be sent",
+      "completed": "Order completed – estimate can no longer be sent"
+    }
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",
@@ -1956,6 +2027,10 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
+    "candidatesTitle": "Select customer",
+    "candidatesHint": "Same phone number, or same name and plate:",
+    "candidateBlocked": "Blocked",
+    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "accepted": "Request accepted",
     "rejectTitle": "Reject request?",
@@ -1972,5 +2047,24 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed"
+  },
+  "estimateGate": {
+    "title": "Estimate {{number}} not approved",
+    "recordApproval": "Record approval",
+    "proceedWithoutApproval": "Continue without approval",
+    "confirmProceed": "Continue",
+    "cancel": "Cancel",
+    "reasonLabel": "Reason",
+    "reasonPlaceholder": "Why without approval?",
+    "status": {
+      "DRAFT": "Draft – not sent yet",
+      "SENT": "Sent – awaiting customer",
+      "DECLINED": "Declined by the customer",
+      "EXPIRED": "Expired"
+    }
+  },
+  "issueConfirm": {
+    "finalNote": "The invoice number is assigned permanently.",
+    "recipient": "Recipient"
   }
 }
