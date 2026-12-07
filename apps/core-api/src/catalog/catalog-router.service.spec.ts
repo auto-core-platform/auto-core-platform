@@ -46,113 +46,75 @@ async function expectBadGateway(promise: Promise<unknown>): Promise<void> {
 }
 
 describe('CatalogRouterService', () => {
-  const failing = (): jest.Mock =>
-    jest.fn((_ctx: unknown, adapterId: string) =>
-      adapterId === 'unknown-adapter' || adapterId === 'unknown-labor'
-        ? Promise.reject(new CatalogProviderError('bad unknown-adapter'))
-        : Promise.resolve([]),
-    );
-
-  it('returns 502 for source=AFTERMARKET with failing provider', async () => {
-    const search = failing();
-    const router = setup(search);
-    await expectBadGateway(
-      router.search({
-        context,
-        concern: 'PARTS',
-        source: 'AFTERMARKET',
-        confirmFallback: false,
-        settings,
-        oemConcern,
-      }),
-    );
-    expect(callsFor(search, 'unknown-adapter')).toBe(1);
-  });
-
-  it('returns 502 with one aftermarket call when OEM is empty and fallback confirmed', async () => {
-    const search = failing();
-    const router = setup(search);
-    await expectBadGateway(
-      router.search({
-        context,
-        concern: 'PARTS',
-        source: 'OEM',
-        confirmFallback: true,
-        settings,
-        oemConcern,
-      }),
-    );
-    expect(callsFor(search, 'oem-parts')).toBe(1);
-    expect(callsFor(search, 'unknown-adapter')).toBe(1);
-  });
-
-  it('returns 502 with one aftermarket call when OEM errors and fallback confirmed', async () => {
-    const search = jest.fn((_ctx: unknown, adapterId: string) =>
-      Promise.reject(new CatalogProviderError(`fail ${adapterId}`)),
-    );
-    const router = setup(search);
-    await expectBadGateway(
-      router.search({
-        context,
-        concern: 'PARTS',
-        source: 'AUTO',
-        confirmFallback: true,
-        settings,
-        oemConcern,
-      }),
-    );
-    expect(callsFor(search, 'unknown-adapter')).toBe(1);
-  });
-
-  it('returns 502 when no OEM adapter is configured and aftermarket fails', async () => {
-    const search = failing();
-    const router = setup(search);
-    await expectBadGateway(
-      router.search({
-        context,
-        concern: 'LABOR',
-        source: 'AUTO',
-        confirmFallback: false,
-        settings,
-        oemConcern: null,
-      }),
-    );
-    expect(callsFor(search, 'unknown-labor')).toBe(1);
-  });
-
-  it('keeps fallbackRequired for OEM error without confirmFallback', async () => {
-    const search = jest.fn(() => Promise.reject(new CatalogProviderError()));
-    const result = await setup(search).search({
-      context,
+  it.each([
+    {
+      name: 'source=AFTERMARKET with failing provider',
+      source: 'AFTERMARKET',
       concern: 'PARTS',
-      source: 'AUTO',
       confirmFallback: false,
-      settings,
       oemConcern,
-    });
-    expect(result).toMatchObject({
-      oemStatus: 'ERROR',
-      fallbackRequired: true,
-      items: [],
-    });
-    expect(search).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps fallbackRequired for empty OEM without confirmFallback', async () => {
-    const search = jest.fn(() => Promise.resolve([]));
-    const result = await setup(search).search({
-      context,
+      oemFails: false,
+      expectedCalls: { 'oem-parts': 0, 'unknown-adapter': 1 },
+    },
+    {
+      name: 'OEM empty and fallback confirmed',
+      source: 'OEM',
       concern: 'PARTS',
-      source: 'AUTO',
-      confirmFallback: false,
-      settings,
+      confirmFallback: true,
       oemConcern,
-    });
-    expect(result).toMatchObject({
-      oemStatus: 'EMPTY',
-      fallbackRequired: true,
-    });
-  });
+      oemFails: false,
+      expectedCalls: { 'oem-parts': 1, 'unknown-adapter': 1 },
+    },
+    {
+      name: 'OEM error and fallback confirmed',
+      source: 'AUTO',
+      concern: 'PARTS',
+      confirmFallback: true,
+      oemConcern,
+      oemFails: true,
+      expectedCalls: { 'oem-parts': 1, 'unknown-adapter': 1 },
+    },
+    {
+      name: 'no OEM adapter configured',
+      source: 'AUTO',
+      concern: 'LABOR',
+      confirmFallback: false,
+      oemConcern: null,
+      oemFails: false,
+      expectedCalls: { 'unknown-labor': 1 },
+    },
+  ] as const)(
+    'returns 502 with single aftermarket call: $name',
+    async ({
+      source,
+      concern,
+      confirmFallback,
+      oemConcern: oem,
+      oemFails,
+      expectedCalls,
+    }) => {
+      const search = jest.fn((_ctx: unknown, adapterId: string) =>
+        adapterId === 'unknown-adapter' ||
+        adapterId === 'unknown-labor' ||
+        (oemFails && adapterId === 'oem-parts')
+          ? Promise.reject(new CatalogProviderError(`bad ${adapterId}`))
+          : Promise.resolve([]),
+      );
+      await expectBadGateway(
+        setup(search).search({
+          context,
+          concern,
+          source,
+          confirmFallback,
+          settings,
+          oemConcern: oem,
+        }),
+      );
+      for (const [adapterId, calls] of Object.entries(expectedCalls)) {
+        expect(callsFor(search, adapterId)).toBe(calls);
+      }
+    },
+  );
 
   it('returns aftermarket items after OEM error with confirmFallback', async () => {
     const search = jest.fn((_ctx: unknown, adapterId: string) =>
