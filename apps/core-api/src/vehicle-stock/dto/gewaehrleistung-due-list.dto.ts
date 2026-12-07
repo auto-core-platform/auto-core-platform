@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 
 export class GewaehrleistungDueListQueryDto {
@@ -9,6 +10,56 @@ export class GewaehrleistungDueListQueryDto {
   @IsInt()
   @IsIn([30, 60, 90])
   endsWithinDays!: 30 | 60 | 90;
+
+  @ApiPropertyOptional({ enum: ['gewaehrleistung_ends_on'] })
+  @IsOptional()
+  @IsString()
+  sortField?: string;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
+
+  @ApiPropertyOptional({ enum: ['offset', 'cursor'] })
+  @IsOptional()
+  @IsIn(['offset', 'cursor'])
+  pagination?: 'offset' | 'cursor';
+
+  @ApiPropertyOptional({
+    description:
+      'Opaque cursor from meta.nextCursor of the previous cursor page',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cursor mode only. Default 50, maximum 100.',
+  })
+  @IsOptional()
+  @IsString()
+  limit?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  pageSize?: number;
 }
 
 export class GewaehrleistungDueVehicleDto {
@@ -83,4 +134,12 @@ export class GewaehrleistungDueListResponseDto {
 
   @ApiProperty()
   meta!: PaginationMetaDto;
+}
+
+export class GewaehrleistungDueCursorPageResponseDto {
+  @ApiProperty({ type: [GewaehrleistungDueListItemDto] })
+  data!: GewaehrleistungDueListItemDto[];
+
+  @ApiProperty({ type: ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }

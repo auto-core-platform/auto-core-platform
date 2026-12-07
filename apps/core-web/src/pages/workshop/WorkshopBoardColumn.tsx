@@ -9,6 +9,7 @@ import {
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
 } from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
+import { findForeignTaskMechanicNames } from './workshop-board-handover'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
 
 function boardColumnTestId(id: string) {
@@ -24,6 +25,7 @@ export function WorkshopBoardColumn({
   activeId,
   quickAssignTargets,
   pendingMoves,
+  mechanicNameById,
   onQuickAssign,
 }: {
   id: string
@@ -32,6 +34,7 @@ export function WorkshopBoardColumn({
   activeId: string | null
   quickAssignTargets: BoardAssignmentTarget[]
   pendingMoves: PendingBoardMoves
+  mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
 }) {
   const { t } = useTranslation('workshop')
@@ -77,6 +80,7 @@ export function WorkshopBoardColumn({
             isPlaceholder={order.id === activeId}
             isMoving={pendingMoves.has(order.id)}
             quickAssignTargets={quickAssignTargets}
+            taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}
           />
         ))}

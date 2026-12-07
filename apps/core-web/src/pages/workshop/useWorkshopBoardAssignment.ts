@@ -5,13 +5,35 @@ import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import {
   type AssignBoardPayload,
   type BoardAssignmentTarget,
+  type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
-import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
+import type { BoardHandoverRequest } from './BoardHandoverDialog'
+import {
+  BOARD_HANDOVER_CONFIRMATION_CODE,
+  type BoardHandoverMode,
+  findStartedTaskTitles,
+} from './workshop-board-handover'
 
 /** Order id → id of the column it is moving to. The move is server-confirmed, so these stay where they are until the server answers. */
 export type PendingBoardMoves = ReadonlyMap<string, string>
+
+/** What the hook needs to ask before a started order changes hands. Without it every move goes through directly. */
+export interface BoardHandoverContext {
+  orders: readonly BoardOrder[]
+  mechanicNameById: ReadonlyMap<string, string>
+}
+
+interface PendingHandover {
+  orderId: string
+  target: BoardAssignmentTarget | null
+  payload: AssignBoardPayload
+  request: BoardHandoverRequest
+}
+
+const NO_HANDOVER_CONTEXT: BoardHandoverContext = { orders: [], mechanicNameById: new Map() }
 
 function buildBoardAssignPayload(
   orderId: string,
@@ -31,17 +53,31 @@ function getBoardAssignSuccessKey(target: BoardAssignmentTarget | null, viewMode
     : ('board.bayUnassigned' as const)
 }
 
-export function useWorkshopBoardAssignment(viewMode: BoardViewMode) {
+export function useWorkshopBoardAssignment(
+  viewMode: BoardViewMode,
+  context: BoardHandoverContext = NO_HANDOVER_CONTEXT,
+) {
   const { t } = useTranslation('workshop')
   const { mutateAsync } = useAssignBoard()
   const [pendingMoves, setPendingMoves] = React.useState<PendingBoardMoves>(new Map())
+  const [pendingHandover, setPendingHandover] = React.useState<PendingHandover | null>(null)
   const inFlight = React.useRef(new Set<string>())
+  const { orders, mechanicNameById } = context
 
-  const assign = React.useCallback(
-    (orderId: string, target: BoardAssignmentTarget | null) => {
+  const buildHandoverRequest = React.useCallback(
+    (orderId: string, target: BoardAssignmentTarget | null, taskTitles: string[]): BoardHandoverRequest => {
+      const order = orders.find((candidate) => candidate.id === orderId)
+      const fromName = order?.mechanicId ? (mechanicNameById.get(order.mechanicId) ?? null) : null
+      const toName = target ? (mechanicNameById.get(target.id) ?? target.label) : t('board.unassigned')
+      return { fromName, toName, taskTitles }
+    },
+    [mechanicNameById, orders, t],
+  )
+
+  const execute = React.useCallback(
+    (orderId: string, target: BoardAssignmentTarget | null, payload: AssignBoardPayload) => {
       // One move per card at a time: the second drop would be validated against a board the first has not changed yet.
       if (inFlight.current.has(orderId)) return
-      const payload = buildBoardAssignPayload(orderId, target, viewMode)
       const successMessage = t(getBoardAssignSuccessKey(target, viewMode))
 
       inFlight.current.add(orderId)
@@ -52,7 +88,19 @@ export function useWorkshopBoardAssignment(viewMode: BoardViewMode) {
         .then(() => {
           toast.success(successMessage)
         })
-        .catch((error: unknown) => toast.error(getPermissionAwareErrorMessage(error, t('board.assignError'))))
+        .catch((error: unknown) => {
+          // The server knows about open labor time the board data does not show: ask now.
+          if (!payload.handover && getErrorCode(error) === BOARD_HANDOVER_CONFIRMATION_CODE) {
+            setPendingHandover({
+              orderId,
+              target,
+              payload,
+              request: buildHandoverRequest(orderId, target, []),
+            })
+            return
+          }
+          toast.error(getPermissionAwareErrorMessage(error, t('board.assignError')))
+        })
         .finally(() => {
           inFlight.current.delete(orderId)
           setPendingMoves((previous) => {
@@ -62,8 +110,39 @@ export function useWorkshopBoardAssignment(viewMode: BoardViewMode) {
           })
         })
     },
-    [mutateAsync, t, viewMode],
+    [buildHandoverRequest, mutateAsync, t, viewMode],
   )
 
-  return { assign, pendingMoves }
+  const assign = React.useCallback(
+    (orderId: string, target: BoardAssignmentTarget | null) => {
+      const payload = buildBoardAssignPayload(orderId, target, viewMode)
+      const order = orders.find((candidate) => candidate.id === orderId)
+      const taskTitles = findStartedTaskTitles(order, payload)
+      if (taskTitles.length > 0 && !inFlight.current.has(orderId)) {
+        setPendingHandover({ orderId, target, payload, request: buildHandoverRequest(orderId, target, taskTitles) })
+        return
+      }
+      execute(orderId, target, payload)
+    },
+    [buildHandoverRequest, execute, orders, viewMode],
+  )
+
+  const confirmHandover = React.useCallback(
+    (handover: BoardHandoverMode) => {
+      if (!pendingHandover) return
+      setPendingHandover(null)
+      execute(pendingHandover.orderId, pendingHandover.target, { ...pendingHandover.payload, handover })
+    },
+    [execute, pendingHandover],
+  )
+
+  const cancelHandover = React.useCallback(() => setPendingHandover(null), [])
+
+  return {
+    assign,
+    pendingMoves,
+    handoverRequest: pendingHandover?.request ?? null,
+    confirmHandover,
+    cancelHandover,
+  }
 }

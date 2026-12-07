@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -92,6 +92,36 @@ export class BayService {
       throw new NotFoundException(`Bay with ID ${id} not found`);
     }
     return this.mapBay(bay);
+  }
+
+  /** Open orders on the bay, shown before it is deactivated (tenant- and site-scoped). */
+  async getDeactivationImpact(id: string) {
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const existing = await this.prisma.bay.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Bay with ID ${id} not found`);
+    }
+    const openOrders = await this.prisma.workshopOrder.count({
+      where: {
+        bay_id: id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: {
+          in: [
+            WorkshopOrderStatus.SCHEDULED,
+            WorkshopOrderStatus.INTAKE,
+            WorkshopOrderStatus.IN_PROGRESS,
+          ],
+        },
+      },
+    });
+    return { openOrders };
   }
 
   async create(dto: CreateBayDto) {

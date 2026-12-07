@@ -214,6 +214,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningProposalController.proposal': op(
+    'finance.dunning.run',
+    ADMINS,
+    'tenant',
+  ),
   'FinanceController.getRevenueGroups': op(
     'finance.revenue_group.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

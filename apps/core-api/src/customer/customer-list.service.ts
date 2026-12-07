@@ -28,13 +28,7 @@ import {
 } from './customer-list-cursor.js';
 
 import { buildRestrictedWhere } from './customer-legacy-restriction.js';
-
-const CUSTOMER_SEARCH_FIELDS = [
-  'first_name',
-  'last_name',
-  'company_name',
-  'email',
-] as const;
+import { buildCustomerSearchWhere } from './customer-search-where.js';
 
 function buildCustomerListWhere(
   tenantId: string,
@@ -51,12 +45,7 @@ function buildCustomerListWhere(
   }
   return {
     ...base,
-    OR: [
-      ...CUSTOMER_SEARCH_FIELDS.map((field) => ({
-        [field]: { contains: query.search, mode: 'insensitive' as const },
-      })),
-      ...(legacyEntityIds.length ? [{ id: { in: legacyEntityIds } }] : []),
-    ],
+    ...buildCustomerSearchWhere(tenantId, query.search, legacyEntityIds),
   };
 }
 
