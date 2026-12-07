@@ -57624,7 +57624,7 @@
           "token"
         ]
       },
-      "WebhookEndpointResponseDto": {
+      "WebhookEndpointListItemDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -57689,6 +57689,20 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "lastDeliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Time of the most recent successful delivery."
+          },
+          "pendingCount": {
+            "type": "number",
+            "description": "Deliveries waiting for a first or next attempt."
+          },
+          "deadCount": {
+            "type": "number",
+            "description": "Dead-lettered (failed) deliveries."
           }
         },
         "required": [
@@ -57704,7 +57718,10 @@
           "secretRotatedAt",
           "revokedAt",
           "disabledReason",
-          "disabledAt"
+          "disabledAt",
+          "lastDeliveredAt",
+          "pendingCount",
+          "deadCount"
         ]
       },
       "WebhookEndpointListResponseDto": {
@@ -57713,7 +57730,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+              "$ref": "#/components/schemas/WebhookEndpointListItemDto"
             }
           }
         },
@@ -57862,6 +57879,89 @@
           "delivered",
           "outcome",
           "statusCode"
+        ]
+      },
+      "WebhookEndpointResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "disabledReason": {
+            "type": "string",
+            "enum": [
+              "AUTH_FAILURES",
+              "ENDPOINT_GONE",
+              "REPEATED_FAILURES"
+            ],
+            "nullable": true,
+            "description": "Set when the endpoint was switched off automatically."
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt",
+          "disabledReason",
+          "disabledAt"
         ]
       },
       "WebhookDeliveryResponseDto": {

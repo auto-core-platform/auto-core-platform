@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
-  WEBHOOK_DELIVERY_PAGE_SIZE,
   type WebhookDelivery,
   type WebhookDeliveryStatus,
   useReplayWebhookDeliveries,
@@ -20,41 +19,27 @@ const BUTTON_CLASS = 'max-sm:min-h-11'
 const PANEL_LIMIT = 50
 const FILTERS: (WebhookDeliveryStatus | null)[] = [null, 'PENDING', 'DEAD', 'DELIVERED']
 
-function countLabel(list: { data: unknown[]; nextCursor: string | null } | undefined): string {
-  if (!list) return '…'
-  return list.nextCursor ? `${list.data.length}+` : String(list.data.length)
-}
+type DeliveryStats = { lastDeliveredAt: string | null; pendingCount: number; deadCount: number }
 
-/** Row summary: last successful delivery, open and failed deliveries. */
-export function WebhookDeliverySummary({ endpointId }: { endpointId: string }) {
+/** Row summary: last successful delivery; open and failed counts only when above 0. */
+export function WebhookDeliverySummary({ stats }: { stats: DeliveryStats }) {
   const { t } = useTranslation('settings')
-  const delivered = useWebhookDeliveries(endpointId, 'DELIVERED', 1)
-  const dead = useWebhookDeliveries(endpointId, 'DEAD', WEBHOOK_DELIVERY_PAGE_SIZE)
-  const pending = useWebhookDeliveries(endpointId, 'PENDING', WEBHOOK_DELIVERY_PAGE_SIZE)
-
-  if (delivered.error || dead.error || pending.error) {
-    return (
-      <p data-testid='webhook-delivery-summary-error' className='text-xs text-destructive'>
-        {t('webhooks.deliveries.loadFailed')}
-      </p>
-    )
-  }
-  const last = delivered.data?.data[0]?.deliveredAt
-  const failed = dead.data?.data.length ?? 0
 
   return (
     <div data-testid='webhook-delivery-summary' className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground'>
       <span data-testid='webhook-last-delivery'>
-        {delivered.data
-          ? last
-            ? t('webhooks.deliveries.lastDelivered', { time: formatDateTime(last) })
-            : t('webhooks.deliveries.noneDelivered')
-          : '…'}
+        {stats.lastDeliveredAt
+          ? t('webhooks.deliveries.lastDelivered', { time: formatDateTime(stats.lastDeliveredAt) })
+          : t('webhooks.deliveries.noneDelivered')}
       </span>
-      <span data-testid='webhook-pending-count'>{t('webhooks.deliveries.openCount', { count: countLabel(pending.data) })}</span>
-      <span data-testid='webhook-failed-count' className={failed > 0 ? 'font-medium text-destructive' : undefined}>
-        {t('webhooks.deliveries.failedCount', { count: countLabel(dead.data) })}
-      </span>
+      {stats.pendingCount > 0 ? (
+        <span data-testid='webhook-pending-count'>{t('webhooks.deliveries.openCount', { count: stats.pendingCount })}</span>
+      ) : null}
+      {stats.deadCount > 0 ? (
+        <span data-testid='webhook-failed-count' className='font-medium text-destructive'>
+          {t('webhooks.deliveries.failedCount', { count: stats.deadCount })}
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -89,7 +74,9 @@ function useReplayAction(endpointId: string) {
   const run = async (fromSequence: string | null) => {
     try {
       const result = await replay.mutateAsync({ id: endpointId, fromSequence })
-      toast.success(t('webhooks.deliveries.replayed', { count: result.requeued + result.created }))
+      const count = result.requeued + result.created
+      if (count === 0) toast.info(t('webhooks.deliveries.replayedNone'))
+      else toast.success(t('webhooks.deliveries.replayed', { count }))
     } catch (error) {
       toast.error(getErrorMessage(error, t('webhooks.deliveries.replayFailed')))
     }
@@ -98,7 +85,7 @@ function useReplayAction(endpointId: string) {
 }
 
 /** Collapsible delivery list with status filter and "send again" for failed deliveries. */
-export function WebhookDeliveriesPanel({ endpointId, canReplay }: { endpointId: string; canReplay: boolean }) {
+export function WebhookDeliveriesPanel({ endpointId, canReplay, deadCount }: { endpointId: string; canReplay: boolean; deadCount: number }) {
   const { t } = useTranslation('settings')
   const [open, setOpen] = React.useState(false)
   const [filter, setFilter] = React.useState<WebhookDeliveryStatus | null>(null)
@@ -127,7 +114,7 @@ export function WebhookDeliveriesPanel({ endpointId, canReplay }: { endpointId: 
               {t(`webhooks.deliveries.filter.${status ?? 'all'}`)}
             </Button>
           ))}
-          {canReplay ? (
+          {canReplay && deadCount > 0 ? (
             <Button size='sm' className={BUTTON_CLASS} disabled={replay.pending} onClick={() => void replay.run(null)}>
               {t('webhooks.deliveries.replayAll')}
             </Button>
@@ -140,6 +127,9 @@ export function WebhookDeliveriesPanel({ endpointId, canReplay }: { endpointId: 
               {t('webhooks.retry')}
             </Button>
           </div>
+        ) : null}
+        {query.isLoading ? (
+          <p role='status' className='text-sm text-muted-foreground'>{t('webhooks.deliveries.loading')}</p>
         ) : null}
         {!query.isLoading && !query.error && deliveries.length === 0 ? (
           <p data-testid='webhook-deliveries-empty' className='text-sm text-muted-foreground'>{t('webhooks.deliveries.empty')}</p>

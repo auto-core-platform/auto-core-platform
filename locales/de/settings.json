@@ -2097,7 +2097,10 @@
       "moreHint": "Nur die neuesten {{count}} werden angezeigt.",
       "replayFrom": "Ab hier erneut senden",
       "replayAll": "Alle fehlgeschlagenen erneut senden",
-      "replayed": "{{count}} Zustellungen werden erneut gesendet",
+      "replayed_one": "{{count}} Zustellung wird erneut gesendet",
+      "replayed_other": "{{count}} Zustellungen werden erneut gesendet",
+      "replayedNone": "Nichts erneut zu senden (älter als 30 Tage?)",
+      "loading": "Wird geladen…",
       "replayFailed": "Erneut senden fehlgeschlagen",
       "outcome": {
         "HTTP_ERROR": "Fehlerantwort des Ziels",

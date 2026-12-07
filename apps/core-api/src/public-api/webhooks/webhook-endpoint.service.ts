@@ -76,7 +76,30 @@ export class WebhookEndpointService {
       include: CREATOR_INCLUDE,
       orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
     });
-    return { data: rows.map((row) => toResponse(row, now)) };
+    const stats = await this.prisma.webhookDelivery.groupBy({
+      by: ['endpoint_id', 'status'],
+      where: {
+        tenant_id: tenantId,
+        status: { in: ['PENDING', 'DELIVERED', 'DEAD'] },
+      },
+      _count: { _all: true },
+      _max: { delivered_at: true },
+    });
+    return {
+      data: rows.map((row) => {
+        const own = stats.filter((stat) => stat.endpoint_id === row.id);
+        const count = (status: string) =>
+          own.find((stat) => stat.status === status)?._count._all ?? 0;
+        return {
+          ...toResponse(row, now),
+          lastDeliveredAt:
+            own.find((stat) => stat.status === 'DELIVERED')?._max
+              .delivered_at ?? null,
+          pendingCount: count('PENDING'),
+          deadCount: count('DEAD'),
+        };
+      }),
+    };
   }
 
   async create(

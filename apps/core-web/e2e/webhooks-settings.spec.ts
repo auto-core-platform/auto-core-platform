@@ -108,7 +108,16 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[], initialDeliveri
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
     if (path === "/api/webhook-endpoints" && method === "GET") {
-      const body = JSON.stringify({ data: endpoints });
+      const stat = (status: MockDelivery["status"]) => deliveries.filter((row) => row.status === status).length;
+      const lastDelivered = deliveries.filter((row) => row.deliveredAt).map((row) => row.deliveredAt as string).sort().pop() ?? null;
+      const body = JSON.stringify({
+        data: endpoints.map((endpoint) => ({
+          ...endpoint,
+          lastDeliveredAt: lastDelivered,
+          pendingCount: stat("PENDING"),
+          deadCount: stat("DEAD"),
+        })),
+      });
       listBodies.push(body);
       return route.fulfill({ status: 200, contentType: "application/json", body });
     }
@@ -386,12 +395,15 @@ test.describe("Blueprint: webhook settings", () => {
       }
 
       await list.getByRole("button", { name: W.deliveries.replayFrom }).last().click();
+      await expect(page.getByText(W.deliveries.replayed_one.replace("{{count}}", "1"), { exact: true })).toBeVisible();
       await expect.poll(() => replayBodies).toEqual([{ fromSequence: "103" }]);
       await expect(row.getByTestId("webhook-failed-count")).toHaveText(W.deliveries.failedCount.replace("{{count}}", "1"));
 
       await list.getByRole("button", { name: W.deliveries.replayAll }).click();
       await expect.poll(() => replayBodies).toEqual([{ fromSequence: "103" }, { fromSequence: "102" }]);
-      await expect(row.getByTestId("webhook-failed-count")).toHaveText(W.deliveries.failedCount.replace("{{count}}", "0"));
+      await expect(row.getByTestId("webhook-failed-count")).toHaveCount(0);
+      await expect(list.getByRole("button", { name: W.deliveries.replayAll })).toHaveCount(0);
+      await expect(page.getByText(W.deliveries.replayed_other.replace("{{count}}", "1"))).toHaveCount(0);
       await expect(list.getByTestId("webhook-deliveries-empty")).toBeVisible();
       expect(errors).toEqual([]);
       await testInfo.attach(`webhooks-delivery-replayed-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
@@ -404,8 +416,11 @@ test.describe("Blueprint: webhook settings", () => {
     await openSettings(page, "/settings/webhooks");
     const row = page.getByTestId("webhook-row");
     await expect(row.getByTestId("webhook-last-delivery")).toHaveText(W.deliveries.noneDelivered);
+    await expect(row.getByTestId("webhook-pending-count")).toHaveCount(0);
+    await expect(row.getByTestId("webhook-failed-count")).toHaveCount(0);
     await row.getByRole("button", { name: W.deliveries.toggle }).click();
     await expect(row.getByTestId("webhook-deliveries-empty")).toHaveText(W.deliveries.empty);
+    await expect(row.getByRole("button", { name: W.deliveries.replayAll })).toHaveCount(0);
     await testInfo.attach("webhooks-delivery-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
 
     await page.route(/\/api\/webhook-endpoints\/[^/]+\/deliveries/, (route) =>

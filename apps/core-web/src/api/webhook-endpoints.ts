@@ -5,6 +5,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
 export type WebhookEndpoint = components['schemas']['WebhookEndpointResponseDto']
+export type WebhookEndpointListItem = components['schemas']['WebhookEndpointListItemDto']
 export type WebhookEndpointWithSecret = components['schemas']['WebhookEndpointWithSecretResponseDto']
 export type WebhookEndpointList = components['schemas']['WebhookEndpointListResponseDto']
 export type CreateWebhookEndpointPayload = components['schemas']['CreateWebhookEndpointDto']
@@ -102,7 +103,7 @@ export type WebhookDeliveryStatus = WebhookDelivery['status']
 export type WebhookReplayResult = Pick<components['schemas']['WebhookReplayResponseDto'], 'created' | 'requeued'>
 
 /** The API caps a delivery page at 100 rows. */
-export const WEBHOOK_DELIVERY_PAGE_SIZE = 100
+const WEBHOOK_DELIVERY_PAGE_SIZE = 100
 const REPLAY_MAX_ROUNDS = 10
 const DEAD_SCAN_MAX_PAGES = 20
 
@@ -170,6 +171,7 @@ export function useReplayWebhookDeliveries() {
     },
     onSuccess: (_result, { id }) => {
       void queryClient.invalidateQueries({ queryKey: webhookDeliveryKeys.endpoint(id) })
+      void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.list() })
     },
   })
 }

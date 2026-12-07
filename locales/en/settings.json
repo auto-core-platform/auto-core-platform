@@ -2097,7 +2097,10 @@
       "moreHint": "Only the latest {{count}} are shown.",
       "replayFrom": "Resend from here",
       "replayAll": "Resend all failed",
-      "replayed": "{{count}} deliveries queued again",
+      "replayed_one": "{{count}} delivery queued again",
+      "replayed_other": "{{count}} deliveries queued again",
+      "replayedNone": "Nothing to resend (older than 30 days?)",
+      "loading": "Loading…",
       "replayFailed": "Resend failed",
       "outcome": {
         "HTTP_ERROR": "Target returned an error",

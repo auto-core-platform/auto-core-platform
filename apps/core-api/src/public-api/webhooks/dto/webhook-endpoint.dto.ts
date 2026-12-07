@@ -107,9 +107,27 @@ export class WebhookEndpointResponseDto {
   disabledAt!: Date | null;
 }
 
+export class WebhookEndpointListItemDto extends WebhookEndpointResponseDto {
+  @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'Time of the most recent successful delivery.',
+  })
+  lastDeliveredAt!: Date | null;
+
+  @ApiProperty({
+    description: 'Deliveries waiting for a first or next attempt.',
+  })
+  pendingCount!: number;
+
+  @ApiProperty({ description: 'Dead-lettered (failed) deliveries.' })
+  deadCount!: number;
+}
+
 export class WebhookEndpointListResponseDto {
-  @ApiProperty({ type: [WebhookEndpointResponseDto] })
-  data!: WebhookEndpointResponseDto[];
+  @ApiProperty({ type: [WebhookEndpointListItemDto] })
+  data!: WebhookEndpointListItemDto[];
 }
 
 export class WebhookEndpointWithSecretResponseDto extends WebhookEndpointResponseDto {
