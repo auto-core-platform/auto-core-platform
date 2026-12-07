@@ -744,6 +744,7 @@
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": "Warranty claim submission incomplete.",
     "WEBHOOKS_NOT_CONFIGURED": "Webhooks are not configured for this environment.",
     "WEBHOOK_ENDPOINT_REVOKED": "This webhook endpoint has been revoked.",
+    "WEBHOOK_EVENT_TYPE_UNKNOWN": "One or more event types are unknown.",
     "WEBHOOK_URL_NOT_ALLOWED": "The webhook URL must be a public HTTPS address.",
     "WEEKLY_REPORT_RATE_LIMIT": "Weekly report rate limit.",
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.",

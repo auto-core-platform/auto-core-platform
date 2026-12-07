@@ -3043,6 +3043,10 @@
       "public": true,
       "params": []
     },
+    "WEBHOOK_EVENT_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []

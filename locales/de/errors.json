@@ -744,6 +744,7 @@
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": "Einreichung des Garantieantrags unvollständig.",
     "WEBHOOKS_NOT_CONFIGURED": "Webhooks sind für diese Umgebung nicht eingerichtet.",
     "WEBHOOK_ENDPOINT_REVOKED": "Dieser Webhook-Endpunkt wurde widerrufen.",
+    "WEBHOOK_EVENT_TYPE_UNKNOWN": "Mindestens ein Ereignistyp ist unbekannt.",
     "WEBHOOK_URL_NOT_ALLOWED": "Die Webhook-URL muss eine öffentliche HTTPS-Adresse sein.",
     "WEEKLY_REPORT_RATE_LIMIT": "Limit für Wochenbericht erreicht.",
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": "Intervall- und Toleranztabellen folgen WKO-Hinweisseiten; sie sind in diesem Motor nicht einzeln gegen RIS §57a geprüft.",

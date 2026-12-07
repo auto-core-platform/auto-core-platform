@@ -696,7 +696,21 @@
         "saveFailed": "Failed to save holiday"
       }
     },
-    "weekdaysTitle": "Weekdays"
+    "weekdaysTitle": "Weekdays",
+    "impact": {
+      "title_one": "{{count}} appointment affected",
+      "title_other": "{{count}} appointments affected",
+      "reason": {
+        "CLOSED": "Closed",
+        "OUTSIDE_HOURS": "Outside hours"
+      },
+      "more_one": "+ {{count}} more appointment",
+      "more_other": "+ {{count}} more appointments",
+      "cancel": "Cancel",
+      "openPlanner": "Reschedule in planner",
+      "saveAnyway": "Save anyway",
+      "checkFailed": "Could not check the impact on appointments"
+    }
   },
   "labor": {
     "categories": {
@@ -2043,7 +2057,6 @@
       "url": "URL",
       "urlPlaceholder": "https://partner.example.com/hooks",
       "events": "Events (optional)",
-      "eventsPlaceholder": "appointment.created, …",
       "creating": "Creating…",
       "submit": "Create webhook",
       "nameRequired": "Enter a name.",
@@ -2082,6 +2095,23 @@
       "AUTH_FAILURES": "Paused: endpoint rejected our signature",
       "ENDPOINT_GONE": "Paused: endpoint no longer exists",
       "REPEATED_FAILURES": "Paused: repeated delivery failures"
+    },
+    "allEventsHelp": "All current and future events.",
+    "unknownEvents": "Unknown event type: this webhook never receives it.",
+    "eventTypesLoadFailed": "Event list could not be loaded",
+    "eventTypes": {
+      "workshop_order_scheduled_v1": {
+        "name": "Workshop order scheduled",
+        "description": "A workshop order was assigned to a slot."
+      },
+      "workshop_estimate_decided_v1": {
+        "name": "Estimate decided",
+        "description": "A customer accepted or declined an estimate."
+      },
+      "workshop_order_ready_v1": {
+        "name": "Workshop order ready",
+        "description": "A workshop order is ready for pickup."
+      }
     }
   }
 }

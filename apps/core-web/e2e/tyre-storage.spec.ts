@@ -475,6 +475,54 @@ test.describe('Reifenlager', () => {
     })
   })
 
+  test('Auslagern with a thousands separator in the odometer sends the integer (AUT-2090)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const bodies: unknown[] = []
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') { await route.continue(); return }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockTyreSet) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-out'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockTyreSet) })
+    })
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkOut }).click()
+    const odometer = page.getByLabel(DE_INVENTORY.tyreStorage.actionDialog.odometer)
+    const confirm = page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.confirm })
+    await odometer.fill('45,3')
+    await expect(odometer).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByText(DE_INVENTORY.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
+    await expect(confirm).toBeDisabled()
+    await testInfo.attach('aut-2090-odometer-invalid-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await odometer.fill('45,300')
+    await odometer.blur()
+    await expect(odometer).toHaveValue('45.300')
+    await testInfo.attach('aut-2090-odometer-formatted-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.click()
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ odometer: 45300 })
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('replaces the storage rows with the checkout date after Auslagern', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const corePage = new AutoCorePage(page, 'Reifenlager')
