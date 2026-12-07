@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
+import { trackErrors } from "./utils/track-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
 
 /** Webhook endpoints in Settings (AUT-1158): OWNER/ADMIN with public_api_write on; secret shown once. */
@@ -59,6 +60,12 @@ const CATALOG = ["workshop_order.scheduled.v1", "workshop_estimate.decided.v1", 
 
 async function mockWebhooks(page: Page, initial: MockEndpoint[], options: { rejectUnknown?: boolean } = {}) {
   const endpoints = [...initial];
+  // App-shell calls that would otherwise reach the missing dev backend (502) and pollute error tracking.
+  for (const shellPath of ["/api/me/sites", "/api/saved-views"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(shellPath), (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+  }
   await page.route(/\/api\/webhook-event-types(\?.*)?$/, (route) =>
     route.fulfill({
       status: 200,
@@ -258,6 +265,7 @@ test.describe("Blueprint: webhook settings", () => {
     { name: "375", width: 375, height: 812 },
   ]) {
     test(`events are picked from a catalog, no free text (${viewport.name}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await enableFlag(page, "ADMIN", true);
       const { calls } = await mockWebhooks(page, [seeded]);
@@ -295,9 +303,11 @@ test.describe("Blueprint: webhook settings", () => {
       await expect(page.getByRole("dialog", { name: W.secretDialog.createdTitle })).toBeVisible();
       expect(bodies[0]?.eventTypes).toEqual(["workshop_order.ready.v1"]);
       expect(calls).toContainEqual({ method: "POST", path: "/api/webhook-endpoints" });
+      expect(errors).toEqual([]);
     });
 
     test(`an unknown event type from the API shows its error and a stored one is marked (${viewport.name}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await enableFlag(page, "ADMIN", true);
       const stale: MockEndpoint = {
@@ -332,6 +342,11 @@ test.describe("Blueprint: webhook settings", () => {
       await dialog.getByRole("checkbox", { name: new RegExp(W.eventTypes.workshop_order_ready_v1.name) }).click();
       await dialog.getByRole("button", { name: W.createDialog.submit }).click();
       await expect(dialog.getByRole("alert")).toHaveText("Mindestens ein Ereignistyp ist unbekannt.");
+      // Only the intended 400 shows up (plus the browser's matching console line); nothing else fails.
+      expect(errors.filter((entry) => !entry.startsWith("console: Failed to load resource"))).toEqual([
+        expect.stringMatching(/^400: .*\/api\/webhook-endpoints$/),
+      ]);
+      expect(errors.filter((entry) => entry.startsWith("console:"))).toHaveLength(1);
       await testInfo.attach(`webhooks-unknown-error-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",

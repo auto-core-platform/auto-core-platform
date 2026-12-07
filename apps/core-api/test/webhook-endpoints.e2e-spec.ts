@@ -489,7 +489,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
       expect(res.body.eventTypes).toEqual([
         'workshop_order.ready.v1',
         'workshop_estimate.*',
-      ])
+      ]);
       expect(res.body.unknownEventTypes).toEqual([]);
 
       const tenantC = await createTestTenant(prisma, 'webhooks-c');
