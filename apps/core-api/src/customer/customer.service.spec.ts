@@ -154,6 +154,15 @@ describe('CustomerService', () => {
     });
   });
 
+  it('searches plate, VIN, phone and full names like the cursor list', async () => {
+    await service.findAll('W-12345AB');
+
+    const where = JSON.stringify(customer.findMany.mock.calls[0][0].where);
+    expect(where).toContain('"tenant_id":"tenant-1"');
+    expect(where).toContain('"plate_normalized":{"contains":"W12345AB"}');
+    expect(where).toContain('"vehicles":{"some":{"tenant_id":"tenant-1"');
+  });
+
   it('loads legacy customer numbers for the whole page in one lookup', async () => {
     customer.findMany.mockResolvedValue([
       { id: 'customer-1' },
