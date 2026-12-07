@@ -9,6 +9,8 @@ import * as locationsApi from '@/api/locations'
 import * as workshopApi from '@/api/workshop'
 import * as authSessionApi from '@/api/auth-session'
 import { accessForRole } from '@/access/test-access'
+import { toAccess } from '@/access/access'
+import { MemoryRouter } from 'react-router-dom'
 
 const qtyLabel = deWorkshop.pick.drawer.qtyAria
   .replace('{{description}}', 'Air filter')
@@ -17,29 +19,41 @@ const qtyLabel = deWorkshop.pick.drawer.qtyAria
 vi.mock('@/api/locations')
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
+const accessState = vi.hoisted(() => ({ withoutLocationManage: false }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => {
+    const access = accessForRole('SALES')
+    return accessState.withoutLocationManage
+      ? toAccess({
+          permissions: [...access.permissions].filter((p) => p !== 'stock.location.manage'),
+          uiProfile: 'STANDARD',
+          permissionsVersion: 'test-no-location-manage',
+        })
+      : access
+  },
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-function createTask(lineQty: number) {
+function createTask(lineQty: number, pickedQty?: number) {
   return {
     id: 'task-1',
     title: 'Inspect',
     lineItems: [
-      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty },
+      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }) },
     ],
   }
 }
 
-function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS') {
+function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number) {
   return {
     id: 'order-1',
     order_number: 'WO-2026-0001',
     status,
     customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace' },
-    tasks: [createTask(lineQty)],
+    tasks: [createTask(lineQty, pickedQty)],
     staging_location_id: tote,
     stagingLocationId: tote,
   }
@@ -49,6 +63,7 @@ describe('WorkshopOrderPickDrawer', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    accessState.withoutLocationManage = false
 
     mocked(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } })
     mocked(locationsApi.useLocations).mockReturnValue({
@@ -111,6 +126,47 @@ describe('WorkshopOrderPickDrawer', () => {
 
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
     expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+  })
+
+  // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
+  it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1', 2, 'IN_PROGRESS', 1),
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const quantityInput = screen.getByLabelText(qtyLabel)
+    expect(quantityInput).toHaveValue(1)
+    expect(screen.getByRole('columnheader', { name: deWorkshop.pick.drawer.colPicked })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: deWorkshop.pick.drawer.colOpen })).toBeInTheDocument()
+
+    fireEvent.change(quantityInput, { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll }))
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+  })
+
+  it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1', 2, 'IN_PROGRESS', 2),
+      isLoading: false,
+    })
+    const { container } = render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByLabelText(qtyLabel)).not.toBeInTheDocument()
+    expect(container.ownerDocument.querySelector('[data-line-done="true"]')).not.toBeNull()
+    expect(screen.getByRole('img', { name: deWorkshop.pick.drawer.linePicked })).toBeInTheDocument()
+    expect(screen.queryByText(deWorkshop.pick.drawer.linePicked)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll })).toBeDisabled()
+    expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
   })
 
   it('uses the localized pick failure when a mutation throws raw diagnostic text', async () => {
@@ -248,6 +304,34 @@ describe('WorkshopOrderPickDrawer', () => {
 
     const header = within(document.querySelector('[data-pick-drawer-header="true"]') as HTMLElement)
     expect(header.getByText(expectedBadge, { exact: true })).toBeInTheDocument()
+  })
+  describe('empty tote list', () => {
+    const renderEmpty = () => {
+      mocked(locationsApi.useLocations).mockReturnValue({ data: [], isLoading: false })
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('', 2), isLoading: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <MemoryRouter>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      fireEvent.click(screen.getByRole('combobox'))
+    }
+
+    it('explains the next step and links to the location settings', () => {
+      renderEmpty()
+      expect(screen.getByText(deWorkshop.pick.drawer.noTote)).toBeInTheDocument()
+      expect(screen.getByText(deWorkshop.pick.drawer.noToteHint)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: deWorkshop.pick.drawer.createTote })).toHaveAttribute('href', '/settings/locations')
+    })
+
+    it('shows no link without location permission', () => {
+      accessState.withoutLocationManage = true
+      renderEmpty()
+      expect(screen.getByText(deWorkshop.pick.drawer.noToteNoAccess)).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: deWorkshop.pick.drawer.createTote })).not.toBeInTheDocument()
+    })
   })
 })
 

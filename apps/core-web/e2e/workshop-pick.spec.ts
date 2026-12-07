@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_WORKSHOP } from './helpers/de-workshop';
+import { DE_SETTINGS } from './helpers/de-settings';
+import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
+import { trackFlowErrors } from './helpers/flow-errors';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -74,7 +77,53 @@ async function seedWorkshopOrderForPick(page: Page) {
   };
 }
 
-async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123') {
+const pickPart = (id: string, itemNo: string, status: string) => ({
+  id,
+  type: 'PART',
+  catalogItemId: `catalog-${id}`,
+  itemNo,
+  description: itemNo,
+  qty: 2,
+  unitPrice: 10,
+  partExecutionStatus: status,
+});
+
+const pickTask = (lineItems: unknown[]) => [
+  { id: 'task-1', title: 'Service', done: false, status: 'NOT_STARTED', mechanicNotes: '', lineItems },
+];
+
+async function mockQueueOrders(page: Page, orders: unknown[]) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockListResponse(orders as never[])),
+    });
+  });
+}
+
+/** One fully staged order plus one order with a staged and an open line. */
+async function mockMixedQueue(page: Page) {
+  await mockQueueOrders(page, [
+    createMockWorkshopOrder({
+      id: 'ws-done',
+      order_number: 'WO-2026-0003',
+      status: 'IN_PROGRESS',
+      tasks: pickTask([pickPart('l-done', 'BP-1014-ZF', 'STAGED')]),
+    }),
+    createMockWorkshopOrder({
+      id: 'ws-open',
+      order_number: 'WO-2026-0004',
+      status: 'IN_PROGRESS',
+      tasks: pickTask([
+        pickPart('l-staged', 'STAGED-1', 'STAGED'),
+        pickPart('l-open', 'OPEN-1', 'PENDING_PICK'),
+      ]),
+    }),
+  ]);
+}
+
+async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty?: number) {
   const mockedOrder = createMockWorkshopOrder({
     id: orderId,
     order_number: 'WO-2026-0099',
@@ -95,6 +144,7 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123') {
             description: 'Oil Filter',
             qty: 2,
             unitPrice: 19.9,
+            ...(pickedQty === undefined ? {} : { pickedQty }),
           },
         ],
       },
@@ -219,6 +269,67 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(row.getByText('WO-2026-0099', { exact: true })).toBeVisible()
   })
 
+  test('hides fully picked orders from the queue at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockMixedQueue(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    const rows = page.locator('[data-table-row="true"]');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().getByText('WO-2026-0004', { exact: true })).toBeVisible();
+    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
+    await testInfo.attach('pick-queue-only-open-orders-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('counts only open lines in the queue row at desktop width', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockMixedQueue(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    // WO-2026-0004 has one STAGED line (qty 2) and one PENDING_PICK line (qty 2): only the open one counts.
+    const row = page.getByRole('row').filter({ hasText: 'WO-2026-0004' });
+    await expect(row).toHaveCount(1);
+    const cells = row.getByRole('cell');
+    await expect(cells.nth(3)).toHaveText('1');
+    await expect(cells.nth(4)).toHaveText('2');
+    await testInfo.attach('pick-queue-open-line-counts-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows an empty queue when every order is fully picked at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-done',
+        order_number: 'WO-2026-0003',
+        status: 'IN_PROGRESS',
+        tasks: pickTask([pickPart('l-done', 'BP-1014-ZF', 'CONSUMED')]),
+      }),
+    ]);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
+    await testInfo.attach('pick-queue-empty-all-picked-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('should prefill required quantities and restore defaults via Pick All', async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
@@ -270,6 +381,84 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         .locator('[data-pick-drawer-header="true"]')
         .getByRole('button', { name: PICK.drawer.confirm, exact: true }),
     ).toBeVisible();
+  });
+
+  // AUT-2041: partial pick shows picked/open and prefills only the open quantity.
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ] as const) {
+    test(`prefills the open quantity after a partial pick at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', 1);
+      const requestBodies: Array<Record<string, unknown>> = [];
+      await page.route(
+        new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+        async (route) => {
+          requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+          await route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify({ id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'T-1', movedLines: [] }),
+          });
+        },
+      );
+
+      await page.goto('/workshop/pick-list');
+      await page.waitForLoadState('networkidle');
+      await page.getByText(mockedOrder.order_number).first().click();
+
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      const quantityInput = dialog.getByLabel(
+        PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+      );
+      await expect(quantityInput).toHaveValue('1');
+
+      await quantityInput.fill('0');
+      await dialog.getByRole('button', { name: PICK.drawer.pickAll, exact: true }).click();
+      await expect(quantityInput).toHaveValue('1');
+
+      await dialog.getByRole('combobox').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      await testInfo.attach(`pick-drawer-partial-open-qty-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await dialog
+        .locator('[data-pick-drawer-header="true"]')
+        .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+        .click();
+      await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+      expect(requestBodies[0]).toEqual({
+        destinationLocationId: 'loc-tote-001',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      });
+    });
+  }
+
+  test('shows a fully picked line greyed with a check and no input', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', 2);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await expect(dialog.locator('[data-line-done="true"]')).toBeVisible();
+    await expect(dialog.getByRole('img', { name: PICK.drawer.linePicked })).toBeVisible();
+    await expect(dialog.getByText(PICK.drawer.linePicked, { exact: true })).toHaveCount(0);
+    await expect(dialog.locator('input[type="number"]')).toHaveCount(0);
+    await expect(
+      dialog
+        .locator('[data-pick-drawer-header="true"]')
+        .getByRole('button', { name: PICK.drawer.confirm, exact: true }),
+    ).toBeDisabled();
+    await testInfo.attach('pick-drawer-line-complete-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('should handle 409 conflict with refetch and submit normalized payload on retry', async ({ page }) => {
@@ -394,6 +583,85 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(toast).toHaveCSS('opacity', '1');
     await expect(page.getByText('Die Anfrage konnte nicht verarbeitet werden.')).toHaveCount(0);
     await testInfo.attach('pick-drawer-shortage-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('explains the empty tote picker and links to Lagerorte at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    // Registered last, so it wins over the base mock (no staging totes).
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          createMockStorageLocation({ id: 'loc-bin-001', code: 'BIN-001', name: 'Primary Bin 001', type: 'bin' }),
+        ]),
+      });
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+
+    await expect(page.getByText(PICK.drawer.noTote)).toBeVisible();
+    await expect(page.getByText(PICK.drawer.noToteHint)).toBeVisible();
+    const link = page.getByRole('link', { name: PICK.drawer.createTote });
+    await expect(link).toHaveAttribute('href', '/settings/locations');
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await testInfo.attach('pick-drawer-no-tote-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('offers a tote created in Einstellungen → Lagerorte in the pick drawer at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await mockSettingsBootstrap(page);
+    const locations: Array<Record<string, unknown>> = [
+      createMockStorageLocation({ id: 'wh-vie-01', code: 'WH-VIE-01', name: 'Lager Wien', type: 'warehouse' }),
+      createMockStorageLocation({ id: 'loc-bin-001', code: 'BIN-001', name: 'Primary Bin 001', type: 'bin' }),
+    ];
+    // Registered last, so they win over the base mock: in-memory store that POST extends.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations/tree'), (route) =>
+      route.fulfill({ json: locations }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      if (route.request().method() === 'POST') {
+        const created = { id: `loc-${locations.length + 1}`, ...(route.request().postDataJSON() as object) };
+        locations.push(created);
+        return route.fulfill({ status: 201, json: created });
+      }
+      return route.fulfill({ json: locations });
+    });
+
+    const form = DE_SETTINGS.storageLocations.form;
+    await page.goto('/settings/locations');
+    await page.getByLabel(form.name, { exact: true }).fill('Behälter');
+    await page.getByLabel(form.code, { exact: true }).fill('TOTE-001');
+    await page.getByRole('combobox', { name: form.type }).click();
+    await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.staging_tote }).click();
+    await page.getByRole('button', { name: form.submit }).click();
+    await expect(page.getByText('TOTE-001', { exact: true })).toBeVisible();
+    expect(locations.find((entry) => entry.code === 'TOTE-001')).toMatchObject({
+      type: 'staging_tote',
+      parentId: 'wh-vie-01',
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    const option = page.getByRole('option', { name: /TOTE-001 - Behälter/ });
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]')).toContainText('TOTE-001');
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+    await testInfo.attach('pick-drawer-created-tote-selected-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

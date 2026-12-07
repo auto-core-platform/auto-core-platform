@@ -589,6 +589,13 @@
       "serverConfirmedReason": "Marking a reservation as no-show only succeeds while the booking is still reserved, sets NO_SHOW and frees the loaner vehicle on the server."
     },
     {
+      "operationId": "loaner.vehicle.updateRate",
+      "owningHook": "useUpdateLoanerVehicle",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The daily rate drives the loaner cost proposed on return; the server validates write access and the value."
+    },
+    {
       "operationId": "tenant-member.resendInvite",
       "owningHook": "useResendTenantMemberInvite",
       "sourceFile": "api/tenant-members.ts",

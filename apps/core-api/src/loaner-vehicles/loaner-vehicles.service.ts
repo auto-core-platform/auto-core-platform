@@ -4,11 +4,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CostBearer,
   LoanerBookingStatus,
   LoanerVehicle,
   LoanerVehicleStatus,
   Prisma,
+  WorkshopOrderStatus,
 } from '@prisma/client';
+import {
+  buildLoanerFeeLineItemData,
+  LOANER_FEE_DESCRIPTION,
+} from '../workshop/workshop-loaner-fee.helpers.js';
+import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -27,7 +34,12 @@ import type {
 import { getLoanerNow } from './loaner-clock.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import {
+  computeLoanerReturnCost,
+  resolveLoanerFeeLineAmount,
+} from './loaner-return-cost.helpers.js';
+import {
   loanerAlreadyReturnedException,
+  loanerFeeReasonRequiredException,
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
@@ -38,7 +50,11 @@ import {
   loanerVehicleOnLoanException,
   loanerVehicleOverdueException,
 } from './loaner.errors.js';
-import { mapLoanerBooking, mapLoanerVehicle } from './loaner.mapper.js';
+import {
+  mapLoanerBooking,
+  mapLoanerVehicle,
+  type LoanerBookingResponse,
+} from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
 
 const LOANER_VEHICLE_INCLUDE = {
@@ -749,7 +765,16 @@ export class LoanerVehiclesService {
     }
 
     const now = getLoanerNow();
+    const fee = await this.resolveReturnFee(
+      tenantId,
+      siteId,
+      existing,
+      dto,
+      now,
+    );
+
     const updated = await this.prisma.$transaction(async (tx) => {
+      await assertSplitInvoicingAllowedFor(tx, tenantId, [fee.costBearer]);
       const result = await tx.loanerBooking.updateMany({
         where: {
           tenant_id: tenantId,
@@ -763,21 +788,11 @@ export class LoanerVehiclesService {
           odometer_in: dto.odometerIn,
           fuel_in: dto.fuelIn,
           damage_notes_in: dto.damageNotesIn ?? null,
+          ...(fee.notes !== undefined && { notes: fee.notes }),
         },
       });
       if (result.count === 0) {
-        const current = await tx.loanerBooking.findFirst({
-          where: { tenant_id: tenantId, id },
-          select: { status: true },
-        });
-        if (
-          current?.status === LoanerBookingStatus.RETURNED ||
-          current?.status === LoanerBookingStatus.CANCELLED ||
-          current?.status === LoanerBookingStatus.NO_SHOW
-        ) {
-          throw loanerAlreadyReturnedException();
-        }
-        throw loanerReturnBeforeHandoverException();
+        await this.throwReturnNotAllowed(tx, tenantId, id);
       }
 
       const booking = await tx.loanerBooking.findFirstOrThrow({
@@ -790,10 +805,196 @@ export class LoanerVehiclesService {
         siteId,
         booking.loaner_vehicle_id,
       );
-      return booking;
+      const feeOutcome = await this.attachReturnFeeLine(tx, {
+        tenantId,
+        siteId,
+        orderId: booking.workshop_order_id,
+        ...fee,
+      });
+      return { booking, feeOutcome };
     });
 
-    return mapLoanerBooking(updated);
+    return {
+      ...mapLoanerBooking(updated.booking),
+      feeOutcome: updated.feeOutcome,
+    };
+  }
+
+  private async throwReturnNotAllowed(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    id: string,
+  ): Promise<never> {
+    const current = await tx.loanerBooking.findFirst({
+      where: { tenant_id: tenantId, id },
+      select: { status: true },
+    });
+    if (
+      current?.status === LoanerBookingStatus.RETURNED ||
+      current?.status === LoanerBookingStatus.CANCELLED ||
+      current?.status === LoanerBookingStatus.NO_SHOW
+    ) {
+      throw loanerAlreadyReturnedException();
+    }
+    throw loanerReturnBeforeHandoverException();
+  }
+
+  /** Cost, bearer and reason of a return; a reason is required for changed or not customer-paid cost. */
+  private async resolveReturnFee(
+    tenantId: string,
+    siteId: string,
+    booking: {
+      planned_from: Date;
+      planned_to: Date;
+      handed_over_at: Date | null;
+      loaner_vehicle_id: string;
+      notes: string | null;
+    },
+    dto: ReturnLoanerBookingDto,
+    now: Date,
+  ) {
+    const cost = computeLoanerReturnCost({
+      plannedFrom: booking.planned_from,
+      plannedTo: booking.planned_to,
+      handedOverAt: booking.handed_over_at,
+      returnedAt: now,
+      dailyRateCents: await this.findDailyRateCents(
+        tenantId,
+        siteId,
+        booking.loaner_vehicle_id,
+      ),
+    });
+    const costBearer = dto.costBearer ?? CostBearer.CUSTOMER;
+    const feeCents = dto.feeCents ?? cost.suggestedCents;
+    const feeReason = dto.feeReason?.trim() || null;
+    const changed =
+      feeCents !== cost.suggestedCents || costBearer !== CostBearer.CUSTOMER;
+    if (changed && !feeReason) {
+      throw loanerFeeReasonRequiredException();
+    }
+    const notes = feeReason
+      ? [booking.notes, `${LOANER_FEE_DESCRIPTION}: ${feeReason}`]
+          .filter(Boolean)
+          .join('\n')
+      : undefined;
+    return { cost, costBearer, feeCents, feeReason, notes };
+  }
+
+  /** Cost proposal for the return dialog (actual duration up to now). */
+  async getReturnCostPreview(id: string) {
+    await this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    const cost = computeLoanerReturnCost({
+      plannedFrom: booking.planned_from,
+      plannedTo: booking.planned_to,
+      handedOverAt: booking.handed_over_at,
+      returnedAt: getLoanerNow(),
+      dailyRateCents: await this.findDailyRateCents(
+        tenantId,
+        siteId,
+        booking.loaner_vehicle_id,
+      ),
+    });
+    const order = booking.workshop_order_id
+      ? await this.prisma.workshopOrder.findFirst({
+          where: {
+            tenant_id: tenantId,
+            id: booking.workshop_order_id,
+            site_id: siteId,
+          },
+          select: { status: true },
+        })
+      : null;
+    const settings = await this.prisma.financeSettings.findFirst({
+      where: { tenant_id: tenantId },
+      select: { split_invoicing_enabled: true },
+    });
+    return {
+      ...cost,
+      splitInvoicingEnabled: settings?.split_invoicing_enabled === true,
+      fuelOut: booking.fuel_out,
+      workshopOrderId: booking.workshop_order_id,
+      orderInvoiced: order?.status === WorkshopOrderStatus.INVOICED,
+    };
+  }
+
+  private async findDailyRateCents(
+    tenantId: string,
+    siteId: string,
+    loanerVehicleId: string,
+  ): Promise<number | null> {
+    const vehicle = await this.prisma.loanerVehicle.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId, id: loanerVehicleId },
+      select: { daily_rate_cents: true },
+    });
+    return vehicle?.daily_rate_cents ?? null;
+  }
+
+  private async findOrCreateFeeTaskId(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    orderId: string,
+  ): Promise<string> {
+    const task =
+      (await tx.workshopTask.findFirst({
+        where: { tenant_id: tenantId, workshop_order_id: orderId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      })) ??
+      (await tx.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: 'General Service',
+        },
+        select: { id: true },
+      }));
+    return task.id;
+  }
+
+  /** Hangs the loaner cost on the linked order as a FEE line (not on an invoiced order). */
+  private async attachReturnFeeLine(
+    tx: Prisma.TransactionClient,
+    params: {
+      tenantId: string;
+      siteId: string;
+      orderId: string | null;
+      cost: ReturnType<typeof computeLoanerReturnCost>;
+      feeCents: number;
+      costBearer: CostBearer;
+      feeReason: string | null;
+    },
+  ): Promise<NonNullable<LoanerBookingResponse['feeOutcome']>> {
+    const { tenantId, orderId, cost, feeCents, costBearer, feeReason } = params;
+    if (!orderId) return 'NO_ORDER';
+    if (feeCents === 0) return 'NOT_CHARGED';
+    const order = await tx.workshopOrder.findFirst({
+      where: { tenant_id: tenantId, id: orderId, site_id: params.siteId },
+      select: { status: true },
+    });
+    if (!order) return 'NO_ORDER';
+    if (order.status === WorkshopOrderStatus.INVOICED) return 'ORDER_INVOICED';
+
+    const taskId = await this.findOrCreateFeeTaskId(tx, tenantId, orderId);
+    const line = buildLoanerFeeLineItemData({
+      tenantId,
+      workshopTaskId: taskId,
+      ...resolveLoanerFeeLineAmount(cost, feeCents),
+    });
+    await tx.workshopTaskLineItem.create({
+      data: {
+        ...line,
+        cost_bearer: costBearer,
+        customer_share_pct:
+          costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0),
+        fitment_notes: feeReason,
+      },
+    });
+    return 'ATTACHED';
   }
 
   /** Handed-over loaners whose planned return has passed. */

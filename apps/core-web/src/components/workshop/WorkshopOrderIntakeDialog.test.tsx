@@ -4,6 +4,7 @@ import * as workshopApi from '@/api/workshop'
 import * as vehiclesApi from '@/api/vehicles'
 import { toast } from 'sonner'
 import { WorkshopOrderIntakeDialog } from './WorkshopOrderIntakeDialog'
+import { createHttpError } from '@/lib/error-utils'
 import { deWorkshop } from '@/test/de-workshop'
 
 const oi = deWorkshop.orderIntake
@@ -254,6 +255,37 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(register).toHaveBeenCalledTimes(1)
     expect(createOrder).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('continues with the vehicle behind a known VIN once and does not preselect it on reopen', async () => {
+    const golf = vi.mocked(vehiclesApi.useVehicle)('vehicle-1').data
+    vi.mocked(vehiclesApi.useVehicle).mockImplementation(
+      (id: string) => ({ data: id === 'vehicle-1' ? golf : undefined }) as never,
+    )
+    const register = vi.fn().mockRejectedValue(
+      createHttpError('x', 409, { code: 'VEHICLE_ALREADY_EXISTS', vehicleId: 'vehicle-1', plate: 'W-12345AB', make: 'VW', model: 'Golf VII' }),
+    )
+    vi.mocked(workshopApi.useRegisterIntake).mockReturnValue({ mutateAsync: register, isPending: false } as never)
+    const { rerender } = render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.change(await screen.findByPlaceholderText(oi.vinPlaceholder), { target: { value: 'VWZZZ12345678901' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+    fireEvent.change(screen.getByPlaceholderText(oi.firstName), { target: { value: 'Pilot' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.lastName), { target: { value: 'Customer' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(screen.getByPlaceholderText(oi.searchPlaceholder)).toHaveValue('W-12345AB'))
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    rerender(<WorkshopOrderIntakeDialog open={false} onOpenChange={vi.fn()} />)
+    rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    expect(await screen.findByPlaceholderText(oi.searchPlaceholder)).toHaveValue('')
   })
 
   it('shows the reference id when order creation fails with a server error', async () => {

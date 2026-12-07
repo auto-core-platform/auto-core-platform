@@ -21,6 +21,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'WorkshopHolidayController.previewCalendarImpact': op(
+    'workshop.holiday.manage',
+    ADMINS,
+    'site',
+  ),
   'WorkshopHolidayController.importHolidays': op(
     'workshop.holiday.manage',
     ADMINS,
@@ -477,6 +482,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['employee_identity', 'business_state'],
   ),
   'LoanerBookingsController.returnBooking': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['employee_identity', 'business_state'],
+  ),
+  'LoanerBookingsController.returnCostPreview': op(
     'loaner.booking.return',
     BACK_OFFICE,
     'site',

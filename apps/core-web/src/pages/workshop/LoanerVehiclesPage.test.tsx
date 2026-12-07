@@ -99,7 +99,20 @@ const handedOverBooking = {
   driverLicenceChecked: true,
 }
 
+const returnCostPreview = {
+  dailyRateCents: 3900,
+  plannedDays: 2,
+  actualDays: 3,
+  lateDays: 1,
+  suggestedCents: 11700,
+  fuelOut: 80,
+  workshopOrderId: 'order-1',
+  orderInvoiced: false,
+  splitInvoicingEnabled: true,
+}
+
 describe('LoanerVehiclesPage', () => {
+  const updateVehicleMutate = vi.fn()
   const createBookingMutate = vi.fn()
   const handOverMutate = vi.fn()
   const returnMutate = vi.fn()
@@ -110,6 +123,7 @@ describe('LoanerVehiclesPage', () => {
     createBookingMutate.mockResolvedValue({})
     handOverMutate.mockResolvedValue({})
     returnMutate.mockResolvedValue({})
+    updateVehicleMutate.mockResolvedValue({})
 
     vi.mocked(workshopApi.useWorkshopSearch).mockReturnValue({
       data: { data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 0, totalPages: 0 } },
@@ -164,6 +178,15 @@ describe('LoanerVehiclesPage', () => {
       mutateAsync: handOverMutate,
       isPending: false,
     } as unknown as ReturnType<typeof loanerApi.useHandOverLoanerBooking>)
+
+    vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
+      data: returnCostPreview,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
+
+    vi.mocked(loanerApi.useUpdateLoanerVehicle).mockReturnValue({
+      mutateAsync: updateVehicleMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof loanerApi.useUpdateLoanerVehicle>)
 
     vi.mocked(loanerApi.useReturnLoanerBooking).mockReturnValue({
       mutateAsync: returnMutate,
@@ -297,6 +320,101 @@ describe('LoanerVehiclesPage', () => {
           fuelIn: 60,
         }),
       })
+    })
+  })
+
+  function openReturnDialog() {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [handedOverBooking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe' }))
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12100' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '20' } })
+  }
+
+  it('WHEN a loaner is returned THEN the cost proposal by actual duration is sent', async () => {
+    openReturnDialog()
+
+    const breakdown = screen.getByTestId('loaner-cost-breakdown')
+    expect(breakdown).toHaveTextContent('3 / 2')
+    expect(breakdown).toHaveTextContent('80 % → 20 %')
+    expect(screen.getByLabelText('Betrag (€)')).toHaveValue('117.00')
+    expect(screen.queryByLabelText('Grund')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    await waitFor(() => {
+      expect(returnMutate).toHaveBeenCalledWith({
+        id: 'booking-handed',
+        data: expect.objectContaining({ costBearer: 'CUSTOMER' }),
+      })
+    })
+    expect(returnMutate.mock.calls[0][0].data.feeCents).toBeUndefined()
+  })
+
+  it('WHEN the cost is set to 0 THEN a reason is required before saving', async () => {
+    const { toast } = await import('sonner')
+    openReturnDialog()
+
+    fireEvent.change(screen.getByLabelText('Betrag (€)'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    expect(toast.error).toHaveBeenCalledWith('Grund für abweichende Kosten angeben')
+    expect(returnMutate).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Grund'), { target: { value: 'Kulanz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+    await waitFor(() => {
+      expect(returnMutate).toHaveBeenCalledWith({
+        id: 'booking-handed',
+        data: expect.objectContaining({ feeCents: 0, feeReason: 'Kulanz' }),
+      })
+    })
+  })
+
+  it('WHEN split invoicing is off THEN goodwill and manufacturer are not offered', () => {
+    vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
+      data: { ...returnCostPreview, splitInvoicingEnabled: false },
+    } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
+    openReturnDialog()
+    fireEvent.click(screen.getByLabelText('Kostenträger'))
+    expect(screen.getByRole('option', { name: 'Kunde' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Kulanz/ })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the cost preview fails THEN saving is blocked with a message', () => {
+    vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
+      data: undefined,
+      isError: true,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
+    openReturnDialog()
+    expect(screen.getByText('Kosten konnten nicht berechnet werden.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Rückgabe speichern' })).toBeDisabled()
+  })
+
+  it('WHEN no order is linked THEN the dialog says the cost is not booked', () => {
+    vi.mocked(loanerApi.useLoanerReturnCostPreview).mockReturnValue({
+      data: { ...returnCostPreview, workshopOrderId: null },
+    } as unknown as ReturnType<typeof loanerApi.useLoanerReturnCostPreview>)
+    openReturnDialog()
+    expect(screen.getByText('Kein Auftrag verknüpft: Kosten werden nicht gebucht.')).toBeInTheDocument()
+  })
+
+  it('WHEN a vehicle is selected THEN the daily rate is visible and can be saved', async () => {
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents: 3900 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+
+    expect(screen.getAllByText(/39,00/).length).toBeGreaterThan(0)
+    const input = screen.getByLabelText('Tagessatz')
+    expect(input).toHaveValue('39.00')
+    fireEvent.change(input, { target: { value: '45' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => {
+      expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 4500 } })
     })
   })
 

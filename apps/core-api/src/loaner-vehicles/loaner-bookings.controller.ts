@@ -22,6 +22,7 @@ import {
   LoanerBookingListResponseDto,
   LoanerBookingResponseDto,
   LoanerOverdueQueryDto,
+  LoanerReturnCostPreviewDto,
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
@@ -99,6 +100,12 @@ export class LoanerBookingsController {
     @Body() dto: HandOverLoanerBookingDto,
   ) {
     return this.loanerService.handOverBooking(id, dto);
+  }
+
+  @Get(':id/return-cost-preview')
+  @ApiOkResponse({ type: LoanerReturnCostPreviewDto })
+  returnCostPreview(@Param('id', ParseUUIDPipe) id: string) {
+    return this.loanerService.getReturnCostPreview(id);
   }
 
   @Post(':id/return')

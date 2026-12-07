@@ -2,9 +2,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import type { WorkshopOrder } from "@/api/types";
+import { getPickDrawerLines, getTotalOpenQuantity } from "./pick-quantities";
 import {
   PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES,
+  getOpenPickPartLines,
   getRequiredPartLines,
+  hasOpenPickQuantity,
   getWorkshopCustomerDisplayName,
   isWorkshopOrderPickEligible,
 } from "./pick-utils";
@@ -182,5 +185,85 @@ describe("pick-utils", () => {
     expect(lines.map((line) => line.workshopTaskLineItemId)).toEqual([
       "line-catalog",
     ]);
+  });
+
+  it("derives picked and open quantities from pickedQty (AUT-2041)", () => {
+    const part = (id: string, qty: number, pickedQty?: number) => ({
+      id,
+      type: "PART" as const,
+      catalogItemId: `c-${id}`,
+      itemNo: id,
+      description: id,
+      qty,
+      unitPrice: 1,
+      pickedQty,
+    });
+    const order = createWorkshopOrder({
+      tasks: [
+        {
+          id: "task-1",
+          title: "Brakes",
+          lineItems: [part("l1", 2, 1), part("l2", 2), part("l3", 2, 3)],
+        },
+      ],
+    } as Partial<WorkshopOrder>);
+
+    const lines = getPickDrawerLines(order);
+    expect(lines.map((l) => [l.pickedQuantity, l.openQuantity])).toEqual([
+      [1, 1],
+      [0, 2],
+      [3, 0],
+    ]);
+    expect(getTotalOpenQuantity(lines)).toBe(3);
+  });
+
+  // AUT-2042: fully picked / issued / cancelled lines must not keep an order in the queue.
+  type PartStatus = NonNullable<
+    NonNullable<WorkshopOrder["tasks"]>[number]["lineItems"]
+  >[number]["partExecutionStatus"];
+
+  describe("open pick quantity (AUT-2042)", () => {
+    const orderWith = (statuses: PartStatus[]) =>
+      createWorkshopOrder({
+        status: "IN_PROGRESS",
+        tasks: [
+          {
+            id: "task-1",
+            title: "Inspect",
+            lineItemsVersion: 0,
+            status: "IN_PROGRESS",
+            done: false,
+            lineItems: statuses.map((partExecutionStatus, index) => ({
+              id: `line-${index}`,
+              type: "PART" as const,
+              catalogItemId: `catalog-${index}`,
+              itemNo: `PART-${index}`,
+              description: `Part ${index}`,
+              qty: 2,
+              unitPrice: 10,
+              partExecutionStatus,
+            })),
+          },
+        ],
+      });
+
+    it("drops an order whose lines are all STAGED, CONSUMED or CANCELLED", () => {
+      expect(hasOpenPickQuantity(orderWith(["STAGED"]))).toBe(false);
+      expect(hasOpenPickQuantity(orderWith(["STAGED", "CONSUMED", "CANCELLED"]))).toBe(false);
+    });
+
+    it("keeps an order with a PENDING_PICK or unset line and counts only open lines", () => {
+      expect(hasOpenPickQuantity(orderWith(["PENDING_PICK"]))).toBe(true);
+      expect(hasOpenPickQuantity(orderWith([null]))).toBe(true);
+
+      const open = getOpenPickPartLines(orderWith(["STAGED", "PENDING_PICK", "CANCELLED"]));
+      expect(open.map((line) => line.workshopTaskLineItemId)).toEqual(["line-1"]);
+    });
+
+    it("still requires an eligible order status", () => {
+      expect(
+        hasOpenPickQuantity({ ...orderWith(["PENDING_PICK"]), status: "COMPLETED" }),
+      ).toBe(false);
+    });
   });
 });
