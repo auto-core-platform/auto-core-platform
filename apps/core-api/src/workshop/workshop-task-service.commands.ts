@@ -127,6 +127,7 @@ export async function runWorkshopTaskUpdate(
 ) {
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Updating workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
+  const authUser = deps.tenantContext.getAuthenticatedUser?.();
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
     let outboxId: string | null = null;
     await executeTaskUpdateTransaction({
@@ -136,6 +137,11 @@ export async function runWorkshopTaskUpdate(
       orderId,
       taskId,
       dto,
+      actor: {
+        userId: authUser?.userId,
+        email: authUser?.email,
+        role: authUser?.role,
+      },
       applyDerivedStatus: async (t, ten, ord, next) => {
         const outcome = await applyDerivedOrderStatus(deps, {
           tx: t,

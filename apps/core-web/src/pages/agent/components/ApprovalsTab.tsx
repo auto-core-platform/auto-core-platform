@@ -96,6 +96,7 @@ export function ApprovalsTab({
   const isError = pendingOnly ? triageError : proposalsError
 
   const refetch = () => {
+    batch.resetFailures()
     void refetchProposals()
     if (pendingOnly) {
       void refetchTriage()
