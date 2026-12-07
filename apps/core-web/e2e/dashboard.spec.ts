@@ -77,15 +77,9 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 
   test('shows empty state when no widgets are saved', async ({ page }) => {
-    // Clear any stale localStorage before navigating
-    await page.addInitScript(() => {
-      // Remove all dashboard widget keys
-      for (const key of Object.keys(window.localStorage)) {
-        if (key.startsWith('acp:dashboard-widgets:')) {
-          window.localStorage.removeItem(key);
-        }
-      }
-    });
+    // A user who removed every widget keeps an empty dashboard (no role defaults are put back in).
+    await seedWidgetsForApp(page, []);
+    await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
 
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');

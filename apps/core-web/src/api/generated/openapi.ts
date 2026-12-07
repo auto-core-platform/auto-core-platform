@@ -23366,12 +23366,18 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Free-text search term for order number, customer, plate, or vehicle */
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23430,8 +23436,14 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
             };

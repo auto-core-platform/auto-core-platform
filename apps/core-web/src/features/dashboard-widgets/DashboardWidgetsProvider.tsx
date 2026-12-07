@@ -11,6 +11,8 @@ type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
   addWidget: (input: CreateDashboardWidgetInput) => void
   removeWidget: (id: string) => void
+  /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
+  storageKey: string
 }
 
 const DashboardWidgetsContext = React.createContext<DashboardWidgetsContextValue | null>(null)
@@ -93,8 +95,9 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
       widgets,
       addWidget,
       removeWidget,
+      storageKey,
     }),
-    [widgets, addWidget, removeWidget],
+    [widgets, addWidget, removeWidget, storageKey],
   )
 
   return <DashboardWidgetsContext.Provider value={value}>{children}</DashboardWidgetsContext.Provider>

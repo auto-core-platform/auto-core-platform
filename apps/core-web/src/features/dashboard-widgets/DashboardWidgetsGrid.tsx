@@ -1,13 +1,18 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
+import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { AddWidgetSourceDialog } from '@/features/dashboard-widgets/AddWidgetSourceDialog'
+import { defaultsMarkerKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
   fetchWidgetRows,
@@ -20,6 +25,7 @@ import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/das
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
@@ -136,24 +142,59 @@ function DashboardWidgetCard({
 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
-  const { widgets, removeWidget } = useDashboardWidgets()
+  const { t: tw } = useTranslation('workshop')
+  const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
+  const { widgets, removeWidget, addWidget, storageKey } = useDashboardWidgets()
+  const access = useAccess()
+  const markerKey = defaultsMarkerKey(storageKey)
+  const [defaultsPending] = useState(() => window.localStorage.getItem(markerKey) === null)
+  const [startedEmpty] = useState(widgets.length === 0)
+  const seeded = useRef(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
+  useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
 
+  // First visit (no marker yet): role defaults for an empty dashboard, once the permissions are known. Existing
+  // users with a stored empty list get them once too; whoever then removes every widget keeps an empty dashboard.
+  useEffect(() => {
+    if (!defaultsPending || !access.ready || seeded.current) return
+    seeded.current = true
+    window.localStorage.setItem(markerKey, '1')
+    if (!startedEmpty) return
+    // `addWidget` prepends, so the defaults go in reversed to keep the template order.
+    defaultWidgetsForAccess(access).reverse().forEach(addWidget)
+  }, [defaultsPending, startedEmpty, markerKey, access, addWidget])
+
+  // The default widget titles live in the lazy workshop bundle.
+  if (bundleStatus !== 'ready') return null
+
+  const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
+
   if (widgets.length === 0) {
     return (
+      <>
       <Card>
         <CardContent className="pt-6">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
-            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
+              <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
+            </div>
+            <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={() => setPickerOpen(true)}>
+              {tw('dashboard.addWidget')}
+            </Button>
           </div>
         </CardContent>
       </Card>
+      {picker}
+      </>
     )
   }
 
   return (
+    <>
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
       {visibleWidgets.map((widget) => {
         const source = sourcesByKey[widget.sourceKey]
@@ -183,5 +224,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         return <DashboardWidgetCard key={widget.id} widget={widget} source={source} onRemove={() => removeWidget(widget.id)} />
       })}
     </div>
+    {picker}
+    </>
   )
 }
