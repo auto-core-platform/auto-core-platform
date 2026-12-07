@@ -1,0 +1,73 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { WidgetBody } from './DashboardWidgetBodies'
+import { dashboardWidgetSourcesByKey } from './sources'
+import { formatFieldValue } from './utils'
+import type { DashboardWidget } from './types'
+
+registerGermanUiForTests()
+
+afterEach(cleanup)
+
+/** Wire value and the label the source list shows for it (DE), per source with an enum field. */
+const ENUM_CASES = [
+  { sourceKey: 'workshop-orders', field: 'status', raw: 'INTAKE', label: 'Annahme' },
+  { sourceKey: 'sales-orders', field: 'status', raw: 'CONFIRMED', label: 'Bestätigt' },
+  { sourceKey: 'purchase-bills', field: 'status', raw: 'PAID', label: 'Bezahlt' },
+  { sourceKey: 'purchase-orders', field: 'status', raw: 'RECEIVED', label: 'Empfangen' },
+  { sourceKey: 'inventory', field: 'status', raw: 'IN_STOCK', label: 'Auf Lager' },
+  { sourceKey: 'pickerl-due', field: 'status', raw: 'DUE_SOON', label: 'Bald fällig' },
+  { sourceKey: 'customers', field: 'type', raw: 'PRIVATE', label: 'Privat' },
+] as const
+
+function widgetFor(sourceKey: string): DashboardWidget {
+  return {
+    id: 'w',
+    name: 'W',
+    sourceKey,
+    sourceLabel: sourceKey,
+    href: '/x',
+    displayType: 'list',
+    createdAt: '2026-10-01T00:00:00.000Z',
+  }
+}
+
+describe('dashboard widget enum labels (AUT-1254)', () => {
+  it('covers every source that has an enum field', () => {
+    const withEnum = Object.values(dashboardWidgetSourcesByKey)
+      .filter((source) => source.fields.some((field) => field.enumFormat))
+      .map((source) => source.sourceKey)
+    expect(withEnum.sort()).toEqual(ENUM_CASES.map((c) => c.sourceKey).sort())
+  })
+
+  it.each(ENUM_CASES)('WHEN $sourceKey has $raw THEN the label is "$label" (donut legend, tooltip and group name)', ({ sourceKey, field, raw, label }) => {
+    const text = formatFieldValue(raw, dashboardWidgetSourcesByKey[sourceKey], field)
+    expect(text).toBe(label)
+  })
+
+  it.each(ENUM_CASES.filter((c) => dashboardWidgetSourcesByKey[c.sourceKey].listPreviewFields.includes(c.field)))('WHEN $sourceKey lists $raw THEN the list preview shows "$label", not the code', ({ sourceKey, field, raw, label }) => {
+    const source = dashboardWidgetSourcesByKey[sourceKey]
+    render(
+      <MemoryRouter>
+        <WidgetBody widget={widgetFor(sourceKey)} source={source} data={{ rows: [{ [field]: raw }], total: 1, fetchedCount: 1, hasClientFilters: false }} />
+      </MemoryRouter>,
+    )
+    const text = screen.getByRole('listitem').textContent ?? ''
+    expect(text).toContain(label)
+    expect(text).not.toContain(raw)
+  })
+
+  it('WHEN a status code is unknown or empty THEN no raw code and no crash', () => {
+    const source = dashboardWidgetSourcesByKey['workshop-orders']
+    expect(formatFieldValue('SOME_NEW_CODE', source, 'status')).not.toContain('SOME_NEW_CODE')
+    expect(formatFieldValue(undefined, source, 'status')).toBe('')
+  })
+
+  it('WHEN a field is not an enum THEN the value stays as sent', () => {
+    const source = dashboardWidgetSourcesByKey['workshop-orders']
+    expect(formatFieldValue('WO-2026-0003', source, 'order_number')).toBe('WO-2026-0003')
+  })
+})

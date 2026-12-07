@@ -1,5 +1,7 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+import { formatStatusLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
+import type { DashboardWidgetEnumFormat, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 
 export function getValueByPath(record: unknown, path: string): unknown {
   if (!record || typeof record !== 'object') return undefined
@@ -17,6 +19,14 @@ export function stringifyValue(value: unknown): string {
   if (Array.isArray(value)) return value.map((entry) => stringifyValue(entry)).join(', ')
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
+}
+
+/** Display text of a field value: enum codes get the label the source list shows, everything else is stringified. */
+export function formatFieldValue(value: unknown, source: DashboardWidgetTableSource, fieldKey: string): string {
+  const text = stringifyValue(value)
+  const format: DashboardWidgetEnumFormat | undefined = source.fields.find((field) => field.key === fieldKey)?.enumFormat
+  if (!text || !format) return text
+  return format === 'status' ? formatStatusLabel(text) : translateEnum('customerType', text)
 }
 
 export function toNumber(value: unknown): number {

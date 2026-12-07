@@ -544,5 +544,9 @@
     "OPEN": "Offen",
     "DONE": "Erledigt",
     "DISMISSED": "Verworfen"
+  },
+  "customerType": {
+    "PRIVATE": "Privat",
+    "COMPANY": "Unternehmen"
   }
 }
