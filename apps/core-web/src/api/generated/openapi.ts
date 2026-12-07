@@ -6047,6 +6047,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/posting-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview what posting would book now (read-only) */
+        get: operations["InventoryCountController_postingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -9507,6 +9524,8 @@ export interface components {
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
+            /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -10914,6 +10933,14 @@ export interface components {
             year: number;
             plate?: string;
         };
+        PlannerBookingWarningDto: {
+            /** @enum {string} */
+            type: "MECHANIC_OVERLAP";
+            /** @description Other order the mechanic is booked on. */
+            orderId: string;
+            orderNumber: string;
+            mechanicName: string;
+        };
         /** @enum {string} */
         TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         PlannerTyreSetDto: {
@@ -10939,6 +10966,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
+            warnings?: components["schemas"]["PlannerBookingWarningDto"][];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
@@ -11659,6 +11688,8 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -11700,6 +11731,11 @@ export interface components {
             grossUnitPrice?: number | null;
             /** Format: uuid */
             laborOperationId?: string;
+            /**
+             * Format: uuid
+             * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
+             */
+            catalogItemId?: string;
             standardAw?: number;
             actualHours?: number;
             internalCostRate?: number;
@@ -13968,6 +14004,11 @@ export interface components {
         CatalogPartSearchItemDto: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: uuid
+             * @description Stock item id when the hit is a stock item; null for a master-part hit (free text when added).
+             */
+            catalogItemId: string | null;
             supplierPartNumber: string;
             oemNumber: string | null;
             description: string;
@@ -15328,10 +15369,19 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
+            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            onHandAtCount?: string | null;
+            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            bookingDifference?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -15388,6 +15438,19 @@ export interface components {
             quantity: number;
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
+        };
+        CompleteInventoryCountDto: {
+            /**
+             * @description Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused.
+             * @default false
+             */
+            uncountedAsZero: boolean;
+        };
+        InventoryCountPostingPreviewDto: {
+            /** @description Lines posting would book an adjustment for. */
+            positionCount: number;
+            /** @description Value of those differences at cost price. */
+            totalValue: string;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -16304,6 +16367,10 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
+            recordedEvaluation?: {
+                [key: string]: components["schemas"]["TyreEvaluationResponseDto"];
+            } | null;
             /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
             nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
@@ -18724,8 +18791,12 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
                 search?: string;
+                /** @description Sort direction (default: desc) */
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field (default: occurredAt) */
+                sortField?: "occurredAt" | "action" | "entityType" | "entityId";
                 /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
@@ -29748,7 +29819,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -29756,6 +29831,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_postingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
                 };
             };
         };

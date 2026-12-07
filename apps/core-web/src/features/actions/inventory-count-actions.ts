@@ -3,6 +3,7 @@ import { Ban, Check, ClipboardCheck, Play, Plus, Printer } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountStatus } from '@/api/inventory-counts'
+import { uncountedLineCount } from '@/pages/inventory-counts/inventory-count-logic'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type InventoryCountCreateContext = {
@@ -27,6 +28,7 @@ export function createInventoryCountCreateAction(
 
 export type InventoryCountDetailContext = {
   run: (action: InventoryCountAction) => void
+  openComplete: () => void
   openPost: () => void
   print: () => void
 }
@@ -54,7 +56,7 @@ export function createInventoryCountDetailActions(
       icon: Check,
       isAllowed: (access) => can(access, 'stock.adjust'),
       isEnabled: (count) => count.status === 'COUNTING',
-      run: (_count, context) => context.run('complete'),
+      run: (count, context) => (uncountedLineCount(count.lines) > 0 ? context.openComplete() : context.run('complete')),
     },
     {
       id: ENTITY_ACTION_IDS.inventoryCountPost,

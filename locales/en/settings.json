@@ -205,8 +205,7 @@
     "loading": "Loading hierarchy...",
     "empty": "No locations found. Create your first warehouse.",
     "add": {
-      "title": "Add Location",
-      "description": "Create a new storage unit."
+      "title": "Add Location"
     },
     "form": {
       "name": "Name",
@@ -217,7 +216,8 @@
       "parent": "Parent Location",
       "parentNone": "None (Root)",
       "parentSelect": "Select Parent",
-      "submit": "Create Location"
+      "submit": "Create Location",
+      "toteParentRequired": "Choose a warehouse as parent."
     },
     "types": {
       "warehouse": "Warehouse",
@@ -236,6 +236,19 @@
       "createFailed": "Failed to create location",
       "deleted": "Location deleted",
       "deleteFailed": "Failed to delete location"
+    },
+    "series": {
+      "toggle": "Create as series",
+      "from": "From",
+      "to": "To",
+      "submit": "Create series",
+      "errors": {
+        "invalidRange": "Invalid number range",
+        "tooMany": "Max. {{max}} per series",
+        "missingPrefix": "Enter name and code"
+      },
+      "created": "Totes created: {{count}}",
+      "failed": "Already created: {{count}}"
     }
   },
   "marginRules": {
@@ -534,7 +547,18 @@
       "entityType": "Filter by entity type",
       "entityTypePlaceholder": "Entity type",
       "entityId": "Filter by entity ID",
-      "entityIdPlaceholder": "Entity ID"
+      "entityIdPlaceholder": "Entity ID",
+      "actor": "Actor",
+      "allActors": "All actors",
+      "from": "From date",
+      "to": "To date",
+      "range": "Period",
+      "presets": {
+        "today": "Today",
+        "week": "7 days",
+        "month": "Month"
+      },
+      "clearRange": "Clear period"
     },
     "searchPlaceholder": "Entity, ID, actor, request ID",
     "columns": {
@@ -1051,7 +1075,6 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
-
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."

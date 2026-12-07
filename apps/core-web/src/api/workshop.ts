@@ -801,6 +801,8 @@ type UpdateWorkshopTaskVariables = {
   status?: WorkshopTaskStatus
   mechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-2023: reason to complete the order although its estimate was not approved. */
+  estimateOverrideReason?: string
 }
 
 function patchWorkshopOrderTask(
@@ -838,11 +840,11 @@ export const useUpdateWorkshopTask = () => {
   return useMutation({
     ...updateWorkshopTaskOptimistic,
     mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
-      const { orderId, taskId, title, status, mechanicNotes, costBearer } = variables
+      const { orderId, taskId, ...body } = variables
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, status, mechanicNotes, costBearer }),
+        body: JSON.stringify(body),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task')
@@ -910,6 +912,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
+  catalogItemId?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

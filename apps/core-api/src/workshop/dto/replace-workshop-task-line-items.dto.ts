@@ -73,6 +73,15 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsUUID()
   laborOperationId?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Stock item of a new PART line (from the line search). Omit for a free-text part.',
+  })
+  @IsOptional()
+  @IsUUID()
+  catalogItemId?: string;
+
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @IsNumber()
