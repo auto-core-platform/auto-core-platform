@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Calendar, CheckSquare, Clock, ExternalLink, FileDown, LogIn, Ruler, User } from 'lucide-react'
+import { Calendar, CheckSquare, ExternalLink, FileDown, LogIn, Ruler, User } from 'lucide-react'
 
 import {
   downloadWorkshopPdf,
@@ -138,14 +138,29 @@ export async function runAssignWorkshopOrderMechanic(
   }
 }
 
+type ScheduleMutation = (payload: {
+  id: string
+  bayId: string
+  scheduledStartAt: string
+  scheduledEndAt: string
+}) => Promise<unknown>
+
+async function mutateSchedule(
+  payload: Parameters<ScheduleMutation>[0],
+  mutateOrder: ScheduleMutation,
+  t: TFunction<'workshop'>,
+) {
+  try {
+    await mutateOrder(payload)
+  } catch (error: unknown) {
+    toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+    throw error
+  }
+}
+
 export async function runRescheduleWorkshopOrder(
   request: WorkshopOrderRescheduleRequest,
-  mutateOrder: (payload: {
-    id: string
-    bayId: string
-    scheduledStartAt: string
-    scheduledEndAt: string
-  }) => Promise<unknown>,
+  mutateOrder: ScheduleMutation,
   t: TFunction<'workshop'>,
 ) {
   const next = shiftScheduleToLocalDate(
@@ -155,36 +170,26 @@ export async function runRescheduleWorkshopOrder(
     DEFAULT_TIME_ZONE,
   )
   if (!next) return
-  try {
-    await mutateOrder({ id: request.orderId, bayId: request.bayId, ...next })
-  } catch (error: unknown) {
-    toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
-    throw error
-  }
+  await mutateSchedule({ id: request.orderId, bayId: request.bayId, ...next }, mutateOrder, t)
 }
 
 /** Keeps the start and pushes the end later; the server checks following bookings. */
-export async function runExtendWorkshopOrder(
+export function runExtendWorkshopOrder(
   request: WorkshopOrderExtendRequest,
-  mutateOrder: (payload: {
-    id: string
-    bayId: string
-    scheduledStartAt: string
-    scheduledEndAt: string
-  }) => Promise<unknown>,
+  mutateOrder: ScheduleMutation,
   t: TFunction<'workshop'>,
 ) {
-  try {
-    await mutateOrder({
+  const end = new Date(new Date(request.endIso).getTime() + request.minutes * 60_000)
+  return mutateSchedule(
+    {
       id: request.orderId,
       bayId: request.bayId,
       scheduledStartAt: request.startIso,
-      scheduledEndAt: new Date(new Date(request.endIso).getTime() + request.minutes * 60_000).toISOString(),
-    })
-  } catch (error: unknown) {
-    toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
-    throw error
-  }
+      scheduledEndAt: end.toISOString(),
+    },
+    mutateOrder,
+    t,
+  )
 }
 
 export async function runUpdateWorkshopOrderTaskStatus(
@@ -412,34 +417,6 @@ function workshopOrderRescheduleAction(
   }
 }
 
-const EXTEND_STEPS = [
-  { key: 'plus30', minutes: 30 },
-  { key: 'plus60', minutes: 60 },
-] as const
-
-function buildExtendChildren(
-  row: WorkshopOrderListRow,
-  context: WorkshopOrderRowActionContext,
-  t: TFunction<'workshop'>,
-): EntityActionChild<WorkshopOrderListRow, WorkshopOrderRowActionContext>[] {
-  if (!context.extend || !canEditWorkshopOrderTimes(row)) return []
-  return EXTEND_STEPS.map(({ key, minutes }) => ({
-    id: `${ENTITY_ACTION_IDS.workOrderExtend}.${key}`,
-    label: t(`planner.extend.${key}`),
-    icon: Clock,
-    run: async (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) => {
-      if (!record.bayId || !record.scheduledStartAt || !record.scheduledEndAt) return
-      await ctx.extend?.({
-        orderId: record.id,
-        bayId: record.bayId,
-        startIso: record.scheduledStartAt,
-        endIso: record.scheduledEndAt,
-        minutes,
-      })
-    },
-  }))
-}
-
 function workshopOrderExtendAction(
   t: TFunction<'workshop'>,
 ): EntityActionDefinition<WorkshopOrderListRow, WorkshopOrderRowActionContext> {
@@ -447,27 +424,39 @@ function workshopOrderExtendAction(
     id: ENTITY_ACTION_IDS.workOrderExtend,
     kind: 'run',
     label: t('orders.list.actions.extend'),
-    icon: Clock,
+    icon: Calendar,
     isAllowed: () => true,
-    isEnabled: (row) => canEditWorkshopOrderTimes(row),
-    children: (row, context) => buildExtendChildren(row, context, t),
+    isEnabled: canEditWorkshopOrderTimes,
+    children: (row, context) =>
+      !context.extend || !canEditWorkshopOrderTimes(row)
+        ? []
+        : [
+            {
+              id: `${ENTITY_ACTION_IDS.workOrderExtend}.editTimes`,
+              label: t('orderHeader.times.edit'),
+              icon: Calendar,
+              run: (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) =>
+                ctx.navigate(
+                  `${workshopOrderDetailPath(record.id)}?action=${ENTITY_ACTION_IDS.workOrderEditTimes}`,
+                ),
+            },
+            ...(['plus30', 'plus60'] as const).map((key, index) => ({
+              id: `${ENTITY_ACTION_IDS.workOrderExtend}.${key}`,
+              label: t(`planner.extend.${key}`),
+              icon: Calendar,
+              run: async (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) => {
+                if (!record.bayId || !record.scheduledStartAt || !record.scheduledEndAt) return
+                await ctx.extend?.({
+                  orderId: record.id,
+                  bayId: record.bayId,
+                  startIso: record.scheduledStartAt,
+                  endIso: record.scheduledEndAt,
+                  minutes: 30 * (index + 1),
+                })
+              },
+            })),
+          ],
     run: () => {},
-  }
-}
-
-function workshopOrderEditTimesAction(
-  t: TFunction<'workshop'>,
-): EntityActionDefinition<WorkshopOrderListRow, WorkshopOrderRowActionContext> {
-  return {
-    id: ENTITY_ACTION_IDS.workOrderEditTimes,
-    kind: 'navigate',
-    label: t('orderHeader.times.edit'),
-    icon: Clock,
-    isAllowed: () => true,
-    isEnabled: (row) => canEditWorkshopOrderTimes(row),
-    run: (row, { navigate }) => {
-      navigate(`${workshopOrderDetailPath(row.id)}?action=${ENTITY_ACTION_IDS.workOrderEditTimes}`)
-    },
   }
 }
 
@@ -522,6 +511,5 @@ export function createWorkshopOrderRowActions(
     },
     workshopOrderRescheduleAction(t),
     workshopOrderExtendAction(t),
-    workshopOrderEditTimesAction(t),
   ]
 }

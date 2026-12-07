@@ -573,7 +573,7 @@
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
         "reschedule": "Termin verschieben",
-        "extend": "Termin verlängern"
+        "extend": "Zeit anpassen"
       },
       "columns": {
         "orderNo": "Auftragsnr.",

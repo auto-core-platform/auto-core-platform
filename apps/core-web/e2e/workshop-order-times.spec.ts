@@ -82,7 +82,7 @@ test.describe('AUT-2073: order detail times', () => {
     await page.getByLabel('Ende').fill('11:00')
     await page.getByTestId('order-times-save').click()
 
-    const toast = page.getByText(/already occupied|konnte nicht/i).first()
+    const toast = page.getByText(/konnte nicht verschoben|already occupied/i).first()
     await expect(toast).toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('order-times-editor')).toBeVisible()
     expect(consoleErrors).toEqual([])

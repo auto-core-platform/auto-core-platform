@@ -270,20 +270,19 @@ describe('work order row actions', () => {
     }
     const idsFor = (item: WorkshopOrderListRow) =>
       filterEntityActions(definitions, accessForRole('SALES'), item).map((action) => action.id)
-    expect(idsFor(booked)).toEqual(
-      expect.arrayContaining([ENTITY_ACTION_IDS.workOrderExtend, ENTITY_ACTION_IDS.workOrderEditTimes]),
-    )
+    expect(idsFor(booked)).toContain(ENTITY_ACTION_IDS.workOrderExtend)
     expect(idsFor({ ...booked, status: 'SCHEDULED' })).toContain(ENTITY_ACTION_IDS.workOrderExtend)
     expect(idsFor({ ...booked, status: 'COMPLETED' })).not.toContain(ENTITY_ACTION_IDS.workOrderExtend)
-    expect(idsFor(row)).not.toContain(ENTITY_ACTION_IDS.workOrderEditTimes)
+    expect(idsFor(row)).not.toContain(ENTITY_ACTION_IDS.workOrderExtend)
 
     const action = definitions.find((item) => item.id === ENTITY_ACTION_IDS.workOrderExtend)
     const steps = resolveEntityActionChildren(action?.children, booked, context) ?? []
     expect(steps.map((step) => step.id)).toEqual([
+      `${ENTITY_ACTION_IDS.workOrderExtend}.editTimes`,
       `${ENTITY_ACTION_IDS.workOrderExtend}.plus30`,
       `${ENTITY_ACTION_IDS.workOrderExtend}.plus60`,
     ])
-    await steps[1]?.run?.(booked, context)
+    await steps[2]?.run?.(booked, context)
     expect(extend).toHaveBeenCalledWith({
       orderId: 'order-1',
       bayId: 'bay-1',
@@ -292,8 +291,7 @@ describe('work order row actions', () => {
       minutes: 60,
     })
 
-    const edit = definitions.find((item) => item.id === ENTITY_ACTION_IDS.workOrderEditTimes)
-    await edit?.run?.(booked, context)
+    await steps[0]?.run?.(booked, context)
     expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${ENTITY_ACTION_IDS.workOrderEditTimes}`)
   })
 

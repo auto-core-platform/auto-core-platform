@@ -41,7 +41,7 @@ export function PlannerExtendMenu({
           type="button"
           variant="ghost"
           size="icon"
-          className="pointer-events-auto absolute right-0 top-0 z-20 size-11"
+          className="pointer-events-auto absolute bottom-0 right-0 z-20 size-11"
           data-testid={`planner-extend-${booking.orderId}`}
           aria-label={t('planner.extend.trigger', { order: booking.orderNumber })}
         >

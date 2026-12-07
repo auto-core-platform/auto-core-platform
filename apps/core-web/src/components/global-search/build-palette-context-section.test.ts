@@ -406,7 +406,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
     expect(inProgress?.items.map((item) => item.id)).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)
     // AUT-2073: a running order cannot move, but its end can be extended and its times edited.
     expect(inProgress?.items.map((item) => item.id)).toEqual(
-      expect.arrayContaining([ENTITY_ACTION_IDS.workOrderExtend, ENTITY_ACTION_IDS.workOrderEditTimes]),
+      expect.arrayContaining([ENTITY_ACTION_IDS.workOrderExtend]),
     )
   })
 })

@@ -573,7 +573,7 @@
         "assignMechanic": "Assign mechanic",
         "taskState": "Task status",
         "reschedule": "Reschedule",
-        "extend": "Extend booking"
+        "extend": "Adjust time"
       },
       "columns": {
         "orderNo": "Order No.",
