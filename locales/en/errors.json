@@ -685,6 +685,7 @@
     "VALUATION_SITE_REQUIRED": "VALUATION_SITE_REQUIRED: Stock vehicles must have a site.",
     "VALUATION_TYPE_UNSUPPORTED": "VALUATION_TYPE_UNSUPPORTED: Only MARKET_VALUE is supported.",
     "VAT_CONTAINER_UNSUPPORTED": "Vat container unsupported.",
+    "VEHICLE_ALREADY_EXISTS": "Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.",
     "VEHICLE_CLASS_ASSUMED_M1": "Vehicle class is not stored; §57a computation assumes ordinary M1 (Pkw) intervals.",
     "VEHICLE_CO2_NEDC_OUT_OF_RANGE": "Vehicle co2 nedc out of range.",
     "VEHICLE_CO2_WLTP_OUT_OF_RANGE": "Vehicle co2 wltp out of range.",

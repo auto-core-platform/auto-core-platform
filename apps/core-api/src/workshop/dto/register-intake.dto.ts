@@ -80,4 +80,10 @@ export class RegisterIntakeDto {
   @IsString()
   @IsOptional()
   phone?: string;
+
+  // Explicit confirmation to hand an existing vehicle (same VIN) over to the given customer and plate.
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  confirmOwnerChange?: boolean;
 }

@@ -794,6 +794,14 @@
     "register": "Register",
     "success": "Vehicle registered successfully",
     "error": "Failed to register vehicle",
+    "existingTitle": "Vehicle already exists",
+    "existingHintLabel": "Owner change note",
+    "existingHint": "Changing the owner overwrites owner and plate as of today. The previous owner stays in the history. Open items stay with the previous owner.",
+    "existingVehicle": "Vehicle",
+    "existingOwner": "Owner",
+    "existingOwnerLine": "Owner: {{name}}",
+    "useExisting": "Use this vehicle",
+    "changeOwner": "Change owner",
     "match": {
       "title": "Customer with this email exists",
       "useExisting": "Use this customer",
@@ -878,7 +886,9 @@
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",
-      "today": "Today"
+      "today": "Today",
+      "unassigned": "No bay",
+      "dayBooked": "{{hours}} booked"
     },
     "cell": {
       "closed": "Closed",
@@ -888,6 +898,7 @@
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
+      "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {

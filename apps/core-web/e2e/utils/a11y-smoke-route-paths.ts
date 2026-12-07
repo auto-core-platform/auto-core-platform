@@ -30,6 +30,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'bank reconciliation': '/finance/bank-reconciliation',
   'booking requests': '/workshop/booking-requests',
   'legacy open items': '/finance/legacy-open-items',
+  'receivables': '/finance/receivables',
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
 } as const;
