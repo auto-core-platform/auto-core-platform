@@ -245,7 +245,8 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
-    expect(toast.error).toHaveBeenCalled()
+    expect(screen.getByText('Führerschein muss bestätigt werden')).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
     expect(handOverMutate).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
@@ -261,6 +262,13 @@ describe('LoanerVehiclesPage', () => {
         }),
       })
     })
+  })
+
+  it('WHEN hand-over is empty THEN km, fuel and licence errors are reported together', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+    expect(screen.getAllByRole('alert')).toHaveLength(3)
   })
 
   it('submits return with odometer and fuel payload', async () => {

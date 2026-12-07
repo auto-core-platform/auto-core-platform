@@ -1283,9 +1283,6 @@
       "customerRequired": "Kunde ist erforderlich",
       "bookingCreated": "Buchung angelegt",
       "bookingFailed": "Buchung fehlgeschlagen",
-      "odometerRequired": "Gültiger Kilometerstand erforderlich",
-      "fuelRange": "Tankfüllung muss zwischen 0 und 100 % liegen",
-      "licenceRequired": "Führerschein muss bestätigt werden",
       "handOverSuccess": "Übergabe protokolliert",
       "handOverFailed": "Übergabe fehlgeschlagen",
       "returnSuccess": "Rückgabe protokolliert",
@@ -1299,6 +1296,13 @@
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "fieldError": {
+      "odometerRequired": "Kilometerstand fehlt",
+      "odometerInvalid": "Kilometerstand ungültig",
+      "fuelRequired": "Tankfüllung fehlt",
+      "fuelRange": "Tankfüllung: 0–100 %",
+      "licenceRequired": "Führerschein muss bestätigt werden"
     },
     "cost": {
       "title": "Kosten",
