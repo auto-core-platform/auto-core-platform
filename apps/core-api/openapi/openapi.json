@@ -1328,9 +1328,37 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "description": "Sort direction (default: desc)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field (default: occurredAt)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "occurredAt",
+                "action",
+                "entityType",
+                "entityId"
+              ]
             }
           },
           {

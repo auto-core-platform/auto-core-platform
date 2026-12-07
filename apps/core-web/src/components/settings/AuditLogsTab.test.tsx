@@ -29,14 +29,24 @@ const mockAuditLogs: AuditLog[] = [
   },
 ]
 
+const { useAuditLogsMock } = vi.hoisted(() => ({ useAuditLogsMock: vi.fn() }))
+const defaultAuditResponse = () => ({
+  data: { data: mockAuditLogs, meta: { total: 1, page: 1, limit: 20, totalPages: 1 } },
+  isLoading: false,
+  isError: false,
+  refetch: vi.fn(),
+})
+
 vi.mock('@/api/audit', () => ({
-  useAuditLogs: vi.fn(() => ({
+  useAuditLogs: useAuditLogsMock,
+}))
+
+vi.mock('@/api/tenant-members', () => ({
+  useTenantMembers: () => ({
     data: {
-      data: mockAuditLogs,
-      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+      data: [{ id: 'm1', userId: 'user-uuid-1', email: 'admin@autocore.test', firstName: 'Ada', lastName: 'Admin' }],
     },
-    isLoading: false,
-  })),
+  }),
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -48,12 +58,16 @@ vi.mock('@/api/workshop', () => ({
 vi.mock('@/components/data-table/DataTable', () => ({
   DataTable: ({
     data,
+    pageCount,
+    isError,
     rowBehaviour,
   }: {
     data: AuditLog[]
+    pageCount?: number
+    isError?: boolean
     rowBehaviour?: { onRowClick?: (row: AuditLog) => void }
   }) => (
-    <div data-testid="mock-data-table">
+    <div data-testid="mock-data-table" data-page-count={pageCount} data-error={isError ? 'true' : 'false'}>
       {data.map((log) => (
         <button key={log.id} type="button" onClick={() => rowBehaviour?.onRowClick?.(log)}>
           {log.entityType} - {log.entityId}
@@ -65,11 +79,93 @@ vi.mock('@/components/data-table/DataTable', () => ({
 
 describe('AuditLogsTab', () => {
   afterEach(() => {
+    vi.useRealTimers()
     cleanup()
   })
 
   beforeEach(() => {
     vi.clearAllMocks()
+    useAuditLogsMock.mockImplementation(defaultAuditResponse)
+  })
+
+  function renderAt(url: string) {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <AuditLogsTab />
+      </MemoryRouter>,
+    )
+  }
+
+  it('asks the server for the page, search, sort and filters from the URL (no client-side slicing)', () => {
+    renderAt(
+      '/settings/audit-logs?page=3&search=RE-2026-0007&sortField=entityId&sortDirection=asc&filter_actor=user-uuid-1&filter_action=UPDATE&filter_from=2026-11-03&filter_to=2026-11-03',
+    )
+
+    expect(useAuditLogsMock).toHaveBeenCalledWith({
+      page: 3,
+      limit: 20,
+      search: 'RE-2026-0007',
+      sortField: 'entityId',
+      sortDirection: 'asc',
+      action: 'UPDATE',
+      entityType: undefined,
+      entityId: undefined,
+      actorUserId: 'user-uuid-1',
+      startDate: '2026-11-02T23:00:00.000Z',
+      endDate: '2026-11-03T22:59:59.999Z',
+    })
+  })
+
+  it('takes the page count from meta.totalPages so every entry is reachable', () => {
+    useAuditLogsMock.mockImplementation(() => ({
+      ...defaultAuditResponse(),
+      data: { data: mockAuditLogs, meta: { total: 193, page: 1, limit: 20, totalPages: 10 } },
+    }))
+    renderAt('/settings/audit-logs')
+
+    expect(screen.getByTestId('mock-data-table')).toHaveAttribute('data-page-count', '10')
+  })
+
+  it('seeds the entity filters from a deep link', () => {
+    renderAt('/settings/audit-logs?auditEntityType=Invoice&auditEntityId=RE-1')
+
+    expect(screen.getByLabelText(deSettings.auditLogs.filters.entityType)).toHaveValue('Invoice')
+    expect(screen.getByLabelText(deSettings.auditLogs.filters.entityId)).toHaveValue('RE-1')
+  })
+
+  it('offers the quick ranges and the team members as actors', async () => {
+    // 23:30 UTC is already the next day in Vienna.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T23:30:00.000Z') })
+    renderAt('/settings/audit-logs')
+
+    fireEvent.click(screen.getByRole('button', { name: deSettings.auditLogs.filters.presets.today }))
+    await waitFor(() => {
+      expect(useAuditLogsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          startDate: '2026-11-15T23:00:00.000Z',
+          endDate: '2026-11-16T22:59:59.999Z',
+        }),
+      )
+    })
+    expect(screen.getByRole('button', { name: deSettings.auditLogs.filters.clearRange })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: deSettings.auditLogs.filters.actor })).toBeInTheDocument()
+  })
+
+  it('passes a failed load to the table so it can offer a retry', () => {
+    useAuditLogsMock.mockImplementation(() => ({ ...defaultAuditResponse(), data: undefined, isError: true }))
+    renderAt('/settings/audit-logs')
+
+    expect(screen.getByTestId('mock-data-table')).toHaveAttribute('data-error', 'true')
+  })
+
+  it('shows an empty page without rows', () => {
+    useAuditLogsMock.mockImplementation(() => ({
+      ...defaultAuditResponse(),
+      data: { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1 } },
+    }))
+    renderAt('/settings/audit-logs?filter_actor=nobody')
+
+    expect(screen.getByTestId('mock-data-table')).toBeEmptyDOMElement()
   })
 
   it('renders action filter and audit logs table without a title of its own (AUT-1165)', () => {

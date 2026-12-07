@@ -1,5 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 
 export type AuditLog = components['schemas']['AuditLogResponseDto']
@@ -15,6 +15,8 @@ export type ListAuditLogsOptions = {
   search?: string
   startDate?: string
   endDate?: string
+  sortField?: 'occurredAt' | 'action' | 'entityType' | 'entityId'
+  sortDirection?: 'asc' | 'desc'
 }
 
 export const auditLogKeys = {
@@ -25,36 +27,12 @@ export const auditLogKeys = {
 
 export function useAuditLogs(options?: ListAuditLogsOptions) {
   return useQuery<AuditLogListResponse>({
+    placeholderData: keepPreviousData,
     queryKey: auditLogKeys.list(options),
     queryFn: async () => {
       const params = new URLSearchParams()
-
-      if (options?.page !== undefined) {
-        params.append('page', String(options.page))
-      }
-      if (options?.limit !== undefined) {
-        params.append('limit', String(options.limit))
-      }
-      if (options?.entityType) {
-        params.append('entityType', options.entityType)
-      }
-      if (options?.entityId) {
-        params.append('entityId', options.entityId)
-      }
-      if (options?.action) {
-        params.append('action', options.action)
-      }
-      if (options?.actorUserId) {
-        params.append('actorUserId', options.actorUserId)
-      }
-      if (options?.search) {
-        params.append('search', options.search)
-      }
-      if (options?.startDate) {
-        params.append('startDate', options.startDate)
-      }
-      if (options?.endDate) {
-        params.append('endDate', options.endDate)
+      for (const [key, value] of Object.entries(options ?? {})) {
+        if (value !== undefined && value !== '') params.append(key, String(value))
       }
 
       const query = params.toString()
