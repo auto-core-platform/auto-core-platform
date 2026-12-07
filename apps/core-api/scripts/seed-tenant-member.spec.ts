@@ -84,10 +84,7 @@ function prismaWithScopeEpochTransaction<T extends Record<string, unknown>>(
       callback(enriched),
     ),
   };
-  return enriched as T & {
-    $transaction: jest.Mock;
-    tenantMember: { updateMany: jest.Mock };
-  };
+  return enriched;
 }
 
 describe('grantTenantSiteMemberships', () => {
