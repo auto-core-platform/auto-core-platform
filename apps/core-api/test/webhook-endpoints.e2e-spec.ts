@@ -467,7 +467,7 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
       await prisma.$executeRaw`
         UPDATE webhook_endpoints
         SET event_types = ARRAY['apointment.created', 'workshop_order.ready.v1']
-        WHERE id = ${id}::uuid AND tenant_id = ${tenantA.tenantId}::uuid`;
+        WHERE id = ${id} AND tenant_id = ${tenantA.tenantId}`;
       const res = await request(app.getHttpServer())
         .get('/webhook-endpoints')
         .set('Authorization', ownerA)
