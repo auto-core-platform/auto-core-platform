@@ -562,6 +562,8 @@
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
+      "toteOccupied": "belegt: {{order}}",
+      "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",

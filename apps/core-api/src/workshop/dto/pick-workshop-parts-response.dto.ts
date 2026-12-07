@@ -59,3 +59,25 @@ export class WorkshopPickAvailabilityResponseDto {
   @ApiProperty({ type: () => [WorkshopPickAvailabilityLineDto] })
   lines!: WorkshopPickAvailabilityLineDto[];
 }
+
+export class WorkshopStagingToteDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  occupiedByOrderNumber!: string | null;
+}
+
+export class WorkshopStagingTotesResponseDto {
+  @ApiProperty({ type: () => [WorkshopStagingToteDto] })
+  totes!: WorkshopStagingToteDto[];
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  suggestedLocationId!: string | null;
+}
