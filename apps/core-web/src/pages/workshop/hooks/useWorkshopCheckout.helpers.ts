@@ -1,7 +1,7 @@
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
-import type { EstimateApprovalGate } from './useEstimateApprovalGate'
+import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
 import { resolveCheckoutFooterTotal } from '@/lib/workshop-checkout-billing'

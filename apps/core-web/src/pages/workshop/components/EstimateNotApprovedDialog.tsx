@@ -1,17 +1,45 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { useRecordWorkshopEstimateDecision } from '@/api/workshop-estimates'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import {
-  EstimateApprovalContext,
-  useEstimateApprovalGate,
-  type EstimateApprovalGate,
-} from '../hooks/useEstimateApprovalGate'
+  approvalRecorded,
+  cancelRecordingApproval,
+  dismissEstimateApproval,
+  proceedWithoutApproval,
+  startRecordingApproval,
+} from '@/features/workshop/estimate-approval-logic'
+import {
+  getEstimateApprovalState,
+  subscribeEstimateApproval,
+  type EstimateApprovalState,
+} from '@/features/workshop/estimate-approval-store'
+
+/** The open question and what the advisor can do with it. */
+export interface EstimateApprovalControls extends EstimateApprovalState {
+  dismiss: () => void
+  proceed: (reason: string) => Promise<void>
+  recorded: () => Promise<void>
+  startRecording: () => void
+  cancelRecording: () => void
+}
+
+function useEstimateApprovalControls(): EstimateApprovalControls {
+  const state = useSyncExternalStore(subscribeEstimateApproval, getEstimateApprovalState)
+  return {
+    ...state,
+    dismiss: dismissEstimateApproval,
+    proceed: proceedWithoutApproval,
+    recorded: approvalRecorded,
+    startRecording: startRecordingApproval,
+    cancelRecording: cancelRecordingApproval,
+  }
+}
+
+// The decision dialog and its mutation load only when the advisor chooses to record the approval.
+const RecordApprovalFromGate = lazy(() => import('./RecordApprovalFromGate'))
 
 const STATUS_KEYS = {
   DRAFT: 'estimateGate.status.DRAFT',
@@ -54,7 +82,7 @@ function GateFooter({
   reason,
   onAskReason,
 }: {
-  gate: EstimateApprovalGate
+  gate: EstimateApprovalControls
   withReason: boolean
   reason: string
   onAskReason: () => void
@@ -83,7 +111,7 @@ function GateFooter({
   )
 }
 
-function EstimateNotApprovedBody({ gate }: { gate: EstimateApprovalGate }) {
+function EstimateNotApprovedBody({ gate }: { gate: EstimateApprovalControls }) {
   const { t } = useTranslation('workshop')
   const [reason, setReason] = useState('')
   const [withReason, setWithReason] = useState(false)
@@ -101,28 +129,9 @@ function EstimateNotApprovedBody({ gate }: { gate: EstimateApprovalGate }) {
   )
 }
 
-/** The decision dialog of the estimate card, opened from the warning. Recording the approval repeats the blocked step. */
-function RecordApprovalFromGate({ gate }: { gate: EstimateApprovalGate }) {
-  const { t } = useTranslation('workshop')
-  const recordDecision = useRecordWorkshopEstimateDecision()
-  const prompt = gate.prompt
-  const version = gate.recording ? (prompt?.recordableVersion ?? null) : null
-  return (
-    <RecordEstimateDecisionDialog
-      version={version}
-      onClose={gate.cancelRecording}
-      onSubmit={async (body) => {
-        if (!prompt || !version) return
-        await recordDecision.mutateAsync({ orderId: prompt.orderId, versionId: version.id, body })
-        toast.success(t('estimateCard.toast.decisionRecorded', { version: version.version }))
-        await gate.recorded()
-      }}
-    />
-  )
-}
-
 /** Warns that the estimate was never approved: record the approval, continue with a reason, or cancel. */
-export function EstimateNotApprovedDialog({ gate }: { gate: EstimateApprovalGate }) {
+export default function EstimateNotApprovedDialog() {
+  const gate = useEstimateApprovalControls()
   return (
     <>
       <Dialog open={gate.prompt !== null && !gate.recording} onOpenChange={(open) => !open && gate.dismiss()}>
@@ -130,18 +139,11 @@ export function EstimateNotApprovedDialog({ gate }: { gate: EstimateApprovalGate
           {gate.prompt ? <EstimateNotApprovedBody gate={gate} /> : null}
         </DialogContent>
       </Dialog>
-      <RecordApprovalFromGate gate={gate} />
+      {gate.recording ? (
+        <Suspense fallback={null}>
+          <RecordApprovalFromGate gate={gate} />
+        </Suspense>
+      ) : null}
     </>
-  )
-}
-
-/** Holds the open estimate question for the whole app, so the order page, the palette and the peek sheet share it. */
-export function EstimateApprovalProvider({ children }: { children: ReactNode }) {
-  const gate = useEstimateApprovalGate()
-  return (
-    <EstimateApprovalContext.Provider value={gate}>
-      {children}
-      <EstimateNotApprovedDialog gate={gate} />
-    </EstimateApprovalContext.Provider>
   )
 }

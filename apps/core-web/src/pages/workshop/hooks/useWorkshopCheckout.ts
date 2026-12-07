@@ -1,4 +1,4 @@
-import { useEstimateApprovalContext } from './useEstimateApprovalGate'
+import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -28,7 +28,7 @@ export function useWorkshopCheckout({
   taskLineItemOverrides = {},
   onReopenTask,
 }: UseWorkshopCheckoutOptions) {
-  const estimateGate = useEstimateApprovalContext()
+  const estimateGate = estimateApprovalGate
   const navigate = useNavigate()
   const createDraftInvoice = useCreateDraftInvoice()
   const issueInvoice = useIssueInvoice()

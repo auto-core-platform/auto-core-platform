@@ -1,4 +1,4 @@
-import { useEstimateApprovalContext } from '@/pages/workshop/hooks/useEstimateApprovalGate'
+import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -54,15 +54,12 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
     [assignBoard, t],
   )
 
-  const estimateGate = useEstimateApprovalContext()
-
   const updateTaskStatus = useCallback(
     async (
       orderId: string,
       taskId: string,
       status: WorkshopTaskStatus,
       previousStatus?: WorkshopTaskStatus,
-      reason?: string,
     ): Promise<void> => {
       const run = async (reasonText?: string): Promise<void> => {
         await runUpdateWorkshopOrderTaskStatus(
@@ -72,11 +69,11 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
           updateTask.mutateAsync,
           t,
           previousStatus,
-          estimateGate && {
+          {
             reason: reasonText,
             // The server refused: the shared warning offers the options (AUT-2023).
             onNotApproved: (estimateNumber) =>
-              void estimateGate.request({
+              void estimateApprovalGate.request({
                 orderId,
                 estimateNumber,
                 resume: (text) => run(text ?? ''),
@@ -84,9 +81,9 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
           },
         )
       }
-      await run(reason)
+      await run()
     },
-    [t, updateTask, estimateGate],
+    [t, updateTask],
   )
 
   const reschedule = useCallback(

@@ -10,7 +10,8 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
-import { useEstimateApprovalContext, type EstimateApprovalGate } from './useEstimateApprovalGate'
+import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
+import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 
 interface UseWorkshopTaskActionsOptions {
   order: WorkshopOrder
@@ -54,7 +55,7 @@ export function useWorkshopTaskActions({
   clearTaskLineItemOverrides,
   pickerl,
 }: UseWorkshopTaskActionsOptions) {
-  const estimateGate = useEstimateApprovalContext()
+  const estimateGate = estimateApprovalGate
   const { t } = useTranslation('workshop')
   const createTask = useCreateWorkshopTask()
   const deleteTask = useDeleteWorkshopTask()

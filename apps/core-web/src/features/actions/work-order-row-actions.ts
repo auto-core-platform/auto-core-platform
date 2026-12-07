@@ -195,7 +195,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
     }
     return true
   } catch (error: unknown) {
-    const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
+    const estimateNumber = estimateNotApprovedNumber(error)
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
       return false

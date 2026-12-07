@@ -2,13 +2,11 @@ import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  EstimateApprovalContext,
-  type EstimateApprovalGate,
-} from '@/pages/workshop/hooks/useEstimateApprovalGate'
 import { useWorkOrderActionRunContext } from './use-work-order-action-run-context'
 
 const updateTaskMutate = vi.hoisted(() => vi.fn())
+const gate = vi.hoisted(() => ({ request: vi.fn(), intercept: vi.fn() }))
+vi.mock('@/features/workshop/estimate-approval-gate', () => ({ estimateApprovalGate: gate }))
 vi.mock('@/api/workshop', () => ({
   useAssignBoard: () => ({ mutateAsync: vi.fn() }),
   useGenerateWorkshopPdf: () => ({ mutateAsync: vi.fn() }),
@@ -27,12 +25,8 @@ const refusal = {
 }
 
 function setup() {
-  const gate = { request: vi.fn().mockResolvedValue(undefined) } as unknown as EstimateApprovalGate
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <MemoryRouter>
-      <EstimateApprovalContext.Provider value={gate}>{children}</EstimateApprovalContext.Provider>
-    </MemoryRouter>
-  )
+  gate.request.mockReset().mockResolvedValue(undefined)
+  const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
   const { result } = renderHook(() => useWorkOrderActionRunContext(), { wrapper })
   return { gate, run: result.current }
 }
@@ -49,7 +43,7 @@ describe('work order run context (palette and peek sheet) estimate gate', () => 
       estimateNumber: 'KV-2026-0004',
       resume: expect.any(Function),
     })
-    const { resume } = vi.mocked(gate.request).mock.calls[0][0]
+    const { resume } = gate.request.mock.calls[0][0] as { resume: (reason: string) => Promise<void> }
     await resume('Kunde telefonisch einverstanden')
     expect(updateTaskMutate).toHaveBeenLastCalledWith({
       orderId: 'order-1',

@@ -28,16 +28,12 @@ export interface CreateDraftInvoiceInput {
   estimateOverrideReason?: string
 }
 
-function normalizeDraftInput(input: string | CreateDraftInvoiceInput): CreateDraftInvoiceInput {
-  return typeof input === 'string' ? { orderId: input } : input
-}
-
 export function useCreateDraftInvoice() {
   const queryClient = useQueryClient()
     return useMutation({
     mutationKey: [...invoiceKeys.all, 'create-draft'],
     mutationFn: async (input: string | CreateDraftInvoiceInput) => {
-      const { orderId, estimateOverrideReason } = normalizeDraftInput(input)
+      const { orderId, estimateOverrideReason } = typeof input === 'string' ? { orderId: input, estimateOverrideReason: undefined } : input
       const response = await fetchWithAuth(`${INVOICES_API}/drafts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -49,7 +45,7 @@ export function useCreateDraftInvoice() {
       return response.json() as Promise<CreateDraftInvoiceResponse>
     },
     onSuccess: (_invoice, input) => {
-      const { orderId } = normalizeDraftInput(input)
+      const orderId = typeof input === 'string' ? input : input.orderId
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
