@@ -114,6 +114,37 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
   return 'border-border bg-card text-foreground'
 }
 
+function BookingHeader({
+  booking,
+  isMoving,
+  isConflict,
+  reserveTrigger,
+  children,
+}: {
+  booking: PlannerBooking
+  isMoving: boolean
+  isConflict: boolean
+  /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
+  reserveTrigger: boolean
+  children: React.ReactNode
+}) {
+  const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
+  // Order, plate, conflict and status are at least 44px tall, so the tyre chip and mechanic
+  // line below stay clear of the top-right extend trigger and keep their full width.
+  return (
+    <div className={cn('flex min-w-0 max-w-full flex-col', reserveTrigger && 'pr-11')}>
+      <div className="flex max-w-full items-center gap-1">
+        {isMoving && <Spinner className="size-2.5 shrink-0" />}
+        <span className="block truncate font-medium">{booking.orderNumber}</span>
+        <OverlapMarker booking={booking} />
+      </div>
+      <p className="max-w-full truncate text-muted-foreground">{plate}</p>
+      <ConflictNote show={isConflict} />
+      {children}
+    </div>
+  )
+}
+
 function BookingDetails({
   booking,
   isMoving,
@@ -127,34 +158,30 @@ function BookingDetails({
   isMechanicAway: boolean
   isConflict: boolean
   week: PlannerBookingBlockProps['week']
-  /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
   reserveTrigger: boolean
 }) {
-  const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const status = <StatusBadge status={booking.status} compact={!!week} className={week ? undefined : 'px-1.5'} />
+  const header = { booking, isMoving, isConflict, reserveTrigger }
 
-  // The header (order, plate, conflict, status) is at least 44px tall, so the tyre chip and
-  // mechanic line below it stay clear of the top-right extend trigger and keep their full width.
+  if (week) {
+    return (
+      <>
+        <BookingHeader {...header}>
+          <WeekTimeRow booking={booking} timezone={week.timezone} status={<StatusBadge status={booking.status} compact />} />
+        </BookingHeader>
+        {isMechanicAway && <MechanicAwayMarker />}
+        {chip}
+      </>
+    )
+  }
+  const status = <StatusBadge status={booking.status} compact={false} className="px-1.5" />
   return (
     <>
-      <div className={cn('flex min-w-0 max-w-full flex-col', reserveTrigger && 'pr-11')}>
-        <div className="flex max-w-full items-center gap-1">
-          {isMoving && <Spinner className="size-2.5 shrink-0" />}
-          <span className="block truncate font-medium">{booking.orderNumber}</span>
-          <OverlapMarker booking={booking} />
-        </div>
-        <p className="max-w-full truncate text-muted-foreground">{plate}</p>
-        <ConflictNote show={isConflict} />
-        {week ? (
-          <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
-        ) : (
-          <DayStatusRow status={status} chip={chip} isMechanicAway={isMechanicAway} />
-        )}
-      </div>
-      {week && isMechanicAway && <MechanicAwayMarker />}
+      <BookingHeader {...header}>
+        <DayStatusRow status={status} chip={chip} isMechanicAway={isMechanicAway} />
+      </BookingHeader>
       {chip}
-      {!week && !chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
+      {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
     </>
   )
 }

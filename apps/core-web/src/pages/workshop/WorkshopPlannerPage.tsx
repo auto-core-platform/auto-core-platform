@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
 import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -239,6 +240,26 @@ type WorkshopPlannerBoardProps = Pick<
   | 'drag'
 >
 
+function PlannerBoardProviders({
+  pendingMoves,
+  extendBooking,
+  awayOrderIds,
+  children,
+}: {
+  pendingMoves: ReadonlySet<string>
+  extendBooking?: PlannerExtendHandler
+  awayOrderIds: ReadonlySet<string>
+  children: ReactNode
+}) {
+  return (
+    <PlannerPendingMovesContext.Provider value={pendingMoves}>
+      <PlannerExtendContext.Provider value={extendBooking}>
+        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>{children}</PlannerAwayOrdersContext.Provider>
+      </PlannerExtendContext.Provider>
+    </PlannerPendingMovesContext.Provider>
+  )
+}
+
 function WorkshopPlannerBoard({
   viewMode,
   showDay,
@@ -266,9 +287,7 @@ function WorkshopPlannerBoard({
   const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined
 
   return (
-    <PlannerPendingMovesContext.Provider value={pendingMoves}>
-      <PlannerExtendContext.Provider value={extendBooking}>
-      <PlannerAwayOrdersContext.Provider value={away.affectedIds}>
+    <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
       <div className="space-y-6">
       <PlannerAwayBar
         days={away.awayDays}
@@ -314,9 +333,7 @@ function WorkshopPlannerBoard({
         </DragOverlay>
       </DndContext>
       </div>
-      </PlannerAwayOrdersContext.Provider>
-      </PlannerExtendContext.Provider>
-    </PlannerPendingMovesContext.Provider>
+    </PlannerBoardProviders>
   )
 }
 
