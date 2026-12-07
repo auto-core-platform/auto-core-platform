@@ -5038,7 +5038,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search term for customer name, company name, email, or legacy ID",
+            "description": "Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID",
             "schema": {
               "type": "string"
             }
@@ -11322,6 +11322,38 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/not-picked-up": {
+      "get": {
+        "operationId": "LoanerBookingsController_notPickedUp",
+        "parameters": [
+          {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Evaluation timestamp for overdue detection (defaults to server now).",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}": {
       "get": {
         "operationId": "LoanerBookingsController_getOne",
@@ -15552,6 +15584,37 @@
         ]
       }
     },
+    "/api/labor/operations/bulk-rate": {
+      "post": {
+        "operationId": "LaborController_bulkUpdateRate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkLaborOperationRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkLaborOperationRateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -19590,6 +19653,36 @@
           },
           "409": {
             "description": "Bay is referenced by workshop orders, tasks or booking requests"
+          }
+        },
+        "tags": [
+          "bays"
+        ]
+      }
+    },
+    "/api/bays/{id}/deactivation-impact": {
+      "get": {
+        "operationId": "BayController_getDeactivationImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BayDeactivationImpactDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -36559,12 +36652,16 @@
           },
           "sortOrder": {
             "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
-          "sortOrder"
+          "sortOrder",
+          "isActive"
         ]
       },
       "PlannerHolidayDto": {
@@ -37085,6 +37182,9 @@
           "sortOrder": {
             "type": "number"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "days": {
             "type": "array",
             "items": {
@@ -37096,6 +37196,7 @@
           "id",
           "name",
           "sortOrder",
+          "isActive",
           "days"
         ]
       },
@@ -46390,6 +46491,55 @@
           "hourlyRate"
         ]
       },
+      "BulkLaborOperationRateDto": {
+        "type": "object",
+        "properties": {
+          "hourlyRate": {
+            "type": "number",
+            "description": "New hourly rate (> 0)",
+            "minimum": 0.01
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Only active operations of this category",
+            "format": "uuid"
+          },
+          "search": {
+            "type": "string",
+            "description": "Only active operations matching code or description"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "When true, only count the affected operations",
+            "default": false
+          }
+        },
+        "required": [
+          "hourlyRate"
+        ]
+      },
+      "BulkLaborOperationRateResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Operations matched by the filter"
+          },
+          "changedCount": {
+            "type": "number",
+            "description": "Operations whose rate differs from the new rate"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview"
+          }
+        },
+        "required": [
+          "count",
+          "changedCount",
+          "applied"
+        ]
+      },
       "UpdateLaborOperationDto": {
         "type": "object",
         "properties": {
@@ -51480,6 +51630,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BayDeactivationImpactDto": {
+        "type": "object",
+        "properties": {
+          "openOrders": {
+            "type": "number",
+            "description": "Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row"
+          }
+        },
+        "required": [
+          "openOrders"
         ]
       },
       "CreateBayDto": {

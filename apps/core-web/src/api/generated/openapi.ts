@@ -3279,6 +3279,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/not-picked-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_notPickedUp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}": {
         parameters: {
             query?: never;
@@ -4673,6 +4689,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labor/operations/bulk-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LaborController_bulkUpdateRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/categories": {
         parameters: {
             query?: never;
@@ -5804,6 +5836,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["BayController_update"];
+        trace?: never;
+    };
+    "/api/bays/{id}/deactivation-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BayController_getDeactivationImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/me/permissions": {
@@ -11003,6 +11051,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
         };
         PlannerHolidayDto: {
             /** @example 2026-10-26 */
@@ -11169,6 +11218,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         WorkshopCapacityWeekDto: {
@@ -13819,6 +13869,30 @@ export interface components {
             /** @description Fitments for this operation */
             fitments?: components["schemas"]["LaborOperationFitmentDto"][];
         };
+        BulkLaborOperationRateDto: {
+            /** @description New hourly rate (> 0) */
+            hourlyRate: number;
+            /**
+             * Format: uuid
+             * @description Only active operations of this category
+             */
+            categoryId?: string;
+            /** @description Only active operations matching code or description */
+            search?: string;
+            /**
+             * @description When true, only count the affected operations
+             * @default false
+             */
+            dryRun: boolean;
+        };
+        BulkLaborOperationRateResponseDto: {
+            /** @description Operations matched by the filter */
+            count: number;
+            /** @description Operations whose rate differs from the new rate */
+            changedCount: number;
+            /** @description False for a preview */
+            applied: boolean;
+        };
         UpdateLaborOperationDto: {
             /** @description Unique operation code */
             code?: string;
@@ -15327,6 +15401,10 @@ export interface components {
         BaysListResponseDto: {
             data: components["schemas"]["BayResponseDto"][];
             meta: components["schemas"]["BaysListMetaDto"];
+        };
+        BayDeactivationImpactDto: {
+            /** @description Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row */
+            openOrders: number;
         };
         CreateBayDto: {
             name: string;
@@ -20988,7 +21066,7 @@ export interface operations {
                 pagination?: "offset" | "cursor";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
-                /** @description Free-text search term for customer name, company name, email, or legacy ID */
+                /** @description Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID */
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
@@ -24650,6 +24728,28 @@ export interface operations {
             };
         };
     };
+    LoanerBookingsController_notPickedUp: {
+        parameters: {
+            query?: {
+                /** @description Evaluation timestamp for overdue detection (defaults to server now). */
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerBookingListResponseDto"];
+                };
+            };
+        };
+    };
     LoanerBookingsController_getOne: {
         parameters: {
             query?: never;
@@ -27166,6 +27266,29 @@ export interface operations {
             };
         };
     };
+    LaborController_bulkUpdateRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkLaborOperationRateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkLaborOperationRateResponseDto"];
+                };
+            };
+        };
+    };
     LaborController_getCategories: {
         parameters: {
             query?: never;
@@ -29635,6 +29758,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    BayController_getDeactivationImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BayDeactivationImpactDto"];
+                };
             };
         };
     };
