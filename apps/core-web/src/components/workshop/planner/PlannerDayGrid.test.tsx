@@ -112,6 +112,38 @@ describe('PlannerDayGrid', () => {
     expect(running.dataset.past).toBe(expectedPast)
   })
 
+  it('AUT-2136: WHEN a bay is inactive THEN its slots take no booking click', () => {
+    const date = '2026-08-21'
+    const hours = { isClosed: false, openTime: '07:30', closeTime: '17:00' }
+    const onSlotClick = vi.fn()
+    render(
+      <MemoryRouter>
+        <PlannerDayGrid
+          bays={[
+            { id: 'bay-1', name: 'Bay 1', isActive: false },
+            { id: 'bay-2', name: 'Bay 2', isActive: true },
+          ]}
+          date={date}
+          timezone="Europe/Vienna"
+          hours={hours}
+          slots={buildSlots(hours, 60, 'Europe/Vienna', date)}
+          bookings={[]}
+          onSlotClick={onSlotClick}
+          now={new Date('2026-08-20T00:00:00.000Z')}
+        />
+      </MemoryRouter>,
+    )
+
+    const inactive = screen.getAllByTestId(/^planner-slot-bay-1__/)[0]!
+    const active = screen.getAllByTestId(/^planner-slot-bay-2__/)[0]!
+    expect(inactive).toBeDisabled()
+    fireEvent.click(inactive)
+    expect(onSlotClick).not.toHaveBeenCalled()
+    expect(active).toBeEnabled()
+    fireEvent.click(active)
+    expect(onSlotClick).toHaveBeenCalledTimes(1)
+  })
+
   it('marks bookings outside the opening window as conflict and keeps in-window ones plain (AUT-2137)', () => {
     const date = '2026-08-21'
     const timezone = 'Europe/Vienna'

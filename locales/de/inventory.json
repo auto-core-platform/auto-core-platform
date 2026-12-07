@@ -316,12 +316,16 @@
       "filters": {
         "all": "Alle",
         "differences": "Nur Differenzen",
-        "uncounted": "Nur ungezählt"
+        "uncounted": "Nur ungezählt",
+        "recount": "Nur Nachzählung"
       },
       "noMatches": "Keine passenden Positionen.",
       "previous": "Zurück",
       "next": "Weiter",
       "pageOf": "Seite {{page}} von {{total}}",
+      "requestRecount": "Nachzählen anfordern",
+      "requestRecountAria": "Nachzählen anfordern: {{sku}} in {{location}}",
+      "recountBadge": "Nachzählung angefordert",
       "unvalued": "Ohne Wert",
       "valueSource": {
         "AVG": "Ø-EK",
@@ -360,7 +364,8 @@
       "postFailed": "Inventur konnte nicht gebucht werden.",
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
-      "entryFailed": "Zählung konnte nicht gespeichert werden."
+      "entryFailed": "Zählung konnte nicht gespeichert werden.",
+      "recountFailed": "Nachzählung fehlgeschlagen."
     },
     "cancelConfirm": {
       "title": "Inventur abbrechen?",

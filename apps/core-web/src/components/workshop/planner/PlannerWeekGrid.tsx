@@ -11,13 +11,14 @@ import {
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
+import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 
 type PlannerWeekGridProps = {
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   dates: string[]
   timezone: string
   openings: WorkshopOpeningHour[]
@@ -57,6 +58,7 @@ function WeekDayCell({
   hours,
   bookings,
   isPast,
+  isInactiveBay,
   now,
   onDayClick,
   onShowDay,
@@ -68,13 +70,15 @@ function WeekDayCell({
   hours: EffectiveHours
   bookings: PlannerBooking[]
   isPast: boolean
+  /** Deactivated bay: no new bookings and no drops. */
+  isInactiveBay: boolean
   now: Date
   onDayClick: (bayId: string, date: string, startIso: string) => void
   onShowDay: (date: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const droppableId = `planner-week-slot-${bayId}__${date}`
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast })
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
   const sortedBookings = [...bookings].sort(
     (a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt),
   )
@@ -85,12 +89,12 @@ function WeekDayCell({
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${weekCellTone(isPast, isOver, hours.isClosed)}`}
+      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${weekCellTone(isPast || isInactiveBay, isOver, hours.isClosed)}`}
     >
       <WeekCellNote isPast={isPast} hours={hours} />
       <button
         type="button"
-        disabled={isPast}
+        disabled={isPast || isInactiveBay}
         className="absolute inset-0 z-0 disabled:cursor-not-allowed"
         onClick={() => onDayClick(bayId, date, startIso)}
         aria-label={t('planner.grid.bookSlotAria')}
@@ -163,7 +167,7 @@ export function PlannerWeekGrid({
         {bays.map((bay) => (
           <Fragment key={bay.id}>
             <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
-              {bay.name}
+              {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
             </div>
             {days.map(({ date, hours, isPast, from, to, startIso }) => {
               const dayBookings = bookings.filter(
@@ -181,6 +185,7 @@ export function PlannerWeekGrid({
                   startIso={startIso}
                   hours={hours}
                   isPast={isPast}
+                  isInactiveBay={bay.isActive === false}
                   now={now}
                   bookings={dayBookings}
                   onDayClick={onDayClick}
