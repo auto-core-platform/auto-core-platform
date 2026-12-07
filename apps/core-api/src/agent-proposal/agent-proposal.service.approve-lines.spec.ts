@@ -269,56 +269,13 @@ describe('AgentProposalService approve lines', () => {
       });
     });
 
-    it('throws ConflictException when task line_items_version CAS fails', async () => {
+    it('executes add_line despite a stale expected_line_items_version (AUT-2220)', async () => {
       const proposal = createMockProposal({
         action_type: 'workshop_order.add_line',
         payload_json: {
           order_id: 'wo-1',
           task_id: 'task-1',
           expected_line_items_version: 2,
-          unit_price: 50,
-          quantity: 1,
-        },
-      });
-      mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
-      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
-      mockPrisma.workshopTask.updateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        'Workshop task line items changed; please reload and retry',
-      );
-
-      expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'task-1',
-          tenant_id: tenantId,
-          workshop_order: { site_id: 'site-1' },
-          line_items_version: 2,
-        },
-        data: { line_items_version: { increment: 1 } },
-      });
-
-      expect(mockPrisma.agentProposal.updateMany).toHaveBeenLastCalledWith({
-        where: {
-          id: proposalId,
-          tenant_id: tenantId,
-          status: {
-            in: [AgentProposalStatus.PENDING, AgentProposalStatus.APPROVED],
-          },
-        },
-        data: {
-          status: AgentProposalStatus.FAILED,
-          reason: 'Workshop task line items changed; please reload and retry',
-        },
-      });
-    });
-
-    it('uses targetTask.line_items_version when expected_line_items_version is omitted', async () => {
-      const proposal = createMockProposal({
-        action_type: 'workshop_order.add_line',
-        payload_json: {
-          order_id: 'wo-1',
-          task_id: 'task-1',
           unit_price: 50,
           quantity: 1,
         },
@@ -336,7 +293,7 @@ describe('AgentProposalService approve lines', () => {
         id: 'wo-1',
         status: WorkshopOrderStatus.IN_PROGRESS,
         purpose: null,
-        tasks: [{ id: 'task-1', line_items_version: 4 }],
+        tasks: [{ id: 'task-1', line_items_version: 5 }],
       });
 
       await service.approveProposal(proposalId);
@@ -346,9 +303,118 @@ describe('AgentProposalService approve lines', () => {
           id: 'task-1',
           tenant_id: tenantId,
           workshop_order: { site_id: 'site-1' },
-          line_items_version: 4,
         },
         data: { line_items_version: { increment: 1 } },
+      });
+      expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['one after the other', false],
+      ['via batchApplyProposals', true],
+    ])(
+      'approves two add_line proposals on one task with the same expected version, %s (AUT-2220)',
+      async (_label, viaBatch) => {
+        const ids = ['prop-a', 'prop-b'];
+        const proposals = ids.map((id) =>
+          createMockProposal({
+            id,
+            action_type: 'workshop_order.add_line',
+            payload_json: {
+              order_id: 'wo-1',
+              task_id: 'task-1',
+              expected_line_items_version: 2,
+              unit_price: 50,
+              quantity: 1,
+            },
+          }),
+        );
+        mockPrisma.agentProposal.findFirst.mockImplementation(
+          ({ where }: { where: { id: string } }) => {
+            const found = proposals.find((p) => p.id === where.id);
+            return Promise.resolve(
+              found && executed.has(found.id)
+                ? { ...found, status: AgentProposalStatus.EXECUTED }
+                : found,
+            );
+          },
+        );
+        const executed = new Set<string>();
+        mockPrisma.agentProposal.updateMany.mockImplementation(
+          ({ where, data }: any) => {
+            if (data.status === AgentProposalStatus.EXECUTED) {
+              executed.add(where.id);
+            }
+            return Promise.resolve({ count: 1 });
+          },
+        );
+        mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+          id: 'wo-1',
+          status: WorkshopOrderStatus.IN_PROGRESS,
+          purpose: null,
+          tasks: [{ id: 'task-1', line_items_version: 2 }],
+        });
+
+        if (viaBatch) {
+          const { results } = await service.batchApplyProposals({ ids });
+          expect(results.map((r) => r.status)).toEqual(['applied', 'applied']);
+        } else {
+          for (const id of ids) {
+            await expect(service.approveProposal(id)).resolves.toMatchObject({
+              id,
+              status: AgentProposalStatus.EXECUTED,
+            });
+          }
+        }
+
+        expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledTimes(2);
+        expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(2);
+        for (const call of mockPrisma.workshopTaskLineItem.create.mock.calls) {
+          expect(call[0].data).toMatchObject({
+            tenant_id: tenantId,
+            workshop_task_id: 'task-1',
+          });
+        }
+      },
+    );
+
+    it('keeps the proposal PENDING with a plain hint when the target task is gone (AUT-2220)', async () => {
+      const proposal = createMockProposal({
+        action_type: 'workshop_order.add_line',
+        payload_json: {
+          order_id: 'wo-1',
+          task_id: 'deleted-task',
+          unit_price: 50,
+          quantity: 1,
+        },
+      });
+      mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
+      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopOrder.findFirst.mockResolvedValueOnce({
+        id: 'wo-1',
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        purpose: null,
+        tasks: [{ id: 'task-1', line_items_version: 4 }],
+      });
+
+      await expect(service.approveProposal(proposalId)).rejects.toThrow(
+        'Order changed since the proposal was made; please review',
+      );
+
+      expect(mockPrisma.agentProposal.updateMany).toHaveBeenLastCalledWith({
+        where: {
+          id: proposalId,
+          tenant_id: tenantId,
+          status: {
+            in: [AgentProposalStatus.PENDING, AgentProposalStatus.APPROVED],
+          },
+        },
+        data: {
+          status: AgentProposalStatus.PENDING,
+          reason: 'Order changed since the proposal was made; please review',
+          decided_by: null,
+          decided_at: null,
+        },
       });
     });
   });
