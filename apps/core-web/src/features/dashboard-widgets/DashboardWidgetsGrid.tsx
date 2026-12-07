@@ -16,6 +16,7 @@ import {
   type WidgetRowsResult,
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
+import { useRemoveWidgetWithUndo } from '@/features/dashboard-widgets/use-remove-widget-with-undo'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
@@ -136,7 +137,8 @@ function DashboardWidgetCard({
 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
-  const { widgets, removeWidget } = useDashboardWidgets()
+  const { widgets } = useDashboardWidgets()
+  const removeWidget = useRemoveWidgetWithUndo()
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
 

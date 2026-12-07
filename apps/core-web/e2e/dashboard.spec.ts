@@ -209,6 +209,40 @@ test.describe('Blueprint: Dashboard Page', () => {
     await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible();
   });
 
+  test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
+    const first = createListWidget({ id: 'w-first', name: 'First Widget' });
+    const second = createListWidget({ id: 'w-second', name: 'Second Widget' });
+    const third = createListWidget({ id: 'w-third', name: 'Third Widget' });
+    await seedWidgetsForApp(page, [first, second, third]);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+    });
+
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
+
+    await page
+      .getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') })
+      .click();
+
+    await expect(page.getByText('Second Widget')).toHaveCount(0);
+    await expect(page.getByText(DE_COMMON.dashboard.widgetRemoved)).toBeVisible();
+    await testInfo.attach('dashboard-widget-removed-undo-toast-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget }).click();
+
+    const titles = page.locator('.dashboard-widgets-grid h2');
+    await expect(page.getByText('Second Widget')).toBeVisible();
+    await expect(titles).toHaveText(['First Widget', 'Second Widget', 'Third Widget']);
+    await testInfo.attach('dashboard-widget-restored-after-undo-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('renders multiple widgets in the grid', async ({ page }) => {
     const listWidget = createListWidget();
     const metricWidget = createMetricWidget();

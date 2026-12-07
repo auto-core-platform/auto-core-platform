@@ -23,7 +23,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('./DashboardWidgetsProvider', () => ({
-  useDashboardWidgets: () => ({ widgets: mocks.widgets, removeWidget: vi.fn() }),
+  useDashboardWidgets: () => ({ widgets: mocks.widgets, removeWidget: vi.fn(), restoreWidget: vi.fn() }),
 }))
 
 function widget(id: string, href: string, overrides: Partial<DashboardWidget> = {}): DashboardWidget {
