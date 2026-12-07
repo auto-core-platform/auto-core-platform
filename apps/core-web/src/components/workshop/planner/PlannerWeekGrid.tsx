@@ -6,6 +6,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import {
   getEffectiveHours,
   buildDayWindow,
+  isBookingInHoursConflict,
   type EffectiveHours,
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
@@ -56,6 +57,7 @@ function WeekDayCell({
   hours,
   bookings,
   isPast,
+  now,
   onDayClick,
   onShowDay,
 }: {
@@ -66,6 +68,7 @@ function WeekDayCell({
   hours: EffectiveHours
   bookings: PlannerBooking[]
   isPast: boolean
+  now: Date
   onDayClick: (bayId: string, date: string, startIso: string) => void
   onShowDay: (date: string) => void
 }) {
@@ -93,7 +96,12 @@ function WeekDayCell({
         aria-label={t('planner.grid.bookSlotAria')}
       />
       {sortedBookings.slice(0, VISIBLE_BOOKINGS).map((booking) => (
-        <PlannerBookingBlock key={booking.orderId} booking={booking} week={{ date, timezone }} />
+        <PlannerBookingBlock
+          key={booking.orderId}
+          booking={booking}
+          isConflict={isBookingInHoursConflict(booking, hours, timezone, date, now)}
+          week={{ date, timezone }}
+        />
       ))}
       {hiddenCount > 0 && (
         <button
@@ -173,6 +181,7 @@ export function PlannerWeekGrid({
                   startIso={startIso}
                   hours={hours}
                   isPast={isPast}
+                  now={now}
                   bookings={dayBookings}
                   onDayClick={onDayClick}
                   onShowDay={onShowDay}
