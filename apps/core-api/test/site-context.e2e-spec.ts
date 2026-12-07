@@ -165,7 +165,7 @@ describe('SiteContext / session site (AUT-256, rulings 7-9, 47)', () => {
     it('clears the active site when siteId is null', async () => {
       const site = await mainSite();
       await tenantAPrisma().user.updateMany({
-        where: { active_site_id: null },
+        where: { email: tenantA.email, active_site_id: null },
         data: { active_site_id: site.id },
       });
       const contextSpy = jest

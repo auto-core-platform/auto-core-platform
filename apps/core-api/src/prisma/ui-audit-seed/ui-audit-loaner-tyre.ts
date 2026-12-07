@@ -1,4 +1,11 @@
-import { TyreRimType, TyreSeason } from '@prisma/client';
+import {
+  LocationType,
+  TyreRimType,
+  TyreSeason,
+  TyreWheelPosition,
+  TyreWinterMarking,
+} from '@prisma/client';
+import { LocationService } from '../../inventory/location.service.js';
 import { LoanerVehiclesService } from '../../loaner-vehicles/loaner-vehicles.service.js';
 import { TyreStorageService } from '../../tyre-storage/tyre-storage.service.js';
 import { VehicleService } from '../../vehicle/vehicle.service.js';
@@ -125,7 +132,31 @@ async function ensureLoaner(
   return created.id;
 }
 
-const TYRE_SETS = [
+/** Customer shelves of the tyre hotel (type `customer_storage`, the type the check-in dialog offers). */
+const TYRE_SHELVES = [
+  { code: 'RL-A', name: 'Reifenregal A' },
+  { code: 'RL-B', name: 'Reifenregal B' },
+] as const;
+
+type TyreSetSpec = {
+  key: string;
+  vehicle: 'golf' | 'octavia' | 'transporter' | 'yaris';
+  label: string;
+  season: TyreSeason;
+  rimType: TyreRimType;
+  brand: string;
+  model: string;
+  dimension: string;
+  /** Tread depth in mm; the rear axle is 0.3 mm deeper. */
+  tread: number;
+  dot: string;
+  shelf: (typeof TYRE_SHELVES)[number]['code'];
+  swapInDays: number;
+  /** The set is on the customer's car (check-out booked after the check-in). */
+  onVehicle?: boolean;
+};
+
+export const TYRE_SETS: readonly TyreSetSpec[] = [
   {
     key: 'UIA-RS-01',
     vehicle: 'golf',
@@ -136,21 +167,27 @@ const TYRE_SETS = [
     model: 'PremiumContact 7',
     dimension: '225/45 R17 94W',
     tread: 5.5,
+    dot: '2423',
+    shelf: 'RL-A',
     swapInDays: 120,
   },
   {
+    // Winter set below 4 mm with a DOT older than 6 years: tread and age warnings.
     key: 'UIA-RS-02',
     vehicle: 'octavia',
-    label: 'Sommerreifen Octavia',
-    season: TyreSeason.SUMMER,
+    label: 'Winterreifen Octavia',
+    season: TyreSeason.WINTER,
     rimType: TyreRimType.STEEL,
     brand: 'Michelin',
-    model: 'Primacy 4+',
-    dimension: '205/55 R16 91V',
-    tread: 3.2,
+    model: 'Alpin 6',
+    dimension: '205/55 R16 91H',
+    tread: 3.6,
+    dot: '1517',
+    shelf: 'RL-A',
     swapInDays: -2,
   },
   {
+    // Summer set under the 3 mm recommendation: traffic light "Erneuerung empfohlen".
     key: 'UIA-RS-03',
     vehicle: 'transporter',
     label: 'Sommerreifen Transporter',
@@ -159,17 +196,121 @@ const TYRE_SETS = [
     brand: 'Semperit',
     model: 'Van-Life 3',
     dimension: '215/65 R16C 109/107T',
-    tread: 6.1,
+    tread: 2.7,
+    dot: '2423',
+    shelf: 'RL-B',
     swapInDays: 130,
   },
-] as const;
+  {
+    key: 'UIA-RS-04',
+    vehicle: 'yaris',
+    label: 'Winterkompletträder Yaris (am Fahrzeug)',
+    season: TyreSeason.WINTER,
+    rimType: TyreRimType.ALLOY,
+    brand: 'Pirelli',
+    model: 'Cinturato Winter 2',
+    dimension: '185/65 R15 88T',
+    tread: 6.2,
+    dot: '3524',
+    shelf: 'RL-B',
+    swapInDays: 14,
+    onVehicle: true,
+  },
+];
 
-/** Tyre sets in the tyre hotel, one of them due for the seasonal swap. */
+/** Wheels of a set: front axle `tread`, rear axle 0.3 mm deeper (rounded to 1/100 mm). */
+export function tyreSetWheels(set: TyreSetSpec) {
+  const positions: [TyreWheelPosition, number][] = [
+    [TyreWheelPosition.FL, set.tread],
+    [TyreWheelPosition.FR, set.tread],
+    [TyreWheelPosition.RL, set.tread + 0.3],
+    [TyreWheelPosition.RR, set.tread + 0.3],
+  ];
+  return positions.map(([position, tread]) => ({
+    position,
+    treadMiddleMm: Math.round(tread * 100) / 100,
+    season: set.season,
+    winterMarking:
+      set.season === TyreSeason.WINTER
+        ? TyreWinterMarking.ALPINE
+        : TyreWinterMarking.NONE,
+    brand: set.brand,
+    model: set.model,
+    size: set.dimension,
+    dot: set.dot,
+  }));
+}
+
+/** Tyre hotel: two customer shelves, measured sets on them, one set on the car, tyre features on. */
 export async function seedUiAuditTyreSets(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
 ): Promise<void> {
   const tyres = service(ctx, TyreStorageService);
+  const shelves = await ensureTyreShelves(ctx);
+  await ctx.prisma.tyreStorageSettings.upsert({
+    where: { tenant_id: ctx.tenantId },
+    create: {
+      tenant_id: ctx.tenantId,
+      tyre_qr_scan_enabled: true,
+      tyre_prepare_list_enabled: true,
+      tyre_storage_receipt_enabled: true,
+    },
+    update: {
+      tyre_qr_scan_enabled: true,
+      tyre_prepare_list_enabled: true,
+      tyre_storage_receipt_enabled: true,
+    },
+  });
+  let created = 0;
+  for (const set of TYRE_SETS) {
+    const existing = await ctx.prisma.tyreSet.findFirst({
+      where: { tenant_id: ctx.tenantId, idempotency_key: set.key },
+      select: { id: true, status: true },
+    });
+    let id = existing?.id;
+    if (!existing) {
+      const vehicle = master.vehicles[set.vehicle];
+      const response = await retry(() =>
+        tyres.createIdempotent(
+          {
+            customerId: vehicle.customerId,
+            vehicleId: vehicle.id,
+            locationId: shelves[set.shelf],
+            label: set.label,
+            season: set.season,
+            tyreCount: 4,
+            rimType: set.rimType,
+            brand: set.brand,
+            model: set.model,
+            dimension: set.dimension,
+            dotCodes: [set.dot],
+            wheels: tyreSetWheels(set),
+            binLabel: `${set.shelf}-${set.key.slice(-2)}`,
+            plannedSwapOn: viennaDate(set.swapInDays),
+          },
+          set.key,
+        ),
+      );
+      id = response.response.id;
+      created += 1;
+    }
+    if (
+      set.onVehicle &&
+      id &&
+      (!existing || existing.status === 'IN_STORAGE')
+    ) {
+      await retry(() => tyres.checkOut(id, {}));
+    }
+  }
+  ctx.log(
+    `tyre storage: ${TYRE_SHELVES.length} shelves, ${created} tyre sets created`,
+  );
+}
+
+async function ensureTyreShelves(
+  ctx: UiAuditSeedContext,
+): Promise<Record<(typeof TYRE_SHELVES)[number]['code'], string>> {
   const hotel = await ctx.prisma.storageLocation.findFirst({
     where: {
       tenant_id: ctx.tenantId,
@@ -178,45 +319,28 @@ export async function seedUiAuditTyreSets(
     },
     select: { id: true },
   });
-  let created = 0;
-  for (const [index, set] of TYRE_SETS.entries()) {
-    const existing = await ctx.prisma.tyreSet.findFirst({
-      where: { tenant_id: ctx.tenantId, idempotency_key: set.key },
+  if (!hotel)
+    throw new Error('Warehouse WH-TIRE-01 from "prisma db seed" is missing');
+  const ids = {} as Record<(typeof TYRE_SHELVES)[number]['code'], string>;
+  for (const shelf of TYRE_SHELVES) {
+    const existing = await ctx.prisma.storageLocation.findFirst({
+      where: {
+        tenant_id: ctx.tenantId,
+        site_id: ctx.sites.main,
+        code: shelf.code,
+      },
       select: { id: true },
     });
-    if (existing) continue;
-    const vehicle = master.vehicles[set.vehicle];
-    await retry(() =>
-      tyres.createIdempotent(
-        {
-          customerId: vehicle.customerId,
-          vehicleId: vehicle.id,
-          locationId: hotel?.id,
-          label: set.label,
-          season: set.season,
-          tyreCount: 4,
-          rimType: set.rimType,
-          brand: set.brand,
-          model: set.model,
-          dimension: set.dimension,
-          dotCodes: ['2423'],
-          treadDepthMm: {
-            FL: set.tread,
-            FR: set.tread,
-            RL: set.tread + 0.3,
-            RR: set.tread + 0.3,
-          },
-          conditionNotes:
-            set.tread < 4
-              ? 'Profil knapp, Erneuerung empfehlen'
-              : 'Guter Zustand',
-          binLabel: `R-${String(index + 1).padStart(2, '0')}`,
-          plannedSwapOn: viennaDate(set.swapInDays),
-        },
-        set.key,
-      ),
-    );
-    created += 1;
+    ids[shelf.code] =
+      existing?.id ??
+      (
+        await service(ctx, LocationService).create({
+          name: shelf.name,
+          code: shelf.code,
+          type: LocationType.customer_storage,
+          parentId: hotel.id,
+        })
+      ).id;
   }
-  ctx.log(`tyre storage: ${created} tyre sets created`);
+  return ids;
 }
