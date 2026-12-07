@@ -8,6 +8,9 @@ export const REGISTERED_SCOPE_EPOCH_WRITER_PATHS = [
   'landing-demo-access/landing-demo-access.service.ts',
   // Registered only because the scan matches tenant.update; it writes online_booking_enabled, not access scope.
   'online-booking/online-booking.service.ts',
+  // AUT-867 shadow-only writes (flags, authorization_version); authorization still reads the legacy role, so no epoch change.
+  'permissions/shadow-backfill.ts',
+  'permissions/shadow-roles.ts',
   'platform-admin/platform-admin.service.ts',
   'prisma/fixtures/clean-db.ts',
   'scripts/seed-landing-demo-tenant.ts',
