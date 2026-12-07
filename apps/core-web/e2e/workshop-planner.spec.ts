@@ -401,8 +401,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(golf).toBeVisible()
       await expect(customerRow.getByRole('button', { name: /Octavia/ })).toBeVisible()
       expect((await golf.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const octavia = customerRow.getByRole('button', { name: /Octavia/ })
+      await expect(golf).toHaveAttribute('aria-pressed', 'false')
       await golf.click()
-      await expect(golf).toHaveClass(/bg-muted/)
+      await expect(golf).toHaveAttribute('aria-pressed', 'true')
+      await expect(octavia).toHaveAttribute('aria-pressed', 'false')
       await testInfo.attach(`aut-2075-customer-vehicles-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }

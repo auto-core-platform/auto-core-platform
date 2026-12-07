@@ -27,7 +27,11 @@ function VehicleButton({
   showOwner: boolean
 }) {
   return (
-    <button type="button" className={rowClass(selected)} onClick={() => onSelect(vehicle)}>
+    <button
+      type="button"
+      aria-pressed={selected}
+      className={rowClass(selected)}
+      onClick={() => onSelect(vehicle)}>
       <span className="font-medium">{formatVehicleLabel(vehicle)}</span>
       {vehicle.plate && <span className="text-muted-foreground"> · {vehicle.plate}</span>}
       {showOwner && vehicle.customer && (
