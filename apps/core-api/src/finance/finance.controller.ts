@@ -9,8 +9,10 @@ import {
   Patch,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { FinanceService } from './finance.service.js';
 import { CostBearerPayerService } from './cost-bearer-payer.service.js';
 import {
@@ -25,6 +27,7 @@ import {
   RevenueGroupResponseDto,
 } from './dto/finance-response.dto.js';
 
+@UseGuards(PermissionGuard)
 @Controller('finance')
 export class FinanceController {
   constructor(

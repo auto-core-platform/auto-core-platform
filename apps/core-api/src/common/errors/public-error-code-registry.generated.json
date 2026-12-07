@@ -1466,6 +1466,20 @@
         "blockedLines"
       ]
     },
+    "INVENTORY_COUNT_POSTING_NO_VALUATION": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode",
+        "blockedLines"
+      ]
+    },
+    "INVENTORY_COUNT_UNCOUNTED_LINES": {
+      "public": true,
+      "params": [
+        "uncountedCount"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
@@ -3044,6 +3058,13 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_ESTIMATE_NOT_APPROVED": {
+      "public": true,
+      "params": [
+        "estimateNumber",
+        "estimateStatus"
+      ]
     },
     "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
       "public": true,

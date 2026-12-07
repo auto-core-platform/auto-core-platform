@@ -7,8 +7,9 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
+import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
-import { PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
+import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
@@ -17,6 +18,7 @@ import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCre
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
+import { usePlannerAway } from './hooks/usePlannerAway'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
 import type { TFunction } from 'i18next'
 import type { components } from '@/api/generated/openapi'
@@ -183,6 +185,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             openings={openings}
             holidays={holidays}
             bookings={bookings}
+            employeesAway={employeesAway}
             plannerTimezone={plannerTimezone}
             weekDates={weekDates}
             daySlots={daySlots}
@@ -222,6 +225,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'openings'
   | 'holidays'
   | 'bookings'
+  | 'employeesAway'
   | 'plannerTimezone'
   | 'weekDates'
   | 'daySlots'
@@ -239,6 +243,7 @@ function WorkshopPlannerBoard({
   openings,
   holidays,
   bookings,
+  employeesAway,
   plannerTimezone,
   weekDates,
   daySlots,
@@ -246,10 +251,25 @@ function WorkshopPlannerBoard({
   createSheet,
   drag,
 }: WorkshopPlannerBoardProps) {
+  const away = usePlannerAway(
+    bookings,
+    employeesAway,
+    viewMode === 'day' ? [anchorDate] : weekDates,
+    plannerTimezone,
+  )
   const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined
 
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
+      <PlannerAwayOrdersContext.Provider value={away.affectedIds}>
+      <div className="space-y-6">
+      <PlannerAwayBar
+        days={away.awayDays}
+        timezone={plannerTimezone}
+        affectedCount={away.affectedIds.size}
+        onlyAffected={away.onlyAffected}
+        onToggleOnlyAffected={away.toggleOnlyAffected}
+      />
       <DndContext
         sensors={drag.sensors}
         collisionDetection={pointerWithin}
@@ -269,7 +289,7 @@ function WorkshopPlannerBoard({
           weekDates={weekDates}
           openings={openings}
           holidays={holidays}
-          bookings={bookings}
+          bookings={away.visibleBookings}
           onDaySlotClick={createSheet.handleDaySlotClick}
           onWeekDayClick={createSheet.handleWeekDayClick}
           onShowDay={showDay}
@@ -286,6 +306,8 @@ function WorkshopPlannerBoard({
           )}
         </DragOverlay>
       </DndContext>
+      </div>
+      </PlannerAwayOrdersContext.Provider>
     </PlannerPendingMovesContext.Provider>
   )
 }

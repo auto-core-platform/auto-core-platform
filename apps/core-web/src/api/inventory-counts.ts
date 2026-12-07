@@ -9,12 +9,14 @@ export const inventoryCountKeys = {
   all: ['inventory-counts'] as const,
   list: () => [...inventoryCountKeys.all, 'list'] as const,
   detail: (countId: string) => [...inventoryCountKeys.all, 'detail', countId] as const,
+  postingPreview: (countId: string) => [...inventoryCountKeys.all, 'posting-preview', countId] as const,
 } as const
 
 export type InventoryCount = components['schemas']['InventoryCountResponseDto']
 export type InventoryCountLine = components['schemas']['InventoryCountLineResponseDto']
 export type InventoryCountEntry = components['schemas']['InventoryCountEntryResponseDto']
 export type CreateInventoryCountPayload = components['schemas']['CreateInventoryCountDto']
+export type InventoryCountPostingPreview = components['schemas']['InventoryCountPostingPreviewDto']
 export type InventoryCountStatus = InventoryCount['status']
 export type InventoryCountScope = InventoryCount['scope']
 
@@ -53,6 +55,21 @@ export function useInventoryCount(countId: string) {
   return useQuery({ ...inventoryCountDetailQueryOptions(countId), enabled: Boolean(countId) })
 }
 
+/** What posting would book right now (server plan, read-only); fetched fresh each time the post dialog opens. */
+export function useInventoryCountPostingPreview(countId: string, enabled: boolean) {
+  return useQuery<InventoryCountPostingPreview>({
+    queryKey: inventoryCountKeys.postingPreview(countId),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/posting-preview`)
+      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.postPreviewFailed'))
+      return (await response.json()) as InventoryCountPostingPreview
+    },
+  })
+}
+
 async function settle(queryClient: ReturnType<typeof useQueryClient>, count: InventoryCount) {
   queryClient.setQueryData(inventoryCountKeys.detail(count.id), count)
   // The detail was just set from the response; refetching it would download every line a second time.
@@ -78,15 +95,23 @@ export function useCreateInventoryCount() {
 
 export type InventoryCountAction = 'open' | 'complete' | 'post' | 'cancel'
 
+/** An action, or completing with the user's decision to record uncounted lines as 0. */
+export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true }
+
 export function useInventoryCountAction(countId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...inventoryCountKeys.all, 'action'],
-    mutationFn: async (action: InventoryCountAction) =>
-      readCount(
-        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, { method: 'POST' }),
+    mutationFn: async (input: InventoryCountActionInput) => {
+      const { action, uncountedAsZero } = typeof input === 'string' ? { action: input, uncountedAsZero: false } : input
+      return readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, {
+          method: 'POST',
+          ...(uncountedAsZero ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uncountedAsZero }) } : {}),
+        }),
         i18n.t(`inventory:inventoryCounts.errors.${action}Failed`),
-      ),
+      )
+    },
     onSuccess: (count) => settle(queryClient, count),
   })
 }

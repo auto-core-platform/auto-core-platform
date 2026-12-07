@@ -22,22 +22,30 @@ export interface UpdateInvoiceDiscountPayload {
   lineItems?: UpdateInvoiceDiscountLine[]
 }
 
+/** AUT-2023: the draft call may carry the advisor's reason for invoicing without an approved estimate. */
+export interface CreateDraftInvoiceInput {
+  orderId: string
+  estimateOverrideReason?: string
+}
+
 export function useCreateDraftInvoice() {
   const queryClient = useQueryClient()
     return useMutation({
     mutationKey: [...invoiceKeys.all, 'create-draft'],
-    mutationFn: async (orderId: string) => {
+    mutationFn: async (input: string | CreateDraftInvoiceInput) => {
+      const { orderId, estimateOverrideReason } = typeof input === 'string' ? { orderId: input } : input
       const response = await fetchWithAuth(`${INVOICES_API}/drafts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workshopOrderId: orderId }),
+        body: JSON.stringify({ workshopOrderId: orderId, estimateOverrideReason }),
       })
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.invoices.createDraftFailed'))
       }
       return response.json() as Promise<CreateDraftInvoiceResponse>
     },
-    onSuccess: (_invoice, orderId) => {
+    onSuccess: (_invoice, input) => {
+      const orderId = typeof input === 'string' ? input : input.orderId
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
