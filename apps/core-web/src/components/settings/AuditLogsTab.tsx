@@ -1,6 +1,6 @@
 import * as React from 'react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { Eye, ShieldAlert, User, Server, Terminal, Filter } from 'lucide-react'
+import { Eye, ShieldAlert, User, Server, Terminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import type { AuditLog } from '@/api/audit'
@@ -12,7 +12,16 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useTenantMembers } from '@/api/tenant-members'
+import { AuditLogFilters } from './AuditLogFilters'
+import {
+  auditPresetRange,
+  buildAuditLogQuery,
+  readAuditFilters,
+  withAuditFilter,
+  type AuditFilterValues,
+  type AuditRangePreset,
+} from './audit-log-query'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatIsoDateTimeInZone } from '@/lib/format'
 
@@ -20,49 +29,6 @@ const DEFAULT_TIMEZONE = 'Europe/Vienna'
 
 export function formatAuditTimestamp(timestamp: string, timezone: string): string {
   return formatIsoDateTimeInZone(timestamp, timezone) ?? '—'
-}
-
-function normalizeSearch(value: string): string {
-  return value.trim().toLowerCase()
-}
-
-function matchesAuditSearch(log: AuditLog, term: string): boolean {
-  if (!term) return true
-  const target = [
-    log.entityType,
-    log.entityId,
-    log.action,
-    log.actorEmail ?? '',
-    log.actorUserId ?? '',
-    log.requestId ?? '',
-    log.source ?? '',
-    ...(log.changedFields ?? []),
-  ]
-    .join(' ')
-    .toLowerCase()
-
-  return target.includes(term)
-}
-
-function sortAuditLogs(logs: AuditLog[], sortField?: string, sortDirection?: 'asc' | 'desc'): AuditLog[] {
-  if (!sortField || !sortDirection) return logs
-  const direction = sortDirection === 'desc' ? -1 : 1
-
-  return [...logs].sort((left, right) => {
-    if (sortField === 'occurredAt') {
-      return direction * (new Date(left.occurredAt).getTime() - new Date(right.occurredAt).getTime())
-    }
-    if (sortField === 'action') {
-      return direction * left.action.localeCompare(right.action)
-    }
-    if (sortField === 'entityType') {
-      return direction * left.entityType.localeCompare(right.entityType)
-    }
-    if (sortField === 'entityId') {
-      return direction * left.entityId.localeCompare(right.entityId)
-    }
-    return 0
-  })
 }
 
 function JsonViewer({ data }: { data: unknown }) {
@@ -83,42 +49,52 @@ function JsonViewer({ data }: { data: unknown }) {
 export function AuditLogsTab() {
   const { t } = useTranslation('settings')
   const [searchParams] = useSearchParams()
-  const initialEntityType = searchParams.get('auditEntityType') ?? undefined
-  const initialEntityId = searchParams.get('auditEntityId') ?? undefined
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 20 })
-  const [actionFilter, setActionFilter] = React.useState<'ALL' | 'CREATE' | 'UPDATE' | 'DELETE'>('ALL')
-  const [entityTypeFilter, setEntityTypeFilter] = React.useState(initialEntityType ?? '')
-  const [entityIdFilter, setEntityIdFilter] = React.useState(initialEntityId ?? '')
   const [selectedLog, setSelectedLog] = React.useState<AuditLog | null>(null)
   const [detailOpen, setDetailOpen] = React.useState(false)
   const { data: workshopSettings } = useWorkshopSettings()
   const timezone = workshopSettings?.timezone ?? DEFAULT_TIMEZONE
+  const filters = readAuditFilters(queryParams.filters)
+  const { setColumnFilters } = tableState
 
-  const { data: responseData, isLoading } = useAuditLogs({
-    limit: 100,
-    action: actionFilter === 'ALL' ? undefined : actionFilter,
-    entityType: entityTypeFilter.trim() || undefined,
-    entityId: entityIdFilter.trim() || undefined,
-  })
+  // Deep links (`?auditEntityType=…&auditEntityId=…`) seed the filters once; from then on the filters live in the URL.
+  const seededFromLink = React.useRef(false)
+  React.useEffect(() => {
+    if (seededFromLink.current) return
+    seededFromLink.current = true
+    const entityType = searchParams.get('auditEntityType')
+    const entityId = searchParams.get('auditEntityId')
+    if (!entityType && !entityId) return
+    setColumnFilters((previous) => {
+      const withType = entityType ? withAuditFilter(previous, 'entityType', entityType) : previous
+      return entityId ? withAuditFilter(withType, 'entityId', entityId) : withType
+    })
+  }, [searchParams, setColumnFilters])
 
-  const logs = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-
-  const filteredLogs = React.useMemo(() => {
-    const term = normalizeSearch(queryParams.search ?? '')
-    return logs.filter((log) => matchesAuditSearch(log, term))
-  }, [logs, queryParams.search])
-
-  const sortedLogs = React.useMemo(
-    () => sortAuditLogs(filteredLogs, queryParams.sortField, queryParams.sortDirection),
-    [filteredLogs, queryParams.sortDirection, queryParams.sortField],
+  const setFilter = React.useCallback(
+    (id: keyof AuditFilterValues, value: string) => {
+      setColumnFilters((previous) => withAuditFilter(previous, id, value))
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [setColumnFilters, setPagination],
   )
 
-  const pagedLogs = React.useMemo(() => {
-    const start = (queryParams.page - 1) * queryParams.pageSize
-    return sortedLogs.slice(start, start + queryParams.pageSize)
-  }, [sortedLogs, queryParams.page, queryParams.pageSize])
+  const applyPreset = React.useCallback(
+    (preset: AuditRangePreset) => {
+      const range = auditPresetRange(preset, new Date(), timezone)
+      setColumnFilters((previous) => withAuditFilter(withAuditFilter(previous, 'from', range.from), 'to', range.to))
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [setColumnFilters, setPagination, timezone],
+  )
 
-  const pageCount = Math.max(1, Math.ceil(sortedLogs.length / queryParams.pageSize))
+  const { data: responseData, isLoading, isError, refetch } = useAuditLogs(
+    buildAuditLogQuery(queryParams, filters, timezone),
+  )
+  const { data: members } = useTenantMembers({ limit: 100, includeInactive: true })
+
+  const logs = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const pageCount = Math.max(1, responseData?.meta.totalPages ?? 1)
 
   const handleRowClick = React.useCallback((log: AuditLog) => {
     setSelectedLog(log)
@@ -239,47 +215,21 @@ export function AuditLogsTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <Filter className="h-4 w-4 text-muted-foreground max-sm:hidden" />
-          <Select
-            value={actionFilter}
-            onValueChange={(val: 'ALL' | 'CREATE' | 'UPDATE' | 'DELETE') => setActionFilter(val)}
-          >
-            <SelectTrigger className="h-9 w-full max-sm:min-h-11 sm:w-[140px]">
-              <SelectValue placeholder={t('auditLogs.filters.action')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">{t('auditLogs.filters.allActions')}</SelectItem>
-              <SelectItem value="UPDATE">{t('auditLogs.filters.update')}</SelectItem>
-              <SelectItem value="DELETE">{t('auditLogs.filters.delete')}</SelectItem>
-              <SelectItem value="CREATE">{t('auditLogs.filters.create')}</SelectItem>
-            </SelectContent>
-          </Select>
-          <input
-            type="search"
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm max-sm:min-h-11 sm:w-[140px]"
-            placeholder={t('auditLogs.filters.entityTypePlaceholder')}
-            value={entityTypeFilter}
-            onChange={(event) => setEntityTypeFilter(event.target.value)}
-            aria-label={t('auditLogs.filters.entityType')}
-          />
-          <input
-            type="search"
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm max-sm:min-h-11 sm:w-[200px]"
-            placeholder={t('auditLogs.filters.entityIdPlaceholder')}
-            value={entityIdFilter}
-            onChange={(event) => setEntityIdFilter(event.target.value)}
-            aria-label={t('auditLogs.filters.entityId')}
-          />
-        </div>
-      </div>
+      <AuditLogFilters
+        filters={filters}
+        members={members?.data ?? []}
+        onChange={setFilter}
+        onPreset={applyPreset}
+      />
 
       <DataTable
         columns={columns}
-        data={pagedLogs}
+        data={logs}
         pageCount={pageCount}
         isLoading={isLoading}
+        isError={isError}
+        hasUsableData={responseData !== undefined}
+        onRetry={() => void refetch()}
         searchPlaceholder={t('auditLogs.searchPlaceholder')}
         setPagination={setPagination}
         rowBehaviour={{ onRowClick: handleRowClick }}
