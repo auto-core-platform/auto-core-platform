@@ -68,6 +68,7 @@ async function submitPetra(page: Page) {
   await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
   await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
   await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
+  await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
   await page.getByLabel(DE_CUSTOMERS.dialog.street).fill('Hauptstraße 1');
   await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
 }
@@ -108,6 +109,7 @@ for (const viewport of [
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
       await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
       await expect(page.getByLabel(DE_CUSTOMERS.dialog.street)).toHaveValue('Hauptstraße 1');
       await expect(page.getByRole('alert')).toHaveCount(0);
       expect(problems).toEqual([]);
