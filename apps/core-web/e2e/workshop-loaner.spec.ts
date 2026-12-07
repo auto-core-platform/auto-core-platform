@@ -59,7 +59,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     ],
   }
 
-  async function setupLoanerRoutes(page: import('@playwright/test').Page) {
+  async function setupLoanerRoutes(
+    page: import('@playwright/test').Page,
+    notPickedUp: unknown[] = [],
+  ) {
     await mockScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -93,6 +96,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({ data: [] }),
+        })
+      },
+    )
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/not-picked-up'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: notPickedUp }),
         })
       },
     )
@@ -498,6 +512,127 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     await expect.poll(() => returnBody?.odometerIn).toBe(15100)
     expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
+  })
+  test('not picked up reservation is listed with actions and is not overdue', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setupLoanerRoutes(page, mockBookings.data)
+    await page.goto('/workshop/loaner-vehicles')
+
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toBeVisible()
+    await expect(page.getByText('Überfällige Rückgaben')).toHaveCount(0)
+    await expect(page.getByText(/\d+ überfällig/)).toHaveCount(0)
+    for (const name of ['Übergabe', 'Nicht erschienen', 'Stornieren']) {
+      await expect(page.getByRole('button', { name })).toBeVisible()
+    }
+    expect(errors).toEqual([])
+    await testInfo.attach('not-picked-up-card-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('not picked up card keeps its actions usable at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page, mockBookings.data)
+    await page.goto('/workshop/loaner-vehicles')
+
+    const noShow = page.getByRole('button', { name: 'Nicht erschienen' })
+    await expect(noShow).toBeVisible()
+    const box = await noShow.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('not-picked-up-card-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('no-show asks for confirmation, then posts the no-show and the reservation disappears', async ({
+    page,
+  }, testInfo) => {
+    let noShowCalls = 0
+    const errors = trackErrors(page)
+    await setupLoanerRoutes(page, mockBookings.data)
+    // Later routes win: the list is empty once the no-show was recorded.
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/not-picked-up'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: noShowCalls > 0 ? [] : mockBookings.data }),
+        })
+      },
+    )
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/no-show'),
+      async (route) => {
+        noShowCalls += 1
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...mockBookings.data[0], status: 'NO_SHOW' }),
+        })
+      },
+    )
+
+    await page.goto('/workshop/loaner-vehicles')
+    await page.getByRole('button', { name: 'Nicht erschienen' }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('Als nicht erschienen markieren?')
+    expect(noShowCalls).toBe(0)
+    await testInfo.attach('no-show-confirm-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: 'Nicht erschienen' }).click()
+
+    await expect.poll(() => noShowCalls).toBe(1)
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Nicht erschienen erfasst' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    expect(errors).toEqual([])
+    await testInfo.attach('no-show-recorded-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('failed no-show shows an error and keeps the reservation listed', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page, mockBookings.data)
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/no-show'),
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Only reserved bookings can be marked as no-show.' }),
+        })
+      },
+    )
+
+    await page.goto('/workshop/loaner-vehicles')
+    await page.getByRole('button', { name: 'Nicht erschienen' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Nicht erschienen' }).click()
+
+    await expect(page.locator('[data-sonner-toast]')).toBeVisible()
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toBeVisible()
+    await testInfo.attach('no-show-failed-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('without waiting reservations no not-picked-up card is shown', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles')
+
+    await expect(page.getByText('Golf Ersatz')).toBeVisible()
+    await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
+    await testInfo.attach('not-picked-up-empty-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   for (const viewport of [

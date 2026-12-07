@@ -8,6 +8,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
+import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -17,6 +18,8 @@ import {
   useHandOverLoanerBooking,
   useLoanerBookings,
   useLoanerFleet,
+  useNoShowLoanerBooking,
+  useNotPickedUpLoanerBookings,
   useOverdueLoanerBookings,
   getLoanerBookingCustomerLabel,
   type LoanerBooking,
@@ -97,6 +100,7 @@ export default function LoanerVehiclesPage() {
   })
   const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet()
   const { data: overdueData } = useOverdueLoanerBookings()
+  const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null)
@@ -129,6 +133,7 @@ export default function LoanerVehiclesPage() {
   const createVehicle = useCreateLoanerVehicle()
   const createBooking = useCreateLoanerBooking()
   const cancelBooking = useCancelLoanerBooking()
+  const noShowBooking = useNoShowLoanerBooking()
   const handOver = useHandOverLoanerBooking()
 
   const { data: workshopSearchData } = useWorkshopSearch(debouncedVehicleSearch)
@@ -296,10 +301,12 @@ export default function LoanerVehiclesPage() {
   const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
     bookingsData,
     overdueData,
+    notPickedUpData,
     selectedVehicleId,
     vehicleBookings,
     selectedVehicle,
     cancelBooking: cancelBooking.mutateAsync,
+    markNoShow: noShowBooking.mutateAsync,
     openAddVehicle: () => setAddVehicleOpen(true),
     openBooking: () => setBookingDialogOpen(true),
     openHandOver: openHandOverDialog,
@@ -394,6 +401,8 @@ export default function LoanerVehiclesPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />
 
       {overdueCount > 0 ? (
         <Card className='border-destructive/30 bg-destructive/5'>

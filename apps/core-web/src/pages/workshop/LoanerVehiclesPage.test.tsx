@@ -116,8 +116,10 @@ describe('LoanerVehiclesPage', () => {
   const createBookingMutate = vi.fn()
   const handOverMutate = vi.fn()
   const returnMutate = vi.fn()
+  const noShowMutate = vi.fn()
 
   beforeEach(() => {
+    noShowMutate.mockResolvedValue({})
     createBookingMutate.mockResolvedValue({})
     handOverMutate.mockResolvedValue({})
     returnMutate.mockResolvedValue({})
@@ -142,6 +144,16 @@ describe('LoanerVehiclesPage', () => {
       data: { data: [] },
       isLoading: false,
     } as unknown as ReturnType<typeof loanerApi.useOverdueLoanerBookings>)
+
+    vi.mocked(loanerApi.useNotPickedUpLoanerBookings).mockReturnValue({
+      data: { data: [] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useNotPickedUpLoanerBookings>)
+
+    vi.mocked(loanerApi.useNoShowLoanerBooking).mockReturnValue({
+      mutateAsync: noShowMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof loanerApi.useNoShowLoanerBooking>)
 
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
       data: { data: [reservedBooking] },
@@ -217,6 +229,30 @@ describe('LoanerVehiclesPage', () => {
     expect(screen.getByText('1 überfällig')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Ersatzfahrzeug$/ })).toBeInTheDocument()
     expect(screen.getByText('Golf Ersatz')).toBeInTheDocument()
+  })
+
+  it('lists a not picked up reservation with hand over, no-show and cancel, outside the overdue badge', async () => {
+    vi.mocked(loanerApi.useNotPickedUpLoanerBookings).mockReturnValue({
+      data: { data: [reservedBooking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useNotPickedUpLoanerBookings>)
+
+    renderPage('/workshop/loaner-vehicles')
+
+    expect(screen.getByText('Nicht abgeholt')).toBeInTheDocument()
+    expect(screen.getByText(/· seit/)).toBeInTheDocument()
+    expect(screen.queryByText('Überfällige Rückgaben')).not.toBeInTheDocument()
+    expect(screen.queryByText(/überfällig$/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Übergabe' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nicht erschienen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stornieren' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rückgabe' })).not.toBeInTheDocument()
+  })
+
+  it('shows no not-picked-up card when nothing is waiting', () => {
+    renderPage('/workshop/loaner-vehicles')
+
+    expect(screen.queryByText('Nicht abgeholt')).not.toBeInTheDocument()
   })
 
   it('creates a booking with the expected payload', async () => {
