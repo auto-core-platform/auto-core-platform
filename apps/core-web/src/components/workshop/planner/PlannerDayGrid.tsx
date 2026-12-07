@@ -4,6 +4,7 @@ import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import { buildDayWindow } from '@/features/workshop/planner/planner-hours'
+import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerExtendMenu } from './PlannerExtendMenu'
 
@@ -15,6 +16,8 @@ type PlannerDayGridProps = {
   hours: EffectiveHours
   bookings: PlannerBooking[]
   onSlotClick: (bayId: string, startIso: string) => void
+  /** Injectable clock for tests; defaults to the current time. */
+  now?: Date
 }
 
 const BAY_LABEL_WIDTH = 140
@@ -129,27 +132,31 @@ function slotDroppableId(bayId: string, startIso: string) {
 function DroppableSlot({
   bayId,
   slot,
+  isPast,
   onSlotClick,
 }: {
   bayId: string
   slot: PlannerSlot
+  isPast: boolean
   onSlotClick: (bayId: string, startIso: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const startIso = slot.start.toISOString()
   const droppableId = slotDroppableId(bayId, startIso)
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId })
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast })
 
   return (
     <button
       type="button"
       ref={setNodeRef}
       data-testid={droppableId}
-      className={`h-full border-r border-border transition-colors ${
-        isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
+      data-past={isPast ? 'true' : undefined}
+      disabled={isPast}
+      className={`h-full border-r border-border transition-colors disabled:cursor-not-allowed ${
+        isPast ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
-      aria-label={t('planner.grid.bookSlot', { label: slot.label })}
+      aria-label={isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })}
     />
   )
 }
@@ -162,6 +169,7 @@ export function PlannerDayGrid({
   hours,
   bookings,
   onSlotClick,
+  now = new Date(),
 }: PlannerDayGridProps) {
   const { t } = useTranslation('workshop')
   const dayWindow = buildDayWindow(hours, timezone, date)
@@ -221,6 +229,7 @@ export function PlannerDayGrid({
                     key={slot.start.toISOString()}
                     bayId={bay.id}
                     slot={slot}
+                    isPast={isPastPlannerSlot(slot.start, now)}
                     onSlotClick={onSlotClick}
                   />
                 ))}
