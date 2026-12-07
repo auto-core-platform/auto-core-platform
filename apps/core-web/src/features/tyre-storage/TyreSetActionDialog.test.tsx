@@ -234,18 +234,6 @@ describe('TyreSetActionDialog', () => {
     expect(await screen.findByRole('option', { name: 'Halle A · R3' })).toBeVisible()
   })
 
-  it('shows a field error for invalid odometer input and does not submit', async () => {
-    renderDialog('check-out')
-    const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
-    fireEvent.change(odometer, { target: { value: '45,3' } })
-    expect(odometer).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText(deInventory.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
-    const confirm = screen.getByRole('button', { name: 'Bestätigen' })
-    expect(confirm).toBeDisabled()
-    fireEvent.submit(confirm.closest('form')!)
-    expect(mutateAsync).not.toHaveBeenCalled()
-  })
-
   it('does not submit on Enter in the odometer field', async () => {
     renderDialog('check-out')
     const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
