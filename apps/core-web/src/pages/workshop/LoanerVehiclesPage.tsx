@@ -5,7 +5,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
 import { Plus } from 'lucide-react'
 import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
-import { toLocalDateTimeInput } from './loaner-availability'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
@@ -114,7 +113,7 @@ export default function LoanerVehiclesPage() {
   const [bookingPlannedTo, setBookingPlannedTo] = useState(() => {
     const end = new Date()
     end.setDate(end.getDate() + 1)
-    return toLocalDateTimeInput(end)
+    return toLocalDateTimeInput(end.toISOString())
   })
 
   const [handOverOdometer, setHandOverOdometer] = useState('')

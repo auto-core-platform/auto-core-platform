@@ -1,12 +1,7 @@
 import type { LoanerBooking } from '@/api/loaner-vehicles'
+import { toLocalDateTimeInput } from './loaner-datetime'
 
 export type LoanerQuickRange = 'today' | 'tomorrow'
-
-/** Value for `<input type="datetime-local">` in the browser's local time. */
-export function toLocalDateTimeInput(date: Date = new Date()) {
-  const shifted = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-  return shifted.toISOString().slice(0, 16)
-}
 
 function atHour(base: Date, dayOffset: number, hour: number) {
   const date = new Date(base)
@@ -22,7 +17,7 @@ export function loanerQuickRange(kind: LoanerQuickRange, now: Date = new Date())
   const closing = atHour(now, dayOffset, 17)
   const from = kind === 'today' && now > opening ? now : opening
   const to = closing > from ? closing : new Date(from.getTime() + 60 * 60_000)
-  return { from: toLocalDateTimeInput(from), to: toLocalDateTimeInput(to) }
+  return { from: toLocalDateTimeInput(from.toISOString()), to: toLocalDateTimeInput(to.toISOString()) }
 }
 
 /**
