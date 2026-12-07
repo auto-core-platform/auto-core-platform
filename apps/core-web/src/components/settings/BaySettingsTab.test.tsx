@@ -15,6 +15,7 @@ vi.mock('@/api/bays', () => ({
   })),
   useCreateBay: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateBay: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  fetchBayDeactivationImpact: vi.fn(),
   useDeleteBay: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
@@ -59,4 +60,3 @@ describe('BaySettingsTab', () => {
     expect(screen.getByText(deSettings.bays.inactive)).toBeInTheDocument()
   })
 })
-

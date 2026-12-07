@@ -5038,7 +5038,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search term for customer name, company name, email, or legacy ID",
+            "description": "Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID",
             "schema": {
               "type": "string"
             }
@@ -6056,6 +6056,61 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DunningSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
+    "/api/finance/dunning/proposal": {
+      "get": {
+        "operationId": "DunningProposalController_proposal",
+        "parameters": [
+          {
+            "name": "excludeCustomerIds",
+            "required": false,
+            "in": "query",
+            "description": "Customers deselected in the proposal (comma separated).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "excludeInvoiceIds",
+            "required": false,
+            "in": "query",
+            "description": "Invoices deselected in the proposal (comma separated).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningProposalDto"
                 }
               }
             }
@@ -11322,6 +11377,38 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/not-picked-up": {
+      "get": {
+        "operationId": "LoanerBookingsController_notPickedUp",
+        "parameters": [
+          {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Evaluation timestamp for overdue detection (defaults to server now).",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}": {
       "get": {
         "operationId": "LoanerBookingsController_getOne",
@@ -12523,10 +12610,19 @@
         ]
       }
     },
-    "/api/vehicle-stock/gewaehrleistung-due": {
+    "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
       "get": {
-        "operationId": "VehicleStockController_gewaehrleistungDue",
+        "operationId": "VehicleStockController_gewaehrleistungDueCappedCount",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "endsWithinDays",
             "required": true,
@@ -12539,6 +12635,76 @@
                 90
               ]
             }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "gewaehrleistung_ends_on"
+              ]
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12547,7 +12713,131 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GewaehrleistungDueListResponseDto"
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the Gewährleistung-due list (ADR-0035)",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/gewaehrleistung-due": {
+      "get": {
+        "operationId": "VehicleStockController_gewaehrleistungDue",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endsWithinDays",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30,
+                60,
+                90
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "gewaehrleistung_ends_on"
+              ]
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GewaehrleistungDueListResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GewaehrleistungDueCursorPageResponseDto"
+                    }
+                  ]
                 }
               }
             }
@@ -15379,6 +15669,37 @@
         ]
       }
     },
+    "/api/labor/operations/bulk-rate": {
+      "post": {
+        "operationId": "LaborController_bulkUpdateRate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkLaborOperationRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkLaborOperationRateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -16042,6 +16363,9 @@
           },
           "409": {
             "description": "Workshop context conflict"
+          },
+          "502": {
+            "description": "Catalog provider unavailable"
           }
         },
         "tags": [
@@ -16083,6 +16407,9 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Catalog provider unavailable"
           }
         },
         "tags": [
@@ -19418,6 +19745,36 @@
         ]
       }
     },
+    "/api/bays/{id}/deactivation-impact": {
+      "get": {
+        "operationId": "BayController_getDeactivationImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BayDeactivationImpactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bays"
+        ]
+      }
+    },
     "/api/me/permissions": {
       "get": {
         "operationId": "MePermissionsController_getPermissions",
@@ -20046,6 +20403,47 @@
           }
         },
         "summary": "Complete counting (COUNTING to COMPLETED)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/recount": {
+      "post": {
+        "operationId": "InventoryCountController_requestRecount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestInventoryRecountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send lines back for a recount (COMPLETED to COUNTING, entries are kept)",
         "tags": [
           "inventory-counts"
         ]
@@ -33837,6 +34235,146 @@
           "levels"
         ]
       },
+      "DunningProposalPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "daysOverdue": {
+            "type": "number"
+          },
+          "level": {
+            "type": "number",
+            "description": "Level of this position."
+          },
+          "outstanding": {
+            "type": "string",
+            "description": "Decimal string, EUR."
+          },
+          "fee": {
+            "type": "string",
+            "description": "Proposal value only: no VAT, never part of outstanding."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "invoiceDate",
+          "dueDate",
+          "daysOverdue",
+          "level",
+          "outstanding",
+          "fee"
+        ]
+      },
+      "DunningProposalNoticeDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number",
+            "description": "Highest position level."
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "feeTotal": {
+            "type": "string",
+            "description": "Position fees plus the notice fee; shown apart."
+          },
+          "hasCredit": {
+            "type": "boolean",
+            "description": "Customer has an overpayment (no offsetting)."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningProposalPositionDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "customerName",
+          "customerType",
+          "level",
+          "outstandingTotal",
+          "feeTotal",
+          "hasCredit",
+          "positions"
+        ]
+      },
+      "DunningPaymentTermMissingDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerId"
+        ]
+      },
+      "DunningProposalDto": {
+        "type": "object",
+        "properties": {
+          "referenceDay": {
+            "type": "string",
+            "description": "Reference day, YYYY-MM-DD (Europe/Vienna)."
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningProposalNoticeDto"
+            }
+          },
+          "paymentTermMissing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningPaymentTermMissingDto"
+            }
+          }
+        },
+        "required": [
+          "referenceDay",
+          "legalEntityId",
+          "notices",
+          "paymentTermMissing"
+        ]
+      },
       "ReceivableBucket": {
         "type": "string",
         "enum": [
@@ -36339,12 +36877,16 @@
           },
           "sortOrder": {
             "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
-          "sortOrder"
+          "sortOrder",
+          "isActive"
         ]
       },
       "PlannerHolidayDto": {
@@ -36865,6 +37407,9 @@
           "sortOrder": {
             "type": "number"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "days": {
             "type": "array",
             "items": {
@@ -36876,6 +37421,7 @@
           "id",
           "name",
           "sortOrder",
+          "isActive",
           "days"
         ]
       },
@@ -37791,6 +38337,11 @@
               "DONE"
             ]
           },
+          "mechanicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Own mechanic of the task; it takes precedence over the order mechanic."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -37802,6 +38353,7 @@
           "id",
           "title",
           "status",
+          "mechanicId",
           "lineItems"
         ]
       },
@@ -37923,6 +38475,14 @@
             "type": "string",
             "description": "Bay ID to assign, or null to unassign",
             "nullable": true
+          },
+          "handover": {
+            "type": "string",
+            "description": "Confirms the handover of an order with started work. ALL: the new mechanic takes over everything and open labor time ends. OPEN_TASKS_ONLY: started tasks stay with the previous mechanic.",
+            "enum": [
+              "ALL",
+              "OPEN_TASKS_ONLY"
+            ]
           }
         },
         "required": [
@@ -42812,6 +43372,154 @@
           "days_to_sell_average"
         ]
       },
+      "GewaehrleistungDueVehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "year",
+          "vin",
+          "plate"
+        ]
+      },
+      "GewaehrleistungDueCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "company_name"
+        ]
+      },
+      "GewaehrleistungDueListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sale_number": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "handed_over_at": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "gewaehrleistung_ends_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "presumption_ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "gewaehrleistung_rule_version": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
+          }
+        },
+        "required": [
+          "id",
+          "sale_number",
+          "vehicle_id",
+          "customer_id",
+          "handed_over_at",
+          "gewaehrleistung_ends_on",
+          "presumption_ends_on",
+          "gewaehrleistung_rule_version",
+          "vehicle",
+          "customer"
+        ]
+      },
+      "GewaehrleistungDueListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GewaehrleistungDueListItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "GewaehrleistungDueCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GewaehrleistungDueListItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "VehicleStockAgeReportRowDto": {
         "type": "object",
         "properties": {
@@ -43106,136 +43814,6 @@
           "data",
           "meta",
           "totals"
-        ]
-      },
-      "GewaehrleistungDueVehicleDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "make": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "year": {
-            "type": "number"
-          },
-          "vin": {
-            "type": "string",
-            "nullable": true
-          },
-          "plate": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "make",
-          "model",
-          "year",
-          "vin",
-          "plate"
-        ]
-      },
-      "GewaehrleistungDueCustomerDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "first_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "last_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "company_name": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "first_name",
-          "last_name",
-          "company_name"
-        ]
-      },
-      "GewaehrleistungDueListItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "sale_number": {
-            "type": "string"
-          },
-          "vehicle_id": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "handed_over_at": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "gewaehrleistung_ends_on": {
-            "type": "string",
-            "format": "date"
-          },
-          "presumption_ends_on": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "gewaehrleistung_rule_version": {
-            "type": "string",
-            "nullable": true
-          },
-          "vehicle": {
-            "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
-          },
-          "customer": {
-            "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
-          }
-        },
-        "required": [
-          "id",
-          "sale_number",
-          "vehicle_id",
-          "customer_id",
-          "handed_over_at",
-          "gewaehrleistung_ends_on",
-          "presumption_ends_on",
-          "gewaehrleistung_rule_version",
-          "vehicle",
-          "customer"
-        ]
-      },
-      "GewaehrleistungDueListResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GewaehrleistungDueListItemDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
         ]
       },
       "PatchVehicleStockDto": {
@@ -46150,6 +46728,55 @@
           "description",
           "standardAw",
           "hourlyRate"
+        ]
+      },
+      "BulkLaborOperationRateDto": {
+        "type": "object",
+        "properties": {
+          "hourlyRate": {
+            "type": "number",
+            "description": "New hourly rate (> 0)",
+            "minimum": 0.01
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Only active operations of this category",
+            "format": "uuid"
+          },
+          "search": {
+            "type": "string",
+            "description": "Only active operations matching code or description"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "When true, only count the affected operations",
+            "default": false
+          }
+        },
+        "required": [
+          "hourlyRate"
+        ]
+      },
+      "BulkLaborOperationRateResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Operations matched by the filter"
+          },
+          "changedCount": {
+            "type": "number",
+            "description": "Operations whose rate differs from the new rate"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview"
+          }
+        },
+        "required": [
+          "count",
+          "changedCount",
+          "applied"
         ]
       },
       "UpdateLaborOperationDto": {
@@ -51244,6 +51871,18 @@
           "meta"
         ]
       },
+      "BayDeactivationImpactDto": {
+        "type": "object",
+        "properties": {
+          "openOrders": {
+            "type": "number",
+            "description": "Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row"
+          }
+        },
+        "required": [
+          "openOrders"
+        ]
+      },
       "CreateBayDto": {
         "type": "object",
         "properties": {
@@ -51820,6 +52459,10 @@
           "addedOnScanner": {
             "type": "boolean"
           },
+          "recountRequested": {
+            "type": "boolean",
+            "description": "A reviewer asked for this line to be counted again."
+          },
           "countedQty": {
             "type": "string",
             "nullable": true
@@ -51849,6 +52492,7 @@
           "locationId",
           "locationCode",
           "addedOnScanner",
+          "recountRequested",
           "entries"
         ]
       },
@@ -52063,6 +52707,21 @@
             "description": "Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused."
           }
         }
+      },
+      "RequestInventoryRecountDto": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "description": "Count lines to count again.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lineIds"
+        ]
       },
       "InventoryCountPostingPreviewDto": {
         "type": "object",
@@ -57965,7 +58624,7 @@
           "token"
         ]
       },
-      "WebhookEndpointResponseDto": {
+      "WebhookEndpointListItemDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -58037,6 +58696,20 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "lastDeliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Time of the most recent successful delivery."
+          },
+          "pendingCount": {
+            "type": "number",
+            "description": "Deliveries waiting for a first or next attempt."
+          },
+          "deadCount": {
+            "type": "number",
+            "description": "Dead-lettered (failed) deliveries."
           }
         },
         "required": [
@@ -58053,7 +58726,10 @@
           "secretRotatedAt",
           "revokedAt",
           "disabledReason",
-          "disabledAt"
+          "disabledAt",
+          "lastDeliveredAt",
+          "pendingCount",
+          "deadCount"
         ]
       },
       "WebhookEndpointListResponseDto": {
@@ -58062,7 +58738,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+              "$ref": "#/components/schemas/WebhookEndpointListItemDto"
             }
           }
         },
@@ -58219,6 +58895,97 @@
           "delivered",
           "outcome",
           "statusCode"
+        ]
+      },
+      "WebhookEndpointResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknownEventTypes": {
+            "description": "Stored event type filters that match no known event type. Such an endpoint never receives them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "disabledReason": {
+            "type": "string",
+            "enum": [
+              "AUTH_FAILURES",
+              "ENDPOINT_GONE",
+              "REPEATED_FAILURES"
+            ],
+            "nullable": true,
+            "description": "Set when the endpoint was switched off automatically."
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "unknownEventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt",
+          "disabledReason",
+          "disabledAt"
         ]
       },
       "WebhookDeliveryResponseDto": {
