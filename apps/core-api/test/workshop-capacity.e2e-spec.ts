@@ -37,6 +37,7 @@ type CapacityWeek = {
   }>;
   bays: Array<{
     name: string;
+    isActive: boolean;
     days: Array<{
       date: string;
       capacityHours: number;
