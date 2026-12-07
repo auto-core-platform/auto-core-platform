@@ -19,6 +19,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
   activeInvoiceId: string | null | undefined
   isInvoicedWithLinkedInvoice: boolean
   setIsCheckoutOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setIsIssueConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setIsIssueConfirming: React.Dispatch<React.SetStateAction<boolean>>
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
@@ -68,8 +70,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
   const handleIssueInvoiceInCheckout = async (override?: {
     overrideCustomerBlock: true
     blockOverrideReason: string
-  }) => {
-    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
+  }): Promise<boolean> => {
+    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return false
     const issued = await executeIssueInvoiceWithDiscounts({
       activeInvoiceId: params.activeInvoiceId,
       fetchedInvoice: params.fetchedInvoice,
@@ -80,7 +82,27 @@ export function createWorkshopCheckoutEventHandlers(params: {
       override: override ?? params.issueOverride,
     })
     if (issued) params.clearIssueOverride?.()
+    return issued
   }
+
+  // Issuing is irreversible: the button only opens the confirmation, the dialog confirm issues.
+  const requestIssueInvoice = () => {
+    if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
+    params.setIsIssueConfirmOpen(true)
+  }
+
+  const confirmIssueInvoice = async () => {
+    // Covers the whole discount-save-then-issue chain so the dialog cannot be cancelled mid-way.
+    params.setIsIssueConfirming(true)
+    try {
+      const issued = await handleIssueInvoiceInCheckout()
+      if (issued) params.setIsIssueConfirmOpen(false)
+    } finally {
+      params.setIsIssueConfirming(false)
+    }
+  }
+
+  const cancelIssueInvoice = () => params.setIsIssueConfirmOpen(false)
 
   const handleToggleGroup = (taskId: string) => {
     params.setExpandedTaskGroups((previous) => ({
@@ -137,6 +159,9 @@ export function createWorkshopCheckoutEventHandlers(params: {
     handleCheckoutAction,
     handleCreateDraftInCheckout,
     handleIssueInvoiceInCheckout,
+    requestIssueInvoice,
+    confirmIssueInvoice,
+    cancelIssueInvoice,
     handleToggleGroup,
     handleTaskDiscountValueChange,
     handleLineDiscountTypeChange,
@@ -209,7 +234,7 @@ export function buildWorkshopCheckoutChrome(params: {
     onLineDiscountTypeChange: params.handlers.handleLineDiscountTypeChange,
     onLineDiscountValueChange: params.handlers.handleLineDiscountValueChange,
     onCreateDraftInvoice: () => void params.handlers.handleCreateDraftInCheckout(),
-    onIssueInvoice: () => void params.handlers.handleIssueInvoiceInCheckout(),
+    onIssueInvoice: params.handlers.requestIssueInvoice,
     customerBlockLevel: params.customerBlockLevel,
     customerBlockReason: params.customerBlockReason,
     onIssueOverrideChange: params.onIssueOverrideChange,
