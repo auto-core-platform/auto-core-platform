@@ -537,8 +537,7 @@
           "urgent": "Urgent",
           "recommended": "Low"
         },
-        "treadValue": "{{position}}: {{value}} mm",
-        "treadValueFlagged": "{{position}}: {{value}} mm · {{level}}"
+        "treadValue": "{{position}}: {{value}} mm"
       },
       "rimType": {
         "NONE": "No rim",

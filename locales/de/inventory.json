@@ -537,8 +537,7 @@
           "urgent": "Dringend",
           "recommended": "Knapp"
         },
-        "treadValue": "{{position}}: {{value}} mm",
-        "treadValueFlagged": "{{position}}: {{value}} mm · {{level}}"
+        "treadValue": "{{position}}: {{value}} mm"
       },
       "rimType": {
         "NONE": "Ohne Felge",

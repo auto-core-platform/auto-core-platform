@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import type { TyreSet } from '@/api/tyre-storage'
 
 const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const
 const URGENT_BELOW_MM = 1.6
 const RECOMMENDED_BELOW_MM = 4
+const BADGE_STATUS = { urgent: 'URGENT', recommended: 'RECOMMENDED' } as const
 
 export type TreadLevel = 'urgent' | 'recommended' | 'good'
 
@@ -59,27 +60,18 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
       key: 'tread',
       label: t(`${prefix}.tread`),
       value: treads.length === 0 ? emDash : (
-        <ul className="grid grid-cols-2 gap-2" data-testid="recorded-tread">
+        <ul className="grid gap-2 sm:grid-cols-2" data-testid="recorded-tread">
           {treads.map(({ position, value }) => {
             const level = treadLevel(value)
             const positionLabel = t(`workshop:tyreReport.positions.${position}`)
             return (
-              <li
-                key={position}
-                data-tread-level={level}
-                className={cn(
-                  'rounded-md border px-2 py-1',
-                  level === 'urgent' && 'border-destructive/40 bg-destructive/10 text-destructive',
-                  level === 'recommended' && 'border-warning/30 bg-warning/10 text-warning',
+              <li key={position} className="flex flex-wrap items-center gap-2">
+                <span data-tread-level={level}>
+                  {t(`${prefix}.treadValue`, { position: positionLabel, value: formatNumber(value) })}
+                </span>
+                {level === 'good' ? null : (
+                  <StatusBadge status={BADGE_STATUS[level]} label={t(`${prefix}.treadLevel.${level}`)} />
                 )}
-              >
-                {level === 'good'
-                  ? t(`${prefix}.treadValue`, { position: positionLabel, value: formatNumber(value) })
-                  : t(`${prefix}.treadValueFlagged`, {
-                      position: positionLabel,
-                      value: formatNumber(value),
-                      level: t(`${prefix}.treadLevel.${level}`),
-                    })}
               </li>
             )
           })}
