@@ -1,0 +1,66 @@
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { describe, expect, it, jest } from '@jest/globals';
+import { PermissionGuard } from '../permissions/permission.guard.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { FinanceController } from './finance.controller.js';
+
+type Handler = (...args: never[]) => unknown;
+
+function guardFor(role: string, handler: Handler) {
+  const resolver = new PermissionResolver({
+    tenantMember: {
+      findFirst: jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue({ role, demo_access_expires_at: null }),
+    },
+  } as never);
+  const request = {
+    user: { userId: 'uid-1', tenantId: 'tenant-1', role },
+    method: 'POST',
+    path: '/api/finance/revenue-groups',
+  };
+  const context = {
+    getClass: () => FinanceController,
+    getHandler: () => handler,
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext;
+  return { guard: new PermissionGuard(resolver), context };
+}
+
+const proto = FinanceController.prototype;
+const writes: [string, Handler][] = [
+  ['createRevenueGroup', proto.createRevenueGroup],
+  ['updateSettings', proto.updateSettings],
+  ['upsertCostBearerPayer', proto.upsertCostBearerPayer],
+  ['deleteCostBearerPayer', proto.deleteCostBearerPayer],
+];
+const all: [string, Handler][] = [
+  ...writes,
+  ['getSettings', proto.getSettings],
+  ['listCostBearerPayers', proto.listCostBearerPayers],
+  ['getRevenueGroups', proto.getRevenueGroups],
+  ['getRevenueAnalytics', proto.getRevenueAnalytics],
+];
+
+describe('FinanceController role matrix (AUT-2173)', () => {
+  it.each(['ACCOUNTING', 'TECH'])('%s is denied all writes', async (role) => {
+    for (const [, handler] of writes) {
+      const { guard, context } = guardFor(role, handler);
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        ForbiddenException,
+      );
+    }
+  });
+
+  it('ACCOUNTING may read revenue groups', async () => {
+    const { guard, context } = guardFor('ACCOUNTING', proto.getRevenueGroups);
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it('ADMIN keeps full access', async () => {
+    for (const [, handler] of all) {
+      const { guard, context } = guardFor('ADMIN', handler);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    }
+  });
+});

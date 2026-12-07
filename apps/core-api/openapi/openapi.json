@@ -1328,9 +1328,37 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "description": "Sort direction (default: desc)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field (default: occurredAt)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "occurredAt",
+                "action",
+                "entityType",
+                "entityId"
+              ]
             }
           },
           {
@@ -20016,6 +20044,37 @@
         ]
       }
     },
+    "/api/inventory-counts/{id}/posting-preview": {
+      "get": {
+        "operationId": "InventoryCountController_postingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountPostingPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview what posting would book now (read-only)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/inventory-counts/{id}/post": {
       "post": {
         "operationId": "InventoryCountController_post",
@@ -31077,6 +31136,11 @@
           "workshopOrderId": {
             "type": "string",
             "example": "workshop-order-id"
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
           }
         },
         "required": [
@@ -39033,6 +39097,11 @@
             "format": "uuid",
             "nullable": true,
             "description": "Warranty claim of the order this task belongs to."
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
           }
         }
       },
@@ -51724,7 +51793,17 @@
           "unitCost": {
             "type": "string",
             "nullable": true,
-            "description": "Catalog cost price; values the difference."
+            "description": "Unit value the difference is booked at (posted: was booked at); null without a valuation basis."
+          },
+          "unitCostSource": {
+            "type": "string",
+            "enum": [
+              "AVG",
+              "LAST_EK",
+              "MANUAL"
+            ],
+            "nullable": true,
+            "description": "Source of unitCost: average cost (AVG) or last EK (LAST_EK)."
           },
           "addedOnScanner": {
             "type": "boolean"
@@ -51732,6 +51811,16 @@
           "countedQty": {
             "type": "string",
             "nullable": true
+          },
+          "onHandAtCount": {
+            "type": "string",
+            "nullable": true,
+            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+          },
+          "bookingDifference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
           },
           "entries": {
             "type": "array",
@@ -51962,6 +52051,23 @@
             "description": "Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused."
           }
         }
+      },
+      "InventoryCountPostingPreviewDto": {
+        "type": "object",
+        "properties": {
+          "positionCount": {
+            "type": "number",
+            "description": "Lines posting would book an adjustment for."
+          },
+          "totalValue": {
+            "type": "string",
+            "description": "Value of those differences at cost price."
+          }
+        },
+        "required": [
+          "positionCount",
+          "totalValue"
+        ]
       },
       "PlatformTenantResponseDto": {
         "type": "object",

@@ -294,6 +294,8 @@
       "emptyDraft": "Lines appear once the stocktake is open.",
       "emptyLines": "No lines.",
       "expected": "Expected",
+      "onHandAtCount": "On hand at count",
+      "movedSinceOpen": "{{delta}} since opening",
       "hidden": "Hidden",
       "counted": "Counted",
       "difference": "Difference",
@@ -319,13 +321,20 @@
       "noMatches": "No matching lines.",
       "previous": "Previous",
       "next": "Next",
-      "pageOf": "Page {{page}} of {{total}}"
+      "pageOf": "Page {{page}} of {{total}}",
+      "unvalued": "No value",
+      "valueSource": {
+        "AVG": "Avg cost",
+        "LAST_EK": "Last cost",
+        "MANUAL": "Manual"
+      }
     },
     "post": {
       "title": "Post differences",
       "blocked": "Nothing posted. Stock would fall below reserved:",
       "summary_one": "{{count}} line with a difference, value {{value}}.",
       "summary_other": "{{count}} lines with a difference, value {{value}}.",
+      "blockedNoValuation": "Cannot post. No average or last cost for:",
       "uncounted_one": "{{count}} line not counted, it will not be posted.",
       "uncounted_other": "{{count}} lines not counted, they will not be posted."
     },
@@ -349,6 +358,7 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "postFailed": "Could not post the stocktake.",
+      "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not cancel the stocktake.",
       "entryFailed": "Could not save the count."
     },

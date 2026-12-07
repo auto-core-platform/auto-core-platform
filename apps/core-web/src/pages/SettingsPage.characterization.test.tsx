@@ -259,6 +259,15 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     expect(screen.getByText('Revenue groups table (2)')).toBeVisible()
   })
 
+  it('WHEN the role lacks finance.revenue_group.create THEN the add button is hidden and the table stays', () => {
+    setRole('ACCOUNTING')
+    revenueGroupsResult.data = [{ id: 'g1' }] as never
+    renderSettings('/revenue-groups')
+
+    expect(screen.queryByRole('button', { name: '+ Group' })).not.toBeInTheDocument()
+    expect(screen.getByText('Revenue groups table (1)')).toBeVisible()
+  })
+
   it('WHEN the revenue groups load THEN a Skeleton is shown instead of the table and a spinner', () => {
     revenueGroupsResult.isLoading = true
     revenueGroupsResult.data = undefined as never

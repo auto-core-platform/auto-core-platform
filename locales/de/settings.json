@@ -547,7 +547,18 @@
       "entityType": "Nach Objekttyp filtern",
       "entityTypePlaceholder": "Objekttyp",
       "entityId": "Nach Objekt-ID filtern",
-      "entityIdPlaceholder": "Objekt-ID"
+      "entityIdPlaceholder": "Objekt-ID",
+      "actor": "Akteur",
+      "allActors": "Alle Akteure",
+      "from": "Ab Datum",
+      "to": "Bis Datum",
+      "range": "Zeitraum",
+      "presets": {
+        "today": "Heute",
+        "week": "7 Tage",
+        "month": "Monat"
+      },
+      "clearRange": "Zeitraum löschen"
     },
     "searchPlaceholder": "Objekt, ID, Akteur, Request-ID",
     "columns": {

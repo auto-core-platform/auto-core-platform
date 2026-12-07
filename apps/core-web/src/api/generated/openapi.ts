@@ -6063,6 +6063,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/posting-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview what posting would book now (read-only) */
+        get: operations["InventoryCountController_postingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -9523,6 +9540,8 @@ export interface components {
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
+            /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -11725,6 +11744,8 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
+            estimateOverrideReason?: string;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
@@ -15404,10 +15425,19 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
+            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            onHandAtCount?: string | null;
+            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            bookingDifference?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -15471,6 +15501,12 @@ export interface components {
              * @default false
              */
             uncountedAsZero: boolean;
+        };
+        InventoryCountPostingPreviewDto: {
+            /** @description Lines posting would book an adjustment for. */
+            positionCount: number;
+            /** @description Value of those differences at cost price. */
+            totalValue: string;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -18811,8 +18847,12 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
                 search?: string;
+                /** @description Sort direction (default: desc) */
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field (default: occurredAt) */
+                sortField?: "occurredAt" | "action" | "entityType" | "entityId";
                 /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
@@ -29872,6 +29912,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_postingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
                 };
             };
         };

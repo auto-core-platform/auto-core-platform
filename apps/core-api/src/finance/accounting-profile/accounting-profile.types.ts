@@ -46,6 +46,32 @@ export type ResolvedAccountingAllocation = {
   currency: 'EUR';
 };
 
+/** Canonical tax-rate text ("20", "20.0", "20.00" -> "20.00"). */
+export function normalizeAccountingTaxRate(value: string): string {
+  const parsed = Number(value);
+  return value.trim() !== '' && Number.isFinite(parsed)
+    ? parsed.toFixed(2)
+    : value.trim();
+}
+
+/**
+ * Normalizes the tax rate of every rule and keeps one rule per
+ * (category, tax mode, rate); the last one wins, like an edit overriding an older entry.
+ */
+export function normalizeAccountingMappingRules(
+  rules: AccountingMappingRule[],
+): AccountingMappingRule[] {
+  const byKey = new Map<string, AccountingMappingRule>();
+  for (const rule of rules) {
+    const taxRate = normalizeAccountingTaxRate(rule.taxRate);
+    byKey.set(`${rule.sourceCategoryKey}|${rule.taxMode}|${taxRate}`, {
+      ...rule,
+      taxRate,
+    });
+  }
+  return [...byKey.values()];
+}
+
 export function revenueGroupSourceCategoryKey(revenueGroupId: number): string {
   return `revenue_group:${revenueGroupId}`;
 }
