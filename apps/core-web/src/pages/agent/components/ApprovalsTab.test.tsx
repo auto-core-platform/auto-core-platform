@@ -673,12 +673,28 @@ describe('ApprovalsTab characterization', () => {
         { description: 'Wiper' },
         {
           action_type: 'workshop_order.add_line',
-          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null },
+          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null, site_name: 'Wien', in_active_site: true },
         },
       )] })
       const title = screen.getByTestId('proposal-title-line-prop')
       expect(title).toHaveTextContent('Position zu WO-2026-0001 hinzufügen')
       expect(title).not.toHaveTextContent('workshop_order')
+    })
+
+    it('AUT-2221: shows the site name and disables approve with a hint for an order of another site', () => {
+      renderTab({ proposals: [lineProposal(
+        { description: 'Bremsflüssigkeit' },
+        {
+          action_type: 'workshop_order.add_line',
+          workshop_order_summary: { id: 'order-9', order_number: 'WO-2026-0052', customer_name: null, vehicle_registration: null, vehicle_description: null, site_name: 'Graz', in_active_site: false },
+        },
+      )] })
+      const c = card('line-prop')
+      expect(c.getByText('Graz')).toBeInTheDocument()
+      expect(c.getByTestId('approve-btn-line-prop')).toBeDisabled()
+      expect(c.getByTestId('other-site-hint-line-prop')).toHaveTextContent('Graz')
+      expect(c.getByTestId('reject-btn-line-prop')).toBeEnabled()
+      expect(c.queryByTestId('select-line-prop')).not.toBeInTheDocument()
     })
 
     it('falls back to the generic title for an unknown type and keeps the raw type in the details', () => {

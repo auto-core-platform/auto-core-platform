@@ -1,4 +1,8 @@
-import { ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   AgentProposalStatus,
   WorkshopOrderPurpose,
@@ -17,13 +21,87 @@ describe('AgentProposalService approve lines', () => {
   let service: AgentProposalService;
   let mockPrisma: any;
   let mockAgentPolicyService: any;
+  let mockSiteContext: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentPolicyService } =
+    ({ service, mockPrisma, mockAgentPolicyService, mockSiteContext } =
       createAgentProposalSpecHarness());
   });
 
   describe('approveProposal: workshop line items', () => {
+    describe('AUT-2221: order of another site', () => {
+      const foreignProposal = () =>
+        createMockProposal({
+          action_type: 'workshop_order.add_line',
+          payload_json: { order_id: 'wo-graz', unit_price: 50, quantity: 1 },
+        });
+
+      it('rejects with 422 naming the site and keeps the proposal PENDING', async () => {
+        mockPrisma.agentProposal.findFirst.mockResolvedValue(foreignProposal());
+        mockPrisma.workshopOrder.findMany.mockResolvedValue([
+          { site_id: 'site-graz', site: { name: 'Graz' } },
+        ]);
+        mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([
+          'site-1',
+          'site-graz',
+        ]);
+
+        await expect(service.approveProposal(proposalId)).rejects.toThrow(
+          UnprocessableEntityException,
+        );
+        await expect(service.approveProposal(proposalId)).rejects.toThrow(
+          /Graz/,
+        );
+
+        expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              id: 'wo-graz',
+              tenant_id: tenantId,
+              site_id: { not: 'site-1' },
+            },
+          }),
+        );
+        expect(mockPrisma.agentProposal.updateMany).not.toHaveBeenCalled();
+        expect(mockPrisma.workshopTaskLineItem.create).not.toHaveBeenCalled();
+      });
+
+      it('answers 404 without status change when the order site is not authorized', async () => {
+        mockPrisma.agentProposal.findFirst.mockResolvedValue(foreignProposal());
+        mockPrisma.workshopOrder.findMany.mockResolvedValueOnce([
+          { site_id: 'site-secret', site: { name: 'Secret' } },
+        ]);
+
+        const attempt = service.approveProposal(proposalId);
+        await expect(attempt).rejects.toThrow(NotFoundException);
+        await expect(attempt).rejects.toThrow(
+          /Workshop order wo-graz not found/,
+        );
+        expect(mockPrisma.agentProposal.updateMany).not.toHaveBeenCalled();
+      });
+
+      it('batch apply reports the foreign-site proposal as failed and leaves it PENDING', async () => {
+        mockPrisma.agentProposal.findFirst.mockResolvedValue(foreignProposal());
+        mockPrisma.workshopOrder.findMany.mockResolvedValueOnce([
+          { site_id: 'site-graz', site: { name: 'Graz' } },
+        ]);
+        mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([
+          'site-1',
+          'site-graz',
+        ]);
+
+        const result = await service.batchApplyProposals({
+          ids: [proposalId],
+        });
+
+        expect(result.results[0]).toMatchObject({
+          id: proposalId,
+          status: 'failed',
+        });
+        expect(mockPrisma.agentProposal.updateMany).not.toHaveBeenCalled();
+      });
+    });
+
     it('marks proposal FAILED with reason when domain execution fails (e.g. order not found)', async () => {
       const proposal = createMockProposal({
         action_type: 'workshop_order.add_line',

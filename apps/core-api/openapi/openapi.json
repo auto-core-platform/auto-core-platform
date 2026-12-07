@@ -44595,6 +44595,15 @@
             "type": "string",
             "nullable": true,
             "example": "2019 Volkswagen Golf"
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the site that owns the order."
+          },
+          "in_active_site": {
+            "type": "boolean",
+            "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
           }
         },
         "required": [
@@ -44604,7 +44613,9 @@
           "customer_id",
           "vehicle_id",
           "vehicle_registration",
-          "vehicle_description"
+          "vehicle_description",
+          "site_name",
+          "in_active_site"
         ]
       },
       "AgentProposalResponseDto": {
