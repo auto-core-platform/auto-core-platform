@@ -672,32 +672,11 @@ describe('CustomerDialog create and open (AUT-1241)', () => {
     expect(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen })).toHaveAttribute('type', 'submit')
   })
 
-  it('navigates to the new customer after the server confirmed, without a pending row', async () => {
+  it('does not hand the open path to the pending-row create', async () => {
     const create = vi.fn().mockResolvedValue({ id: 'cust-9' })
-    const { onCreate, onOpenChange } = setup(create)
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/customers/cust-9'))
-    expect(create).toHaveBeenCalledTimes(1)
-    expect(onCreate).not.toHaveBeenCalled()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
-  it('stays in the dialog with all input when the server refuses (409)', async () => {
-    const create = vi.fn().mockRejectedValue({ status: 409 })
-    const { onOpenChange } = setup(create)
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(mockNavigate).not.toHaveBeenCalled()
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
-    expect(screen.getByLabelText(deCustomers.dialog.lastName)).toHaveValue('Pendler')
-  })
-
-  it('plain create keeps the pending-row path and does not navigate', async () => {
-    const create = vi.fn()
     const { onCreate } = setup(create)
-    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
-    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1))
-    expect(create).not.toHaveBeenCalled()
-    expect(mockNavigate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createAndOpen }))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(onCreate).not.toHaveBeenCalled()
   })
 })

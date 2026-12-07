@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -30,6 +31,7 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
     const createMutation = useCreateCustomer()
     const updateMutation = useUpdateCustomer()
     const claimSubmit = useSubmitOnce(isOpen)
+    const openInFlight = useRef(false)
 
     const save = async (payload: Partial<Customer>, openAfter: boolean) => {
         if (customer) {
@@ -45,15 +47,7 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
         toastSuccessWithOpen(t('dialog.created'), () => navigate(`/customers/${created.id}`))
     }
 
-    const submitWith = (mode: CustomerSubmitMode) => async (formData: Partial<Customer>) => {
-        const payload = buildCustomerPayload(formData, customer)
-        if (!customer && onCreate && mode === 'create') {
-            if (claimSubmit()) {
-                onCreate(payload)
-                finish()
-            }
-            return
-        }
+    const saveAndFinish = async (payload: Partial<Customer>, mode: CustomerSubmitMode) => {
         try {
             const openId = await save(payload, mode === 'open')
             finish()
@@ -66,5 +60,25 @@ export function useCustomerDialogSubmit({ customer, isOpen, onCreate, fieldNames
         }
     }
 
-    return { onSubmit: submitWith('create'), onSubmitDefault: onCreate && !customer ? submitWith('open') : submitWith('create'), isPending: createMutation.isPending || updateMutation.isPending }
+    const submitWith = (mode: CustomerSubmitMode) => async (formData: Partial<Customer>) => {
+        const payload = buildCustomerPayload(formData, customer)
+        if (!customer && onCreate && mode === 'create') {
+            if (claimSubmit()) {
+                onCreate(payload)
+                finish()
+            }
+            return
+        }
+        // A held Enter must not send a second create before isPending has disabled the buttons.
+        if (mode === 'open' && openInFlight.current) return
+        openInFlight.current = mode === 'open'
+        await saveAndFinish(payload, mode)
+        openInFlight.current = false
+    }
+
+    return {
+        onSubmit: submitWith('create'),
+        onSubmitDefault: onCreate && !customer ? submitWith('open') : submitWith('create'),
+        isPending: createMutation.isPending || updateMutation.isPending,
+    }
 }
