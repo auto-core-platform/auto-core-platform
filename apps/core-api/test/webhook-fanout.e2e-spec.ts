@@ -282,7 +282,7 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
       const scheduledOnly = await createEndpoint({
         eventTypes: ['workshop_order.scheduled.*'],
       });
-      const otherType = await createEndpoint({ eventTypes: ['invoice.*'] });
+      const otherType = await createEndpoint({ eventTypes: ['workshop_estimate.*'] });
       const key = await http()
         .post('/tenant-api-keys')
         .set('Authorization', admin)

@@ -700,6 +700,7 @@ export async function cleanupTestTenantGraph(
   ];
   await tenantPrisma.endedSessionLineage.deleteMany({});
   await tenantPrisma.tenantMember.deleteMany({});
+  await tenantPrisma.tenantRole.deleteMany({});
   await cleanupTestUsers(prisma, userIds);
 
   await prisma.$executeRawUnsafe(

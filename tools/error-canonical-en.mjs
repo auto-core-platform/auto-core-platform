@@ -375,6 +375,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
   EMPLOYEE_USER_ALREADY_LINKED:
@@ -386,6 +387,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The price change exceeds the allowed threshold. Check the new price.',
   RRP_MISSING_FOR_MARGIN_RULE:
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
+  MARGIN_RULE_MARKUP_REQUIRED:
+    'Enter a markup, or prefer the supplier RRP.',
   LIST_CURSOR_INVALID:
     'This list cursor is invalid or does not match the current filters.',
   LIST_CURSOR_SORT_UNSUPPORTED:
