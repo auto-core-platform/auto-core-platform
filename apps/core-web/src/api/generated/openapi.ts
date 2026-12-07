@@ -10914,6 +10914,14 @@ export interface components {
             year: number;
             plate?: string;
         };
+        PlannerBookingWarningDto: {
+            /** @enum {string} */
+            type: "MECHANIC_OVERLAP";
+            /** @description Other order the mechanic is booked on. */
+            orderId: string;
+            orderNumber: string;
+            mechanicName: string;
+        };
         /** @enum {string} */
         TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         PlannerTyreSetDto: {
@@ -10939,6 +10947,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
+            warnings?: components["schemas"]["PlannerBookingWarningDto"][];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };

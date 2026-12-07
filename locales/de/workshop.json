@@ -431,6 +431,12 @@
       "day": "Tag",
       "week": "Woche"
     },
+    "overlap": {
+      "count_one": "{{count}} Überbuchung",
+      "count_other": "{{count}} Überbuchungen",
+      "show": "Anzeigen",
+      "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
+    },
     "grid": {
       "closed": "Geschlossen",
       "closedWithHoliday": "Geschlossen — {{name}}",

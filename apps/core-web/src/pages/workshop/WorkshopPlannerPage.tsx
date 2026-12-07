@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
+import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
@@ -170,6 +171,12 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
       ) : (
         <>
           <PlannerClosedDayNotice show={showClosedDay} hours={dayHours} />
+          <PlannerOverlapNotice
+            bookings={bookings}
+            viewMode={viewMode}
+            timezone={plannerTimezone}
+            onShowDay={showDay}
+          />
           <WorkshopPlannerBoard
             showDay={showDay}
             viewMode={viewMode}
