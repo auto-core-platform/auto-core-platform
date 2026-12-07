@@ -29,6 +29,7 @@ import {
 import {
   hasStagedImportJobRows,
   hasUndoableRows,
+  resolveImportUndoBaseline,
 } from './import-undo.helpers.js';
 import { noUndoableRowsReason } from './import-undo-plan.js';
 import type { ImportJobTotals } from './import.types.js';
@@ -138,7 +139,7 @@ function canUndoCounts(counts: ImportUndoCountsDto): boolean {
 }
 
 function getEffectiveAppliedAt(job: ImportJob): Date {
-  return job.appliedAt ?? job.updatedAt;
+  return resolveImportUndoBaseline(job);
 }
 
 function calculateOverallStatus(

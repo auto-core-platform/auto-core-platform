@@ -27,8 +27,8 @@ const closedHours: EffectiveHours = {
 };
 
 const bays = [
-  { id: 'bay-1', name: 'Bay 1', sortOrder: 1 },
-  { id: 'bay-2', name: 'Bay 2', sortOrder: 2 },
+  { id: 'bay-1', name: 'Bay 1', sortOrder: 1, isActive: true },
+  { id: 'bay-2', name: 'Bay 2', sortOrder: 2, isActive: true },
 ];
 const monday = { date: '2026-10-12', hours: weekdayHours };
 const saturday = { date: '2026-10-17', hours: saturdayHours };
@@ -115,6 +115,32 @@ describe('workshop-capacity.helpers', () => {
   });
 
   describe('buildCapacityBays', () => {
+    it('AUT-2136: gives a deactivated bay no capacity, never overbooked, but keeps its orders', () => {
+      const [inactive] = buildCapacityBays({
+        bays: [{ ...bays[0], isActive: false }],
+        days: [monday],
+        orders: [
+          row({
+            orderId: 'o-1',
+            bayId: 'bay-1',
+            localDate: '2026-10-12',
+            plannedLaborHours: new Prisma.Decimal('5'),
+          }),
+        ],
+      });
+
+      expect(inactive.isActive).toBe(false);
+      expect(inactive.days[0]).toMatchObject({
+        capacityHours: 0,
+        bookedHours: 5,
+        freeHours: 0,
+        isOverbooked: false,
+      });
+      expect(inactive.days[0].orders.map((order) => order.orderId)).toEqual([
+        'o-1',
+      ]);
+    });
+
     it('sums planned labor hours per bay and day and reports free hours', () => {
       const [bay1] = buildCapacityBays({
         bays,
@@ -409,7 +435,7 @@ describe('workshop-capacity.helpers', () => {
         },
       } as unknown as Parameters<typeof buildCapacityBays>[0]['days'][number];
       const [bay1] = buildCapacityBays({
-        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 1 }],
+        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 1, isActive: true }],
         days: [closedSunday],
         orders: rows,
       });
