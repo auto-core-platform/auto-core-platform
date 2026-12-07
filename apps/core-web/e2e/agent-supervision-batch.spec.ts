@@ -72,8 +72,11 @@ async function mockSupervision(page: Page, initial: unknown[], outcomes: Record<
       const outcome = outcomes[id] ?? 'applied'
       return outcome === 'applied' ? { id, status: 'applied' } : { id, status: 'failed', error: outcome.error }
     })
-    // Like the backend: a failed proposal becomes FAILED and no longer shows up as PENDING.
-    pending = pending.filter((item) => !results.some((result) => result.id === item.id))
+    // Like the backend: a failed proposal becomes FAILED and no longer shows up as PENDING,
+    // except a stale target (order changed meanwhile), which stays PENDING (AUT-2220).
+    const leavesPending = (result: { status: string; error?: string }) =>
+      result.status === 'applied' || !/Order changed since the proposal was made/i.test(result.error ?? '')
+    pending = pending.filter((item) => !results.some((result) => result.id === item.id && leavesPending(result)))
     await route.fulfill(json({ results }))
   })
   await page.route(/\/api\/agent-proposals\/[^/]+\/approve$/, async (route) => {
