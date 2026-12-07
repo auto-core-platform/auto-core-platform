@@ -525,6 +525,9 @@
       "searchTote": "Behälter suchen…",
       "searchToteAria": "Behälter suchen",
       "noTote": "Kein Bereitstellungsbehälter gefunden.",
+      "noToteHint": "Behälter unter Einstellungen → Lagerorte anlegen.",
+      "createTote": "Behälter anlegen",
+      "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
@@ -2039,5 +2042,9 @@
       "DECLINED": "Vom Kunden abgelehnt",
       "EXPIRED": "Abgelaufen"
     }
+  },
+  "issueConfirm": {
+    "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
+    "recipient": "Empfänger"
   }
 }
