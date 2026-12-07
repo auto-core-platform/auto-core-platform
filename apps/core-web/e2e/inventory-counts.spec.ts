@@ -22,7 +22,9 @@ function linesFor(status: MockCount['status'], blind = false) {
   return [
     createMockInventoryCountLine({ expectedQtySnapshot: blind ? null : '10' }),
     createMockInventoryCountLine({ id: 'count-line-2', sku: 'BRAKE-02', itemName: 'Brake Pad', locationCode: 'BIN-B2', expectedQtySnapshot: blind ? null : '4', unitCost: null }),
-  ].map((line, index) => (status === 'DRAFT' ? line : { ...line, countedQty: index === 0 ? '9' : null, entries: index === 0 ? ENTRIES : [] }))
+  ]
+    .map((line) => (status === 'COMPLETED' || status === 'POSTED' ? line : { ...line, unitCost: null, unitCostSource: null }))
+    .map((line, index) => (status === 'DRAFT' ? line : { ...line, countedQty: index === 0 ? '9' : null, entries: index === 0 ? ENTRIES : [] }))
 }
 
 function countIn(status: MockCount['status'], overrides: Partial<MockCount> = {}): MockCount {
@@ -140,6 +142,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('button', { name: T.detail.enter }).nth(1).click()
 
     await expect(page.getByTestId('inventory-count-line').nth(1)).toContainText('-1')
+    await expect(page.getByTestId('inventory-count-line').nth(1)).not.toContainText(T.detail.unvalued)
     expect(mock.calls).toContain(`POST /${COUNT_ID}/lines/count-line-2/entries`)
     await attach(page, testInfo, 'inventory-count-web-entry-de-1280')
   })

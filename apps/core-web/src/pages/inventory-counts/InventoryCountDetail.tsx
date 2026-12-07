@@ -86,6 +86,7 @@ function LinesCard({ count }: { count: InventoryCount }) {
         ) : (
           <InventoryCountLines
             lines={count.lines}
+            status={count.status}
             actions={{
               canEnter,
               isWriting: write.isPending,

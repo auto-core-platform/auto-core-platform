@@ -24,6 +24,11 @@ export function totalDifferenceValue(lines: readonly InventoryCountLine[]): numb
   return lines.reduce((sum, line) => sum + (lineDifferenceValue(line) ?? 0), 0)
 }
 
+/** The server values differences once the count is completed (preview) or posted (booked); before that a missing value means nothing. */
+export function valuationApplies(status: InventoryCountStatus): boolean {
+  return status === 'COMPLETED' || status === 'POSTED'
+}
+
 /** Lines with a difference the server cannot value; posting them is refused. */
 export function unvaluedDifferingLines(lines: readonly InventoryCountLine[]): InventoryCountLine[] {
   return lines.filter((line) => (lineDifference(line) ?? 0) !== 0 && line.unitCost == null)

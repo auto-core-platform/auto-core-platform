@@ -10,6 +10,7 @@ import {
   LINES_PAGE_SIZE,
   pageOfLines,
   unvaluedDifferingLines,
+  valuationApplies,
   lineDifference,
   lineDifferenceValue,
   parseBlockedLines,
@@ -51,6 +52,12 @@ describe('inventory count line math', () => {
   it('flags differing lines without a valuation basis', () => {
     const lines = [line(), line({ id: 'l2', unitCost: null }), line({ id: 'l3', unitCost: null, countedQty: '10' })]
     expect(unvaluedDifferingLines(lines).map((entry) => entry.id)).toEqual(['l2'])
+  })
+
+  it('only expects a value once the count is completed or posted', () => {
+    expect(['OPEN', 'COUNTING', 'DRAFT'].some((status) => valuationApplies(status as InventoryCount['status']))).toBe(false)
+    expect(valuationApplies('COMPLETED')).toBe(true)
+    expect(valuationApplies('POSTED')).toBe(true)
   })
 
   it('sums values and counts only differing lines', () => {

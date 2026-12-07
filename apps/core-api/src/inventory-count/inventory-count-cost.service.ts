@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   Prisma,
   StockAdjustmentValueSource,
@@ -33,12 +33,10 @@ function firstPerItem<T>(
 
 /**
  * Values stocktake differences exactly like a manual correction (AUT-1048): average cost, else last EK
- * (latest receipt, catalog cost price, vendor article). Resolved set-based: at most five queries per call.
+ * (latest receipt, catalog cost price, vendor article). Resolved set-based: at most six queries per call.
  */
 @Injectable()
 export class InventoryCountCostService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
-
   /** Items without a valuation basis are missing from the result. */
   async resolve(
     tx: Client,

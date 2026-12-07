@@ -50,7 +50,7 @@ function buildTx(overrides: Record<string, unknown> = {}) {
 describe('InventoryCountCostService', () => {
   it('resolves average, then receipt, catalog and vendor cost in one batch and leaves unvalued items out', async () => {
     const { tx, calls } = buildTx();
-    const service = new InventoryCountCostService({} as never);
+    const service = new InventoryCountCostService();
 
     const costs = await service.resolve(tx as never, 't-1', 'site-1', [
       'avg',
@@ -73,7 +73,7 @@ describe('InventoryCountCostService', () => {
 
   it('does not query anything for an empty item list', async () => {
     const { tx, calls } = buildTx();
-    const costs = await new InventoryCountCostService({} as never).resolve(
+    const costs = await new InventoryCountCostService().resolve(
       tx as never,
       't-1',
       'site-1',
