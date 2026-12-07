@@ -98,6 +98,24 @@ export function assertOrderEditable(order: {
   }
 }
 
+type LineWithReservations = {
+  parts_reservations?: {
+    quantity_staged: Prisma.Decimal;
+    quantity_consumed: Prisma.Decimal;
+  }[];
+};
+
+/** AUT-2041: quantity already staged or consumed on a line, only when its reservations were loaded. */
+function pickedQuantityField(line: LineWithReservations) {
+  if (!line.parts_reservations) return {};
+  const picked = line.parts_reservations.reduce(
+    (sum, reservation) =>
+      sum.add(reservation.quantity_staged).add(reservation.quantity_consumed),
+    new Prisma.Decimal(0),
+  );
+  return { pickedQty: picked.toNumber() };
+}
+
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   const { loaner_bookings, ...rest } = order;
   return {
@@ -123,6 +141,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             qty: Number(line.quantity),
+            ...pickedQuantityField(line as LineWithReservations),
             unitPrice: Number(line.unit_price),
             ...(line.gross_unit_price != null
               ? { grossUnitPrice: Number(line.gross_unit_price) }
