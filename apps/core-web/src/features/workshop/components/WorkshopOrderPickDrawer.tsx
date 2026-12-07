@@ -5,6 +5,8 @@ import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
+import { Link } from 'react-router-dom'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
@@ -43,11 +45,8 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
-import {
-  getRequiredPartLines,
-  getTotalRequiredQuantity,
-  isWorkshopOrderPickEligible,
-} from '@/features/workshop/pick-utils'
+import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
+import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -90,10 +89,10 @@ function PickDrawerLinesBadge({
 
 function PickDrawerTotalQtyBadge({
   isOrderLoading,
-  totalRequiredQuantity,
+  totalOpenQuantity,
 }: {
   isOrderLoading: boolean
-  totalRequiredQuantity: number
+  totalOpenQuantity: number
 }) {
   const { t } = useTranslation('workshop')
   if (isOrderLoading) {
@@ -101,7 +100,7 @@ function PickDrawerTotalQtyBadge({
   }
   return (
     <Badge variant='outline'>
-      {t('pick.drawer.totalQty', { qty: formatQuantity(totalRequiredQuantity) })}
+      {t('pick.drawer.totalQty', { qty: formatQuantity(totalOpenQuantity) })}
     </Badge>
   )
 }
@@ -175,6 +174,29 @@ function PickLineErrorNotice({
   )
 }
 
+function ToteEmptyState() {
+  const { t } = useTranslation('workshop')
+  const canCreateTote = can(useAccess(), 'stock.location.manage')
+  return (
+    <div className='space-y-1 px-3 py-2 text-left text-sm'>
+      <p>{t('pick.drawer.noTote')}</p>
+      {canCreateTote ? (
+        <>
+          <p className='text-muted-foreground'>{t('pick.drawer.noToteHint')}</p>
+          <Link
+            to='/settings/locations'
+            className='inline-flex min-h-11 items-center font-medium underline underline-offset-4'
+          >
+            {t('pick.drawer.createTote')}
+          </Link>
+        </>
+      ) : (
+        <p className='text-muted-foreground'>{t('pick.drawer.noToteNoAccess')}</p>
+      )}
+    </div>
+  )
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -192,15 +214,17 @@ function WorkshopOrderPickDrawerBody({
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
-  const requiredPartLines = useMemo(() => getRequiredPartLines(order), [order])
+  const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
   const requiredLineCount = requiredPartLines.length
-  const totalRequiredQuantity = getTotalRequiredQuantity(requiredPartLines)
+  const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
 
   const defaultQuantitiesByLineId = useMemo(() => {
     const defaults: Record<string, string> = {}
     requiredPartLines.forEach((line) => {
-      defaults[line.workshopTaskLineItemId] = formatQuantity(line.requiredQuantity)
+      if (line.openQuantity > 0) {
+        defaults[line.workshopTaskLineItemId] = formatQuantity(line.openQuantity)
+      }
     })
     return defaults
   }, [requiredPartLines])
@@ -224,6 +248,7 @@ function WorkshopOrderPickDrawerBody({
   const hasPositiveQuantity = useMemo(
     () =>
       requiredPartLines.some((line) => {
+        if (line.openQuantity <= 0) return false
         const value = Number(quantitiesByLineId[line.workshopTaskLineItemId])
         return Number.isFinite(value) && value > 0
       }),
@@ -259,6 +284,7 @@ function WorkshopOrderPickDrawerBody({
     const normalizedItemsByLineId = new Map<string, WorkshopPickLineItemPayload>()
 
     for (const line of requiredPartLines) {
+      if (line.openQuantity <= 0) continue
       const rawValue = quantitiesByLineId[line.workshopTaskLineItemId]?.trim() ?? ''
       if (!rawValue) continue
 
@@ -448,7 +474,9 @@ function WorkshopOrderPickDrawerBody({
                     aria-label={t('pick.drawer.searchToteAria')}
                   />
                   <CommandList>
-                    <CommandEmpty>{t('pick.drawer.noTote')}</CommandEmpty>
+                    <CommandEmpty>
+                      <ToteEmptyState />
+                    </CommandEmpty>
                     <CommandGroup>
                       {stagingTotes.map((location) => (
                         <CommandItem
@@ -489,7 +517,7 @@ function WorkshopOrderPickDrawerBody({
           <div className='flex items-center gap-2'>
             <PickDrawerTotalQtyBadge
               isOrderLoading={isOrderLoading}
-              totalRequiredQuantity={totalRequiredQuantity}
+              totalOpenQuantity={totalOpenQuantity}
             />
             <Button
               type='button'
@@ -497,7 +525,7 @@ function WorkshopOrderPickDrawerBody({
               size='sm'
               className='max-md:min-h-11'
               onClick={handlePickAll}
-              disabled={requiredPartLines.length === 0 || pickPartsMutation.isPending}
+              disabled={totalOpenQuantity <= 0 || pickPartsMutation.isPending}
             >
               {t('pick.drawer.pickAll')}
             </Button>
@@ -522,25 +550,47 @@ function WorkshopOrderPickDrawerBody({
                   <TableHead className='px-2 sm:px-3'>{t('pick.drawer.colPart')}</TableHead>
                   <TableHead className='hidden sm:table-cell'>{t('pick.drawer.colTask')}</TableHead>
                   <TableHead className='hidden sm:table-cell text-right'>{t('pick.drawer.colRequired')}</TableHead>
+                  <TableHead className='hidden sm:table-cell text-right'>{t('pick.drawer.colPicked')}</TableHead>
+                  <TableHead className='hidden sm:table-cell text-right'>{t('pick.drawer.colOpen')}</TableHead>
                   <TableHead className='w-28 sm:w-[150px] px-2 sm:px-3 text-right'>{t('pick.drawer.colPickQty')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {requiredPartLines.map((line) => (
-                  <TableRow key={line.workshopTaskLineItemId}>
+                  <TableRow
+                    key={line.workshopTaskLineItemId}
+                    className={line.openQuantity <= 0 ? 'bg-muted/40 text-muted-foreground' : undefined}
+                    data-line-done={line.openQuantity <= 0 ? 'true' : undefined}
+                  >
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
                       <PickLineShortage qty={shortageByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
-                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {formatQuantity(line.requiredQuantity)}
+                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {formatQuantity(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {formatQuantity(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {formatQuantity(line.openQuantity)}
                       </div>
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-sm text-muted-foreground'>{line.taskTitle}</TableCell>
                     <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
                       {formatQuantity(line.requiredQuantity)}
                     </TableCell>
+                    <TableCell className='hidden sm:table-cell text-right tabular-nums'>
+                      {formatQuantity(line.pickedQuantity)}
+                    </TableCell>
+                    <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
+                      {formatQuantity(line.openQuantity)}
+                    </TableCell>
                     <TableCell className='px-2 sm:px-3'>
+                      {line.openQuantity <= 0 ? (
+                        <div className='flex h-11 items-center justify-end gap-1 text-sm sm:h-8'>
+                          <Check
+                            className='h-4 w-4 text-success'
+                            role='img'
+                            aria-label={t('pick.drawer.linePicked')}
+                          />
+                        </div>
+                      ) : (
+                      <>
                       <Input
                         type='number'
                         min='0'
@@ -571,6 +621,8 @@ function WorkshopOrderPickDrawerBody({
                           onUseAvailable={handleUseAvailable}
                         />
                       ) : null}
+                      </>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

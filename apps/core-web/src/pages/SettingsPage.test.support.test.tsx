@@ -29,7 +29,7 @@ export const brandsResult = {
 }
 
 export const locationTreeResult = {
-  data: [],
+  data: [] as Array<{ id: string; name: string; code: string; type: string; children: never[] }>,
   isLoading: false,
   refetch: vi.fn(),
 }

@@ -185,6 +185,19 @@ export class AgentProposalWorkshopOrderSummaryDto {
     example: '2019 Volkswagen Golf',
   })
   vehicle_description!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of the site that owns the order.',
+  })
+  site_name!: string | null;
+
+  @ApiProperty({
+    description:
+      'False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site.',
+  })
+  in_active_site!: boolean;
 }
 
 export class AgentProposalResponseDto {

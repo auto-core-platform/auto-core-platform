@@ -36,6 +36,10 @@ type TaskSpec = {
   lines: Line[];
   /** SKU of a stocked catalog item; adds a pickable PART line (pick list demand). */
   pickPartSku?: string;
+  /** Quantity of the pickable PART line; defaults to 2. */
+  pickQuantity?: number;
+  /** AUT-1483 part request without catalog article (execution status REQUESTED). */
+  requestedPart?: { itemNo: string; description: string };
   status?: WorkshopTaskStatus;
 };
 
@@ -290,6 +294,50 @@ const ORDERS: OrderSpec[] = [
     ],
     estimate: 'DRAFT',
   },
+  {
+    key: 'UIA-WO-10',
+    site: 'main',
+    vehicle: 'golf',
+    status: 'INTAKE',
+    slot: { day: 0, hour: 15 },
+    bay: 1,
+    odometer: 48300,
+    reportedIssue: 'Ölwechsel, Teile bereits bereitgelegt.',
+    tasks: [
+      {
+        title: 'Ölfilter wechseln',
+        lines: [labor('Ölfilter tauschen', 0.3)],
+        pickPartSku: 'OF-1007-MAH',
+      },
+    ],
+  },
+  {
+    key: 'UIA-WO-11',
+    site: 'main',
+    vehicle: 'octavia',
+    status: 'INTAKE',
+    slot: { day: 0, hour: 16 },
+    bay: 2,
+    odometer: 112500,
+    reportedIssue: 'Bremsen und Luftfilter, Teile teilweise bereitgelegt.',
+    tasks: [
+      {
+        title: 'Bremsbeläge hinten erneuern',
+        lines: [labor('Bremsbeläge hinten tauschen', 1.0)],
+        pickPartSku: 'BP-1026-HEL',
+        requestedPart: {
+          itemNo: 'ANF-001',
+          description: 'Verschleißwarnkontakt (Anforderung)',
+        },
+      },
+      {
+        title: 'Wischergummi erneuern',
+        lines: [labor('Wischergummi tauschen', 0.2)],
+        pickPartSku: 'WB-1034-BOS',
+        pickQuantity: 5,
+      },
+    ],
+  },
 ];
 
 export type UiAuditWorkshopResult = { orderIds: Record<string, string> };
@@ -297,10 +345,15 @@ export type UiAuditWorkshopResult = { orderIds: Record<string, string> };
 export async function seedUiAuditWorkshop(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
+  /** Limits the step to these order keys (e2e suites that need only some orders). */
+  only?: readonly string[],
 ): Promise<UiAuditWorkshopResult> {
   const orderIds: Record<string, string> = {};
   let created = 0;
-  for (const spec of ORDERS) {
+  const specs = only
+    ? ORDERS.filter((spec) => only.includes(spec.key))
+    : ORDERS;
+  for (const spec of specs) {
     const existing = await ctx.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: ctx.tenantId,
@@ -321,7 +374,7 @@ export async function seedUiAuditWorkshop(
     created += 1;
   }
   ctx.log(
-    `workshop: ${created} orders created, ${ORDERS.length - created} already present`,
+    `workshop: ${created} orders created, ${specs.length - created} already present`,
   );
   return { orderIds };
 }
@@ -370,9 +423,7 @@ export async function createOrder(
         items: taskSpec.lines.map((line) => ({ ...line })),
       }),
     );
-    if (taskSpec.pickPartSku) {
-      await addPickablePartLine(ctx, task.id, taskSpec.pickPartSku);
-    }
+    await addPartDemandLines(ctx, task.id, taskSpec);
   }
 
   if (spec.estimate) {
@@ -407,6 +458,7 @@ async function addPickablePartLine(
   ctx: UiAuditSeedContext,
   taskId: string,
   sku: string,
+  quantity: number,
 ) {
   const item = await ctx.prisma.catalogItem.findFirst({
     where: { tenant_id: ctx.tenantId, sku },
@@ -427,9 +479,54 @@ async function addPickablePartLine(
         part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
         item_no: item.sku,
         description: item.name,
-        quantity: new Prisma.Decimal(2),
+        quantity: new Prisma.Decimal(quantity),
         unit_price: item.retail_price,
         catalog_item_id: item.id,
+      },
+    }),
+    ctx.prisma.workshopTask.updateMany({
+      where: { id: taskId, tenant_id: ctx.tenantId },
+      data: { line_items_version: { increment: 1 } },
+    }),
+  ]);
+}
+
+/** Adds the pickable and the requested PART line a task spec asks for. */
+async function addPartDemandLines(
+  ctx: UiAuditSeedContext,
+  taskId: string,
+  spec: TaskSpec,
+) {
+  if (spec.pickPartSku) {
+    await addPickablePartLine(
+      ctx,
+      taskId,
+      spec.pickPartSku,
+      spec.pickQuantity ?? 2,
+    );
+  }
+  if (spec.requestedPart) {
+    await addRequestedPartLine(ctx, taskId, spec.requestedPart);
+  }
+}
+
+/** A mechanic's part request without catalog article: the row `REQUESTED` that parts staff resolve (AUT-1483). */
+async function addRequestedPartLine(
+  ctx: UiAuditSeedContext,
+  taskId: string,
+  requested: { itemNo: string; description: string },
+) {
+  await ctx.prisma.$transaction([
+    ctx.prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: ctx.tenantId,
+        workshop_task_id: taskId,
+        type: WorkshopLineItemType.PART,
+        part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+        item_no: requested.itemNo,
+        description: requested.description,
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal(0),
       },
     }),
     ctx.prisma.workshopTask.updateMany({

@@ -5,14 +5,16 @@ import { toAccess } from '@/access/access'
 import {
   canEnterCounts,
   counterProgress,
-  differingLineCount,
   filterLines,
   LINES_PAGE_SIZE,
   pageOfLines,
+  unvaluedDifferingLines,
+  valuationApplies,
   lineDifference,
   lineDifferenceValue,
   parseBlockedLines,
-  totalDifferenceValue,
+  movedSinceOpen,
+  uncountedLineCount,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -24,6 +26,8 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     locationId: 'b1',
     locationCode: 'BIN-1',
     expectedQtySnapshot: '10',
+    onHandAtCount: null,
+    bookingDifference: null,
     unitCost: '2.50',
     addedOnScanner: false,
     countedQty: '8',
@@ -47,10 +51,30 @@ describe('inventory count line math', () => {
     expect(lineDifferenceValue(line({ unitCost: null }))).toBeNull()
   })
 
-  it('sums values and counts only differing lines', () => {
-    const lines = [line(), line({ id: 'l2', countedQty: '10' }), line({ id: 'l3', countedQty: '11' })]
-    expect(totalDifferenceValue(lines)).toBe(-2.5)
-    expect(differingLineCount(lines)).toBe(2)
+  it('flags differing lines without a valuation basis', () => {
+    const lines = [line(), line({ id: 'l2', unitCost: null }), line({ id: 'l3', unitCost: null, countedQty: '10' })]
+    expect(unvaluedDifferingLines(lines).map((entry) => entry.id)).toEqual(['l2'])
+  })
+
+  it('only expects a value once the count is completed or posted', () => {
+    expect(['OPEN', 'COUNTING', 'DRAFT'].some((status) => valuationApplies(status as InventoryCount['status']))).toBe(false)
+    expect(valuationApplies('COMPLETED')).toBe(true)
+    expect(valuationApplies('POSTED')).toBe(true)
+  })
+
+  it('uses the difference the server books, not the quantity at opening', () => {
+    const moved = line({ countedQty: '12', onHandAtCount: '12', bookingDifference: '0' })
+    expect(lineDifference(moved)).toBe(0)
+    expect(lineDifferenceValue(moved)).toBe(0)
+    expect(lineDifference(line({ countedQty: '8', onHandAtCount: '12', bookingDifference: '-4' }))).toBe(-4)
+  })
+
+  it('reports stock moved since opening only when it differs', () => {
+    expect(movedSinceOpen(line({ onHandAtCount: '12' }))).toBe(2)
+    expect(movedSinceOpen(line({ onHandAtCount: '7' }))).toBe(-3)
+    expect(movedSinceOpen(line({ onHandAtCount: '10' }))).toBeNull()
+    expect(movedSinceOpen(line())).toBeNull()
+    expect(movedSinceOpen(line({ onHandAtCount: '12', expectedQtySnapshot: null }))).toBeNull()
   })
 })
 
@@ -100,6 +124,14 @@ describe('canEnterCounts', () => {
     expect(canEnterCounts('COUNTING', accessOf('SALES'))).toBe(true)
     expect(canEnterCounts('COMPLETED', accessOf('SALES'))).toBe(false)
     expect(canEnterCounts('COUNTING', accessOf('TECH'))).toBe(false)
+  })
+})
+
+describe('uncountedLineCount', () => {
+  it('counts lines without a counted quantity; a counted 0 is counted', () => {
+    expect(uncountedLineCount([])).toBe(0)
+    expect(uncountedLineCount([line({ countedQty: '0' }), line({ countedQty: '4' })])).toBe(0)
+    expect(uncountedLineCount([line({ countedQty: null }), line({ countedQty: '0' }), line({ countedQty: null })])).toBe(2)
   })
 })
 

@@ -20,6 +20,7 @@ import {
 } from '../parts-requisition/parts-requisition.helpers.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import { customerSharePctFor } from './workshop-cost-bearer.helpers.js';
+import type { NewPartLine } from './workshop-line-reservation.helpers.js';
 import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
@@ -92,6 +93,38 @@ export async function validateLaborOperationIds(
   if (foundCount !== laborOperationIds.length) {
     throw new BadRequestException(
       'Invalid laborOperationId: one or more labor operations were not found within this tenant scope',
+    );
+  }
+}
+
+export async function validateCatalogItemIds(
+  prisma: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  items: ReplaceWorkshopTaskLineItemsDto['items'],
+): Promise<void> {
+  const catalogItemIds = [
+    ...new Set(
+      items
+        .filter((i) => !i.id && i.type === WorkshopLineItemType.PART)
+        .map((i) => i.catalogItemId)
+        .filter((id): id is string => !!id),
+    ),
+  ];
+
+  if (catalogItemIds.length === 0) {
+    return;
+  }
+
+  const foundCount = await prisma.catalogItem.count({
+    where: {
+      id: { in: catalogItemIds },
+      tenant_id: tenantId,
+    },
+  });
+
+  if (foundCount !== catalogItemIds.length) {
+    throw new BadRequestException(
+      'Invalid catalogItemId: one or more stock items were not found within this tenant scope',
     );
   }
 }
@@ -500,12 +533,20 @@ export function buildNewTaskLineItemRecord(
 ): Prisma.WorkshopTaskLineItemCreateManyInput {
   const lineType = resolveWorkshopLineItemType(item.type);
   const isLabor = lineType === WorkshopLineItemType.LABOR;
+  const catalogItemId =
+    lineType === WorkshopLineItemType.PART
+      ? (item.catalogItemId ?? null)
+      : null;
   return {
     id: item.id ?? randomUUID(),
     tenant_id: tenantId,
     workshop_task_id: taskId,
     type: lineType,
-    part_execution_status: partExecutionStatusForNewLine(lineType),
+    catalog_item_id: catalogItemId,
+    part_execution_status: partExecutionStatusForNewLine(
+      lineType,
+      catalogItemId,
+    ),
     item_no: item.itemNo,
     description: item.description,
     quantity: new Prisma.Decimal(item.qty),
@@ -527,17 +568,23 @@ export async function createNewTaskLineItems(
   tenantId: string,
   taskId: string,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
-): Promise<void> {
+): Promise<NewPartLine[]> {
   const newItems = items.filter((item) => !item.id);
   if (newItems.length === 0) {
-    return;
+    return [];
   }
 
-  await tx.workshopTaskLineItem.createMany({
-    data: newItems.map((item) =>
-      buildNewTaskLineItemRecord(tenantId, taskId, item),
-    ),
-  });
+  const records = newItems.map((item) =>
+    buildNewTaskLineItemRecord(tenantId, taskId, item),
+  );
+  await tx.workshopTaskLineItem.createMany({ data: records });
+  return records.map((record) => ({
+    id: record.id as string,
+    type: record.type,
+    catalog_item_id: record.catalog_item_id ?? null,
+    quantity: record.quantity as Prisma.Decimal,
+    part_execution_status: record.part_execution_status ?? null,
+  }));
 }
 
 export async function fetchPartLineReservations(

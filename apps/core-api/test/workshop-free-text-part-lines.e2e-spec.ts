@@ -11,6 +11,7 @@ import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestTenant,
+  resolveTestMainSiteId,
   runWithTenantContext,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
@@ -24,14 +25,8 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
   let tenantId: string;
 
   beforeAll(async () => {
-    ({
-      app,
-      basePrisma,
-      prisma,
-      tenantId,
-      authToken,
-      customerId,
-    } = await createWorkshopInvoicingSuite());
+    ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
+      await createWorkshopInvoicingSuite());
   });
 
   afterAll(async () => {
@@ -358,6 +353,150 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send({ workshopOrderId: orderId })
       .expect(409);
+  });
+
+  it('saves a stock part from the line search as PENDING_PICK, lists it for picking and blocks DONE (AUT-2022)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    const catalogItem = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `AUT2022-CAT-${Date.now()}`,
+        name: 'Search pad',
+        cost_price: 12,
+        retail_price: 74,
+      },
+    });
+    const mainSiteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        code: `AUT2022-BIN-${Date.now()}`,
+        name: 'Search bin',
+        type: 'bin',
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: catalogItem.id,
+        site_id: mainSiteId,
+        location_id: bin.id,
+        quantity_on_hand: 14,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expectedLineItemsVersion: 0,
+        items: [
+          {
+            type: 'PART',
+            itemNo: catalogItem.sku,
+            description: catalogItem.name,
+            qty: 2,
+            unitPrice: 74,
+            catalogItemId: catalogItem.id,
+          },
+        ],
+      })
+      .expect(200);
+
+    const row = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId, type: 'PART' },
+      select: {
+        id: true,
+        catalog_item_id: true,
+        part_execution_status: true,
+      },
+    });
+    expect(row.catalog_item_id).toBe(catalogItem.id);
+    expect(row.part_execution_status).toBe('PENDING_PICK');
+
+    // Same as the catalog path: the new line holds an OPEN ON_HAND reservation for the full quantity.
+    const reservations = await prisma.partsReservation.findMany({
+      where: { tenant_id: tenantId, workshop_task_line_item_id: row.id },
+    });
+    expect(reservations).toEqual([
+      expect.objectContaining({ kind: 'ON_HAND', status: 'OPEN' }),
+    ]);
+    expect(Number(reservations[0].quantity)).toBe(2);
+
+    // The pick list is built from the order's catalog-backed PART lines.
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${orderId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    const detailLines = detail.body.tasks.flatMap(
+      (task: { lineItems: Array<Record<string, unknown>> }) => task.lineItems,
+    );
+    expect(detailLines).toEqual([
+      expect.objectContaining({
+        itemNo: catalogItem.sku,
+        catalogItemId: catalogItem.id,
+        partExecutionStatus: 'PENDING_PICK',
+      }),
+    ]);
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ status: 'IN_PROGRESS' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ status: 'DONE' })
+      .expect(409);
+  });
+
+  it('rejects a catalogItemId of another tenant with 400 and saves nothing (AUT-2022)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    const otherTenant = await createTestTenant(basePrisma, 'aut2022-other');
+    try {
+      const foreignItem = await createTenantAwarePrisma(
+        basePrisma,
+        otherTenant.tenantId,
+      ).catalogItem.create({
+        data: {
+          tenant_id: otherTenant.tenantId,
+          sku: `AUT2022-FOREIGN-${Date.now()}`,
+          name: 'Foreign pad',
+          cost_price: 1,
+          retail_price: 2,
+        },
+      });
+
+      await request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          expectedLineItemsVersion: 0,
+          items: [
+            {
+              type: 'PART',
+              itemNo: foreignItem.sku,
+              description: foreignItem.name,
+              qty: 1,
+              unitPrice: 2,
+              catalogItemId: foreignItem.id,
+            },
+          ],
+        })
+        .expect(400);
+
+      expect(
+        await prisma.workshopTaskLineItem.count({
+          where: { workshop_task_id: taskId },
+        }),
+      ).toBe(0);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId).catch(
+        () => undefined,
+      );
+    }
   });
 
   it('returns 403 for TECH on task status PATCH and parts reservation POST', async () => {
