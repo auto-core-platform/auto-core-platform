@@ -23,10 +23,12 @@ import {
   PushTestResponseDto,
   RegisterPushDeviceDto,
 } from './dto/push.dto.js';
+import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { PushService } from './push.service.js';
 
-/** The caller's own push devices and settings (ADR-0033). Scoped to the signed-in user and active tenant. */
+/** The caller's own push devices and settings (ADR-0033). Scoped to the signed-in user and active tenant. Open to mechanic-mode sessions (AUT-2212). */
 @ApiTags('me')
+@MechanicAccessible()
 @Controller('v1/me/push')
 export class PushController {
   constructor(private readonly pushService: PushService) {}

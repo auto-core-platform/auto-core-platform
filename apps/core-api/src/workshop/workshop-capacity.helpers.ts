@@ -36,7 +36,12 @@ export type CapacityOrderRow = {
   carriedOverFrom: string | null;
 };
 
-export type CapacityBayInput = { id: string; name: string; sortOrder: number };
+export type CapacityBayInput = {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+};
 export type CapacityDayInput = { date: string; hours: EffectiveHours };
 
 /** An active workshop order as read by the service (tenant- and site-filtered). */
@@ -117,15 +122,18 @@ export function buildCapacityBays(input: {
     id: bay.id,
     name: bay.name,
     sortOrder: bay.sortOrder,
-    days: input.days.map(({ date }) =>
-      buildCapacityCell({
+    isActive: bay.isActive,
+    days: input.days.map(({ date }) => {
+      const cell = buildCapacityCell({
         date,
-        capacity: capacityByDate.get(date) ?? ZERO,
+        // A deactivated bay has no bookable capacity: it only keeps its orders visible.
+        capacity: bay.isActive ? (capacityByDate.get(date) ?? ZERO) : ZERO,
         orders: [...(ordersByCell.get(cellKey(bay.id, date)) ?? [])].sort(
           compareOrders,
         ),
-      }),
-    ),
+      });
+      return bay.isActive ? cell : { ...cell, isOverbooked: false };
+    }),
   }));
 }
 

@@ -147,3 +147,11 @@ export class BayDeleteResponseDto {
   @ApiPropertyOptional()
   deleted?: boolean;
 }
+
+export class BayDeactivationImpactDto {
+  @ApiProperty({
+    description:
+      'Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row',
+  })
+  openOrders!: number;
+}

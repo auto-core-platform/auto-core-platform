@@ -6066,6 +6066,61 @@
         ]
       }
     },
+    "/api/finance/dunning/proposal": {
+      "get": {
+        "operationId": "DunningProposalController_proposal",
+        "parameters": [
+          {
+            "name": "excludeCustomerIds",
+            "required": false,
+            "in": "query",
+            "description": "Customers deselected in the proposal (comma separated).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "excludeInvoiceIds",
+            "required": false,
+            "in": "query",
+            "description": "Invoices deselected in the proposal (comma separated).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -15584,6 +15639,37 @@
         ]
       }
     },
+    "/api/labor/operations/bulk-rate": {
+      "post": {
+        "operationId": "LaborController_bulkUpdateRate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkLaborOperationRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkLaborOperationRateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -16247,6 +16333,9 @@
           },
           "409": {
             "description": "Workshop context conflict"
+          },
+          "502": {
+            "description": "Catalog provider unavailable"
           }
         },
         "tags": [
@@ -16288,6 +16377,9 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Catalog provider unavailable"
           }
         },
         "tags": [
@@ -19616,6 +19708,36 @@
           },
           "409": {
             "description": "Bay is referenced by workshop orders, tasks or booking requests"
+          }
+        },
+        "tags": [
+          "bays"
+        ]
+      }
+    },
+    "/api/bays/{id}/deactivation-impact": {
+      "get": {
+        "operationId": "BayController_getDeactivationImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BayDeactivationImpactDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -34083,6 +34205,146 @@
           "levels"
         ]
       },
+      "DunningProposalPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "daysOverdue": {
+            "type": "number"
+          },
+          "level": {
+            "type": "number",
+            "description": "Level of this position."
+          },
+          "outstanding": {
+            "type": "string",
+            "description": "Decimal string, EUR."
+          },
+          "fee": {
+            "type": "string",
+            "description": "Proposal value only: no VAT, never part of outstanding."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "invoiceDate",
+          "dueDate",
+          "daysOverdue",
+          "level",
+          "outstanding",
+          "fee"
+        ]
+      },
+      "DunningProposalNoticeDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number",
+            "description": "Highest position level."
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "feeTotal": {
+            "type": "string",
+            "description": "Position fees plus the notice fee; shown apart."
+          },
+          "hasCredit": {
+            "type": "boolean",
+            "description": "Customer has an overpayment (no offsetting)."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningProposalPositionDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "customerName",
+          "customerType",
+          "level",
+          "outstandingTotal",
+          "feeTotal",
+          "hasCredit",
+          "positions"
+        ]
+      },
+      "DunningPaymentTermMissingDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerId"
+        ]
+      },
+      "DunningProposalDto": {
+        "type": "object",
+        "properties": {
+          "referenceDay": {
+            "type": "string",
+            "description": "Reference day, YYYY-MM-DD (Europe/Vienna)."
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningProposalNoticeDto"
+            }
+          },
+          "paymentTermMissing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningPaymentTermMissingDto"
+            }
+          }
+        },
+        "required": [
+          "referenceDay",
+          "legalEntityId",
+          "notices",
+          "paymentTermMissing"
+        ]
+      },
       "ReceivableBucket": {
         "type": "string",
         "enum": [
@@ -36585,12 +36847,16 @@
           },
           "sortOrder": {
             "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
-          "sortOrder"
+          "sortOrder",
+          "isActive"
         ]
       },
       "PlannerHolidayDto": {
@@ -37111,6 +37377,9 @@
           "sortOrder": {
             "type": "number"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "days": {
             "type": "array",
             "items": {
@@ -37122,6 +37391,7 @@
           "id",
           "name",
           "sortOrder",
+          "isActive",
           "days"
         ]
       },
@@ -38037,6 +38307,11 @@
               "DONE"
             ]
           },
+          "mechanicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Own mechanic of the task; it takes precedence over the order mechanic."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -38048,6 +38323,7 @@
           "id",
           "title",
           "status",
+          "mechanicId",
           "lineItems"
         ]
       },
@@ -38169,6 +38445,14 @@
             "type": "string",
             "description": "Bay ID to assign, or null to unassign",
             "nullable": true
+          },
+          "handover": {
+            "type": "string",
+            "description": "Confirms the handover of an order with started work. ALL: the new mechanic takes over everything and open labor time ends. OPEN_TASKS_ONLY: started tasks stay with the previous mechanic.",
+            "enum": [
+              "ALL",
+              "OPEN_TASKS_ONLY"
+            ]
           }
         },
         "required": [
@@ -46416,6 +46700,55 @@
           "hourlyRate"
         ]
       },
+      "BulkLaborOperationRateDto": {
+        "type": "object",
+        "properties": {
+          "hourlyRate": {
+            "type": "number",
+            "description": "New hourly rate (> 0)",
+            "minimum": 0.01
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Only active operations of this category",
+            "format": "uuid"
+          },
+          "search": {
+            "type": "string",
+            "description": "Only active operations matching code or description"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "When true, only count the affected operations",
+            "default": false
+          }
+        },
+        "required": [
+          "hourlyRate"
+        ]
+      },
+      "BulkLaborOperationRateResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Operations matched by the filter"
+          },
+          "changedCount": {
+            "type": "number",
+            "description": "Operations whose rate differs from the new rate"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "False for a preview"
+          }
+        },
+        "required": [
+          "count",
+          "changedCount",
+          "applied"
+        ]
+      },
       "UpdateLaborOperationDto": {
         "type": "object",
         "properties": {
@@ -51506,6 +51839,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BayDeactivationImpactDto": {
+        "type": "object",
+        "properties": {
+          "openOrders": {
+            "type": "number",
+            "description": "Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row"
+          }
+        },
+        "required": [
+          "openOrders"
         ]
       },
       "CreateBayDto": {
@@ -58249,7 +58594,7 @@
           "token"
         ]
       },
-      "WebhookEndpointResponseDto": {
+      "WebhookEndpointListItemDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -58321,6 +58666,20 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "lastDeliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Time of the most recent successful delivery."
+          },
+          "pendingCount": {
+            "type": "number",
+            "description": "Deliveries waiting for a first or next attempt."
+          },
+          "deadCount": {
+            "type": "number",
+            "description": "Dead-lettered (failed) deliveries."
           }
         },
         "required": [
@@ -58337,7 +58696,10 @@
           "secretRotatedAt",
           "revokedAt",
           "disabledReason",
-          "disabledAt"
+          "disabledAt",
+          "lastDeliveredAt",
+          "pendingCount",
+          "deadCount"
         ]
       },
       "WebhookEndpointListResponseDto": {
@@ -58346,7 +58708,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+              "$ref": "#/components/schemas/WebhookEndpointListItemDto"
             }
           }
         },
@@ -58503,6 +58865,97 @@
           "delivered",
           "outcome",
           "statusCode"
+        ]
+      },
+      "WebhookEndpointResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknownEventTypes": {
+            "description": "Stored event type filters that match no known event type. Such an endpoint never receives them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "disabledReason": {
+            "type": "string",
+            "enum": [
+              "AUTH_FAILURES",
+              "ENDPOINT_GONE",
+              "REPEATED_FAILURES"
+            ],
+            "nullable": true,
+            "description": "Set when the endpoint was switched off automatically."
+          },
+          "disabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "unknownEventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt",
+          "disabledReason",
+          "disabledAt"
         ]
       },
       "WebhookDeliveryResponseDto": {

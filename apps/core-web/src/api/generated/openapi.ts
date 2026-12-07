@@ -1828,6 +1828,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningProposalController_proposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -4689,6 +4705,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labor/operations/bulk-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LaborController_bulkUpdateRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/categories": {
         parameters: {
             query?: never;
@@ -5820,6 +5852,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["BayController_update"];
+        trace?: never;
+    };
+    "/api/bays/{id}/deactivation-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BayController_getDeactivationImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/me/permissions": {
@@ -10299,6 +10347,46 @@ export interface components {
             b2b_flat_fee_enabled?: boolean;
             levels: components["schemas"]["DunningLevelInputDto"][];
         };
+        DunningProposalPositionDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            invoiceDate: string;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            dueDate: string;
+            daysOverdue: number;
+            /** @description Level of this position. */
+            level: number;
+            /** @description Decimal string, EUR. */
+            outstanding: string;
+            /** @description Proposal value only: no VAT, never part of outstanding. */
+            fee: string;
+        };
+        DunningProposalNoticeDto: {
+            customerId: string;
+            customerName: string;
+            customerType: string;
+            /** @description Highest position level. */
+            level: number;
+            outstandingTotal: string;
+            /** @description Position fees plus the notice fee; shown apart. */
+            feeTotal: string;
+            /** @description Customer has an overpayment (no offsetting). */
+            hasCredit: boolean;
+            positions: components["schemas"]["DunningProposalPositionDto"][];
+        };
+        DunningPaymentTermMissingDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            customerId: string;
+        };
+        DunningProposalDto: {
+            /** @description Reference day, YYYY-MM-DD (Europe/Vienna). */
+            referenceDay: string;
+            legalEntityId: string;
+            notices: components["schemas"]["DunningProposalNoticeDto"][];
+            paymentTermMissing: components["schemas"]["DunningPaymentTermMissingDto"][];
+        };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
         ReceivableRowDto: {
@@ -11019,6 +11107,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
         };
         PlannerHolidayDto: {
             /** @example 2026-10-26 */
@@ -11185,6 +11274,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         WorkshopCapacityWeekDto: {
@@ -11436,6 +11526,8 @@ export interface components {
             title: string;
             /** @enum {string} */
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
+            /** @description Own mechanic of the task; it takes precedence over the order mechanic. */
+            mechanicId: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
@@ -11470,6 +11562,11 @@ export interface components {
             mechanicId?: string | null;
             /** @description Bay ID to assign, or null to unassign */
             bayId?: string | null;
+            /**
+             * @description Confirms the handover of an order with started work. ALL: the new mechanic takes over everything and open labor time ends. OPEN_TASKS_ONLY: started tasks stay with the previous mechanic.
+             * @enum {string}
+             */
+            handover?: "ALL" | "OPEN_TASKS_ONLY";
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -13835,6 +13932,30 @@ export interface components {
             /** @description Fitments for this operation */
             fitments?: components["schemas"]["LaborOperationFitmentDto"][];
         };
+        BulkLaborOperationRateDto: {
+            /** @description New hourly rate (> 0) */
+            hourlyRate: number;
+            /**
+             * Format: uuid
+             * @description Only active operations of this category
+             */
+            categoryId?: string;
+            /** @description Only active operations matching code or description */
+            search?: string;
+            /**
+             * @description When true, only count the affected operations
+             * @default false
+             */
+            dryRun: boolean;
+        };
+        BulkLaborOperationRateResponseDto: {
+            /** @description Operations matched by the filter */
+            count: number;
+            /** @description Operations whose rate differs from the new rate */
+            changedCount: number;
+            /** @description False for a preview */
+            applied: boolean;
+        };
         UpdateLaborOperationDto: {
             /** @description Unique operation code */
             code?: string;
@@ -15343,6 +15464,10 @@ export interface components {
         BaysListResponseDto: {
             data: components["schemas"]["BayResponseDto"][];
             meta: components["schemas"]["BaysListMetaDto"];
+        };
+        BayDeactivationImpactDto: {
+            /** @description Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row */
+            openOrders: number;
         };
         CreateBayDto: {
             name: string;
@@ -17536,7 +17661,7 @@ export interface components {
              */
             token: string;
         };
-        WebhookEndpointResponseDto: {
+        WebhookEndpointListItemDto: {
             /** Format: uuid */
             id: string;
             name: string;
@@ -17563,9 +17688,18 @@ export interface components {
             disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
             /** Format: date-time */
             disabledAt: string | null;
+            /**
+             * Format: date-time
+             * @description Time of the most recent successful delivery.
+             */
+            lastDeliveredAt: string | null;
+            /** @description Deliveries waiting for a first or next attempt. */
+            pendingCount: number;
+            /** @description Dead-lettered (failed) deliveries. */
+            deadCount: number;
         };
         WebhookEndpointListResponseDto: {
-            data: components["schemas"]["WebhookEndpointResponseDto"][];
+            data: components["schemas"]["WebhookEndpointListItemDto"][];
         };
         CreateWebhookEndpointDto: {
             name: string;
@@ -17612,6 +17746,34 @@ export interface components {
             /** @enum {string} */
             outcome: "DELIVERED" | "HTTP_ERROR" | "REDIRECT_NOT_FOLLOWED" | "BLOCKED_TARGET" | "PAYLOAD_TOO_LARGE" | "TIMEOUT" | "NETWORK_ERROR";
             statusCode: number | null;
+        };
+        WebhookEndpointResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            eventTypes: string[];
+            /** @description Stored event type filters that match no known event type. Such an endpoint never receives them. */
+            unknownEventTypes: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            /** @description True while the previous secret is still accepted after a rotation. */
+            previousSecretActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByEmail: string | null;
+            /** Format: date-time */
+            secretRotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /**
+             * @description Set when the endpoint was switched off automatically.
+             * @enum {string|null}
+             */
+            disabledReason: "AUTH_FAILURES" | "ENDPOINT_GONE" | "REPEATED_FAILURES" | null;
+            /** Format: date-time */
+            disabledAt: string | null;
         };
         WebhookDeliveryResponseDto: {
             /** Format: uuid */
@@ -21693,6 +21855,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningProposalController_proposal: {
+        parameters: {
+            query: {
+                /** @description Customers deselected in the proposal (comma separated). */
+                excludeCustomerIds?: string[];
+                /** @description Invoices deselected in the proposal (comma separated). */
+                excludeInvoiceIds?: string[];
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningProposalDto"];
                 };
             };
         };
@@ -27204,6 +27391,29 @@ export interface operations {
             };
         };
     };
+    LaborController_bulkUpdateRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkLaborOperationRateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkLaborOperationRateResponseDto"];
+                };
+            };
+        };
+    };
     LaborController_getCategories: {
         parameters: {
             query?: never;
@@ -27622,6 +27832,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Catalog provider unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     CatalogController_externalAssemblyGroups: {
@@ -27643,6 +27860,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CatalogAssemblyGroupsResponseDto"];
                 };
+            };
+            /** @description Catalog provider unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -29659,6 +29883,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    BayController_getDeactivationImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BayDeactivationImpactDto"];
+                };
             };
         };
     };

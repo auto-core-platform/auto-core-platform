@@ -206,6 +206,14 @@
       "droppedOn": "{{order}} was dropped on {{column}}.",
       "droppedOutside": "{{order}} was dropped outside a column and not moved.",
       "cancelled": "Dragging was cancelled. {{order}} was not moved."
+    },
+    "handover": {
+      "title": "Hand over order in progress?",
+      "description": "{{from}} is working on “{{tasks}}”. Hand over to {{to}}?",
+      "descriptionNoTask": "The order is already started. Hand over to {{to}}?",
+      "cancel": "Cancel",
+      "openOnly": "Open tasks only",
+      "all": "Hand over all"
     }
   },
   "mechanic": {
@@ -215,6 +223,7 @@
       "backToQueue": "Go to mechanic queue"
     },
     "queue": {
+      "notifications": "Notifications",
       "title": "My Queue",
       "description": "Your active work orders — tap a task to open it.",
       "refreshAria": "Refresh queue",
@@ -420,6 +429,8 @@
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
     "dealerStock": "Dealer stock",
+    "taskMechanics": "Tasks with: {{names}}",
+    "unknownMechanic": "Unknown",
     "scheduleOverdueMinutes": "Overdue by {{count}} min",
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
@@ -447,6 +458,7 @@
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "inactiveBay": "inactive",
       "awayLabel": "Away",
       "mechanicAway": "Away",
       "affected_one": "{{count}} order affected",
@@ -916,7 +928,8 @@
       "bay": "Bay",
       "today": "Today",
       "unassigned": "No bay",
-      "dayBooked": "{{hours}} booked"
+      "dayBooked": "{{hours}} booked",
+      "inactiveBay": "inactive"
     },
     "cell": {
       "closed": "Closed",

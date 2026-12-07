@@ -20,6 +20,10 @@ export class PlannerBayDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  /** False for a deactivated bay that still carries scheduled orders. */
+  @ApiProperty()
+  isActive!: boolean;
 }
 
 export class PlannerHolidayDto {
