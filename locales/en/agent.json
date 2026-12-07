@@ -27,6 +27,8 @@
     "amountGross": "gross",
     "taxBasisNotSet": "Tax basis not set",
     "orderNumber": "Order No.",
+    "site": "Site",
+    "otherSiteHint": "Approvable only in “{{site}}” – switch site",
     "orderNumberMissing": "Order No. not set",
     "customer": "Customer",
     "customerMissing": "Customer not set",

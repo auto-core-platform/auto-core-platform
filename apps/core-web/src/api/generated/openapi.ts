@@ -13401,6 +13401,10 @@ export interface components {
             vehicle_registration: string | null;
             /** @example 2019 Volkswagen Golf */
             vehicle_description: string | null;
+            /** @description Name of the site that owns the order. */
+            site_name: string | null;
+            /** @description False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site. */
+            in_active_site: boolean;
         };
         AgentProposalResponseDto: {
             id: string;

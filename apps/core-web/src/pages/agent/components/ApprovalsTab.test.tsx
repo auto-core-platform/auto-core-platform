@@ -673,7 +673,7 @@ describe('ApprovalsTab characterization', () => {
         { description: 'Wiper' },
         {
           action_type: 'workshop_order.add_line',
-          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null },
+          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null, site_name: 'Wien', in_active_site: true },
         },
       )] })
       const title = screen.getByTestId('proposal-title-line-prop')

@@ -27,6 +27,8 @@
     "amountGross": "brutto",
     "taxBasisNotSet": "Steuerbasis nicht gesetzt",
     "orderNumber": "Auftrags-Nr.",
+    "site": "Standort",
+    "otherSiteHint": "Nur in „{{site}}“ genehmigbar – Standort wechseln",
     "orderNumberMissing": "Auftrags-Nr. nicht gesetzt",
     "customer": "Kunde",
     "customerMissing": "Kunde nicht gesetzt",
