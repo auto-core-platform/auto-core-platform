@@ -33,30 +33,34 @@ enum PlatformAdminRole {
 }
 
 model Tenant {
-  id                        String          @id @default(uuid())
+  id                        String                       @id @default(uuid())
   name                      String
-  slug                      String          @unique
-  created_at                DateTime        @default(now())
-  updated_at                DateTime        @updatedAt
-  is_active                 Boolean         @default(true)
+  slug                      String                       @unique
+  created_at                DateTime                     @default(now())
+  updated_at                DateTime                     @updatedAt
+  is_active                 Boolean                      @default(true)
   /// ADR-0038 §2: advances with tenant, legal-entity and site activation changes.
-  authorization_epoch       BigInt          @default(0)
+  authorization_epoch       BigInt                       @default(0)
+  /// ADR-0034 rollout 2: set once the shadow-role backfill finished for this tenant; later runs skip the tenant.
+  roles_shadow_done_at      DateTime?
+  roles                     TenantRole[]
+  roleAssignments           TenantMemberRoleAssignment[]
   /// AUT-547 dedicated tenant for self-service landing demos (isolated from QA seed data).
-  is_landing_demo_tenant    Boolean         @default(false)
+  is_landing_demo_tenant    Boolean                      @default(false)
   /// AUT-413 tenant opt-out for decision live-apply. Only `shadow` is valid; NULL inherits the environment.
-  decision_apply_mode       String?         @db.VarChar(16)
+  decision_apply_mode       String?                      @db.VarChar(16)
   /// AUT-411 per-key request budget for the public API (requests per 1-minute window, each key).
-  api_rate_limit_per_minute Int             @default(60)
+  api_rate_limit_per_minute Int                          @default(60)
   /// AUT-576 tenant default UI/document language when user/customer preference is unset.
-  default_locale            DisplayLanguage @default(de)
+  default_locale            DisplayLanguage              @default(de)
   /// AUT-576 fixed Austrian formatting region (read-only in v1).
-  format_locale             String          @default("de-AT") @db.VarChar(8)
+  format_locale             String                       @default("de-AT") @db.VarChar(8)
   /// AUT-1043 per-tenant opt-in for customer/vehicle custom fields (default OFF).
-  custom_fields_enabled     Boolean         @default(false)
+  custom_fields_enabled     Boolean                      @default(false)
   /// AUT-1147 ADR-0041 feature flag `online_booking` (default OFF).
-  online_booking_enabled    Boolean         @default(false)
+  online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
-  public_api_write_enabled  Boolean         @default(false)
+  public_api_write_enabled  Boolean                      @default(false)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -431,9 +435,16 @@ model TenantMember {
   scope_epoch            BigInt           @default(0)
   /// AUT-547 self-service demo memberships expire automatically (enforced in auth session).
   demo_access_expires_at DateTime?
+  /// ADR-0034 §3 (shadow only, authorization still reads `role`): protected OWNER baseline flag.
+  is_owner               Boolean          @default(false)
+  /// ADR-0034 §3 (shadow only): protected DEMO baseline flag; expiry stays in `demo_access_expires_at`.
+  is_demo                Boolean          @default(false)
+  /// ADR-0034 §4: fences assignment-set replacement, flag changes and activation changes.
+  authorization_version  Int              @default(0)
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
 
+  roleAssignments    TenantMemberRoleAssignment[]
   siteMemberships    SiteMembership[]
   pickerlContactLogs PickerlContactLog[]
   customerNotes      CustomerNote[]
@@ -443,6 +454,45 @@ model TenantMember {
   @@index([tenant_id])
   @@index([user_id])
   @@map("tenant_members")
+}
+
+/// ADR-0034 §3: tenant role definition. Protected system roles (ADMIN, TECH, SALES) carry a `system_key` and are code-managed.
+model TenantRole {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant   @relation(fields: [tenant_id], references: [id])
+  name           String
+  permission_ids String[]
+  system_key     String?
+  ui_profile     String   @default("STANDARD")
+  /// Fences definition edits and archive operations.
+  version        Int      @default(1)
+  is_active      Boolean  @default(true)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  assignments TenantMemberRoleAssignment[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, system_key])
+  @@index([tenant_id])
+  @@map("tenant_roles")
+}
+
+/// ADR-0034 §3: member-to-role assignment. Composite FKs include `tenant_id`, so a cross-tenant assignment cannot exist.
+model TenantMemberRoleAssignment {
+  id         String       @id @default(uuid())
+  tenant_id  String
+  tenant     Tenant       @relation(fields: [tenant_id], references: [id])
+  member_id  String
+  member     TenantMember @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: Cascade)
+  role_id    String
+  role       TenantRole   @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: Restrict)
+  created_at DateTime     @default(now())
+
+  @@unique([tenant_id, member_id, role_id])
+  @@index([tenant_id, role_id])
+  @@map("tenant_member_role_assignments")
 }
 
 /// ADR-0038 §3: explicit logout records ended session lineages for continuity rejection.
@@ -4297,19 +4347,19 @@ enum PurchaseInvoiceStatus {
 }
 
 model PurchaseInvoice {
-  id                    String                @id @default(uuid())
-  tenant_id             String
-  tenant                Tenant                @relation(fields: [tenant_id], references: [id])
-  vendor_id             String
-  vendor                Vendor                @relation(fields: [vendor_id], references: [id])
-  invoice_number        String?
-  vendor_invoice_number String
+  id                               String                @id @default(uuid())
+  tenant_id                        String
+  tenant                           Tenant                @relation(fields: [tenant_id], references: [id])
+  vendor_id                        String
+  vendor                           Vendor                @relation(fields: [vendor_id], references: [id])
+  invoice_number                   String?
+  vendor_invoice_number            String
   /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
   vendor_invoice_number_normalized String?
-  status                PurchaseInvoiceStatus @default(DRAFT)
-  invoice_date          DateTime
-  due_date              DateTime
-  total_amount          Decimal               @db.Decimal(10, 2)
+  status                           PurchaseInvoiceStatus @default(DRAFT)
+  invoice_date                     DateTime
+  due_date                         DateTime
+  total_amount                     Decimal               @db.Decimal(10, 2)
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]

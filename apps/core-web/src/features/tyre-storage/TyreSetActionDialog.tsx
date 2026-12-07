@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { NoRackHint } from './NoRackHint'
+import { formatOdometer, parseOdometer } from './odometer-input'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
@@ -98,6 +99,7 @@ function HotelEventFields({
   disabled,
 }: HotelEventFieldsProps) {
   const { t } = useTranslation('inventory')
+  const odometerInvalid = !parseOdometer(fields.odometer).valid
 
   return (
     <>
@@ -121,7 +123,11 @@ function HotelEventFields({
       ) : null}
       <div className="space-y-2">
         <Label htmlFor="tyre-action-odometer">{t('tyreStorage.actionDialog.odometer')}</Label>
-        <Input id="tyre-action-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="next" disabled={disabled} value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value })} />
+        <Input id="tyre-action-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="next" disabled={disabled}
+          aria-invalid={odometerInvalid} aria-describedby={odometerInvalid ? 'tyre-action-odometer-error' : undefined}
+          value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value })}
+          onBlur={() => { const { valid, value } = parseOdometer(fields.odometer); if (valid && value !== undefined) onChange({ ...fields, odometer: formatOdometer(String(value)) }) }} />
+        {odometerInvalid && <p id="tyre-action-odometer-error" role="alert" className="text-sm text-destructive">{t('tyreStorage.actionDialog.odometerInvalid')}</p>}
       </div>
       <div className="space-y-2">
         <Label htmlFor="tyre-action-note">{t('tyreStorage.actionDialog.note')}</Label>
@@ -218,7 +224,7 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
     if (disabled) return
     const body: components['schemas']['TyreSetLocationActionDto'] = {
       locationId: action === 'check-in' || action === 'move' ? locationId : undefined,
-      odometer: odometer ? Number(odometer) : undefined,
+      odometer: parseOdometer(odometer).value,
       note: note || undefined,
       workshopOrderId: workshopOrderId || undefined,
       ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
@@ -250,7 +256,7 @@ function useActionDialogState(action: ActionKind, currentLocationId?: string | n
     locationId: '', odometer: '', note: '', workshopOrderId: '',
   })
   const [includeMeasurement, setIncludeMeasurement] = useState(false)
-  const disabled = runAction.isPending || (requiresLocation && !eventFields.locationId)
+  const disabled = runAction.isPending || (requiresLocation && !eventFields.locationId) || !parseOdometer(eventFields.odometer).valid
   const supportsMeasurement = supportsMeasurementFor(action, vehicleId)
   return { requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement }
 }

@@ -72,7 +72,11 @@ async function mockSupervision(page: Page, initial: unknown[], outcomes: Record<
       const outcome = outcomes[id] ?? 'applied'
       return outcome === 'applied' ? { id, status: 'applied' } : { id, status: 'failed', error: outcome.error }
     })
-    pending = pending.filter((item) => results.find((result) => result.id === item.id)?.status !== 'applied')
+    // Like the backend: a failed proposal becomes FAILED and no longer shows up as PENDING,
+    // except a stale target (order changed meanwhile), which stays PENDING (AUT-2220).
+    const leavesPending = (result: { status: string; error?: string }) =>
+      result.status === 'applied' || !/Order changed since the proposal was made/i.test(result.error ?? '')
+    pending = pending.filter((item) => !results.some((result) => result.id === item.id && leavesPending(result)))
     await route.fulfill(json({ results }))
   })
   await page.route(/\/api\/agent-proposals\/[^/]+\/approve$/, async (route) => {
@@ -147,12 +151,51 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText(DE_AGENT.approvals.batch.reasonNotPending)
     await expect(page.getByTestId(`proposal-card-${LABOR.id}`)).toHaveCount(0)
     await expect(page.getByTestId(`proposal-card-${PART.id}`)).toBeVisible()
-    await expect(page.getByTestId('batch-selection-bar')).toContainText('1 ausgewählt')
+    await expect(page.getByTestId('batch-selection-bar')).toHaveCount(0)
+    await expect(page.getByTestId(`select-${PART.id}`)).toHaveCount(0)
     expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
     expect(await controlsShorterThan44(page.getByTestId('approvals-tab')), 'controls under 44px').toEqual([])
     await page.getByTestId(`batch-failure-${PART.id}`).scrollIntoViewIfNeeded()
     await testInfo.attach('batch-partial-failure-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     // The 4xx-free flow: the failure is a result entry of a 200 answer, not a network error.
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN work and part of the same task are open THEN Alle genehmigen reports 2 genehmigt (AUT-2220)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const errors = watchErrors(page)
+    const mocks = await mockSupervision(page, [LABOR, PART], {})
+    await open(page)
+
+    await page.getByTestId('approve-group-order-1').click()
+
+    await expect(page.getByTestId('approvals-empty-state')).toBeVisible()
+    expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
+    await expect(page.getByText('2 genehmigt, 0 fehlgeschlagen')).toBeVisible()
+    await testInfo.attach('batch-same-task-two-approved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the order changed meanwhile THEN the card shows the stale hint and stays decidable (AUT-2220)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = watchErrors(page)
+    await mockSupervision(page, [LABOR, PART], {
+      [PART.id]: { error: 'Order changed since the proposal was made; please review' },
+    })
+    await open(page)
+
+    await page.getByTestId('approve-group-order-1').click()
+
+    await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText(DE_AGENT.approvals.batch.reasonStale)
+    await expect(page.getByTestId(`proposal-card-${PART.id}`)).toBeVisible()
+    await expect(page.getByTestId(`approve-btn-${PART.id}`)).toBeEnabled()
+    await expect(page.getByTestId(`reject-btn-${PART.id}`)).toBeEnabled()
+    await expect(page.getByText('1 genehmigt, 1 fehlgeschlagen')).toBeHidden({ timeout: 15_000 })
+    await expectNoPageScroll(page)
+    expect(await controlsShorterThan44(page.getByTestId(`proposal-card-${PART.id}`)), 'controls under 44px').toEqual([])
+    const card = page.getByTestId(`proposal-card-${PART.id}`)
+    await card.scrollIntoViewIfNeeded()
+    await testInfo.attach('batch-stale-hint-decidable-de-375', { body: await card.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 

@@ -21,6 +21,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'WorkshopHolidayController.previewCalendarImpact': op(
+    'workshop.holiday.manage',
+    ADMINS,
+    'site',
+  ),
   'WorkshopHolidayController.importHolidays': op(
     'workshop.holiday.manage',
     ADMINS,
