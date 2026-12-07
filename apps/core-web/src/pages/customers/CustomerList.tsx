@@ -78,7 +78,7 @@ export default function CustomerList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('list.columns.name')} />
       ),
-      cell: ({ row }) => <CustomerNameCell customer={row.original} onDismiss={pending.dismiss} />,
+      cell: ({ row }) => <CustomerNameCell customer={row.original} onDismiss={pending.dismiss} onEdit={pending.editFailed} />,
     },
     {
       id: 'email',
@@ -177,6 +177,12 @@ export default function CustomerList() {
       <CustomerDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
+        onCreate={pending.submit}
+      />
+      <CustomerDialog
+        open={pending.draft !== null}
+        onOpenChange={(next) => !next && pending.closeDraft()}
+        initialValues={pending.draft ?? undefined}
         onCreate={pending.submit}
       />
       <CustomerPeekSheet
