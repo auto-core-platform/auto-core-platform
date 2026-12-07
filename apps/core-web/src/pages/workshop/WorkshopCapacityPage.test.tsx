@@ -133,6 +133,7 @@ function buildBays(): WorkshopCapacityBay[] {
       id: 'bay-1',
       name: 'Bay 1',
       sortOrder: 1,
+      isActive: true,
       days: dayDefinitions.map((day) =>
         day.date === '2026-10-12' ? bay1Monday : emptyCell(day.date, day.capacityHours),
       ),
@@ -141,6 +142,7 @@ function buildBays(): WorkshopCapacityBay[] {
       id: 'bay-2',
       name: 'Bay 2',
       sortOrder: 2,
+      isActive: true,
       days: dayDefinitions.map((day) =>
         day.date === '2026-10-13'
           ? bay2Tuesday
@@ -252,6 +254,20 @@ describe('WorkshopCapacityPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('AUT-2136: WHEN a bay is inactive THEN its row stays, marked inaktiv, without free-hours status', () => {
+    const [bay1, bay2] = buildBays()
+    mockCapacity({ data: buildWeek([{ ...bay1, isActive: false }, bay2]) })
+    renderPage()
+
+    expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
+      'Bay 1 (inaktiv)',
+      'Bay 2',
+    ])
+    const inactiveRow = screen.getByRole('rowheader', { name: 'Bay 1 (inaktiv)' }).closest('tr')!
+    expect(inactiveRow.querySelector('[role="meter"]')).toBeNull()
+    expect(inactiveRow).not.toHaveTextContent(/frei/)
+  })
+
   it('hides the unassigned row when every order has a bay', () => {
     renderPage()
 
@@ -348,6 +364,7 @@ describe('WorkshopCapacityPage', () => {
           id: 'bay-1',
           name: 'Bay 1',
           sortOrder: 1,
+          isActive: true,
           days: dayDefinitions.map((day) =>
             day.date === '2026-10-13'
               ? {

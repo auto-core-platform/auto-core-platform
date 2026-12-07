@@ -21,11 +21,19 @@ export type InitI18nOptions = {
 const APP_NAMESPACES: readonly AppNamespace[] = [...PRELOAD_NAMESPACES, ...LAZY_NAMESPACES]
 
 async function loadBundle(language: UiLanguage, namespace: AppNamespace): Promise<void> {
-  if (i18n.hasResourceBundle(language, namespace)) {
-    return
+  if (!i18n.hasResourceBundle(language, namespace)) {
+    const resources = await loadNamespace(language, namespace)
+    i18n.addResourceBundle(language, namespace, resources, true, true)
   }
-  const resources = await loadNamespace(language, namespace)
-  i18n.addResourceBundle(language, namespace, resources, true, true)
+  if (import.meta.env.MODE !== 'production' && typeof document !== 'undefined') {
+    const dataset = document.documentElement.dataset
+    const entry = `${language}:${namespace}`
+    const loaded = dataset.i18nLoaded ? dataset.i18nLoaded.split(',') : []
+    if (!loaded.includes(entry)) {
+      loaded.push(entry)
+      dataset.i18nLoaded = loaded.join(',')
+    }
+  }
 }
 
 async function preloadNamespaces(language: UiLanguage): Promise<void> {

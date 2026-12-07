@@ -244,6 +244,62 @@ describe('WorkshopPlannerService', () => {
     );
   });
 
+  it('AUT-2136: keeps a deactivated bay with scheduled orders as its own inactive row', async () => {
+    mockPrisma.bay.findMany
+      .mockResolvedValueOnce([
+        { id: 'bay-1', name: 'Bay 1', sort_order: 0, is_active: true },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'bay-2', name: 'Bay 2', sort_order: 1, is_active: false },
+      ]);
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      {
+        id: 'wo-1',
+        order_number: 'WO-2026-0001',
+        status: WorkshopOrderStatus.SCHEDULED,
+        bay_id: 'bay-2',
+        mechanic_id: null,
+        mechanic: null,
+        scheduled_start_at: new Date('2026-10-26T08:00:00.000Z'),
+        scheduled_end_at: new Date('2026-10-26T09:00:00.000Z'),
+        customer: {
+          id: 'c-1',
+          first_name: 'Ada',
+          last_name: 'Lovelace',
+          company_name: null,
+          type: 'PRIVATE',
+        },
+        vehicle: {
+          id: 'v-1',
+          make: 'Toyota',
+          model: 'Corolla',
+          year: 2020,
+          plate: 'W-1',
+        },
+      },
+    ]);
+
+    const result = await service.getPlanner({
+      from: '2026-10-26T00:00:00.000Z',
+      to: '2026-10-27T00:00:00.000Z',
+    });
+
+    expect(result.bays.map((bay) => [bay.id, bay.isActive])).toEqual([
+      ['bay-1', true],
+      ['bay-2', false],
+    ]);
+    expect(mockPrisma.bay.findMany).toHaveBeenLastCalledWith({
+      where: {
+        tenant_id: TENANT_ID,
+        site_id: expect.any(String),
+        id: { in: ['bay-2'] },
+      },
+    });
+    expect(result.bookings).toEqual([
+      expect.objectContaining({ orderId: 'wo-1', bayId: 'bay-2' }),
+    ]);
+  });
+
   it('returns a closed holiday overlay and scheduled bookings', async () => {
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([
       {

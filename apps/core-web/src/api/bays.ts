@@ -8,6 +8,8 @@ export type CreateBayPayload = components['schemas']['CreateBayDto']
 export type UpdateBayPayload = components['schemas']['UpdateBayDto']
 export type DeleteBayResponse = components['schemas']['BayDeleteResponseDto']
 
+export type BayDeactivationImpact = components['schemas']['BayDeactivationImpactDto']
+
 export type ListBaysOptions = {
   includeInactive?: boolean
   page?: number
@@ -115,4 +117,11 @@ export function useDeleteBay() {
       queryClient.invalidateQueries({ queryKey: bayKeys.all })
     },
   });
+}
+
+export function fetchBayDeactivationImpact(id: string) {
+  return fetchJsonWithAuth<BayDeactivationImpact>(
+    `/api/bays/${id}/deactivation-impact`,
+    "Failed to check bay bookings",
+  );
 }

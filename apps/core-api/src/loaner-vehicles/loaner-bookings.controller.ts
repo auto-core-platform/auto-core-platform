@@ -47,6 +47,13 @@ export class LoanerBookingsController {
     return this.loanerService.listOverdue(query.asOf);
   }
 
+  @Get('not-picked-up')
+  @MechanicAccessible()
+  @ApiOkResponse({ type: LoanerBookingListResponseDto })
+  notPickedUp(@Query() query: LoanerOverdueQueryDto) {
+    return this.loanerService.listNotPickedUp(query.asOf);
+  }
+
   @Get(':id')
   @MechanicAccessible()
   @ApiOkResponse({ type: LoanerBookingResponseDto })
