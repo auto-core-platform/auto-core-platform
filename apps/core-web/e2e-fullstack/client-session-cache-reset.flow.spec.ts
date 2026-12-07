@@ -212,7 +212,7 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     await expect(page.getByText(TENANT_B_CUSTOMER_LABEL)).toBeVisible()
   })
 
-  test('tenant switch swaps the dashboard widgets for those of the new tenant (AUT-1256)', async ({ page }, testInfo) => {
+  test('tenant switch swaps the dashboard widgets for those of the new tenant (AUT-1256)', async ({ page }) => {
     const state: SessionState = { switched: false, lastSession: null }
     const tenantSwitchGate = deferred()
     const widget = (id: string, name: string) => ({
@@ -249,10 +249,6 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
 
     const session = await gotoWithReadySession(page, '/dashboard')
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toBeVisible()
-    await testInfo.attach('aut-1256-dashboard-tenant-a-widget-de', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
 
     await page.getByRole('button', { name: new RegExp(session.activeTenant.name) }).click()
     await page.getByRole('menuitem', { name: `Zu ${TENANT_B.name} wechseln` }).click()
@@ -262,10 +258,6 @@ test.describe('Full-stack client session reset (AUT-819)', () => {
     tenantSwitchGate.resolve()
     await expect(page.getByText('B Dashboard Widget')).toBeVisible()
     await expect(page.getByText(DASHBOARD_WIDGET_A)).toHaveCount(0)
-    await testInfo.attach('aut-1256-dashboard-tenant-b-widget-de', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
-    })
   })
 
   test('site switch never shows records of the site being left', async ({ page }) => {
