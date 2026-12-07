@@ -23,12 +23,14 @@ export function useTyreReceiptPage(tyreSet: TyreSet, access: Access) {
   const controller = useTyreReceipt(tyreSet.id, { canGenerate })
   const latestEvent = useMemo(() => latestReceiptEvent(tyreSet), [tyreSet])
   const latestEventId = latestEvent?.id ?? null
-  const frozen = latestEventId ? controller.stateOf(latestEventId).frozen : false
+  const latestState = latestEventId ? controller.stateOf(latestEventId) : null
+  const frozen = latestState?.frozen ?? false
+  const blocked = latestState ? latestState.phase === 'working' || latestState.legalMissing : false
 
   const definitions = useMemo(() => (enabled ? createTyreReceiptActions(t) : []), [enabled, t])
   const record = useMemo<TyreReceiptActionRecord>(
-    () => ({ id: tyreSet.id, eventId: latestEventId, frozen }),
-    [tyreSet.id, latestEventId, frozen],
+    () => ({ id: tyreSet.id, eventId: latestEventId, frozen, blocked }),
+    [tyreSet.id, latestEventId, frozen, blocked],
   )
   const context = useMemo<TyreReceiptActionContext>(
     () => ({ print: controller.print, sign: controller.openSign }),

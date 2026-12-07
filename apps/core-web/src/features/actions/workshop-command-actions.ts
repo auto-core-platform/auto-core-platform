@@ -228,6 +228,8 @@ export type TyreReceiptActionRecord = {
   eventId: string | null
   /** The PDF exists: signing is closed. */
   frozen: boolean
+  /** Generating right now, or the legal texts are missing: same as the disabled page buttons. */
+  blocked?: boolean
 }
 
 export type TyreReceiptActionContext = {
@@ -246,7 +248,7 @@ export function createTyreReceiptActions(
       label: t('tyreStorage.receipt.cmdPrint'),
       icon: Printer,
       isAllowed: canReadTyreReceipt,
-      isEnabled: (record) => record.eventId !== null,
+      isEnabled: (record) => record.eventId !== null && !record.blocked,
       run: (record, context) => {
         if (record.eventId) void context.print(record.eventId)
       },
@@ -257,7 +259,7 @@ export function createTyreReceiptActions(
       label: t('tyreStorage.receipt.cmdSign'),
       icon: PenLine,
       isAllowed: canGenerateTyreReceipt,
-      isEnabled: (record) => record.eventId !== null && !record.frozen,
+      isEnabled: (record) => record.eventId !== null && !record.frozen && !record.blocked,
       run: (record, context) => {
         if (record.eventId) context.sign(record.eventId)
       },

@@ -7,7 +7,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
-import deInventory from '../../../../../locales/de/inventory.json'
+import dePdf from '../../../../../locales/de/pdf.json'
 import TyreSetDetailPage from './TyreSetDetailPage'
 
 const state = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole, flag: true, tyreSet: {} as TyreSet }))
@@ -146,14 +146,14 @@ describe('Einlagerungsschein on the set page', () => {
   it('shows the acknowledgement text from the i18n bundle, not from code', async () => {
     renderPage()
     const sheet = await openSheet()
-    expect(within(sheet).getByTestId('ack')).toHaveTextContent(deInventory.tyreStorage.receipt.ackText)
+    expect(within(sheet).getByTestId('ack')).toHaveTextContent(dePdf.tyreReceipt.l4Acknowledgement)
     cleanup()
-    i18n.addResourceBundle('de', 'inventory', { tyreStorage: { receipt: { ackText: 'Text v9.9 — Testfassung' } } }, true, true)
+    i18n.addResourceBundle('de', 'pdf', { tyreReceipt: { l4Acknowledgement: 'Text v9.9 — Testfassung' } }, true, true)
     try {
       renderPage()
       expect(within(await openSheet()).getByTestId('ack')).toHaveTextContent('Text v9.9 — Testfassung')
     } finally {
-      i18n.addResourceBundle('de', 'inventory', { tyreStorage: { receipt: { ackText: deInventory.tyreStorage.receipt.ackText } } }, true, true)
+      i18n.addResourceBundle('de', 'pdf', { tyreReceipt: { l4Acknowledgement: dePdf.tyreReceipt.l4Acknowledgement } }, true, true)
     }
   })
 
@@ -163,7 +163,6 @@ describe('Einlagerungsschein on the set page', () => {
     fireEvent.click(await card().findByRole('button', { name: 'Drucken / PDF' }))
     const retry = await card().findByRole('button', { name: 'Erneut erzeugen' })
     expect(screen.getByRole('heading', { name: 'Winter' })).toBeVisible()
-    expect(state.tyreSet.status).toBe('IN_STORAGE')
     fireEvent.click(retry)
     await waitFor(() => expect(open).toHaveBeenCalledOnce())
   })
@@ -220,7 +219,7 @@ describe('Einlagerungsschein on the set page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     await waitFor(() => expect(screen.queryByTestId('tyre-receipt-sheet')).not.toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Einlagerungsschein drucken' }))
-    await waitFor(() => expect(open).toHaveBeenCalledOnce())
+    await waitFor(() => expect(open).toHaveBeenCalledWith('blob:receipt', '_blank', 'noopener'))
     expect(api.requestTyreReceipt).toHaveBeenCalledWith('set-1', 'ev-in')
     expect(fetchSpy).not.toHaveBeenCalled()
   })

@@ -2,6 +2,8 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { DE_STATUS } from './helpers/de-enums'
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 
 const SET_ID = '3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
 const CHECK_IN_ID = '7b1d0c52-8a4e-4f3b-9d6a-1e2f3a4b5c6d'
@@ -40,16 +42,19 @@ const readyReceipt = { eventId: CHECK_IN_ID, receiptNo: 'R-77', status: 'READY',
 
 type Captured = { signatureBody: string | null; generateCalls: number; opened: string[] }
 
-async function setUp(page: Page, flag: boolean): Promise<Captured> {
+type SetUpOptions = { role?: 'TECH'; failGenerate?: boolean }
+
+async function setUp(page: Page, flag: boolean, options: SetUpOptions = {}): Promise<Captured> {
   const captured: Captured = { signatureBody: null, generateCalls: 0, opened: [] }
-  await page.addInitScript((enabled) => {
+  await page.addInitScript(([enabled, role]) => {
     window.localStorage.setItem('e2e-tyre-storage-receipt-enabled', String(enabled))
+    if (role) window.localStorage.setItem('e2e-active-role', role)
     ;(window as unknown as { __opened: string[] }).__opened = []
     window.open = (url) => {
       ;(window as unknown as { __opened: string[] }).__opened.push(String(url))
       return {} as Window
     }
-  }, flag)
+  }, [flag, options.role ?? null] as const)
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ json: [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }] }),
@@ -59,6 +64,10 @@ async function setUp(page: Page, flag: boolean): Promise<Captured> {
   await page.route(AutoCorePage.apiRouteMatcher(receiptPath), async (route) => {
     if (route.request().method() === 'POST') {
       captured.generateCalls += 1
+      if (options.failGenerate) {
+        await route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR' } })
+        return
+      }
       await route.fulfill({ json: readyReceipt })
       return
     }
@@ -80,8 +89,9 @@ async function expectTargets(page: Page, testIds: string[]) {
   }
 }
 
-async function shot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+/** Full page, so the card and the Ereignisverlauf below it are both in the image. */
+async function shot(page: Page, testInfo: TestInfo, name: string, fullPage = true) {
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage }), contentType: 'image/png' })
 }
 
 for (const viewport of VIEWPORTS) {
@@ -117,7 +127,7 @@ for (const viewport of VIEWPORTS) {
       await page.mouse.down()
       await page.mouse.move(canvasBox!.x + 120, canvasBox!.y + 90, { steps: 6 })
       await page.mouse.up()
-      await shot(page, testInfo, `einlagerungsschein-sign-sheet-de-${viewport.width}`)
+      await shot(page, testInfo, `einlagerungsschein-sign-sheet-de-${viewport.width}`, false)
       await page.getByTestId('tyre-receipt-sign-save').click()
       await expect(sheet).toHaveCount(0)
       expect(captured.signatureBody).toContain('name="signerName"')
@@ -130,6 +140,40 @@ for (const viewport of VIEWPORTS) {
       expect(captured.generateCalls).toBe(1)
       await expect(page.getByTestId('tyre-receipt-card-sign')).toHaveCount(0)
       await shot(page, testInfo, `einlagerungsschein-ready-de-${viewport.width}`)
+    })
+
+    test('offers Erneut erzeugen when generating fails and the set stays eingelagert', async ({ page }, testInfo) => {
+      await setUp(page, true, { failGenerate: true })
+      await page.getByTestId('tyre-receipt-card-print').click()
+      const card = page.getByTestId('tyre-receipt-card')
+      await expect(card.getByRole('button', { name: 'Erneut erzeugen' })).toBeVisible()
+      await expect(card.getByRole('alert')).toBeVisible()
+      await expect(page.getByText(DE_STATUS.IN_STORAGE, { exact: true }).first()).toBeVisible()
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `einlagerungsschein-generate-failed-de-${viewport.width}`)
+    })
+
+    test('TECH sees only Drucken / PDF on the CHECK_IN event', async ({ page }, testInfo) => {
+      await setUp(page, true, { role: 'TECH' })
+      const row = page.getByTestId(`tyre-receipt-event-${CHECK_IN_ID}-actions`)
+      await expect(row).toBeVisible({ timeout: 20_000 })
+      await expect(row.getByRole('button', { name: 'Drucken / PDF' })).toBeVisible()
+      await expect(row.getByRole('button', { name: 'Unterschreiben' })).toHaveCount(0)
+      await expect(page.getByTestId('tyre-receipt-card-sign')).toHaveCount(0)
+      await row.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, `einlagerungsschein-tech-reprint-only-de-${viewport.width}`)
+    })
+
+    test('Cmd+K offers Einlagerungsschein drucken and unterschreiben', async ({ page }, testInfo) => {
+      await setUp(page, true)
+      await expect(page.getByTestId('tyre-receipt-card')).toBeVisible({ timeout: 20_000 })
+      await page.keyboard.press('ControlOrMeta+k')
+      const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
+      await expect(input).toBeVisible()
+      await input.fill('Einlagerungsschein')
+      await expect(page.getByRole('option', { name: /Einlagerungsschein drucken/ })).toBeVisible()
+      await expect(page.getByRole('option', { name: /Einlagerungsschein unterschreiben/ })).toBeVisible()
+      await shot(page, testInfo, `einlagerungsschein-cmdk-de-${viewport.width}`, false)
     })
 
     test('shows no receipt actions with the flag off', async ({ page }, testInfo) => {

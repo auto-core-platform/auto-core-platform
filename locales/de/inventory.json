@@ -720,7 +720,6 @@
       "signFailed": "Unterschrift nicht gespeichert",
       "nameRequired": "Name eingeben",
       "inkRequired": "Bitte unterschreiben",
-      "ackText": "Text v1.0 — Ich bestätige die Übernahme der oben bezeichneten Reifen bzw. Räder zur Einlagerung und den dabei festgehaltenen, äußerlich erkennbaren Zustand (einschließlich der angegebenen Profiltiefen). Dieser Schein ist kein Reparaturauftrag, keine Freigabe von Arbeiten und kein Kostenvoranschlag. Es wird kein Preis vereinbart oder bestätigt.",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
     }

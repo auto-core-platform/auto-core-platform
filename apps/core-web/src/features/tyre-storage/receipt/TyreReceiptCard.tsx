@@ -30,7 +30,7 @@ export function TyreReceiptCard({ receipt, tyreSetId, inStorage }: { receipt: Ty
         </Card>
       ) : null}
       {controller.signEventId !== null ? (
-        <LazyNamespaceContentGate namespaces={['workshop']}>
+        <LazyNamespaceContentGate namespaces={['workshop', 'pdf']}>
           <TyreReceiptSignatureSheet
             open
             onClose={controller.closeSign}

@@ -720,7 +720,6 @@
       "signFailed": "Signature not saved",
       "nameRequired": "Enter a name",
       "inkRequired": "Please sign",
-      "ackText": "Text v1.0 — I confirm handover of the tyres or wheels listed above for storage and the visually recognisable condition recorded at handover (including the stated tread depths). This document is not a repair order, not an approval of work and not a cost estimate. No price is agreed or confirmed.",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
     }

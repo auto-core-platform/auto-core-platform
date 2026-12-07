@@ -10,9 +10,9 @@ type Props = {
   onSubmit: (input: { signerName: string; png: Blob }) => Promise<void>
 }
 
-/** Optional customer signature: name and PNG only. The acknowledgement text comes from the i18n bundle (v1.0), never from code. */
+/** Optional customer signature: name and PNG only. The acknowledgement is the one the PDF prints (`pdf:tyreReceipt.l4Acknowledgement`), so both always match. */
 export function TyreReceiptSignatureSheet({ open, onClose, onSubmit }: Props) {
-  const { t } = useTranslation(['inventory', 'common'])
+  const { t } = useTranslation(['inventory', 'common', 'pdf'])
   const padRef = useRef<CheckInSignaturePadHandle | null>(null)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +44,7 @@ export function TyreReceiptSignatureSheet({ open, onClose, onSubmit }: Props) {
             <>
               <h3 className="text-lg font-medium">{t('inventory:tyreStorage.receipt.title')}</h3>
               <p className="mt-3 text-sm" data-testid="signature-legal-text">
-                {t('inventory:tyreStorage.receipt.ackText')}
+                {t('pdf:tyreReceipt.l4Acknowledgement')}
               </p>
             </>
           }
