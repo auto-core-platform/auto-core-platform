@@ -164,6 +164,20 @@ test.describe('Customers list row navigation (AUT-220)', () => {
     await testInfo.attach('aut-953-customers-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  test('WHEN a plate is typed in the customer search at 375px THEN the hint names the fields and the API gets the term', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+    await corePage.navigate('/customers');
+
+    const input = page.getByPlaceholder('Name, Telefon, Kennzeichen oder FIN…');
+    await expect(input).toBeVisible();
+    const request = page.waitForRequest((req) => req.url().includes('/api/customers') && req.url().includes('search='));
+    await input.fill('W-12345AB');
+    expect(decodeURIComponent((await request).url())).toContain('search=W-12345AB');
+    await expectNoPageScroll(page);
+    await testInfo.attach('customers-search-plate-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test.describe('at 375px', () => {
     test.use({ viewport: { width: 375, height: 812 } });
 

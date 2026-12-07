@@ -52,7 +52,7 @@
     "title": "Customers",
     "description": "Manage your customer database and CRM.",
     "addCustomer": "Customer",
-    "searchPlaceholder": "Search customers...",
+    "searchPlaceholder": "Name, phone, plate or VIN…",
     "empty": "No customers yet.",
     "emptyAction": "New customer",
     "saveViewTitle": "Customers",
