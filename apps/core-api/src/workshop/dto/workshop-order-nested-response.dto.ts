@@ -91,6 +91,14 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty()
   qty!: number;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty.',
+  })
+  pickedQty?: number;
+
   @ApiProperty()
   unitPrice!: number;
 

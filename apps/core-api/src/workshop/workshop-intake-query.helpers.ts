@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import {
   LoanerBookingStatus,
+  PartsReservationStatus,
   Prisma,
   WorkshopOrderStatus,
 } from '@prisma/client';
@@ -77,6 +78,29 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
     },
   },
 } satisfies Prisma.WorkshopOrderInclude;
+
+/** AUT-2041: order detail include with the tenant-scoped staged/consumed reservations of each line. */
+export function buildOrderDetailInclude(tenantId: string) {
+  return {
+    ...ORDER_WITH_INVOICE_RELATIONS,
+    tasks: {
+      orderBy: { createdAt: 'asc' },
+      include: {
+        line_items: {
+          include: {
+            parts_reservations: {
+              where: {
+                tenant_id: tenantId,
+                status: { not: PartsReservationStatus.CANCELLED },
+              },
+              select: { quantity_staged: true, quantity_consumed: true },
+            },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.WorkshopOrderInclude;
+}
 
 export interface FindAllPagination {
   page: number;
@@ -326,7 +350,7 @@ export async function executeFindOneWorkshopOrder(
 ) {
   const order = await prisma.workshopOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
-    include: ORDER_WITH_INVOICE_RELATIONS,
+    include: buildOrderDetailInclude(tenantId),
   });
 
   if (!order) {

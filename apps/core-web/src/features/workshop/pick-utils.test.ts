@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import type { WorkshopOrder } from "@/api/types";
+import { getPickDrawerLines, getTotalOpenQuantity } from "./pick-quantities";
 import {
   PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES,
   getOpenPickPartLines,
@@ -184,6 +185,36 @@ describe("pick-utils", () => {
     expect(lines.map((line) => line.workshopTaskLineItemId)).toEqual([
       "line-catalog",
     ]);
+  });
+
+  it("derives picked and open quantities from pickedQty (AUT-2041)", () => {
+    const part = (id: string, qty: number, pickedQty?: number) => ({
+      id,
+      type: "PART" as const,
+      catalogItemId: `c-${id}`,
+      itemNo: id,
+      description: id,
+      qty,
+      unitPrice: 1,
+      pickedQty,
+    });
+    const order = createWorkshopOrder({
+      tasks: [
+        {
+          id: "task-1",
+          title: "Brakes",
+          lineItems: [part("l1", 2, 1), part("l2", 2), part("l3", 2, 3)],
+        },
+      ],
+    } as Partial<WorkshopOrder>);
+
+    const lines = getPickDrawerLines(order);
+    expect(lines.map((l) => [l.pickedQuantity, l.openQuantity])).toEqual([
+      [1, 1],
+      [0, 2],
+      [3, 0],
+    ]);
+    expect(getTotalOpenQuantity(lines)).toBe(3);
   });
 
   // AUT-2042: fully picked / issued / cancelled lines must not keep an order in the queue.
