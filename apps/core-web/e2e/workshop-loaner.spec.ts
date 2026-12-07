@@ -659,7 +659,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles')
 
-    await expect(page.getByText('Golf Ersatz')).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Golf Ersatz' })).toBeVisible()
     await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
     await testInfo.attach('not-picked-up-empty-de', {
       body: await page.screenshot(),
