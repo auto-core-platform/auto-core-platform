@@ -248,48 +248,60 @@ describe('Dashboard widgets (AUT-1256)', () => {
     expect(over.body.code).toBe('DASHBOARD_WIDGET_LIMIT');
   });
 
-  it('imports local widgets exactly once per tenant and user', async () => {
+  it('imports the widgets of every device without duplicates', async () => {
     const tenant = await createTestTenant(prisma, 'dw-import');
     tenantIds.push(tenant.tenantId);
     const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-import');
-
-    const status = () =>
+    const importWidgets = (widgets: object[]) =>
       request(app.getHttpServer())
-        .get('/api/dashboard-widgets/import-status')
+        .post('/api/dashboard-widgets/import')
         .set(auth(member.token))
+        .send({ widgets })
         .expect(200);
-    expect((await status()).body).toEqual({ imported: false });
 
-    const payload = {
-      widgets: [
-        {
-          ...importItem('Alt 1'),
-          createdAt: daysAgo(2),
-        },
-        { ...importItem('Alt 2'), createdAt: daysAgo(1) },
-        { ...importItem('Kaputt'), href: 'javascript:alert(1)' },
-      ],
-    };
-    const first = await request(app.getHttpServer())
-      .post('/api/dashboard-widgets/import')
-      .set(auth(member.token))
-      .send(payload)
-      .expect(200);
-    expect(first.body).toEqual({ imported: 2, skipped: 1 });
+    // The PC imports first, with one entry the server must refuse.
+    const pc = await importWidgets([
+      { ...importItem('Alt 1'), createdAt: daysAgo(2) },
+      { ...importItem('Alt 2'), createdAt: daysAgo(1) },
+      { ...importItem('Kaputt'), href: 'javascript:alert(1)' },
+    ]);
+    expect(pc.body).toEqual({ imported: 2, skipped: 1 });
 
-    const again = await request(app.getHttpServer())
-      .post('/api/dashboard-widgets/import')
-      .set(auth(member.token))
-      .send(payload)
-      .expect(409);
-    expect(again.body.code).toBe('DASHBOARD_WIDGETS_ALREADY_IMPORTED');
-    expect((await status()).body).toEqual({ imported: true });
+    // The tablet later imports its own set: the shared widget is skipped, its own one is added.
+    const tablet = await importWidgets([
+      { ...importItem('Alt 2'), createdAt: daysAgo(1) },
+      importItem('Nur am Tablet'),
+    ]);
+    expect(tablet.body).toEqual({ imported: 1, skipped: 1 });
+
+    // Importing the same set again changes nothing.
+    const again = await importWidgets([importItem('Nur am Tablet')]);
+    expect(again.body).toEqual({ imported: 0, skipped: 1 });
 
     const list = await listWidgets(member.token);
-    expect(list.body.data.map((w: { name: string }) => w.name)).toEqual([
-      'Alt 2',
+    expect(list.body.data.map((w: { name: string }) => w.name).sort()).toEqual([
       'Alt 1',
+      'Alt 2',
+      'Nur am Tablet',
     ]);
+  });
+
+  it('stops an import at the limit of 30 widgets', async () => {
+    const tenant = await createTestTenant(prisma, 'dw-import-limit');
+    tenantIds.push(tenant.tenantId);
+    const member = await createMember(tenant.tenantId, 'ADMIN', 'dw-imp-lim');
+    for (let i = 0; i < 29; i += 1) {
+      await postWidget(member.token, widgetBody(`Widget ${i}`));
+    }
+
+    const result = await request(app.getHttpServer())
+      .post('/api/dashboard-widgets/import')
+      .set(auth(member.token))
+      .send({ widgets: [importItem('Passt noch'), importItem('Zu viel')] })
+      .expect(200);
+
+    expect(result.body).toEqual({ imported: 1, skipped: 1 });
+    expect((await listWidgets(member.token)).body.data).toHaveLength(30);
   });
 
   it.each(ROLES)('lets role %s manage its own widgets ', async (role) => {
@@ -302,10 +314,10 @@ describe('Dashboard widgets (AUT-1256)', () => {
     expect(list.body.data).toHaveLength(1);
   });
 
-  it('lets the read-only DEMO role read its widgets but not change them', async () => {
-    const tenant = await createTestTenant(prisma, 'dw-demo');
+  it('lets the read-only DEMO role read its widgets', async () => {
+    const tenant = await createTestTenant(prisma, 'dw-demo-read');
     tenantIds.push(tenant.tenantId);
-    const demo = await createMember(tenant.tenantId, 'DEMO', 'dw-demo');
+    const demo = await createMember(tenant.tenantId, 'DEMO', 'dw-demo-read');
     const cleanupDemoGrant = await grantDemoSignIn(
       systemPrisma,
       prisma,
@@ -313,11 +325,59 @@ describe('Dashboard widgets (AUT-1256)', () => {
     );
     try {
       await listWidgets(demo.token);
-      await postWidget(demo.token, widgetBody('Demo'), 403);
     } finally {
       await cleanupDemoGrant();
     }
   });
+
+  it.each([
+    ['POST /api/dashboard-widgets', 'post', '/api/dashboard-widgets'],
+    [
+      'POST /api/dashboard-widgets/import',
+      'post',
+      '/api/dashboard-widgets/import',
+    ],
+    [
+      'DELETE /api/dashboard-widgets/:id',
+      'delete',
+      '/api/dashboard-widgets/:id',
+    ],
+  ] as const)(
+    'answers 403 to the read-only DEMO role on %s',
+    async (_label, method, path) => {
+      const tenant = await createTestTenant(prisma, 'dw-demo-write');
+      tenantIds.push(tenant.tenantId);
+      const demo = await createMember(tenant.tenantId, 'DEMO', 'dw-demo-write');
+      const owner = await createMember(
+        tenant.tenantId,
+        'ADMIN',
+        'dw-demo-owner',
+      );
+      const seeded = (await postWidget(owner.token, widgetBody('Seed')))
+        .body as {
+        id: string;
+      };
+      const cleanupDemoGrant = await grantDemoSignIn(
+        systemPrisma,
+        prisma,
+        demo.user.firebaseUid ?? '',
+      );
+      try {
+        const body =
+          path === '/api/dashboard-widgets/import'
+            ? { widgets: [importItem('Demo')] }
+            : widgetBody('Demo');
+        await request(app.getHttpServer())
+          [method](path.replace(':id', seeded.id))
+          .set(auth(demo.token))
+          .send(method === 'post' ? body : undefined)
+          .expect(403);
+        expect((await listWidgets(owner.token)).body.data).toHaveLength(1);
+      } finally {
+        await cleanupDemoGrant();
+      }
+    },
+  );
 
   it('rejects unauthenticated access with 401', async () => {
     await request(app.getHttpServer())

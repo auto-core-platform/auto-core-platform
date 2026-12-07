@@ -24088,27 +24088,6 @@
         ]
       }
     },
-    "/api/dashboard-widgets/import-status": {
-      "get": {
-        "operationId": "DashboardWidgetsController_importStatus",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DashboardWidgetImportStatusDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "dashboard-widgets"
-        ]
-      }
-    },
     "/api/dashboard-widgets/import": {
       "post": {
         "operationId": "DashboardWidgetsController_importWidgets",
@@ -57290,17 +57269,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "DashboardWidgetImportStatusDto": {
-        "type": "object",
-        "properties": {
-          "imported": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "imported"
         ]
       },
       "ImportDashboardWidgetItemDto": {

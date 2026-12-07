@@ -537,10 +537,6 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.endedSessionLineage.deleteMany(),
   },
   { table: 'dashboard_widgets', clean: (p) => p.dashboardWidget.deleteMany() },
-  {
-    table: 'dashboard_widget_imports',
-    clean: (p) => p.dashboardWidgetImport.deleteMany(),
-  },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },
   { table: 'saved_view_imports', clean: (p) => p.savedViewImport.deleteMany() },
   {

@@ -2,6 +2,8 @@ import { expect, test, type Browser, type BrowserContext, type Page, type TestIn
 import { DE_COMMON } from './helpers/de-common'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 
 /**
  * AUT-1256: dashboard widgets live on the server per user and tenant, so a widget set up on the PC is there on the
@@ -59,6 +61,27 @@ async function attachServer(context: BrowserContext, server: WidgetServer) {
     await route.fulfill(json({ imported: imported.length, skipped: 0 }))
   })
   await context.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+  // The other dashboard tiles and the shell call these endpoints; answer them so the flows have no unrelated errors.
+  await context.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) =>
+    route.fulfill(json({ count: 0, isCapped: false })),
+  )
+  await context.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await context.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
+  await context.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
+    route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
+  )
+  await context.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill(json(null)))
+  await context.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(json({ mechanics: [], bays: [] })),
+  )
+  await context.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
+    route.fulfill(json({ count: 0, isCapped: false })),
+  )
+  await context.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
   await context.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
     route.fulfill(
       json(
@@ -77,15 +100,34 @@ async function openContext(browser: Browser, testInfo: TestInfo, server: WidgetS
     locale: 'de-AT',
   })
   await attachServer(context, server)
-  return { context, page: await context.newPage() }
+  const page = await context.newPage()
+  await mockScopeContextHandshake(page)
+  return { context, page, errors: trackErrors(page) }
 }
 
 async function attachScreenshot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
 
 const storedWidgetKeys = (page: Page) =>
   page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith('acp:dashboard-widgets:')))
+
+async function seedLegacyWidget(page: Page, name: string) {
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!window.sessionStorage.getItem('aut-1256-seeded')) {
+        window.localStorage.setItem(key, value)
+        window.sessionStorage.setItem('aut-1256-seeded', 'true')
+      }
+    },
+    [
+      LEGACY_STORAGE_KEY,
+      JSON.stringify([
+        { id: `old-${name}`, name, sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-10-01T10:00:00.000Z' },
+      ]),
+    ],
+  )
+}
 
 test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
   test('WHEN a widget is added on the PC THEN the tablet with empty browser storage shows it without setup', async ({ browser }, testInfo) => {
@@ -101,12 +143,14 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
 
     await pc.page.goto('/dashboard')
     await expect(pc.page.getByText(WIDGET_NAME)).toBeVisible()
+    expect(pc.errors).toEqual([])
     await attachScreenshot(pc.page, testInfo, 'aut-1256-dashboard-pc-widget-added-de-1280')
 
     const tablet = await openContext(browser, testInfo, server, 768, 1024)
     await tablet.page.goto('/dashboard')
     await expect(tablet.page.getByText(WIDGET_NAME)).toBeVisible()
     expect(await storedWidgetKeys(tablet.page)).toEqual([])
+    expect(tablet.errors).toEqual([])
     await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-from-pc-de-768')
 
     const post = server.requests.find((request) => request.method === 'POST' && request.path === '/api/dashboard-widgets')
@@ -130,6 +174,7 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     await tablet.page.reload()
 
     await expect(tablet.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+    expect([...pc.errors, ...tablet.errors]).toEqual([])
     await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-removed-de-768')
     await pc.context.close()
     await tablet.context.close()
@@ -141,6 +186,7 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     await phone.page.goto('/dashboard')
 
     await expect(phone.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+    expect(phone.errors).toEqual([])
     await attachScreenshot(phone.page, testInfo, 'aut-1256-dashboard-empty-de-375')
     await phone.context.close()
   })
@@ -167,23 +213,10 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     await phone.context.close()
   })
 
-  test('WHEN this browser still holds widgets from before THEN they are taken over once and the local copy is removed', async ({ browser }, testInfo) => {
+  test('WHEN this browser still holds widgets from before THEN they are taken over and the local copy is removed', async ({ browser }, testInfo) => {
     const server = createServer()
     const pc = await openContext(browser, testInfo, server, 1280, 800)
-    await pc.page.addInitScript(
-      ([key, value]) => {
-        if (!window.sessionStorage.getItem('aut-1256-seeded')) {
-          window.localStorage.setItem(key, value)
-          window.sessionStorage.setItem('aut-1256-seeded', 'true')
-        }
-      },
-      [
-        LEGACY_STORAGE_KEY,
-        JSON.stringify([
-          { id: 'old-1', name: 'Altes Widget', sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-10-01T10:00:00.000Z' },
-        ]),
-      ],
-    )
+    await seedLegacyWidget(pc.page, 'Altes Widget')
 
     await pc.page.goto('/dashboard')
 
@@ -192,7 +225,26 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     const imports = server.requests.filter((request) => request.path === '/import')
     expect(imports).toHaveLength(1)
     expect(imports[0].body).toMatchObject({ widgets: [{ name: 'Altes Widget', createdAt: '2026-10-01T10:00:00.000Z' }] })
+    expect(pc.errors).toEqual([])
     await attachScreenshot(pc.page, testInfo, 'aut-1256-dashboard-legacy-import-de-1280')
     await pc.context.close()
+  })
+
+  test('WHEN a second device holds its own old widgets and the server already has widgets THEN both sets show', async ({ browser }, testInfo) => {
+    const server = createServer([
+      { id: 'w-1', name: WIDGET_NAME, sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-12-01T10:00:00.000Z' },
+    ])
+    const tablet = await openContext(browser, testInfo, server, 768, 1024)
+    await seedLegacyWidget(tablet.page, 'Nur am Tablet')
+
+    await tablet.page.goto('/dashboard')
+
+    await expect(tablet.page.getByText('Nur am Tablet')).toBeVisible()
+    await expect(tablet.page.getByText(WIDGET_NAME)).toBeVisible()
+    expect(server.widgets.map((widget) => widget.name).sort()).toEqual([WIDGET_NAME, 'Nur am Tablet'].sort())
+    expect(await storedWidgetKeys(tablet.page)).toEqual([])
+    expect(tablet.errors).toEqual([])
+    await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-second-device-import-de-768')
+    await tablet.context.close()
   })
 })

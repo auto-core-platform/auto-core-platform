@@ -18,7 +18,6 @@ import { MechanicAccessible } from '../common/decorators/mechanic-accessible.dec
 import {
   CreateDashboardWidgetDto,
   DashboardWidgetDto,
-  DashboardWidgetImportStatusDto,
   DashboardWidgetsListResponseDto,
   ImportDashboardWidgetsDto,
   ImportDashboardWidgetsResponseDto,
@@ -35,12 +34,6 @@ export class DashboardWidgetsController {
   @ApiOkResponse({ type: DashboardWidgetsListResponseDto })
   list(): Promise<DashboardWidgetsListResponseDto> {
     return this.widgetsService.list();
-  }
-
-  @Get('import-status')
-  @ApiOkResponse({ type: DashboardWidgetImportStatusDto })
-  importStatus(): Promise<DashboardWidgetImportStatusDto> {
-    return this.widgetsService.getImportStatus();
   }
 
   @Post('import')

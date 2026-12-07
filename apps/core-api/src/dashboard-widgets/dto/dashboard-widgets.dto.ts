@@ -138,11 +138,6 @@ export class DashboardWidgetsListResponseDto {
   data!: DashboardWidgetDto[];
 }
 
-export class DashboardWidgetImportStatusDto {
-  @ApiProperty()
-  imported!: boolean;
-}
-
 export class ImportDashboardWidgetsResponseDto {
   @ApiProperty()
   imported!: number;

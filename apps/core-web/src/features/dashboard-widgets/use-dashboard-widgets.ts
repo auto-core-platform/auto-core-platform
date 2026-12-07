@@ -91,9 +91,9 @@ async function importLegacyWidgets(legacy: DashboardWidget[]): Promise<boolean> 
     })
     if (result.imported > 0) toast.success(i18n.t('common:dashboard.widgetsImported', { count: result.imported }))
     return true
-  } catch (error) {
-    // Already imported for this tenant: nothing left to take over.
-    return normalizeApiError(error)?.code === 'DASHBOARD_WIDGETS_ALREADY_IMPORTED'
+  } catch {
+    // Keep the local copy: the next visit tries again.
+    return false
   }
 }
 

@@ -257,7 +257,6 @@ model Tenant {
   savedViews                       SavedView[]
   savedViewImports                 SavedViewImport[]
   dashboardWidgets                 DashboardWidget[]
-  dashboardWidgetImports           DashboardWidgetImport[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
   costBearerPayers                 CostBearerPayer[]
@@ -410,7 +409,6 @@ model User {
   savedViews                        SavedView[]
   savedViewImports                  SavedViewImport[]
   dashboardWidgets                  DashboardWidget[]
-  dashboardWidgetImports            DashboardWidgetImport[]
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
@@ -6915,19 +6913,6 @@ model DashboardWidget {
   @@index([tenant_id, user_id, createdAt])
   @@index([user_id])
   @@map("dashboard_widgets")
-}
-
-/// One-time localStorage import marker per (tenant, user) for dashboard widgets (AUT-1256).
-model DashboardWidgetImport {
-  tenant_id   String
-  tenant      Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  user_id     String
-  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  imported_at DateTime @default(now())
-
-  @@id([tenant_id, user_id])
-  @@index([user_id])
-  @@map("dashboard_widget_imports")
 }
 
 enum CustomFieldEntity {

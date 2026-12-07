@@ -28,7 +28,6 @@ VALUES
   ('catalog_oem_concerns'),
   ('credit_note_sequences'),
   ('custom_field_definitions'),
-  ('dashboard_widget_imports'),
   ('dashboard_widgets'),
   ('decision_shadow_logs'),
   ('document_brand_quota_events'),
@@ -327,8 +326,6 @@ VALUES
   ('customers', 'customers', 'tenant_id,default_bill_to_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'labor_price_groups', 'tenant_id,labor_price_group_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('dashboard_widget_imports', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
-  ('dashboard_widget_imports', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('dashboard_widgets', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('dashboard_widgets', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('decision_shadow_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1438,8 +1435,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."decision_shadow_logs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."dashboard_widgets"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."dashboard_widget_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."custom_field_definitions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

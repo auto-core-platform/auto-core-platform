@@ -46,7 +46,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 /** In-memory server: widgets per tenant, the way the API scopes them. */
-function installServer(initial: Record<string, Stored[]>, options: { importConflict?: boolean } = {}) {
+function installServer(initial: Record<string, Stored[]>, options: { importFails?: boolean } = {}) {
   const byTenant = new Map(Object.entries(initial))
   let activeTenant = 'tenant-a'
   const calls: Array<{ method: string; url: string; body?: unknown }> = []
@@ -58,9 +58,7 @@ function installServer(initial: Record<string, Stored[]>, options: { importConfl
     const list = byTenant.get(activeTenant) ?? []
     if (method === 'GET') return jsonResponse({ data: list })
     if (method === 'POST' && url.endsWith('/import')) {
-      if (options.importConflict) {
-        return jsonResponse({ code: 'DASHBOARD_WIDGETS_ALREADY_IMPORTED', statusCode: 409 }, 409)
-      }
+      if (options.importFails) return jsonResponse({ statusCode: 500 }, 500)
       byTenant.set(activeTenant, [...list, ...body.widgets.map((w: Stored, i: number) => ({ ...w, id: `imp-${i}` }))])
       return jsonResponse({ imported: body.widgets.length, skipped: 0 })
     }
@@ -182,17 +180,29 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
     expect(importCall?.body).toMatchObject({ widgets: [{ name: 'Lokal', createdAt: '2026-11-01T10:00:00.000Z' }] })
     expect(importCall?.body).not.toHaveProperty('widgets.0.id')
     expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull()
-    expect(toast.success).toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('1 Widget übernommen')
   })
 
-  it('drops the local copy when the import was already done for this tenant', async () => {
-    window.localStorage.setItem(LEGACY_KEY, JSON.stringify([widget('old-1', 'Lokal')]))
-    installServer({ 'tenant-a': [widget('w1', 'Vom Server')] }, { importConflict: true })
+  it('also takes over the widgets of a second device when the server already holds widgets', async () => {
+    window.localStorage.setItem(LEGACY_KEY, JSON.stringify([widget('old-1', 'Nur hier')]))
+    const server = installServer({ 'tenant-a': [widget('w1', 'Vom Server')] })
     renderProvider('tenant-a')
 
+    expect(await screen.findByText('Nur hier')).toBeTruthy()
     expect(await screen.findByText('Vom Server')).toBeTruthy()
-    await waitFor(() => expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull())
-    expect(screen.queryByText('Lokal')).toBeNull()
+    expect(server.calls.filter((c) => c.url.endsWith('/import'))).toHaveLength(1)
+    expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull()
+  })
+
+  it('keeps the local copy when the import fails', async () => {
+    window.localStorage.setItem(LEGACY_KEY, JSON.stringify([widget('old-1', 'Lokal')]))
+    installServer({ 'tenant-a': [] }, { importFails: true })
+    renderProvider('tenant-a')
+    await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('ready'))
+
+    await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.some(([url]) => String(url).endsWith('/import'))).toBe(true))
+    expect(window.localStorage.getItem(LEGACY_KEY)).toContain('Lokal')
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it('rolls a widget back and shows the translated limit error when the server refuses it', async () => {
@@ -206,7 +216,7 @@ describe('DashboardWidgetsProvider on the server (AUT-1256)', () => {
 
     fireEvent.click(screen.getByText('add'))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Maximale Anzahl an Dashboard-Widgets erreicht.'))
     expect(screen.queryByText('Neu')).toBeNull()
   })
 

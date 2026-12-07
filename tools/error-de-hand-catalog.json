@@ -130,7 +130,6 @@
   "CUSTOMER_NAME_REQUIRED": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
   "DASHBOARD_WIDGET_INVALID": "Ungültiges Dashboard-Widget.",
   "DASHBOARD_WIDGET_LIMIT": "Maximale Anzahl an Dashboard-Widgets erreicht.",
-  "DASHBOARD_WIDGETS_ALREADY_IMPORTED": "Dashboard-Widgets wurden bereits übernommen.",
   "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
   "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
   "DRY_RUN_NOT_SUPPORTED": "Probelauf wird nicht unterstützt.",

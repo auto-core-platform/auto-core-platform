@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -13,7 +12,6 @@ import {
   CreateDashboardWidgetDto,
   DASHBOARD_WIDGET_LIMIT,
   DashboardWidgetDto,
-  DashboardWidgetImportStatusDto,
   DashboardWidgetsListResponseDto,
   ImportDashboardWidgetItemDto,
   ImportDashboardWidgetsDto,
@@ -88,6 +86,20 @@ function parseCreatedAt(value: string | undefined): Date | undefined {
     : parsed;
 }
 
+function widgetIdentity(widget: {
+  name: string;
+  source_key: string;
+  href: string;
+  display_type: string;
+}): string {
+  return JSON.stringify([
+    widget.name.toLowerCase(),
+    widget.source_key,
+    widget.href,
+    widget.display_type,
+  ]);
+}
+
 async function acquireWidgetLock(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -126,15 +138,6 @@ export class DashboardWidgetsService {
       take: DASHBOARD_WIDGET_LIMIT,
     });
     return { data: rows.map(mapWidget) };
-  }
-
-  async getImportStatus(): Promise<DashboardWidgetImportStatusDto> {
-    const { tenantId, userId } = await this.resolveCallerContext();
-    const existing = await this.prisma.dashboardWidgetImport.findFirst({
-      where: { tenant_id: tenantId, user_id: userId },
-      select: { imported_at: true },
-    });
-    return { imported: existing !== null };
   }
 
   async create(dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {
@@ -179,6 +182,10 @@ export class DashboardWidgetsService {
     }
   }
 
+  /**
+   * Adds the widgets one device kept in its browser. Additive and idempotent: a widget the user already has (same
+   * name, source, link and display type) is skipped, so every device can import its own set without duplicates.
+   */
   async importWidgets(
     dto: ImportDashboardWidgetsDto,
   ): Promise<ImportDashboardWidgetsResponseDto> {
@@ -186,34 +193,35 @@ export class DashboardWidgetsService {
 
     return this.prisma.$transaction(async (tx) => {
       await acquireWidgetLock(tx, tenantId, userId);
-      try {
-        await tx.dashboardWidgetImport.create({
-          data: { tenant_id: tenantId, user_id: userId },
-        });
-      } catch (error) {
-        if (isPrismaUniqueError(error)) {
-          throw new ConflictException({
-            code: 'DASHBOARD_WIDGETS_ALREADY_IMPORTED',
-            message: 'Dashboard widgets have already been imported.',
-          });
-        }
-        throw error;
+      const existing = await tx.dashboardWidget.findMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        select: {
+          name: true,
+          source_key: true,
+          href: true,
+          display_type: true,
+        },
+      });
+      const seen = new Set(existing.map(widgetIdentity));
+      const free = DASHBOARD_WIDGET_LIMIT - existing.length;
+
+      const accepted: ReturnType<DashboardWidgetsService['validImportItems']> =
+        [];
+      for (const item of this.validImportItems(dto.widgets)) {
+        const identity = widgetIdentity(item.data);
+        if (seen.has(identity) || accepted.length >= free) continue;
+        seen.add(identity);
+        accepted.push(item);
       }
 
-      const free =
-        DASHBOARD_WIDGET_LIMIT - (await countWidgets(tx, tenantId, userId));
-      const valid = this.validImportItems(dto.widgets);
-      const accepted = valid.slice(0, Math.max(free, 0));
-      for (const { data, createdAt } of accepted) {
-        await tx.dashboardWidget.create({
-          data: {
-            tenant_id: tenantId,
-            user_id: userId,
-            ...data,
-            ...(createdAt ? { createdAt } : {}),
-          },
-        });
-      }
+      await tx.dashboardWidget.createMany({
+        data: accepted.map(({ data, createdAt }) => ({
+          tenant_id: tenantId,
+          user_id: userId,
+          ...data,
+          ...(createdAt ? { createdAt } : {}),
+        })),
+      });
       return {
         imported: accepted.length,
         skipped: dto.widgets.length - accepted.length,

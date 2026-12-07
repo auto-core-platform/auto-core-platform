@@ -17,22 +17,11 @@ CREATE TABLE "dashboard_widgets" (
     CONSTRAINT "dashboard_widgets_pkey" PRIMARY KEY ("id")
 );
 
-CREATE TABLE "dashboard_widget_imports" (
-    "tenant_id" TEXT NOT NULL,
-    "user_id" TEXT NOT NULL,
-    "imported_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "dashboard_widget_imports_pkey" PRIMARY KEY ("tenant_id", "user_id")
-);
-
 CREATE INDEX "dashboard_widgets_tenant_id_user_id_createdAt_idx"
   ON "dashboard_widgets" ("tenant_id", "user_id", "createdAt");
 
 CREATE INDEX "dashboard_widgets_user_id_idx"
   ON "dashboard_widgets" ("user_id");
-
-CREATE INDEX "dashboard_widget_imports_user_id_idx"
-  ON "dashboard_widget_imports" ("user_id");
 
 ALTER TABLE "dashboard_widgets"
   ADD CONSTRAINT "dashboard_widgets_tenant_id_fkey"
@@ -41,15 +30,5 @@ ALTER TABLE "dashboard_widgets"
 
 ALTER TABLE "dashboard_widgets"
   ADD CONSTRAINT "dashboard_widgets_user_id_fkey"
-  FOREIGN KEY ("user_id") REFERENCES "users"("id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-
-ALTER TABLE "dashboard_widget_imports"
-  ADD CONSTRAINT "dashboard_widget_imports_tenant_id_fkey"
-  FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-
-ALTER TABLE "dashboard_widget_imports"
-  ADD CONSTRAINT "dashboard_widget_imports_user_id_fkey"
   FOREIGN KEY ("user_id") REFERENCES "users"("id")
   ON DELETE CASCADE ON UPDATE CASCADE;

@@ -56,11 +56,6 @@ export const ADMIN_OPERATIONS: OperationTable = {
     "List the caller's own dashboard widgets in the active tenant.",
     EVERY_ROLE,
   ),
-  'DashboardWidgetsController.importStatus': classified(
-    'session',
-    'Check whether the caller already imported local dashboard widgets for this tenant.',
-    EVERY_ROLE,
-  ),
   'DashboardWidgetsController.importWidgets': classified(
     'session',
     'Import local dashboard widgets once per (tenant, user).',

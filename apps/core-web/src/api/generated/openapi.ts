@@ -7282,22 +7282,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/dashboard-widgets/import-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["DashboardWidgetsController_importStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/dashboard-widgets/import": {
         parameters: {
             query?: never;
@@ -17293,9 +17277,6 @@ export interface components {
         };
         DashboardWidgetsListResponseDto: {
             data: components["schemas"]["DashboardWidgetDto"][];
-        };
-        DashboardWidgetImportStatusDto: {
-            imported: boolean;
         };
         ImportDashboardWidgetItemDto: {
             /** @example Offene Aufträge */
@@ -32693,25 +32674,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardWidgetDto"];
-                };
-            };
-        };
-    };
-    DashboardWidgetsController_importStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardWidgetImportStatusDto"];
                 };
             };
         };
