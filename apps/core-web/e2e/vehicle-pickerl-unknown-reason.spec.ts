@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_VEHICLES } from './helpers/de-vehicles'
 
@@ -24,13 +24,20 @@ const SESSION = {
   effectiveCapabilities: null,
 }
 
+/** Centers the Pickerl section so the fixed phone bottom nav does not cover it, and returns it for an element screenshot. */
+async function pickerlSectionInView(page: Page) {
+  const section = page.getByTestId('pickerl-section')
+  await section.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  return section
+}
+
 const FIRST_REGISTRATION_WARNING = {
   code: 'FIRST_REGISTRATION_MISSING',
   message: 'First registration missing and no inspection recorded — due date cannot be calculated.',
 }
 
 async function mockVehicle(
-  page: import('@playwright/test').Page,
+  page: Page,
   pickerlDue: unknown,
   inspections: unknown[],
 ) {
@@ -89,11 +96,12 @@ test.describe('AUT-1267: Pickerl ohne Erstzulassung', () => {
     await page.goto(`/vehicles/${VEHICLE_ID}`)
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText(DE_VEHICLES.pickerlSection.unknownMonth).first()).toBeVisible()
-    await expect(page.getByText(DE_VEHICLES.pickerlSection.missingFirstRegistration)).toBeVisible()
+    const section = await pickerlSectionInView(page)
+    await expect(section.getByTestId('pickerl-due-month')).toHaveText(DE_VEHICLES.pickerlSection.unknownMonth)
+    await expect(section.getByText(DE_VEHICLES.pickerlSection.missingFirstRegistration)).toBeVisible()
     await expect(page.getByRole('button', { name: DE_VEHICLES.pickerlSection.warningsInfoAria })).toHaveCount(0)
     await testInfo.attach('pickerl-unknown-first-registration-missing-de-375', {
-      body: await page.screenshot({ fullPage: true }),
+      body: await section.screenshot(),
       contentType: 'image/png',
     })
   })
@@ -122,10 +130,11 @@ test.describe('AUT-1267: Pickerl ohne Erstzulassung', () => {
     await page.goto(`/vehicles/${VEHICLE_ID}`)
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText('05/2027').first()).toBeVisible()
-    await expect(page.getByText(DE_VEHICLES.pickerlSection.missingFirstRegistration)).toHaveCount(0)
+    const section = await pickerlSectionInView(page)
+    await expect(section.getByTestId('pickerl-due-month')).toHaveText('05/2027')
+    await expect(section.getByText(DE_VEHICLES.pickerlSection.missingFirstRegistration)).toHaveCount(0)
     await testInfo.attach('pickerl-due-from-inspection-without-first-registration-de-375', {
-      body: await page.screenshot({ fullPage: true }),
+      body: await section.screenshot(),
       contentType: 'image/png',
     })
   })
