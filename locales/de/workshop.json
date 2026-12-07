@@ -206,6 +206,14 @@
       "droppedOn": "{{order}} wurde auf {{column}} abgelegt.",
       "droppedOutside": "{{order}} wurde außerhalb einer Spalte abgelegt und nicht verschoben.",
       "cancelled": "Ziehen abgebrochen. {{order}} wurde nicht verschoben."
+    },
+    "handover": {
+      "title": "Auftrag in Arbeit übergeben?",
+      "description": "{{from}} arbeitet an „{{tasks}}“. An {{to}} übergeben?",
+      "descriptionNoTask": "Der Auftrag ist schon begonnen. An {{to}} übergeben?",
+      "cancel": "Abbrechen",
+      "openOnly": "Nur offene Aufgaben",
+      "all": "Alles übergeben"
     }
   },
   "mechanic": {
@@ -421,6 +429,8 @@
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
     "dealerStock": "Händlerbestand",
+    "taskMechanics": "Aufgaben bei: {{names}}",
+    "unknownMechanic": "Unbekannt",
     "scheduleOverdueMinutes": "Überfällig seit {{count}} Min.",
     "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",

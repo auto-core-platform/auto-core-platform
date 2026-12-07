@@ -38307,6 +38307,11 @@
               "DONE"
             ]
           },
+          "mechanicId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Own mechanic of the task; it takes precedence over the order mechanic."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -38318,6 +38323,7 @@
           "id",
           "title",
           "status",
+          "mechanicId",
           "lineItems"
         ]
       },
@@ -38439,6 +38445,14 @@
             "type": "string",
             "description": "Bay ID to assign, or null to unassign",
             "nullable": true
+          },
+          "handover": {
+            "type": "string",
+            "description": "Confirms the handover of an order with started work. ALL: the new mechanic takes over everything and open labor time ends. OPEN_TASKS_ONLY: started tasks stay with the previous mechanic.",
+            "enum": [
+              "ALL",
+              "OPEN_TASKS_ONLY"
+            ]
           }
         },
         "required": [

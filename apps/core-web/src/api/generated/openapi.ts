@@ -11526,6 +11526,8 @@ export interface components {
             title: string;
             /** @enum {string} */
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
+            /** @description Own mechanic of the task; it takes precedence over the order mechanic. */
+            mechanicId: string | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
@@ -11560,6 +11562,11 @@ export interface components {
             mechanicId?: string | null;
             /** @description Bay ID to assign, or null to unassign */
             bayId?: string | null;
+            /**
+             * @description Confirms the handover of an order with started work. ALL: the new mechanic takes over everything and open labor time ends. OPEN_TASKS_ONLY: started tasks stay with the previous mechanic.
+             * @enum {string}
+             */
+            handover?: "ALL" | "OPEN_TASKS_ONLY";
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
