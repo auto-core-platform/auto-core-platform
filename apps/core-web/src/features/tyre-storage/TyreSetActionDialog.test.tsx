@@ -234,22 +234,16 @@ describe('TyreSetActionDialog', () => {
     expect(await screen.findByRole('option', { name: 'Halle A · R3' })).toBeVisible()
   })
 
-  it.each(['45.300', '45,300', '45 300'])('check-out with odometer "%s" sends 45300 and shows 45.300', async (raw) => {
+  it('shows a field error for invalid odometer input and does not submit', async () => {
     renderDialog('check-out')
     const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
-    fireEvent.change(odometer, { target: { value: raw } })
-    expect(odometer).toHaveValue('45.300')
-    fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
-      id: 'set-1', action: 'check-out', body: expect.objectContaining({ odometer: 45300 }),
-    }))
-  })
-
-  it('drops non-digit odometer input instead of sending null', async () => {
-    renderDialog('check-out')
-    const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
-    fireEvent.change(odometer, { target: { value: 'abc' } })
-    expect(odometer).toHaveValue('')
+    fireEvent.change(odometer, { target: { value: '45,3' } })
+    expect(odometer).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(deInventory.tyreStorage.actionDialog.odometerInvalid)).toBeVisible()
+    const confirm = screen.getByRole('button', { name: 'Bestätigen' })
+    expect(confirm).toBeDisabled()
+    fireEvent.submit(confirm.closest('form')!)
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('does not submit on Enter in the odometer field', async () => {

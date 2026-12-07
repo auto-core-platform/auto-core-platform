@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { formatOdometer, sanitizeOdometer } from './odometer-input'
+import { formatOdometer, parseOdometer } from './odometer-input'
 
 describe('odometer input', () => {
-  it.each(['45.300', '45,300', '45 300', '45300'])('normalises "%s" to 45300', (raw) => {
-    expect(sanitizeOdometer(raw)).toBe('45300')
+  it.each(['45.300', '45,300', '45 300', '45300'])('parses "%s" as 45300', (raw) => {
+    expect(parseOdometer(raw)).toEqual({ valid: true, value: 45300 })
   })
-  it('drops letters', () => {
-    expect(sanitizeOdometer('abc')).toBe('')
+  it('treats an empty field as valid without a value', () => {
+    expect(parseOdometer('  ')).toEqual({ valid: true })
+  })
+  it.each(['abc', '45,3', '12.345,6', '45.30', '-5', '12345678'])('rejects "%s"', (raw) => {
+    expect(parseOdometer(raw).valid).toBe(false)
   })
   it('formats with a thousands dot', () => {
     expect(formatOdometer('45300')).toBe('45.300')

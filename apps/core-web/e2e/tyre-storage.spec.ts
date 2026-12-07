@@ -479,6 +479,12 @@ test.describe('Reifenlager', () => {
     test.setTimeout(90_000)
     const corePage = new AutoCorePage(page, 'Reifenlager')
     const bodies: unknown[] = []
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
     })
@@ -495,11 +501,15 @@ test.describe('Reifenlager', () => {
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkOut }).click()
     const odometer = page.getByLabel(DE_INVENTORY.tyreStorage.actionDialog.odometer)
     await odometer.fill('45,300')
+    await odometer.blur()
     await expect(odometer).toHaveValue('45.300')
     await testInfo.attach('aut-2090-odometer-formatted-de', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('dialog').getByRole('button', { name: DE_INVENTORY.actions.confirm }).click()
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0]).toMatchObject({ odometer: 45300 })
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 
   test('replaces the storage rows with the checkout date after Auslagern', async ({ page }, testInfo) => {
