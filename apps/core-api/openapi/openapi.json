@@ -13970,6 +13970,26 @@
         "operationId": "AgentProposalController_listProposals",
         "parameters": [
           {
+            "name": "created_from",
+            "required": false,
+            "in": "query",
+            "description": "Only proposals created at or after this instant",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_to",
+            "required": false,
+            "in": "query",
+            "description": "Only proposals created before this instant",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
             "name": "ids",
             "required": false,
             "in": "query",
@@ -13992,6 +14012,16 @@
               "maximum": 100,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search order number, customer, plate, proposal text and rejection reason",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           },
           {

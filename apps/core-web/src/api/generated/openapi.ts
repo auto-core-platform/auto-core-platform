@@ -26228,10 +26228,16 @@ export interface operations {
     AgentProposalController_listProposals: {
         parameters: {
             query?: {
+                /** @description Only proposals created at or after this instant */
+                created_from?: string;
+                /** @description Only proposals created before this instant */
+                created_to?: string;
                 /** @description When set, return only proposals with these IDs (still tenant-scoped) */
                 ids?: string[];
                 /** @description Maximum number of items to return */
                 limit?: number;
+                /** @description Search order number, customer, plate, proposal text and rejection reason */
+                q?: string;
                 /** @description Filter by proposal status */
                 status?: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
             };

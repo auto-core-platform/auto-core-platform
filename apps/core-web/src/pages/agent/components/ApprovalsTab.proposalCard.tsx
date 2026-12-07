@@ -214,6 +214,12 @@ function ProposalSummary({
             </strong>
           </span>
         ) : null}
+        {proposal.status === 'REJECTED' && proposal.reason ? (
+          <span data-testid={`rejection-reason-${proposal.id}`}>
+            {t('approvals.history.rejectionReason')}:{' '}
+            <strong className="text-foreground">{proposal.reason}</strong>
+          </span>
+        ) : null}
         {isWorkshopOrderLine ? (
           <OrderContext summary={proposal.workshop_order_summary} />
         ) : (

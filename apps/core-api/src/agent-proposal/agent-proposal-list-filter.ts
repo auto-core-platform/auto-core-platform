@@ -1,0 +1,65 @@
+import type { Prisma } from '@prisma/client';
+import type { QueryAgentProposalsDto } from './dto/agent-proposal.dto.js';
+
+/** Order id keys the executor reads; the search matches proposals on these. */
+const ORDER_ID_PATHS = ['workshop_order_id', 'order_id'] as const;
+/** Payload paths that carry the human-readable proposal text. */
+const TEXT_PATHS: string[][] = [
+  ['description'],
+  ['line_item', 'description'],
+  ['title'],
+  ['finding'],
+];
+
+/** Order search conditions: order number, customer name or plate (case-insensitive). */
+export function buildOrderSearchWhere(
+  q: string,
+): Prisma.WorkshopOrderWhereInput[] {
+  const contains = { contains: q, mode: 'insensitive' as const };
+  return [
+    { order_number: contains },
+    { customer: { first_name: contains } },
+    { customer: { last_name: contains } },
+    { customer: { company_name: contains } },
+    { vehicle: { plate: contains } },
+  ];
+}
+
+/**
+ * Tenant-independent part of the list filter: status, created range and the
+ * text search. `matchedOrderIds` are orders (already tenant/site scoped) whose
+ * number, customer or plate matched the search.
+ */
+export function buildProposalFilterWhere(
+  query: QueryAgentProposalsDto,
+  matchedOrderIds: readonly string[],
+): Prisma.AgentProposalWhereInput {
+  const where: Prisma.AgentProposalWhereInput = {};
+  if (query.status) {
+    where.status = query.status;
+  }
+  if (query.created_from || query.created_to) {
+    where.createdAt = {
+      ...(query.created_from ? { gte: new Date(query.created_from) } : {}),
+      ...(query.created_to ? { lt: new Date(query.created_to) } : {}),
+    };
+  }
+  if (query.ids?.length) {
+    where.id = { in: [...query.ids] };
+  }
+  if (query.q) {
+    where.OR = [
+      { reason: { contains: query.q, mode: 'insensitive' } },
+      { action_type: { contains: query.q, mode: 'insensitive' } },
+      ...TEXT_PATHS.map((path) => ({
+        payload_json: { path, string_contains: query.q },
+      })),
+      ...matchedOrderIds.flatMap((orderId) =>
+        ORDER_ID_PATHS.map((key) => ({
+          payload_json: { path: [key], equals: orderId },
+        })),
+      ),
+    ];
+  }
+  return where;
+}

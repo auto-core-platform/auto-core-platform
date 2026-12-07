@@ -111,6 +111,25 @@
       "requestError": "Bulk approval failed",
       "reasonNotPending": "Proposal is no longer pending",
       "reasonHumanOnly": "Can only be done manually"
+    },
+    "history": {
+      "searchLabel": "Search history",
+      "searchPlaceholder": "Order, customer, plate, text",
+      "statusGroup": "Status",
+      "periodGroup": "Period",
+      "statusAll": "All",
+      "statusPending": "Pending",
+      "statusApproved": "Approved",
+      "statusRejected": "Rejected",
+      "statusExpired": "Expired",
+      "periodAll": "All time",
+      "periodToday": "Today",
+      "period7d": "7 days",
+      "period30d": "30 days",
+      "reset": "Reset",
+      "noResults": "No matches",
+      "noResultsDesc": "Adjust search or filters.",
+      "rejectionReason": "Rejection reason"
     }
   },
   "rejectDialog": {
