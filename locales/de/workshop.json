@@ -459,6 +459,8 @@
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
+      "noResults": "Keine Treffer",
+      "customerNoVehicle": "Kein Fahrzeug",
       "bay": "Hebebühne",
       "selectBay": "Hebebühne wählen",
       "mechanicOptional": "Mechaniker (optional)",
