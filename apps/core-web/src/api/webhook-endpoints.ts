@@ -11,9 +11,12 @@ export type WebhookEndpointList = components['schemas']['WebhookEndpointListResp
 export type CreateWebhookEndpointPayload = components['schemas']['CreateWebhookEndpointDto']
 export type WebhookTestPingResult = components['schemas']['WebhookTestPingResponseDto']
 
+export type WebhookEventTypeList = components['schemas']['WebhookEventTypeListResponseDto']
+
 export const webhookEndpointKeys = {
   all: ['webhook-endpoints'] as const,
   list: () => [...webhookEndpointKeys.all, 'list'] as const,
+  eventTypes: () => [...webhookEndpointKeys.all, 'event-types'] as const,
 }
 
 async function postJson<T>(path: string, failure: string, body?: unknown): Promise<T> {
@@ -35,6 +38,21 @@ export function useWebhookEndpoints(enabled = true) {
       const response = await fetchWithAuth('/api/webhook-endpoints')
       if (!response.ok) {
         await throwHttpError(response, i18n.t('settings:webhooks.loadFailed'))
+      }
+      return response.json()
+    },
+  })
+}
+
+export function useWebhookEventTypes(enabled = true) {
+  return useQuery<WebhookEventTypeList>({
+    queryKey: webhookEndpointKeys.eventTypes(),
+    enabled,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const response = await fetchWithAuth('/api/webhook-event-types')
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('settings:webhooks.eventTypesLoadFailed'))
       }
       return response.json()
     },

@@ -49,7 +49,8 @@ export class CreateWebhookEndpointDto {
   @ApiPropertyOptional({
     isArray: true,
     type: String,
-    description: 'Event type filters. Empty or omitted means all events.',
+    description:
+      'Event type filters from `GET /webhook-event-types` (wildcards only over known types). Empty or omitted means all events. Unknown types are refused with `WEBHOOK_EVENT_TYPE_UNKNOWN`.',
   })
   @IsOptional()
   @IsArray()
@@ -71,6 +72,14 @@ export class WebhookEndpointResponseDto {
 
   @ApiProperty({ isArray: true, type: String })
   eventTypes!: string[];
+
+  @ApiProperty({
+    isArray: true,
+    type: String,
+    description:
+      'Stored event type filters that match no known event type. Such an endpoint never receives them.',
+  })
+  unknownEventTypes!: string[];
 
   @ApiProperty()
   enabled!: boolean;
@@ -123,6 +132,16 @@ export class WebhookEndpointListItemDto extends WebhookEndpointResponseDto {
 
   @ApiProperty({ description: 'Dead-lettered (failed) deliveries.' })
   deadCount!: number;
+}
+
+export class WebhookEventTypeDto {
+  @ApiProperty({ example: 'workshop_order.ready.v1' })
+  type!: string;
+}
+
+export class WebhookEventTypeListResponseDto {
+  @ApiProperty({ type: [WebhookEventTypeDto] })
+  data!: WebhookEventTypeDto[];
 }
 
 export class WebhookEndpointListResponseDto {

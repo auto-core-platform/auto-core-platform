@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
+import { trackErrors } from "./utils/track-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
 
 /** Webhook endpoints in Settings (AUT-1158): OWNER/ADMIN with public_api_write on; secret shown once. */
@@ -10,6 +11,7 @@ type MockEndpoint = {
   name: string;
   url: string;
   eventTypes: string[];
+  unknownEventTypes: string[];
   enabled: boolean;
   status: "ACTIVE" | "REVOKED";
   previousSecretActive: boolean;
@@ -31,6 +33,7 @@ const seeded: MockEndpoint = {
   name: "ERP-Anbindung",
   url: "https://partner.example.com/hooks",
   eventTypes: [],
+  unknownEventTypes: [],
   enabled: true,
   status: "ACTIVE",
   previousSecretActive: false,
@@ -92,10 +95,25 @@ async function enableFlag(page: Page, role: string, writeEnabled: boolean) {
 }
 
 /** Stateful fake of the webhook endpoint API; records every response body so tests can look for the secret. */
-async function mockWebhooks(page: Page, initial: MockEndpoint[], initialDeliveries: MockDelivery[] = []) {
+const CATALOG = ["workshop_order.scheduled.v1", "workshop_estimate.decided.v1", "workshop_order.ready.v1"];
+
+async function mockWebhooks(page: Page, initial: MockEndpoint[], options: { rejectUnknown?: boolean } = {}, initialDeliveries: MockDelivery[] = []) {
   const endpoints = [...initial];
   const deliveries = [...initialDeliveries];
   const replayBodies: unknown[] = [];
+  // App-shell calls that would otherwise reach the missing dev backend (502) and pollute error tracking.
+  for (const shellPath of ["/api/me/sites", "/api/saved-views"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(shellPath), (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+  }
+  await page.route(/\/api\/webhook-event-types(\?.*)?$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ data: CATALOG.map((type) => ({ type })) }),
+    }),
+  );
   const calls: { method: string; path: string }[] = [];
   const listBodies: string[] = [];
 
@@ -123,6 +141,9 @@ async function mockWebhooks(page: Page, initial: MockEndpoint[], initialDeliveri
     }
     if (path === "/api/webhook-endpoints" && method === "POST") {
       const payload = request.postDataJSON() as { name: string; url: string; eventTypes?: string[] };
+      if (options.rejectUnknown && (payload.eventTypes ?? []).some((type) => !CATALOG.includes(type))) {
+        return json(400, { code: "WEBHOOK_EVENT_TYPE_UNKNOWN", message: "One or more event types are unknown." });
+      }
       const created: MockEndpoint = {
         ...seeded,
         id: NEW_ID,
@@ -309,6 +330,100 @@ test.describe("Blueprint: webhook settings", () => {
     await testInfo.attach("webhooks-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`events are picked from a catalog, no free text (${viewport.name}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", true);
+      const { calls } = await mockWebhooks(page, [seeded]);
+      const bodies: { eventTypes?: string[] }[] = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST" && request.url().endsWith("/api/webhook-endpoints")) {
+          bodies.push(request.postDataJSON());
+        }
+      });
+      await openSettings(page, "/settings/webhooks");
+      await page.getByRole("button", { name: W.createButton }).click();
+      const dialog = page.getByRole("dialog", { name: W.createDialog.title });
+      const picker = dialog.getByTestId("webhook-event-picker");
+
+      await expect(dialog.getByPlaceholder("appointment.created, …")).toHaveCount(0);
+      await expect(picker.getByRole("checkbox", { name: new RegExp(W.allEvents) })).toBeChecked();
+      const ready = picker.getByRole("checkbox", { name: new RegExp(W.eventTypes.workshop_order_ready_v1.name) });
+      await expect(picker.getByText(W.eventTypes.workshop_order_ready_v1.description)).toBeVisible();
+      if (viewport.width < 640) {
+        expect((await ready.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(16);
+        const row = await picker.locator("div.min-h-11").first().boundingBox();
+        expect(row?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await ready.click();
+      await expect(picker.getByRole("checkbox", { name: new RegExp(W.allEvents) })).not.toBeChecked();
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-event-picker-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await dialog.getByLabel(W.createDialog.name).fill("Nur Fertig");
+      await dialog.getByLabel(W.createDialog.url, { exact: true }).fill("https://hooks.example.com/in");
+      await dialog.getByRole("button", { name: W.createDialog.submit }).click();
+      await expect(page.getByRole("dialog", { name: W.secretDialog.createdTitle })).toBeVisible();
+      expect(bodies[0]?.eventTypes).toEqual(["workshop_order.ready.v1"]);
+      expect(calls).toContainEqual({ method: "POST", path: "/api/webhook-endpoints" });
+      expect(errors).toEqual([]);
+    });
+
+    test(`an unknown event type from the API shows its error and a stored one is marked (${viewport.name}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", true);
+      const stale: MockEndpoint = {
+        ...seeded,
+        eventTypes: ["apointment.created", "workshop_order.ready.v1"],
+        unknownEventTypes: ["apointment.created"],
+      };
+      await mockWebhooks(page, [stale], { rejectUnknown: true });
+      await openSettings(page, "/settings/webhooks");
+
+      const row = page.getByTestId("webhook-row");
+      await expect(row.getByTestId("webhook-unknown-event")).toHaveText("apointment.created");
+      await expect(row.getByTestId("webhook-unknown-events-note")).toHaveText(W.unknownEvents);
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-unknown-marked-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await page.route(/\/api\/webhook-endpoints$/, async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        return route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "WEBHOOK_EVENT_TYPE_UNKNOWN", message: "One or more event types are unknown." }),
+        });
+      });
+      await page.getByRole("button", { name: W.createButton }).click();
+      const dialog = page.getByRole("dialog", { name: W.createDialog.title });
+      await dialog.getByLabel(W.createDialog.name).fill("Neu");
+      await dialog.getByLabel(W.createDialog.url, { exact: true }).fill("https://hooks.example.com/in");
+      await dialog.getByRole("checkbox", { name: new RegExp(W.eventTypes.workshop_order_ready_v1.name) }).click();
+      await dialog.getByRole("button", { name: W.createDialog.submit }).click();
+      await expect(dialog.getByRole("alert")).toHaveText("Mindestens ein Ereignistyp ist unbekannt.");
+      // Only the intended 400 shows up (plus the browser's matching console line); nothing else fails.
+      expect(errors.filter((entry) => !entry.startsWith("console: Failed to load resource"))).toEqual([
+        expect.stringMatching(/^400: .*\/api\/webhook-endpoints$/),
+      ]);
+      expect(errors.filter((entry) => entry.startsWith("console:"))).toHaveLength(1);
+      await testInfo.attach(`webhooks-unknown-error-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
+
   test("a mechanic gets no webhook tab and is sent back to the overview", async ({ page }, testInfo) => {
     await enableFlag(page, "TECH", true);
     const { calls } = await mockWebhooks(page, [seeded]);
@@ -365,7 +480,7 @@ test.describe("Blueprint: webhook settings", () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await enableFlag(page, "ADMIN", true);
       const rows = [delivery(1, {}), failedDelivery(2), failedDelivery(3), delivery(4, { status: "PENDING", attempts: 3, lastOutcome: "HTTP_ERROR", lastStatusCode: 503, deliveredAt: null, nextAttemptAt: "2026-12-08T14:30:00.000Z" })];
-      const { replayBodies } = await mockWebhooks(page, [seeded], rows);
+      const { replayBodies } = await mockWebhooks(page, [seeded], {}, rows);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await openSettings(page, "/settings/webhooks");
@@ -412,7 +527,7 @@ test.describe("Blueprint: webhook settings", () => {
 
   test("shows an empty delivery list and a list error with Retry", async ({ page }, testInfo) => {
     await enableFlag(page, "OWNER", true);
-    await mockWebhooks(page, [seeded], []);
+    await mockWebhooks(page, [seeded]);
     await openSettings(page, "/settings/webhooks");
     const row = page.getByTestId("webhook-row");
     await expect(row.getByTestId("webhook-last-delivery")).toHaveText(W.deliveries.noneDelivered);
