@@ -673,7 +673,7 @@ describe('ApprovalsTab characterization', () => {
         { description: 'Wiper' },
         {
           action_type: 'workshop_order.add_line',
-          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null },
+          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null, site_name: 'Wien', in_active_site: true },
         },
       )] })
       const title = screen.getByTestId('proposal-title-line-prop')
@@ -969,6 +969,18 @@ describe('ApprovalsTab characterization', () => {
       expect(toast.success).not.toHaveBeenCalled()
     })
 
+    it('toasts the localized stale-target hint when approving hits a changed order (AUT-2220)', async () => {
+      mutateApprove.mockRejectedValueOnce({
+        status: 409,
+        data: { statusCode: 409, message: 'Order changed since the proposal was made; please review' },
+      })
+      renderTab({ proposals: [proposal()] })
+
+      fireEvent.click(screen.getByTestId('approve-btn-prop-1'))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.batch.reasonStale))
+    })
+
     it('toasts the fallback text when approving fails with a non-Error', async () => {
       mutateApprove.mockRejectedValueOnce('boom')
       renderTab({ proposals: [proposal()] })
@@ -1218,6 +1230,16 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     expect(child).toMatchObject({ id: expect.stringMatching(/\.order1$/) })
     child!.onSelect()
     await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['line-labor', 'line-part']))
+  })
+
+  it('shows the localized stale-target hint on the card (AUT-2220)', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-part', 'failed', 'Order changed since the proposal was made; please review')])
+    renderTab({ proposals: two() })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    const reason = await screen.findByTestId('batch-failure-line-part')
+    expect(reason).toHaveTextContent(deAgent.approvals.batch.reasonStale)
+    expect(reason).not.toHaveTextContent('Order changed since')
   })
 
   it('shows localized copy, never the raw English server text', async () => {
