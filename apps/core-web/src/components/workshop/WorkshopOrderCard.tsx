@@ -34,6 +34,8 @@ interface WorkshopOrderCardContentProps {
   /** A server-confirmed move is in flight: the card stays put, cannot be moved again and shows pending. */
   isMoving?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
+  /** Mechanics that own tasks of this order other than the order's own mechanic. */
+  taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   setNodeRef?: (element: HTMLElement | null) => void
   setActivatorNodeRef?: (element: HTMLElement | null) => void
@@ -60,6 +62,48 @@ function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
 // trigger and its menu stop those events before they reach the draggable root.
 function stopEventFromStartingDrag(event: SyntheticEvent) {
   event.stopPropagation()
+}
+
+/** Keyboard drag handle. It is a sibling of the Assign control, so no button sits inside another. */
+function DragGrip({
+  orderNumber,
+  activatorRef,
+  attributes,
+}: {
+  orderNumber: string
+  activatorRef?: (element: HTMLElement | null) => void
+  attributes?: ReturnType<typeof useDraggable>['attributes']
+}) {
+  const { t } = useTranslation('workshop')
+  if (!attributes) {
+    return (
+      <div className="absolute top-2 right-2 text-muted-foreground/60 pointer-events-none" aria-hidden="true">
+        <GripVertical className="h-4 w-4" />
+      </div>
+    )
+  }
+  return (
+    <button
+      ref={activatorRef}
+      type="button"
+      data-dnd-grip-handle="true"
+      aria-label={t('orderCard.move', { orderNumber })}
+      className="absolute top-1 right-1 flex h-11 w-11 min-h-[24px] min-w-[24px] items-center justify-center rounded-sm text-muted-foreground cursor-grab touch-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      {...attributes}
+    >
+      <GripVertical className="h-4 w-4" aria-hidden="true" />
+    </button>
+  )
+}
+
+function TaskMechanicsLine({ orderId, names }: { orderId: string; names: string[] }) {
+  const { t } = useTranslation('workshop')
+  if (names.length === 0) return null
+  return (
+    <p data-testid={`order-card-task-mechanics-${orderId}`} className="text-xs text-muted-foreground break-words mt-1">
+      {t('orderCard.taskMechanics', { names: names.join(', ') })}
+    </p>
+  )
 }
 
 function useNowMinute(): number {
@@ -119,6 +163,7 @@ export function WorkshopOrderCardContent({
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
+  taskMechanicNames = [],
   onQuickAssign,
   setNodeRef,
   setActivatorNodeRef,
@@ -141,23 +186,7 @@ export function WorkshopOrderCardContent({
       )}
       {...dragListeners}
     >
-      {/* Keyboard drag handle. It is a sibling of the Assign control, so no button sits inside another. */}
-      {dragAttributes ? (
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
-          data-dnd-grip-handle="true"
-          aria-label={t('orderCard.move', { orderNumber: order.orderNumber })}
-          className="absolute top-1 right-1 flex h-11 w-11 min-h-[24px] min-w-[24px] items-center justify-center rounded-sm text-muted-foreground cursor-grab touch-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          {...dragAttributes}
-        >
-          <GripVertical className="h-4 w-4" aria-hidden="true" />
-        </button>
-      ) : (
-        <div className="absolute top-2 right-2 text-muted-foreground/60 pointer-events-none" aria-hidden="true">
-          <GripVertical className="h-4 w-4" />
-        </div>
-      )}
+      <DragGrip orderNumber={order.orderNumber} activatorRef={setActivatorNodeRef} attributes={dragAttributes} />
 
       {/* Order number */}
       <p className="text-xs font-mono text-muted-foreground mb-1">{order.orderNumber}</p>
@@ -174,6 +203,8 @@ export function WorkshopOrderCardContent({
           <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
         )}
       </p>
+
+      <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
 
       <OrderSchedule order={order} />
 
@@ -234,6 +265,7 @@ interface WorkshopOrderCardProps {
   isPlaceholder?: boolean
   isMoving?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
+  taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
 }
 
@@ -242,6 +274,7 @@ export function WorkshopOrderCard({
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
+  taskMechanicNames = [],
   onQuickAssign,
 }: WorkshopOrderCardProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
@@ -255,6 +288,7 @@ export function WorkshopOrderCard({
       isPlaceholder={isPlaceholder}
       isMoving={isMoving}
       quickAssignTargets={quickAssignTargets}
+      taskMechanicNames={taskMechanicNames}
       onQuickAssign={onQuickAssign}
       setNodeRef={setNodeRef}
       setActivatorNodeRef={setActivatorNodeRef}

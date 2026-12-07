@@ -44,6 +44,7 @@ import { IMPORT_LOGGER_CONTEXT } from './import.constants.js';
 import {
   hasStagedImportJobRows,
   hasUndoableRows,
+  resolveImportUndoBaseline,
 } from './import-undo.helpers.js';
 import { UNDO_BLOCKED_REASONS } from './import-undo.types.js';
 import {
@@ -503,7 +504,7 @@ export class ImportUndoService {
         role: worker.actor_role,
       },
       leaseToken,
-      appliedAt: job.appliedAt ?? job.updatedAt,
+      appliedAt: resolveImportUndoBaseline(job),
       appliedRowsCount: getAppliedRowsCount(
         job.totals_json as ImportJobTotals | null,
       ),

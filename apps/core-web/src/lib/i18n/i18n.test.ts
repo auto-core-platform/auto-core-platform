@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { changeUiLanguage, i18n } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded, i18n, initI18n } from '@/lib/i18n'
 
 describe('i18n foundation', () => {
   it('loads German common resources by default in tests', () => {
@@ -35,5 +35,13 @@ describe('i18n foundation', () => {
     expect(i18n.t('common:apiErrors.workshop.mechanic.loadQueueFailed')).toBe('Warteschlange konnte nicht geladen werden')
     expect(i18n.t('common:apiErrors.vehicleStock.shorteningFailed')).toBe('Gewährleistungsverkürzung konnte nicht gespeichert werden')
     expect(i18n.t('common:apiErrors.dataImport.applyFailed')).toBe('Import konnte nicht angewendet werden')
+  })
+
+  it('records loaded namespaces on documentElement.dataset.i18nLoaded', async () => {
+    await initI18n({ language: 'de' })
+    await ensureNamespaceLoaded('inventory')
+    const loaded = (document.documentElement.dataset.i18nLoaded ?? '').split(',')
+    expect(loaded).toContain('de:common')
+    expect(loaded).toContain('de:inventory')
   })
 })
