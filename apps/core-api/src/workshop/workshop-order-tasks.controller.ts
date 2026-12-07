@@ -22,6 +22,7 @@ import {
   AddWorkshopNoticeTaskDto,
   AddWorkshopTaskLineFromCatalogDto,
   AddWorkshopTaskLineFromCatalogResponseDto,
+  AssignWorkshopPartRequestDto,
   CreateWorkshopTaskDto,
   PickWorkshopPartsDto,
   PickWorkshopPartsResponseDto,
@@ -29,12 +30,14 @@ import {
   UpdateWorkshopInspectionDto,
   UpdateWorkshopTaskDto,
   WorkshopInspectionResponseDto,
+  WorkshopPartRequestListDto,
   WorkshopPickAvailabilityResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
+import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import {
@@ -53,6 +56,7 @@ export class WorkshopOrderTasksController {
     private readonly pickPartsService: pick.WorkshopPickPartsService,
     private readonly taskService: task.WorkshopTaskService,
     private readonly noticeTasks: WorkshopNoticeTaskService,
+    private readonly partRequests: WorkshopPartRequestsService,
   ) {}
 
   private logAction(action: string) {
@@ -97,6 +101,32 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('addTaskLineFromCatalog');
     return this.catalogLineService.addLineFromCatalog(orderId, taskId, dto);
+  }
+
+  @Get('part-requests')
+  @ApiOperation({
+    operationId: 'WorkshopController_listPartRequests',
+    summary: 'Open mechanic part requests without a catalog article',
+  })
+  @ApiOkResponse({ type: WorkshopPartRequestListDto })
+  listPartRequests() {
+    this.logAction('listPartRequests');
+    return this.partRequests.list();
+  }
+
+  @Post('part-requests/:lineItemId/assign')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_assignPartRequest',
+    summary: 'Link a part request to a catalog article so it can be picked',
+  })
+  @ApiOkResponse({ description: 'The line is now waiting for picking.' })
+  assignPartRequest(
+    @Param('lineItemId') lineItemId: string,
+    @Body() dto: AssignWorkshopPartRequestDto,
+  ) {
+    this.logAction('assignPartRequest');
+    return this.partRequests.assign(lineItemId, dto);
   }
 
   @Get('orders/:id/pick-availability')
