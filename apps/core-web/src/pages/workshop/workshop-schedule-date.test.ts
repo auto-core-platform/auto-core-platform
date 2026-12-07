@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import {
   canEditWorkshopOrderTimes,
-  extendEndByMinutes,
   scheduleFromLocalTimes,
   shiftScheduleToLocalDate,
 } from './workshop-schedule-date'
@@ -35,10 +34,6 @@ describe('AUT-2073 time helpers', () => {
 
   it('rejects an end that is not after the start', () => {
     expect(scheduleFromLocalTimes('2026-08-21T06:00:00.000Z', '09:00', '09:00', DEFAULT_TIME_ZONE)).toBeNull()
-  })
-
-  it('extends the end by minutes', () => {
-    expect(extendEndByMinutes('2026-08-21T07:30:00.000Z', 60)).toBe('2026-08-21T08:30:00.000Z')
   })
 
   it.each([

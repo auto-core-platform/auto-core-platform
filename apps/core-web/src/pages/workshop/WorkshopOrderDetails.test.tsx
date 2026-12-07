@@ -818,7 +818,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       fireEvent.click(screen.getByTestId("order-times-trigger"));
-      fireEvent.change(screen.getByLabelText("Start"), { target: { value: "09:00" } });
+      fireEvent.change(screen.getByLabelText("Beginn"), { target: { value: "09:00" } });
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "13:30" } });
       fireEvent.click(screen.getByTestId("order-times-save"));
 
@@ -848,7 +848,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       expect(screen.queryByTestId("order-date-picker")).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId("order-times-trigger"));
-      expect(screen.getByLabelText("Start")).toBeDisabled();
+      expect(screen.getByLabelText("Beginn")).toBeDisabled();
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "07:00" } });
       expect(screen.getByTestId("order-times-save")).toBeDisabled();
       fireEvent.change(screen.getByLabelText("Ende"), { target: { value: "11:00" } });

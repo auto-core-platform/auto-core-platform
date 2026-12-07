@@ -49,7 +49,7 @@ test.describe('AUT-2073: order detail times', () => {
   test('WHEN the end of a running order is extended THEN only the end is sent', async ({ page }, testInfo) => {
     const body = await openOrder(page, 200)
     await page.getByTestId('order-times-trigger').click()
-    await expect(page.getByLabel('Start')).toBeDisabled()
+    await expect(page.getByLabel('Beginn')).toBeDisabled()
     await page.getByLabel('Ende').fill('11:00')
     await expect(page.getByTestId('order-times-editor')).toBeVisible()
     await testInfo.attach('aut-2073-order-times-running-de-375', { body: await page.screenshot(), contentType: 'image/png' })

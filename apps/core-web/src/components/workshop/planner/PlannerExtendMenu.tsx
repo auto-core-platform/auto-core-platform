@@ -9,8 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { extendEndByMinutes } from '@/pages/workshop/workshop-schedule-date'
-import { PlannerExtendContext } from './planner-extend'
+import { PlannerExtendContext, extendEndByMinutes } from './planner-extend'
 
 const EXTENDABLE_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS']
 const STEPS = [

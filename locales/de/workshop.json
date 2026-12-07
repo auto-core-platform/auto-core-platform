@@ -689,12 +689,8 @@
     "fuel": "Tankfüllung",
     "times": {
       "edit": "Zeit ändern",
-      "start": "Start",
-      "end": "Ende",
-      "save": "Speichern",
       "invalid": "Ende muss nach dem Start liegen",
-      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden",
-      "extendFailed": "Termin konnte nicht geändert werden"
+      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
     }
   },
   "orderDetail": {

@@ -54,7 +54,7 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
       })
       return true
     } catch (error: unknown) {
-      toast.error(getPermissionAwareErrorMessage(error, t('orderHeader.times.extendFailed')))
+      toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
       return false
     }
   }

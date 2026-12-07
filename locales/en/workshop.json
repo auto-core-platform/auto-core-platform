@@ -689,12 +689,8 @@
     "fuel": "Fuel",
     "times": {
       "edit": "Change time",
-      "start": "Start",
-      "end": "End",
-      "save": "Save",
       "invalid": "End must be after start",
-      "endOnly": "Running order: only the end can be extended",
-      "extendFailed": "Appointment could not be changed"
+      "endOnly": "Running order: only the end can be extended"
     }
   },
   "orderDetail": {

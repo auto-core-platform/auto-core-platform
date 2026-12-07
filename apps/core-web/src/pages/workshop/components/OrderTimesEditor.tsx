@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { TimeField, isValidTime } from '@/components/ui/time-field'
+import { Input } from '@/components/ui/input'
 import { Pencil } from 'lucide-react'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** Start and end times of the order; a running order keeps its start and only gets a later end. */
 export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['times'] }) {
@@ -23,7 +25,7 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
 
   if (!times.canEdit) return null
 
-  const valid = isValidTime(start) && isValidTime(end) && end > start && (!times.endOnly || end > times.end)
+  const valid = TIME_PATTERN.test(start) && TIME_PATTERN.test(end) && end > start && (!times.endOnly || end > times.end)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -48,12 +50,12 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
         <form className="space-y-3" onSubmit={submit}>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label htmlFor="order-times-start">{t('orderHeader.times.start')}</Label>
-            <TimeField id="order-times-start" value={start} onChange={setStart} disabled={times.endOnly} className="min-h-11" />
+            <Label htmlFor="order-times-start">{t('planner.createSheet.start')}</Label>
+            <Input id="order-times-start" inputMode="numeric" placeholder="HH:mm" maxLength={5} value={start} onChange={(event) => setStart(event.target.value)} disabled={times.endOnly} className="min-h-11" />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="order-times-end">{t('orderHeader.times.end')}</Label>
-            <TimeField id="order-times-end" value={end} onChange={setEnd} className="min-h-11" />
+            <Label htmlFor="order-times-end">{t('planner.createSheet.end')}</Label>
+            <Input id="order-times-end" inputMode="numeric" placeholder="HH:mm" maxLength={5} value={end} onChange={(event) => setEnd(event.target.value)} className="min-h-11" />
           </div>
         </div>
         {times.endOnly && <p className="text-xs text-muted-foreground">{t('orderHeader.times.endOnly')}</p>}
@@ -61,7 +63,7 @@ export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['
           <p className="text-xs text-destructive" role="alert">{t('orderHeader.times.invalid')}</p>
         )}
         <Button type="submit" className="min-h-11 w-full" disabled={!valid || times.pending} data-testid="order-times-save">
-          {t('orderHeader.times.save')}
+          {t('actions.save')}
         </Button>
         </form>
       </PopoverContent>

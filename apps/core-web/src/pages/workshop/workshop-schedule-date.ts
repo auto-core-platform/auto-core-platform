@@ -96,8 +96,3 @@ export function scheduleFromLocalTimes(
   if (end <= start) return null
   return { scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString() }
 }
-
-/** Prolongs a window by whole minutes. */
-export function extendEndByMinutes(endIso: string, minutes: number): string {
-  return new Date(new Date(endIso).getTime() + minutes * 60_000).toISOString()
-}
