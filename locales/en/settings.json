@@ -331,8 +331,7 @@
       "WHOLE_EURO": "Whole euro"
     },
     "zeroMarkup": {
-      "title": "Confirm 0% markup",
-      "description": "The retail price will equal the cost price.",
+      "title": "0% markup: retail price = cost price",
       "confirm": "Save with 0%"
     },
     "toast": {

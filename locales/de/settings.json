@@ -331,8 +331,7 @@
       "WHOLE_EURO": "Voller Euro"
     },
     "zeroMarkup": {
-      "title": "Aufschlag 0 % bestätigen",
-      "description": "Der Verkaufspreis entspricht dann dem Einkaufspreis.",
+      "title": "0 % Aufschlag: Verkaufspreis = Einkaufspreis",
       "confirm": "Mit 0 % speichern"
     },
     "toast": {

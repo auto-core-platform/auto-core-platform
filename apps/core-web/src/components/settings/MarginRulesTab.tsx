@@ -653,7 +653,6 @@ export function MarginRulesTab() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('marginRules.zeroMarkup.title')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('marginRules.zeroMarkup.description')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
