@@ -410,10 +410,16 @@ describe('Workshop capacity week (e2e)', () => {
     expect(week.days[6]).toMatchObject({ isClosed: true, capacityHours: 0 });
   });
 
-  it('lists only active bays of the active site in sort order', async () => {
+  it('lists active bays of the active site plus a retired bay that still carries orders, in sort order (AUT-2136)', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
-    expect(week.bays.map((bay) => bay.name)).toEqual(['Bay 1', 'Bay 2']);
+    expect(week.bays.map((bay) => [bay.name, bay.isActive])).toEqual([
+      ['Bay 1', true],
+      ['Bay 2', true],
+      ['Bay Retired', false],
+    ]);
+    const retired = week.bays[2].days[0].orders.map((o) => o.orderNumber);
+    expect(retired).toEqual(['WO-CAP-6']);
   });
 
   it('sums labor hours per bay and day and reports the free hours left', async () => {
@@ -473,15 +479,15 @@ describe('Workshop capacity week (e2e)', () => {
       'WO-CAP-7',
     ]);
     expect(week.unassigned[1].orders).toEqual([]);
-    // Bay 1 (6.5 h) + unassigned (0.4 h); the retired-bay order stays out.
-    expect(week.days[0].bookedHours).toBe(6.9);
+    // Bay 1 (6.5 h) + retired bay (5 h) + unassigned (0.4 h).
+    expect(week.days[0].bookedHours).toBe(11.9);
     expect(week.days[1].bookedHours).toBe(10);
     expect(
       week.bays.flatMap((bay) => bay.days.flatMap((d) => d.orders)),
     ).not.toContainEqual(expect.objectContaining({ orderNumber: 'WO-CAP-7' }));
   });
 
-  it('leaves out other sites, other tenants, retired bays and finished orders', async () => {
+  it('leaves out other sites, other tenants and finished orders', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
     const serialized = JSON.stringify(week);
 
@@ -490,7 +496,6 @@ describe('Workshop capacity week (e2e)', () => {
     expect(serialized).not.toContain('WO-CAP-SITE2');
     expect(serialized).not.toContain('WO-CAP-TENANT2');
     expect(serialized).not.toContain('WO-CAP-5');
-    expect(serialized).not.toContain('WO-CAP-6');
   });
 
   describe('with a pinned clock', () => {
@@ -532,7 +537,6 @@ describe('Workshop capacity week (e2e)', () => {
       expect(serialized).not.toContain('WO-CAP-SITE2');
       expect(serialized).not.toContain('WO-CAP-TENANT2');
       expect(serialized).not.toContain('WO-CAP-5');
-      expect(serialized).not.toContain('WO-CAP-6');
     });
 
     it('carries an order over to a closed Sunday when that is today', async () => {
