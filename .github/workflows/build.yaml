@@ -325,6 +325,10 @@ jobs:
         run: npm run lint:prisma-tenant --workspace=core-api
 
       - name: Lint backend
+        # Type-aware ESLint (projectService) loads the whole backend TS program and OOMs at the
+        # default ~4 GB Node heap; match the heap the backend test steps already use.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npm run lint --workspace=core-api
 
       - name: Typecheck backend specs
