@@ -4640,6 +4640,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labor/operations/bulk-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LaborController_bulkUpdateRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/categories": {
         parameters: {
             query?: never;
@@ -13669,6 +13685,30 @@ export interface components {
             isActive: boolean;
             /** @description Fitments for this operation */
             fitments?: components["schemas"]["LaborOperationFitmentDto"][];
+        };
+        BulkLaborOperationRateDto: {
+            /** @description New hourly rate (> 0) */
+            hourlyRate: number;
+            /**
+             * Format: uuid
+             * @description Only active operations of this category
+             */
+            categoryId?: string;
+            /** @description Only active operations matching code or description */
+            search?: string;
+            /**
+             * @description When true, only count the affected operations
+             * @default false
+             */
+            dryRun: boolean;
+        };
+        BulkLaborOperationRateResponseDto: {
+            /** @description Operations matched by the filter */
+            count: number;
+            /** @description Operations whose rate differs from the new rate */
+            changedCount: number;
+            /** @description False for a preview */
+            applied: boolean;
         };
         UpdateLaborOperationDto: {
             /** @description Unique operation code */
@@ -26889,6 +26929,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedLaborOperationResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_bulkUpdateRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkLaborOperationRateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkLaborOperationRateResponseDto"];
                 };
             };
         };

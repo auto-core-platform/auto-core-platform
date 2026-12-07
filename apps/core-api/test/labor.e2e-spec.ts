@@ -582,6 +582,79 @@ describe('Labor Module (e2e)', () => {
     });
   });
 
+  // ── bulk hourly rate (AUT-2143) ─────────────────────────────────────────
+
+  describe('POST /api/labor/operations/bulk-rate', () => {
+    const codes = [`${PREFIX}bulk-a`, `${PREFIX}bulk-b`];
+
+    it('previews, applies to active operations only and is 403 for TECH', async () => {
+      const created: string[] = [];
+      for (const [i, code] of codes.entries()) {
+        const res = await request(app.getHttpServer())
+          .post('/api/labor/operations')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ code, description: 'Bulk', standardAw: 1, hourlyRate: 95 })
+          .expect(201);
+        created.push((res.body as { id: string }).id);
+        if (i === 1) {
+          await request(app.getHttpServer())
+            .delete(`/api/labor/operations/${created[i]}`)
+            .set('Authorization', `Bearer ${authToken}`)
+            .expect(200);
+        }
+      }
+      const body = { hourlyRate: 105, search: `${PREFIX}bulk-` };
+
+      const preview = await request(app.getHttpServer())
+        .post('/api/labor/operations/bulk-rate')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...body, dryRun: true })
+        .expect(201);
+      expect(preview.body).toEqual({
+        count: 1,
+        changedCount: 1,
+        applied: false,
+      });
+      const untouched = await prisma.laborOperation.findFirstOrThrow({
+        where: { id: created[0] },
+      });
+      expect(Number(untouched.hourly_rate)).toBe(95);
+
+      await request(app.getHttpServer())
+        .post('/api/labor/operations/bulk-rate')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body)
+        .expect(201);
+      const [active, inactive] = await Promise.all(
+        created.map((id) =>
+          prisma.laborOperation.findFirstOrThrow({ where: { id } }),
+        ),
+      );
+      expect(Number(active.hourly_rate)).toBe(105);
+      expect(Number(inactive.hourly_rate)).toBe(95);
+
+      const techBearer = await createMemberBearer(
+        app.get<PrismaService>(PrismaService),
+        app.get(AuthService),
+        testTenant,
+        'TECH',
+      );
+      await request(app.getHttpServer())
+        .post('/api/labor/operations/bulk-rate')
+        .set('Authorization', techBearer)
+        .send(body)
+        .expect(403);
+    });
+
+    it('rejects a non-positive rate', async () => {
+      await request(app.getHttpServer())
+        .post('/api/labor/operations/bulk-rate')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ hourlyRate: 0 })
+        .expect(400);
+    });
+  });
+
   // ── resolved time and rate (AUT-1175) ───────────────────────────────────
 
   describe('GET /api/labor/operations/:id/resolved', () => {

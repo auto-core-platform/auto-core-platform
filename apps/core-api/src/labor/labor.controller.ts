@@ -24,6 +24,8 @@ import {
   UpdateLaborCategoryDto,
 } from './dto/labor-category.dto.js';
 import {
+  BulkLaborOperationRateDto,
+  BulkLaborOperationRateResponseDto,
   CreateLaborOperationDto,
   LaborOperationResponseDto,
   ListLaborOperationsQueryDto,
@@ -86,6 +88,12 @@ export class LaborController {
   @ApiCreatedResponse({ type: LaborOperationResponseDto })
   createOperation(@Body() dto: CreateLaborOperationDto) {
     return this.laborService.create(dto);
+  }
+
+  @Post('operations/bulk-rate')
+  @ApiOkResponse({ type: BulkLaborOperationRateResponseDto })
+  bulkUpdateRate(@Body() dto: BulkLaborOperationRateDto) {
+    return this.laborService.bulkUpdateRate(dto);
   }
 
   @Patch('operations/:id')

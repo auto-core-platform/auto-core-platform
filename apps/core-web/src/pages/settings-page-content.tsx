@@ -19,6 +19,7 @@ import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
 import { AddBrandDialog } from "@/components/AddBrandDialog"
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
+import { LaborOperationsSection } from "@/components/labor/LaborOperationsSection"
 import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
 import { LaborPackagesSection } from "@/components/labor/LaborPackagesSection"
 import { PageLoader } from "@/components/ui/PageLoader"
@@ -251,6 +252,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "labor": () => (
       <div className="space-y-8">
         <LaborCategoriesTab />
+        <LaborOperationsSection />
         <LaborPriceGroupsSection />
         <LaborPackagesSection />
       </div>
