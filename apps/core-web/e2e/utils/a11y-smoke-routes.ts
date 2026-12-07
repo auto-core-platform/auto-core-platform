@@ -536,6 +536,54 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'receivables',
+    path: A11Y_SMOKE_PATHS_BY_NAME['receivables'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/receivables/summary', {
+        referenceDate: '2026-12-05',
+        totalOutstanding: '700.00',
+        totalOverdue: '700.00',
+        invoiceCount: 1,
+        nonEurInvoiceCount: 0,
+        buckets: [{ bucket: 'DAYS_1_30', invoiceCount: 1, outstanding: '700.00' }],
+      });
+      await mockApi(page, '/api/finance/receivables', {
+        data: [
+          {
+            id: 'rec-a11y-1',
+            invoiceNumber: 'RE-A11Y-1',
+            status: 'ISSUED',
+            invoiceDate: '2026-11-02',
+            dueDate: '2026-11-20',
+            customerId: 'cust-a11y-1',
+            customerName: 'Muster GmbH',
+            customerType: 'COMPANY',
+            legalEntityId: null,
+            legalEntityName: null,
+            siteId: null,
+            siteName: null,
+            currency: 'EUR',
+            gross: '1000.00',
+            credited: '0.00',
+            paid: '300.00',
+            outstanding: '700.00',
+            daysOverdue: 15,
+            bucket: 'DAYS_1_30',
+            lastPaymentDate: null,
+            paymentUnderReview: false,
+            overpayment: false,
+          },
+        ],
+        meta: { nextCursor: null, hasNextPage: false, limit: 50, totalCount: 1 },
+      });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.receivables.title)(page);
+      await expect(page.getByText('RE-A11Y-1').first()).toBeVisible();
+    },
+  },
+  {
     name: 'tyre prepare list',
     path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare list'],
     mock: mockTyrePrepare,

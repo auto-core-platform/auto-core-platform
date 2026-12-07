@@ -25,6 +25,7 @@ describe('mapTenantMember', () => {
       lastName: null,
       role: TenantMemberRole.TECH,
       isActive: false,
+      invitationStatus: null,
       createdAt,
       updatedAt,
     });
