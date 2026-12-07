@@ -49,9 +49,11 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays()): WorkshopCapacityW
       openTime: day.openTime,
       closeTime: day.closeTime,
       capacityHours: day.capacityHours,
+      bookedHours: 0,
       holidayName: null,
     })),
     bays,
+    unassigned: dayDefinitions.map((day) => emptyCell(day.date, 0)),
   }
 }
 
@@ -68,6 +70,8 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-CAP-1',
         plannedLaborHours: 2.5,
+        dayIndex: 1,
+        dayCount: 1,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
         carriedOverFrom: null,
       },
@@ -78,6 +82,8 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-CAP-2',
         plannedLaborHours: 4,
+        dayIndex: 1,
+        dayCount: 1,
         scheduledStartAt: '2026-10-12T08:00:00.000Z',
         carriedOverFrom: null,
       },
@@ -96,6 +102,8 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: null,
         plannedLaborHours: 10,
+        dayIndex: 1,
+        dayCount: 1,
         scheduledStartAt: '2026-10-13T06:00:00.000Z',
         carriedOverFrom: null,
       },
@@ -113,6 +121,8 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-SUN',
         plannedLaborHours: 3,
+        dayIndex: 1,
+        dayCount: 1,
         scheduledStartAt: '2026-10-18T08:00:00.000Z',
         carriedOverFrom: null,
       },
@@ -206,6 +216,48 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(8)
   })
 
+  it('shows a row for orders without a bay and the day total', () => {
+    const week = buildWeek()
+    week.days[0].bookedHours = 6.9
+    week.unassigned[0] = {
+      ...emptyCell('2026-10-12', 0),
+      bookedHours: 0.4,
+      freeHours: 0,
+      orders: [
+        {
+          orderId: 'order-9',
+          orderNumber: 'WO-CAP-9',
+          status: 'INTAKE',
+          occupancyKind: 'BOOKING',
+          plate: 'W-9',
+          plannedLaborHours: 0.4,
+          scheduledStartAt: '2026-10-12T07:00:00.000Z',
+          carriedOverFrom: null,
+          dayIndex: 1,
+          dayCount: 1,
+        },
+      ],
+    }
+    mockCapacity({ data: week })
+    renderPage()
+
+    expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
+      cap.weekGrid.unassigned,
+      'Bay 1',
+      'Bay 2',
+    ])
+    expect(screen.getByRole('link', { name: /WO-CAP-9/ })).toHaveAttribute('href', '/workshop/orders/order-9')
+    expect(
+      screen.getByText(i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formattedHours(6.9) })),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the unassigned row when every order has a bay', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('capacity-unassigned-row')).not.toBeInTheDocument()
+  })
+
   it('shows the free hours per cell and links each order chip to the order', () => {
     renderPage()
 
@@ -214,6 +266,40 @@ describe('WorkshopCapacityPage', () => {
       'href',
       '/workshop/orders/order-1',
     )
+  })
+
+  it('shows a multi-day order as a chip with its day marker on every occupied day', () => {
+    const bays = buildBays()
+    const multiDay = (date: string, dayIndex: number) => ({
+      ...emptyCell(date, 9.5),
+      bookedHours: 4.67,
+      freeHours: 4.83,
+      orders: [
+        {
+          orderId: 'order-multi',
+          orderNumber: 'WO-MULTI',
+          status: 'IN_PROGRESS' as const,
+          occupancyKind: 'BOOKING' as const,
+          plate: 'W-MULTI',
+          plannedLaborHours: 4.67,
+          dayIndex,
+          dayCount: 3,
+          scheduledStartAt: '2026-10-12T08:00:00.000Z',
+          carriedOverFrom: null,
+        },
+      ],
+    })
+    bays[1].days = bays[1].days.map((cell, index) =>
+      index >= 3 && index <= 5 ? multiDay(cell.date, index - 2) : cell,
+    )
+    mockCapacity({ data: buildWeek(bays) })
+    renderPage()
+
+    const chips = screen.getAllByRole('link', { name: /WO-MULTI/ })
+    expect(chips).toHaveLength(3)
+    expect(chips[0]).toHaveTextContent(i18n.t('capacity.chip.day', { ns: 'workshop', index: 1, count: 3 }))
+    expect(chips[2]).toHaveTextContent(i18n.t('capacity.chip.day', { ns: 'workshop', index: 3, count: 3 }))
+    expect(screen.getByRole('link', { name: /WO-CAP-1/ })).not.toHaveTextContent(/\d\/\d/)
   })
 
   it('highlights cells where planned hours exceed the working day', () => {
@@ -276,6 +362,8 @@ describe('WorkshopCapacityPage', () => {
                       occupancyKind: 'BOOKING' as const,
                       plate: 'W-LATE',
                       plannedLaborHours: 2,
+                      dayIndex: 1,
+                      dayCount: 1,
                       scheduledStartAt: '2026-10-12T06:00:00.000Z',
                       carriedOverFrom: '2026-10-12',
                     },
@@ -286,6 +374,8 @@ describe('WorkshopCapacityPage', () => {
                       occupancyKind: 'BOOKING' as const,
                       plate: 'W-BUSY',
                       plannedLaborHours: 3,
+                      dayIndex: 1,
+                      dayCount: 1,
                       scheduledStartAt: '2026-10-05T06:00:00.000Z',
                       carriedOverFrom: '2026-10-05',
                     },

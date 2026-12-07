@@ -10,8 +10,9 @@ import {
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildUnassignedCells,
   CAPACITY_DAY_COUNT,
-  toCapacityOrderRow,
+  toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import {
@@ -94,9 +95,13 @@ export class WorkshopCapacityService {
           tenant_id: tenantId,
           site_id: siteId,
           status: { in: ACTIVE_STATUSES },
-          bay_id: { not: null },
           OR: [
             { scheduled_start_at: plannedStartFilter },
+            // Multi-day orders that began earlier and still run into the week.
+            {
+              scheduled_start_at: { lt: from },
+              scheduled_end_at: { gt: from },
+            },
             { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
           ],
         },
@@ -106,6 +111,7 @@ export class WorkshopCapacityService {
           status: true,
           bay_id: true,
           scheduled_start_at: true,
+          scheduled_end_at: true,
           vehicle: { select: { plate: true } },
           tasks: {
             where: { tenant_id: tenantId },
@@ -127,17 +133,24 @@ export class WorkshopCapacityService {
       date,
       hours: effectiveHours(date, holidays, settings.openingHours),
     }));
-    const week = { timezone, today, dates };
-    const orderRows = orders.flatMap((order) => {
-      const row = toCapacityOrderRow(order, week);
-      return row ? [row] : [];
-    });
+    const week = {
+      timezone,
+      today,
+      dates,
+      hoursFor: (date: string) =>
+        effectiveHours(date, holidays, settings.openingHours),
+    };
+    const activeBayIds = new Set(bays.map((bay) => bay.id));
+    // Orders on a retired bay are neither on a bay row nor unassigned: skip.
+    const orderRows = orders
+      .flatMap((order) => toCapacityOrderRows(order, week))
+      .filter((row) => row.bayId === null || activeBayIds.has(row.bayId));
 
     return {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs),
+      days: buildCapacityDays(dayInputs, orderRows),
       bays: buildCapacityBays({
         bays: bays.map((bay) => ({
           id: bay.id,
@@ -147,6 +160,7 @@ export class WorkshopCapacityService {
         days: dayInputs,
         orders: orderRows,
       }),
+      unassigned: buildUnassignedCells({ days: dayInputs, orders: orderRows }),
     };
   }
 }

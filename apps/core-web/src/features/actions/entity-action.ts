@@ -125,6 +125,7 @@ export const ENTITY_ACTION_IDS = {
   stockTransferReceive: 'stockTransfer.receive',
   stockTransferReturn: 'stockTransfer.return',
   legacyOpenItemsExportCsv: 'legacyOpenItems.exportCsv',
+  receivablesExportCsv: 'receivables.exportCsv',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',

@@ -10966,6 +10966,11 @@ export interface components {
             closeTime?: string | null;
             /** @example 9.5 */
             capacityHours: number;
+            /**
+             * @description Planned hours of all active orders that day, including orders without a bay.
+             * @example 6.5
+             */
+            bookedHours: number;
             holidayName?: string | null;
         };
         WorkshopCapacityOrderDto: {
@@ -10977,10 +10982,20 @@ export interface components {
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
             /**
-             * @description Sum of LABOR line quantities (hours).
+             * @description This day's share of the order's LABOR hours.
              * @example 2.5
              */
             plannedLaborHours: number;
+            /**
+             * @description 1-based position among the days the order occupies.
+             * @example 2
+             */
+            dayIndex: number;
+            /**
+             * @description Days the order occupies; hours are spread over them.
+             * @example 3
+             */
+            dayCount: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
             /**
@@ -11019,6 +11034,8 @@ export interface components {
             weekStart: string;
             days: components["schemas"]["WorkshopCapacityDayDto"][];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
+            /** @description Active orders without a bay, one cell per day (no capacity of their own). */
+            unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
             vin: string;
@@ -11032,6 +11049,7 @@ export interface components {
             lastName?: string;
             email?: string;
             phone?: string;
+            confirmOwnerChange?: boolean;
         };
         VehicleListItemDto: {
             /**
@@ -11712,6 +11730,11 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
+            /**
+             * Format: date
+             * @description Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.
+             */
+            effective_to: string;
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";

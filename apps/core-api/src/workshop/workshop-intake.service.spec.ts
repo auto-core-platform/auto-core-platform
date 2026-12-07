@@ -124,6 +124,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
 
     await service.register({
+      confirmOwnerChange: true,
       customerId: 'c-1',
       vin: 'VIN-1',
       plate: 'NEW-1',
@@ -186,7 +187,9 @@ describe('WorkshopIntakeService', () => {
 
   it('does not expose identity resolution state from a registered vehicle response', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
-    mockPrisma.vehicle.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.vehicle.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
     mockPrisma.vehicle.create.mockResolvedValue({
       id: 'v-1',
       vin: 'VIN-1',
@@ -233,6 +236,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
 
     await service.register({
+      confirmOwnerChange: true,
       customerId: 'c-1',
       vin: 'VIN-1',
       plate: 'PL-1',
@@ -263,6 +267,7 @@ describe('WorkshopIntakeService', () => {
 
     await expect(
       service.register({
+        confirmOwnerChange: true,
         customerId: 'c-1',
         vin: 'VIN-1',
         plate: 'NEW-1',
@@ -292,7 +297,9 @@ describe('WorkshopIntakeService', () => {
 
   it('canonicalizes the VIN when looking up and creating a registered vehicle', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
-    mockPrisma.vehicle.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.vehicle.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
     mockPrisma.vehicle.create.mockResolvedValue({
       id: 'v-1',
       vin: 'VF1ABC123',
