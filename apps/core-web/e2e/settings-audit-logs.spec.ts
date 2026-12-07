@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
@@ -64,6 +65,8 @@ async function installApi(page: Page, requests: URL[]) {
       }),
     )
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/tenant-members(\?.*)?$/, (route) =>
     route.fulfill(
       json({
@@ -86,6 +89,7 @@ for (const width of [375, 1280] as const) {
     test.use({ viewport: { width, height: 900 } })
 
     test('last page shows the oldest entry and the page count matches meta.total', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const requests: URL[] = []
       await installApi(page, requests)
       await new AutoCorePage(page, '').navigate('/settings/audit-logs?page=10')
@@ -94,10 +98,13 @@ for (const width of [375, 1280] as const) {
       await expect(page.getByText(new RegExp(`${deCommon.dataTable.page}\\s*10\\s*${deCommon.dataTable.of}\\s*10`))).toBeVisible()
       expect(requests.at(-1)?.searchParams.get('page')).toBe('10')
       await expectNoPageScroll(page)
-      await testInfo.attach(`audit-logs-last-page-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await oldestEntry(page).scrollIntoViewIfNeeded()
+      await page.screenshot({ fullPage: true }).then((body) => testInfo.attach(`audit-logs-last-page-de-${width}`, { body, contentType: 'image/png' }))
+      expect(errors).toEqual([])
     })
 
     test('search is sent to the server and finds an entry beyond the first 100', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const requests: URL[] = []
       await installApi(page, requests)
       await new AutoCorePage(page, '').navigate('/settings/audit-logs')
@@ -107,9 +114,11 @@ for (const width of [375, 1280] as const) {
       await expect.poll(() => requests.some((url) => url.searchParams.get('search') === 'RE-2026-0007')).toBe(true)
       await expect(page).toHaveURL(/search=RE-2026-0007/)
       await testInfo.attach(`audit-logs-search-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
     })
 
     test('actor and period filters narrow the list server-side and live in the URL', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const requests: URL[] = []
       await installApi(page, requests)
       await new AutoCorePage(page, '').navigate('/settings/audit-logs?filter_actor=user-anna&filter_from=2026-11-19&filter_to=2026-11-20')
@@ -124,6 +133,7 @@ for (const width of [375, 1280] as const) {
 
       await page.getByRole('button', { name: deSettings.auditLogs.filters.clearRange }).click()
       await expect(page).not.toHaveURL(/filter_from/)
+      expect(errors).toEqual([])
     })
 
     test('no match shows the empty state', async ({ page }, testInfo) => {

@@ -79,6 +79,7 @@ vi.mock('@/components/data-table/DataTable', () => ({
 
 describe('AuditLogsTab', () => {
   afterEach(() => {
+    vi.useRealTimers()
     cleanup()
   })
 
@@ -133,13 +134,18 @@ describe('AuditLogsTab', () => {
   })
 
   it('offers the quick ranges and the team members as actors', async () => {
+    // 23:30 UTC is already the next day in Vienna.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T23:30:00.000Z') })
     renderAt('/settings/audit-logs')
 
     fireEvent.click(screen.getByRole('button', { name: deSettings.auditLogs.filters.presets.today }))
     await waitFor(() => {
-      const lastCall = useAuditLogsMock.mock.calls.at(-1)?.[0] as { startDate?: string; endDate?: string }
-      expect(lastCall.startDate).toBeDefined()
-      expect(lastCall.endDate).toBeDefined()
+      expect(useAuditLogsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          startDate: '2026-11-15T23:00:00.000Z',
+          endDate: '2026-11-16T22:59:59.999Z',
+        }),
+      )
     })
     expect(screen.getByRole('button', { name: deSettings.auditLogs.filters.clearRange })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: deSettings.auditLogs.filters.actor })).toBeInTheDocument()
