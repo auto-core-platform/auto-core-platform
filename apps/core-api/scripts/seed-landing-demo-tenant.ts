@@ -13,6 +13,8 @@ import {
 } from '../src/prisma/fixtures/index.js';
 import { DEFAULT_WORKSHOP_DEMO_SELLER_FIELDS } from '../src/prisma/fixtures/demo-legal-entity-seller.fixture.js';
 import { loadSeedMasterCopy } from '../src/prisma/fixtures/seed-master-copy.js';
+import { acquireTenantAuthorizationLock } from '../src/permissions/authorization-lock.js';
+import { syncActivatedMemberShadow } from '../src/permissions/shadow-roles.js';
 import { advanceScopeEpoch } from '../src/auth/scope-epoch.js';
 
 const DEMO_TENANT_SLUG =
@@ -80,6 +82,7 @@ async function seedLandingDemoEnglishUser(tenantId: string, siteId: string) {
   });
 
   await prisma.$transaction(async (tx) => {
+    await acquireTenantAuthorizationLock(tx, tenantId);
     await tx.tenantMember.upsert({
       where: {
         tenant_id_user_id: { tenant_id: tenantId, user_id: user.id },
@@ -97,6 +100,7 @@ async function seedLandingDemoEnglishUser(tenantId: string, siteId: string) {
       tenantId,
       userId: user.id,
     });
+    await syncActivatedMemberShadow(tx, tenantId, user.id);
   });
 
   await prisma.$transaction(async (tx) => {

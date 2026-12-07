@@ -14,6 +14,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
+import { InventoryCountCostService } from './inventory-count-cost.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   onHandAtLedgerSeq,
@@ -74,6 +75,18 @@ function alreadyBookedByOtherCount(
   );
 }
 
+/** Booking needs an average or last purchase cost, like a manual correction: without one the line is blocked. */
+function noValuationBasis(
+  countNumber: string,
+  blocked: readonly CountPostingBlockedLine[],
+): UnprocessableEntityException {
+  return blockedPosting(
+    'INVENTORY_COUNT_POSTING_NO_VALUATION',
+    `Posting ${countNumber} needs an average or last purchase cost for:`,
+    blocked,
+  );
+}
+
 /** A site-wide count posts hundreds of lines in one transaction. */
 const POSTING_TRANSACTION_OPTIONS = {
   maxWait: 10_000,
@@ -119,6 +132,8 @@ export class InventoryCountPostingService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(InventoryValuationService)
     private readonly valuation: InventoryValuationService,
+    @Inject(InventoryCountCostService)
+    private readonly costs: InventoryCountCostService,
   ) {}
 
   /**
@@ -158,16 +173,39 @@ export class InventoryCountPostingService {
       if (plan.blocked.length > 0) {
         throw blockedBelowReserved(count.count_number, plan.blocked);
       }
+      const costs = await this.costs.resolve(
+        tx,
+        tenantId,
+        count.site_id,
+        plan.rows.map((row) => row.itemId),
+      );
+      const unvalued = plan.rows.filter((row) => !costs.has(row.itemId));
+      if (unvalued.length > 0) {
+        const inputById = new Map(inputs.map((input) => [input.lineId, input]));
+        throw noValuationBasis(
+          count.count_number,
+          unvalued.map((row) => ({
+            lineId: row.lineId,
+            sku: inputById.get(row.lineId)?.sku ?? '',
+            locationCode: inputById.get(row.lineId)?.locationCode ?? '',
+          })),
+        );
+      }
       await this.ledger.recordTransactions(
-        plan.rows.map((row) => ({
-          itemId: row.itemId,
-          locationId: row.locationId,
-          quantity: row.difference,
-          type: TransactionType.ADJUSTMENT,
-          referenceId: count.count_number,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          createdByUserId: userId,
-        })),
+        plan.rows.map((row) => {
+          const cost = costs.get(row.itemId)!;
+          return {
+            itemId: row.itemId,
+            locationId: row.locationId,
+            quantity: row.difference,
+            type: TransactionType.ADJUSTMENT,
+            referenceId: count.count_number,
+            reason: StockAdjustmentReason.INVENTORY_COUNT,
+            costBasis: cost.unitCost,
+            valueSource: cost.valueSource,
+            createdByUserId: userId,
+          };
+        }),
         tx,
       );
       await this.audit.recordTenantMutation(
@@ -187,8 +225,8 @@ export class InventoryCountPostingService {
   }
 
   /**
-   * Read-only posting plan: what posting would book now, without locks or
-   * writes. Same plan code as `post`, so dialog and booking cannot diverge.
+   * Read-only posting plan: what posting would book now, valued at the cost it
+   * would be booked at (average, else last EK), without locks or writes. Same plan code as `post`, so dialog and booking cannot diverge.
    */
   async preview(
     access: CountAccess,
@@ -212,11 +250,16 @@ export class InventoryCountPostingService {
       siteId,
       false,
     );
-    const costByLine = new Map(inputs.map((i) => [i.lineId, i.unitCost]));
     const { rows } = planInventoryCountPosting(inputs);
+    const costs = await this.costs.resolve(
+      this.prisma,
+      tenantId,
+      siteId,
+      rows.map((row) => row.itemId),
+    );
     const totalValue = rows.reduce(
       (sum, row) =>
-        sum.add(row.difference.mul(costByLine.get(row.lineId) ?? 0)),
+        sum.add(row.difference.mul(costs.get(row.itemId)?.unitCost ?? 0)),
       new Decimal(0),
     );
     return { positionCount: rows.length, totalValue };
@@ -374,7 +417,7 @@ export class InventoryCountPostingService {
         counted_qty: { not: null },
       },
       include: {
-        catalog_item: { select: { sku: true, cost_price: true } },
+        catalog_item: { select: { sku: true } },
         location: { select: { code: true } },
         entries: {
           orderBy: [{ counted_at: 'desc' }, { createdAt: 'desc' }],
@@ -463,7 +506,6 @@ export class InventoryCountPostingService {
         locationId: line.location_id,
         sku: line.catalog_item.sku,
         locationCode: line.location.code,
-        unitCost: line.catalog_item.cost_price,
         countedQty: latest.quantity,
         onHandAtCount: onHandAtLedgerSeq(
           currentOnHand,

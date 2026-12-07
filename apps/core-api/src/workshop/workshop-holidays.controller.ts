@@ -26,12 +26,20 @@ import {
   WorkshopHolidayDto,
   WorkshopHolidayListResponseDto,
 } from './dto/workshop-holiday.dto.js';
+import {
+  CalendarImpactRequestDto,
+  CalendarImpactResponseDto,
+} from './dto/workshop-calendar-impact.dto.js';
+import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 
 @ApiTags('Workshop')
 @Controller('workshop/holidays')
 export class WorkshopHolidayController {
-  constructor(private readonly holidayService: WorkshopHolidayService) {}
+  constructor(
+    private readonly holidayService: WorkshopHolidayService,
+    private readonly calendarImpactService: WorkshopCalendarImpactService,
+  ) {}
 
   @Get()
   @ApiOperation({ operationId: 'WorkshopController_listHolidays' })
@@ -45,6 +53,14 @@ export class WorkshopHolidayController {
   @ApiCreatedResponse({ type: WorkshopHolidayDto })
   createHoliday(@Body() dto: CreateWorkshopHolidayDto) {
     return this.holidayService.createHoliday(dto);
+  }
+
+  @Post('impact')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'WorkshopController_previewCalendarImpact' })
+  @ApiOkResponse({ type: CalendarImpactResponseDto })
+  previewCalendarImpact(@Body() dto: CalendarImpactRequestDto) {
+    return this.calendarImpactService.check(dto);
   }
 
   @Post('import')

@@ -10,11 +10,11 @@ import {
   useEnableWebhookEndpoint,
   useTestPingWebhookEndpoint,
   useWebhookEndpoints,
+  useWebhookEventTypes,
 } from '@/api/webhook-endpoints'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
-import { parseEventTypes } from './webhook-endpoint-form'
 import {
   WEBHOOK_BUTTON_CLASS,
   WebhookConfirmDialog,
@@ -25,7 +25,7 @@ import {
   type WebhookFormValues,
 } from './webhook-settings-parts'
 
-const EMPTY_FORM: WebhookFormValues = { name: '', url: '', events: '' }
+const EMPTY_FORM: WebhookFormValues = { name: '', url: '', events: [] }
 
 /**
  * Settings tab for webhook endpoints (AUT-1158). OWNER and ADMIN see it while public_api_write is on. The signing
@@ -34,6 +34,7 @@ const EMPTY_FORM: WebhookFormValues = { name: '', url: '', events: '' }
 export function WebhooksSettingsTab() {
   const { t } = useTranslation('settings')
   const { data, error, isLoading, refetch } = useWebhookEndpoints()
+  const eventTypes = useWebhookEventTypes()
   const createMutation = useCreateWebhookEndpoint()
   const rotateMutation = useRotateWebhookEndpoint()
   const revokeMutation = useRevokeWebhookEndpoint()
@@ -59,7 +60,7 @@ export function WebhooksSettingsTab() {
       const created = await createMutation.mutateAsync({
         name: form.name.trim(),
         url: form.url.trim(),
-        eventTypes: parseEventTypes(form.events),
+        eventTypes: form.events,
       })
       createMutation.reset()
       setCreateOpen(false)
@@ -169,6 +170,8 @@ export function WebhooksSettingsTab() {
         values={form}
         error={formError}
         pending={createMutation.isPending}
+        eventCatalog={eventTypes.data?.data.map((entry) => entry.type) ?? []}
+        eventCatalogFailed={eventTypes.isError}
         onChange={setForm}
         onOpenChange={setCreateOpen}
         onSubmit={handleCreate}
