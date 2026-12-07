@@ -242,7 +242,11 @@ test.describe("AUT-1188: scanner settings", () => {
 
     await page.getByRole("button", { name: S.infoLabel }).click();
     await expect(page.getByText(S.infoAvv)).toBeVisible();
-    await expect(page.getByText(S.infoEndpoint)).toBeVisible();
+    const endpoint = page.getByLabel(S.endpointLabel);
+    await expect(endpoint).toBeVisible();
+    const endpointValue = await endpoint.inputValue();
+    expect(endpointValue).toMatch(/^https?:\/\/[^<>]+\/api\/integrations\/autoscan\/soap$/);
+    await expect(page.getByRole("button", { name: `${S.actions.copy} ${S.endpointLabel}` })).toBeVisible();
     await testInfo.attach("scanner-avv-hint-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 

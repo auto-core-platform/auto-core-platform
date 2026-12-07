@@ -6,11 +6,12 @@ import type { ScannerSecrets } from '@/api/scanner-integrations'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { scannerEndpointUrl } from '@/components/settings/scanner/scanner-endpoint'
 import { Label } from '@/components/ui/label'
 
 type SecretFieldProps = { id: string; label: string; value: string }
 
-function SecretField({ id, label, value }: SecretFieldProps) {
+export function SecretField({ id, label, value }: SecretFieldProps) {
   const { t } = useTranslation('settings')
   const copy = async () => {
     try {
@@ -44,6 +45,7 @@ export function ScannerSecretsDialog({ secrets, onClose }: ScannerSecretsDialogP
         <DialogHeader>
           <DialogTitle>{t('scanner.secretsDialog.title')}</DialogTitle>
         </DialogHeader>
+        <SecretField id='scanner-secret-endpoint' label={t('scanner.endpointLabel')} value={scannerEndpointUrl()} />
         <SecretField id='scanner-secret-username' label={t('scanner.secretsDialog.username')} value={secrets?.basicUsername ?? ''} />
         <SecretField id='scanner-secret-key' label={t('scanner.secretsDialog.accessKey')} value={secrets?.accessKey ?? ''} />
         <SecretField id='scanner-secret-token' label={t('scanner.secretsDialog.token')} value={secrets?.authenticationToken ?? ''} />
