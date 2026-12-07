@@ -47,9 +47,9 @@ describe('UI audit tyre sets (AUT-2110)', () => {
     ['UIA-RS-04', ['GOOD']],
   ])('evaluates %s worst status to one of %j', (key, allowed) => {
     const order = ['GOOD', 'RECOMMENDED', 'URGENT'];
-    const worst = statusOf(key).reduce((a, b) =>
-      order.indexOf(b) > order.indexOf(a) ? b : a,
-    );
+    const worst = statusOf(key)
+      .filter((status): status is NonNullable<typeof status> => !!status)
+      .reduce((a, b) => (order.indexOf(b) > order.indexOf(a) ? b : a));
     expect(allowed).toContain(worst);
   });
 
