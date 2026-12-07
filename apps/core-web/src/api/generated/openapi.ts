@@ -10196,6 +10196,7 @@ export interface components {
         };
         CreateRevenueGroupDto: {
             name: string;
+            /** @example 20 */
             tax_rate: number;
             account_number: string;
             is_default?: boolean;

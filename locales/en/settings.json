@@ -138,7 +138,11 @@
       "accountPlaceholder": "4000",
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
-      "create": "Create Group"
+      "create": "Create Group",
+      "taxRateOther": "Other rate…",
+      "taxRateCustom": "Custom rate (%)",
+      "taxRateConfirm": "Confirm non-standard rate",
+      "taxRateError": "Rate between 0 and 100, up to 2 decimals."
     },
     "toast": {
       "created": "Revenue group created",
@@ -149,7 +153,8 @@
       "taxRate": "Tax Rate",
       "accountNumber": "Account Number",
       "default": "Default",
-      "defaultBadge": "Default"
+      "defaultBadge": "Default",
+      "invalidRate": "Invalid rate"
     }
   },
   "brands": {

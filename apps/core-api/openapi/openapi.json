@@ -33602,7 +33602,10 @@
             "type": "string"
           },
           "tax_rate": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 20
           },
           "account_number": {
             "type": "string"

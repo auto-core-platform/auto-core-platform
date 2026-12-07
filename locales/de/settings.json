@@ -138,7 +138,11 @@
       "accountPlaceholder": "4000",
       "defaultCheckbox": "Als Standard für neue Artikel setzen",
       "creating": "Wird angelegt…",
-      "create": "Gruppe anlegen"
+      "create": "Gruppe anlegen",
+      "taxRateOther": "Anderer Satz …",
+      "taxRateCustom": "Eigener Satz (%)",
+      "taxRateConfirm": "Abweichenden Satz bestätigen",
+      "taxRateError": "Satz zwischen 0 und 100, höchstens 2 Nachkommastellen."
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
@@ -149,7 +153,8 @@
       "taxRate": "Steuersatz",
       "accountNumber": "Kontonummer",
       "default": "Standard",
-      "defaultBadge": "Standard"
+      "defaultBadge": "Standard",
+      "invalidRate": "Ungültiger Satz"
     }
   },
   "brands": {
