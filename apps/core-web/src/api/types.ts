@@ -102,6 +102,7 @@ export type WorkshopOrder = Omit<
 
 export type WorkshopPickLineItemPayload =
     OpenApiSchemas['PickWorkshopPartsLineDto']
+export type WorkshopPartRequest = OpenApiSchemas['WorkshopPartRequestDto']
 export type WorkshopPickPartsPayload = OpenApiSchemas['PickWorkshopPartsDto']
 export type WorkshopPickPartsResponse =
     OpenApiSchemas['PickWorkshopPartsResponseDto']
