@@ -77,6 +77,12 @@ export class WorkshopKpiPartsTurnoverDto {
 export class WorkshopKpiReportMetaDto {
   @ApiProperty({ format: 'date' }) from!: string;
   @ApiProperty({ format: 'date' }) to!: string;
+  @ApiProperty({
+    format: 'date',
+    description:
+      'Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future.',
+  })
+  effective_to!: string;
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
   @ApiProperty() unassigned_mechanic_count!: number;

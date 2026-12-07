@@ -1,0 +1,81 @@
+import type { components } from '@/api/generated/openapi'
+
+export type ReceivableBucket = components['schemas']['ReceivableBucket']
+
+export const RECEIVABLE_BUCKETS: readonly ReceivableBucket[] = [
+  'NOT_DUE',
+  'DAYS_1_30',
+  'DAYS_31_60',
+  'DAYS_61_90',
+  'DAYS_91_PLUS',
+]
+
+export type ReceivablesTab = 'invoices' | 'customers'
+
+/** Filter of both tabs, header figures and CSV. Every field mirrors one API query parameter. */
+export type ReceivablesFilter = {
+  bucket?: ReceivableBucket
+  overdueOnly?: boolean
+  minOutstanding?: string
+  dueFrom?: string
+  dueTo?: string
+  customerType?: 'PRIVATE' | 'COMPANY'
+  customerId?: string
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Reads the filter from the URL; a hand-edited value the API would refuse is dropped. */
+export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilter {
+  const bucket = params.get('bucket')
+  const customerType = params.get('customerType')
+  const minOutstanding = params.get('minOutstanding')
+  const dueFrom = params.get('dueFrom')
+  const dueTo = params.get('dueTo')
+  const customerId = params.get('customerId')
+  return {
+    bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
+    overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
+    minOutstanding: minOutstanding && AMOUNT.test(minOutstanding) ? minOutstanding : undefined,
+    dueFrom: dueFrom && DAY.test(dueFrom) ? dueFrom : undefined,
+    dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
+    customerType: customerType === 'PRIVATE' || customerType === 'COMPANY' ? customerType : undefined,
+    customerId: customerId && UUID.test(customerId) ? customerId : undefined,
+  }
+}
+
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId'] as const
+
+/** Writes the filter into the URL, keeping every other parameter (tab, sort). */
+export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
+  const next = new URLSearchParams(params)
+  for (const key of FILTER_KEYS) next.delete(key)
+  for (const key of FILTER_KEYS) {
+    const value = filter[key]
+    if (value !== undefined && value !== '' && value !== false) next.set(key, String(value))
+  }
+  return next
+}
+
+export function hasReceivablesFilter(filter: ReceivablesFilter): boolean {
+  return FILTER_KEYS.some((key) => filter[key] !== undefined)
+}
+
+export function parseReceivablesTab(params: URLSearchParams): ReceivablesTab {
+  return params.get('tab') === 'customers' ? 'customers' : 'invoices'
+}
+
+/** Query string of the API for the filter (no cursor, no sort). */
+export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchParams {
+  const search = new URLSearchParams()
+  if (filter.bucket) search.set('bucket', filter.bucket)
+  if (filter.overdueOnly) search.set('overdueOnly', 'true')
+  if (filter.minOutstanding) search.set('minOutstanding', filter.minOutstanding)
+  if (filter.dueFrom) search.set('dueFrom', filter.dueFrom)
+  if (filter.dueTo) search.set('dueTo', filter.dueTo)
+  if (filter.customerType) search.set('customerType', filter.customerType)
+  if (filter.customerId) search.set('customerId', filter.customerId)
+  return search
+}

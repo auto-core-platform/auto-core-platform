@@ -15,7 +15,7 @@ import type { Request } from 'express';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { SuperAdminGuard } from '../auth/super-admin.guard.js';
 import { AllowPlatformAdmin } from '../common/decorators/allow-platform-admin.decorator.js';
-import { TenantMemberResponseDto } from '../tenant-member/dto/tenant-member.dto.js';
+import { TenantMemberInviteResponseDto } from '../tenant-member/dto/tenant-member.dto.js';
 import {
   CreatePlatformTenantDto,
   InvitePlatformTenantAdminDto,
@@ -46,7 +46,7 @@ export class PlatformAdminController {
   }
 
   @Post(':id/members/invite')
-  @ApiCreatedResponse({ type: TenantMemberResponseDto })
+  @ApiCreatedResponse({ type: TenantMemberInviteResponseDto })
   inviteAdmin(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: InvitePlatformTenantAdminDto,

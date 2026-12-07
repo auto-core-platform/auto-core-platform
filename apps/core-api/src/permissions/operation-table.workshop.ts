@@ -483,6 +483,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'business_state'],
   ),
+  'LoanerBookingsController.returnCostPreview': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['employee_identity', 'business_state'],
+  ),
   'RegistrationIntakeController.create': op(
     'registration_intake.create',
     BACK_OFFICE,
