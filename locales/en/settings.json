@@ -863,6 +863,56 @@
         "yearToBeforeFrom": "Year To must be greater than or equal to Year From"
       }
     },
+    "workValues": {
+      "title": "Labor values",
+      "add": "Add",
+      "addTitle": "Add labor value",
+      "editTitle": "Edit labor value",
+      "code": "Code",
+      "text": "Description",
+      "aw": "AW",
+      "rate": "Hourly rate (€)",
+      "category": "Category",
+      "noCategory": "No category",
+      "allCategories": "All categories",
+      "active": "Active",
+      "inactive": "Inactive",
+      "showInactive": "Show inactive",
+      "save": "Save",
+      "cancel": "Cancel",
+      "retry": "Try again",
+      "empty": "No labor values",
+      "searchAria": "Search labor values",
+      "searchPlaceholder": "Code or text",
+      "awValue": "{{aw}} AW",
+      "editAria": "Edit labor value {{code}}",
+      "prev": "Back",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{last}}",
+      "errors": {
+        "code": "Enter a code",
+        "description": "Enter a description",
+        "aw": "Enter AW of 0 or more",
+        "rate": "Enter a rate above 0",
+        "duplicate": "Code already in use"
+      },
+      "bulk": {
+        "open": "Change hourly rate",
+        "title": "Change hourly rate",
+        "rate": "New hourly rate (€)",
+        "preview": "{{count}} items, {{changed}} change to {{rate}}",
+        "apply": "Apply",
+        "applied": "Hourly rate changed",
+        "note": "Active values in the filter only. Existing order lines keep their rate.",
+        "noteAria": "Note on bulk change"
+      },
+      "toast": {
+        "saved": "Labor value saved",
+        "saveFailed": "Labor value not saved",
+        "loadFailed": "Labor values not loaded",
+        "bulkFailed": "Hourly rate not changed"
+      }
+    },
     "priceGroups": {
       "title": "Price groups",
       "add": "Add",
@@ -1065,7 +1115,15 @@
       "updateNameFailed": "Failed to update bay name",
       "updateStatusFailed": "Failed to update bay status",
       "sortOrderUpdated": "Bay sort order updated",
-      "updateSortOrderFailed": "Failed to update bay sort order"
+      "updateSortOrderFailed": "Failed to update bay sort order",
+      "impactFailed": "Could not check bookings"
+    },
+    "deactivate": {
+      "title": "Deactivate bay?",
+      "openOrders_one": "{{count}} open order on {{name}}. Reschedule first?",
+      "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
+      "plannerLink": "Open planner",
+      "confirm": "Deactivate anyway"
     }
   },
   "team": {

@@ -204,6 +204,9 @@ vi.mock('@/components/AddBrandDialog', () => ({
   ),
 }))
 
+vi.mock('@/components/labor/LaborOperationsSection', () => ({
+  LaborOperationsSection: () => null,
+}))
 vi.mock('@/components/labor/LaborPriceGroupsSection', () => ({
   LaborPriceGroupsSection: () => null,
 }))

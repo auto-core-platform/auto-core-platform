@@ -3279,6 +3279,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/not-picked-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_notPickedUp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}": {
         parameters: {
             query?: never;
@@ -3690,6 +3706,23 @@ export interface paths {
         };
         /** List invoiced vehicle margins for a date period */
         get: operations["VehicleStockController_marginReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the Gewährleistung-due list (ADR-0035) */
+        get: operations["VehicleStockController_gewaehrleistungDueCappedCount"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4650,6 +4683,22 @@ export interface paths {
         get: operations["LaborController_getResolvedOperation"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/operations/bulk-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LaborController_bulkUpdateRate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5789,6 +5838,22 @@ export interface paths {
         patch: operations["BayController_update"];
         trace?: never;
     };
+    "/api/bays/{id}/deactivation-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BayController_getDeactivationImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/permissions": {
         parameters: {
             query?: never;
@@ -6057,6 +6122,23 @@ export interface paths {
         put?: never;
         /** Complete counting (COUNTING to COMPLETED) */
         post: operations["InventoryCountController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send lines back for a recount (COMPLETED to COUNTING, entries are kept) */
+        post: operations["InventoryCountController_requestRecount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10969,6 +11051,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
         };
         PlannerHolidayDto: {
             /** @example 2026-10-26 */
@@ -11135,6 +11218,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         WorkshopCapacityWeekDto: {
@@ -12793,6 +12877,43 @@ export interface components {
             cost_basis_average: string | null;
             days_to_sell_average: string | null;
         };
+        GewaehrleistungDueVehicleDto: {
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            vin: string | null;
+            plate: string | null;
+        };
+        GewaehrleistungDueCustomerDto: {
+            id: string;
+            first_name: string | null;
+            last_name: string | null;
+            company_name: string | null;
+        };
+        GewaehrleistungDueListItemDto: {
+            id: string;
+            sale_number: string;
+            vehicle_id: string;
+            customer_id: string;
+            /** Format: date */
+            handed_over_at: string | null;
+            /** Format: date */
+            gewaehrleistung_ends_on: string;
+            /** Format: date */
+            presumption_ends_on: string | null;
+            gewaehrleistung_rule_version: string | null;
+            vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
+            customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+        };
+        GewaehrleistungDueListResponseDto: {
+            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        GewaehrleistungDueCursorPageResponseDto: {
+            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         VehicleStockAgeReportRowDto: {
             id: string;
             make: string;
@@ -12864,39 +12985,6 @@ export interface components {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             totals: components["schemas"]["VehicleStockMarginReportTotalsDto"];
-        };
-        GewaehrleistungDueVehicleDto: {
-            id: string;
-            make: string;
-            model: string;
-            year: number;
-            vin: string | null;
-            plate: string | null;
-        };
-        GewaehrleistungDueCustomerDto: {
-            id: string;
-            first_name: string | null;
-            last_name: string | null;
-            company_name: string | null;
-        };
-        GewaehrleistungDueListItemDto: {
-            id: string;
-            sale_number: string;
-            vehicle_id: string;
-            customer_id: string;
-            /** Format: date */
-            handed_over_at: string | null;
-            /** Format: date */
-            gewaehrleistung_ends_on: string;
-            /** Format: date */
-            presumption_ends_on: string | null;
-            gewaehrleistung_rule_version: string | null;
-            vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
-            customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
-        };
-        GewaehrleistungDueListResponseDto: {
-            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
         };
         PatchVehicleStockDto: {
             /**
@@ -13787,6 +13875,30 @@ export interface components {
             isActive: boolean;
             /** @description Fitments for this operation */
             fitments?: components["schemas"]["LaborOperationFitmentDto"][];
+        };
+        BulkLaborOperationRateDto: {
+            /** @description New hourly rate (> 0) */
+            hourlyRate: number;
+            /**
+             * Format: uuid
+             * @description Only active operations of this category
+             */
+            categoryId?: string;
+            /** @description Only active operations matching code or description */
+            search?: string;
+            /**
+             * @description When true, only count the affected operations
+             * @default false
+             */
+            dryRun: boolean;
+        };
+        BulkLaborOperationRateResponseDto: {
+            /** @description Operations matched by the filter */
+            count: number;
+            /** @description Operations whose rate differs from the new rate */
+            changedCount: number;
+            /** @description False for a preview */
+            applied: boolean;
         };
         UpdateLaborOperationDto: {
             /** @description Unique operation code */
@@ -15297,6 +15409,10 @@ export interface components {
             data: components["schemas"]["BayResponseDto"][];
             meta: components["schemas"]["BaysListMetaDto"];
         };
+        BayDeactivationImpactDto: {
+            /** @description Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row */
+            openOrders: number;
+        };
         CreateBayDto: {
             name: string;
             isActive?: boolean;
@@ -15459,6 +15575,8 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            /** @description A reviewer asked for this line to be counted again. */
+            recountRequested: boolean;
             countedQty?: string | null;
             /** @description On-hand when the latest entry was counted (completed or posted counts). */
             onHandAtCount?: string | null;
@@ -15527,6 +15645,10 @@ export interface components {
              * @default false
              */
             uncountedAsZero: boolean;
+        };
+        RequestInventoryRecountDto: {
+            /** @description Count lines to count again. */
+            lineIds: string[];
         };
         InventoryCountPostingPreviewDto: {
             /** @description Lines posting would book an adjustment for. */
@@ -20951,7 +21073,7 @@ export interface operations {
                 pagination?: "offset" | "cursor";
                 /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
                 restricted?: "true" | "false" | "all";
-                /** @description Free-text search term for customer name, company name, email, or legacy ID */
+                /** @description Free-text search term for customer name, company name, email, phone, vehicle plate or VIN, or legacy ID */
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
@@ -24613,6 +24735,28 @@ export interface operations {
             };
         };
     };
+    LoanerBookingsController_notPickedUp: {
+        parameters: {
+            query?: {
+                /** @description Evaluation timestamp for overdue detection (defaults to server now). */
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerBookingListResponseDto"];
+                };
+            };
+        };
+    };
     LoanerBookingsController_getOne: {
         parameters: {
             query?: never;
@@ -25366,12 +25510,25 @@ export interface operations {
             };
         };
     };
-    VehicleStockController_gewaehrleistungDue: {
+    VehicleStockController_gewaehrleistungDueCappedCount: {
         parameters: {
             query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
                 endsWithinDays: 30 | 60 | 90;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                page?: number;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                sortDirection?: "asc" | "desc";
+                sortField?: "gewaehrleistung_ends_on";
             };
-            header?: never;
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -25382,7 +25539,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GewaehrleistungDueListResponseDto"];
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_gewaehrleistungDue: {
+        parameters: {
+            query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                endsWithinDays: 30 | 60 | 90;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                page?: number;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                sortDirection?: "asc" | "desc";
+                sortField?: "gewaehrleistung_ends_on";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GewaehrleistungDueListResponseDto"] | components["schemas"]["GewaehrleistungDueCursorPageResponseDto"];
                 };
             };
         };
@@ -27076,6 +27269,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedLaborOperationResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_bulkUpdateRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkLaborOperationRateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkLaborOperationRateResponseDto"];
                 };
             };
         };
@@ -29538,6 +29754,27 @@ export interface operations {
             };
         };
     };
+    BayController_getDeactivationImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BayDeactivationImpactDto"];
+                };
+            };
+        };
+    };
     MePermissionsController_getPermissions: {
         parameters: {
             query?: never;
@@ -29938,6 +30175,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompleteInventoryCountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_requestRecount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInventoryRecountDto"];
             };
         };
         responses: {

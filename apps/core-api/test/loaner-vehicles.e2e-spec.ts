@@ -646,6 +646,87 @@ describe('Loaner vehicles (e2e)', () => {
     expect(overdue.body.asOf).toBe('2026-10-15T12:00:00.000Z');
   });
 
+  it('keeps unpicked reservations out of overdue and lists them as not picked up until no-show frees the car', async () => {
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
+    const unpicked = await createReservedBooking({
+      plannedFrom: '2026-10-01T08:00:00.000Z',
+      plannedTo: '2026-10-02T16:00:00.000Z',
+    });
+    const ids = (body: { data: Array<{ id: string }> }) =>
+      body.data.map((row) => row.id);
+
+    const overdue = await request(app.getHttpServer())
+      .get('/api/workshop/loaner-bookings/overdue')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(ids(overdue.body)).not.toContain(unpicked.id);
+
+    const notPickedUp = await request(app.getHttpServer())
+      .get('/api/workshop/loaner-bookings/not-picked-up')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(ids(notPickedUp.body)).toContain(unpicked.id);
+
+    const noShow = await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${unpicked.id}/no-show`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    expect(noShow.body.status).toBe('NO_SHOW');
+
+    const after = await request(app.getHttpServer())
+      .get('/api/workshop/loaner-bookings/not-picked-up')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(ids(after.body)).not.toContain(unpicked.id);
+
+    // The car is free again: the same window can be booked right away.
+    await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(
+        bookingPayload({
+          plannedFrom: '2026-10-01T08:00:00.000Z',
+          plannedTo: '2026-10-02T16:00:00.000Z',
+        }),
+      )
+      .expect(201);
+  });
+
+  it('serves the not-picked-up and overdue lists to site members, only to authenticated callers and only for the active site', async () => {
+    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
+    const unpicked = await createReservedBooking({
+      plannedFrom: '2026-10-01T08:00:00.000Z',
+      plannedTo: '2026-10-02T16:00:00.000Z',
+    });
+
+    for (const path of ['not-picked-up', 'overdue']) {
+      // Sales and mechanic fixtures have no site membership (site-scoped 422); their mapping is covered by the permission specs.
+      for (const token of [authToken, advisorToken]) {
+        await request(app.getHttpServer())
+          .get(`/api/workshop/loaner-bookings/${path}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+      }
+      await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-bookings/${path}`)
+        .expect(401);
+    }
+
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: otherSiteId },
+      });
+    });
+    const otherSite = await request(app.getHttpServer())
+      .get('/api/workshop/loaner-bookings/not-picked-up')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(
+      otherSite.body.data.map((row: { id: string }) => row.id),
+    ).not.toContain(unpicked.id);
+  });
+
   it('clears workshop_order_id but keeps tenant when the order is deleted', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {

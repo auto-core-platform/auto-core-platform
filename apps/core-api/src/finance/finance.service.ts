@@ -24,7 +24,10 @@ import {
   DEFAULT_NEXT_INVOICE_NUMBER,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
-import { lockFinanceSettings } from './fiscal-lock.helpers.js';
+import {
+  assertNotInLockedFiscalPeriod,
+  lockFinanceSettings,
+} from './fiscal-lock.helpers.js';
 import { localDateStartUtc } from '../workshop/workshop-kpi-reports.math.js';
 import {
   aggregateRevenueReport,
@@ -243,11 +246,15 @@ export class FinanceService {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const { lock_date, ...rest } = data;
+    const { lock_date: rawLockDate, ...rest } = data;
+    // One calendar day (yyyy-MM-dd) drives both the rules and the stored value.
+    const lock_date =
+      typeof rawLockDate === 'string' ? rawLockDate.slice(0, 10) : rawLockDate;
     const updateData: Prisma.FinanceSettingsUpdateInput = {
       ...rest,
       ...(lock_date !== undefined && {
-        lock_date: lock_date === null ? null : new Date(lock_date),
+        lock_date:
+          lock_date === null ? null : new Date(`${lock_date}T00:00:00.000Z`),
       }),
     };
 
@@ -301,13 +308,7 @@ export class FinanceService {
       where: { tenant_id: tenantId },
       select: { lock_date: true },
     });
-    if (settings?.lock_date && date <= settings.lock_date) {
-      throw new UnprocessableEntityException({
-        code: 'FISCAL_PERIOD_LOCKED',
-        message: `Transaction date ${date.toISOString()} is in a locked fiscal period.`,
-        lockDate: settings.lock_date.toISOString(),
-      });
-    }
+    assertNotInLockedFiscalPeriod(date, settings?.lock_date ?? null);
   }
 
   async getRevenueGroups() {

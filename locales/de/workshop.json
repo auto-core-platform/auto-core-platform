@@ -457,6 +457,7 @@
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "inactiveBay": "inaktiv",
       "awayLabel": "Abwesend",
       "mechanicAway": "Abwesend",
       "affected_one": "{{count}} Auftrag betroffen",
@@ -926,7 +927,8 @@
       "bay": "Hebebühne",
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
-      "dayBooked": "{{hours}} gebucht"
+      "dayBooked": "{{hours}} gebucht",
+      "inactiveBay": "inaktiv"
     },
     "cell": {
       "closed": "Geschlossen",
@@ -1261,6 +1263,9 @@
     "cancelBooking": "Stornieren",
     "overdueTitle": "Überfällige Rückgaben",
     "overdueUntil": "{{customer}} · bis {{date}}",
+    "notPickedUpTitle": "Nicht abgeholt",
+    "notPickedUpSince": "{{customer}} · seit {{date}}",
+    "noShow": "Nicht erschienen",
     "addDialogTitle": "Ersatzfahrzeug hinzufügen",
     "searchVehicle": "Fahrzeug suchen",
     "searchVehiclePlaceholder": "Kennzeichen, FIN, Modell…",
@@ -1293,15 +1298,14 @@
       "customerRequired": "Kunde ist erforderlich",
       "bookingCreated": "Buchung angelegt",
       "bookingFailed": "Buchung fehlgeschlagen",
-      "odometerRequired": "Gültiger Kilometerstand erforderlich",
-      "fuelRange": "Tankfüllung muss zwischen 0 und 100 % liegen",
-      "licenceRequired": "Führerschein muss bestätigt werden",
       "handOverSuccess": "Übergabe protokolliert",
       "handOverFailed": "Übergabe fehlgeschlagen",
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen",
+      "noShowRecorded": "Nicht erschienen erfasst",
+      "noShowFailed": "Erfassen fehlgeschlagen",
       "rateSaved": "Tagessatz gespeichert",
       "rateInvalid": "Ungültiger Tagessatz",
       "cost": {
@@ -1309,6 +1313,13 @@
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "fieldError": {
+      "odometerRequired": "Kilometerstand fehlt",
+      "odometerInvalid": "Kilometerstand ungültig",
+      "fuelRequired": "Tankfüllung fehlt",
+      "fuelRange": "Tankfüllung: 0–100 %",
+      "licenceRequired": "Führerschein muss bestätigt werden"
     },
     "cost": {
       "title": "Kosten",
@@ -1910,6 +1921,11 @@
     "loanerCancelConfirmDescription": "Die Buchung für {{customer}} wird storniert. Das Ersatzfahrzeug ist danach wieder frei.",
     "loanerCancelConfirm": "Buchung stornieren",
     "loanerCancelKeep": "Buchung behalten",
+    "loanerNoShow": "Buchung als nicht erschienen markieren",
+    "loanerNoShowConfirmTitle": "Als nicht erschienen markieren?",
+    "loanerNoShowConfirmDescription": "Die Buchung für {{customer}} wird als nicht erschienen erfasst. Das Ersatzfahrzeug ist danach wieder frei.",
+    "loanerNoShowConfirm": "Nicht erschienen",
+    "loanerNoShowKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
