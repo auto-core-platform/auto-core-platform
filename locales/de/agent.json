@@ -110,6 +110,7 @@
       "unknownError": "Nicht möglich, bitte einzeln prüfen",
       "requestError": "Sammel-Genehmigung fehlgeschlagen",
       "reasonNotPending": "Vorschlag ist nicht mehr ausstehend",
+      "reasonStale": "Auftrag wurde inzwischen geändert – bitte prüfen",
       "reasonHumanOnly": "Nur manuell durchführbar"
     }
   },

@@ -110,6 +110,7 @@
       "unknownError": "Not possible, please review singly",
       "requestError": "Bulk approval failed",
       "reasonNotPending": "Proposal is no longer pending",
+      "reasonStale": "Order changed meanwhile – please review",
       "reasonHumanOnly": "Can only be done manually"
     }
   },

@@ -22,7 +22,11 @@ import {
 } from '../proposal-groups'
 
 /** The server sends English text; the card shows localized copy for the known cases, never the raw message. */
+export const isStaleTargetMessage = (message: string | undefined): boolean =>
+  !!message && /Order changed since the proposal was made/i.test(message)
+
 function failureReason(error: string | undefined, t: TFunction<'agent'>): string {
+  if (isStaleTargetMessage(error)) return t('approvals.batch.reasonStale')
   if (error && /cannot be approved/i.test(error)) return t('approvals.batch.reasonNotPending')
   if (error && /HUMAN_ONLY/.test(error)) return t('approvals.batch.reasonHumanOnly')
   return t('approvals.batch.unknownError')

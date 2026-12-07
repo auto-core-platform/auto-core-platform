@@ -154,9 +154,7 @@ export async function addLineItemWithoutSync(
     ? order.tasks.find((candidate) => candidate.id === taskId)
     : order.tasks[0];
   if (!task && taskId) {
-    throw new StaleProposalTargetException(
-      'Auftrag wurde inzwischen geändert – bitte prüfen',
-    );
+    throw new StaleProposalTargetException();
   }
   if (!task) {
     task = await prisma.workshopTask.create({
@@ -178,9 +176,7 @@ export async function addLineItemWithoutSync(
     data: { line_items_version: { increment: 1 } },
   });
   if (bumped.count !== 1) {
-    throw new StaleProposalTargetException(
-      'Auftrag wurde inzwischen geändert – bitte prüfen',
-    );
+    throw new StaleProposalTargetException();
   }
   const unitPrice =
     line.unit_price_cents !== undefined
