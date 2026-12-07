@@ -106,6 +106,36 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByText('Noch keine Reifenmessung vorhanden.')).toBeVisible()
   })
 
+  it('shows recorded set data with marked low tread when no measurement exists (AUT-2091)', async () => {
+    const year = String(new Date().getUTCFullYear() - 3).slice(2)
+    Object.assign(state.tyreSet, {
+      rimType: 'STEEL', brand: 'Michelin', model: 'Primacy 4+', dimension: '205/55 R16', dotCodes: [`01${year}`],
+      treadDepthMm: { FL: 3.2, FR: 3.2, RL: 6, RR: 1.2 }, conditionNotes: 'Profil knapp, Erneuerung empfehlen',
+    })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getByText('Michelin Primacy 4+')).toBeVisible()
+    expect(card.getByText(`01${year} · 3 Jahre alt`)).toBeVisible()
+    expect(card.getByText('Stahl')).toBeVisible()
+    expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
+    expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-level', 'recommended')
+    expect(card.getByText(/Hinten links: 6 mm/)).toHaveAttribute('data-tread-level', 'good')
+    expect(card.getByText(/Hinten rechts: 1,2 mm/)).toHaveAttribute('data-tread-level', 'urgent')
+  })
+
+  it('shows dashes for missing recorded data (AUT-2091)', async () => {
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getAllByText('—').length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('does not duplicate set data next to a measurement (AUT-2091)', async () => {
+    state.tyreSet.latestMeasurement = measurement
+    renderPage()
+    await screen.findByRole('heading', { name: 'Reifengutachten' })
+    expect(screen.queryByTestId('tyre-set-recorded-data')).not.toBeInTheDocument()
+  })
+
   it('keeps storage details and event notes visible alongside the report', async () => {
     state.tyreSet.binLabel = 'B-4'
     state.tyreSet.locationCode = 'RACK-A'

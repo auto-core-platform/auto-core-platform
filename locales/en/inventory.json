@@ -520,7 +520,31 @@
       "disposedAt": "Disposed on: {{value}}",
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
-      "eventTimeline": "Event timeline"
+      "eventTimeline": "Event timeline",
+      "recorded": {
+        "title": "Recorded set data",
+        "source": "From check-in/import, not measured",
+        "count": "Count",
+        "rim": "Rim",
+        "brandModel": "Brand / model",
+        "dimension": "Dimension",
+        "dot": "DOT",
+        "dotAge_one": "{{count}} year old",
+        "dotAge_other": "{{count}} years old",
+        "tread": "Tread depth",
+        "condition": "Condition",
+        "treadLevel": {
+          "urgent": "Urgent",
+          "recommended": "Low"
+        },
+        "treadValue": "{{position}}: {{value}} mm",
+        "treadValueFlagged": "{{position}}: {{value}} mm · {{level}}"
+      },
+      "rimType": {
+        "NONE": "No rim",
+        "STEEL": "Steel",
+        "ALLOY": "Alloy"
+      }
     },
     "printTag": {
       "number": "No.: {{value}}",

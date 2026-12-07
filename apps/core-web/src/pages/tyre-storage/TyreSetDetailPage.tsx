@@ -27,6 +27,7 @@ import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/ac
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
+import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
@@ -161,7 +162,8 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
   )
 }
 
-function LatestTyreReport({ measurement }: { measurement: TyreSet['latestMeasurement'] }) {
+function LatestTyreReport({ tyreSet }: { tyreSet: TyreSet }) {
+  const measurement = tyreSet.latestMeasurement
   const { t } = useTranslation('workshop')
 
   return (
@@ -169,9 +171,12 @@ function LatestTyreReport({ measurement }: { measurement: TyreSet['latestMeasure
       {measurement ? (
         <TyreReport measurement={measurement} />
       ) : (
-        <Card><CardContent className="p-6 text-sm text-muted-foreground">
-          {t('tyreReport.empty')}
-        </CardContent></Card>
+        <div className="space-y-4">
+          <Card><CardContent className="p-6 text-sm text-muted-foreground">
+            {t('tyreReport.empty')}
+          </CardContent></Card>
+          <TyreSetRecordedData tyreSet={tyreSet} />
+        </div>
       )}
     </section>
   )
@@ -401,7 +406,7 @@ function TyreSetDetailView({
 
       <div className="flex flex-col gap-6">
         <LazyNamespaceContentGate namespaces={['workshop']}>
-          <LatestTyreReport measurement={tyreSet.latestMeasurement} />
+          <LatestTyreReport tyreSet={tyreSet} />
         </LazyNamespaceContentGate>
         <TyreSetStorageDetails tyreSet={tyreSet} />
       </div>

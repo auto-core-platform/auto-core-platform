@@ -1656,3 +1656,52 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     await testInfo.attach('aut-1130-cmdk-opens-flow-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+test.describe('AUT-2091: recorded set data without measurement', () => {
+  const importedSet = {
+    ...mockTyreSet,
+    season: 'SUMMER',
+    rimType: 'STEEL',
+    brand: 'Michelin',
+    model: 'Primacy 4+',
+    dotCodes: ['2423'],
+    treadDepthMm: { FL: 3.2, FR: 3.2, RL: 3.5, RR: 3.5 },
+    conditionNotes: 'Profil knapp, Erneuerung empfehlen',
+    latestMeasurement: null,
+  }
+
+  async function openDetail(page: Page, tyreSet: typeof importedSet) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ json: [] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) =>
+      route.fulfill({ json: tyreSet }),
+    )
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    return page.getByTestId('tyre-set-recorded-data')
+  }
+
+  for (const [width, height] of [[1280, 900], [375, 812]] as const) {
+    test(`WHEN a set has no measurement THEN brand, model, DOT, tread per wheel, condition, count and rim show with low tread marked (DE ${width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const card = await openDetail(page, importedSet)
+      await expect(card).toContainText('Michelin Primacy 4+')
+      await expect(card).toContainText('2423')
+      await expect(card).toContainText('Stahl')
+      await expect(card).toContainText('Profil knapp, Erneuerung empfehlen')
+      await expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-level', 'recommended')
+      await expect(page.getByText(deWorkshop.tyreReport.empty)).toBeVisible()
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2091-recorded-data-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN a set has a measurement THEN no recorded-data block is shown (EN 1280)', async ({ page }, testInfo) => {
+    await page.addInitScript(([key]) => window.localStorage.setItem(key, 'en'), [UI_LANGUAGE_STORAGE_KEY])
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const card = await openDetail(page, { ...importedSet, latestMeasurement: measurement } as typeof importedSet)
+    await expect(page.getByRole('heading', { name: enWorkshop.tyreReport.title })).toBeVisible()
+    await expect(card).toHaveCount(0)
+    await testInfo.attach('aut-2091-with-measurement-no-duplicate-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
