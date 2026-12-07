@@ -58,6 +58,12 @@ const WKO_GUIDANCE_WARNING: PickerlWarning = {
     'Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.',
 };
 
+const FIRST_REGISTRATION_MISSING_WARNING: PickerlWarning = {
+  code: 'FIRST_REGISTRATION_MISSING',
+  message:
+    'Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.',
+};
+
 const NO_INSPECTION_RECORDS_WARNING: PickerlWarning = {
   code: 'NO_INSPECTION_RECORDS',
   message: 'Keine Begutachtung erfasst — bitte letzte Plakette erfassen.',
@@ -99,18 +105,6 @@ function computeDueFromFirstRegistration(
   const anchor = toYearMonthFromDate(firstRegistration);
   const years = intervalYearsAtIndex(ruleSet, completedInspectionCount);
   return addYears(anchor, years);
-}
-
-function computeDueAfterInspection(
-  firstRegistration: Date,
-  records: PickerlInspectionRecordInput[],
-  ruleSet: PickerlRuleSet,
-): YearMonth {
-  const latest = records[records.length - 1];
-  if (latest) {
-    return recordDueMonth(latest);
-  }
-  return computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
 }
 
 function usesTransition2027Tolerance(dueMonth: YearMonth): boolean {
@@ -173,26 +167,27 @@ function computeStatus(
 }
 
 function computeAustauschplaketteMonth(
-  firstRegistration: Date,
+  firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
-): YearMonth {
-  if (records.length === 0) {
-    return addYears(toYearMonthFromDate(firstRegistration), 4);
-  }
+): YearMonth | null {
   const latest = records[records.length - 1];
-  if (!latest) {
-    return addYears(toYearMonthFromDate(firstRegistration), 4);
+  if (latest) {
+    return addYears(toYearMonthFromDate(toDate(latest.inspected_on)), 2);
   }
-  return addYears(toYearMonthFromDate(toDate(latest.inspected_on)), 2);
+  return firstRegistration
+    ? addYears(toYearMonthFromDate(firstRegistration), 4)
+    : null;
 }
 
 function buildAustauschWarning(
-  firstRegistration: Date,
+  firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
-): PickerlWarning {
-  const austauschMonth = formatYearMonth(
-    computeAustauschplaketteMonth(firstRegistration, records),
-  );
+): PickerlWarning | null {
+  const month = computeAustauschplaketteMonth(firstRegistration, records);
+  if (!month) {
+    return null;
+  }
+  const austauschMonth = formatYearMonth(month);
   return {
     code: 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
     message: `Austauschplakette punching hint: ${austauschMonth} (WKO §4; WKO-sourced, not RIS-verified; issuance not tracked in ACP).`,
@@ -207,26 +202,36 @@ export function computePickerlDue(
 ): PickerlDueResult {
   const warnings: PickerlWarning[] = [ASSUMED_M1_WARNING, WKO_GUIDANCE_WARNING];
 
-  if (!vehicle.first_registration_date) {
+  const ruleSet = resolvePickerlRuleSet(onDate, ruleSetVersion);
+  const firstRegistration = vehicle.first_registration_date
+    ? toDate(vehicle.first_registration_date)
+    : null;
+  const orderedRecords = sortRecords(records);
+  const latestRecord = orderedRecords[orderedRecords.length - 1];
+
+  if (onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
+    const austausch = buildAustauschWarning(firstRegistration, orderedRecords);
+    if (austausch) {
+      warnings.push(austausch);
+    }
+  }
+
+  // The Erstzulassung is only needed for the first due month; once an
+  // inspection exists, its sticker month defines the next due month.
+  let dueMonth: YearMonth;
+  if (latestRecord) {
+    dueMonth = recordDueMonth(latestRecord);
+  } else if (firstRegistration) {
+    dueMonth = computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
+  } else {
+    warnings.push(FIRST_REGISTRATION_MISSING_WARNING);
     return {
       due_month: null,
       status: 'UNKNOWN',
-      rule_id: resolvePickerlRuleSet(onDate, ruleSetVersion).id,
+      rule_id: ruleSet.id,
       warnings,
     };
   }
-
-  const ruleSet = resolvePickerlRuleSet(onDate, ruleSetVersion);
-  const firstRegistration = toDate(vehicle.first_registration_date);
-  const orderedRecords = sortRecords(records);
-
-  if (onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
-    warnings.push(buildAustauschWarning(firstRegistration, orderedRecords));
-  }
-
-  const dueMonth = orderedRecords.length
-    ? computeDueAfterInspection(firstRegistration, orderedRecords, ruleSet)
-    : computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
 
   const tolerance = resolveTolerance(ruleSet, dueMonth, warnings);
   const status = computeStatus(onDate, dueMonth, tolerance);
