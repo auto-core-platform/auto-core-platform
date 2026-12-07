@@ -6,7 +6,9 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   ApplicableLaborPackagesQueryDto,
@@ -21,6 +23,7 @@ import {
 import { LaborPackageService } from './package/labor-package.service.js';
 
 @ApiTags('labor')
+@UseGuards(PermissionGuard)
 @Controller('labor/packages')
 export class LaborPackageController {
   constructor(private readonly packages: LaborPackageService) {}

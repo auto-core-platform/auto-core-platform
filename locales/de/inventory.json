@@ -332,7 +332,17 @@
       "blocked": "Nichts gebucht. Bestand fiele unter Reserviert:",
       "summary_one": "{{count}} Position mit Differenz, Wert {{value}}.",
       "summary_other": "{{count}} Positionen mit Differenz, Wert {{value}}.",
-      "blockedNoValuation": "Nicht buchbar. Kein Ø- oder letzter EK für:"
+      "blockedNoValuation": "Nicht buchbar. Kein Ø- oder letzter EK für:",
+      "uncounted_one": "{{count}} Position ungezählt, sie wird nicht gebucht.",
+      "uncounted_other": "{{count}} Positionen ungezählt, sie werden nicht gebucht."
+    },
+    "complete": {
+      "title": "Zählung abschließen?",
+      "uncounted_one": "{{count}} Position ist ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
+      "uncounted_other": "{{count}} Positionen sind ungezählt. Als 0 gezählt, wird ihr Bestand beim Buchen auf 0 gesetzt.",
+      "showUncounted": "Nur ungezählt",
+      "back": "Zurück zum Zählen",
+      "asZero": "Als 0 zählen"
     },
     "print": {
       "title": "Zählliste {{number}}",

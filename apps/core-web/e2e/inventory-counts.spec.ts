@@ -41,7 +41,7 @@ function countIn(status: MockCount['status'], overrides: Partial<MockCount> = {}
   })
 }
 
-type Mock = { count: MockCount; calls: string[]; created: unknown[]; blockPost: boolean }
+type Mock = { count: MockCount; calls: string[]; created: unknown[]; completeBodies: unknown[]; blockPost: boolean; forceUncounted: boolean }
 
 async function setRole(page: Page, role: string) {
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
@@ -53,7 +53,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
 async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean } = {}): Promise<Mock> {
-  const mock: Mock = { count: initial ?? countIn('DRAFT'), calls: [], created: [], blockPost: options.blockPost ?? false }
+  const mock: Mock = { count: initial ?? countIn('DRAFT'), calls: [], created: [], completeBodies: [], blockPost: options.blockPost ?? false, forceUncounted: false }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await ensureDefaultScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -75,7 +75,16 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
-    else if (key === `POST /${COUNT_ID}/complete`) mock.count = countIn('COMPLETED')
+    else if (key === `POST /${COUNT_ID}/complete`) {
+      const body = request.postDataJSON() as { uncountedAsZero?: boolean } | null
+      mock.completeBodies.push(body)
+      const uncounted = mock.count.lines.filter((l) => l.countedQty == null).length
+      if (mock.forceUncounted || (uncounted > 0 && !body?.uncountedAsZero)) {
+        return route.fulfill(json({ code: 'INVENTORY_COUNT_UNCOUNTED_LINES', uncountedCount: String(Math.max(uncounted, 1)) }, 409))
+      }
+      const lines = mock.count.lines.map((l) => (l.countedQty == null ? { ...l, countedQty: '0', entries: [{ ...ENTRIES[0], id: 'e-zero', quantity: '0' }] } : l))
+      mock.count = countIn('COMPLETED', { lines, countedLineCount: lines.length })
+    }
     else if (key === `POST /${COUNT_ID}/post`) {
       if (mock.blockPost) {
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
@@ -238,11 +247,113 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     const mock = await mockCounts(page, countIn('COUNTING'))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.complete.asZero, exact: true }).click()
 
     await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
     expect(mock.calls).not.toContain(`POST /${COUNT_ID}/post`)
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toBeVisible()
     await attach(page, testInfo, 'inventory-count-completed-not-posted-de-1280')
+  })
+
+  test('AUT-2114 scenario 1: completing with an uncounted line asks first and "Zurück zum Zählen" changes nothing', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: T.complete.title })).toBeVisible()
+    await expect(dialog.getByTestId('inventory-count-complete-uncounted')).toHaveText(T.complete.uncounted_one.replace('{{count}}', '1'))
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
+    await attach(page, testInfo, 'inventory-count-complete-uncounted-prompt-de-1280')
+
+    await dialog.getByRole('button', { name: T.complete.back, exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
+    await attach(page, testInfo, 'inventory-count-complete-back-to-counting-de-1280')
+  })
+
+  test('AUT-2114 scenario 2: "Nur ungezählt" closes the prompt and filters the list to the open line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.complete.showUncounted, exact: true }).click()
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(1)
+    await expect(page.getByTestId('inventory-count-line')).toContainText('BRAKE-02')
+    expect(mock.calls).not.toContain(`POST /${COUNT_ID}/complete`)
+    await attach(page, testInfo, 'inventory-count-complete-only-uncounted-de-1280')
+  })
+
+  test('AUT-2114 scenario 3: "Als 0 zählen" completes with the decision and the 0 shows in the count trail', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.complete.asZero, exact: true }).click()
+
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    expect(mock.completeBodies).toEqual([{ uncountedAsZero: true }])
+    const brake = page.getByTestId('inventory-count-line').nth(1)
+    await expect(brake).toContainText('BRAKE-02')
+    await brake.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '1') }).click()
+    await expect(brake.getByTestId('inventory-count-entry')).toHaveCount(1)
+    await expect(brake.getByTestId('inventory-count-entry')).toContainText('0')
+    await brake.getByTestId('inventory-count-entry').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'inventory-count-complete-as-zero-trail-de-1280')
+  })
+
+  test('AUT-2114 scenario 4: a fully counted count completes at once without a prompt', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const lines = countIn('COUNTING').lines.map((l) => ({ ...l, countedQty: '10' }))
+    const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    await expect(page.getByText(DE_STATUS.COMPLETED, { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(mock.completeBodies).toEqual([null])
+    await attach(page, testInfo, 'inventory-count-complete-all-counted-de-1280')
+  })
+
+  test('AUT-2114 error state: a 409 from the server (lines uncounted meanwhile) shows the localized message and the count stays open', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const lines = countIn('COUNTING').lines.map((l) => ({ ...l, countedQty: '10' }))
+    const mock = await mockCounts(page, countIn('COUNTING', { lines, countedLineCount: 2 }))
+    mock.forceUncounted = true
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    await expect(page.getByText(/Abschließen nicht möglich: 1 ungezählt/)).toBeVisible()
+    await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
+    await attach(page, testInfo, 'inventory-count-complete-409-de-1280')
+  })
+
+  test('AUT-2114 scenario 5: the post dialog names the uncounted lines of a completed count', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    await expect(page.getByTestId('inventory-count-post-uncounted')).toHaveText(T.post.uncounted_one.replace('{{count}}', '1'))
+    await attach(page, testInfo, 'inventory-count-post-uncounted-de-1280')
+  })
+
+  test('AUT-2114 scenario 6: the prompt at 375 px has no overflow and 44 px targets', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: T.complete.asZero, exact: true })).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await attach(page, testInfo, 'inventory-count-complete-uncounted-prompt-de-375')
   })
 
   test('anti-criterion: a blind count never shows expected quantities while counting', async ({ page }, testInfo) => {

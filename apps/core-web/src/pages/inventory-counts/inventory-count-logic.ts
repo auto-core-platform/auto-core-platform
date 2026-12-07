@@ -38,6 +38,11 @@ export function differingLineCount(lines: readonly InventoryCountLine[]): number
   return lines.filter((line) => (lineDifference(line) ?? 0) !== 0).length
 }
 
+/** Lines nobody has entered a quantity for; completing counts them as 0 only on the user's decision. */
+export function uncountedLineCount(lines: readonly Pick<InventoryCountLine, 'countedQty'>[]): number {
+  return lines.filter((line) => line.countedQty == null).length
+}
+
 export type CounterProgress = {
   key: string
   name: string | null

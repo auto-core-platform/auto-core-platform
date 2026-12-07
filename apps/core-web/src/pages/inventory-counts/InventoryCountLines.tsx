@@ -137,10 +137,21 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
 const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
-export function InventoryCountLines({ lines, status, actions }: { lines: InventoryCountLine[]; status: InventoryCountStatus; actions: LineActions }) {
+export function InventoryCountLines({
+  lines,
+  status,
+  actions,
+  filter,
+  onFilterChange,
+}: {
+  lines: InventoryCountLine[]
+  status: InventoryCountStatus
+  actions: LineActions
+  filter: LineFilter
+  onFilterChange: (filter: LineFilter) => void
+}) {
   const { t } = useTranslation('inventory')
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<LineFilter>('all')
   const [page, setPage] = useState(0)
   const matching = filterLines(lines, search, filter)
   const view = pageOfLines(matching, page)
@@ -160,7 +171,7 @@ export function InventoryCountLines({ lines, status, actions }: { lines: Invento
         <Select
           value={filter}
           onValueChange={(next) => {
-            setFilter(next as LineFilter)
+            onFilterChange(next as LineFilter)
             setPage(0)
           }}
         >

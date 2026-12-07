@@ -31,6 +31,7 @@ export const UI_AUDIT_BINS: UiAuditBinSpec[] = [
     stock: [
       { sku: 'OF-1007-MAH', quantity: 8 },
       { sku: 'BP-1026-HEL', quantity: 6 },
+      { sku: 'OF-1013-CON', quantity: 6 },
     ],
   },
   {
@@ -41,6 +42,7 @@ export const UI_AUDIT_BINS: UiAuditBinSpec[] = [
     stock: [
       { sku: 'AF-1006-BOS', quantity: 10 },
       { sku: 'WB-1034-BOS', quantity: 4 },
+      { sku: 'BP-1014-ZF', quantity: 4 },
     ],
   },
   {
