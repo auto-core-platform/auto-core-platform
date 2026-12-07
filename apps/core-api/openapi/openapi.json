@@ -9301,6 +9301,62 @@
         ]
       }
     },
+    "/api/workshop/part-requests": {
+      "get": {
+        "operationId": "WorkshopController_listPartRequests",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPartRequestListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open mechanic part requests without a catalog article",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/assign": {
+      "post": {
+        "operationId": "WorkshopController_assignPartRequest",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignWorkshopPartRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The line is now waiting for picking."
+          }
+        },
+        "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-availability": {
       "get": {
         "operationId": "WorkshopController_getPickAvailability",
@@ -39506,6 +39562,81 @@
         "required": [
           "line",
           "lineItemsVersion"
+        ]
+      },
+      "WorkshopPartRequestDto": {
+        "type": "object",
+        "properties": {
+          "lineItemId": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "lineItemId",
+          "orderId",
+          "orderNumber",
+          "taskId",
+          "taskTitle",
+          "itemNo",
+          "description",
+          "qty",
+          "mechanicName",
+          "requestedAt"
+        ]
+      },
+      "WorkshopPartRequestListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPartRequestDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AssignWorkshopPartRequestDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "catalogItemId"
         ]
       },
       "WorkshopPickAvailabilityLineDto": {
