@@ -116,6 +116,23 @@ export function useInventoryCountAction(countId: string) {
   })
 }
 
+export function useRequestInventoryRecount(countId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...inventoryCountKeys.all, 'recount'],
+    mutationFn: async (lineIds: string[]) =>
+      readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/recount`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lineIds }),
+        }),
+        i18n.t('inventory:inventoryCounts.errors.recountFailed'),
+      ),
+    onSuccess: (count) => settle(queryClient, count),
+  })
+}
+
 export function useWriteInventoryCountEntry(countId: string) {
   const queryClient = useQueryClient()
   return useMutation({

@@ -79,6 +79,13 @@
       "serverConfirmedReason": "Open snapshots expected quantities, complete and post are guarded status moves, and post books stock adjustments. The server decides the result, including a refusal for stock below reserved."
     },
     {
+      "operationId": "inventory-count.recount",
+      "owningHook": "useRequestInventoryRecount",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending lines back for a recount is a guarded status move from completed to counting. The line shows the request only after the server has accepted it."
+    },
+    {
       "operationId": "inventory-count.entry",
       "owningHook": "useWriteInventoryCountEntry",
       "sourceFile": "api/inventory-counts.ts",

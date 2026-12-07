@@ -238,6 +238,8 @@
     "saveFailed": "Failed to save customer",
     "createUnconfirmed": "Customer not confirmed. Check the customer list before creating it again.",
     "checkFields": "Please check the marked fields.",
+    "moreDetails": "More details",
+    "requiredHint": "* Required",
     "errors": {
       "email": "Please enter a valid e-mail address or leave the field empty.",
       "invalid": "Please check this entry.",

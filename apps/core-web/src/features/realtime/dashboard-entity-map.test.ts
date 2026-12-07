@@ -9,7 +9,7 @@ import { purchaseOrderKeys } from "@/api/purchase-orders";
 import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
-import { vehicleStockKeys } from "@/api/vehicle-stock";
+import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendors";
 import { workshopKeys } from "@/api/workshop";
 import {
@@ -117,6 +117,7 @@ describe("dashboard realtime entity mapping", () => {
     ]);
     expect(getDomainQueryKeysForEntityType("VEHICLE_SALE")).toEqual([
       vehicleStockKeys.all,
+      vehicleGewaehrleistungKeys.all,
     ]);
   });
 

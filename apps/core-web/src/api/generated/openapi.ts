@@ -3698,6 +3698,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the Gewährleistung-due list (ADR-0035) */
+        get: operations["VehicleStockController_gewaehrleistungDueCappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/gewaehrleistung-due": {
         parameters: {
             query?: never;
@@ -6057,6 +6074,23 @@ export interface paths {
         put?: never;
         /** Complete counting (COUNTING to COMPLETED) */
         post: operations["InventoryCountController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send lines back for a recount (COMPLETED to COUNTING, entries are kept) */
+        post: operations["InventoryCountController_requestRecount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12786,6 +12820,43 @@ export interface components {
             cost_basis_average: string | null;
             days_to_sell_average: string | null;
         };
+        GewaehrleistungDueVehicleDto: {
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            vin: string | null;
+            plate: string | null;
+        };
+        GewaehrleistungDueCustomerDto: {
+            id: string;
+            first_name: string | null;
+            last_name: string | null;
+            company_name: string | null;
+        };
+        GewaehrleistungDueListItemDto: {
+            id: string;
+            sale_number: string;
+            vehicle_id: string;
+            customer_id: string;
+            /** Format: date */
+            handed_over_at: string | null;
+            /** Format: date */
+            gewaehrleistung_ends_on: string;
+            /** Format: date */
+            presumption_ends_on: string | null;
+            gewaehrleistung_rule_version: string | null;
+            vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
+            customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+        };
+        GewaehrleistungDueListResponseDto: {
+            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        GewaehrleistungDueCursorPageResponseDto: {
+            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         VehicleStockAgeReportRowDto: {
             id: string;
             make: string;
@@ -12857,39 +12928,6 @@ export interface components {
             data: components["schemas"]["VehicleStockMarginReportRowDto"][];
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             totals: components["schemas"]["VehicleStockMarginReportTotalsDto"];
-        };
-        GewaehrleistungDueVehicleDto: {
-            id: string;
-            make: string;
-            model: string;
-            year: number;
-            vin: string | null;
-            plate: string | null;
-        };
-        GewaehrleistungDueCustomerDto: {
-            id: string;
-            first_name: string | null;
-            last_name: string | null;
-            company_name: string | null;
-        };
-        GewaehrleistungDueListItemDto: {
-            id: string;
-            sale_number: string;
-            vehicle_id: string;
-            customer_id: string;
-            /** Format: date */
-            handed_over_at: string | null;
-            /** Format: date */
-            gewaehrleistung_ends_on: string;
-            /** Format: date */
-            presumption_ends_on: string | null;
-            gewaehrleistung_rule_version: string | null;
-            vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
-            customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
-        };
-        GewaehrleistungDueListResponseDto: {
-            data: components["schemas"]["GewaehrleistungDueListItemDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
         };
         PatchVehicleStockDto: {
             /**
@@ -15452,6 +15490,8 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            /** @description A reviewer asked for this line to be counted again. */
+            recountRequested: boolean;
             countedQty?: string | null;
             /** @description On-hand when the latest entry was counted (completed or posted counts). */
             onHandAtCount?: string | null;
@@ -15520,6 +15560,10 @@ export interface components {
              * @default false
              */
             uncountedAsZero: boolean;
+        };
+        RequestInventoryRecountDto: {
+            /** @description Count lines to count again. */
+            lineIds: string[];
         };
         InventoryCountPostingPreviewDto: {
             /** @description Lines posting would book an adjustment for. */
@@ -25396,12 +25440,25 @@ export interface operations {
             };
         };
     };
-    VehicleStockController_gewaehrleistungDue: {
+    VehicleStockController_gewaehrleistungDueCappedCount: {
         parameters: {
             query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
                 endsWithinDays: 30 | 60 | 90;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                page?: number;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                sortDirection?: "asc" | "desc";
+                sortField?: "gewaehrleistung_ends_on";
             };
-            header?: never;
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -25412,7 +25469,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GewaehrleistungDueListResponseDto"];
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleStockController_gewaehrleistungDue: {
+        parameters: {
+            query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                endsWithinDays: 30 | 60 | 90;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                page?: number;
+                /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                sortDirection?: "asc" | "desc";
+                sortField?: "gewaehrleistung_ends_on";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GewaehrleistungDueListResponseDto"] | components["schemas"]["GewaehrleistungDueCursorPageResponseDto"];
                 };
             };
         };
@@ -29968,6 +30061,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompleteInventoryCountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_requestRecount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestInventoryRecountDto"];
             };
         };
         responses: {
