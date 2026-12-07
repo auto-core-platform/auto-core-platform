@@ -52,7 +52,7 @@ export function LaborBulkRateDialog({ open, search, categoryId, onClose }: { ope
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>{t('labor.workValues.bulk.title')}</DialogTitle>
-            <InfoHint label={t('labor.workValues.bulk.hintAria')}>{t('labor.workValues.bulk.hint')}</InfoHint>
+            <InfoHint label={t('labor.workValues.bulk.noteAria')}>{t('labor.workValues.bulk.note')}</InfoHint>
           </div>
         </DialogHeader>
         <div className="space-y-1">

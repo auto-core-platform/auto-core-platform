@@ -834,7 +834,7 @@
       "addTitle": "Add labor value",
       "editTitle": "Edit labor value",
       "code": "Code",
-      "description": "Description",
+      "text": "Description",
       "aw": "AW",
       "rate": "Hourly rate (€)",
       "category": "Category",
@@ -868,8 +868,8 @@
         "preview": "{{count}} items, {{changed}} change to {{rate}}",
         "apply": "Apply",
         "applied": "Hourly rate changed",
-        "hint": "Applies to active labor values in the current filter. Existing order lines keep their rate.",
-        "hintAria": "Note on bulk change"
+        "note": "Applies to active labor values in the current filter. Existing order lines keep their rate.",
+        "noteAria": "Note on bulk change"
       },
       "toast": {
         "saved": "Labor value saved",

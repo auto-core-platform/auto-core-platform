@@ -230,7 +230,7 @@ test.describe('AUT-2143: labor operations settings', () => {
     await section.getByRole('button', { name: new RegExp(t.add) }).click();
     const dialog = page.getByRole('dialog', { name: t.addTitle });
     await dialog.getByLabel(t.code).fill('AC-001');
-    await dialog.getByLabel(t.description).fill('Klimaservice');
+    await dialog.getByLabel(t.text).fill('Klimaservice');
     await dialog.getByLabel(t.aw).fill('2');
     await dialog.getByLabel(t.rate).fill('95');
     await dialog.getByRole('button', { name: t.save }).click();
@@ -246,7 +246,7 @@ test.describe('AUT-2143: labor operations settings', () => {
     await section.getByRole('button', { name: new RegExp(t.add) }).click();
     const again = page.getByRole('dialog', { name: t.addTitle });
     await again.getByLabel(t.code).fill('BRK-003');
-    await again.getByLabel(t.description).fill('Duplicate');
+    await again.getByLabel(t.text).fill('Duplicate');
     await again.getByLabel(t.aw).fill('1');
     await again.getByLabel(t.rate).fill('95');
     await again.getByRole('button', { name: t.save }).click();

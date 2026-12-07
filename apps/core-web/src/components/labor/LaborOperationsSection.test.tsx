@@ -106,7 +106,7 @@ describe('LaborOperationsSection', () => {
     render(<LaborOperationsSection />)
     fireEvent.click(screen.getByRole('button', { name: new RegExp(t.add) }))
     fireEvent.change(await screen.findByLabelText(t.code), { target: { value: 'BRK-003' } })
-    fireEvent.change(screen.getByLabelText(t.description), { target: { value: 'Bremsbeläge' } })
+    fireEvent.change(screen.getByLabelText(t.text), { target: { value: 'Bremsbeläge' } })
     fireEvent.change(screen.getByLabelText(t.aw), { target: { value: '1,5' } })
     fireEvent.change(screen.getByLabelText(t.rate), { target: { value: '95' } })
     fireEvent.click(screen.getByRole('button', { name: t.save }))

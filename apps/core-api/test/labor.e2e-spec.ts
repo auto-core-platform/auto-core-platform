@@ -587,7 +587,7 @@ describe('Labor Module (e2e)', () => {
   describe('POST /api/labor/operations/bulk-rate', () => {
     const codes = [`${PREFIX}bulk-a`, `${PREFIX}bulk-b`];
 
-    it('previews, applies to active operations only and is 403 for ACCOUNTING', async () => {
+    it('previews, applies to active operations only and is 403 for TECH', async () => {
       const created: string[] = [];
       for (const [i, code] of codes.entries()) {
         const res = await request(app.getHttpServer())
@@ -633,15 +633,18 @@ describe('Labor Module (e2e)', () => {
       expect(Number(active.hourly_rate)).toBe(105);
       expect(Number(inactive.hourly_rate)).toBe(95);
 
-      const accountingBearer = await createMemberBearer(
+      const foreignTenant = await createTestTenant(
+        app.get<PrismaService>(PrismaService),
+      );
+      const techBearer = await createMemberBearer(
         app.get<PrismaService>(PrismaService),
         app.get(AuthService),
-        testTenant,
-        'ACCOUNTING',
+        foreignTenant,
+        'TECH',
       );
       await request(app.getHttpServer())
         .post('/api/labor/operations/bulk-rate')
-        .set('Authorization', accountingBearer)
+        .set('Authorization', techBearer)
         .send(body)
         .expect(403);
     });

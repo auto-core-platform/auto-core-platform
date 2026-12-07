@@ -212,6 +212,20 @@
       "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
     },
     {
+      "operationId": "labor.operation.save",
+      "owningHook": "useSaveLaborOperation",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Operation codes are unique per tenant; the server validates code, category and rates and answers with the saved operation before the list shows it."
+    },
+    {
+      "operationId": "labor.operation.bulk-rate",
+      "owningHook": "useBulkLaborRate",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server counts and updates the matching active operations of the tenant; the client cannot predict which rows change."
+    },
+    {
       "operationId": "customer.create",
       "owningHook": "useCreateCustomer",
       "classification": "server-confirmed",

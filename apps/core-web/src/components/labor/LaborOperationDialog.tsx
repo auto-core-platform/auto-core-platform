@@ -68,7 +68,7 @@ export function LaborOperationDialog({ operation, open, onClose }: { operation: 
             {fieldError('code')}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="labor-operation-description">{t('labor.workValues.description')}</Label>
+            <Label htmlFor="labor-operation-description">{t('labor.workValues.text')}</Label>
             <Input id="labor-operation-description" value={form.description} maxLength={500} onChange={(event) => setForm({ ...form, description: event.target.value })} />
             {fieldError('description')}
           </div>

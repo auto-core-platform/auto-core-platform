@@ -834,7 +834,7 @@
       "addTitle": "Arbeitswert anlegen",
       "editTitle": "Arbeitswert bearbeiten",
       "code": "Code",
-      "description": "Beschreibung",
+      "text": "Beschreibung",
       "aw": "AW",
       "rate": "Stundensatz (€)",
       "category": "Kategorie",
@@ -868,8 +868,8 @@
         "preview": "{{count}} Positionen, {{changed}} ändern sich auf {{rate}}",
         "apply": "Anwenden",
         "applied": "Stundensatz geändert",
-        "hint": "Gilt für aktive Arbeitswerte im aktuellen Filter. Bestehende Positionen in Aufträgen behalten ihren Satz.",
-        "hintAria": "Hinweis zur Sammeländerung"
+        "note": "Gilt für aktive Arbeitswerte im aktuellen Filter. Bestehende Positionen in Aufträgen behalten ihren Satz.",
+        "noteAria": "Hinweis zur Sammeländerung"
       },
       "toast": {
         "saved": "Arbeitswert gespeichert",
