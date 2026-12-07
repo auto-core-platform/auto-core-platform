@@ -627,7 +627,7 @@ describe('WorkshopPickPartsService', () => {
           requested: String(pickQuantity),
           missing: String(missing),
           available: String(available),
-          pickable: String(pickQuantity - missing + available),
+          pickable: String(pickQuantity - missing),
         }),
       });
 

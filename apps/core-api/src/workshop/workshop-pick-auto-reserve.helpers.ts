@@ -94,14 +94,17 @@ async function findReservableStocks(
     });
 }
 
-/** `requested` is the whole pick quantity; `pickable` is what can still be picked (open reservation + free stock). */
+/**
+ * `requested` is the whole pick quantity and `missing` the part neither the open reservation nor free stock covers,
+ * so `pickable` (open reservation + free stock) is `requested - missing`.
+ */
 function shortageError(
   line: PickLine,
   requested: Decimal,
   missing: Decimal,
   available: Decimal,
 ): UnprocessableEntityException {
-  const pickable = requested.sub(missing).add(available);
+  const pickable = requested.sub(missing);
   return new UnprocessableEntityException({
     code: 'PICK_STOCK_SHORTAGE',
     message: `Shortage for line ${line.id}: ${missing.toString()} more needed than available in stock (${available.toString()} available).`,
