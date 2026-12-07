@@ -63,22 +63,21 @@ export async function assertEstimateApprovedOrAcknowledged(
     return;
   }
 
-  const alreadyAcknowledged = await tx.auditLog.findFirst({
-    where: {
-      tenant_id: tenantId,
-      entity_type: 'WorkshopOrder',
-      entity_id: orderId,
-      source: ESTIMATE_OVERRIDE_AUDIT_SOURCE,
-    },
-    select: { id: true },
-  });
-  if (alreadyAcknowledged) {
-    return;
-  }
-
   const estimateStatus = estimate.versions[0].status;
   const reason = normalizeReason(params.overrideReason);
   if (!reason) {
+    const alreadyAcknowledged = await tx.auditLog.findFirst({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'WorkshopOrder',
+        entity_id: orderId,
+        source: ESTIMATE_OVERRIDE_AUDIT_SOURCE,
+      },
+      select: { id: true },
+    });
+    if (alreadyAcknowledged) {
+      return;
+    }
     throw new ConflictException({
       code: ESTIMATE_NOT_APPROVED_CODE,
       message:
@@ -88,6 +87,7 @@ export async function assertEstimateApprovedOrAcknowledged(
     });
   }
 
+  // A reason that is sent is always kept with its user, even if the order was acknowledged before.
   await tx.auditLog.create({
     data: {
       tenant_id: tenantId,

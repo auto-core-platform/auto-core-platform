@@ -83,8 +83,8 @@ export async function proceedWithoutApproval(reason: string): Promise<void> {
   if (!prompt) return;
   setEstimateApprovalState({ busy: true });
   try {
-    acknowledgedOrders.add(prompt.orderId);
     await prompt.resume(reason);
+    acknowledgedOrders.add(prompt.orderId);
     setEstimateApprovalState({ prompt: null });
   } finally {
     setEstimateApprovalState({ busy: false });

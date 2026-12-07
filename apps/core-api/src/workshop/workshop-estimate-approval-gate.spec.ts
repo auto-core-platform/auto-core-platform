@@ -100,4 +100,24 @@ describe('assertEstimateApprovedOrAcknowledged', () => {
     await assertEstimateApprovedOrAcknowledged(tx, base);
     expect(auditCreate).not.toHaveBeenCalled();
   });
+
+  it('records a new reason and user even if the order was acknowledged before', async () => {
+    const { tx, auditCreate } = buildTx({
+      versions: [{ status: 'SENT' }],
+      acknowledged: true,
+    });
+    await assertEstimateApprovedOrAcknowledged(tx, {
+      ...base,
+      overrideReason: 'Zweite Begründung',
+      actor: { userId: 'user-2', email: 'b@example.test', role: 'SALES' },
+    });
+    expect(auditCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        entity_id: 'order-1',
+        actor_user_id: 'user-2',
+        after: expect.objectContaining({ reason: 'Zweite Begründung' }),
+      }),
+    });
+  });
 });
