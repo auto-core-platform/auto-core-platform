@@ -234,6 +234,24 @@ describe('TyreSetActionDialog', () => {
     expect(await screen.findByRole('option', { name: 'Halle A · R3' })).toBeVisible()
   })
 
+  it.each(['45.300', '45,300', '45 300'])('check-out with odometer "%s" sends 45300 and shows 45.300', async (raw) => {
+    renderDialog('check-out')
+    const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
+    fireEvent.change(odometer, { target: { value: raw } })
+    expect(odometer).toHaveValue('45.300')
+    fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
+      id: 'set-1', action: 'check-out', body: expect.objectContaining({ odometer: 45300 }),
+    }))
+  })
+
+  it('drops non-digit odometer input instead of sending null', async () => {
+    renderDialog('check-out')
+    const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
+    fireEvent.change(odometer, { target: { value: 'abc' } })
+    expect(odometer).toHaveValue('')
+  })
+
   it('does not submit on Enter in the odometer field', async () => {
     renderDialog('check-out')
     const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { NoRackHint } from './NoRackHint'
+import { formatOdometer, sanitizeOdometer } from './odometer-input'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
@@ -121,7 +122,7 @@ function HotelEventFields({
       ) : null}
       <div className="space-y-2">
         <Label htmlFor="tyre-action-odometer">{t('tyreStorage.actionDialog.odometer')}</Label>
-        <Input id="tyre-action-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="next" disabled={disabled} value={fields.odometer} onChange={(e) => onChange({ ...fields, odometer: e.target.value })} />
+        <Input id="tyre-action-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="next" disabled={disabled} value={formatOdometer(fields.odometer)} onChange={(e) => onChange({ ...fields, odometer: sanitizeOdometer(e.target.value) })} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="tyre-action-note">{t('tyreStorage.actionDialog.note')}</Label>
@@ -218,7 +219,7 @@ function useHotelActionSave({ tyreSetId, action, eventFields, onOpenChange, disa
     if (disabled) return
     const body: components['schemas']['TyreSetLocationActionDto'] = {
       locationId: action === 'check-in' || action === 'move' ? locationId : undefined,
-      odometer: odometer ? Number(odometer) : undefined,
+      odometer: odometer ? Number(sanitizeOdometer(odometer)) : undefined,
       note: note || undefined,
       workshopOrderId: workshopOrderId || undefined,
       ...(measurement ? { wheels: measurement.wheels, weightClass: measurement.weightClass } : {}),
