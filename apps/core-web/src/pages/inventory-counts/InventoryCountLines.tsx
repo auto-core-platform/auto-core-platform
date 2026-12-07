@@ -88,14 +88,20 @@ function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineA
   )
 }
 
+/** Value of the difference with its source; "unvalued" only where the server values differences (completed, posted). */
+function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
+  const { t } = useTranslation('inventory')
+  const value = lineDifferenceValue(line)
+  const unvalued = valued && (lineDifference(line) ?? 0) !== 0 && line.unitCost == null
+  const source = line.unitCostSource ? ` · ${t(`inventoryCounts.detail.valueSource.${line.unitCostSource}`)}` : ''
+  const text = value != null ? `${formatCurrency(value)}${source}` : unvalued ? t('inventoryCounts.detail.unvalued') : t('shared.emDash')
+  return <Stat label={t('inventoryCounts.detail.value')} value={text} testId="inventory-count-value" />
+}
+
 function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions: LineActions; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
-  const value = lineDifferenceValue(line)
-  const source = line.unitCostSource ? ` · ${t(`inventoryCounts.detail.valueSource.${line.unitCostSource}`)}` : ''
-  const unvalued = valued && (difference ?? 0) !== 0 && line.unitCost == null
-  const valueText = value == null ? (unvalued ? t('inventoryCounts.detail.unvalued') : dash) : `${formatCurrency(value)}${source}`
   const moved = movedSinceOpen(line)
   return (
     <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
@@ -120,7 +126,7 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
           value={difference == null ? dash : formatNumber(difference, { signDisplay: 'exceptZero' })}
           testId="inventory-count-difference"
         />
-        <Stat label={t('inventoryCounts.detail.value')} value={valueText} testId="inventory-count-value" />
+        <ValueStat line={line} valued={valued} />
       </dl>
       {moved == null ? null : (
         <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
