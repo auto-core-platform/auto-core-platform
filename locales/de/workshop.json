@@ -173,6 +173,9 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "loadError": {
+      "title": "Board konnte nicht geladen werden"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
@@ -433,6 +436,8 @@
       "closedWithHoliday": "Geschlossen — {{name}}",
       "bay": "Hebebühne",
       "bookSlot": "{{label}} buchen",
+      "past": "Vergangen",
+      "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen"
@@ -456,6 +461,8 @@
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
       "searching": "Suche…",
+      "noResults": "Keine Treffer",
+      "customerNoVehicle": "Kein Fahrzeug",
       "bay": "Hebebühne",
       "selectBay": "Hebebühne wählen",
       "mechanicOptional": "Mechaniker (optional)",
@@ -527,6 +534,9 @@
       "colPart": "Teil",
       "colTask": "Aufgabe",
       "colRequired": "Benötigt",
+      "colPicked": "Bereitgelegt",
+      "colOpen": "Offen",
+      "linePicked": "Komplett",
       "colPickQty": "Komm.-Menge",
       "qtyAria": "Menge für {{description}} ({{itemNo}})",
       "noParts": "Keine kommissionierbaren Teile für diesen Auftrag.",
@@ -1263,7 +1273,37 @@
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
-      "cancelFailed": "Stornieren fehlgeschlagen"
+      "cancelFailed": "Stornieren fehlgeschlagen",
+      "rateSaved": "Tagessatz gespeichert",
+      "rateInvalid": "Ungültiger Tagessatz",
+      "cost": {
+        "amountInvalid": "Ungültiger Kostenbetrag",
+        "reasonRequired": "Grund für abweichende Kosten angeben"
+      },
+      "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "cost": {
+      "title": "Kosten",
+      "dailyRate": "Tagessatz",
+      "noRate": "Kein Tagessatz",
+      "days": "Tage (tatsächlich / geplant)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Verspätung",
+      "lateValue": "{{count}} Tag(e)",
+      "fuel": "Tank (Ausgabe → Rückgabe)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Vorschlag",
+      "bearer": "Kostenträger",
+      "amount": "Betrag (€)",
+      "reason": "Grund",
+      "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
+      "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
+      "bearers": {
+        "CUSTOMER": "Kunde",
+        "GOODWILL": "Kulanz (Haus)",
+        "WARRANTY": "Hersteller"
+      },
+      "previewFailed": "Kosten konnten nicht berechnet werden."
     }
   },
   "taskList": {
@@ -1964,6 +2004,10 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
+    "candidatesTitle": "Kunde auswählen",
+    "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "candidateBlocked": "Gesperrt",
+    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "accepted": "Anfrage angenommen",
     "rejectTitle": "Anfrage ablehnen?",

@@ -173,6 +173,9 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "loadError": {
+      "title": "Could not load board"
+    },
     "reassign": {
       "title": "Reassign",
       "hintAria": "About Reassign",
@@ -433,6 +436,8 @@
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
       "bookSlot": "Book {{label}}",
+      "past": "Past",
+      "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}"
@@ -456,6 +461,8 @@
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
       "searching": "Searching…",
+      "noResults": "No results",
+      "customerNoVehicle": "No vehicle",
       "bay": "Bay",
       "selectBay": "Select bay",
       "mechanicOptional": "Mechanic (optional)",
@@ -527,6 +534,9 @@
       "colPart": "Part",
       "colTask": "Task",
       "colRequired": "Required",
+      "colPicked": "Staged",
+      "colOpen": "Open",
+      "linePicked": "Complete",
       "colPickQty": "Pick Qty",
       "qtyAria": "Quantity for {{description}} ({{itemNo}})",
       "noParts": "No pickable parts were found for this workshop order.",
@@ -1263,7 +1273,37 @@
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
-      "cancelFailed": "Cancellation failed"
+      "cancelFailed": "Cancellation failed",
+      "rateSaved": "Daily rate saved",
+      "rateInvalid": "Invalid daily rate",
+      "cost": {
+        "amountInvalid": "Invalid cost amount",
+        "reasonRequired": "Reason needed for changed cost"
+      },
+      "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+    },
+    "cost": {
+      "title": "Cost",
+      "dailyRate": "Daily rate",
+      "noRate": "No daily rate",
+      "days": "Days (actual / planned)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Late",
+      "lateValue": "{{count}} day(s)",
+      "fuel": "Fuel (out → in)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Proposal",
+      "bearer": "Cost bearer",
+      "amount": "Amount (€)",
+      "reason": "Reason",
+      "noOrder": "No order linked: cost is not booked.",
+      "orderInvoiced": "Order already invoiced: cost is not booked.",
+      "bearers": {
+        "CUSTOMER": "Customer",
+        "GOODWILL": "Goodwill (house)",
+        "WARRANTY": "Manufacturer"
+      },
+      "previewFailed": "Cost could not be calculated."
     }
   },
   "taskList": {
@@ -1964,6 +2004,10 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
+    "candidatesTitle": "Select customer",
+    "candidatesHint": "Same phone number, or same name and plate:",
+    "candidateBlocked": "Blocked",
+    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "accepted": "Request accepted",
     "rejectTitle": "Reject request?",
