@@ -4,10 +4,13 @@ import { useSearchParams } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
 import { Plus } from 'lucide-react'
+import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
+import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -68,17 +71,6 @@ type FleetRow = {
   active: boolean
 }
 
-function toLocalDateTimeInput(iso?: string) {
-  if (!iso) {
-    const now = new Date()
-    now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
-    return now.toISOString().slice(0, 16)
-  }
-  const date = new Date(iso)
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
-  return date.toISOString().slice(0, 16)
-}
-
 function fleetVehicleLabel(vehicle: LoanerVehicle) {
   if (vehicle.vehicle) {
     const plate = vehicle.vehicle.plate ? ` · ${vehicle.vehicle.plate}` : ''
@@ -108,6 +100,7 @@ export default function LoanerVehiclesPage() {
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false)
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
+  const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
 
   const [vehicleSearch, setVehicleSearch] = useState('')
   const [debouncedVehicleSearch, setDebouncedVehicleSearch] = useState('')
@@ -296,6 +289,13 @@ export default function LoanerVehiclesPage() {
     setReturnBooking(booking)
   }
 
+  function bookFromAvailability(vehicleId: string, range: { from: string; to: string }) {
+    setSelectedVehicleId(vehicleId)
+    setBookingPlannedFrom(range.from)
+    setBookingPlannedTo(range.to)
+    setBookingDialogOpen(true)
+  }
+
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
 
   const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
@@ -311,6 +311,7 @@ export default function LoanerVehiclesPage() {
     openBooking: () => setBookingDialogOpen(true),
     openHandOver: openHandOverDialog,
     openReturn: openReturnDialog,
+    openExtend: setExtendBooking,
   })
 
   return (
@@ -334,6 +335,8 @@ export default function LoanerVehiclesPage() {
           label={t('loaner.addVehicle')}
         />
       </div>
+
+      <LoanerAvailabilityCard onBook={bookFromAvailability} />
 
       <DataTable
         columns={columns}
@@ -421,12 +424,20 @@ export default function LoanerVehiclesPage() {
                     date: formatDateTime(booking.plannedTo),
                   })}
                 </span>
-                <RegistryActionByIdButton
-                  {...bookingButtonProps(booking)}
-                  actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
-                  variant='outline'
-                  label={t('loaner.return')}
-                />
+                <div className='flex flex-wrap gap-2'>
+                  <RegistryActionByIdButton
+                    {...bookingButtonProps(booking)}
+                    actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingExtend, booking.id)}
+                    variant='outline'
+                    label={t('loaner.extend')}
+                  />
+                  <RegistryActionByIdButton
+                    {...bookingButtonProps(booking)}
+                    actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
+                    variant='outline'
+                    label={t('loaner.return')}
+                  />
+                </div>
               </div>
             ))}
           </CardContent>
@@ -610,6 +621,8 @@ export default function LoanerVehiclesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LoanerExtendDialog booking={extendBooking} onClose={() => setExtendBooking(null)} />
 
       <LoanerReturnDialog booking={returnBooking} onClose={() => setReturnBooking(null)} />
     </div>
