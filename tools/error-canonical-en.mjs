@@ -12,6 +12,8 @@ export const CANONICAL_EN_MESSAGES = {
     "Spans two years – please split it.",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  SCHEDULE_START_IN_PAST:
+    "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
   SITE_CODE_TAKEN: "This site code is already in use.",
@@ -366,6 +368,7 @@ export const CANONICAL_EN_MESSAGES = {
     "The package items are invalid. Check operation, part, quantity and text.",
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
+  WORKSHOP_SCHEDULE_DAY_CLOSED: 'Workshop closed on this day.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:
     "No package version is valid for this vehicle today.",
   LABOR_PRICE_GROUP_UNKNOWN:
@@ -409,6 +412,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
+  INVENTORY_COUNT_UNCOUNTED_LINES:
+    'Cannot complete: {{uncountedCount}} uncounted.',
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:

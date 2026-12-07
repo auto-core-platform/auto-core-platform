@@ -1,3 +1,4 @@
+import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUUID } from 'class-validator';
 
@@ -51,4 +52,7 @@ export class UpdateWorkshopOrderDto {
   @IsOptional()
   @IsUUID()
   expectedSiteId?: string;
+
+  @AllowPastStartField()
+  allowPastStart?: boolean;
 }

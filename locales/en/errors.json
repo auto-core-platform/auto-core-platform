@@ -365,6 +365,7 @@
     "INVENTORY_COUNT_OVERLAP": "{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.",
     "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.",
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.",
+    "INVENTORY_COUNT_UNCOUNTED_LINES": "Cannot complete: {{uncountedCount}} uncounted.",
     "INVENTORY_REVISION_CONFLICT": "Inventory revision conflict.",
     "INVOICE_BILL_TO_CHANGED": "The bill-to customer of the order changed after the draft was created. Create the draft again.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",
@@ -613,6 +614,7 @@
     "SCANNER_STORAGE_UNKNOWN": "Storage location is not mapped to this scanner.",
     "SCANNER_USER_INVALID": "The user is not an active member of this tenant.",
     "SCANNER_USER_NOT_LINKED": "Scanner user not linked.",
+    "SCHEDULE_START_IN_PAST": "The appointment lies in the past. Pick a time from now on.",
     "SEAT_HEATING": "Seat heating.",
     "SELECTION_NOT_OFFERED": "The selection was not offered. Please choose from the provided options.",
     "SELLER_IDENTITY_INCOMPLETE": "Business details are incomplete for send. Complete them.",
@@ -755,6 +757,7 @@
     "WORKSHOP_ORDER_NOT_OPEN": "Waiting tasks can only be resumed while the order is open.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "No package version is valid for this vehicle today.",
     "WORKSHOP_ROLE_FORBIDDEN": "Workshop role forbidden.",
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": "Workshop closed on this day.",
     "WORKSHOP_TASK_CHANGED": "The tasks changed while they were being resumed. Reload the order and try again.",
     "ZERO_UNIT_PRICE": "Zero unit price."
   }

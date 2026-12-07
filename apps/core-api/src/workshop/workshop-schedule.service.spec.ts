@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { EmployeeRole, WorkshopOrderStatus } from '@prisma/client';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
@@ -39,7 +43,23 @@ describe('WorkshopScheduleService', () => {
     }),
   };
 
+  // Fixed clock: only Date is faked, so the "past start" rule is time-stable.
+  const NOW = new Date('2026-08-21T07:00:00.000Z');
+
   beforeEach(async () => {
+    jest.useFakeTimers({
+      now: NOW,
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+      ],
+    });
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkshopScheduleService,
@@ -63,6 +83,100 @@ describe('WorkshopScheduleService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  describe('start in the past (AUT-2062)', () => {
+    const create = (start: string, extra: { allowPastStart?: boolean } = {}) => ({
+      status: WorkshopOrderStatus.SCHEDULED,
+      vehicleId: 'v-1',
+      bayId: 'bay-1',
+      scheduledStartAt: start,
+      scheduledEndAt: new Date(Date.parse(start) + 3600_000).toISOString(),
+      ...extra,
+    });
+
+    it('rejects a create whose start is a week in the past with SCHEDULE_START_IN_PAST', async () => {
+      const weekAgo = new Date(NOW.getTime() - 7 * 86_400_000).toISOString();
+      const err = await service
+        .assertCanBook(create(weekAgo))
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(UnprocessableEntityException);
+      expect((err as UnprocessableEntityException).getResponse()).toMatchObject(
+        { code: 'SCHEDULE_START_IN_PAST' },
+      );
+      expect(mockPrisma.bay.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('accepts a start within the tolerance of now', async () => {
+      const justNow = new Date(NOW.getTime() - 10 * 60_000).toISOString();
+      await expect(service.assertCanBook(create(justNow))).resolves.toEqual(
+        expect.objectContaining({ bayId: 'bay-1' }),
+      );
+    });
+
+    it('rejects a start just beyond the tolerance', async () => {
+      const tooOld = new Date(NOW.getTime() - 16 * 60_000).toISOString();
+      await expect(service.assertCanBook(create(tooOld))).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
+    });
+
+    it('accepts a past start with the explicit allowPastStart flag', async () => {
+      const weekAgo = new Date(NOW.getTime() - 7 * 86_400_000).toISOString();
+      await expect(
+        service.assertCanBook(create(weekAgo, { allowPastStart: true })),
+      ).resolves.toEqual(expect.objectContaining({ bayId: 'bay-1' }));
+    });
+
+    const existing = {
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      scheduled_start_at: new Date(NOW.getTime() + 7 * 3600_000),
+      scheduled_end_at: new Date(NOW.getTime() + 9 * 3600_000),
+      status: WorkshopOrderStatus.SCHEDULED,
+    };
+
+    it('rejects rescheduling a booking into the past', async () => {
+      const weekAgo = NOW.getTime() - 7 * 86_400_000;
+      await expect(
+        service.rescheduleOrder('order-1', existing, {
+          scheduledStartAt: new Date(weekAgo).toISOString(),
+          scheduledEndAt: new Date(weekAgo + 7200_000).toISOString(),
+        }),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+
+    it('allows rescheduling into the past with allowPastStart', async () => {
+      const weekAgo = NOW.getTime() - 7 * 86_400_000;
+      await expect(
+        service.rescheduleOrder('order-1', existing, {
+          scheduledStartAt: new Date(weekAgo).toISOString(),
+          scheduledEndAt: new Date(weekAgo + 7200_000).toISOString(),
+          allowPastStart: true,
+        }),
+      ).resolves.toEqual(expect.objectContaining({ bayId: 'bay-1' }));
+    });
+
+    it('does not block a bay change when the start stays unchanged (already past)', async () => {
+      const pastStart = new Date(NOW.getTime() - 3 * 86_400_000);
+      await expect(
+        service.rescheduleOrder(
+          'order-1',
+          {
+            ...existing,
+            scheduled_start_at: pastStart,
+            scheduled_end_at: new Date(pastStart.getTime() + 7200_000),
+            status: WorkshopOrderStatus.INTAKE,
+          },
+          { bayId: 'bay-1', mechanicId: null },
+        ),
+      ).resolves.toEqual(expect.objectContaining({ start: pastStart }));
+    });
   });
 
   it('rejects SCHEDULED create without bay and window', async () => {
@@ -228,6 +342,68 @@ describe('WorkshopScheduleService', () => {
 
     expect(mockPrisma.bay.updateMany).not.toHaveBeenCalled();
     expect(txBayUpdateMany).toHaveBeenCalled();
+  });
+
+  describe('closed days on reschedule (AUT-2061)', () => {
+    const existing = {
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      scheduled_start_at: new Date('2026-12-07T09:00:00.000Z'),
+      scheduled_end_at: new Date('2026-12-07T12:00:00.000Z'),
+      status: WorkshopOrderStatus.SCHEDULED,
+    };
+
+    it('rejects a window on a closed day with WORKSHOP_SCHEDULE_DAY_CLOSED', async () => {
+      plannerService.effectiveHours.mockImplementation((date: string) =>
+        date === '2026-12-13'
+          ? { isClosed: true, openTime: null, closeTime: null }
+          : { isClosed: false, openTime: '07:30', closeTime: '17:00' },
+      );
+      const error = await service
+        .rescheduleOrder('order-1', existing, {
+          scheduledStartAt: '2026-12-12T23:00:00.000Z',
+          scheduledEndAt: '2026-12-13T02:00:00.000Z',
+        })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toEqual(
+        expect.objectContaining({
+          code: 'WORKSHOP_SCHEDULE_DAY_CLOSED',
+          date: '2026-12-13',
+        }),
+      );
+      expect(plannerService.effectiveHours).toHaveBeenLastCalledWith(
+        '2026-12-13',
+        [],
+        settings.openingHours,
+      );
+      expect(mockPrisma.workshopHoliday.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, site_id: expect.any(String) },
+      });
+    });
+
+    it('keeps invalid dates a 400, not a closed-day check or 500', async () => {
+      plannerService.effectiveHours.mockClear();
+      await expect(
+        service.rescheduleOrder('order-1', existing, {
+          scheduledStartAt: 'foo',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.rescheduleOrder('order-1', existing, {
+          scheduledStartAt: '2026-12-13T10:00:00.000Z',
+          scheduledEndAt: '2026-12-13T09:00:00.000Z',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(plannerService.effectiveHours).not.toHaveBeenCalled();
+    });
+
+    it('does not check the day when the window is unchanged', async () => {
+      plannerService.effectiveHours.mockClear();
+      await service.rescheduleOrder('order-1', existing, { bayId: 'bay-1' });
+      expect(plannerService.effectiveHours).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('online booking holds (ADR-0041 §6.1)', () => {

@@ -19933,6 +19933,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -36177,6 +36187,33 @@
           "year"
         ]
       },
+      "PlannerBookingWarningDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MECHANIC_OVERLAP"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "description": "Other order the mechanic is booked on."
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "mechanicName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "orderId",
+          "orderNumber",
+          "mechanicName"
+        ]
+      },
       "TyreSeason": {
         "type": "string",
         "enum": [
@@ -36279,6 +36316,13 @@
           },
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "warnings": {
+            "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerBookingWarningDto"
+            }
           },
           "tyreSets": {
             "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
@@ -37707,6 +37751,10 @@
           "blockOverrideReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           }
         },
         "required": [
@@ -38436,6 +38484,10 @@
           "expectedSiteId": {
             "type": "string",
             "format": "uuid"
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           }
         }
       },
@@ -38920,6 +38972,11 @@
           "laborOperationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stock item of a new PART line (from the line search). Omit for a free-text part."
           },
           "standardAw": {
             "type": "number",
@@ -46777,6 +46834,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
+          },
           "supplierPartNumber": {
             "type": "string"
           },
@@ -46808,6 +46871,7 @@
         },
         "required": [
           "id",
+          "catalogItemId",
           "supplierPartNumber",
           "oemNumber",
           "description",
@@ -51693,6 +51757,16 @@
         "required": [
           "quantity"
         ]
+      },
+      "CompleteInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "uncountedAsZero": {
+            "type": "boolean",
+            "default": false,
+            "description": "Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused."
+          }
+        }
       },
       "PlatformTenantResponseDto": {
         "type": "object",

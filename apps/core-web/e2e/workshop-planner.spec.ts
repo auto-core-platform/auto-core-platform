@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { mockJson, watchForErrors } from './helpers/quick-register'
 import { createMockBay } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
@@ -15,6 +16,11 @@ test.describe('Blueprint: Workshop Planner', () => {
     name: 'Planner Bay 01',
     isActive: true,
     sortOrder: 1,
+  })
+
+  // Fixture dates sit in August 2026: freeze "now" before them, the planner refuses drops on the past (AUT-2062).
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-08-17T04:00:00.000Z'))
   })
 
   const mockPlanner = {
@@ -137,6 +143,24 @@ test.describe('Blueprint: Workshop Planner', () => {
     await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
   }
 
+  // Page errors, console errors and failed /api/workshop calls. App-shell calls the harness does not mock
+  // (e.g. /api/me/sites) answer 502 from the dev proxy and are not part of the planner flow.
+  function collectBrowserErrors(page: Page) {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(message.text())
+      }
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+        errors.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    return errors
+  }
+
   async function visibleBox(locator: Locator) {
     await expect(locator).toBeVisible()
     const box = await locator.boundingBox()
@@ -178,6 +202,69 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  /** The app shell fetches these; unmocked they would answer 502 and trip watchForErrors. */
+  async function mockShellRoutes(page: Page) {
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+  }
+
+  const overlapWarning = (orderId: string) => ({
+    type: 'MECHANIC_OVERLAP' as const,
+    orderId,
+    orderNumber: `WO-2026-${orderId}`,
+    mechanicName: 'Lukas Hofer',
+  })
+  const doubleBooked: PlannerBooking[] = [
+    { ...layoutBooking('0012', monday, '12:00', '14:00'), bayId: mockBay.id, mechanicId: 'mech-1', mechanicName: 'Lukas Hofer', warnings: [overlapWarning('0014')] },
+    { ...layoutBooking('0014', monday, '12:00', '15:00'), mechanicId: 'mech-1', mechanicName: 'Lukas Hofer', warnings: [overlapWarning('0012')] },
+  ]
+
+  for (const mode of ['day', 'week'] as const) {
+    for (const width of [1280, 375]) {
+      test(`AUT-2068: ${mode} view marks a double-booked mechanic and counts it at ${width}px`, async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        await mockShellRoutes(page)
+        await page.setViewportSize({ width, height: 812 })
+        await openLayout(page, mode, doubleBooked)
+
+        await expect(page.getByTestId('planner-overlap-notice')).toContainText('1 Überbuchung')
+        for (const [id, other] of [['0012', '0014'], ['0014', '0012']]) {
+          await expect(page.getByTestId(`planner-overlap-${id}`)).toHaveAttribute(
+            'aria-label',
+            `Lukas Hofer gleichzeitig in WO-2026-${other}`,
+          )
+        }
+        const jump = page.getByTestId('planner-overlap-notice').getByRole('button', { name: P.overlap.show })
+        expect((await visibleBox(jump)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
+        await expectNoPageOverflow(page)
+        await testInfo.attach(`aut-2068-${mode}-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        expect(problems).toEqual([])
+      })
+    }
+  }
+
+  test('AUT-2068: the jump opens the day of the first overlap from the week view', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await openLayout(page, 'week', doubleBooked)
+
+    await page.getByTestId('planner-overlap-notice').getByRole('button', { name: P.overlap.show }).click()
+
+    await expect(page.getByTestId('planner-overlap-0012')).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`date=${monday}`))
+    await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-2068: no notice and no marker without a double booking', async ({ page }, testInfo) => {
+    await openLayout(page, 'day', overlapping)
+
+    await expect(page.getByTestId('planner-booking-0003')).toBeVisible()
+    await expect(page.getByTestId('planner-overlap-notice')).toHaveCount(0)
+    await expect(page.getByTestId('planner-overlap-0003')).toHaveCount(0)
+    await testInfo.attach('aut-2068-no-overlap-day', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 
   const tyreSet = {
     id: 'set-qa',
@@ -306,6 +393,112 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`aut-1117-${mode}-rescheduled-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('AUT-2061: WHEN a week card is dropped on the closed Sunday THEN nothing moves and the closed-day hint shows', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0011'
+    let patchCount = 0
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const networkErrors: string[] = []
+    // Resource-load console lines are covered by the workshop response check below; unrelated unmocked shell calls (me/sites, saved-views) have no backend in this suite.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+        networkErrors.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') patchCount += 1
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await openLayout(page, 'week', overlapping.map((booking) => ({ ...booking })))
+    const card = page.getByTestId('planner-booking-0011')
+    const sunday = page.getByTestId(`planner-week-slot-${BAY_ID}__2026-08-23`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(sunday)])
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: /Werkstatt am .* geschlossen/ })).toBeVisible()
+    expect(patchCount).toBe(0)
+    await expect(sunday.getByTestId('planner-booking-0011')).toHaveCount(0)
+    const origin = page.getByTestId(`planner-week-slot-${secondBay.id}__${monday}`)
+    await expect(origin.getByTestId('planner-booking-0011')).toBeVisible()
+    await expect(origin.getByTestId('planner-booking-0011')).toHaveCSS('opacity', '1')
+    // The drag overlay renders a second copy of the card until its drop animation ends.
+    await expect(page.getByTestId('planner-booking-0011')).toHaveCount(1)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(networkErrors).toEqual([])
+    await testInfo.attach('aut-2061-week-drop-closed-sunday-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2062: WHEN a booking is dragged onto a past week day THEN the cell is greyed, takes no drop and sends no PATCH at ${width}px`, async ({ page }, testInfo) => {
+      await page.clock.setFixedTime(new Date('2026-12-06T09:00:00.000Z'))
+      await page.setViewportSize({ width, height: 812 })
+      const orderPath = '/api/workshop/orders/0062'
+      const consoleErrors = collectBrowserErrors(page)
+      let patches = 0
+      await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+        if (route.request().method() === 'PATCH') patches += 1
+        await route.fulfill({ json: { id: '0062', status: 'SCHEDULED' } })
+      })
+      const sunday = '2026-12-06'
+      // At 375px the week scrolls sideways: drag onto the adjacent past day so both ends stay on screen.
+      const pastMonday = width === 375 ? '2026-12-05' : '2026-11-30'
+      const booking = layoutBooking('0062', sunday, '13:00', '15:00')
+      await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay, secondBay], bookings: [booking] })
+      await page.addInitScript(() => {
+        window.localStorage.setItem('workshop-planner-view', 'week')
+        window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+      })
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${sunday}`)
+
+      const card = page.getByTestId('planner-booking-0062')
+      const pastCell = page.getByTestId(`planner-week-slot-${secondBay.id}__${pastMonday}`)
+      await expect(pastCell).toHaveAttribute('data-past', 'true')
+      await expect(page.getByTestId(`planner-week-slot-${secondBay.id}__${sunday}`)).not.toHaveAttribute('data-past', 'true')
+      await card.scrollIntoViewIfNeeded()
+      const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(pastCell)])
+
+      await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+      await page.mouse.up()
+
+      await expect(card).toHaveCount(1)
+      expect(patches).toBe(0)
+      expect(consoleErrors).toEqual([])
+      await testInfo.attach(`aut-2062-week-past-drop-blocked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2062: WHEN the day view is open THEN slots that already ended are greyed and disabled', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-12-07T11:00:00.000Z'))
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay], bookings: [] })
+    await page.addInitScript(() => {
+      window.localStorage.setItem('workshop-planner-view', 'day')
+      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-12-07')
+
+    const pastSlots = page.locator('[data-past="true"]')
+    await expect(pastSlots.first()).toBeDisabled()
+    expect(await pastSlots.count()).toBeGreaterThan(0)
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-2062-day-past-slots-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 
   test('AUT-2064: dragging to the last day column hits that slot without growing the scroll area', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
@@ -645,6 +838,11 @@ test.describe('Blueprint: Workshop Planner', () => {
 
 test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
   test.use({ hasTouch: true })
+
+  // Fixture dates sit in August 2026: freeze "now" before them (AUT-2062).
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-08-21T04:00:00.000Z'))
+  })
 
   const BAY_1_ID = 'bay-planner-001'
   const BAY_2_ID = 'bay-planner-002'

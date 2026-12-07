@@ -766,4 +766,135 @@ describe('Inventory count (e2e)', () => {
     expect(await countAdjustments()).toHaveLength(0);
     await act(completed.id, 'post', 409);
   });
+
+  /** A site count over two bins with 10 each; only the first line is counted, so the second stays open. */
+  async function countWithOneUncountedLine(): Promise<CountBody> {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const firstBin = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    const secondBin = await tenantPrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        parent_id: firstBin.parent_id,
+        code: 'BIN-COUNT-2',
+        name: 'Count bin 2',
+        type: LocationType.bin,
+        site_id: siteId,
+      },
+    });
+    await receive(10);
+    await http()
+      .post(`/api/inventory/${itemId}/receive`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ locationId: secondBin.id, quantity: 10 })
+      .expect(204);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    expect(opened.lines).toHaveLength(2);
+    await enter(created.id, opened.lines[0].id, 10);
+    return opened;
+  }
+
+  it('AUT-2114: completing with an uncounted line is refused with a 409 that names how many', async () => {
+    const opened = await countWithOneUncountedLine();
+
+    const res = await http()
+      .post(`/api/inventory-counts/${opened.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    expect(res.body).toMatchObject({
+      code: 'INVENTORY_COUNT_UNCOUNTED_LINES',
+      uncountedCount: '1',
+    });
+    const detail = await http()
+      .get(`/api/inventory-counts/${opened.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((detail.body as CountBody).status).toBe('COUNTING');
+    expect(await countAdjustments()).toHaveLength(0);
+  });
+
+  it('AUT-2114: uncountedAsZero records a 0 entry per uncounted line and posting books it', async () => {
+    const opened = await countWithOneUncountedLine();
+
+    const res = await http()
+      .post(`/api/inventory-counts/${opened.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+
+    const body = res.body as CountBody;
+    expect(body.status).toBe('COMPLETED');
+    const [counted, uncounted] = [
+      body.lines.find((line) => line.id === opened.lines[0].id),
+      body.lines.find((line) => line.id === opened.lines[1].id),
+    ];
+    expect(counted?.countedQty).toBe('10');
+    expect(uncounted?.countedQty).toBe('0');
+    expect(uncounted?.entries.map((entry) => entry.quantity)).toEqual(['0']);
+
+    await act(opened.id, 'post', 200);
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-10');
+  });
+
+  it('AUT-2114: uncountedAsZero on a count with 300 uncounted lines completes within one request', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const firstBin = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { id: binId },
+    });
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 10);
+    const bins = await Promise.all(
+      Array.from({ length: 300 }, (_, index) =>
+        tenantPrisma.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            parent_id: firstBin.parent_id,
+            code: `BIN-BULK-${index}`,
+            name: `Bulk bin ${index}`,
+            type: LocationType.bin,
+            site_id: siteId,
+          },
+        }),
+      ),
+    );
+    for (const batch of [bins.slice(0, 150), bins.slice(150)]) {
+      await http()
+        .post(`/api/inventory-counts/${created.id}/lines`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          lines: batch.map((bin) => ({
+            catalogItemId: itemId,
+            locationId: bin.id,
+          })),
+        })
+        .expect(201);
+    }
+
+    const res = await http()
+      .post(`/api/inventory-counts/${created.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+
+    const body = res.body as CountBody;
+    expect(body.status).toBe('COMPLETED');
+    expect(body.lines).toHaveLength(301);
+    expect(body.lines.every((line) => line.countedQty !== null)).toBe(true);
+    expect(body.lines.filter((line) => line.entries.length === 1)).toHaveLength(
+      301,
+    );
+  });
+
+  it('AUT-2114: a fully counted count still completes without a decision', async () => {
+    const completed = await countedAndCompleted(8);
+
+    expect(completed.status).toBe('COMPLETED');
+  });
 });
