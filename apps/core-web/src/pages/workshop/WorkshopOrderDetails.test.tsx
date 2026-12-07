@@ -316,6 +316,7 @@ function setupDefaultMocks(orderOverride?: unknown) {
 /** Issuing is irreversible: the first click only opens the confirmation, this clicks its confirm. */
 function confirmIssueInDialog() {
   const dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByRole("heading", { name: deWorkshop.checkoutSummary.issue })).toBeInTheDocument();
   expect(within(dialog).getByText(deWorkshop.issueConfirm.finalNote)).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.checkoutSummary.issue }));
 }

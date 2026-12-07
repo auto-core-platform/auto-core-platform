@@ -53,12 +53,12 @@ export function IssueInvoiceConfirmDialog({
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
-  const { t } = useTranslation(['workshop', 'common', 'sales'])
+  const { t } = useTranslation(['workshop', 'common'])
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isIssuing && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('sales:invoiceEditor.finalizeDialog.title')}</AlertDialogTitle>
+          <AlertDialogTitle>{t('workshop:checkoutSummary.issue')}</AlertDialogTitle>
           <AlertDialogDescription>{t('workshop:issueConfirm.finalNote')}</AlertDialogDescription>
         </AlertDialogHeader>
         <dl className='space-y-1 text-sm' data-testid='issue-confirm-summary'>
