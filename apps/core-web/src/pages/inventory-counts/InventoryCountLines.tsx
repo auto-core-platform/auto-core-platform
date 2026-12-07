@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createInventoryCountLineRecountAction } from '@/features/actions/inventory-count-actions'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { InventoryCountEntry, InventoryCountLine } from '@/api/inventory-counts'
@@ -92,21 +95,29 @@ function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineA
 
 function RecountButton({ line, actions }: { line: InventoryCountLine; actions: LineActions }) {
   const { t } = useTranslation('inventory')
+  const access = useAccess()
+  const action = useMemo(() => createInventoryCountLineRecountAction(t), [t])
+  const context = useMemo(
+    () => ({
+      requestRecount: (lineId: string) => {
+        actions.onRequestRecount(lineId).catch((error: unknown) => {
+          toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
+        })
+      },
+    }),
+    [actions, t],
+  )
   return (
-    <Button
-      type="button"
-      variant="outline"
+    <RegistryActionButton
+      action={action}
+      record={line}
+      runContext={context}
+      access={access}
+      showIcon={false}
       className="min-h-11"
       disabled={actions.isWriting}
       aria-label={t('inventoryCounts.detail.requestRecountAria', { sku: line.sku, location: line.locationCode })}
-      onClick={() => {
-        actions.onRequestRecount(line.id).catch((error: unknown) => {
-          toast.error(getErrorMessage(error, t('inventoryCounts.errors.recountFailed')))
-        })
-      }}
-    >
-      {t('inventoryCounts.detail.requestRecount')}
-    </Button>
+    />
   )
 }
 
@@ -141,7 +152,7 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
           {t('inventoryCounts.detail.recountBadge')}
         </p>
       ) : null}
-      {actions.canRequestRecount && !line.recountRequested ? <RecountButton line={line} actions={actions} /> : null}
+      {actions.canRequestRecount ? <RecountButton line={line} actions={actions} /> : null}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       {line.entries.length > 0 ? (
         <Collapsible>

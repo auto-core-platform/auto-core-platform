@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next'
-import { Ban, Check, ClipboardCheck, Play, Plus, Printer } from 'lucide-react'
+import { Ban, Check, ClipboardCheck, Play, Plus, Printer, RotateCcw } from 'lucide-react'
 
 import { can } from '@/access/access'
-import type { InventoryCount, InventoryCountAction, InventoryCountStatus } from '@/api/inventory-counts'
+import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type InventoryCountCreateContext = {
@@ -90,4 +90,23 @@ export function createInventoryCountDetailActions(
       run: (_count, context) => context.run('cancel'),
     },
   ]
+}
+
+export type InventoryCountLineContext = {
+  requestRecount: (lineId: string) => void
+}
+
+/** Sends one line of a completed count back for a recount; needs `stock.adjust` like completing (the server checks again). */
+export function createInventoryCountLineRecountAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<InventoryCountLine, InventoryCountLineContext> {
+  return {
+    id: ENTITY_ACTION_IDS.inventoryCountLineRecount,
+    kind: 'run',
+    label: t('inventoryCounts.detail.requestRecount'),
+    icon: RotateCcw,
+    isAllowed: (access) => can(access, 'stock.adjust'),
+    isEnabled: (line) => !line.recountRequested,
+    run: (line, context) => context.requestRecount(line.id),
+  }
 }
