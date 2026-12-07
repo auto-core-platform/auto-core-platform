@@ -1799,6 +1799,10 @@
         "bookedTo"
       ]
     },
+    "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_FLEET_DELETE_BLOCKED": {
       "public": true,
       "params": []
@@ -2004,6 +2008,10 @@
       "params": []
     },
     "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
       "public": true,
       "params": []
     },

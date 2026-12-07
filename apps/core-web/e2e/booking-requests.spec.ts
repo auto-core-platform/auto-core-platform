@@ -51,6 +51,8 @@ async function setFlags(page: Page, flags: { enabled: boolean; role?: string; la
 type MockOptions = {
   items?: MockRequest[]
   decision?: { status: number; body: unknown }
+  /** Answers per decision call in order; the last one repeats. Wins over `decision`. */
+  decisionSequence?: Array<{ status: number; body: unknown }>
 }
 
 async function mockRequests(page: Page, options: MockOptions = {}) {
@@ -63,7 +65,8 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
   })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/[^/]+\/(accept|reject)$/), async (route) => {
     decisions.push({ url: route.request().url(), body: route.request().postDataJSON() })
-    const decision = options.decision ?? {
+    const sequenced = options.decisionSequence?.[Math.min(decisions.length - 1, options.decisionSequence.length - 1)]
+    const decision = sequenced ?? options.decision ?? {
       status: 200,
       body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' },
     }
@@ -125,6 +128,69 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
     expect(decisions.length).toBe(2)
     expect(decisions[0]?.url).toContain('/requests/req-1/accept')
+  })
+
+  test('WHEN the phone matches an existing customer THEN the advisor picks the customer and accept sends customerId without console errors', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, {
+      decisionSequence: [
+        {
+          status: 409,
+          body: {
+            statusCode: 409,
+            code: 'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
+            message: 'Matching customers already exist.',
+            candidates: [
+              { id: 'cust-1', firstName: 'Susi', lastName: 'Sorglos', email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
+              { id: 'cust-2', firstName: 'Susi', lastName: 'Sorglos', email: null, phone: '+43 676 9876543', blockLevel: 'ALL' },
+            ],
+          },
+        },
+        { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' } },
+      ],
+    })
+    const consoleErrors: string[] = []
+    // Resource-load console lines (unmocked background calls) are judged below by URL and status instead.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    const failedDecisions: number[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
+        failedDecisions.push(response.status())
+      }
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+      const picker = dialog.getByTestId('booking-request-candidates')
+      await expect(picker).toContainText('Susi Sorglos')
+      await expect(picker).toContainText(de.candidateBlocked)
+      const confirm = dialog.getByRole('button', { name: de.candidateConfirm })
+      await expect(confirm).toBeDisabled()
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(confirm)
+      await attach(page, testInfo, `booking-requests-candidates-de-${width}`)
+
+      await picker.getByRole('radio').first().check()
+      await confirm.click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      await attach(page, testInfo, `booking-requests-candidate-accepted-de-${width}`)
+      expect(decisions[0]?.body).toEqual({})
+      expect(decisions[1]?.body).toEqual({ customerId: 'cust-1' })
+    }
+    expect(consoleErrors).toEqual([])
+    // Only the expected candidates answer fails, once per viewport.
+    expect(failedDecisions).toEqual([409, 409])
   })
 
   test('WHEN an advisor rejects with a reason THEN the reason is sent', async ({ page }, testInfo) => {

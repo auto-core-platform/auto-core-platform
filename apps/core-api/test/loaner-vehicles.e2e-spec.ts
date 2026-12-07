@@ -452,6 +452,38 @@ describe('Loaner vehicles (e2e)', () => {
       .post(`/api/workshop/loaner-bookings/${created.body.id}/cancel`)
       .set('Authorization', `Bearer ${mechanicToken}`)
       .expect(403);
+
+    await request(app.getHttpServer())
+      .get(`/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`)
+      .set('Authorization', `Bearer ${advisorToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          actualDays: expect.any(Number),
+          suggestedCents: expect.any(Number),
+          splitInvoicingEnabled: false,
+        });
+      });
+
+    for (const token of [salesToken, mechanicToken]) {
+      await request(app.getHttpServer())
+        .get(
+          `/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`,
+        )
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+    }
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.body.id}/return`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({
+        odometerIn: 1000,
+        fuelIn: 50,
+        feeCents: 0,
+        feeReason: 'Kulanz',
+      })
+      .expect(403);
   });
 
   it('rejects return before handover', async () => {
