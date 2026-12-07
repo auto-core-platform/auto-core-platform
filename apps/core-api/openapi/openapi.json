@@ -16278,6 +16278,9 @@
           },
           "409": {
             "description": "Workshop context conflict"
+          },
+          "502": {
+            "description": "Catalog provider unavailable"
           }
         },
         "tags": [
@@ -16319,6 +16322,9 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Catalog provider unavailable"
           }
         },
         "tags": [

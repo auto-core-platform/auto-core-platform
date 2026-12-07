@@ -27707,6 +27707,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Catalog provider unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     CatalogController_externalAssemblyGroups: {
@@ -27728,6 +27735,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CatalogAssemblyGroupsResponseDto"];
                 };
+            };
+            /** @description Catalog provider unavailable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
