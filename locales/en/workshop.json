@@ -2017,10 +2017,7 @@
     "rejectFailed": "Reject failed"
   },
   "issueConfirm": {
-    "title": "Issue invoice?",
     "finalNote": "The invoice number is assigned permanently.",
-    "recipient": "Recipient",
-    "discount": "Discount",
-    "gross": "Gross"
+    "recipient": "Recipient"
   }
 }

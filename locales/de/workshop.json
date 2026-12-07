@@ -2017,10 +2017,7 @@
     "rejectFailed": "Ablehnen fehlgeschlagen"
   },
   "issueConfirm": {
-    "title": "Rechnung ausstellen?",
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
-    "recipient": "Empfänger",
-    "discount": "Rabatt",
-    "gross": "Brutto"
+    "recipient": "Empfänger"
   }
 }

@@ -53,22 +53,22 @@ export function IssueInvoiceConfirmDialog({
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
-  const { t } = useTranslation(['workshop', 'common'])
+  const { t } = useTranslation(['workshop', 'common', 'sales'])
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isIssuing && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('workshop:issueConfirm.title')}</AlertDialogTitle>
+          <AlertDialogTitle>{t('sales:invoiceEditor.finalizeDialog.title')}</AlertDialogTitle>
           <AlertDialogDescription>{t('workshop:issueConfirm.finalNote')}</AlertDialogDescription>
         </AlertDialogHeader>
         <dl className='space-y-1 text-sm' data-testid='issue-confirm-summary'>
           <SummaryRow label={t('workshop:issueConfirm.recipient')} value={recipientName(invoice?.customer) || '–'} />
           {totals.discount > 0 && (
-            <SummaryRow label={t('workshop:issueConfirm.discount')} value={`−${formatCurrency(totals.discount)}`} />
+            <SummaryRow label={t('workshop:checkoutSummary.colDiscount')} value={`−${formatCurrency(totals.discount)}`} />
           )}
           <SummaryRow label={t('workshop:checkoutSummary.net')} value={formatCurrency(totals.net)} />
           <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
-          <SummaryRow label={t('workshop:issueConfirm.gross')} value={formatCurrency(totals.gross)} strong />
+          <SummaryRow label={t('workshop:estimateList.columns.total')} value={formatCurrency(totals.gross)} strong />
         </dl>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>

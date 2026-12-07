@@ -1922,7 +1922,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       const dialog = screen.getByRole("alertdialog");
       const summary = within(dialog).getByTestId("issue-confirm-summary");
       expect(within(summary).getByText("Erika Muster")).toBeInTheDocument();
-      expect(within(summary).getByText(deWorkshop.issueConfirm.gross)).toBeInTheDocument();
+      expect(within(summary).getByText(deWorkshop.estimateList.columns.total)).toBeInTheDocument();
 
       fireEvent.click(within(dialog).getByRole("button", { name: deCommon.actions.cancel }));
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
