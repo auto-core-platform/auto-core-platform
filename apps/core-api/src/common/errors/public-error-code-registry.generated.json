@@ -1863,6 +1863,10 @@
       "public": false,
       "params": []
     },
+    "MARGIN_RULE_MARKUP_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": {
       "public": false,
       "params": []

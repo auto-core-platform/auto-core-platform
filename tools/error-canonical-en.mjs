@@ -387,6 +387,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The price change exceeds the allowed threshold. Check the new price.',
   RRP_MISSING_FOR_MARGIN_RULE:
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
+  MARGIN_RULE_MARKUP_REQUIRED:
+    'Enter a markup, or prefer the supplier RRP.',
   LIST_CURSOR_INVALID:
     'This list cursor is invalid or does not match the current filters.',
   LIST_CURSOR_SORT_UNSUPPORTED:
