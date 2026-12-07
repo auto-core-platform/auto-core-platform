@@ -36,6 +36,20 @@ export class InventoryCountLineResponseDto {
   @ApiProperty() addedOnScanner!: boolean;
   @ApiPropertyOptional({ type: String, nullable: true }) countedQty!:
     string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'On-hand when the latest entry was counted (completed or posted counts).',
+  })
+  onHandAtCount!: string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Difference posting books (completed) or booked (posted): counted minus on-hand at count.',
+  })
+  bookingDifference!: string | null;
   @ApiProperty({ type: [InventoryCountEntryResponseDto] })
   entries!: InventoryCountEntryResponseDto[];
 }
@@ -68,4 +82,11 @@ export class InventoryCountResponseDto {
   @ApiProperty() countedLineCount!: number;
   @ApiProperty({ type: [InventoryCountLineResponseDto] })
   lines!: InventoryCountLineResponseDto[];
+}
+
+export class InventoryCountPostingPreviewDto {
+  @ApiProperty({ description: 'Lines posting would book an adjustment for.' })
+  positionCount!: number;
+  @ApiProperty({ description: 'Value of those differences at cost price.' })
+  totalValue!: string;
 }

@@ -38,7 +38,15 @@ function countIn(status: MockCount['status'], overrides: Partial<MockCount> = {}
   })
 }
 
-type Mock = { count: MockCount; calls: string[]; created: unknown[]; completeBodies: unknown[]; blockPost: boolean; forceUncounted: boolean }
+type Mock = {
+  count: MockCount
+  calls: string[]
+  created: unknown[]
+  completeBodies: unknown[]
+  blockPost: boolean
+  forceUncounted: boolean
+  preview: { positionCount: number; totalValue: string } | 'fail'
+}
 
 async function setRole(page: Page, role: string) {
   await page.addInitScript((r) => window.localStorage.setItem('e2e-active-role', r), role)
@@ -49,8 +57,16 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 /** Stateful stub of the stocktake API: every action moves the stored count like the server does. */
-async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean } = {}): Promise<Mock> {
-  const mock: Mock = { count: initial ?? countIn('DRAFT'), calls: [], created: [], completeBodies: [], blockPost: options.blockPost ?? false, forceUncounted: false }
+async function mockCounts(page: Page, initial: MockCount | null, options: { blockPost?: boolean; fail?: boolean; preview?: Mock['preview'] } = {}): Promise<Mock> {
+  const mock: Mock = {
+    count: initial ?? countIn('DRAFT'),
+    calls: [],
+    created: [],
+    completeBodies: [],
+    blockPost: options.blockPost ?? false,
+    forceUncounted: false,
+    preview: options.preview ?? { positionCount: 2, totalValue: '122' },
+  }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await ensureDefaultScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -70,6 +86,9 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
       return route.fulfill(json(mock.count, 201))
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
+    if (key === `GET /${COUNT_ID}/posting-preview`) {
+      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json(mock.preview))
+    }
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) {
       const body = request.postDataJSON() as { uncountedAsZero?: boolean } | null
@@ -189,6 +208,45 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
     await expect(page.getByText(DE_STATUS.POSTED, { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+  })
+
+  test('AUT-2112: stock moved after opening: the line and the post dialog use the stock at counting, not the opening quantity', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const moved = createMockInventoryCountLine({ expectedQtySnapshot: '10', onHandAtCount: '12', bookingDifference: '0', countedQty: '12', entries: ENTRIES })
+    const mock = await mockCounts(page, countIn('COMPLETED', { lines: [moved], lineCount: 1, countedLineCount: 1 }), {
+      preview: { positionCount: 1, totalValue: '16' },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const line = page.getByTestId('inventory-count-line').first()
+    await expect(line.getByTestId('inventory-count-expected')).toHaveText('10')
+    await expect(line.getByTestId('inventory-count-on-hand')).toHaveText('12')
+    await expect(line.getByTestId('inventory-count-difference')).toHaveText('0')
+    await expect(line.getByTestId('inventory-count-moved')).toContainText('+2')
+    await attach(page, testInfo, 'inventory-count-moved-line-de-1280')
+
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByTestId('inventory-count-post-summary')).toContainText('1 Position')
+    await expect(page.getByTestId('inventory-count-post-summary')).toContainText('16,00')
+    expect(mock.calls).toContain(`GET /${COUNT_ID}/posting-preview`)
+    await attach(page, testInfo, 'inventory-count-post-dialog-preview-de-1280')
+  })
+
+  test('AUT-2112: after posting the line shows the booked difference; a failing preview blocks Buchen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const booked = createMockInventoryCountLine({ expectedQtySnapshot: '10', onHandAtCount: '12', bookingDifference: '-4', countedQty: '8', entries: ENTRIES })
+    await mockCounts(page, countIn('POSTED', { lines: [booked], lineCount: 1, countedLineCount: 1 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-difference').first()).toHaveText('-4')
+    await page.getByTestId('inventory-count-difference').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await attach(page, testInfo, 'inventory-count-posted-booked-difference-de-375')
+
+    await mockCounts(page, countIn('COMPLETED'), { preview: 'fail' })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true })).toBeDisabled()
+    await attach(page, testInfo, 'inventory-count-post-preview-error-de-375')
   })
 
   test('Scenario 4: a back-office user without stock.adjust does not see Buchen', async ({ page }, testInfo) => {

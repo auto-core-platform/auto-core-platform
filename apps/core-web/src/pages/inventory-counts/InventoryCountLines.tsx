@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { filterLines, lineDifference, lineDifferenceValue, pageOfLines, type LineFilter } from './inventory-count-logic'
+import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, type LineFilter } from './inventory-count-logic'
 
 type LineActions = {
   canEnter: boolean
@@ -93,6 +93,7 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
   const value = lineDifferenceValue(line)
+  const moved = movedSinceOpen(line)
   return (
     <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -101,19 +102,28 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
         </p>
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
           testId="inventory-count-expected"
         />
+        {line.onHandAtCount == null ? null : (
+          <Stat label={t('inventoryCounts.detail.onHandAtCount')} value={formatNumber(line.onHandAtCount)} testId="inventory-count-on-hand" />
+        )}
         <Stat label={t('inventoryCounts.detail.counted')} value={line.countedQty == null ? dash : formatNumber(line.countedQty)} />
         <Stat
           label={t('inventoryCounts.detail.difference')}
           value={difference == null ? dash : formatNumber(difference, { signDisplay: 'exceptZero' })}
+          testId="inventory-count-difference"
         />
         <Stat label={t('inventoryCounts.detail.value')} value={value == null ? dash : formatCurrency(value)} />
       </dl>
+      {moved == null ? null : (
+        <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
+          {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}
+        </p>
+      )}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       {line.entries.length > 0 ? (
         <Collapsible>
