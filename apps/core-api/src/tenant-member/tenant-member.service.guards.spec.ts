@@ -37,6 +37,7 @@ function setup(
 ) {
   const calls: string[] = [];
   const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
     tenant: {
       updateMany: jest.fn(() => {
         calls.push('lock');
@@ -45,6 +46,7 @@ function setup(
     },
     tenantMember: {
       findFirst: jest.fn().mockResolvedValue(target),
+      findUnique: jest.fn().mockResolvedValue(null),
       findFirstOrThrow: jest.fn().mockResolvedValue(target),
       count: jest.fn(() => {
         calls.push('count');
