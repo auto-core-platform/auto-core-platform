@@ -452,6 +452,7 @@
       "goToSettings": "Zu den Einstellungen",
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
+      "closedDayDrop": "Werkstatt am {{date}} geschlossen",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {

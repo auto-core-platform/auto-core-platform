@@ -3089,6 +3089,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_SCHEDULE_DAY_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_TASK_CHANGED": {
       "public": false,
       "params": []
