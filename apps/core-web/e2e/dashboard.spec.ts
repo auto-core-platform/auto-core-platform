@@ -392,7 +392,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     });
   });
 
-  test('WHEN the locale is English THEN the menu texts are English', async ({ page }) => {
+  test('WHEN the locale is English THEN the menu texts are English', async ({ page }, testInfo) => {
     await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'First widget' })]);
     await emptyInventory(page);
     await page.goto('/dashboard');
@@ -405,5 +405,9 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeVisible();
+    await testInfo.attach('aut-1258-widget-menu-en-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });
