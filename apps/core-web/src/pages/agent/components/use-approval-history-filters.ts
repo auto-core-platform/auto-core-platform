@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AgentProposalFilters } from '@/api/agent-proposals'
 
@@ -57,21 +57,22 @@ export function hasActiveHistoryFilters(state: HistoryFilterState): boolean {
 export function useApprovalHistoryFilters() {
   const [params, setParams] = useSearchParams()
   const state = useMemo(() => parseHistoryFilters(params), [params])
+  // Two updates before the next render (debounced search + chip click) must build on each other.
+  const latestParams = useRef(params)
+  useEffect(() => {
+    latestParams.current = params
+  }, [params])
   const { showAll, q, status, period } = state
 
   const update = useCallback(
     (patch: Partial<Record<'view' | 'q' | 'status' | 'period', string | null>>) => {
-      setParams(
-        (previous) => {
-          const next = new URLSearchParams(previous)
-          for (const [key, value] of Object.entries(patch)) {
-            if (value) next.set(key, value)
-            else next.delete(key)
-          }
-          return next
-        },
-        { replace: true },
-      )
+      const next = new URLSearchParams(latestParams.current)
+      for (const [key, value] of Object.entries(patch)) {
+        if (value) next.set(key, value)
+        else next.delete(key)
+      }
+      latestParams.current = next
+      setParams(next, { replace: true })
     },
     [setParams],
   )

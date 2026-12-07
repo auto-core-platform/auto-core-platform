@@ -202,7 +202,7 @@ describe('ApprovalsTab history search and filters (AUT-1246)', () => {
         true,
       ),
     )
-    expect(screen.getByTestId('location')).toHaveTextContent('q=WO-2026-0001')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('q=WO-2026-0001'))
     expect(screen.getByTestId('location')).toHaveTextContent('status=REJECTED')
     expect(screen.getByTestId('history-status-REJECTED')).toHaveAttribute('data-state', 'on')
   })
