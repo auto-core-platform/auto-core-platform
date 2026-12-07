@@ -15,7 +15,11 @@ const proposal = (id: string, site: { site_name: string; in_active_site: boolean
   action_type: 'workshop_order.add_line',
   tier: 'PROPOSE',
   status: 'PENDING',
-  payload_json: { agent_id: 'workshop-agent', workshop_order_id: ORDER_ID },
+  payload_json: {
+    agent_id: 'workshop-agent',
+    workshop_order_id: ORDER_ID,
+    line_item: { type: 'PART', item_no: 'X', description: 'Bremsflüssigkeit DOT 4', quantity: 1, unit_price_cents: 1000 },
+  },
   effective_summary: { target_type: 'WorkshopOrder', target_id: ORDER_ID, amount_eur: 10 },
   workshop_order_summary: {
     id: ORDER_ID,
@@ -68,6 +72,7 @@ for (const [label, width] of [['phone-375', 375], ['desktop-1280', 1280]] as con
     await expect(card.getByText('Graz', { exact: true })).toBeVisible()
     await expect(card.getByTestId('approve-btn-graz-prop')).toBeDisabled()
     await expect(card.getByTestId('other-site-hint-graz-prop')).toContainText('Graz')
+    await expect(card.getByTestId('reject-btn-graz-prop')).toBeEnabled()
     await expect(card.getByTestId('select-graz-prop')).toHaveCount(0)
     await expectNoPageScroll(page)
     if (width < 640) expect(await controlsShorterThan44(card), 'controls under 44px').toEqual([])

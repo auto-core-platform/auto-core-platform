@@ -194,7 +194,7 @@ export class AgentProposalReadService {
       return summaries;
     }
 
-    const activeSiteId = await this.siteContext.getSiteId();
+    const activeSiteId = await this.siteContext.resolveSiteId();
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,

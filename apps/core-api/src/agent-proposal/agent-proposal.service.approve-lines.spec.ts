@@ -46,12 +46,9 @@ describe('AgentProposalService approve lines', () => {
           'site-graz',
         ]);
 
-        await expect(service.approveProposal(proposalId)).rejects.toThrow(
-          UnprocessableEntityException,
-        );
-        await expect(service.approveProposal(proposalId)).rejects.toThrow(
-          /Graz/,
-        );
+        const attempt = service.approveProposal(proposalId);
+        await expect(attempt).rejects.toThrow(UnprocessableEntityException);
+        await expect(attempt).rejects.toThrow(/Graz/);
 
         expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
