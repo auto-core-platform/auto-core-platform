@@ -63,7 +63,7 @@ async function pendingTenantIds(
   const tenants = await db.tenant.findMany({
     where: {
       id: options.tenantId ?? { gt: after },
-      roles_shadow_backfilled_at: null,
+      roles_shadow_done_at: null,
     },
     select: { id: true },
     orderBy: { id: 'asc' },
@@ -106,7 +106,7 @@ async function seedTenantBatch(
   if (members.length === 0) {
     await tx.tenant.update({
       where: { id: tenantId },
-      data: { roles_shadow_backfilled_at: new Date() },
+      data: { roles_shadow_done_at: new Date() },
     });
     return 0;
   }

@@ -6,7 +6,7 @@ ADD COLUMN "is_demo" BOOLEAN NOT NULL DEFAULT false,
 ADD COLUMN "is_owner" BOOLEAN NOT NULL DEFAULT false;
 
 -- AlterTable
-ALTER TABLE "tenants" ADD COLUMN "roles_shadow_backfilled_at" TIMESTAMP(3);
+ALTER TABLE "tenants" ADD COLUMN "roles_shadow_done_at" TIMESTAMP(3);
 
 -- CreateTable
 CREATE TABLE "tenant_roles" (
