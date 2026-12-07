@@ -278,7 +278,7 @@ function ProposalActions({
           size="sm"
           onClick={() => onApprove(proposal)}
           disabled={isActionPending}
-          className="bg-success hover:bg-success/90 text-primary-foreground"
+          className="bg-success hover:bg-success/90 text-primary-foreground pointer-coarse:min-h-11"
           data-testid={`approve-btn-${proposal.id}`}
         >
           <CheckCircle2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -291,7 +291,7 @@ function ProposalActions({
         size="sm"
         onClick={() => onReject(proposal)}
         disabled={isActionPending}
-        className="text-destructive hover:text-destructive/80 hover:bg-destructive/10 border-destructive/30"
+        className="text-destructive hover:text-destructive/80 hover:bg-destructive/10 border-destructive/30 pointer-coarse:min-h-11"
         data-testid={`reject-btn-${proposal.id}`}
       >
         <XCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
