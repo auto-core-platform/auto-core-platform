@@ -99,6 +99,11 @@ export function VehiclePickerlSection({
     if (canRecord && actions.createOrder.isEnabled(record)) setIntakeOpen(true)
   })
 
+  /** The inline reason below already states a missing Erstzulassung; the info hint keeps the other warnings. */
+  const hintWarnings = pickerlDue?.warnings?.filter(
+    (warning) => warning.code !== 'FIRST_REGISTRATION_MISSING',
+  )
+
   const hasNoInspectionRecordsWarning = pickerlDue?.warnings?.some(
     (warning) => warning.code === 'NO_INSPECTION_RECORDS',
   )
@@ -121,14 +126,14 @@ export function VehiclePickerlSection({
   }
 
   return (
-    <div className='pt-4 border-t space-y-3'>
+    <div className='pt-4 border-t space-y-3' data-testid='pickerl-section'>
       <div className='flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between'>
         <div className='min-w-0'>
           <div className='flex items-center gap-1.5'>
             <div className='text-sm font-medium'>{t('pickerlSection.title')}</div>
-            {pickerlDue?.warnings?.length ? (
+            {hintWarnings?.length ? (
               <PickerlWarningsInfo
-                warnings={pickerlDue.warnings}
+                warnings={hintWarnings}
                 formatWarning={formatWarning}
               />
             ) : null}
@@ -149,7 +154,7 @@ export function VehiclePickerlSection({
 
       <div className='flex flex-wrap items-center gap-2 text-sm'>
         <span className='text-muted-foreground'>{t('pickerlSection.dueLabel')}</span>
-        <span className='font-medium'>{formatDueMonth(pickerlDue?.due_month)}</span>
+        <span className='font-medium' data-testid='pickerl-due-month'>{formatDueMonth(pickerlDue?.due_month)}</span>
         {shouldShowPickerlStatus(pickerlDue?.status) ? (
           <StatusBadge status={pickerlDue.status} />
         ) : null}

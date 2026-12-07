@@ -4,7 +4,7 @@ import type { DataTablePendingRowMeta } from '@/components/data-table/data-table
 import { getErrorStatus, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
 
-export type PendingCreateRow<TRow> = TRow & DataTablePendingRowMeta & { pendingFailure?: string }
+export type PendingCreateRow<TRow> = TRow & DataTablePendingRowMeta & { pendingFailure?: string; pendingError?: unknown }
 
 type Entry<TRow> = {
   row: PendingCreateRow<TRow>
@@ -61,7 +61,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
           onCreated?.(created)
         },
         (error: unknown) => {
-          patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error) } }))
+          patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error), pendingError: error } }))
           onFailed?.(error)
         },
       )

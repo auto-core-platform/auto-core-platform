@@ -36,6 +36,8 @@ export const DE_VEHICLES = {
   },
   pickerlSection: {
     warningsInfoAria: vehiclesDe.pickerlSection.warningsInfoAria,
+    unknownMonth: vehiclesDe.pickerlSection.unknownMonth,
+    missingFirstRegistration: vehiclesDe.pickerlSection.missingFirstRegistration,
   },
   gewaehrleistungSection: {
     repairsNoteAria: vehiclesDe.gewaehrleistungSection.repairsNoteAria,
