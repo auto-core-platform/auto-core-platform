@@ -5,6 +5,7 @@ import {
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 import { getLoanerNow, setLoanerNowForTests } from './loaner-clock.js';
+import { loanerOverlapException } from './loaner.errors.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 describe('LoanerVehiclesService', () => {
@@ -22,6 +23,24 @@ describe('LoanerVehiclesService', () => {
 
   afterEach(() => {
     setLoanerNowForTests(undefined);
+  });
+
+  it('names customer and period of the conflicting follow-up booking', () => {
+    const error = loanerOverlapException(
+      {
+        from: new Date('2026-10-13T08:00:00.000Z'),
+        to: new Date('2026-10-15T18:00:00.000Z'),
+      },
+      { first_name: 'Pilot', last_name: 'Customer', company_name: null },
+    );
+    expect(error.getResponse()).toMatchObject({
+      code: LOANER_BOOKING_OVERLAP,
+      conflict: {
+        customerLabel: 'Pilot Customer',
+        plannedFrom: '2026-10-13T08:00:00.000Z',
+        plannedTo: '2026-10-15T18:00:00.000Z',
+      },
+    });
   });
 
   it('rejects invalid planned ranges', () => {
@@ -137,7 +156,13 @@ describe('LoanerVehiclesService', () => {
     it('names the conflicting period when createBooking hits the constraint', async () => {
       const prisma = {
         loanerVehicle: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'lv-1', active: true, status: 'AVAILABLE' }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({
+              id: 'lv-1',
+              active: true,
+              status: 'AVAILABLE',
+            }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
         loanerBooking: {
@@ -153,7 +178,10 @@ describe('LoanerVehiclesService', () => {
           plannedTo: '2026-12-07T09:00:00.000Z',
         }),
       ).rejects.toMatchObject({
-        response: { bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' },
+        response: {
+          bookedFrom: '07.12.2026 08:30',
+          bookedTo: '07.12.2026 19:00',
+        },
       });
     });
 
@@ -184,7 +212,13 @@ describe('LoanerVehiclesService', () => {
     it('throws the real period from the pre-check in the transactional create', async () => {
       const tx = {
         loanerVehicle: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'lv-1', active: true, status: 'AVAILABLE' }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({
+              id: 'lv-1',
+              active: true,
+              status: 'AVAILABLE',
+            }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
         workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'o1' }) },
@@ -204,7 +238,10 @@ describe('LoanerVehiclesService', () => {
           plannedTo: '2026-12-07T09:00:00.000Z',
         }),
       ).rejects.toMatchObject({
-        response: { bookedFrom: '07.12.2026 08:30', bookedTo: '07.12.2026 19:00' },
+        response: {
+          bookedFrom: '07.12.2026 08:30',
+          bookedTo: '07.12.2026 19:00',
+        },
       });
       expect(tx.loanerBooking.create).not.toHaveBeenCalled();
     });
