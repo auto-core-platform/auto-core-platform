@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { InventoryCount } from '@/api/inventory-counts'
+import type { UseQueryResult } from '@tanstack/react-query'
+import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
-import { differingLineCount, parseBlockedLines, totalDifferenceValue, uncountedLineCount } from './inventory-count-logic'
+import { parseBlockedLines, uncountedLineCount, unvaluedDifferingLines } from './inventory-count-logic'
 
 type PostDialogProps = {
   count: InventoryCount
@@ -15,11 +16,35 @@ type PostDialogProps = {
   onPost: () => Promise<unknown>
 }
 
+type BlockedCode = 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' | 'INVENTORY_COUNT_POSTING_NO_VALUATION'
+
+function PostSummary({ preview }: { preview: UseQueryResult<InventoryCountPostingPreview> }) {
+  const { t } = useTranslation(['inventory', 'common'])
+  if (preview.data) {
+    return (
+      <p className="text-sm" data-testid="inventory-count-post-summary">
+        {t('inventory:inventoryCounts.post.summary', {
+          count: preview.data.positionCount,
+          value: formatCurrency(Number(preview.data.totalValue)),
+        })}
+      </p>
+    )
+  }
+  return (
+    <p className="text-sm text-muted-foreground" role={preview.isError ? 'alert' : undefined}>
+      {preview.isError ? t('inventory:inventoryCounts.errors.postPreviewFailed') : t('common:shell.loading')}
+    </p>
+  )
+}
+
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
 export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: PostDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const [blocked, setBlocked] = useState<string[]>([])
+  const [blockedCode, setBlockedCode] = useState<BlockedCode>('INVENTORY_COUNT_POSTING_BELOW_RESERVED')
+  const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
   const [pending, setPending] = useState(false)
+  const preview = useInventoryCountPostingPreview(count.id, open)
 
   const close = (next: boolean) => {
     if (!next) setBlocked([])
@@ -32,13 +57,20 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
       await onPost()
       close(false)
     } catch (error: unknown) {
-      const lines = getErrorCode(error) === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' ? parseBlockedLines(getErrorBody(error)?.blockedLines) : []
-      if (lines.length > 0) setBlocked(lines)
-      else toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.postFailed')))
+      const code = getErrorCode(error)
+      const blockedLines = code === 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' || code === 'INVENTORY_COUNT_POSTING_NO_VALUATION'
+      const lines = blockedLines ? parseBlockedLines(getErrorBody(error)?.blockedLines) : []
+      if (blockedLines && lines.length > 0) {
+        setBlockedCode(code)
+        setBlocked(lines)
+      } else toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.postFailed')))
     } finally {
       setPending(false)
     }
   }
+
+  const shownBlocked = blocked.length > 0 ? blocked : unvalued
+  const shownCode: BlockedCode = blocked.length > 0 ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -46,34 +78,31 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
         <DialogHeader>
           <DialogTitle>{t('inventory:inventoryCounts.post.title')}</DialogTitle>
         </DialogHeader>
-        {blocked.length > 0 ? (
+        {shownBlocked.length > 0 ? (
           <div role="alert" className="space-y-2" data-testid="inventory-count-blocked">
-            <p className="text-sm font-medium text-destructive">{t('inventory:inventoryCounts.post.blocked')}</p>
+            <p className="text-sm font-medium text-destructive">
+              {shownCode === 'INVENTORY_COUNT_POSTING_NO_VALUATION' ? t('inventory:inventoryCounts.post.blockedNoValuation') : t('inventory:inventoryCounts.post.blocked')}
+            </p>
             <ul className="list-disc space-y-1 pl-5 text-sm">
-              {blocked.map((line) => (
+              {shownBlocked.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           </div>
         ) : (
-          <p className="text-sm">
-            {t('inventory:inventoryCounts.post.summary', {
-              count: differingLineCount(count.lines),
-              value: formatCurrency(totalDifferenceValue(count.lines)),
-            })}
-          </p>
+          <PostSummary preview={preview} />
         )}
-        {blocked.length === 0 && uncountedLineCount(count.lines) > 0 ? (
+        {shownBlocked.length === 0 && uncountedLineCount(count.lines) > 0 ? (
           <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
             {t('inventory:inventoryCounts.post.uncounted', { count: uncountedLineCount(count.lines) })}
           </p>
         ) : null}
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => close(false)}>
-            {blocked.length > 0 ? t('common:actions.close') : t('common:actions.cancel')}
+            {shownBlocked.length > 0 ? t('common:actions.close') : t('common:actions.cancel')}
           </Button>
-          {blocked.length === 0 ? (
-            <Button className="max-sm:min-h-11" disabled={pending} onClick={() => void post()}>
+          {shownBlocked.length === 0 ? (
+            <Button className="max-sm:min-h-11" disabled={pending || !preview.data} onClick={() => void post()}>
               {t('inventory:inventoryCounts.actions.post')}
             </Button>
           ) : null}

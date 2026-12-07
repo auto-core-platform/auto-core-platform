@@ -1,3 +1,7 @@
+import {
+  assertEstimateApprovedOrAcknowledged,
+  type EstimateGateActor,
+} from '../workshop/workshop-estimate-approval-gate.js';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -205,6 +209,7 @@ export async function executeCreateDraftInvoice(
   tenantId: string,
   siteId: string,
   dto: CreateDraftInvoiceDto | { workshopOrderId: string },
+  actor?: EstimateGateActor,
 ) {
   const runner = async (tx: Prisma.TransactionClient) => {
     const order = await loadAndLockWorkshopOrderForInvoice(
@@ -215,6 +220,13 @@ export async function executeCreateDraftInvoice(
     );
     const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
     const orderSiteId = assertOrderInvoiceable(order, { splitInvoicing });
+    await assertEstimateApprovedOrAcknowledged(tx, {
+      tenantId,
+      orderId: dto.workshopOrderId,
+      overrideReason:
+        'estimateOverrideReason' in dto ? dto.estimateOverrideReason : null,
+      actor,
+    });
     const shopSupplies = await loadShopSuppliesSettings(
       tx,
       tenantId,
