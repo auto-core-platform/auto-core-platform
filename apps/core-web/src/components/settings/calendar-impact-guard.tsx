@@ -3,11 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import {
-  type CalendarImpactConflict,
-  type CalendarImpactRequest,
-  previewWorkshopCalendarImpact,
-} from '@/api/workshop'
+import { fetchWithAuth } from '@/api/client'
+import type { components } from '@/api/generated/openapi'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,8 +13,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/error-utils'
-import { formatDateTime, formatLocalDateInZone } from '@/lib/format'
+import { getErrorMessage, parseHttpError } from '@/lib/error-utils'
+import { formatDateTime, formatIsoDateTimeInZone } from '@/lib/format'
+
+type CalendarImpactRequest = components['schemas']['CalendarImpactRequestDto']
+type CalendarImpactResponse = components['schemas']['CalendarImpactResponseDto']
+type CalendarImpactConflict = components['schemas']['CalendarImpactConflictDto']
+
+/** Read-only check: which booked appointments a holiday or hours change would hit. */
+async function previewWorkshopCalendarImpact(
+  payload: CalendarImpactRequest,
+): Promise<CalendarImpactResponse> {
+  const response = await fetchWithAuth('/api/workshop/holidays/impact', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    throw await parseHttpError(response, 'Failed to check calendar impact')
+  }
+  return response.json() as Promise<CalendarImpactResponse>
+}
 
 type PendingSave = {
   conflicts: CalendarImpactConflict[]
@@ -47,7 +63,7 @@ function CalendarImpactDialog({
 }) {
   const { t } = useTranslation('settings')
   const first = pending?.conflicts[0]
-  const plannerDate = first ? formatLocalDateInZone(new Date(first.scheduledStartAt), timezone) : null
+  const plannerDate = first ? formatIsoDateTimeInZone(first.scheduledStartAt, timezone)?.slice(0, 10) : null
   const hidden = pending ? pending.total - pending.conflicts.length : 0
 
   return (
@@ -56,7 +72,7 @@ function CalendarImpactDialog({
         <DialogHeader>
           <DialogTitle>{t('workshopHours.impact.title', { count: pending?.total ?? 0 })}</DialogTitle>
         </DialogHeader>
-        <ul className='max-h-64 space-y-2 overflow-y-auto' data-testid='calendar-impact-list'>
+        <ul className='max-h-40 space-y-2 overflow-y-auto' data-testid='calendar-impact-list'>
           {pending?.conflicts.map((conflict) => (
             <li key={conflict.orderId} className='rounded-md border border-border p-2 text-sm'>
               <p className='font-medium'>

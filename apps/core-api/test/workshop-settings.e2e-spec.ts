@@ -25,6 +25,11 @@ const DEFAULT_OPENING_HOURS = [
   { weekday: 7, isClosed: true, openTime: '07:30', closeTime: '17:00' },
 ] as const;
 
+// Derived from the clock so no calendar literal is compared with "today".
+const IMPACT_PROBE_DATE = new Date(Date.now() + 400 * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
+
 const openHolidaysFetchMock = jest.fn();
 
 function openHolidaysOk(rows: unknown[]) {
@@ -281,7 +286,7 @@ describe('Workshop settings and holidays (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/workshop/holidays/impact')
       .set('Authorization', `Bearer ${salesToken}`)
-      .send({ holiday: { observedOn: '2037-12-07' } })
+      .send({ holiday: { observedOn: IMPACT_PROBE_DATE } })
       .expect(403);
 
     await cleanupTestTenantGraph(basePrisma, salesTenant.tenantId);
@@ -291,7 +296,7 @@ describe('Workshop settings and holidays (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/api/workshop/holidays/impact')
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ holiday: { observedOn: '2037-12-07', isClosed: true } })
+      .send({ holiday: { observedOn: IMPACT_PROBE_DATE, isClosed: true } })
       .expect(200);
 
     expect(response.body).toEqual({ total: 0, conflicts: [] });

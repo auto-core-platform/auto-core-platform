@@ -66,6 +66,13 @@ vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(mocks.role),
 }))
 
+vi.mock('@/api/client', () => ({
+  fetchWithAuth: async (_url: string, init: { body: string }) => {
+    const data: unknown = await mocks.previewImpactMutateAsync(JSON.parse(init.body))
+    return { ok: true, json: () => Promise.resolve(data) }
+  },
+}))
+
 vi.mock('@/api/workshop', () => ({
   useWorkshopSettings: () => ({
     data: mocks.settings,
@@ -93,7 +100,6 @@ vi.mock('@/api/workshop', () => ({
     mutateAsync: mocks.createHolidayMutateAsync,
     isPending: false,
   }),
-  previewWorkshopCalendarImpact: (...args: unknown[]) => mocks.previewImpactMutateAsync(...args),
   useUpdateWorkshopHoliday: () => ({
     mutateAsync: mocks.updateHolidayMutateAsync,
     isPending: false,
