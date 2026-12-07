@@ -112,6 +112,7 @@ type FakeJob = {
   createdAt: Date;
   updatedAt: Date;
   appliedAt: Date | null;
+  failed_at: Date | null;
   worker_claim_seq: number;
   worker_recovery_seq: number;
   worker_enqueue_seq: number;
@@ -233,7 +234,10 @@ function applyJobUpdate(
   if (data.worker_claim_seq) {
     db.job.worker_claim_seq += 1;
   }
-  db.job.updatedAt = new Date(db.job.updatedAt.getTime() + 1);
+  // Like Prisma's @updatedAt: every job write moves updatedAt to "now".
+  db.job.updatedAt = new Date(
+    Math.max(db.job.updatedAt.getTime() + 1, Date.now()),
+  );
   return { count: 1 };
 }
 
@@ -327,6 +331,8 @@ function createHarness(
     refs?: Record<string, Record<string, unknown>[]>;
     options?: Record<string, unknown>;
     totals?: Record<string, number>;
+    appliedAt?: Date | null;
+    failedAt?: Date | null;
   } = {},
 ): Harness {
   const entityType = String(params.entityType ?? ImportEntityType.CUSTOMER);
@@ -360,7 +366,8 @@ function createHarness(
       created_by: 'admin-user',
       createdAt: new Date('2026-10-30T09:00:00.000Z'),
       updatedAt: new Date('2026-10-30T10:00:01.000Z'),
-      appliedAt: APPLIED_AT,
+      appliedAt: params.appliedAt === undefined ? APPLIED_AT : params.appliedAt,
+      failed_at: params.failedAt ?? null,
       worker_claim_seq: 0,
       worker_recovery_seq: 0,
       worker_enqueue_seq: 0,
@@ -1031,6 +1038,62 @@ describe('ImportUndoService', () => {
       });
       expect(confirmedJob.status).toBe(ImportJobStatus.UNDONE);
       expect(confirmed.db.deletedEntityIds).toEqual(['cust-conflict']);
+    });
+
+    describe('FAILED job without appliedAt', () => {
+      const FAILED_AT = new Date('2026-10-30T10:00:00.000Z');
+      const failedParams = () => ({
+        rows: [makeRow(1, ImportRowAction.CREATE, 'cust-edited')],
+        // Edited after the failure; the undo claim later moves job.updatedAt past this edit.
+        entities: {
+          'cust-edited': {
+            id: 'cust-edited',
+            tenant_id: TENANT_ID,
+            updatedAt: new Date(FAILED_AT.getTime() + 60_000),
+          },
+        },
+        status: ImportJobStatus.FAILED,
+        appliedAt: null,
+        failedAt: FAILED_AT,
+        totals: { create: 1, update: 0 },
+      });
+
+      it('blocks a record changed after failed_at as MODIFIED_SINCE_IMPORT', async () => {
+        const harness = createHarness(failedParams());
+
+        await harness.service.undoJob(JOB_ID);
+
+        expect(harness.db.deletedEntityIds).toEqual([]);
+        expect(harness.undoOutcome()?.blocked_reasons).toEqual({
+          'cust-edited': UNDO_BLOCKED_REASONS.MODIFIED_SINCE_IMPORT,
+        });
+      });
+
+      it('reverts the same record once its id is confirmed', async () => {
+        const harness = createHarness(failedParams());
+
+        await harness.service.undoJob(JOB_ID, {
+          confirmedEntityIds: ['cust-edited'],
+        });
+
+        expect(harness.db.deletedEntityIds).toEqual(['cust-edited']);
+      });
+
+      it('keeps the conflict on a second undo after the first run left the row blocked', async () => {
+        const harness = createHarness(failedParams());
+
+        await harness.service.undoJob(JOB_ID);
+        const updatedAtAfterFirstRun = harness.db.job.updatedAt.getTime();
+        await harness.service.undoJob(JOB_ID);
+
+        expect(harness.db.job.updatedAt.getTime()).toBeGreaterThan(
+          updatedAtAfterFirstRun,
+        );
+        expect(harness.db.deletedEntityIds).toEqual([]);
+        expect(harness.undoOutcome()?.blocked_reasons).toEqual({
+          'cust-edited': UNDO_BLOCKED_REASONS.MODIFIED_SINCE_IMPORT,
+        });
+      });
     });
 
     it('blocks UPDATE rows without a before snapshot', async () => {

@@ -5,6 +5,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -23,6 +24,7 @@ describe('Workshop Board Assign (e2e)', () => {
   let mechanicId: string;
   let nonMechanicEmployeeId: string;
   let authToken: string;
+  let testTenantResult: Awaited<ReturnType<typeof createTestTenant>>;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -30,6 +32,7 @@ describe('Workshop Board Assign (e2e)', () => {
     const basePrisma = app.get<PrismaService>(PrismaService);
     const authService = app.get<AuthService>(AuthService);
     const testTenant = await createTestTenant(basePrisma, 'board-assign');
+    testTenantResult = testTenant;
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(authService, testTenant);
@@ -139,5 +142,253 @@ describe('Workshop Board Assign (e2e)', () => {
       .expect(422);
 
     expect(String(res.body.message)).toContain('is not a MECHANIC');
+  });
+
+  describe('order with started work', () => {
+    let siteId: string;
+    let secondMechanicId: string;
+
+    async function createStartedOrder(): Promise<{
+      orderId: string;
+      taskId: string;
+      entryId: string;
+    }> {
+      const order = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          order_number: `WO-E2E-RUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          site_id: siteId,
+          odometer: 120000,
+          fuel_level: 45,
+          status: 'IN_PROGRESS',
+          mechanic_id: mechanicId,
+        },
+      });
+      const task = await prisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: order.id,
+          title: 'Oil service',
+          status: 'IN_PROGRESS',
+        },
+      });
+      const entry = await prisma.laborEntry.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: task.id,
+          employee_id: mechanicId,
+          started_at: new Date(Date.now() - 60 * 60 * 1000),
+        },
+      });
+      return { orderId: order.id, taskId: task.id, entryId: entry.id };
+    }
+
+    async function loadEntryAndTask(started: {
+      taskId: string;
+      entryId: string;
+    }) {
+      const [entry, task] = await Promise.all([
+        prisma.laborEntry.findFirstOrThrow({
+          where: { id: started.entryId, tenant_id: tenantId },
+        }),
+        prisma.workshopTask.findFirstOrThrow({
+          where: { id: started.taskId, tenant_id: tenantId },
+        }),
+      ]);
+      return { entry, task };
+    }
+
+    const assign = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch('/api/workshop/board/assign')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    beforeAll(async () => {
+      siteId = await resolveTestMainSiteId(
+        app.get<PrismaService>(PrismaService),
+        tenantId,
+      );
+      const second = await prisma.employee.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Second Mechanic',
+          role: 'MECHANIC',
+          is_active: true,
+        },
+      });
+      secondMechanicId = second.id;
+    });
+
+    it('rejects the handover without confirmation and changes nothing', async () => {
+      const started = await createStartedOrder();
+
+      const res = await assign({
+        orderId: started.orderId,
+        mechanicId: secondMechanicId,
+      }).expect(409);
+
+      expect(res.body.code).toBe('WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED');
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: started.orderId, tenant_id: tenantId },
+      });
+      const entry = await prisma.laborEntry.findFirstOrThrow({
+        where: { id: started.entryId, tenant_id: tenantId },
+      });
+      expect(order.mechanic_id).toBe(mechanicId);
+      expect(entry.ended_at).toBeNull();
+    });
+
+    it('ALL hands everything over and ends the open labor time', async () => {
+      const started = await createStartedOrder();
+
+      const res = await assign({
+        orderId: started.orderId,
+        mechanicId: secondMechanicId,
+        handover: 'ALL',
+      }).expect(200);
+
+      expect(res.body.mechanicId).toBe(secondMechanicId);
+      const { entry, task } = await loadEntryAndTask(started);
+      expect(entry.ended_at).not.toBeNull();
+      expect(task.mechanic_id).toBeNull();
+    });
+
+    it('OPEN_TASKS_ONLY keeps the started task and its time with the previous mechanic', async () => {
+      const started = await createStartedOrder();
+
+      const res = await assign({
+        orderId: started.orderId,
+        mechanicId: secondMechanicId,
+        handover: 'OPEN_TASKS_ONLY',
+      }).expect(200);
+
+      expect(res.body.mechanicId).toBe(secondMechanicId);
+      const { entry, task } = await loadEntryAndTask(started);
+      expect(entry.ended_at).toBeNull();
+      expect(task.mechanic_id).toBe(mechanicId);
+    });
+
+    it.each(['TECH'] as const)(
+      'rejects a %s token with 403 and changes nothing',
+      async (role: 'TECH') => {
+        const started = await createStartedOrder();
+        const bearer = await createMemberBearer(
+          app.get<PrismaService>(PrismaService),
+          app.get<AuthService>(AuthService),
+          testTenantResult,
+          role,
+        );
+
+        await request(app.getHttpServer())
+          .patch('/api/workshop/board/assign')
+          .set('Authorization', bearer)
+          .send({
+            orderId: started.orderId,
+            mechanicId: secondMechanicId,
+            handover: 'ALL',
+          })
+          .expect(403);
+
+        const { entry } = await loadEntryAndTask(started);
+        const order = await prisma.workshopOrder.findFirstOrThrow({
+          where: { id: started.orderId, tenant_id: tenantId },
+        });
+        expect(order.mechanic_id).toBe(mechanicId);
+        expect(entry.ended_at).toBeNull();
+      },
+    );
+
+    it('needs no confirmation for a bay change', async () => {
+      const started = await createStartedOrder();
+
+      await assign({ orderId: started.orderId, bayId: null }).expect(200);
+    });
+
+    it('does not touch started work of another tenant', async () => {
+      const basePrisma = app.get<PrismaService>(PrismaService);
+      const otherTenant = await createTestTenant(basePrisma, 'board-assign-b');
+      try {
+        const otherPrisma = createTenantAwarePrisma(
+          basePrisma,
+          otherTenant.tenantId,
+        );
+        const otherSite = await resolveTestMainSiteId(
+          basePrisma,
+          otherTenant.tenantId,
+        );
+        const otherCustomer = await otherPrisma.customer.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            first_name: 'Other',
+            last_name: 'Tenant',
+            email: `board-assign-b-${Date.now()}@example.com`,
+            type: 'PRIVATE',
+          },
+        });
+        const otherVehicle = await otherPrisma.vehicle.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            make: 'VW',
+            model: 'Golf',
+            year: 2021,
+            vin: `VIN-BOARD-B-${Date.now()}`,
+            customer_id: otherCustomer.id,
+          },
+        });
+        const otherOrder = await otherPrisma.workshopOrder.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            order_number: `WO-E2E-B-${Date.now()}`,
+            customer_id: otherCustomer.id,
+            vehicle_id: otherVehicle.id,
+            site_id: otherSite,
+            odometer: 1,
+            fuel_level: 1,
+            status: 'IN_PROGRESS',
+          },
+        });
+
+        const otherTask = await otherPrisma.workshopTask.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            workshop_order_id: otherOrder.id,
+            title: 'Foreign task',
+            status: 'IN_PROGRESS',
+          },
+        });
+        const otherEmployee = await otherPrisma.employee.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            name: 'Foreign Mechanic',
+            role: 'MECHANIC',
+            is_active: true,
+          },
+        });
+        const otherEntry = await otherPrisma.laborEntry.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            workshop_task_id: otherTask.id,
+            employee_id: otherEmployee.id,
+            started_at: new Date(Date.now() - 60 * 60 * 1000),
+          },
+        });
+
+        await assign({
+          orderId: otherOrder.id,
+          mechanicId: secondMechanicId,
+          handover: 'ALL',
+        }).expect(404);
+
+        const untouched = await otherPrisma.laborEntry.findFirstOrThrow({
+          where: { id: otherEntry.id, tenant_id: otherTenant.tenantId },
+        });
+        expect(untouched.ended_at).toBeNull();
+      } finally {
+        await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId);
+      }
+    });
   });
 });

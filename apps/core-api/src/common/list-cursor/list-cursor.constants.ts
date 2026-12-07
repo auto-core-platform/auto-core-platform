@@ -12,6 +12,7 @@ export const LIST_CURSOR_ENDPOINT = {
   purchaseOrders: 'purchase-orders',
   vendors: 'vendors',
   tyreSets: 'tyre-sets',
+  gewaehrleistungDue: 'gewaehrleistung-due',
   salesOrders: 'sales-orders',
   workshopOrders: 'workshop-orders',
   workshopEstimates: 'workshop-estimates',

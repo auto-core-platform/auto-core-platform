@@ -15,10 +15,16 @@ export default defineConfig({
   forbidOnly: isCI,
   /* Retry once on CI. A test that only passes on the retry is reported as flaky and must be fixed. */
   retries: isCI ? 1 : 0,
-  /* Each CI shard runs on its own 2-vCPU runner, so run two browsers per shard. */
-  workers: isCI ? 2 : undefined,
+  /* Each CI shard runs on a 4-vCPU runner, so run four browsers per shard. */
+  workers: isCI ? 4 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'html',
+  reporter: isCI
+    ? [
+        ['list'],
+        ['html', { open: 'never' }],
+        ['blob', { outputDir: 'blob-report', fileName: process.env.PLAYWRIGHT_BLOB_FILE || 'attempt-1.zip' }],
+      ]
+    : 'html',
   /* Only the visual project calls toHaveScreenshot. 1% pixel tolerance absorbs anti-aliasing noise, not layout changes. */
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' } },
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
