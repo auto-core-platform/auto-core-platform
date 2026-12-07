@@ -294,6 +294,8 @@
       "emptyDraft": "Lines appear once the stocktake is open.",
       "emptyLines": "No lines.",
       "expected": "Expected",
+      "onHandAtCount": "On hand at count",
+      "movedSinceOpen": "{{delta}} since opening",
       "hidden": "Hidden",
       "counted": "Counted",
       "difference": "Difference",
@@ -356,6 +358,7 @@
       "openFailed": "Could not open the stocktake.",
       "completeFailed": "Could not complete the stocktake.",
       "postFailed": "Could not post the stocktake.",
+      "postPreviewFailed": "Preview unavailable.",
       "cancelFailed": "Could not cancel the stocktake.",
       "entryFailed": "Could not save the count."
     },
@@ -537,7 +540,29 @@
       "disposedAt": "Disposed on: {{value}}",
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
-      "eventTimeline": "Event timeline"
+      "eventTimeline": "Event timeline",
+      "recorded": {
+        "title": "Recorded set data",
+        "source": "From check-in/import, not measured",
+        "count": "Count",
+        "rim": "Rim",
+        "brandModel": "Brand / model",
+        "dimension": "Dimension",
+        "dot": "DOT",
+        "tread": "Tread depth",
+        "condition": "Condition",
+        "treadLevel": {
+          "URGENT": "Urgent",
+          "RECOMMENDED": "Low"
+        },
+        "treadValue": "{{position}}: {{value}} mm",
+        "dotReplace": "Replacement advised"
+      },
+      "rimType": {
+        "NONE": "No rim",
+        "STEEL": "Steel",
+        "ALLOY": "Alloy"
+      }
     },
     "printTag": {
       "number": "No.: {{value}}",

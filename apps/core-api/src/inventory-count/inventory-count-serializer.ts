@@ -8,6 +8,7 @@ import type {
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import type { CountLineState } from './inventory-count-posting.service.js';
 
 export const INVENTORY_COUNT_INCLUDE = {
   lines: {
@@ -78,6 +79,7 @@ function serializeEntry(
 function serializeLine(
   line: LineRow,
   hideExpected: boolean,
+  state: CountLineState | undefined,
   costs: LineCostByKey | undefined,
 ): InventoryCountLineResponseDto {
   const cost = costs?.get(lineCostKey(line.catalog_item_id, line.location_id));
@@ -95,6 +97,8 @@ function serializeLine(
     unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
     countedQty: line.counted_qty?.toString() ?? null,
+    onHandAtCount: state?.onHandAtCount.toString() ?? null,
+    bookingDifference: state?.difference.toString() ?? null,
     entries: line.entries.map(serializeEntry),
   };
 }
@@ -108,6 +112,7 @@ export interface InventoryCountProgress {
 export function serializeInventoryCount(
   count: InventoryCountWithLines,
   progress?: InventoryCountProgress,
+  states?: ReadonlyMap<string, CountLineState>,
   costs?: LineCostByKey,
 ): InventoryCountResponseDto {
   const hideExpected = isExpectedHidden(count);
@@ -133,6 +138,8 @@ export function serializeInventoryCount(
     countedLineCount:
       progress?.countedLineCount ??
       count.lines.filter((line) => line.counted_qty !== null).length,
-    lines: count.lines.map((line) => serializeLine(line, hideExpected, costs)),
+    lines: count.lines.map((line) =>
+      serializeLine(line, hideExpected, states?.get(line.id), costs),
+    ),
   };
 }

@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -22,9 +23,16 @@ import {
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
 import {
+  invalidCountState,
   transitionInventoryCount,
   type CountAccess,
 } from './inventory-count-transitions.js';
+
+/** On-hand when the line was counted, and the difference booked (or about to be). */
+export interface CountLineState {
+  onHandAtCount: Decimal;
+  difference: Decimal;
+}
 
 import Decimal = Prisma.Decimal;
 
@@ -156,6 +164,7 @@ export class InventoryCountPostingService {
         tenantId,
         countId,
         count.site_id,
+        true,
       );
       const plan = planInventoryCountPosting(inputs);
       if (plan.alreadyBooked.length > 0) {
@@ -216,6 +225,139 @@ export class InventoryCountPostingService {
   }
 
   /**
+   * Read-only posting plan: what posting would book now, valued at the cost it
+   * would be booked at (average, else last EK), without locks or writes. Same plan code as `post`, so dialog and booking cannot diverge.
+   */
+  async preview(
+    access: CountAccess,
+    countId: string,
+  ): Promise<{ positionCount: number; totalValue: Decimal }> {
+    const { tenantId, siteId } = access;
+    const count = await this.prisma.inventoryCount.findFirst({
+      where: { id: countId, tenant_id: tenantId, site_id: siteId },
+      select: { status: true },
+    });
+    if (!count) {
+      throw new NotFoundException(`Inventory count ${countId} not found`);
+    }
+    if (count.status !== InventoryCountStatus.COMPLETED) {
+      throw invalidCountState(count.status);
+    }
+    const inputs = await this.loadPostingInputs(
+      this.prisma,
+      tenantId,
+      countId,
+      siteId,
+      false,
+    );
+    const { rows } = planInventoryCountPosting(inputs);
+    const costs = await this.costs.resolve(
+      this.prisma,
+      tenantId,
+      siteId,
+      rows.map((row) => row.itemId),
+    );
+    const totalValue = rows.reduce(
+      (sum, row) =>
+        sum.add(row.difference.mul(costs.get(row.itemId)?.unitCost ?? 0)),
+      new Decimal(0),
+    );
+    return { positionCount: rows.length, totalValue };
+  }
+
+  /**
+   * Per counted line of a completed/posted count: on-hand at the entry and the
+   * difference that is booked (posted) or would be booked (completed).
+   */
+  async lineStates(
+    access: CountAccess,
+    countId: string,
+    status: InventoryCountStatus,
+    countNumber: string,
+  ): Promise<Map<string, CountLineState>> {
+    if (status === InventoryCountStatus.POSTED) {
+      return this.postedLineStates(access, countId, countNumber);
+    }
+    const states = new Map<string, CountLineState>();
+    if (status !== InventoryCountStatus.COMPLETED) {
+      return states;
+    }
+    // Completed counts are short-lived (posted or cancelled soon), so the
+    // movement window since the entries stays bounded. Read-only and not in
+    // one transaction: `post` recomputes under lock, this is display only.
+    const inputs = await this.loadPostingInputs(
+      this.prisma,
+      access.tenantId,
+      countId,
+      access.siteId,
+      false,
+    );
+    for (const input of inputs) {
+      states.set(input.lineId, {
+        onHandAtCount: input.onHandAtCount,
+        difference: input.countedQty.sub(input.onHandAtCount),
+      });
+    }
+    return states;
+  }
+
+  /**
+   * A posted count is fixed: the booked difference is the sum of its own
+   * adjustments, and on-hand at count is counted minus that difference. No scan
+   * of the movements since the count, however old it is.
+   */
+  private async postedLineStates(
+    access: CountAccess,
+    countId: string,
+    countNumber: string,
+  ): Promise<Map<string, CountLineState>> {
+    const { tenantId, siteId } = access;
+    const [lines, booked] = await Promise.all([
+      this.prisma.inventoryCountLine.findMany({
+        where: {
+          tenant_id: tenantId,
+          count_id: countId,
+          counted_qty: { not: null },
+        },
+        select: {
+          id: true,
+          catalog_item_id: true,
+          location_id: true,
+          counted_qty: true,
+        },
+      }),
+      this.prisma.inventoryTransaction.groupBy({
+        by: ['item_id', 'location_id'],
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          type: TransactionType.ADJUSTMENT,
+          reason: INVENTORY_COUNT_REASON,
+          reference_id: countNumber,
+        },
+        _sum: { quantity: true },
+      }),
+    ]);
+    const bookedByKey = new Map(
+      booked.map((row) => [
+        `${row.item_id}|${row.location_id}`,
+        row._sum.quantity ?? new Decimal(0),
+      ]),
+    );
+    const states = new Map<string, CountLineState>();
+    for (const line of lines) {
+      const difference =
+        bookedByKey.get(`${line.catalog_item_id}|${line.location_id}`) ??
+        new Decimal(0);
+      states.set(line.id, {
+        onHandAtCount: (line.counted_qty ?? new Decimal(0)).sub(difference),
+        difference,
+      });
+    }
+    return states;
+  }
+
+  /**
    * Manual corrections may use the INVENTORY_COUNT reason too; only moves
    * referencing another count of this site are stocktake postings.
    */
@@ -236,11 +378,37 @@ export class InventoryCountPostingService {
     return new Set(others.map((other) => other.count_number));
   }
 
+  private async lockLines(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    lines: readonly { catalog_item_id: string; location_id: string }[],
+  ): Promise<void> {
+    await this.valuation.lockForCostDecision(
+      tx,
+      tenantId,
+      [...new Set(lines.map((line) => line.catalog_item_id))].map((itemId) => ({
+        siteId,
+        itemId,
+      })),
+    );
+    await lockStockRowsInOrder(
+      tx,
+      tenantId,
+      siteId,
+      lines.map((line) => ({
+        catalog_item_id: line.catalog_item_id,
+        location_id: line.location_id,
+      })),
+    );
+  }
+
   private async loadPostingInputs(
     tx: Prisma.TransactionClient,
     tenantId: string,
     countId: string,
     siteId: string,
+    lock: boolean,
   ): Promise<CountPostingLineInput[]> {
     const lines = await tx.inventoryCountLine.findMany({
       where: {
@@ -261,23 +429,9 @@ export class InventoryCountPostingService {
     // non-transfer writers before they insert a ledger row, even for a missing stock
     // row), then the stock rows by id. A mover then either committed both its ledger
     // row and its stock increment before this point or waits until we are done.
-    await this.valuation.lockForCostDecision(
-      tx,
-      tenantId,
-      [...new Set(lines.map((line) => line.catalog_item_id))].map((itemId) => ({
-        siteId,
-        itemId,
-      })),
-    );
-    await lockStockRowsInOrder(
-      tx,
-      tenantId,
-      siteId,
-      lines.map((line) => ({
-        catalog_item_id: line.catalog_item_id,
-        location_id: line.location_id,
-      })),
-    );
+    if (lock) {
+      await this.lockLines(tx, tenantId, siteId, lines);
+    }
     const stocks = await tx.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,

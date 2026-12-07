@@ -6047,6 +6047,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-counts/{id}/posting-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview what posting would book now (read-only) */
+        get: operations["InventoryCountController_postingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory-counts/{id}/post": {
         parameters: {
             query?: never;
@@ -15357,6 +15374,10 @@ export interface components {
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
+            /** @description On-hand when the latest entry was counted (completed or posted counts). */
+            onHandAtCount?: string | null;
+            /** @description Difference posting books (completed) or booked (posted): counted minus on-hand at count. */
+            bookingDifference?: string | null;
             entries: components["schemas"]["InventoryCountEntryResponseDto"][];
         };
         InventoryCountResponseDto: {
@@ -15420,6 +15441,12 @@ export interface components {
              * @default false
              */
             uncountedAsZero: boolean;
+        };
+        InventoryCountPostingPreviewDto: {
+            /** @description Lines posting would book an adjustment for. */
+            positionCount: number;
+            /** @description Value of those differences at cost price. */
+            totalValue: string;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -16336,6 +16363,10 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
+            recordedEvaluation?: {
+                [key: string]: components["schemas"]["TyreEvaluationResponseDto"];
+            } | null;
             /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
             nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
@@ -29792,6 +29823,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_postingPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
                 };
             };
         };

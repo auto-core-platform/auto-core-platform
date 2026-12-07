@@ -24,7 +24,10 @@ import type {
   CreateInventoryCountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
-import type { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import type {
+  InventoryCountPostingPreviewDto,
+  InventoryCountResponseDto,
+} from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
   recordCountEntry,
@@ -32,7 +35,10 @@ import {
 } from './inventory-count-entry.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
-import { InventoryCountPostingService } from './inventory-count-posting.service.js';
+import {
+  InventoryCountPostingService,
+  type CountLineState,
+} from './inventory-count-posting.service.js';
 import { snapshotCountScope } from './inventory-count-scope.helpers.js';
 import {
   INVENTORY_COUNT_INCLUDE,
@@ -420,18 +426,34 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
+    const states = await this.posting.lineStates(
+      access,
+      id,
+      count.status,
+      count.count_number,
+    );
     return serializeInventoryCount(
       count,
       undefined,
-      await this.lineCosts(client, access, count),
+      states,
+      await this.lineCosts(client, access, count, states),
     );
   }
 
-  /** Posted counts show what was booked, completed counts what posting would book now (differing lines only); other states show no value. */
+  async postingPreview(id: string): Promise<InventoryCountPostingPreviewDto> {
+    const preview = await this.posting.preview(await this.access(), id);
+    return {
+      positionCount: preview.positionCount,
+      totalValue: preview.totalValue.toString(),
+    };
+  }
+
+  /** Posted counts show what was booked, completed counts what posting would book now (lines it books a difference for only); other states show no value. */
   private async lineCosts(
     client: Prisma.TransactionClient | PrismaService,
     access: CountAccess,
     count: InventoryCountWithLines,
+    states: ReadonlyMap<string, CountLineState>,
   ): Promise<LineCostByKey> {
     if (count.status === InventoryCountStatus.POSTED) {
       const booked = await client.inventoryTransaction.findMany({
@@ -470,9 +492,7 @@ export class InventoryCountService {
       return new Map();
     }
     const differing = count.lines.filter(
-      (line) =>
-        line.counted_qty !== null &&
-        !line.counted_qty.equals(line.expected_qty_snapshot),
+      (line) => !(states.get(line.id)?.difference.isZero() ?? true),
     );
     const resolved = await this.costs.resolve(
       client,
