@@ -44,6 +44,8 @@ interface CustomerDialogProps {
      * submits only once per opening, so a double click cannot create the customer twice.
      */
     onCreate?: (payload: Partial<Customer>) => void
+    /** Create mode only: values the form starts with, such as the entries of a refused create. */
+    initialValues?: Partial<Customer>
 }
 
 const DEFAULT_CUSTOMER: Partial<Customer> = {
@@ -67,7 +69,7 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     payment_terms_text: '',
 }
 
-export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, onCreate }: CustomerDialogProps) {
+export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, onCreate, initialValues }: CustomerDialogProps) {
     const { t } = useTranslation('customers')
     useEffect(() => {
         void ensureNamespaceLoaded('customers')
@@ -76,7 +78,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const isEdit = !!customer
 
     const form = useForm<Partial<Customer>>({
-        defaultValues: customer || DEFAULT_CUSTOMER,
+        defaultValues: customer || { ...DEFAULT_CUSTOMER, ...initialValues },
     })
 
     const isOpen = controlledOpen ?? open
@@ -96,9 +98,9 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
         if (customer) {
             form.reset(customer)
         } else {
-            form.reset(DEFAULT_CUSTOMER)
+            form.reset({ ...DEFAULT_CUSTOMER, ...initialValues })
         }
-    }, [customer, form])
+    }, [customer, initialValues, form])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)

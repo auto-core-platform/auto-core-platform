@@ -236,6 +236,8 @@
     "updated": "Customer updated",
     "created": "Customer created",
     "saveFailed": "Failed to save customer",
+    "openExisting": "Open customer",
+    "editEntries": "Edit",
     "createUnconfirmed": "Customer not confirmed. Check the customer list before creating it again.",
     "checkFields": "Please check the marked fields.",
     "errors": {

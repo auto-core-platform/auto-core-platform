@@ -37,6 +37,7 @@ import {
 import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
 import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
+import { mapEmailTaken } from './customer-email-taken.js';
 import {
   assertCanEditCustomerBlock,
   resolveCustomerBlockUpdate,
@@ -272,21 +273,27 @@ export class CustomerService {
         : undefined;
 
     const restCreateDto = omitCustomFields(createCustomerDto);
-    const created = await this.prisma.customer.create({
-      data: withPhoneDigits({
-        ...restCreateDto,
-        ...(createCustomerDto.vat_id !== undefined
-          ? { vat_id: normalizedVatId }
-          : {}),
-        ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
-          ? { block_reason: null }
-          : {}),
-        ...(validatedCustomFields !== undefined
-          ? { custom_fields: validatedCustomFields }
-          : {}),
-        tenant_id: tenantId,
-      }),
-    });
+    const created = await mapEmailTaken(
+      () =>
+        this.prisma.customer.create({
+          data: withPhoneDigits({
+            ...restCreateDto,
+            ...(createCustomerDto.vat_id !== undefined
+              ? { vat_id: normalizedVatId }
+              : {}),
+            ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
+              ? { block_reason: null }
+              : {}),
+            ...(validatedCustomFields !== undefined
+              ? { custom_fields: validatedCustomFields }
+              : {}),
+            tenant_id: tenantId,
+          }),
+        }),
+      this.prisma,
+      tenantId,
+      createCustomerDto.email,
+    );
     return this.maskCustomerCustomFields(created);
   }
 
@@ -446,10 +453,17 @@ export class CustomerService {
       data.contact_email_ok = false;
     }
 
-    const updated = await this.prisma.customer.update({
-      where: { id },
-      data: withPhoneDigits(data),
-    });
+    const updated = await mapEmailTaken(
+      () =>
+        this.prisma.customer.update({
+          where: { id },
+          data: withPhoneDigits(data),
+        }),
+      this.prisma,
+      tenantId,
+      updateCustomerDto.email,
+      id,
+    );
     return this.maskCustomerCustomFields(updated);
   }
 

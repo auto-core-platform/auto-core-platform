@@ -236,6 +236,8 @@
     "updated": "Kunde aktualisiert",
     "created": "Kunde angelegt",
     "saveFailed": "Kunde konnte nicht gespeichert werden",
+    "openExisting": "Kunden öffnen",
+    "editEntries": "Bearbeiten",
     "createUnconfirmed": "Kunde nicht bestätigt. Bitte prüfen Sie die Kundenliste, bevor Sie ihn erneut anlegen.",
     "checkFields": "Bitte die markierten Felder prüfen.",
     "errors": {

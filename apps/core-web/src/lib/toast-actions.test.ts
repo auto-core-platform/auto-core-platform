@@ -2,7 +2,6 @@
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  OPEN_TOAST_ACTION_LABEL,
   UNDO_TOAST_DURATION_MS,
   toastSuccessWithOpen,
   toastSuccessWithUndo,
@@ -25,7 +24,7 @@ describe('toastSuccessWithOpen', () => {
     toastSuccessWithOpen('Customer created', onOpen)
 
     expect(toast.success).toHaveBeenCalledWith('Customer created', {
-      action: { label: OPEN_TOAST_ACTION_LABEL, onClick: onOpen },
+      action: { label: 'Öffnen', onClick: onOpen },
     })
     const [, toastOptions] = vi.mocked(toast.success).mock.calls[0] as unknown as [
       string,
@@ -33,10 +32,6 @@ describe('toastSuccessWithOpen', () => {
     ]
     toastOptions.action.onClick()
     expect(onOpen).toHaveBeenCalledTimes(1)
-  })
-
-  it('labels the action Open', () => {
-    expect(OPEN_TOAST_ACTION_LABEL).toBe('Open')
   })
 })
 

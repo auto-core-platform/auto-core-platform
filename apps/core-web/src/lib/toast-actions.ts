@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 
-export const OPEN_TOAST_ACTION_LABEL = 'Open'
+import { i18n } from '@/lib/i18n'
 export const UNDO_TOAST_DURATION_MS = 6000
 
 /**
@@ -9,7 +9,7 @@ export const UNDO_TOAST_DURATION_MS = 6000
  */
 export function toastSuccessWithOpen(message: string, onOpen: () => void) {
   return toast.success(message, {
-    action: { label: OPEN_TOAST_ACTION_LABEL, onClick: onOpen },
+    action: { label: i18n.t('common:actions.open'), onClick: onOpen },
   })
 }
 

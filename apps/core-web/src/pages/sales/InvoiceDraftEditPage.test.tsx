@@ -351,7 +351,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-1')
       expect(toast.success).toHaveBeenCalledWith(
         deSales.invoices.draft.finalizedSuccess,
-        expect.objectContaining({ action: expect.objectContaining({ label: 'Open' }) }),
+        expect.objectContaining({ action: expect.objectContaining({ label: 'Öffnen' }) }),
       )
     })
     expect(triggerBlobDownload).not.toHaveBeenCalled()
