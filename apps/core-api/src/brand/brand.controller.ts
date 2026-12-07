@@ -8,12 +8,15 @@ import {
   Delete,
   Query,
   ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { BrandService } from './brand.service.js';
 import { CreateBrandDto, UpdateBrandDto } from './dto/brand.dto.js';
 import { BrandResponseDto } from './dto/brand-response.dto.js';
 
+@UseGuards(PermissionGuard)
 @Controller('brands')
 export class BrandController {
   constructor(private readonly brandService: BrandService) {}

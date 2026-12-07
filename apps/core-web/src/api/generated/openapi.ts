@@ -10916,6 +10916,14 @@ export interface components {
             year: number;
             plate?: string;
         };
+        PlannerBookingWarningDto: {
+            /** @enum {string} */
+            type: "MECHANIC_OVERLAP";
+            /** @description Other order the mechanic is booked on. */
+            orderId: string;
+            orderNumber: string;
+            mechanicName: string;
+        };
         /** @enum {string} */
         TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         PlannerTyreSetDto: {
@@ -10941,6 +10949,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
+            warnings?: components["schemas"]["PlannerBookingWarningDto"][];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
@@ -11704,6 +11714,11 @@ export interface components {
             grossUnitPrice?: number | null;
             /** Format: uuid */
             laborOperationId?: string;
+            /**
+             * Format: uuid
+             * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
+             */
+            catalogItemId?: string;
             standardAw?: number;
             actualHours?: number;
             internalCostRate?: number;
@@ -13972,6 +13987,11 @@ export interface components {
         CatalogPartSearchItemDto: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: uuid
+             * @description Stock item id when the hit is a stock item; null for a master-part hit (free text when added).
+             */
+            catalogItemId: string | null;
             supplierPartNumber: string;
             oemNumber: string | null;
             description: string;
@@ -15393,6 +15413,13 @@ export interface components {
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
         };
+        CompleteInventoryCountDto: {
+            /**
+             * @description Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused.
+             * @default false
+             */
+            uncountedAsZero: boolean;
+        };
         PlatformTenantResponseDto: {
             /** Format: uuid */
             id: string;
@@ -16308,6 +16335,10 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
+            recordedEvaluation?: {
+                [key: string]: components["schemas"]["TyreEvaluationResponseDto"];
+            } | null;
             /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
             nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
@@ -29752,7 +29783,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

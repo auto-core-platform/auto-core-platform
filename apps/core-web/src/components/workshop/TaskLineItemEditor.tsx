@@ -53,6 +53,8 @@ export interface TaskLineItem {
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
+  /** Stock item of a part; a part without it is free text. */
+  catalogItemId?: string | null
 }
 
 export interface TaskLineItemEditorProps {
@@ -71,6 +73,7 @@ interface StagedLineItemDraft {
   description: string
   unitPrice: number
   label: string
+  catalogItemId?: string
   laborOperationId?: string
   standardAw?: number | null
   hint?: LaborResolvedHint | null
@@ -105,6 +108,15 @@ function getEfficiencyBadgeClass(ratio: number) {
     return 'border-success/30 bg-success/15 text-success'
   }
   return 'border-warning/30 bg-warning/15 text-warning'
+}
+
+function FreeTextPartBadge({ item, label }: { item: TaskLineItem; label: string }) {
+  if (item.type !== 'PART' || item.catalogItemId) return null
+  return (
+    <Badge variant='outline' className='text-xs'>
+      {label}
+    </Badge>
+  )
 }
 
 export function TaskLineItemEditor({
@@ -225,6 +237,7 @@ export function TaskLineItemEditor({
       description: `${part.brand} · ${part.description}`,
       unitPrice: part.retailPrice ?? 0,
       label: `${part.supplierPartNumber} · ${part.brand} · ${part.description}`,
+      catalogItemId: part.catalogItemId ?? undefined,
     })
     setSearchQuery(`${part.supplierPartNumber} · ${part.brand} · ${part.description}`)
     setDebouncedSearchQuery('')
@@ -258,6 +271,7 @@ export function TaskLineItemEditor({
       description: stagedLineItem.description,
       qty: safeQty,
       unitPrice: stagedLineItem.unitPrice,
+      catalogItemId: stagedLineItem.catalogItemId ?? null,
       ...buildLaborMetadata(stagedLineItem, safeQty, stagedLaborInternalCostRate),
     })
   }
@@ -490,6 +504,7 @@ export function TaskLineItemEditor({
                     <TableCell>
                       <div className='space-y-1'>
                         <div className='text-muted-foreground'>{item.description}</div>
+                        <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
                         {item.type === 'LABOR' && (
                           <div className='flex flex-wrap items-center gap-2'>
                             <Badge variant='outline' className='text-xs'>

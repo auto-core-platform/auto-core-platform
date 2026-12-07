@@ -912,6 +912,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
+  catalogItemId?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

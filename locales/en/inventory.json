@@ -325,7 +325,17 @@
       "title": "Post differences",
       "blocked": "Nothing posted. Stock would fall below reserved:",
       "summary_one": "{{count}} line with a difference, value {{value}}.",
-      "summary_other": "{{count}} lines with a difference, value {{value}}."
+      "summary_other": "{{count}} lines with a difference, value {{value}}.",
+      "uncounted_one": "{{count}} line not counted, it will not be posted.",
+      "uncounted_other": "{{count}} lines not counted, they will not be posted."
+    },
+    "complete": {
+      "title": "Complete counting?",
+      "uncounted_one": "{{count}} line is not counted. Counted as 0, its stock is set to 0 on posting.",
+      "uncounted_other": "{{count}} lines are not counted. Counted as 0, their stock is set to 0 on posting.",
+      "showUncounted": "Uncounted only",
+      "back": "Back to counting",
+      "asZero": "Count as 0"
     },
     "print": {
       "title": "Count sheet {{number}}",
@@ -520,7 +530,29 @@
       "disposedAt": "Disposed on: {{value}}",
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
-      "eventTimeline": "Event timeline"
+      "eventTimeline": "Event timeline",
+      "recorded": {
+        "title": "Recorded set data",
+        "source": "From check-in/import, not measured",
+        "count": "Count",
+        "rim": "Rim",
+        "brandModel": "Brand / model",
+        "dimension": "Dimension",
+        "dot": "DOT",
+        "tread": "Tread depth",
+        "condition": "Condition",
+        "treadLevel": {
+          "URGENT": "Urgent",
+          "RECOMMENDED": "Low"
+        },
+        "treadValue": "{{position}}: {{value}} mm",
+        "dotReplace": "Replacement advised"
+      },
+      "rimType": {
+        "NONE": "No rim",
+        "STEEL": "Steel",
+        "ALLOY": "Alloy"
+      }
     },
     "printTag": {
       "number": "No.: {{value}}",

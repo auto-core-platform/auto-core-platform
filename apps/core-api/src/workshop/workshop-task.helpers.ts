@@ -17,7 +17,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { LockRowsFn } from './workshop-pick-allocation.helpers.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import { resolveWorkshopLineItemType } from './workshop-line-item-type.helpers.js';
-import { syncLineReservationQuantity } from './workshop-line-reservation.helpers.js';
+import {
+  reserveNewPartLines,
+  syncLineReservationQuantity,
+} from './workshop-line-reservation.helpers.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
@@ -541,7 +544,12 @@ export async function executeLineItemReplacement(
     tenantId,
     dto.items.map((item) => item.costBearer),
   );
-  await createNewTaskLineItems(tx, tenantId, taskId, dto.items);
+  const createdLines = await createNewTaskLineItems(
+    tx,
+    tenantId,
+    taskId,
+    dto.items,
+  );
   await updateExistingTaskLineItems(
     {
       tx,
@@ -553,6 +561,14 @@ export async function executeLineItemReplacement(
     new Map(existingItems.map((item) => [item.id, item.unit_price])),
   );
   if (atp) {
+    await reserveNewPartLines(
+      tx,
+      atp,
+      lockReservationRows,
+      tenantId,
+      siteId,
+      createdLines,
+    );
     const existingById = new Map(existingItems.map((item) => [item.id, item]));
     for (const item of dto.items) {
       const existing = item.id ? existingById.get(item.id) : undefined;
