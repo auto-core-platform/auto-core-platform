@@ -1328,9 +1328,37 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "description": "Sort direction (default: desc)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field (default: occurredAt)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "occurredAt",
+                "action",
+                "entityType",
+                "entityId"
+              ]
             }
           },
           {
@@ -8159,6 +8187,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopHolidayDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/holidays/impact": {
+      "post": {
+        "operationId": "WorkshopController_previewCalendarImpact",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarImpactRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarImpactResponseDto"
                 }
               }
             }
@@ -19933,6 +19993,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -19946,6 +20016,37 @@
           }
         },
         "summary": "Complete counting (COUNTING to COMPLETED)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/posting-preview": {
+      "get": {
+        "operationId": "InventoryCountController_postingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountPostingPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview what posting would book now (read-only)",
         "tags": [
           "inventory-counts"
         ]
@@ -31012,6 +31113,11 @@
           "workshopOrderId": {
             "type": "string",
             "example": "workshop-order-id"
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
           }
         },
         "required": [
@@ -35881,6 +35987,143 @@
           "observedOn"
         ]
       },
+      "CalendarImpactHolidayDto": {
+        "type": "object",
+        "properties": {
+          "holidayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing holiday that this change replaces."
+          },
+          "observedOn": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "repeatsAnnually": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "closeTime": {
+            "type": "string",
+            "example": "12:00"
+          }
+        },
+        "required": [
+          "observedOn"
+        ]
+      },
+      "WorkshopOpeningHourDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "example": "07:30"
+          },
+          "closeTime": {
+            "type": "string",
+            "example": "17:00"
+          }
+        },
+        "required": [
+          "weekday",
+          "isClosed",
+          "openTime",
+          "closeTime"
+        ]
+      },
+      "CalendarImpactRequestDto": {
+        "type": "object",
+        "properties": {
+          "holiday": {
+            "$ref": "#/components/schemas/CalendarImpactHolidayDto"
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOpeningHourDto"
+            }
+          }
+        }
+      },
+      "CalendarImpactConflictReason": {
+        "type": "string",
+        "enum": [
+          "CLOSED",
+          "OUTSIDE_HOURS"
+        ]
+      },
+      "CalendarImpactConflictDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "WO-2026-0010"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarImpactConflictReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "scheduledEndAt",
+          "reason"
+        ]
+      },
+      "CalendarImpactResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Number of affected appointments."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarImpactConflictDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "conflicts"
+        ]
+      },
       "ImportWorkshopHolidaysDto": {
         "type": "object",
         "properties": {
@@ -35942,33 +36185,6 @@
             "nullable": true
           }
         }
-      },
-      "WorkshopOpeningHourDto": {
-        "type": "object",
-        "properties": {
-          "weekday": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 7
-          },
-          "isClosed": {
-            "type": "boolean"
-          },
-          "openTime": {
-            "type": "string",
-            "example": "07:30"
-          },
-          "closeTime": {
-            "type": "string",
-            "example": "17:00"
-          }
-        },
-        "required": [
-          "weekday",
-          "isClosed",
-          "openTime",
-          "closeTime"
-        ]
       },
       "WorkshopSettingsResponseDto": {
         "type": "object",
@@ -38828,6 +39044,11 @@
             "format": "uuid",
             "nullable": true,
             "description": "Warranty claim of the order this task belongs to."
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
           }
         }
       },
@@ -51519,7 +51740,17 @@
           "unitCost": {
             "type": "string",
             "nullable": true,
-            "description": "Catalog cost price; values the difference."
+            "description": "Unit value the difference is booked at (posted: was booked at); null without a valuation basis."
+          },
+          "unitCostSource": {
+            "type": "string",
+            "enum": [
+              "AVG",
+              "LAST_EK",
+              "MANUAL"
+            ],
+            "nullable": true,
+            "description": "Source of unitCost: average cost (AVG) or last EK (LAST_EK)."
           },
           "addedOnScanner": {
             "type": "boolean"
@@ -51527,6 +51758,16 @@
           "countedQty": {
             "type": "string",
             "nullable": true
+          },
+          "onHandAtCount": {
+            "type": "string",
+            "nullable": true,
+            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+          },
+          "bookingDifference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
           },
           "entries": {
             "type": "array",
@@ -51746,6 +51987,33 @@
         },
         "required": [
           "quantity"
+        ]
+      },
+      "CompleteInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "uncountedAsZero": {
+            "type": "boolean",
+            "default": false,
+            "description": "Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused."
+          }
+        }
+      },
+      "InventoryCountPostingPreviewDto": {
+        "type": "object",
+        "properties": {
+          "positionCount": {
+            "type": "number",
+            "description": "Lines posting would book an adjustment for."
+          },
+          "totalValue": {
+            "type": "string",
+            "description": "Value of those differences at cost price."
+          }
+        },
+        "required": [
+          "positionCount",
+          "totalValue"
         ]
       },
       "PlatformTenantResponseDto": {
@@ -54471,6 +54739,14 @@
                 "$ref": "#/components/schemas/TyreMeasurementResponseDto"
               }
             ]
+          },
+          "recordedEvaluation": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TyreEvaluationResponseDto"
+            },
+            "description": "Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement."
           },
           "nextWorkshopOrder": {
             "nullable": true,

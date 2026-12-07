@@ -90,6 +90,32 @@ describe('audit api hooks', () => {
     expect(result.current.data).toEqual(mockData)
   })
 
+  it('sends server-side sort and date range params', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({ data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 1 } }))
+    const { result } = renderHook(
+      () =>
+        useAuditLogs({
+          page: 2,
+          sortField: 'entityId',
+          sortDirection: 'asc',
+          actorUserId: 'user-1',
+          startDate: '2026-11-02T23:00:00.000Z',
+          endDate: '2026-11-03T22:59:59.999Z',
+        }),
+      { wrapper: createWrapper(createQueryClient()) },
+    )
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    const url = String(vi.mocked(fetchWithAuth).mock.calls[0][0])
+    const params = new URL(url, 'http://x').searchParams
+    expect(params.get('sortField')).toBe('entityId')
+    expect(params.get('sortDirection')).toBe('asc')
+    expect(params.get('actorUserId')).toBe('user-1')
+    expect(params.get('startDate')).toBe('2026-11-02T23:00:00.000Z')
+    expect(params.get('endDate')).toBe('2026-11-03T22:59:59.999Z')
+  })
+
   it('handles error response from backend', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       createJsonResponse({ message: 'Unauthorized audit access' }, false),
