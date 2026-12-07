@@ -94,6 +94,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "CUSTOMER_BLOCK_FORBIDDEN",
   "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN",
   "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED",
+  "CUSTOMER_EMAIL_TAKEN",
   "CUSTOMER_HAS_ACTIVE_REFERENCES",
   "CUSTOMER_HAS_VEHICLES",
   "CUSTOMER_HAS_VEHICLE_PARTIES",
@@ -600,6 +601,7 @@ export const PUBLIC_API_ERROR_CODES = [
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number]
 export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, readonly string[]>> = {
   BRAND_LOGO_TOO_LARGE: ["maxMiB"],
+  CUSTOMER_EMAIL_TAKEN: ["existingCustomerId","existingCustomerName"],
   IMPORT_APPLY_IN_PROGRESS: ["leaseExpiresAt"],
   IMPORT_JOB_NOT_UNDOABLE: ["reason"],
   INVENTORY_COUNT_OVERLAP: ["countNumber","countId"],

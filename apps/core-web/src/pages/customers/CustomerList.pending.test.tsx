@@ -185,6 +185,48 @@ describe('CustomerList create behind a pending row (ADR-0036 R1)', () => {
     expect(server.posts).toHaveLength(1)
   })
 
+  // AUT-1238: the reason is plain text, the existing customer is linked and Edit keeps every entry.
+  it('names the existing customer, links it and reopens the dialog with all entries when the email is taken', async () => {
+    renderList()
+    await screen.findByText(deCustomers.list.empty)
+    server.postGate = deferred<Response>()
+    await submitCustomer()
+
+    server.postGate.resolve(
+      httpResponse(409, {
+        code: 'CUSTOMER_EMAIL_TAKEN',
+        message: 'Another customer already uses this email address.',
+        existingCustomerId: 'c-existing',
+        existingCustomerName: 'Petra Pendler',
+      }),
+    )
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Diese E-Mail gehört bereits zu Petra Pendler.')
+    expect(alert).not.toHaveTextContent('PRISMA')
+    expect(within(alert).getByRole('link', { name: deCustomers.dialog.openExisting })).toHaveAttribute('href', '/customers/c-existing')
+
+    fireEvent.click(within(alert).getByRole('button', { name: deCustomers.dialog.editEntries }))
+
+    expect(await screen.findByLabelText(deCustomers.dialog.firstName)).toHaveValue('Pia')
+    expect(screen.getByLabelText(deCustomers.dialog.lastName)).toHaveValue('Pilot')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(server.posts).toHaveLength(1)
+  })
+
+  it('offers no link or Edit for a refusal that names no existing customer', async () => {
+    renderList()
+    await screen.findByText(deCustomers.list.empty)
+    server.postGate = deferred<Response>()
+    await submitCustomer()
+
+    server.postGate.resolve(httpResponse(500, { message: 'boom' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(alert).queryByRole('button', { name: deCustomers.dialog.editEntries })).not.toBeInTheDocument()
+  })
+
   it('shows the permission message on 403', async () => {
     renderList()
     await screen.findByText(deCustomers.list.empty)
