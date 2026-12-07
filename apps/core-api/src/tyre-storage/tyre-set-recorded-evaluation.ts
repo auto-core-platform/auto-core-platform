@@ -11,11 +11,26 @@ const POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const;
 
 type RecordedEvaluationRow = Pick<
   Prisma.TyreSetGetPayload<object>,
-  'season' | 'dot_codes' | 'tread_depth_mm_json' | 'site_id'
+  'season' | 'dot_codes' | 'positions_json' | 'tread_depth_mm_json' | 'site_id'
 >;
 
-function usableDot(codes: string[], asOf: Date): string | null {
-  const code = codes[0];
+function positionDotCode(
+  row: RecordedEvaluationRow,
+  position: string,
+): string | null {
+  const positions = row.positions_json;
+  if (positions && typeof positions === 'object' && !Array.isArray(positions)) {
+    const entry = (positions as Record<string, unknown>)[position];
+    const mapped =
+      entry && typeof entry === 'object'
+        ? (entry as Record<string, unknown>).dot_code
+        : undefined;
+    if (typeof mapped === 'string' && mapped) return mapped;
+  }
+  return row.dot_codes.length === 1 ? (row.dot_codes[0] ?? null) : null;
+}
+
+function usableDot(code: string | null, asOf: Date): string | null {
   if (!code) return null;
   try {
     parseTyreDot(code, asOf);
@@ -63,11 +78,14 @@ export async function evaluateRecordedTyreSet(
   const overrides = validateTyreThresholdOverrides(
     settings?.recommendation_overrides ?? {},
   );
-  const dot = usableDot(row.dot_codes, asOf);
   const result: Record<string, TyreEvaluation> = {};
   for (const { position, value } of entries) {
     result[position] = evaluateTyreWheel(
-      { treadMiddleMm: value, season: row.season, dot },
+      {
+        treadMiddleMm: value,
+        season: row.season,
+        dot: usableDot(positionDotCode(row, position), asOf),
+      },
       {
         country: legalEntity.country_iso,
         weightClass: 'UP_TO_3500_KG',

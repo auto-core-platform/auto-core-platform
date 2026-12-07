@@ -1660,7 +1660,7 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
 test.describe('AUT-2091: recorded set data without measurement', () => {
   const importedSet = {
     ...mockTyreSet,
-    season: 'SUMMER',
+    season: 'WINTER',
     rimType: 'STEEL',
     brand: 'Michelin',
     model: 'Primacy 4+',
@@ -1671,7 +1671,7 @@ test.describe('AUT-2091: recorded set data without measurement', () => {
     recordedEvaluation: Object.fromEntries(
       (['FL', 'FR', 'RL', 'RR'] as const).map((position) => [
         position,
-        { status: 'URGENT', reasonCodes: ['AT_WINTER_TREAD_INSUFFICIENT'], dot: { ageMonths: 38 } },
+        { status: 'URGENT', reasonCodes: ['AT_WINTER_TREAD_INSUFFICIENT'], dot: { ageMonths: 38, minimumAgeMonths: 38, productionWeek: 24, productionYear: 2023 } },
       ]),
     ),
   }

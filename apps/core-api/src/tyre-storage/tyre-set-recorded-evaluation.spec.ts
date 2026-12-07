@@ -12,8 +12,8 @@ function prismaFor(country: string, overrides: unknown = {}) {
   } as never;
 }
 
-function row(season: 'SUMMER' | 'WINTER' | 'ALL_SEASON', depth: unknown, dots: string[] = []) {
-  return { season, dot_codes: dots, tread_depth_mm_json: depth, site_id: 's1' } as never;
+function row(season: 'SUMMER' | 'WINTER' | 'ALL_SEASON', depth: unknown, dots: string[] = [], positions: unknown = null) {
+  return { season, dot_codes: dots, positions_json: positions, tread_depth_mm_json: depth, site_id: 's1' } as never;
 }
 
 describe('evaluateRecordedTyreSet (AUT-2091)', () => {
@@ -45,6 +45,23 @@ describe('evaluateRecordedTyreSet (AUT-2091)', () => {
     expect(ok?.FL?.dot?.ageMonths).toBeGreaterThan(24);
     const bad = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['xx']), ASOF);
     expect(bad?.FL?.dot).toBeNull();
+  });
+
+  it('evaluates each wheel with its own DOT from positions_json', async () => {
+    const result = await evaluateRecordedTyreSet(
+      prismaFor('AT'),
+      SCOPE,
+      row('SUMMER', { FL: 5, RL: 5 }, ['2423', '1012'], { FL: { dot_code: '2423' }, RL: { dot_code: '1012' } }),
+      ASOF,
+    );
+    expect(result?.FL?.reasonCodes).not.toContain('DOT_REPLACEMENT_RECOMMENDED');
+    expect(result?.RL?.reasonCodes).toContain('DOT_REPLACEMENT_RECOMMENDED');
+    expect(result?.RL?.status).toBe('RECOMMENDED');
+  });
+
+  it('leaves the DOT off when several DOTs exist without a position mapping', async () => {
+    const result = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['2423', '1012']), ASOF);
+    expect(result?.FL?.dot).toBeNull();
   });
 
   it('returns null without usable depths', async () => {

@@ -106,24 +106,25 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByText('Noch keine Reifenmessung vorhanden.')).toBeVisible()
   })
 
-  function evaluation(status: 'GOOD' | 'RECOMMENDED' | 'URGENT', reasonCodes: string[] = [], dot: { ageMonths: number } | null = null) {
+  function evaluation(status: 'GOOD' | 'RECOMMENDED' | 'URGENT', reasonCodes: string[] = [], dot: { ageMonths: number | null; minimumAgeMonths?: number; productionWeek: number; productionYear: number | null } | null = null) {
     return { status, reasonCodes, dot } as unknown as NonNullable<TyreSet['recordedEvaluation']>[string]
   }
 
   it('shows recorded set data with backend-evaluated badges when no measurement exists (AUT-2091)', async () => {
     Object.assign(state.tyreSet, {
-      rimType: 'STEEL', brand: 'Michelin', model: 'Primacy 4+', dimension: '205/55 R16', dotCodes: ['2423'],
+      rimType: 'STEEL', brand: 'Michelin', model: 'Primacy 4+', dimension: '205/55 R16', dotCodes: ['2423', '1012'],
       treadDepthMm: { FL: 3.2, FR: 3.2, RL: 6, RR: 1.2 }, conditionNotes: 'Profil knapp, Erneuerung empfehlen',
       recordedEvaluation: {
-        FL: evaluation('URGENT', [], { ageMonths: 30 }), FR: evaluation('RECOMMENDED'),
-        RL: evaluation('GOOD'), RR: evaluation('URGENT', ['DOT_REPLACEMENT_RECOMMENDED']),
+        FL: evaluation('URGENT', [], { ageMonths: 30, productionWeek: 24, productionYear: 2023 }), FR: evaluation('RECOMMENDED'),
+        RL: evaluation('GOOD'), RR: evaluation('URGENT', ['DOT_REPLACEMENT_RECOMMENDED'], { ageMonths: 150, productionWeek: 10, productionYear: 2012 }),
       },
     })
     renderPage()
     const card = within(await screen.findByTestId('tyre-set-recorded-data'))
     expect(card.getByText('Michelin Primacy 4+')).toBeVisible()
     expect(card.getByText('2423 · 30 Monate')).toBeVisible()
-    expect(card.getByText('Austausch empfohlen')).toBeVisible()
+    expect(card.getByText('1012 · 150 Monate')).toBeVisible()
+    expect(card.getAllByText('Austausch empfohlen')).toHaveLength(1)
     expect(card.getByText('Stahl')).toBeVisible()
     expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
     expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')

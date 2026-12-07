@@ -21,6 +21,32 @@ function badgeStatus(evaluation: Evaluation | undefined): 'URGENT' | 'RECOMMENDE
   return status === 'URGENT' || status === 'RECOMMENDED' ? status : null
 }
 
+/** Backend evaluations carry the parsed DOT, not its code: match by production week and year. */
+function matchesDot(dot: string, evaluation: Evaluation): boolean {
+  const parsed = evaluation.dot
+  if (!parsed) return false
+  const digits = dot.trim().slice(-4)
+  const week = Number(digits.slice(0, 2))
+  if (parsed.productionWeek !== week) return false
+  return parsed.productionYear === null || parsed.productionYear === 2000 + Number(digits.slice(2))
+}
+
+function DotLine({ dot, evaluated }: { dot: string; evaluated: Evaluation[] }) {
+  const { t } = useTranslation(['inventory', 'workshop'])
+  const matches = evaluated.filter((evaluation) => matchesDot(dot, evaluation))
+  const parsed = matches[0]?.dot
+  const replace = matches.some((evaluation) => evaluation.reasonCodes.includes('DOT_REPLACEMENT_RECOMMENDED'))
+  let age = ''
+  if (parsed?.ageMonths != null) age = ` · ${t('workshop:tyreReport.age', { count: parsed.ageMonths })}`
+  else if (parsed) age = ` · ${t('workshop:tyreReport.minimumAge', { count: parsed.minimumAgeMonths })}`
+  return (
+    <>
+      <span>{`${dot}${age}`}</span>
+      {replace ? <StatusBadge status="RECOMMENDED" label={t('inventory:tyreStorage.detail.recorded.dotReplace')} /> : null}
+    </>
+  )
+}
+
 export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const { t } = useTranslation(['inventory', 'workshop'])
   const emDash = t('inventory:shared.emDash')
@@ -30,8 +56,6 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const dots = tyreSet.dotCodes ?? []
   const evaluations = tyreSet.recordedEvaluation ?? {}
   const evaluated = Object.values(evaluations)
-  const dotAgeMonths = evaluated.find((e) => e.dot)?.dot?.ageMonths ?? null
-  const dotReplace = evaluated.some((e) => e.reasonCodes.includes('DOT_REPLACEMENT_RECOMMENDED'))
   const rows: { key: string; label: string; value: React.ReactNode }[] = [
     { key: 'count', label: t(`${prefix}.count`), value: String(tyreSet.tyreCount) },
     { key: 'rim', label: t(`${prefix}.rim`), value: t(`inventory:tyreStorage.detail.rimType.${tyreSet.rimType}`) },
@@ -41,16 +65,13 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
       key: 'dot',
       label: t(`${prefix}.dot`),
       value: dots.length === 0 ? emDash : (
-        <span className="flex flex-wrap items-center gap-2">
-          <span>
-            {dots.map((dot, index) =>
-              index === 0 && dotAgeMonths != null
-                ? `${dot} · ${t('workshop:tyreReport.age', { count: dotAgeMonths })}`
-                : dot,
-            ).join(', ')}
-          </span>
-          {dotReplace ? <StatusBadge status="RECOMMENDED" label={t(`${prefix}.dotReplace`)} /> : null}
-        </span>
+        <ul className="space-y-1">
+          {dots.map((dot) => (
+            <li key={dot} className="flex flex-wrap items-center gap-2">
+              <DotLine dot={dot} evaluated={evaluated} />
+            </li>
+          ))}
+        </ul>
       ),
     },
     {
