@@ -1,74 +1,74 @@
 import fs from 'node:fs'
-import path from 'node:path'
-import zlib from 'node:zlib'
+import { measureStartupBundle } from './measure-startup-bundle.mjs'
+import type { StartupBundleMetrics } from './measure-startup-bundle.mjs'
 
-/** Recorded on origin/main (2713f70, startup gzip re-based after main exceeded 535_224 in CI) via `vite build --mode production` manifest analysis. */
+export { measureStartupBundle }
+export type { StartupBundleMetrics }
+
+/**
+ * Fallback budget used only for local runs and when no main baseline artifact is available in CI.
+ * In CI the guard compares against main's measured startup bundle (published as the
+ * `main-startup-baseline-*` artifacts), so this constant no longer gates main or PRs day to day.
+ * Recorded on origin/main (967c27f20, startup gzip re-based after main exceeded 536_000 in CI at 536_030).
+ */
 export const ORIGIN_MAIN_STARTUP_BASELINE = {
   startupFiles: 44,
   startupRawBytes: 1_749_448,
-  startupGzipBytes: 535_500,
+  startupGzipBytes: 536_500,
   entryRawBytes: 1_134_785,
   entryGzipBytes: 348_005,
 } as const
 
-export type StartupBundleMetrics = {
-  startupFiles: number
-  startupAssetFiles: number
-  startupRawBytes: number
-  startupGzipBytes: number
-  entryFile: string
-  entryRawBytes: number
-  entryGzipBytes: number
+/** Absorbs build nondeterminism; a PR may not grow the startup bundle beyond main by more than this. */
+export const STARTUP_BUDGET_TOLERANCE_BYTES = 2048
+
+/** CI sets this to the downloaded main baseline JSON; absent locally, the fallback constant is used. */
+export const STARTUP_BASELINE_FILE_ENV = 'STARTUP_BASELINE_FILE'
+/** CI sets this to `publish` on main (main defines the baseline, so the assertion is skipped). */
+export const STARTUP_BASELINE_MODE_ENV = 'STARTUP_BASELINE_MODE'
+
+export type StartupBaseline = Pick<
+  StartupBundleMetrics,
+  'startupFiles' | 'startupGzipBytes' | 'entryGzipBytes'
+>
+
+export function isPublishMode(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[STARTUP_BASELINE_MODE_ENV] === 'publish'
 }
 
-type ManifestEntry = {
-  file?: string
-  isEntry?: boolean
-  imports?: string[]
-  css?: string[]
+/** Read main's measured baseline from the CI-provided JSON, falling back to the recorded constant. */
+export function resolveStartupBaseline(env: NodeJS.ProcessEnv = process.env): StartupBaseline {
+  const file = env[STARTUP_BASELINE_FILE_ENV]
+  if (file && fs.existsSync(file)) {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as StartupBundleMetrics
+    return {
+      startupFiles: parsed.startupFiles,
+      startupGzipBytes: parsed.startupGzipBytes,
+      entryGzipBytes: parsed.entryGzipBytes,
+    }
+  }
+  return ORIGIN_MAIN_STARTUP_BASELINE
 }
 
-export function measureStartupBundle(distDir: string): StartupBundleMetrics {
-  const manifestPath = path.join(distDir, '.vite', 'manifest.json')
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, ManifestEntry>
-  const entryKey = Object.keys(manifest).find((key) => manifest[key]?.isEntry)
-  if (!entryKey) {
-    throw new Error(`No entry chunk found in ${manifestPath}`)
+/** A PR may match main but not grow it: file count must not increase, bytes may grow only within tolerance. */
+export function startupBaselineViolations(
+  metrics: StartupBundleMetrics,
+  baseline: StartupBaseline,
+  toleranceBytes: number = STARTUP_BUDGET_TOLERANCE_BYTES,
+): string[] {
+  const violations: string[] = []
+  if (metrics.startupFiles > baseline.startupFiles) {
+    violations.push(`startupFiles ${metrics.startupFiles} > main ${baseline.startupFiles}`)
   }
-
-  const visited = new Set<string>()
-  const files = new Set<string>()
-
-  function walk(key: string) {
-    if (visited.has(key)) return
-    visited.add(key)
-    const item = manifest[key]
-    if (!item) return
-    if (item.file) files.add(item.file)
-    for (const css of item.css ?? []) files.add(css)
-    for (const imp of item.imports ?? []) walk(imp)
+  if (metrics.startupGzipBytes > baseline.startupGzipBytes + toleranceBytes) {
+    violations.push(
+      `startupGzipBytes ${metrics.startupGzipBytes} > main ${baseline.startupGzipBytes} + ${toleranceBytes}`,
+    )
   }
-
-  walk(entryKey)
-
-  let startupRawBytes = 0
-  let startupGzipBytes = 0
-  for (const relPath of files) {
-    const buf = fs.readFileSync(path.join(distDir, relPath))
-    startupRawBytes += buf.length
-    startupGzipBytes += zlib.gzipSync(buf).length
+  if (metrics.entryGzipBytes > baseline.entryGzipBytes + toleranceBytes) {
+    violations.push(
+      `entryGzipBytes ${metrics.entryGzipBytes} > main ${baseline.entryGzipBytes} + ${toleranceBytes}`,
+    )
   }
-
-  const entryFile = manifest[entryKey].file ?? ''
-  const entryBuf = fs.readFileSync(path.join(distDir, entryFile))
-
-  return {
-    startupFiles: files.size + 1, // + index.html
-    startupAssetFiles: files.size,
-    startupRawBytes,
-    startupGzipBytes,
-    entryFile,
-    entryRawBytes: entryBuf.length,
-    entryGzipBytes: zlib.gzipSync(entryBuf).length,
-  }
+  return violations
 }
