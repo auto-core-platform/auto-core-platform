@@ -69,6 +69,11 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     payment_terms_text: '',
 }
 
+/** Edit starts from the customer; create from the defaults, overlaid with the entries of a refused create. */
+function formValues(customer?: Customer, initialValues?: Partial<Customer>): Partial<Customer> {
+    return customer ?? { ...DEFAULT_CUSTOMER, ...initialValues }
+}
+
 export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpenChange, onCreate, initialValues }: CustomerDialogProps) {
     const { t } = useTranslation('customers')
     useEffect(() => {
@@ -78,7 +83,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     const isEdit = !!customer
 
     const form = useForm<Partial<Customer>>({
-        defaultValues: customer || { ...DEFAULT_CUSTOMER, ...initialValues },
+        defaultValues: formValues(customer, initialValues),
     })
 
     const isOpen = controlledOpen ?? open
@@ -95,11 +100,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
     })
 
     useEffect(() => {
-        if (customer) {
-            form.reset(customer)
-        } else {
-            form.reset({ ...DEFAULT_CUSTOMER, ...initialValues })
-        }
+        form.reset(formValues(customer, initialValues))
     }, [customer, initialValues, form])
 
     const handleOpenChange = (newOpen: boolean) => {
