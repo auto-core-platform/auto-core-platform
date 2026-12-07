@@ -1088,8 +1088,11 @@ export const createMockInventoryCountLine = (
   locationCode: 'BIN-A1',
   expectedQtySnapshot: '10',
   unitCost: '5.00',
+  unitCostSource: 'AVG',
   addedOnScanner: false,
   countedQty: null,
+  onHandAtCount: null,
+  bookingDifference: null,
   entries: [],
   ...overrides,
 });

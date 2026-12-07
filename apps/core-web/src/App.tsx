@@ -1,4 +1,3 @@
-import { BoardHandoverHost } from '@/features/actions/BoardHandoverHost'
 import {
   BrowserRouter as Router,
   matchPath,
@@ -81,6 +80,11 @@ const CheckInOfflinePurgeDialog = React.lazy(() =>
     default: m.CheckInOfflinePurgeDialog,
   })),
 )
+const BoardHandoverHost = React.lazy(() =>
+  import('@/features/actions/BoardHandoverHost').then((m) => ({
+    default: m.BoardHandoverHost,
+  })),
+)
 const ShellPurgePrompt = React.lazy(() =>
   import('@/components/shell/ShellPurgePrompt').then((m) => ({
     default: m.ShellPurgePrompt,
@@ -104,7 +108,9 @@ function AppMain() {
         </PageContainerWithBreadcrumbs>
       </PageBreadcrumbsProvider>
       <Toaster />
-      <BoardHandoverHost />
+      <React.Suspense fallback={null}>
+        <BoardHandoverHost />
+      </React.Suspense>
     </SidebarInset>
   )
 }

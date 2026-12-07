@@ -9,6 +9,7 @@ import {
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { toast } from 'sonner'
+import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { askBoardHandover } from './board-handover-prompt'
@@ -186,12 +187,18 @@ export async function runUpdateWorkshopOrderTaskStatus(
     orderId: string
     taskId: string
     status: WorkshopTaskStatus
+    estimateOverrideReason?: string
   }) => Promise<unknown>,
   t: TFunction<'workshop'>,
   previousStatus?: WorkshopTaskStatus,
+  estimateGate?: {
+    reason?: string
+    /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
+    onNotApproved: (estimateNumber: string) => void
+  },
 ) {
   try {
-    await mutateTask({ orderId, taskId, status })
+    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason })
     if (previousStatus && previousStatus !== status) {
       toastSuccessWithUndo(
         t('orderDetail.toast.taskStatusUpdated'),
@@ -213,6 +220,11 @@ export async function runUpdateWorkshopOrderTaskStatus(
     }
     return true
   } catch (error: unknown) {
+    const estimateNumber = estimateNotApprovedNumber(error)
+    if (estimateGate && estimateNumber !== null) {
+      estimateGate.onNotApproved(estimateNumber)
+      return false
+    }
     toast.error(getErrorMessage(error, t('orderDetail.toast.taskStatusUpdateFailed')))
     return false
   }

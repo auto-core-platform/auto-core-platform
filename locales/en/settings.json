@@ -138,7 +138,11 @@
       "accountPlaceholder": "4000",
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
-      "create": "Create Group"
+      "create": "Create Group",
+      "taxRateOther": "Other rate…",
+      "taxRateCustom": "Custom rate (%)",
+      "taxRateConfirm": "Confirm non-standard rate",
+      "taxRateError": "Rate between 0 and 100, up to 2 decimals."
     },
     "toast": {
       "created": "Revenue group created",
@@ -149,7 +153,8 @@
       "taxRate": "Tax Rate",
       "accountNumber": "Account Number",
       "default": "Default",
-      "defaultBadge": "Default"
+      "defaultBadge": "Default",
+      "invalidRate": "Invalid rate"
     }
   },
   "brands": {
@@ -205,8 +210,7 @@
     "loading": "Loading hierarchy...",
     "empty": "No locations found. Create your first warehouse.",
     "add": {
-      "title": "Add Location",
-      "description": "Create a new storage unit."
+      "title": "Add Location"
     },
     "form": {
       "name": "Name",
@@ -217,7 +221,8 @@
       "parent": "Parent Location",
       "parentNone": "None (Root)",
       "parentSelect": "Select Parent",
-      "submit": "Create Location"
+      "submit": "Create Location",
+      "toteParentRequired": "Choose a warehouse as parent."
     },
     "types": {
       "warehouse": "Warehouse",
@@ -236,6 +241,19 @@
       "createFailed": "Failed to create location",
       "deleted": "Location deleted",
       "deleteFailed": "Failed to delete location"
+    },
+    "series": {
+      "toggle": "Create as series",
+      "from": "From",
+      "to": "To",
+      "submit": "Create series",
+      "errors": {
+        "invalidRange": "Invalid number range",
+        "tooMany": "Max. {{max}} per series",
+        "missingPrefix": "Enter name and code"
+      },
+      "created": "Totes created: {{count}}",
+      "failed": "Already created: {{count}}"
     }
   },
   "marginRules": {
@@ -292,6 +310,7 @@
       "priority": "Priority",
       "markup": "Markup (%)",
       "markupPlaceholder": "e.g. 35",
+      "markupRequired": "Enter a markup or prefer the RRP.",
       "brand": "Brand (optional)",
       "allBrands": "All brands",
       "revenueGroup": "Revenue group (optional)",
@@ -315,6 +334,10 @@
       "ROUND_90": "To .90",
       "ROUND_99": "To .99",
       "WHOLE_EURO": "Whole euro"
+    },
+    "zeroMarkup": {
+      "title": "0% markup: retail price = cost price",
+      "confirm": "Save with 0%"
     },
     "toast": {
       "nameRequired": "Please enter a name",
@@ -534,7 +557,18 @@
       "entityType": "Filter by entity type",
       "entityTypePlaceholder": "Entity type",
       "entityId": "Filter by entity ID",
-      "entityIdPlaceholder": "Entity ID"
+      "entityIdPlaceholder": "Entity ID",
+      "actor": "Actor",
+      "allActors": "All actors",
+      "from": "From date",
+      "to": "To date",
+      "range": "Period",
+      "presets": {
+        "today": "Today",
+        "week": "7 days",
+        "month": "Month"
+      },
+      "clearRange": "Clear period"
     },
     "searchPlaceholder": "Entity, ID, actor, request ID",
     "columns": {
@@ -672,7 +706,21 @@
         "saveFailed": "Failed to save holiday"
       }
     },
-    "weekdaysTitle": "Weekdays"
+    "weekdaysTitle": "Weekdays",
+    "impact": {
+      "title_one": "{{count}} appointment affected",
+      "title_other": "{{count}} appointments affected",
+      "reason": {
+        "CLOSED": "Closed",
+        "OUTSIDE_HOURS": "Outside hours"
+      },
+      "more_one": "+ {{count}} more appointment",
+      "more_other": "+ {{count}} more appointments",
+      "cancel": "Cancel",
+      "openPlanner": "Reschedule in planner",
+      "saveAnyway": "Save anyway",
+      "checkFailed": "Could not check the impact on appointments"
+    }
   },
   "labor": {
     "categories": {
@@ -1051,7 +1099,6 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
-
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."
@@ -2020,7 +2067,6 @@
       "url": "URL",
       "urlPlaceholder": "https://partner.example.com/hooks",
       "events": "Events (optional)",
-      "eventsPlaceholder": "appointment.created, …",
       "creating": "Creating…",
       "submit": "Create webhook",
       "nameRequired": "Enter a name.",
@@ -2059,6 +2105,23 @@
       "AUTH_FAILURES": "Paused: endpoint rejected our signature",
       "ENDPOINT_GONE": "Paused: endpoint no longer exists",
       "REPEATED_FAILURES": "Paused: repeated delivery failures"
+    },
+    "allEventsHelp": "All current and future events.",
+    "unknownEvents": "Unknown event type: this webhook never receives it.",
+    "eventTypesLoadFailed": "Event list could not be loaded",
+    "eventTypes": {
+      "workshop_order_scheduled_v1": {
+        "name": "Workshop order scheduled",
+        "description": "A workshop order was assigned to a slot."
+      },
+      "workshop_estimate_decided_v1": {
+        "name": "Estimate decided",
+        "description": "A customer accepted or declined an estimate."
+      },
+      "workshop_order_ready_v1": {
+        "name": "Workshop order ready",
+        "description": "A workshop order is ready for pickup."
+      }
     }
   }
 }

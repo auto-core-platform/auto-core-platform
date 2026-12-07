@@ -1,3 +1,4 @@
+import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -61,15 +62,28 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
       taskId: string,
       status: WorkshopTaskStatus,
       previousStatus?: WorkshopTaskStatus,
-    ) => {
-      await runUpdateWorkshopOrderTaskStatus(
-        orderId,
-        taskId,
-        status,
-        updateTask.mutateAsync,
-        t,
-        previousStatus,
-      )
+    ): Promise<void> => {
+      const run = async (reasonText?: string): Promise<void> => {
+        await runUpdateWorkshopOrderTaskStatus(
+          orderId,
+          taskId,
+          status,
+          updateTask.mutateAsync,
+          t,
+          previousStatus,
+          {
+            reason: reasonText,
+            // The server refused: the shared warning offers the options (AUT-2023).
+            onNotApproved: (estimateNumber) =>
+              void estimateApprovalGate.request({
+                orderId,
+                estimateNumber,
+                resume: (text) => run(text ?? ''),
+              }),
+          },
+        )
+      }
+      await run()
     },
     [t, updateTask],
   )

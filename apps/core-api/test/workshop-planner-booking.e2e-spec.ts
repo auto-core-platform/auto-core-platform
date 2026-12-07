@@ -27,6 +27,7 @@ describe('Workshop planner booking (e2e)', () => {
   let tenantId: string;
   let siteId: string;
   let isolatedTenantId: string;
+  let foreignTenantId: string;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -106,6 +107,9 @@ describe('Workshop planner booking (e2e)', () => {
     if (isolatedTenantId) {
       await cleanupTestTenantGraph(basePrisma, isolatedTenantId);
     }
+    if (foreignTenantId) {
+      await cleanupTestTenantGraph(basePrisma, foreignTenantId);
+    }
     await teardownTestApp(app, basePrisma);
   });
 
@@ -138,6 +142,7 @@ describe('Workshop planner booking (e2e)', () => {
   it('serializes overlapping bay bookings to one 201 and one 409', async () => {
     const window = {
       scheduledStartAt: '2026-08-21T08:00:00.000Z',
+      allowPastStart: true, // fixed legacy fixture date
       scheduledEndAt: '2026-08-21T09:00:00.000Z',
     };
 
@@ -166,6 +171,67 @@ describe('Workshop planner booking (e2e)', () => {
 
     const statuses = [first.status, second.status].sort((a, b) => a - b);
     expect(statuses).toEqual([201, 409]);
+  });
+
+  it('rejects create and reschedule into the past with 422 SCHEDULE_START_IN_PAST (AUT-2062)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Tiguan',
+        year: 2023,
+        vin: `VIN-PLAN-PAST-${Date.now()}`,
+      },
+    });
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const window = (offsetDays: number) => {
+      const start = new Date(Date.now() + offsetDays * DAY_MS);
+      return {
+        scheduledStartAt: start.toISOString(),
+        scheduledEndAt: new Date(
+          start.getTime() + 2 * 60 * 60 * 1000,
+        ).toISOString(),
+      };
+    };
+
+    const pastCreate = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        ...window(-7),
+      })
+      .expect(422);
+    expect(pastCreate.body.code).toBe('SCHEDULE_START_IN_PAST');
+
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        ...window(30),
+      })
+      .expect(201);
+
+    const pastPatch = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${created.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ bayId, ...window(-6) })
+      .expect(422);
+    expect(pastPatch.body.code).toBe('SCHEDULE_START_IN_PAST');
+
+    await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${created.body.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ bayId, ...window(-6), allowPastStart: true })
+      .expect(200);
   });
 
   it('returns booked mechanic leave without blocking an away mechanic booking', async () => {
@@ -260,10 +326,210 @@ describe('Workshop planner booking (e2e)', () => {
         bayId,
         mechanicId: mechanic.id,
         scheduledStartAt: '2026-08-24T08:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
         scheduledEndAt: '2026-08-24T09:00:00.000Z',
       })
       .expect(201);
 
     expect(bookingResponse.body.mechanic_id).toBe(mechanic.id);
+  });
+
+  it('flags a mechanic double booking on the planner without leaking other tenants or sites', async () => {
+    const mechanic = await seedTestEmployee(prisma, {
+      tenantId,
+      name: 'Lukas Hofer',
+      role: 'MECHANIC',
+    });
+    const stamp = Date.now();
+    const at = (hour: number) => {
+      const day = new Date(stamp + 30 * 24 * 60 * 60 * 1000);
+      day.setUTCHours(hour, 0, 0, 0);
+      return day;
+    };
+    const dayStart = at(0);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    const [vehicleOne, vehicleTwo, vehicleThree, bayTwo] = await Promise.all([
+      ...[1, 2, 3].map((n) =>
+        prisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: customerId,
+            make: 'VW',
+            model: `Overlap ${n}`,
+            year: 2022,
+            vin: `VIN-PLAN-OVL-${n}-${stamp}`,
+          },
+        }),
+      ),
+      prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Planner Bay Two ${stamp}`,
+          is_active: true,
+          sort_order: 2,
+          site_id: siteId,
+        },
+      }),
+    ]);
+    const book = async (vehicleId: string, onBayId: string, end: Date) =>
+      (
+        await request(app.getHttpServer())
+          .post('/api/workshop/orders')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            customerId,
+            vehicleId,
+            status: 'SCHEDULED',
+            bayId: onBayId,
+            mechanicId: mechanic.id,
+            scheduledStartAt: at(13).toISOString(),
+            scheduledEndAt: end.toISOString(),
+          })
+          .expect(201)
+      ).body as { id: string; order_number: string };
+    const first = await book(vehicleOne.id, bayId, at(15));
+    const second = await book(vehicleTwo.id, bayTwo.id, at(16));
+
+    // Same mechanic and time in a second site of the tenant: must not warn.
+    const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntity.id,
+        code: `OVL${stamp % 100000}`,
+        name: 'Overlap other site',
+        timezone: 'Europe/Vienna',
+        slot_minutes: 30,
+        holiday_country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    const otherSiteBay = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        name: `Other site bay ${stamp}`,
+        is_active: true,
+        sort_order: 3,
+        site_id: otherSite.id,
+      },
+    });
+    const otherSiteOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: otherSite.id,
+        order_number: `WO-OTHER-SITE-${stamp}`,
+        status: 'SCHEDULED',
+        customer_id: customerId,
+        vehicle_id: vehicleThree.id,
+        mechanic_id: mechanic.id,
+        bay_id: otherSiteBay.id,
+        odometer: 1000,
+        fuel_level: 40,
+        scheduled_start_at: at(13),
+        scheduled_end_at: at(14),
+      },
+    });
+
+    // Same slot in another tenant: must neither appear nor warn.
+    const otherTenant = await createTestTenant(
+      basePrisma,
+      'workshop-planner-overlap-foreign',
+    );
+    foreignTenantId = otherTenant.tenantId;
+    const foreignPrisma = createTenantAwarePrisma(basePrisma, foreignTenantId);
+    const foreignSiteId = await resolveTestMainSiteId(
+      basePrisma,
+      foreignTenantId,
+    );
+    const foreignCustomer = await foreignPrisma.customer.create({
+      data: {
+        tenant_id: foreignTenantId,
+        first_name: 'Foreign',
+        last_name: 'Customer',
+        email: `planner-foreign-${stamp}@test.com`,
+        type: 'PRIVATE',
+      },
+    });
+    const foreignVehicle = await foreignPrisma.vehicle.create({
+      data: {
+        tenant_id: foreignTenantId,
+        customer_id: foreignCustomer.id,
+        make: 'VW',
+        model: 'Foreign',
+        year: 2022,
+        vin: `VIN-PLAN-FOREIGN-${stamp}`,
+      },
+    });
+    const foreignBay = await foreignPrisma.bay.create({
+      data: {
+        tenant_id: foreignTenantId,
+        name: `Foreign bay ${stamp}`,
+        is_active: true,
+        sort_order: 1,
+        site_id: foreignSiteId,
+      },
+    });
+    const foreignMechanic = await seedTestEmployee(foreignPrisma, {
+      tenantId: foreignTenantId,
+      name: 'Lukas Hofer',
+      role: 'MECHANIC',
+    });
+    const foreignOrder = await foreignPrisma.workshopOrder.create({
+      data: {
+        tenant_id: foreignTenantId,
+        site_id: foreignSiteId,
+        order_number: `WO-FOREIGN-${stamp}`,
+        status: 'SCHEDULED',
+        customer_id: foreignCustomer.id,
+        vehicle_id: foreignVehicle.id,
+        mechanic_id: foreignMechanic.id,
+        bay_id: foreignBay.id,
+        odometer: 1000,
+        fuel_level: 40,
+        scheduled_start_at: at(13),
+        scheduled_end_at: at(14),
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({
+        from: dayStart.toISOString(),
+        to: dayEnd.toISOString(),
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const bookings = res.body.bookings as Array<{
+      orderId: string;
+      orderNumber: string;
+      warnings?: Array<{
+        type: string;
+        orderId: string;
+        orderNumber: string;
+        mechanicName: string;
+      }>;
+    }>;
+    const byId = new Map(bookings.map((b) => [b.orderId, b]));
+    expect(byId.get(first.id)?.warnings).toEqual([
+      {
+        type: 'MECHANIC_OVERLAP',
+        orderId: second.id,
+        orderNumber: second.order_number,
+        mechanicName: 'Lukas Hofer',
+      },
+    ]);
+    expect(byId.get(second.id)?.warnings).toEqual([
+      {
+        type: 'MECHANIC_OVERLAP',
+        orderId: first.id,
+        orderNumber: first.order_number,
+        mechanicName: 'Lukas Hofer',
+      },
+    ]);
+    expect(byId.has(foreignOrder.id)).toBe(false);
+    expect(byId.has(otherSiteOrder.id)).toBe(false);
   });
 });

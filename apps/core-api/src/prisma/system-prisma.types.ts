@@ -21,6 +21,9 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * - notificationOutbox: AUT-547 outbox writes in the same transaction as demo access grants (tenant id on row).
  * - customerConsentUnsubscribeToken: public marketing opt-out lookup by token hash before tenant context (AUT-589).
  * - scheduledJobRun: scheduled background job execution timestamps and distributed lease claims (AUT-839).
+ * - tenantRole, tenantMemberRoleAssignment (AUT-867): transaction client only, so the shadow role data is written in
+ *   the same transaction as the legacy membership write under the tenant authorization advisory lock. Not service
+ *   delegates; every row carries tenant_id.
  * - auditLog.create: transaction client only, so a membership write can insert its audit row
  *   in the same transaction. Not a service delegate. tenant_id is the calling user's tenant.
  */
@@ -70,6 +73,10 @@ export type SystemPrismaTransactionClient = Pick<
   auditLog: {
     create: PrismaClient['auditLog']['create'];
   };
+  tenantRole: PrismaClient['tenantRole'];
+  tenantMemberRoleAssignment: PrismaClient['tenantMemberRoleAssignment'];
+  /** Only for `acquireTenantAuthorizationLock` (AUT-867); no other raw SQL goes through the system client. */
+  $executeRaw: PrismaClient['$executeRaw'];
 };
 
 type SystemPrismaTransactionOptions = {
@@ -99,12 +106,21 @@ export type AssertSystemPrismaOmitsTenantModels<Target> =
     : Extract<keyof Target, ForbiddenSystemPrismaDelegate>;
 
 export function createSystemPrismaTransactionClient(
-  client: Pick<PrismaClient, SystemPrismaModelDelegate | 'auditLog'>,
+  client: Pick<
+    PrismaClient,
+    | SystemPrismaModelDelegate
+    | 'auditLog'
+    | '$executeRaw'
+    | 'tenantRole'
+    | 'tenantMemberRoleAssignment'
+  >,
 ): SystemPrismaTransactionClient {
   return {
     tenant: client.tenant,
     user: client.user,
     tenantMember: client.tenantMember,
+    tenantRole: client.tenantRole,
+    tenantMemberRoleAssignment: client.tenantMemberRoleAssignment,
     platformAdmin: client.platformAdmin,
     laborEntry: client.laborEntry,
     financeSettings: client.financeSettings,
@@ -126,5 +142,6 @@ export function createSystemPrismaTransactionClient(
     auditLog: {
       create: (args) => client.auditLog.create(args),
     },
+    $executeRaw: client['$executeRaw'].bind(client),
   };
 }

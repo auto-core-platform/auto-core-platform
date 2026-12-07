@@ -115,6 +115,7 @@ export class TyreStorageController {
   }
 
   @Get('prepare')
+  @MechanicAccessible()
   @ApiOperation({ summary: 'Tyre jobs of the target day (Morgen vorbereiten)' })
   @ApiOkResponse({ type: TyrePrepareListResponseDto })
   prepareList(@Query() query: TyrePrepareQueryDto) {

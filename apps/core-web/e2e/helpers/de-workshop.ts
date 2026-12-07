@@ -9,6 +9,7 @@ export const DE_WORKSHOP = {
     reassign: deWorkshop.board.reassign,
     emptyColumn: deWorkshop.board.emptyColumn,
     emptyResources: deWorkshop.board.emptyResources,
+    loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,
     technicianAssigned: deWorkshop.orderDetail.toast.technicianAssigned,
     a11y: deWorkshop.board.a11y,
@@ -53,6 +54,7 @@ export const DE_WORKSHOP = {
     createSheet: deWorkshop.planner.createSheet,
     viewMode: deWorkshop.planner.viewMode,
     grid: deWorkshop.planner.grid,
+    overlap: deWorkshop.planner.overlap,
   },
   capacity: {
     page: deWorkshop.capacity.page,
