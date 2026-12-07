@@ -324,8 +324,18 @@ async function mockVehicle(page: Page) {
 }
 
 async function mockWorkshopOrderDetail(page: Page) {
+  const base = createMockWorkshopOrder()
   const order = createMockWorkshopOrder({
     id: 'w-detail',
+    tasks: [
+      {
+        ...base.tasks[0],
+        lineItems: [
+          ...base.tasks[0].lineItems,
+          { id: 'line-labor', type: 'LABOR', itemNo: 'ENG-001', description: 'Ölwechsel', qty: 1, unitPrice: 95, standardAw: 0.5, actualHours: null } as (typeof base.tasks)[number]['lineItems'][number],
+        ],
+      },
+    ],
     order_number: 'WO-2026-0044',
     notes: 'Ölstand prüfen',
     reported_issue: 'Ölstand niedrig',
@@ -634,8 +644,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     await expect(page.locator('[data-sidebar="menu-button"]').first()).toBeVisible()
   }
 
-  const mockWidgetGrid = mockDashboardWidgets
-
+  
   test('WHEN the nav drawer is opened at 375 and 390 THEN every menu row and group header is at least 44 px high', async ({ page }, testInfo) => {
     for (const width of WIDTHS) {
       await openNavDrawer(page, width)
@@ -668,7 +677,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
   })
 
   test('WHEN the dashboard chart toggles are measured at 375 and 390 THEN each toggle is at least 44 px high', async ({ page }, testInfo) => {
-    await mockWidgetGrid(page)
+    await mockDashboardWidgets(page)
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/dashboard')
@@ -981,7 +990,14 @@ test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
       const order = await mockWorkshopOrderDetail(page)
       await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
       await expect(page.getByRole('link', { name: deWorkshop.orderHeader.callCustomer })).toBeVisible()
-      const fields = page.locator('main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):visible, main [role=combobox]:visible')
+      await page.getByRole('button', { expanded: false, name: /General Inspection/ }).first().click()
+      const actualHours = page.getByLabel(deWorkshop.taskLineEditor.actualHoursAria)
+      await expect(actualHours).toBeVisible()
+      const actualBox = await box(actualHours)
+      expect(actualBox.height, `Ist-Stunden height at ${viewport.width}px touch`).toBeGreaterThanOrEqual(44)
+      expect(await actualHours.evaluate((element) => getComputedStyle(element).fontSize), 'Ist-Stunden font size on touch').toBe('16px')
+      await shot(page, testInfo, `task-actual-hours-touch-de-${viewport.width}`)
+      const fields = page.locator('main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):visible, main [role=combobox]:visible, main [aria-haspopup]:visible')
       const count = await fields.count()
       expect(count, 'work order detail has fields').toBeGreaterThan(0)
       for (let index = 0; index < count; index += 1) {

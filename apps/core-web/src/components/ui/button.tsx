@@ -21,7 +21,7 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        // 44px touch targets below sm and on every coarse pointer (tablet touch, AUT-1262) by default; dense desktop-only surfaces opt out below sm with `max-sm:min-h-0` (and `max-sm:min-w-0` for `icon`); the coarse-pointer floor is not opt-out-able.
+        // 44px touch targets below sm and on every coarse pointer (tablet touch, AUT-1262) by default; `max-sm:min-h-0` (and `max-sm:min-w-0` for `icon`) only narrows a mouse-driven narrow window; on any coarse pointer `pointer-coarse:min-h-11` wins, so there is no touch opt-out.
         default: "h-9 max-sm:min-h-11 pointer-coarse:min-h-11 px-4 py-2",
         sm: "h-8 max-sm:min-h-11 pointer-coarse:min-h-11 rounded-md px-3 text-xs",
         lg: "h-10 rounded-md px-8",
