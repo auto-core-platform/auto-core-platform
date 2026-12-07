@@ -20,6 +20,7 @@ import {
 } from '../parts-requisition/parts-requisition.helpers.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import { customerSharePctFor } from './workshop-cost-bearer.helpers.js';
+import type { NewPartLine } from './workshop-line-reservation.helpers.js';
 import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
@@ -567,17 +568,23 @@ export async function createNewTaskLineItems(
   tenantId: string,
   taskId: string,
   items: ReplaceWorkshopTaskLineItemsDto['items'],
-): Promise<void> {
+): Promise<NewPartLine[]> {
   const newItems = items.filter((item) => !item.id);
   if (newItems.length === 0) {
-    return;
+    return [];
   }
 
-  await tx.workshopTaskLineItem.createMany({
-    data: newItems.map((item) =>
-      buildNewTaskLineItemRecord(tenantId, taskId, item),
-    ),
-  });
+  const records = newItems.map((item) =>
+    buildNewTaskLineItemRecord(tenantId, taskId, item),
+  );
+  await tx.workshopTaskLineItem.createMany({ data: records });
+  return records.map((record) => ({
+    id: record.id as string,
+    type: record.type,
+    catalog_item_id: record.catalog_item_id ?? null,
+    quantity: record.quantity as Prisma.Decimal,
+    part_execution_status: record.part_execution_status ?? null,
+  }));
 }
 
 export async function fetchPartLineReservations(

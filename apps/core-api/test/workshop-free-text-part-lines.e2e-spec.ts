@@ -11,6 +11,7 @@ import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestTenant,
+  resolveTestMainSiteId,
   runWithTenantContext,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
@@ -24,14 +25,8 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
   let tenantId: string;
 
   beforeAll(async () => {
-    ({
-      app,
-      basePrisma,
-      prisma,
-      tenantId,
-      authToken,
-      customerId,
-    } = await createWorkshopInvoicingSuite());
+    ({ app, basePrisma, prisma, tenantId, authToken, customerId } =
+      await createWorkshopInvoicingSuite());
   });
 
   afterAll(async () => {
@@ -371,6 +366,25 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
         retail_price: 74,
       },
     });
+    const mainSiteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const bin = await basePrisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        code: `AUT2022-BIN-${Date.now()}`,
+        name: 'Search bin',
+        type: 'bin',
+      },
+    });
+    await basePrisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: catalogItem.id,
+        site_id: mainSiteId,
+        location_id: bin.id,
+        quantity_on_hand: 14,
+      },
+    });
 
     await request(app.getHttpServer())
       .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
@@ -392,10 +406,23 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
 
     const row = await prisma.workshopTaskLineItem.findFirstOrThrow({
       where: { workshop_task_id: taskId, type: 'PART' },
-      select: { catalog_item_id: true, part_execution_status: true },
+      select: {
+        id: true,
+        catalog_item_id: true,
+        part_execution_status: true,
+      },
     });
     expect(row.catalog_item_id).toBe(catalogItem.id);
     expect(row.part_execution_status).toBe('PENDING_PICK');
+
+    // Same as the catalog path: the new line holds an OPEN ON_HAND reservation for the full quantity.
+    const reservations = await basePrisma.partsReservation.findMany({
+      where: { tenant_id: tenantId, workshop_task_line_item_id: row.id },
+    });
+    expect(reservations).toEqual([
+      expect.objectContaining({ kind: 'ON_HAND', status: 'OPEN' }),
+    ]);
+    expect(Number(reservations[0].quantity)).toBe(2);
 
     // The pick list is built from the order's catalog-backed PART lines.
     const detail = await request(app.getHttpServer())

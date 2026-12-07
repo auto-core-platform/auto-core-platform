@@ -32,6 +32,7 @@ import {
   updateExistingTaskLineItems,
   validateCatalogItemIds,
 } from './workshop-task.helpers.js';
+import { createNewTaskLineItems } from './workshop-task-line-items.helpers.js';
 
 describe('workshop-task.helpers', () => {
   describe('computeFieldNameText', () => {
@@ -206,6 +207,55 @@ describe('workshop-task.helpers', () => {
       });
 
       expect(record.catalog_item_id).toBeNull();
+    });
+  });
+
+  describe('createNewTaskLineItems', () => {
+    it('returns the created lines so stock-linked parts can be reserved', async () => {
+      const createMany = jest.fn().mockResolvedValue({ count: 2 });
+      const tx = { workshopTaskLineItem: { createMany } };
+
+      const created = await createNewTaskLineItems(
+        tx as never,
+        'ten-1',
+        'task-1',
+        [
+          {
+            type: WorkshopLineItemType.PART,
+            itemNo: 'BP-1014-ZF',
+            description: 'ZF · Brake Pads',
+            qty: 2,
+            unitPrice: 74,
+            catalogItemId: 'cat-1',
+          },
+          {
+            id: 'existing-1',
+            type: WorkshopLineItemType.PART,
+            itemNo: 'OLD',
+            description: 'Existing',
+            qty: 1,
+            unitPrice: 5,
+          },
+        ],
+      );
+
+      expect(created).toEqual([
+        expect.objectContaining({
+          type: WorkshopLineItemType.PART,
+          catalog_item_id: 'cat-1',
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+          quantity: new Prisma.Decimal(2),
+        }),
+      ]);
+      expect(createMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns no lines when nothing is new', async () => {
+      const tx = { workshopTaskLineItem: { createMany: jest.fn() } };
+      await expect(
+        createNewTaskLineItems(tx as never, 'ten-1', 'task-1', []),
+      ).resolves.toEqual([]);
+      expect(tx.workshopTaskLineItem.createMany).not.toHaveBeenCalled();
     });
   });
 
