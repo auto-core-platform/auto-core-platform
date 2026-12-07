@@ -100,3 +100,14 @@ export class WriteInventoryCountEntryDto {
   @MaxLength(100)
   installationId?: string;
 }
+
+export class CompleteInventoryCountDto {
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  uncountedAsZero?: boolean;
+}

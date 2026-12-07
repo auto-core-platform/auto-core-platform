@@ -1,5 +1,12 @@
-import { DEFAULT_AT_PROFILE_CODE, DEFAULT_DE_PROFILE_CODE } from './accounting-profile.codes.js';
-import { computeAccountingProfileReadiness } from './accounting-profile-readiness.js';
+import { Prisma } from '@prisma/client';
+import {
+  DEFAULT_AT_PROFILE_CODE,
+  DEFAULT_DE_PROFILE_CODE,
+} from './accounting-profile.codes.js';
+import {
+  buildRequiredSourceCategories,
+  computeAccountingProfileReadiness,
+} from './accounting-profile-readiness.js';
 import type { AccountingMappingRule } from './accounting-profile.types.js';
 
 const baseRule = (
@@ -159,6 +166,41 @@ describe('accounting-profile-readiness', () => {
     });
 
     expect(readiness.missingFields).not.toContain('advisor_number');
+    expect(readiness.isReady).toBe(true);
+  });
+
+  it('treats seeded 20.00 rules as mapping Decimal 20 revenue groups', () => {
+    const requiredSourceCategories = buildRequiredSourceCategories([
+      {
+        id: 1,
+        name: 'Parts',
+        tax_rate: new Prisma.Decimal('20'),
+        account_number: '4000',
+      },
+    ]);
+    expect(requiredSourceCategories[0]?.taxRate).toBe('20.00');
+
+    const readiness = computeAccountingProfileReadiness({
+      countryIso: 'DE',
+      profileCode: DEFAULT_DE_PROFILE_CODE,
+      advisorNumber: '12345',
+      clientNumber: '1',
+      accountLength: 4,
+      defaultDebtorAccount: '10000',
+      mappingRules: [
+        baseRule({ taxRate: '20.00' }),
+        baseRule({ sourceCategoryKey: 'labor', taxRate: '20.0' }),
+        baseRule({ sourceCategoryKey: 'manual_line', taxRate: '20' }),
+        baseRule({
+          sourceCategoryKey: 'vehicle_margin',
+          taxMode: 'MARGIN_SCHEME',
+          taxRate: '0',
+        }),
+      ],
+      requiredSourceCategories,
+    });
+
+    expect(readiness.unmappedCategories).toEqual([]);
     expect(readiness.isReady).toBe(true);
   });
 });

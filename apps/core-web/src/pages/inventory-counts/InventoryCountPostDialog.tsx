@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { InventoryCount } from '@/api/inventory-counts'
+import type { UseQueryResult } from '@tanstack/react-query'
+import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
-import { differingLineCount, parseBlockedLines, totalDifferenceValue } from './inventory-count-logic'
+import { parseBlockedLines, uncountedLineCount } from './inventory-count-logic'
 
 type PostDialogProps = {
   count: InventoryCount
@@ -15,11 +16,31 @@ type PostDialogProps = {
   onPost: () => Promise<unknown>
 }
 
+function PostSummary({ preview }: { preview: UseQueryResult<InventoryCountPostingPreview> }) {
+  const { t } = useTranslation(['inventory', 'common'])
+  if (preview.data) {
+    return (
+      <p className="text-sm" data-testid="inventory-count-post-summary">
+        {t('inventory:inventoryCounts.post.summary', {
+          count: preview.data.positionCount,
+          value: formatCurrency(Number(preview.data.totalValue)),
+        })}
+      </p>
+    )
+  }
+  return (
+    <p className="text-sm text-muted-foreground" role={preview.isError ? 'alert' : undefined}>
+      {preview.isError ? t('inventory:inventoryCounts.errors.postPreviewFailed') : t('common:shell.loading')}
+    </p>
+  )
+}
+
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
 export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: PostDialogProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const [blocked, setBlocked] = useState<string[]>([])
   const [pending, setPending] = useState(false)
+  const preview = useInventoryCountPostingPreview(count.id, open)
 
   const close = (next: boolean) => {
     if (!next) setBlocked([])
@@ -56,19 +77,19 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
             </ul>
           </div>
         ) : (
-          <p className="text-sm">
-            {t('inventory:inventoryCounts.post.summary', {
-              count: differingLineCount(count.lines),
-              value: formatCurrency(totalDifferenceValue(count.lines)),
-            })}
-          </p>
+          <PostSummary preview={preview} />
         )}
+        {blocked.length === 0 && uncountedLineCount(count.lines) > 0 ? (
+          <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
+            {t('inventory:inventoryCounts.post.uncounted', { count: uncountedLineCount(count.lines) })}
+          </p>
+        ) : null}
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => close(false)}>
             {blocked.length > 0 ? t('common:actions.close') : t('common:actions.cancel')}
           </Button>
           {blocked.length === 0 ? (
-            <Button className="max-sm:min-h-11" disabled={pending} onClick={() => void post()}>
+            <Button className="max-sm:min-h-11" disabled={pending || !preview.data} onClick={() => void post()}>
               {t('inventory:inventoryCounts.actions.post')}
             </Button>
           ) : null}
