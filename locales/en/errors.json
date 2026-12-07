@@ -203,6 +203,7 @@
     "EXTERNAL_RESULT_REQUIRES_REVIEW": "Externes Begutachtungsergebnis erfordert Prüfung — Fälligkeit nicht verlässlich.",
     "E_FAILED_SCHEMA_VALIDATION": "Synthetic schema failure",
     "E_RECEIPT_NOT_FOUND": "Synthetic illustration. No receipt was stored for this receipt id.",
+    "FIRST_REGISTRATION_MISSING": "Erstzulassung fehlt und keine Begutachtung erfasst — Fälligkeit nicht berechenbar.",
     "FISCAL_LOCK_DATE_CANNOT_REWIND": "The fiscal lock date cannot be cleared or moved to an earlier date.",
     "FISCAL_LOCK_DATE_MUST_BE_PAST": "The fiscal lock date must be before today.",
     "FISCAL_PATH_DISABLED": "Fiscal path disabled.",
