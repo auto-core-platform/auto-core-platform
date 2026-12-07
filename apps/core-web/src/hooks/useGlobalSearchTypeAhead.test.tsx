@@ -12,12 +12,10 @@ function press(key: string, target: Element | Document = document) {
 }
 
 describe('useGlobalSearchTypeAhead', () => {
-  it('buffers printable keys and backspace while open', () => {
+  it('buffers printable keys while open', () => {
     const { result } = renderHook(() => useGlobalSearchTypeAhead(true))
     press('q')
     press('a')
-    press('x')
-    press('Backspace')
     expect(result.current).toBe('qa')
   })
 

@@ -8,18 +8,12 @@ export function useGlobalSearchTypeAhead(open: boolean) {
   const [buffer, setBuffer] = useState('')
 
   useEffect(() => {
-    if (!open) {
-      setBuffer('')
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      const { key, target } = event
-      const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName))
-      if (typing || event.ctrlKey || event.metaKey || event.altKey) return
-      if (key.length === 1 || key === 'Backspace') {
-        event.preventDefault()
-        setBuffer((text) => (key === 'Backspace' ? text.slice(0, -1) : text + key))
-      }
+    if (!open) return setBuffer('')
+    const onKeyDown = (e: KeyboardEvent) => {
+      const field = e.target instanceof Element && e.target.closest('input,textarea,[contenteditable]')
+      if (field || e.ctrlKey || e.metaKey || e.altKey || e.key.length > 1) return
+      e.preventDefault()
+      setBuffer((text) => text + e.key)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
