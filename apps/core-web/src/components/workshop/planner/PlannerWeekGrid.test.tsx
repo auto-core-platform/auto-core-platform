@@ -84,6 +84,35 @@ describe('PlannerWeekGrid', () => {
     expect(onDayClick).toHaveBeenCalledTimes(1)
   })
 
+  it('AUT-2136: WHEN a bay is inactive THEN it keeps its own row marked inaktiv with its booking', () => {
+    render(
+      <MemoryRouter>
+        <PlannerWeekGrid
+          bays={[
+            { id: 'bay-1', name: 'Bühne 1', isActive: false },
+            { id: 'bay-2', name: 'Bühne 2', isActive: true },
+          ]}
+          dates={['2026-08-21']}
+          timezone="Europe/Vienna"
+          openings={[{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }]}
+          holidays={[]}
+          bookings={[{ ...plannerBooking('0001', '08:00', '09:00'), bayId: 'bay-1' }]}
+          onDayClick={() => undefined}
+          onShowDay={() => undefined}
+          now={new Date('2026-08-20T00:00:00.000Z')}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Bühne 1 (inaktiv)')).toBeInTheDocument()
+    expect(screen.getByText('Bühne 2')).toBeInTheDocument()
+    expect(within(screen.getByTestId('planner-week-slot-bay-1__2026-08-21')).getByTestId('planner-booking-0001')).toBeInTheDocument()
+    const [inactiveButton] = within(screen.getByTestId('planner-week-slot-bay-1__2026-08-21')).getAllByRole('button')
+    expect(inactiveButton).toBeDisabled()
+    const activeCell = screen.getByTestId('planner-week-slot-bay-2__2026-08-21')
+    expect(within(activeCell).getByRole('button')).toBeEnabled()
+  })
+
   it('marks a booking on a closed holiday as a conflict, but not on an open day (AUT-2137)', () => {
     const now = new Date('2026-08-01T00:00:00.000Z')
     const props = {

@@ -9,6 +9,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
+  BulkLaborOperationRateDto,
   CreateLaborOperationDto,
   ListLaborOperationsQueryDto,
   UpdateLaborOperationDto,
@@ -509,6 +510,40 @@ export class LaborService {
         })),
       });
     }
+  }
+
+  /**
+   * Sets one hourly rate on all active operations matching the filter.
+   * Stored lines keep their snapshot; only new lines use the new rate.
+   */
+  async bulkUpdateRate(dto: BulkLaborOperationRateDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const where: Prisma.LaborOperationWhereInput = {
+      tenant_id: tenantId,
+      is_active: true,
+    };
+    if (dto.categoryId) where.category_id = dto.categoryId;
+    if (dto.search) {
+      where.OR = [
+        { code: { contains: dto.search, mode: 'insensitive' } },
+        { description: { contains: dto.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const count = await this.prisma.laborOperation.count({ where });
+    const changedWhere = { ...where, hourly_rate: { not: dto.hourlyRate } };
+    const changedCount = await this.prisma.laborOperation.count({
+      where: changedWhere,
+    });
+    if (dto.dryRun) {
+      return { count, changedCount, applied: false };
+    }
+
+    const updated = await this.prisma.laborOperation.updateMany({
+      where: changedWhere,
+      data: { hourly_rate: dto.hourlyRate },
+    });
+    return { count, changedCount: updated.count, applied: true };
   }
 
   async softDelete(id: string) {
