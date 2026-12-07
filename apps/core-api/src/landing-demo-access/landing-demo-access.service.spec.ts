@@ -122,11 +122,13 @@ describe('LandingDemoAccessService account isolation', () => {
     });
     transaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
       callback({
+        $executeRaw: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
         landingDemoSignInGrant: {
           updateMany: grantUpdateMany,
           create: grantCreate,
         },
         tenantMember: {
+          findUnique: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(null),
           upsert: tenantMemberUpsert,
           updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue({ count: 1 }),
         },
