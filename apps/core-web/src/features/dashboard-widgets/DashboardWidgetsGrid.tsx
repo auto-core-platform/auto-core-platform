@@ -9,6 +9,7 @@ import { X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { AddWidgetSourceDialog } from '@/features/dashboard-widgets/AddWidgetSourceDialog'
 import { defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
@@ -139,7 +140,7 @@ function DashboardWidgetCard({
 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
-  const { widgets, removeWidget, neverConfigured, seedWidgets } = useDashboardWidgets()
+  const { widgets, removeWidget, addWidget, neverConfigured } = useDashboardWidgets()
   const access = useAccess()
   const [pickerOpen, setPickerOpen] = useState(false)
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
@@ -148,8 +149,9 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   // First visit: role defaults with live numbers, once the permissions are known.
   useEffect(() => {
     if (!neverConfigured || !access.ready) return
-    seedWidgets(defaultWidgetsForAccess(access))
-  }, [neverConfigured, access, seedWidgets])
+    // `addWidget` prepends, so the defaults go in reversed to keep the template order.
+    defaultWidgetsForAccess(access).reverse().forEach(addWidget)
+  }, [neverConfigured, access, addWidget])
 
   if (widgets.length === 0) {
     return (
@@ -160,7 +162,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
               <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
               <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
             </div>
-            <Button className="min-h-11" onClick={() => setPickerOpen(true)}>
+            <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={() => setPickerOpen(true)}>
               {t('dashboard.addWidget')}
             </Button>
           </div>

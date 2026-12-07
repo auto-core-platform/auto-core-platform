@@ -11,10 +11,8 @@ type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
   addWidget: (input: CreateDashboardWidgetInput) => void
   removeWidget: (id: string) => void
-  /** True until the user has had any widget list: only then role defaults are put in. */
+  /** True until the user added or removed a widget: only then role defaults are put in (via `addWidget`). */
   neverConfigured: boolean
-  /** Puts role defaults in once; does nothing when the user already configured the dashboard. */
-  seedWidgets: (inputs: CreateDashboardWidgetInput[]) => void
 }
 
 const DashboardWidgetsContext = React.createContext<DashboardWidgetsContextValue | null>(null)
@@ -27,17 +25,11 @@ function createWidgetId(): string {
   return generateId()
 }
 
-function hasStoredWidgets(storageKey: string): boolean {
-  try {
-    return window.localStorage.getItem(storageKey) !== null
-  } catch {
-    return true
-  }
-}
-
-function loadWidgets(storageKey: string): DashboardWidget[] {
+/** The stored widgets; null when nothing was ever stored (a never-configured dashboard). */
+function loadWidgets(storageKey: string): DashboardWidget[] | null {
   try {
     const raw = window.localStorage.getItem(storageKey)
+    if (raw === null) return null
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
@@ -69,13 +61,15 @@ type DashboardWidgetsProviderProps = {
 
 export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgetsProviderProps) {
   const storageKey = React.useMemo(() => getStorageKey(userKey), [userKey])
-  const [widgets, setWidgets] = React.useState<DashboardWidget[]>(() => loadWidgets(storageKey))
+  const [initial] = React.useState(() => loadWidgets(storageKey))
+  const [widgets, setWidgets] = React.useState<DashboardWidget[]>(initial ?? [])
   const [hydratedStorageKey, setHydratedStorageKey] = React.useState(storageKey)
-  const [neverConfigured, setNeverConfigured] = React.useState(() => !hasStoredWidgets(storageKey))
+  const [neverConfigured, setNeverConfigured] = React.useState(initial === null)
 
   React.useEffect(() => {
-    setWidgets(loadWidgets(storageKey))
-    setNeverConfigured(!hasStoredWidgets(storageKey))
+    const loaded = loadWidgets(storageKey)
+    setWidgets(loaded ?? [])
+    setNeverConfigured(loaded === null)
     setHydratedStorageKey(storageKey)
   }, [storageKey])
 
@@ -101,15 +95,6 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
     })
   }, [])
 
-  const seedWidgets = React.useCallback((inputs: CreateDashboardWidgetInput[]) => {
-    setNeverConfigured(false)
-    setWidgets((previous) => {
-      if (previous.length > 0) return previous
-      const createdAt = new Date().toISOString()
-      return inputs.map((input) => ({ ...input, id: createWidgetId(), createdAt })).slice(0, MAX_WIDGETS)
-    })
-  }, [])
-
   const removeWidget = React.useCallback((id: string) => {
     setNeverConfigured(false)
     setWidgets((previous) => previous.filter((widget) => widget.id !== id))
@@ -121,9 +106,8 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
       addWidget,
       removeWidget,
       neverConfigured,
-      seedWidgets,
     }),
-    [widgets, addWidget, removeWidget, neverConfigured, seedWidgets],
+    [widgets, addWidget, removeWidget, neverConfigured],
   )
 
   return <DashboardWidgetsContext.Provider value={value}>{children}</DashboardWidgetsContext.Provider>

@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DASHBOARD_SOURCE_CHOICES } from '@/features/dashboard-widgets/default-widget-templates'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
@@ -25,7 +26,7 @@ export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDia
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('dashboard.pickSourceTitle')}</DialogTitle>
-          <DialogDescription>{t('dashboard.pickSourceDescription')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('dashboard.pickSourceDescription')}</DialogDescription>
         </DialogHeader>
         {choices.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('dashboard.pickSourceEmpty')}</p>
@@ -37,9 +38,9 @@ export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDia
               const label = t(source.labelKey)
               return (
                 <li key={choice.sourceKey}>
-                  <Button
-                    variant="outline"
-                    className="min-h-11 w-full justify-start"
+                  <button
+                    type="button"
+                    className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11 w-full justify-start')}
                     onClick={() => {
                       addWidget({
                         name: t(defaultBuiltInWidgetTitleKey('list'), { sourceLabel: label }),
@@ -52,7 +53,7 @@ export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDia
                     }}
                   >
                     {label}
-                  </Button>
+                  </button>
                 </li>
               )
             })}

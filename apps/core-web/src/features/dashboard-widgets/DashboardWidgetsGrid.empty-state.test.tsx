@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   neverConfigured: false,
   access: null as unknown as Access,
   addWidget: vi.fn(),
-  seedWidgets: vi.fn(),
 }))
 
 vi.mock('@/api/auth-session', async (importOriginal) => ({
@@ -31,7 +30,6 @@ vi.mock('./DashboardWidgetsProvider', () => ({
     widgets: mocks.widgets,
     removeWidget: vi.fn(),
     addWidget: mocks.addWidget,
-    seedWidgets: mocks.seedWidgets,
     neverConfigured: mocks.neverConfigured,
   }),
 }))
@@ -55,7 +53,6 @@ beforeEach(() => {
   mocks.neverConfigured = false
   mocks.access = accessWith('workshop.order.read', 'customer.read')
   mocks.addWidget.mockReset()
-  mocks.seedWidgets.mockReset()
 })
 afterEach(cleanup)
 
@@ -87,16 +84,16 @@ describe('dashboard empty state and role defaults', () => {
   it('WHEN the user never configured the dashboard THEN role defaults are put in once the access is known', () => {
     mocks.neverConfigured = true
     renderGrid()
-    expect(mocks.seedWidgets).toHaveBeenCalledTimes(1)
-    const seeded = mocks.seedWidgets.mock.calls[0][0] as DashboardWidget[]
-    expect(seeded.map((widget) => widget.templateKey)).toEqual(['workshopToday', 'workshopReady', 'workshopOverdue'])
+    const added = mocks.addWidget.mock.calls.map(([widget]) => (widget as DashboardWidget).templateKey)
+    // addWidget prepends, so the template order ends up reversed in the call order.
+    expect(added).toEqual(['workshopOverdue', 'workshopReady', 'workshopToday'])
   })
 
   it('WHEN the access is not loaded yet THEN nothing is seeded', () => {
     mocks.neverConfigured = true
     mocks.access = { ...accessWith(), ready: false }
     renderGrid()
-    expect(mocks.seedWidgets).not.toHaveBeenCalled()
+    expect(mocks.addWidget).not.toHaveBeenCalled()
   })
 
   it('WHEN a default widget has live numbers THEN its title is translated and links to the filtered list', async () => {
