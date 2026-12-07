@@ -114,6 +114,7 @@
     "CUSTOMER_BLOCK_FORBIDDEN": "Only OWNER or ADMIN can change customer block settings.",
     "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": "Only an OWNER can override a customer block.",
     "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": "A reason is required to override a customer block.",
+    "CUSTOMER_EMAIL_TAKEN": "This email already belongs to {{existingCustomerName}}.",
     "CUSTOMER_HAS_ACTIVE_REFERENCES": "This customer has linked orders or invoices and cannot be deleted. Archive or deactivate it instead.",
     "CUSTOMER_HAS_VEHICLES": "This customer is still linked to vehicles and cannot be deleted. Reassign or remove the vehicles first.",
     "CUSTOMER_HAS_VEHICLE_PARTIES": "This customer is still listed on a vehicle. End the party first.",
