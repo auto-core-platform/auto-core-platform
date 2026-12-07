@@ -2029,5 +2029,9 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen"
+  },
+  "issueConfirm": {
+    "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
+    "recipient": "Empfänger"
   }
 }
