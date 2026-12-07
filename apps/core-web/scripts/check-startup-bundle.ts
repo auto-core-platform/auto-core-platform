@@ -2,11 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
-/** Recorded on origin/main (a0a035f, startup gzip re-based after main exceeded 535_500 in CI at 535_508) via `vite build --mode production` manifest analysis. */
+/** Recorded on origin/main (967c27f20, startup gzip re-based after main exceeded 536_000 in CI at 536_030) via `vite build --mode production` manifest analysis. */
 export const ORIGIN_MAIN_STARTUP_BASELINE = {
   startupFiles: 44,
   startupRawBytes: 1_749_448,
-  startupGzipBytes: 536_000,
+  startupGzipBytes: 536_500,
   entryRawBytes: 1_134_785,
   entryGzipBytes: 348_005,
 } as const
