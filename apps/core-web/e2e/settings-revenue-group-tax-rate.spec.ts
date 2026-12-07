@@ -45,6 +45,10 @@ for (const width of [375, 1280] as const) {
       await page.getByLabel(dlg.taxRateCustom).fill('20,5')
       await expect(submit).toBeDisabled()
       await page.getByLabel(dlg.taxRateConfirm).click()
+      if (width === 375) {
+        const box = await page.locator('label[for="tax_rate_confirm"]').boundingBox()
+        expect(box!.height).toBeGreaterThanOrEqual(44)
+      }
       await expect(submit).toBeEnabled()
       await testInfo.attach(`revenue-group-rate-comma-confirmed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await submit.click()

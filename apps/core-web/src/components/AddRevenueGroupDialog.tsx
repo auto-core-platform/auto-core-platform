@@ -95,9 +95,9 @@ export function AddRevenueGroupDialog() {
                                     </SelectTrigger>
                                     <SelectContent>
                                         {STANDARD_TAX_RATES.map((rate) => (
-                                            <SelectItem key={rate} value={rate}>{rate} %</SelectItem>
+                                            <SelectItem key={rate} value={rate} className="max-sm:min-h-11">{rate} %</SelectItem>
                                         ))}
-                                        <SelectItem value={OTHER_RATE}>{t('revenueGroups.addDialog.taxRateOther')}</SelectItem>
+                                        <SelectItem value={OTHER_RATE} className="max-sm:min-h-11">{t('revenueGroups.addDialog.taxRateOther')}</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -119,15 +119,15 @@ export function AddRevenueGroupDialog() {
                                 {customInvalid ? (
                                     <p role="alert" className="text-sm text-destructive">{t('revenueGroups.addDialog.taxRateError')}</p>
                                 ) : null}
-                                <div className="flex min-h-11 items-center space-x-2">
+                                <div className="flex items-center gap-2">
                                     <Checkbox id="tax_rate_confirm" checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />
-                                    <Label htmlFor="tax_rate_confirm">{t('revenueGroups.addDialog.taxRateConfirm')}</Label>
+                                    <Label htmlFor="tax_rate_confirm" className="flex min-h-11 flex-1 cursor-pointer items-center">{t('revenueGroups.addDialog.taxRateConfirm')}</Label>
                                 </div>
                             </div>
                         ) : null}
-                        <div className="flex min-h-11 items-center space-x-2">
+                        <div className="flex items-center gap-2">
                             <Checkbox id="is_default" name="is_default" />
-                            <Label htmlFor="is_default">{t('revenueGroups.addDialog.defaultCheckbox')}</Label>
+                            <Label htmlFor="is_default" className="flex min-h-11 flex-1 cursor-pointer items-center">{t('revenueGroups.addDialog.defaultCheckbox')}</Label>
                         </div>
                     </div>
                     <DialogFooter>
