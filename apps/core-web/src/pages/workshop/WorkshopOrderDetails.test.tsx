@@ -317,7 +317,7 @@ function setupDefaultMocks(orderOverride?: unknown) {
 function confirmIssueInDialog() {
   const dialog = screen.getByRole("alertdialog");
   expect(within(dialog).getByText(deWorkshop.issueConfirm.finalNote)).toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.issueConfirm.confirm }));
+  fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.checkoutSummary.issue }));
 }
 
 describe("WorkshopOrderDetails Characterization", () => {

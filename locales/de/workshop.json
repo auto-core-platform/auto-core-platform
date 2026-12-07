@@ -2018,9 +2018,6 @@
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
     "recipient": "Empfänger",
     "discount": "Rabatt",
-    "net": "Netto",
-    "tax": "USt",
-    "gross": "Brutto",
-    "confirm": "Rechnung ausstellen"
+    "gross": "Brutto"
   }
 }

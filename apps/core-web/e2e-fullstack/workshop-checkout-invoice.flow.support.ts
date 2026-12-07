@@ -155,7 +155,7 @@ export async function issueCheckoutDraftInvoice(page: Page, testInfo?: TestInfo)
     body: await page.screenshot(),
     contentType: 'image/png',
   })
-  await dialog.getByRole('button', { name: DE_FULLSTACK_WORKSHOP.issueConfirm.confirm }).click()
+  await dialog.getByRole('button', { name: DE_FULLSTACK_WORKSHOP.checkoutSummary.issue }).click()
   const response = await issueResponse
   expect(response.ok()).toBeTruthy()
   const invoice = (await response.json()) as {

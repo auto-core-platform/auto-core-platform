@@ -2018,9 +2018,6 @@
     "finalNote": "The invoice number is assigned permanently.",
     "recipient": "Recipient",
     "discount": "Discount",
-    "net": "Net",
-    "tax": "VAT",
-    "gross": "Gross",
-    "confirm": "Issue invoice"
+    "gross": "Gross"
   }
 }

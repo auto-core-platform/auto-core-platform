@@ -82,7 +82,7 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
     await testInfo.attach('aut-2024-issue-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await dialog.getByRole('button', { name: copy.issueConfirm.confirm, exact: true }).click()
+    await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
     await expect.poll(() => issueRequests).toEqual(['PATCH'])
     expect(errors()).toEqual([])
   })

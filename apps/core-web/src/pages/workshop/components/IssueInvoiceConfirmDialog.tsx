@@ -66,8 +66,8 @@ export function IssueInvoiceConfirmDialog({
           {totals.discount > 0 && (
             <SummaryRow label={t('workshop:issueConfirm.discount')} value={`−${formatCurrency(totals.discount)}`} />
           )}
-          <SummaryRow label={t('workshop:issueConfirm.net')} value={formatCurrency(totals.net)} />
-          <SummaryRow label={t('workshop:issueConfirm.tax')} value={formatCurrency(totals.tax)} />
+          <SummaryRow label={t('workshop:checkoutSummary.net')} value={formatCurrency(totals.net)} />
+          <SummaryRow label={t('workshop:checkoutSummary.vat')} value={formatCurrency(totals.tax)} />
           <SummaryRow label={t('workshop:issueConfirm.gross')} value={formatCurrency(totals.gross)} strong />
         </dl>
         <AlertDialogFooter>
@@ -83,7 +83,7 @@ export function IssueInvoiceConfirmDialog({
             onClick={onConfirm}
           >
             {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
-            {t('workshop:issueConfirm.confirm')}
+            {t('workshop:checkoutSummary.issue')}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
