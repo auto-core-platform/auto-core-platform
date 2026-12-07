@@ -133,13 +133,17 @@ for (const viewport of [
       });
     });
 
-    test('WHEN the type is company THEN only the company name is required, not the last name', async ({ page }) => {
+    test('WHEN the type is company THEN only the company name is required, not the last name', async ({ page }, testInfo) => {
       await mockCustomers(page, () => undefined);
       await openDialog(page);
       await page.getByRole('combobox', { name: D.type }).click();
       await page.getByRole('option', { name: D.company }).click();
       await expect(page.getByLabel(D.companyName)).toHaveAttribute('aria-required', 'true');
       await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'false');
+      await testInfo.attach(`customer-create-company-required-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
 
     test('WHEN the core fields are filled with the keyboard only THEN Enter in the e-mail field creates the customer', async ({ page }, testInfo) => {
