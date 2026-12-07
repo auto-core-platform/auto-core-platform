@@ -464,10 +464,10 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
 
     it('marks stored endpoints with unknown types in the list', async () => {
       const { id } = await createOk(ownerA);
-      await prisma.webhookEndpoint.update({
-        where: { tenant_id_id: { tenant_id: tenantA.tenantId, id } },
-        data: { event_types: ['apointment.created', 'workshop_order.ready.v1'] },
-      });
+      await prisma.$executeRaw`
+        UPDATE webhook_endpoints
+        SET event_types = ARRAY['apointment.created', 'workshop_order.ready.v1']
+        WHERE id = ${id}::uuid AND tenant_id = ${tenantA.tenantId}::uuid`;
       const res = await request(app.getHttpServer())
         .get('/webhook-endpoints')
         .set('Authorization', ownerA)
