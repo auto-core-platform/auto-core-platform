@@ -543,13 +543,10 @@
     "requests": {
       "title": "Offene Anforderungen",
       "assign": "Artikel zuordnen",
-      "assignTitle": "Artikel zuordnen",
       "searchPlaceholder": "Artikel suchen…",
-      "noArticles": "Kein Artikel gefunden.",
       "assigned": "Artikel zugeordnet.",
       "assignFailed": "Zuordnen fehlgeschlagen.",
-      "loadFailed": "Anforderungen konnten nicht geladen werden.",
-      "unknownMechanic": "Unbekannt"
+      "loadFailed": "Laden fehlgeschlagen."
     }
   },
   "orders": {

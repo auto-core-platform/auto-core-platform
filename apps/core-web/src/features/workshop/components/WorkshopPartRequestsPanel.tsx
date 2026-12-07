@@ -1,110 +1,36 @@
-import { useCallback, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { Link2 } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { useInventory } from '@/api/inventory'
-import { useAssignWorkshopPartRequest, useWorkshopPartRequests } from '@/api/workshop'
-import type { WorkshopPartRequest } from '@/api/types'
+import { useWorkshopPartRequests } from '@/api/workshop-part-requests'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
 import {
-  usePublishWorkshopPartRequests,
+  createWorkshopPartRequestAssignAction,
   workshopPartRequestAssignActionId,
 } from '@/features/actions/workshop-part-request-actions'
+import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
+import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
-function AssignDialog({
-  request,
-  open,
-  onOpenChange,
-}: {
-  request: WorkshopPartRequest
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
-  const { t } = useTranslation('workshop')
-  const [query, setQuery] = useState('')
-  const assign = useAssignWorkshopPartRequest()
-  const { data: inventory } = useInventory({ search: query, pageSize: 10 }, { enabled: open })
-
-  const pick = (catalogItemId: string) => {
-    assign.mutate(
-      { lineItemId: request.lineItemId, catalogItemId },
-      {
-        onSuccess: () => {
-          toast.success(t('pick.requests.assigned'))
-          setQuery('')
-          onOpenChange(false)
-        },
-        onError: (error) => toast.error(getErrorMessage(error, t('pick.requests.assignFailed'))),
-      },
-    )
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('pick.requests.assignTitle')}</DialogTitle>
-          <p className='text-sm text-muted-foreground'>
-            {request.itemNo} · {request.description}
-          </p>
-        </DialogHeader>
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder={t('pick.requests.searchPlaceholder')}
-            value={query}
-            onValueChange={setQuery}
-          />
-          <CommandList>
-            <CommandEmpty>{t('pick.requests.noArticles')}</CommandEmpty>
-            <CommandGroup>
-              {inventory?.data.map((item) => (
-                <CommandItem
-                  key={item.id}
-                  className='min-h-11'
-                  disabled={assign.isPending}
-                  onSelect={() => pick(item.id)}
-                >
-                  <div className='flex flex-col'>
-                    <span className='font-medium'>{item.sku}</span>
-                    <span className='text-xs text-muted-foreground'>{item.name}</span>
-                  </div>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </DialogContent>
-    </Dialog>
-  )
-}
+const AssignDialog = lazy(() =>
+  import('./WorkshopPartRequestAssignDialog').then((m) => ({ default: m.WorkshopPartRequestAssignDialog })),
+)
 
 /** Open part requests of mechanics without a catalog article; parts staff link them so they can be picked (AUT-2048). */
 export function WorkshopPartRequestsPanel() {
-  const { t } = useTranslation('workshop')
+  const { t } = useTranslation(['workshop', 'common'])
   const access = useAccess()
   const allowed = canManageWorkshopTasks(access)
   const { data: requests = [], isError } = useWorkshopPartRequests(allowed)
   const [assignActionId, setAssignActionId] = useState<string | null>(null)
   const assignLabel = t('pick.requests.assign')
 
-  const paletteState = useMemo(
-    () => ({
+  // Cmd+K: one child per open request (publishes through the palette's shared page-section slot).
+  useEffect(() => {
+    const action = createWorkshopPartRequestAssignAction({
       label: assignLabel,
       entries: allowed
         ? requests.map((request) => ({
@@ -112,22 +38,11 @@ export function WorkshopPartRequestsPanel() {
             label: `${request.itemNo} · ${request.description} (${request.orderNumber})`,
           }))
         : [],
-    }),
-    [allowed, assignLabel, requests],
-  )
-  usePublishWorkshopPartRequests(paletteState)
-
-  const dispatchAction = useCallback(
-    (actionId: string) => {
-      if (!actionId.startsWith(ENTITY_ACTION_IDS.workshopPartRequestAssign)) return false
-      if (!allowed) return true
-      if (requests.length === 0) return false
-      setAssignActionId(actionId)
-      return true
-    },
-    [allowed, requests.length],
-  )
-  useActionParamDispatch(dispatchAction)
+    })
+    const items = mapRegistryActionsToPalette([action], access, {}, { open: setAssignActionId }, () => '')
+    publishSelectionPaletteSection(items.length > 0 ? { heading: t('pick.requests.title'), items } : null)
+    return () => publishSelectionPaletteSection(null)
+  }, [access, allowed, assignLabel, requests, t])
 
   if (!allowed) return null
   if (isError) {
@@ -155,7 +70,7 @@ export function WorkshopPartRequestsPanel() {
                 {request.itemNo} · {request.description} × {request.qty}
               </p>
               <p className='text-sm text-muted-foreground'>
-                {request.orderNumber} · {request.mechanicName ?? t('pick.requests.unknownMechanic')} ·{' '}
+                {request.orderNumber} · {request.mechanicName ?? t('common:placeholders.unknown')} ·{' '}
                 {formatDateTime(request.requestedAt)}
               </p>
             </div>
@@ -168,11 +83,15 @@ export function WorkshopPartRequestsPanel() {
               <Link2 className='mr-2 h-4 w-4' />
               {assignLabel}
             </Button>
-            <AssignDialog
-              request={request}
-              open={assignActionId === workshopPartRequestAssignActionId(request.lineItemId)}
-              onOpenChange={(next) => setAssignActionId(next ? workshopPartRequestAssignActionId(request.lineItemId) : null)}
-            />
+            {assignActionId === workshopPartRequestAssignActionId(request.lineItemId) && (
+              <Suspense fallback={null}>
+                <AssignDialog
+                  request={request}
+                  open
+                  onOpenChange={(next) => !next && setAssignActionId(null)}
+                />
+              </Suspense>
+            )}
           </li>
         ))}
       </ul>

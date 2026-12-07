@@ -7,12 +7,12 @@ import { WorkshopPartRequestsPanel } from './WorkshopPartRequestsPanel'
 import { deWorkshop } from '@/test/de-workshop'
 import { changeUiLanguage } from '@/lib/i18n'
 import * as inventoryApi from '@/api/inventory'
-import * as workshopApi from '@/api/workshop'
+import * as workshopApi from '@/api/workshop-part-requests'
 
 const accessRole = vi.hoisted(() => ({ current: 'SALES' }))
 
 vi.mock('@/api/inventory')
-vi.mock('@/api/workshop')
+vi.mock('@/api/workshop-part-requests')
 vi.mock('@/access/use-access', async () => {
   const { accessForRole: forRole } = await import('@/access/test-access')
   return { useAccess: () => forRole(accessRole.current as never) }

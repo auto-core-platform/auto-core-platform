@@ -543,13 +543,10 @@
     "requests": {
       "title": "Open requests",
       "assign": "Assign article",
-      "assignTitle": "Assign article",
       "searchPlaceholder": "Search article…",
-      "noArticles": "No article found.",
       "assigned": "Article assigned.",
       "assignFailed": "Assigning failed.",
-      "loadFailed": "Could not load requests.",
-      "unknownMechanic": "Unknown"
+      "loadFailed": "Loading failed."
     }
   },
   "orders": {
