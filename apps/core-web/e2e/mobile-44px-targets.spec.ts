@@ -516,7 +516,8 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     const desktopTab = await box(tabs.first())
     expect(desktopTab.height, 'workshop tab desktop height').toBeLessThan(44)
     const desktopCall = await box(call)
-    expect(Math.round(desktopCall.height), 'call customer desktop height').toBe(32)
+    // AUT-1262: the rule follows the coarse pointer, so a touch device keeps 44px at any width; mouse density is asserted in the non-touch tests.
+    expect(Math.round(desktopCall.height), 'call customer height on a coarse pointer at desktop width').toBeGreaterThanOrEqual(44)
     await call.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'workshop-order-detail-targets-de-1280')
   })
@@ -928,5 +929,39 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       expect((await box(tab)).height, `finance tab "${(await tab.innerText()).trim()}" at 390px`).toBeGreaterThanOrEqual(44)
     }
     await shot(page, testInfo, 'finance-settings-tabs-de-390')
+  })
+})
+
+/** AUT-1262: the 44px rule follows the input type (`pointer: coarse`), not the width, so a touch tablet gets it too. */
+test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('WHEN the dashboard renders at 768x1024 with touch THEN every button and link in main is at least 44px', async ({ page }, testInfo) => {
+    await page.addInitScript((value) => {
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
+    }, WIDGETS)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
+    )
+    await new AutoCorePage(page, '').navigate('/dashboard')
+    await expect(page.getByRole('link', { name: deWorkshop.kpi.reportLink })).toBeVisible()
+    const targets = page.locator('main button:visible, main a:visible, main [role=link]:visible')
+    const count = await targets.count()
+    expect(count).toBeGreaterThan(0)
+    for (let index = 0; index < count; index += 1) {
+      const target = targets.nth(index)
+      const measured = await box(target)
+      const label = ((await target.getAttribute('aria-label')) ?? (await target.innerText())).trim().slice(0, 40)
+      expect(measured.height, `dashboard target "${label}" height at 768px touch`).toBeGreaterThanOrEqual(44)
+    }
+    const remove = page.locator('.dashboard-widgets-grid').getByRole('button', { name: /entfernen|remove/i }).first()
+    const removeBox = await box(remove)
+    expect(removeBox.width, 'widget remove width at 768px touch').toBeGreaterThanOrEqual(44)
+    expect(removeBox.height, 'widget remove height at 768px touch').toBeGreaterThanOrEqual(44)
+    const toggle = page.locator('#main-content').getByRole('button', { name: deCommon.sidebar.toggle })
+    const toggleBox = await box(toggle)
+    expect(toggleBox.width, 'sidebar toggle width at 768px touch').toBeGreaterThanOrEqual(44)
+    expect(toggleBox.height, 'sidebar toggle height at 768px touch').toBeGreaterThanOrEqual(44)
+    await shot(page, testInfo, 'dashboard-touch-targets-de-768')
   })
 })
