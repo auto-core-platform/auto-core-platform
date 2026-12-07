@@ -7,6 +7,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
+  createMemberBearer,
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
@@ -24,7 +25,7 @@ describe('Workshop planner next free slots (e2e)', () => {
   let bayId: string;
   let salesToken: string;
   let mechanicToken: string;
-  let accountingToken: string;
+  let accountingBearer: string;
   let otherTenantId: string;
   let otherBayId: string;
   let techUserId: string | undefined;
@@ -38,9 +39,12 @@ describe('Workshop planner next free slots (e2e)', () => {
     const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
     const authService = app.get(AuthService);
     salesToken = createTestAuthToken(authService, tenant, { role: 'SALES' });
-    accountingToken = createTestAuthToken(authService, tenant, {
-      role: 'ACCOUNTING',
-    });
+    accountingBearer = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenant,
+      'ACCOUNTING',
+    );
     const techFirebaseUid = `slots-tech-${randomUUID()}`;
     const techEmail = `${techFirebaseUid}@example.com`;
     const techUser = await basePrisma.user.create({
@@ -135,7 +139,7 @@ describe('Workshop planner next free slots (e2e)', () => {
   ])('returns 403 on %s for ACCOUNTING without planner.read', async (url) => {
     await request(app.getHttpServer())
       .get(url)
-      .set('Authorization', `Bearer ${accountingToken}`)
+      .set('Authorization', accountingBearer)
       .expect(403);
   });
 
