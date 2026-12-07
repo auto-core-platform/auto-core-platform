@@ -539,11 +539,11 @@ export class LaborService {
       return { count, changedCount, applied: false };
     }
 
-    await this.prisma.laborOperation.updateMany({
+    const updated = await this.prisma.laborOperation.updateMany({
       where: changedWhere,
       data: { hourly_rate: dto.hourlyRate },
     });
-    return { count, changedCount, applied: true };
+    return { count, changedCount: updated.count, applied: true };
   }
 
   async softDelete(id: string) {

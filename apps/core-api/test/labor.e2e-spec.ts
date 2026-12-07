@@ -633,6 +633,12 @@ describe('Labor Module (e2e)', () => {
       expect(Number(active.hourly_rate)).toBe(105);
       expect(Number(inactive.hourly_rate)).toBe(95);
 
+      const resolved = await request(app.getHttpServer())
+        .get(`/api/labor/operations/${created[0]}/resolved`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect((resolved.body as { hourlyRate: number }).hourlyRate).toBe(105);
+
       const foreignTenant = await createTestTenant(
         app.get<PrismaService>(PrismaService),
       );

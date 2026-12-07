@@ -456,7 +456,7 @@ describe('LaborService', () => {
     it('applies the rate to the filtered operations of the tenant', async () => {
       mockPrisma.laborOperation.count
         .mockResolvedValueOnce(2)
-        .mockResolvedValueOnce(2);
+        .mockResolvedValueOnce(3);
       mockPrisma.laborOperation.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.bulkUpdateRate({
@@ -464,7 +464,7 @@ describe('LaborService', () => {
         search: 'BRK',
       });
 
-      expect(result.applied).toBe(true);
+      expect(result).toEqual({ count: 2, changedCount: 2, applied: true });
       expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledWith({
         where: expect.objectContaining({
           tenant_id: 'tenant-1',

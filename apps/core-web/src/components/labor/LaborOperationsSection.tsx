@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
 import { LaborBulkRateDialog } from './LaborBulkRateDialog'
 import { LaborOperationDialog } from './LaborOperationDialog'
 
@@ -107,7 +107,7 @@ export function LaborOperationsSection() {
                       {operation.code} · {operation.description}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {t('labor.workValues.awValue', { aw: operation.standardAw })} · {formatCurrency(operation.hourlyRate)}
+                      {t('labor.workValues.awValue', { aw: formatNumber(operation.standardAw) })} · {formatCurrency(operation.hourlyRate)}
                       {operation.isActive ? '' : ` · ${t('labor.workValues.inactive')}`}
                     </div>
                   </div>

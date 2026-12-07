@@ -91,7 +91,7 @@ export class LaborController {
   }
 
   @Post('operations/bulk-rate')
-  @ApiOkResponse({ type: BulkLaborOperationRateResponseDto })
+  @ApiCreatedResponse({ type: BulkLaborOperationRateResponseDto })
   bulkUpdateRate(@Body() dto: BulkLaborOperationRateDto) {
     return this.laborService.bulkUpdateRate(dto);
   }

@@ -2,10 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { expectNoPageScroll } from './utils/phone-layout';
-import {
-  createMockFinanceSettings,
-  createMockListResponse,
-} from './utils/mock-factories';
+import { mockCommonSettingsApi } from './utils/settings-api-mocks';
+import { trackErrors } from './utils/track-errors';
 
 /**
  * AUT-2143: labor operations (code, AW, hourly rate) in Settings > Arbeit with bulk rate change.
@@ -56,10 +54,10 @@ async function json(
 }
 
 async function mockSettings(page: Page) {
-  await json(page, '/api/finance/settings', createMockFinanceSettings());
-  await json(page, '/api/finance/revenue-groups', []);
-  await json(page, '/api/brands', createMockListResponse([]));
+  await mockCommonSettingsApi(page);
   await json(page, '/api/inventory/locations/tree', []);
+  await json(page, '/api/saved-views', []);
+  await json(page, '/api/labor/packages', { items: [], nextCursor: null });
   await json(page, '/api/labor/price-groups', { data: [] });
   await json(page, '/api/labor/categories', {
     data: [],
@@ -196,6 +194,7 @@ test.describe('AUT-2143: labor operations settings', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    const errors = trackErrors(page);
     await mockSettings(page);
     await mockOperations(page, seeded);
     await openSection(page);
@@ -212,6 +211,10 @@ test.describe('AUT-2143: labor operations settings', () => {
     await expect(
       section.getByTestId('labor-operation-row').filter({ hasText: 'BRK-003' }),
     ).toContainText('105,00');
+    await expect(
+      section.getByTestId('labor-operation-row').filter({ hasText: 'BRK-003' }),
+    ).toContainText('1,5 AW');
+    expect(errors).toEqual([]);
     await testInfo.attach('aut-2143-operation-rate-105-de-1280', {
       body: await section.screenshot(),
       contentType: 'image/png',
@@ -222,6 +225,7 @@ test.describe('AUT-2143: labor operations settings', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    const errors = trackErrors(page);
     await mockSettings(page);
     await mockOperations(page, seeded);
     await openSection(page);
@@ -238,6 +242,7 @@ test.describe('AUT-2143: labor operations settings', () => {
     await expect(
       section.getByTestId('labor-operation-row').filter({ hasText: 'AC-001' }),
     ).toContainText('Klimaservice');
+    expect(errors).toEqual([]);
     await testInfo.attach('aut-2143-operation-created-de-1280', {
       body: await section.screenshot(),
       contentType: 'image/png',
@@ -298,6 +303,7 @@ test.describe('AUT-2143: labor operations settings', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    const errors = trackErrors(page);
     await mockSettings(page);
     await mockOperations(page, seeded);
     await openSection(page);
@@ -317,7 +323,50 @@ test.describe('AUT-2143: labor operations settings', () => {
     await expect(dialog).toBeHidden();
     for (const row of await section.getByTestId('labor-operation-row').all())
       await expect(row).toContainText('105,00');
+    expect(errors).toEqual([]);
     await testInfo.attach('aut-2143-bulk-rate-applied-de-1280', {
+      body: await section.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN BRK-004 is deactivated THEN it leaves the list, shows as inactive and can be reactivated', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mockSettings(page);
+    await mockOperations(page, seeded);
+    const errors = trackErrors(page);
+    await openSection(page);
+    const section = page.getByTestId('labor-operations-section');
+    const row = section
+      .getByTestId('labor-operation-row')
+      .filter({ hasText: 'BRK-004' });
+
+    await section
+      .getByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-004') })
+      .click();
+    const dialog = page.getByRole('dialog', { name: t.editTitle });
+    await dialog.getByLabel(t.active).uncheck();
+    await dialog.getByRole('button', { name: t.save }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toHaveCount(0);
+
+    await section.getByLabel(t.showInactive).check();
+    await expect(row).toContainText(t.inactive);
+    await testInfo.attach('aut-2143-operation-inactive-de-1280', {
+      body: await section.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await row.getByRole('button').click();
+    const again = page.getByRole('dialog', { name: t.editTitle });
+    await again.getByLabel(t.active).check();
+    await again.getByRole('button', { name: t.save }).click();
+    await expect(again).toBeHidden();
+    await expect(row).not.toContainText(t.inactive);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut-2143-operation-reactivated-de-1280', {
       body: await section.screenshot(),
       contentType: 'image/png',
     });
@@ -352,7 +401,6 @@ test.describe('AUT-2143: labor operations settings', () => {
   }, testInfo) => {
     await mockSettings(page);
     await mockOperations(page, seeded);
-    await json(page, '/api/me/sites', []);
     await page.goto('/dashboard');
     await expect(
       page
