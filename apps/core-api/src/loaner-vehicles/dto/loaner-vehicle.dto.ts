@@ -69,7 +69,7 @@ export class UpdateLoanerVehicleDto {
   @IsEnum(LoanerVehicleStatus)
   status?: LoanerVehicleStatus;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: Number, nullable: true })
   @IsOptional()
   @IsInt()
   @Min(0)
