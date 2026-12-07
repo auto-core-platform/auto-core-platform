@@ -293,7 +293,6 @@
     "switchTenantFailed": "Failed to switch tenant.",
     "switchSiteFailed": "Failed to switch site.",
     "pushLinkSiteRefused": "The link belongs to a site you do not have access to.",
-    "mechanicNotifications": "Notifications",
     "mechanicBadge": "Mechanic",
     "loading": "Loading…",
     "skipToMainContent": "Skip to main content",

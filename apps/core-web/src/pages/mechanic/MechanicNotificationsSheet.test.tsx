@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import deSettings from '../../../../../locales/de/settings.json'
-import MechanicNotificationsPage from './MechanicNotificationsPage'
+import deWorkshop from '../../../../../locales/de/workshop.json'
+import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
 
 const mocks = vi.hoisted(() => ({
   devices: [] as Array<Record<string, unknown>>,
@@ -27,6 +28,8 @@ vi.mock('@/api/push', () => ({
   usePushDevices: () => ({ data: mocks.devices }),
   usePushPreferences: () => ({ data: mocks.devicesError ? undefined : mocks.preferences }),
   useUpdatePushPreferences: () => ({ mutateAsync: mocks.updatePreferences, isPending: false }),
+  useSendTestPush: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRevokePushDevice: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 const t = deSettings.notifications
@@ -36,13 +39,13 @@ function renderPage() {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <MechanicNotificationsPage />
+        <MechanicNotificationsSheet onClose={vi.fn()} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-describe('MechanicNotificationsPage (AUT-2212)', () => {
+describe('MechanicNotificationsSheet (AUT-2212)', () => {
   beforeEach(() => {
     mocks.devices = []
     mocks.devicesError = false
@@ -53,7 +56,7 @@ describe('MechanicNotificationsPage (AUT-2212)', () => {
   it('lets a mechanic enable this device and shows the estimate approval as chosen', async () => {
     renderPage()
 
-    expect(await screen.findByRole('heading', { name: t.mechanic.title })).toBeInTheDocument()
+    expect(await screen.findByText( deWorkshop.mechanic.queue.notifications)).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: t.device.enable }))
 

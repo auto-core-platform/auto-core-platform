@@ -215,6 +215,7 @@
       "backToQueue": "Go to mechanic queue"
     },
     "queue": {
+      "notifications": "Notifications",
       "title": "My Queue",
       "description": "Your active work orders — tap a task to open it.",
       "refreshAria": "Refresh queue",

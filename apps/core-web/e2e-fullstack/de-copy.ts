@@ -3,8 +3,6 @@ import financeDe from '../../../locales/de/finance.json' with { type: 'json' }
 import customersDe from '../../../locales/de/customers.json' with { type: 'json' }
 import vehicleStockDe from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
-import settingsDe from '../../../locales/de/settings.json' with { type: 'json' }
-import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 
 export const DE_FULLSTACK_SALES = {
@@ -51,8 +49,7 @@ export const DE_FULLSTACK_VEHICLE_STOCK = {
 export const DE_FULLSTACK_WORKSHOP = {
   mechanicTask: workshopDe.mechanic.taskDetail.header,
   mechanicQueueTitle: workshopDe.mechanic.queue.title,
-  mechanicNotificationsTitle: settingsDe.notifications.mechanic.title,
-  mechanicNotificationsLink: commonDe.shell.mechanicNotifications,
+  mechanicNotificationsLink: workshopDe.mechanic.queue.notifications,
   checkout: workshopDe.checkout,
   checkoutSummary: workshopDe.checkoutSummary,
   issueConfirm: workshopDe.issueConfirm,

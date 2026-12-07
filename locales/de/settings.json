@@ -1833,10 +1833,6 @@
     }
   },
   "notifications": {
-    "mechanic": {
-      "title": "Benachrichtigungen",
-      "description": "Push für Freigaben und bereitgestellte Teile."
-    },
     "device": {
       "title": "Dieses Gerät",
       "active": "Push ist auf diesem Gerät aktiv.",
