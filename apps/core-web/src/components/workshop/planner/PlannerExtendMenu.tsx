@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { EXTENDABLE_STATUSES, PlannerExtendContext, extendEndByMinutes } from './planner-extend'
+import { PlannerExtendContext, extendEndByMinutes, hasExtendTrigger } from './planner-extend'
 
 const STEPS = [
   { key: 'plus30', minutes: 30 },
@@ -28,7 +28,7 @@ export function PlannerExtendMenu({
 }) {
   const { t } = useTranslation('workshop')
   const extend = React.useContext(PlannerExtendContext)
-  if (!extend || booking.occupancyKind !== 'BOOKING' || !EXTENDABLE_STATUSES.includes(booking.status)) {
+  if (!extend || !hasExtendTrigger(booking)) {
     return null
   }
   const canReachClose = dayEnd !== null && Date.parse(booking.scheduledEndAt) < dayEnd.getTime()

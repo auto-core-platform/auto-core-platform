@@ -7,6 +7,7 @@ import { buildDayWindow, closingTimeOf, isBookingInHoursConflict } from '@/featu
 import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerExtendMenu } from './PlannerExtendMenu'
+import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 
 type PlannerDayGridProps = {
   bays: Array<{ id: string; name: string }>
@@ -25,13 +26,21 @@ const SLOT_MIN_WIDTH = 48
 const CARD_MIN_WIDTH = 120
 // Room for the full shelf and the Dringend marker on one line (AUT-1124).
 const TYRE_CARD_MIN_WIDTH = 272
+// The extend trigger's 44px column next to the card header (AUT-2073); tyre cards already fit it.
+const EXTEND_TRIGGER_WIDTH = 44
 const TIMELINE_MIN_WIDTH = 480
 const LANE_HEIGHT_REM = 6
+
+function cardMinWidth(booking: PlannerBooking, canExtend: boolean) {
+  if (booking.tyreSets?.length) return TYRE_CARD_MIN_WIDTH
+  return canExtend && hasExtendTrigger(booking) ? CARD_MIN_WIDTH + EXTEND_TRIGGER_WIDTH : CARD_MIN_WIDTH
+}
 
 function buildDayTimeline(
   slots: PlannerSlot[],
   bookings: PlannerBooking[],
   { start, end }: ReturnType<typeof buildDayWindow>,
+  canExtend: boolean,
 ) {
   const first = start.getTime()
   const last = end.getTime()
@@ -52,7 +61,7 @@ function buildDayTimeline(
     ...bookingSpans.map(({ booking, start, end }) => ({
       start,
       end,
-      width: booking.tyreSets?.length ? TYRE_CARD_MIN_WIDTH : CARD_MIN_WIDTH,
+      width: cardMinWidth(booking, canExtend),
     })),
   ]) {
     if (!minimumWidthsByEnd.has(span.start)) minimumWidthsByEnd.set(span.start, [])
@@ -177,7 +186,8 @@ export function PlannerDayGrid({
   const dayWindow = buildDayWindow(hours, timezone, date)
   const closingTime = closingTimeOf(hours, dayWindow)
   const isConflict = (booking: PlannerBooking) => isBookingInHoursConflict(booking, hours, timezone, date, now)
-  const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow)
+  const canExtend = React.useContext(PlannerExtendContext) !== undefined
+  const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow, canExtend)
   const rows = bays.map((bay) => ({
     ...bay,
     bookings: positionedBookings.filter(({ booking }) => booking.bayId === bay.id),

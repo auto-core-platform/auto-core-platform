@@ -13,3 +13,8 @@ export function extendEndByMinutes(endIso: string, minutes: number): string {
 
 /** Statuses whose end can be moved from the planner card. */
 export const EXTENDABLE_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS']
+
+/** Whether a day card carries the extend trigger (its 44px corner is kept free of card text). */
+export function hasExtendTrigger(booking: Pick<PlannerBooking, 'occupancyKind' | 'status'>): boolean {
+  return booking.occupancyKind === 'BOOKING' && EXTENDABLE_STATUSES.includes(booking.status)
+}

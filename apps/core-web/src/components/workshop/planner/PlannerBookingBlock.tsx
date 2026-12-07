@@ -10,7 +10,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { EXTENDABLE_STATUSES, PlannerExtendContext } from './planner-extend'
+import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 
@@ -232,8 +232,7 @@ export function PlannerBookingBlock({
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
-  const reserveTrigger =
-    canExtend && !week && !isDragging && booking.occupancyKind === 'BOOKING' && EXTENDABLE_STATUSES.includes(booking.status)
+  const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
   const isDraggable =
     booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
