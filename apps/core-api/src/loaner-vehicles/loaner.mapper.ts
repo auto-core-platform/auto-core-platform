@@ -58,6 +58,7 @@ export type LoanerBookingResponse = {
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
+  feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
   customer?: {
     id: string;
     firstName: string;
