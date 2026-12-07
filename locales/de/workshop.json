@@ -1266,7 +1266,37 @@
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
-      "cancelFailed": "Stornieren fehlgeschlagen"
+      "cancelFailed": "Stornieren fehlgeschlagen",
+      "rateSaved": "Tagessatz gespeichert",
+      "rateInvalid": "Ungültiger Tagessatz",
+      "cost": {
+        "amountInvalid": "Ungültiger Kostenbetrag",
+        "reasonRequired": "Grund für abweichende Kosten angeben"
+      },
+      "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "cost": {
+      "title": "Kosten",
+      "dailyRate": "Tagessatz",
+      "noRate": "Kein Tagessatz",
+      "days": "Tage (tatsächlich / geplant)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Verspätung",
+      "lateValue": "{{count}} Tag(e)",
+      "fuel": "Tank (Ausgabe → Rückgabe)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Vorschlag",
+      "bearer": "Kostenträger",
+      "amount": "Betrag (€)",
+      "reason": "Grund",
+      "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
+      "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
+      "bearers": {
+        "CUSTOMER": "Kunde",
+        "GOODWILL": "Kulanz (Haus)",
+        "WARRANTY": "Hersteller"
+      },
+      "previewFailed": "Kosten konnten nicht berechnet werden."
     }
   },
   "taskList": {
