@@ -16,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import {
   AddInventoryCountLinesDto,
+  CompleteInventoryCountDto,
   CreateInventoryCountDto,
   RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
@@ -97,8 +98,8 @@ export class InventoryCountController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete counting (COUNTING to COMPLETED)' })
   @ApiOkResponse({ type: InventoryCountResponseDto })
-  complete(@Param('id') id: string) {
-    return this.service.complete(id);
+  complete(@Param('id') id: string, @Body() dto: CompleteInventoryCountDto) {
+    return this.service.complete(id, dto);
   }
 
   @Post(':id/recount')

@@ -37,6 +37,45 @@ export async function recordCountEntry(
   });
 }
 
+/**
+ * Records a 0 entry for every given line in three queries (ledger head, entries, lines), however many
+ * lines there are, so a site-wide count with hundreds of uncounted bins stays inside the transaction.
+ */
+export async function recordZeroEntries(
+  tx: Prisma.TransactionClient,
+  access: CountAccess,
+  entry: {
+    lineIds: readonly string[];
+    userId: string | null;
+  },
+): Promise<void> {
+  if (entry.lineIds.length === 0) {
+    return;
+  }
+  const ledgerHead = await tx.inventoryTransaction.aggregate({
+    _max: { seq: true },
+    where: { tenant_id: access.tenantId, site_id: access.siteId },
+  });
+  await tx.inventoryCountEntry.createMany({
+    data: entry.lineIds.map((lineId) => ({
+      tenant_id: access.tenantId,
+      line_id: lineId,
+      quantity: new Prisma.Decimal(0),
+      counted_by_user_id: entry.userId,
+      installation_id: null,
+      ledger_seq_at_count: ledgerHead._max.seq ?? 0n,
+    })),
+  });
+  await tx.inventoryCountLine.updateMany({
+    where: {
+      id: { in: [...entry.lineIds] },
+      tenant_id: access.tenantId,
+      site_id: access.siteId,
+    },
+    data: { counted_qty: new Prisma.Decimal(0) },
+  });
+}
+
 /** Adds the counter to the count's finished list once; the count's status does not change. */
 export async function markCounterFinished(
   tx: Prisma.TransactionClient,

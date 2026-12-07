@@ -609,6 +609,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+  // Completing a stocktake with lines nobody counted (AUT-2114).
+  'INVENTORY_COUNT_UNCOUNTED_LINES',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -756,6 +758,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the other stocktake that already counts these bins, and the first bin it was already posted for.
   INVENTORY_COUNT_OVERLAP: ['countNumber', 'countId'],
+  // Names how many lines still have no count entry.
+  INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [
     'sku',
     'locationCode',

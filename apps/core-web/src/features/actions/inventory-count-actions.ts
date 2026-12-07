@@ -3,6 +3,7 @@ import { Ban, Check, ClipboardCheck, Play, Plus, Printer, RotateCcw } from 'luci
 
 import { can } from '@/access/access'
 import type { InventoryCount, InventoryCountAction, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
+import { uncountedLineCount } from '@/pages/inventory-counts/inventory-count-logic'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type InventoryCountCreateContext = {
@@ -27,6 +28,7 @@ export function createInventoryCountCreateAction(
 
 export type InventoryCountDetailContext = {
   run: (action: InventoryCountAction) => void
+  openComplete: () => void
   openPost: () => void
   print: () => void
 }
@@ -54,7 +56,7 @@ export function createInventoryCountDetailActions(
       icon: Check,
       isAllowed: (access) => can(access, 'stock.adjust'),
       isEnabled: (count) => count.status === 'COUNTING',
-      run: (_count, context) => context.run('complete'),
+      run: (count, context) => (uncountedLineCount(count.lines) > 0 ? context.openComplete() : context.run('complete')),
     },
     {
       id: ENTITY_ACTION_IDS.inventoryCountPost,
@@ -109,4 +111,21 @@ export function createInventoryCountLineRecountAction(
     isEnabled: (line) => !line.recountRequested,
     run: (line, context) => context.requestRecount(line.id),
   }
+}
+
+/** Palette entries of a count's visible lines: the same recount action, one entry per line, named "SKU @ bin". */
+export function createInventoryCountLineRecountPaletteActions(
+  t: TFunction<'inventory'>,
+  lines: readonly InventoryCountLine[],
+): EntityActionDefinition<Pick<InventoryCount, 'id' | 'status'>, InventoryCountLineContext>[] {
+  const base = createInventoryCountLineRecountAction(t)
+  return lines.map((line) => ({
+    id: `${base.id}.${line.id}`,
+    kind: 'run',
+    label: `${base.label}: ${line.sku} @ ${line.locationCode}`,
+    icon: base.icon,
+    isAllowed: base.isAllowed,
+    isEnabled: (count) => count.status === 'COMPLETED' && base.isEnabled(line),
+    run: (_count, context) => context.requestRecount(line.id),
+  }))
 }

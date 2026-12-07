@@ -5,6 +5,7 @@ import type {
   PlannerTyreSetDto,
   PlannerVehicleDto,
 } from './dto/workshop-planner.dto.js';
+import { withMechanicOverlapWarnings } from './workshop-planner.mechanic-overlaps.js';
 import type { TimeWindow } from './workshop-planner.window.js';
 
 /** The order fields the planner renders, loaded with customer, vehicle and mechanic. */
@@ -47,10 +48,12 @@ export function buildPlannerBookings(
   unscheduledWindow: TimeWindow | null,
   tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>,
 ): PlannerBookingDto[] {
-  return orders
-    .filter(isBookable)
-    .flatMap((order) => bookingForOrder(order, unscheduledWindow))
-    .map((booking) => withTyreSets(booking, tyreSetsByVehicle));
+  return withMechanicOverlapWarnings(
+    orders
+      .filter(isBookable)
+      .flatMap((order) => bookingForOrder(order, unscheduledWindow))
+      .map((booking) => withTyreSets(booking, tyreSetsByVehicle)),
+  );
 }
 
 /** Adds `tyreSets` only when the vehicle has stored sets; absent otherwise. */
