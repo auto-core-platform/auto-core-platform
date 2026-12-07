@@ -39,16 +39,28 @@ describe('Workshop Intake Module (e2e)', () => {
   let fixtureOrderId: string;
 
   it('rejects Pickerl order creation when Pickerl is unavailable', async () => {
-    await prisma.legalEntity.updateMany({ where: { tenant_id: tenantId }, data: { country_iso: 'DE' } });
+    await prisma.legalEntity.updateMany({
+      where: { tenant_id: tenantId },
+      data: { country_iso: 'DE' },
+    });
     try {
       const res = await request(app.getHttpServer())
         .post('/api/workshop/orders')
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ customerId, vehicleId: pickerlVehicleId, odometer: 18000, fuelLevel: 50, createPickerlTask: true });
+        .send({
+          customerId,
+          vehicleId: pickerlVehicleId,
+          odometer: 18000,
+          fuelLevel: 50,
+          createPickerlTask: true,
+        });
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('CAPABILITY_UNAVAILABLE');
     } finally {
-      await prisma.legalEntity.updateMany({ where: { tenant_id: tenantId }, data: { country_iso: 'AT' } });
+      await prisma.legalEntity.updateMany({
+        where: { tenant_id: tenantId },
+        data: { country_iso: 'AT' },
+      });
     }
   });
 
@@ -514,6 +526,109 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(res.body.vin).toBe('NEWVIN123');
   });
 
+  describe('/api/workshop/register (POST) - existing VIN (AUT-1942)', () => {
+    const body = (extra: Record<string, unknown> = {}) => ({
+      vin: 'VWZZZ19420000001',
+      plate: 'W-1942AB',
+      make: 'VW',
+      model: 'Golf VII',
+      year: 2018,
+      firstName: 'Max',
+      lastName: 'Mustermann',
+      email: 'max.1942@test.com',
+      ...extra,
+    });
+
+    it('answers 403 for a technician with and without confirmOwnerChange', async () => {
+      for (const extra of [{}, { confirmOwnerChange: true }]) {
+        await request(app.getHttpServer())
+          .post('/api/workshop/register')
+          .set('Authorization', `Bearer ${techAuthToken}`)
+          .send(body(extra))
+          .expect(403);
+      }
+    });
+
+    it('answers 409 without confirmation, then hands over with it and keeps the former owner in the history', async () => {
+      // Legacy vehicle: contact set, no vehicle_parties rows.
+      const max = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Max',
+          last_name: 'Mustermann',
+          type: 'PRIVATE',
+        },
+      });
+      const golf = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: 'VWZZZ19420000001',
+          plate: 'W-1942AB',
+          plate_normalized: 'W1942AB',
+          make: 'VW',
+          model: 'Golf VII',
+          year: 2018,
+          customer_id: max.id,
+        },
+      });
+      const vehicleId = golf.id;
+      const customersBefore = await prisma.customer.count({
+        where: { tenant_id: tenantId },
+      });
+
+      const conflict = await request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(
+          body({
+            plate: 'W-NEU1942',
+            firstName: 'Fritz',
+            lastName: 'Fremd',
+            email: 'fritz.1942@test.com',
+          }),
+        )
+        .expect(409);
+      expect(conflict.body).toMatchObject({
+        code: 'VEHICLE_ALREADY_EXISTS',
+        vehicleId,
+        plate: 'W-1942AB',
+        ownerName: 'Max Mustermann',
+      });
+      expect(
+        await prisma.customer.count({ where: { tenant_id: tenantId } }),
+      ).toBe(customersBefore);
+      const unchanged = await prisma.vehicle.findFirstOrThrow({
+        where: { id: vehicleId, tenant_id: tenantId },
+      });
+      expect(unchanged.plate).toBe('W-1942AB');
+
+      await request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(
+          body({
+            plate: 'W-NEU1942',
+            firstName: 'Fritz',
+            lastName: 'Fremd',
+            email: 'fritz.1942@test.com',
+            confirmOwnerChange: true,
+          }),
+        )
+        .expect(201);
+
+      const owners = await prisma.vehicleParty.findMany({
+        where: { tenant_id: tenantId, vehicle_id: vehicleId, role: 'OWNER' },
+        include: { customer: true },
+      });
+      expect(owners.map((o) => o.customer.last_name).sort()).toEqual([
+        'Fremd',
+        'Mustermann',
+      ]);
+      const former = owners.find((o) => o.customer.last_name === 'Mustermann');
+      expect(former?.valid_to).not.toBeNull();
+    });
+  });
+
   it('/api/workshop/register (POST) - 403 for a role without register permission', async () => {
     await request(app.getHttpServer())
       .post('/api/workshop/register')
@@ -581,21 +696,16 @@ describe('Workshop intake — registration document (AUT-537)', () => {
 
   beforeAll(async () => {
     process.env.REGISTRATION_DOCUMENT_EXTRACTION_PROVIDER = 'fake';
-    const { REGISTRATION_DOCUMENT_EXTRACTION_PROVIDER } = await import(
-      '../src/registration-intake/registration-document-extraction-provider.js'
-    );
-    const { createRegistrationDocumentExtractionProvider } = await import(
-      '../src/registration-intake/registration-document-extraction-provider.factory.js'
-    );
-    const { REGISTRATION_INTAKE_BYTE_STORAGE } = await import(
-      '../src/registration-intake/registration-intake-byte-storage.js'
-    );
-    const { InMemoryRegistrationIntakeByteStorage } = await import(
-      './support/in-memory-registration-intake-storage.js'
-    );
-    const { encodeRegistrationIntakeFixtureBytes } = await import(
-      '../src/registration-intake/registration-intake-fixture-bytes.js'
-    );
+    const { REGISTRATION_DOCUMENT_EXTRACTION_PROVIDER } =
+      await import('../src/registration-intake/registration-document-extraction-provider.js');
+    const { createRegistrationDocumentExtractionProvider } =
+      await import('../src/registration-intake/registration-document-extraction-provider.factory.js');
+    const { REGISTRATION_INTAKE_BYTE_STORAGE } =
+      await import('../src/registration-intake/registration-intake-byte-storage.js');
+    const { InMemoryRegistrationIntakeByteStorage } =
+      await import('./support/in-memory-registration-intake-storage.js');
+    const { encodeRegistrationIntakeFixtureBytes } =
+      await import('../src/registration-intake/registration-intake-fixture-bytes.js');
     globalThis.__regIntakeBytes = encodeRegistrationIntakeFixtureBytes;
 
     app = await createE2eApp((builder) =>
@@ -662,7 +772,10 @@ describe('Workshop intake — registration document (AUT-537)', () => {
       .send(body)
       .expect(200);
 
-    const tenantPrisma = createTenantAwarePrisma(app.get(PrismaService), tenantId);
+    const tenantPrisma = createTenantAwarePrisma(
+      app.get(PrismaService),
+      tenantId,
+    );
     expect(await tenantPrisma.vehicle.count()).toBe(1);
   });
 });

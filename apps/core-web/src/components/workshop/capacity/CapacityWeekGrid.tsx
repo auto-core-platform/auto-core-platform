@@ -4,6 +4,8 @@ import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { CapacityCell } from './CapacityCell'
+import { CapacityUnassignedCell } from './CapacityUnassignedCell'
+import { formatHours } from '@/features/workshop/capacity/capacity-format'
 
 type CapacityWeekGridProps = {
   week: WorkshopCapacityWeek
@@ -11,6 +13,7 @@ type CapacityWeekGridProps = {
 
 export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const hasUnassigned = week.unassigned.some((cell) => cell.orders.length > 0)
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -39,6 +42,11 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
                     ? (day.holidayName ?? t('planner.grid.closed'))
                     : `${day.openTime} – ${day.closeTime}`}
                 </span>
+                {day.bookedHours > 0 ? (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
+                  </span>
+                ) : null}
                 {day.date === week.today ? (
                   <span className="block text-xs font-medium text-foreground">{t('capacity.weekGrid.today')}</span>
                 ) : null}
@@ -47,6 +55,25 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
           </TableRow>
         </TableHeader>
         <TableBody>
+          {hasUnassigned ? (
+            <TableRow className="border-0 hover:bg-transparent" data-testid="capacity-unassigned-row">
+              <TableHead
+                scope="row"
+                className="sticky left-0 z-10 h-auto border-b border-border bg-card px-3 py-3 align-top font-medium text-foreground"
+              >
+                {t('capacity.weekGrid.unassigned')}
+              </TableHead>
+              {week.unassigned.map((cell) => (
+                <TableCell
+                  key={cell.date}
+                  aria-label={`${t('capacity.weekGrid.unassigned')}, ${formatDateLabel(cell.date, week.timezone)}`}
+                  className="border-b border-border p-1 align-top"
+                >
+                  <CapacityUnassignedCell cell={cell} timezone={week.timezone} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ) : null}
           {week.bays.map((bay) => (
             <TableRow key={bay.id} className="border-0 hover:bg-transparent">
               <TableHead
