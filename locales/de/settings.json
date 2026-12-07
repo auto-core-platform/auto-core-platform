@@ -701,7 +701,21 @@
         "saveFailed": "Feiertag konnte nicht gespeichert werden"
       }
     },
-    "weekdaysTitle": "Wochentage"
+    "weekdaysTitle": "Wochentage",
+    "impact": {
+      "title_one": "{{count}} Termin betroffen",
+      "title_other": "{{count}} Termine betroffen",
+      "reason": {
+        "CLOSED": "Geschlossen",
+        "OUTSIDE_HOURS": "Außerhalb der Zeiten"
+      },
+      "more_one": "+ {{count}} weiterer Termin",
+      "more_other": "+ {{count}} weitere Termine",
+      "cancel": "Abbrechen",
+      "openPlanner": "Im Planer umplanen",
+      "saveAnyway": "Trotzdem speichern",
+      "checkFailed": "Auswirkung auf Termine konnte nicht geprüft werden"
+    }
   },
   "labor": {
     "categories": {

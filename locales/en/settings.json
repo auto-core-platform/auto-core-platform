@@ -701,7 +701,21 @@
         "saveFailed": "Failed to save holiday"
       }
     },
-    "weekdaysTitle": "Weekdays"
+    "weekdaysTitle": "Weekdays",
+    "impact": {
+      "title_one": "{{count}} appointment affected",
+      "title_other": "{{count}} appointments affected",
+      "reason": {
+        "CLOSED": "Closed",
+        "OUTSIDE_HOURS": "Outside hours"
+      },
+      "more_one": "+ {{count}} more appointment",
+      "more_other": "+ {{count}} more appointments",
+      "cancel": "Cancel",
+      "openPlanner": "Reschedule in planner",
+      "saveAnyway": "Save anyway",
+      "checkFailed": "Could not check the impact on appointments"
+    }
   },
   "labor": {
     "categories": {

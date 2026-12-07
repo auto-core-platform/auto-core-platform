@@ -1161,6 +1161,34 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     expect(screen.getByTestId('batch-selection-bar')).toHaveTextContent('1 ausgewählt')
   })
 
+  it('keeps a failed card with its reason after the pending reload dropped it, until refreshed', async () => {
+    mutateBatch.mockResolvedValue([
+      batchRes('line-labor', 'applied'),
+      batchRes('line-part', 'failed', 'Proposal is in status EXECUTED and cannot be approved'),
+    ])
+    const view = renderTab({ proposals: two() })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+    await screen.findByTestId('batch-failure-line-part')
+
+    // The server set the failed proposal to FAILED, so the PENDING reload returns nothing.
+    setupHooks({ proposals: [] })
+    view.rerender(
+      <MemoryRouter>
+        <ApprovalsTab />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('proposal-card-line-part')).toBeInTheDocument()
+    expect(screen.queryByTestId('proposal-card-line-labor')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('approve-btn-line-part')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('select-line-part')).not.toBeInTheDocument()
+    expect(screen.getByTestId('batch-failure-line-part')).toHaveTextContent(deAgent.approvals.batch.reasonNotPending)
+
+    fireEvent.click(screen.getByRole('button', { name: deAgent.common.refresh }))
+    expect(screen.queryByTestId('proposal-card-line-part')).not.toBeInTheDocument()
+    expect(screen.getByTestId('approvals-empty-state')).toBeInTheDocument()
+  })
+
   it('shows the error toast and leaves the cards when the request fails (403/network)', async () => {
     mutateBatch.mockRejectedValue(new Error('Forbidden'))
     renderTab({ proposals: two() })
