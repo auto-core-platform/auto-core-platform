@@ -11351,6 +11351,8 @@ export interface components {
             notes?: string;
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
+            allowPastStart?: boolean;
         };
         WorkshopCustomerSummaryDto: {
             id: string;
@@ -11541,6 +11543,8 @@ export interface components {
             siteId?: string;
             /** Format: uuid */
             expectedSiteId?: string;
+            /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
+            allowPastStart?: boolean;
         };
         UndoWorkshopOrderNotesDto: {
             /** @description Notes value before the edit being undone. Omit or null to restore an empty field. */

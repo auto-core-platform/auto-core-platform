@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import { PlannerWeekGrid } from './PlannerWeekGrid'
@@ -43,5 +43,43 @@ describe('PlannerWeekGrid', () => {
     const cell = screen.getByTestId('planner-week-slot-bay-2__2026-08-21')
     expect(within(cell).getAllByTestId(/^planner-booking-/).map((card) => card.dataset.testid))
       .toEqual(['planner-booking-0001', 'planner-booking-0002'])
+  })
+
+  it('marks days before today as past and non-interactive, today and later stay open (AUT-2062)', () => {
+    const onDayClick = vi.fn()
+    render(
+      <MemoryRouter>
+        <PlannerWeekGrid
+          bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+          dates={['2026-11-30', '2026-12-06', '2026-12-07']}
+          timezone="Europe/Vienna"
+          openings={[0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            weekday,
+            isClosed: false,
+            openTime: '07:30',
+            closeTime: '17:00',
+          }))}
+          holidays={[]}
+          bookings={[]}
+          onDayClick={onDayClick}
+          onShowDay={() => undefined}
+          now={new Date('2026-12-06T12:00:00.000Z')}
+        />
+      </MemoryRouter>,
+    )
+
+    const past = screen.getByTestId('planner-week-slot-bay-2__2026-11-30')
+    const today = screen.getByTestId('planner-week-slot-bay-2__2026-12-06')
+    const future = screen.getByTestId('planner-week-slot-bay-2__2026-12-07')
+    expect([past.dataset.past, today.dataset.past, future.dataset.past]).toEqual([
+      'true',
+      undefined,
+      undefined,
+    ])
+
+    fireEvent.click(within(past).getByRole('button'))
+    expect(onDayClick).not.toHaveBeenCalled()
+    fireEvent.click(within(today).getByRole('button'))
+    expect(onDayClick).toHaveBeenCalledTimes(1)
   })
 })
