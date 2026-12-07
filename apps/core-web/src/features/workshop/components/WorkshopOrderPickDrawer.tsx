@@ -9,9 +9,9 @@ import {
   usePickWorkshopParts,
   useWorkshopOrder,
   useWorkshopPickAvailability,
-  useWorkshopStagingTotes,
   workshopKeys,
 } from '@/api/workshop'
+import { useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'

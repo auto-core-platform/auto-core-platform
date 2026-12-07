@@ -38,7 +38,7 @@ import {
   hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
 
-const WORKSHOP_API = '/api/workshop'
+export const WORKSHOP_API = '/api/workshop'
 const LABOR_API = '/api/labor'
 const CATALOG_API = '/api/catalog'
 const PICK_LIST_SOURCE_PAGE_SIZE = 100
@@ -72,8 +72,7 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
-  stagingTotesAll: () => [...workshopKeys.all, 'staging-totes'] as const,
-  stagingTotes: (id: string) => [...workshopKeys.stagingTotesAll(), id] as const,
+  stagingTotes: (id?: string) => [...workshopKeys.all, 'staging-totes', ...(id ? [id] : [])] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
@@ -448,7 +447,7 @@ function comparePickListOrders(
   return direction * (leftCreatedAt - rightCreatedAt)
 }
 
-async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
+export async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
   return parseHttpError(response, fallbackMessage)
 }
 
@@ -957,21 +956,6 @@ export interface WorkshopPickAvailabilityLine {
   shortage: string
 }
 
-export type WorkshopStagingTotes = components['schemas']['WorkshopStagingTotesResponseDto']
-
-/** Staging totes of the site with the holding order and the free tote to preselect. */
-export function useWorkshopStagingTotes(orderId: string | null, enabled: boolean) {
-  return useQuery<WorkshopStagingTotes>({
-    queryKey: workshopKeys.stagingTotes(orderId ?? ''),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/staging-totes`)
-      if (!response.ok) throw await parseErrorResponse(response, 'Failed to fetch staging totes')
-      return response.json()
-    },
-    enabled: enabled && !!orderId,
-  })
-}
-
 /** Fehlmenge per pickable line (stock at the active site that no reservation covers). */
 export function useWorkshopPickAvailability(orderId: string | null, enabled: boolean) {
   return useQuery<{ lines: WorkshopPickAvailabilityLine[] }>({
@@ -1002,7 +986,7 @@ export const usePickWorkshopParts = () => {
     onSuccess: (_result, { orderId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.stagingTotesAll() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.stagingTotes() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },

@@ -7,6 +7,7 @@ import { deWorkshop } from '@/test/de-workshop'
 import { changeUiLanguage } from '@/lib/i18n'
 import * as locationsApi from '@/api/locations'
 import * as workshopApi from '@/api/workshop'
+import * as stagingTotesApi from '@/api/workshop-staging-totes'
 import * as authSessionApi from '@/api/auth-session'
 import { accessForRole } from '@/access/test-access'
 
@@ -16,6 +17,7 @@ const qtyLabel = deWorkshop.pick.drawer.qtyAria
 
 vi.mock('@/api/locations')
 vi.mock('@/api/workshop')
+vi.mock('@/api/workshop-staging-totes')
 vi.mock('@/api/auth-session')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -59,7 +61,7 @@ describe('WorkshopOrderPickDrawer', () => {
       isLoading: false,
     })
     mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
-    mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
     mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   })
 
@@ -157,7 +159,7 @@ describe('WorkshopOrderPickDrawer', () => {
     it('preselects the free tote and marks the occupied one with its order number', async () => {
       await changeUiLanguage('de')
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder(null as never), isLoading: false })
-      mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({ data: totes } as never)
+      mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: totes } as never)
       renderDrawer()
 
       const trigger = screen.getByRole('combobox')
@@ -171,7 +173,7 @@ describe('WorkshopOrderPickDrawer', () => {
     it('shows the occupying order when the server refuses the tote', async () => {
       await changeUiLanguage('de')
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
-      mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({ data: totes } as never)
+      mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: totes } as never)
       mocked(workshopApi.usePickWorkshopParts).mockReturnValue({
         mutateAsync: vi
           .fn()
@@ -195,7 +197,7 @@ describe('WorkshopOrderPickDrawer', () => {
 
     it('keeps the order tote and shows no marker when nothing is occupied', () => {
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
-      mocked(workshopApi.useWorkshopStagingTotes).mockReturnValue({
+      mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
         data: { totes: totes.totes.map((t) => ({ ...t, occupiedByOrderNumber: null })), suggestedLocationId: 'tote-1' },
       } as never)
       renderDrawer()
