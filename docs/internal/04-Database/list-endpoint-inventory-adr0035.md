@@ -69,6 +69,23 @@ The offset contracts (`page` / `pageSize` / `sortField` / `sortDirection`, `{ da
 
 The offset contract (`page` / `pageSize`, `{ data, meta: { total, page, pageSize, pageCount } }`) stays the default and is unchanged; the offset list has no client sort. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility is the offset resolver: tenant, active site and the filters `customerId`, `vehicleSearch` (plate, VIN), `locationId`, `season`, `status` (`ON_VEHICLE` includes legacy `RETURNED`) and `dueFrom` / `dueTo`; rows carry the latest measurement as in the offset list. The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permission: `tyre.set.read` (site; TECH gets 403 on list and count). `due-for-swap`, `by-customer` and `by-vehicle` are unpaged and stay as they are. No new error codes. Index: migration `20261205140000_aut962_tyre_sets_cursor_index`. Plans: [aut962-tyre-storage-explain-evidence.md](./aut962-tyre-storage-explain-evidence.md).
 
+## Warranty due, Pickerl due, loaners and pick list (AUT-963)
+
+| Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
+| --- | --- | --- | --- | --- | --- |
+| `GET /api/vehicle-stock/gewaehrleistung-due?endsWithinDays=…&pagination=cursor` | `gewaehrleistung_ends_on` (default, soonest end first; `id` tiebreaker in the same direction) | yes | yes | 50 / 100 | `GET /api/vehicle-stock/gewaehrleistung-due/capped-count` |
+
+**Shipped: warranty due (Gewährleistung).** The unpaged contract (`{ data, meta: { total, page: 1, pageSize, pageCount } }`, `gewaehrleistung_ends_on ASC, id ASC`) stays the default and is unchanged, including the MCP read. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`; any other `sortField` returns 400 `LIST_CURSOR_SORT_UNSUPPORTED`. Visibility is the unpaged resolver (`gewaehrleistungDueWhere`): tenant, active site, invoiced consumer sales whose base period ends inside the window (`endsWithinDays` 30, 60 or 90, counted from the Vienna day). The cursor binds tenant, active site, sort, direction, the window and the Scope Context digest. `gewaehrleistung_ends_on` is a calendar date (`@db.Date`); the cursor carries it as UTC ISO, so tied end days round-trip under a non-UTC runtime. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permission: `vehicle_stock.gewaehrleistung.read` (site; TECH gets 403 on list and count). No new error codes. Index: migration `20261207120000_aut963_gewaehrleistung_due_cursor_index`. Plans: [aut963-gewaehrleistung-due-explain-evidence.md](./aut963-gewaehrleistung-due-explain-evidence.md).
+
+**Skipped sub-steps (justified; they stay as they are):**
+
+| List | Decision | Why |
+| --- | --- | --- |
+| Pick list (`useWorkshopPickList`) | skipped | There is no workshop pick-list endpoint: the hook pages `/api/workshop/orders` in blocks of 100 and filters in the browser (UI audit `05b2b2b8`). The prerequisite is its own ticket, AUT-2051; a cursor needs that endpoint first. The orders list itself is already cursor-capable (AUT-956). |
+| Pickerl due (`GET /api/vehicles/pickerl-due`, `vehicle.pickerl.read`, tenant) | skipped, stays offset | The list is computed: due month and status come from inspection records and the first registration in code (`attachPickerlDue`), the status and contacted filters run after that, and the order is the computed rank (overdue, due soon, OK, unknown) then due month. None of it is a column on the row, so no keyset exists without moving the Pickerl rule sets into SQL. ADR-0035 keeps computed sorts offset. |
+| Loaner fleet (`LoanerVehiclesController.list`, `loaner.vehicle.read`, site) | skipped | A fleet is a handful of vehicles per site, well under the 2,000 cap, and the table has no pager (`pageCount={1}`). |
+| Loaner bookings (`LoanerBookingsController.list`, `loaner.booking.read`, site) | skipped | The page and Cmd+K read the whole list and filter by vehicle in the browser (the timeline of the selected vehicle, the badge, the global search), so a block-wise list would break those consumers. A server-side `loanerVehicleId` filter comes first; separate ticket. |
+
 ## Customers & customer vehicles (AUT-957)
 
 | Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
@@ -95,6 +112,7 @@ Offset contracts stay the default and are unchanged (`company_name`, `email`, `a
 | `GET /api/purchase-orders` | `apps/core-web` `purchaseOrderKeys` / Purchase order list | Infinite list (AUT-961) on `createdAt`, `order_number` or no sort; vendor and status sorts stay offset |
 | `GET /api/vendors` | `apps/core-web` `vendorKeys` / Supplier list | Infinite list (AUT-961) on `name` or no sort; email and account number sorts stay offset |
 | `GET /api/tyre-sets` | `apps/core-web` `tyreStorageKeys` / Tyre storage list | Infinite list (AUT-962) on the default order (no sort); any column sort stays offset |
+| `GET /api/vehicle-stock/gewaehrleistung-due` | `apps/core-web` `vehicleGewaehrleistungKeys` / Warranty due list | Infinite list (AUT-963) on the default order (no search, no sort); search and column sorts keep the unpaged list in the browser |
 | `GET /api/workshop/orders` | `apps/core-web` `workshopKeys` / Workshop order list | Infinite list (AUT-956) on `createdAt` or no sort; `order_number`, `status`, `customer`, `vehicle` sorts stay offset |
 | `GET /api/customers` | `apps/core-web` `customerKeys` / Customer list | Infinite list (AUT-957) on `createdAt` or no sort; `company_name`, `email`, `address_city` sorts stay offset |
 | `GET /api/vehicles` | `apps/core-web` `vehicleKeys` / Customer vehicle list | Infinite list (AUT-957) on `createdAt` or no sort; `vehicle`, `year`, `vin`, `plate`, `customer` sorts stay offset |
@@ -133,6 +151,7 @@ Cursor payload binds a hash of normalized filter context plus tenant and active 
 | `PurchaseInvoice` | `purchaseInvoiceKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-960) |
 | `PurchaseOrder` | `purchaseOrderKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-961) |
 | `Vendor` | `vendorKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-961) |
+| `VehicleSale` | `vehicleGewaehrleistungKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-963) |
 
 ## Index migrations (additive)
 

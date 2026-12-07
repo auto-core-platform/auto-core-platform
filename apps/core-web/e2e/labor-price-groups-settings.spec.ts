@@ -133,6 +133,7 @@ test.describe('AUT-1177: labor price groups settings', () => {
     await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
     await page.getByRole('button', { name: DE_CUSTOMERS.list.addCustomer, exact: true }).click();
 
+    await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
     await page.getByTestId('customer-price-group-select').click();
     await expect(page.getByRole('option', { name: /SYN-A/ })).toBeVisible();
     await expect(page.getByRole('option', { name: /SYN-OLD/ })).toHaveCount(0);
