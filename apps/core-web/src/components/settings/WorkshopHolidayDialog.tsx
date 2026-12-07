@@ -84,7 +84,7 @@ export function WorkshopHolidayDialog({
   }, [holiday, open])
 
   const isEditing = Boolean(holiday)
-  const impactGuard = useCalendarImpactGuard(timezone)
+  const impactGuard = useCalendarImpactGuard({ timezone })
   const isPending = createMutation.isPending || updateMutation.isPending || impactGuard.isChecking
 
   const handleSubmit = async (event: React.FormEvent) => {

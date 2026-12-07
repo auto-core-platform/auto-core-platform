@@ -108,7 +108,7 @@ export function WorkshopHoursSettingsPanel() {
   const importHolidaysMutation = useImportWorkshopHolidays()
 
   const [formState, setFormState] = React.useState<SettingsFormState | null>(null)
-  const impactGuard = useCalendarImpactGuard(settings?.timezone ?? 'Europe/Vienna')
+  const impactGuard = useCalendarImpactGuard(settings)
   const [holidayDialogOpen, setHolidayDialogOpen] = React.useState(false)
   const [editingHoliday, setEditingHoliday] = React.useState<WorkshopHoliday | null>(null)
 
@@ -180,6 +180,15 @@ export function WorkshopHoursSettingsPanel() {
     })
   }
 
+  const persistSettings = (payload: UpdateWorkshopSettingsPayload) => () =>
+    commitSettingsTabMutation({
+      mutateAsync: updateSettingsMutation.mutateAsync,
+      payload,
+      onSaved: (saved) => setFormState(settingsToFormState(saved)),
+      successMessage: t('workshopHours.toast.saved'),
+      failureMessage: t('workshopHours.toast.saveFailed'),
+    })
+
   const handleSaveSettings = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!formState || !canManage) return
@@ -208,15 +217,7 @@ export function WorkshopHoursSettingsPanel() {
       })),
     }
 
-    await impactGuard.run({ openingHours: payload.openingHours }, () =>
-      commitSettingsTabMutation({
-        mutateAsync: updateSettingsMutation.mutateAsync,
-        payload,
-        onSaved: (saved) => setFormState(settingsToFormState(saved)),
-        successMessage: t('workshopHours.toast.saved'),
-        failureMessage: t('workshopHours.toast.saveFailed'),
-      }),
-    )
+    await impactGuard.run({ openingHours: payload.openingHours }, persistSettings(payload))
   }
 
   const handleImportHolidays = async () => {
@@ -406,7 +407,7 @@ export function WorkshopHoursSettingsPanel() {
 
           {canManage ? (
             <SettingsSubmitRow
-              pending={updateSettingsMutation.isPending || impactGuard.isChecking}
+              pending={updateSettingsMutation.isPending}
               label={t('workshopHours.saveHours')}
             />
           ) : null}

@@ -162,10 +162,6 @@ export type WorkshopCapacityBay = components['schemas']['WorkshopCapacityBayDto'
 export type WorkshopCapacityCell = components['schemas']['WorkshopCapacityCellDto']
 export type WorkshopCapacityOrder = components['schemas']['WorkshopCapacityOrderDto']
 
-export type CalendarImpactRequest = components['schemas']['CalendarImpactRequestDto']
-export type CalendarImpactResponse = components['schemas']['CalendarImpactResponseDto']
-export type CalendarImpactConflict = components['schemas']['CalendarImpactConflictDto']
-
 type WorkshopHolidayListResponse = {
   data: WorkshopHoliday[]
 }
@@ -285,21 +281,6 @@ export function useDeleteWorkshopHoliday() {
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
   })
-}
-
-/** Read-only check: which booked appointments a holiday or hours change would hit. */
-export async function previewWorkshopCalendarImpact(
-  payload: CalendarImpactRequest,
-): Promise<CalendarImpactResponse> {
-  const response = await fetchWithAuth(`${WORKSHOP_API}/holidays/impact`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  if (!response.ok) {
-    throw await parseErrorResponse(response, 'Failed to check calendar impact')
-  }
-  return response.json() as Promise<CalendarImpactResponse>
 }
 
 export function useImportWorkshopHolidays() {
@@ -929,6 +910,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
+  catalogItemId?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

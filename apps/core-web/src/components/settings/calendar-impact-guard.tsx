@@ -72,7 +72,7 @@ function CalendarImpactDialog({
         <DialogHeader>
           <DialogTitle>{t('workshopHours.impact.title', { count: pending?.total ?? 0 })}</DialogTitle>
         </DialogHeader>
-        <ul className='max-h-40 space-y-2 overflow-y-auto' data-testid='calendar-impact-list'>
+        <ul className='max-h-72 space-y-2 overflow-y-auto' data-testid='calendar-impact-list'>
           {pending?.conflicts.map((conflict) => (
             <li key={conflict.orderId} className='rounded-md border border-border p-2 text-sm'>
               <p className='font-medium'>
@@ -111,7 +111,8 @@ function CalendarImpactDialog({
   )
 }
 
-export function useCalendarImpactGuard(timezone: string): CalendarImpactGuard {
+export function useCalendarImpactGuard(settings?: { timezone: string }): CalendarImpactGuard {
+  const timezone = settings?.timezone ?? 'Europe/Vienna'
   const { t } = useTranslation('settings')
   const [isChecking, setIsChecking] = React.useState(false)
   const [pending, setPending] = React.useState<PendingSave | null>(null)
@@ -119,6 +120,7 @@ export function useCalendarImpactGuard(timezone: string): CalendarImpactGuard {
 
   const run = React.useCallback(
     async (request: CalendarImpactRequest, save: () => Promise<void>) => {
+      if (isChecking) return
       let impact
       setIsChecking(true)
       try {
@@ -135,7 +137,7 @@ export function useCalendarImpactGuard(timezone: string): CalendarImpactGuard {
       }
       setPending({ conflicts: impact.conflicts, total: impact.total, save })
     },
-    [t],
+    [isChecking, t],
   )
 
   const confirm = React.useCallback(async () => {
