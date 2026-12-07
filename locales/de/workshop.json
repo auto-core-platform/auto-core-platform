@@ -433,6 +433,8 @@
       "closedWithHoliday": "Geschlossen — {{name}}",
       "bay": "Hebebühne",
       "bookSlot": "{{label}} buchen",
+      "past": "Vergangen",
+      "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
