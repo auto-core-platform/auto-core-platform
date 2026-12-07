@@ -81,7 +81,7 @@ function DayDetails({
 
 function bookingToneClass(booking: PlannerBooking) {
   if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
-  if (booking.warnings?.length) return 'border-warning/60 bg-card text-foreground'
+  if (booking.warnings?.length) return 'border-warning/50 bg-card text-foreground'
   return 'border-border bg-card text-foreground'
 }
 
