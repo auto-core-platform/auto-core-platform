@@ -24,7 +24,10 @@ import {
   DEFAULT_NEXT_INVOICE_NUMBER,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
-import { lockFinanceSettings } from './fiscal-lock.helpers.js';
+import {
+  assertNotInLockedFiscalPeriod,
+  lockFinanceSettings,
+} from './fiscal-lock.helpers.js';
 import { localDateStartUtc } from '../workshop/workshop-kpi-reports.math.js';
 import {
   aggregateRevenueReport,
@@ -247,7 +250,10 @@ export class FinanceService {
     const updateData: Prisma.FinanceSettingsUpdateInput = {
       ...rest,
       ...(lock_date !== undefined && {
-        lock_date: lock_date === null ? null : new Date(lock_date),
+        lock_date:
+          lock_date === null
+            ? null
+            : new Date(`${lock_date.slice(0, 10)}T00:00:00.000Z`),
       }),
     };
 
@@ -301,13 +307,7 @@ export class FinanceService {
       where: { tenant_id: tenantId },
       select: { lock_date: true },
     });
-    if (settings?.lock_date && date <= settings.lock_date) {
-      throw new UnprocessableEntityException({
-        code: 'FISCAL_PERIOD_LOCKED',
-        message: `Transaction date ${date.toISOString()} is in a locked fiscal period.`,
-        lockDate: settings.lock_date.toISOString(),
-      });
-    }
+    assertNotInLockedFiscalPeriod(date, settings?.lock_date ?? null);
   }
 
   async getRevenueGroups() {

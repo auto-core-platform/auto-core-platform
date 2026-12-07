@@ -525,6 +525,56 @@ describe('FinanceService.updateSettings', () => {
       await expect(service.validateTransactionDate(date)).resolves.toBeUndefined();
     });
 
+    it.each([
+      '2026-11-30T00:00:00.000Z',
+      '2026-11-30T10:00:00.000Z',
+      '2026-11-30T12:00:00.000Z',
+    ])('blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)', async (iso) => {
+      const prisma = {
+        financeSettings: {
+          findFirst: jest.fn().mockResolvedValue({
+            lock_date: new Date('2026-11-30T00:00:00.000Z'),
+          }),
+        },
+      } as unknown as PrismaService;
+      const tenantContext = {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      } as unknown as TenantContextService;
+      const service = new FinanceService(prisma, tenantContext, {} as SiteContextService);
+      await expect(service.validateTransactionDate(new Date(iso))).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
+      });
+    });
+
+    it('keeps 2026-11-30T23:30Z postable (1 December in Vienna)', async () => {
+      const prisma = {
+        financeSettings: {
+          findFirst: jest.fn().mockResolvedValue({
+            lock_date: new Date('2026-11-30T00:00:00.000Z'),
+          }),
+        },
+      } as unknown as PrismaService;
+      const tenantContext = {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      } as unknown as TenantContextService;
+      const service = new FinanceService(prisma, tenantContext, {} as SiteContextService);
+      await expect(
+        service.validateTransactionDate(new Date('2026-11-30T23:30:00.000Z')),
+      ).resolves.toBeUndefined();
+    });
+
+    it('stores a timestamp lock_date as start of day UTC of that calendar day', async () => {
+      const { tx, service } = buildService();
+      await service.updateSettings({ lock_date: '2026-12-06T15:45:00.000Z' });
+      expect(tx.financeSettings.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            lock_date: new Date('2026-12-06T00:00:00.000Z'),
+          }),
+        }),
+      );
+    });
+
     it('still blocks a transaction on the lock date itself', async () => {
       const prisma = {
         financeSettings: {
