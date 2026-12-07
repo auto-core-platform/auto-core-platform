@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { EXTENDABLE_STATUSES } from './planner-extend'
 import { PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 
@@ -70,9 +71,11 @@ function blockClassName(opts: {
   week: PlannerBookingBlockProps['week']
 }) {
   const { booking, isDragging, isDraggable, isActive, week } = opts
+  const hasExtendTrigger = !week && !isDragging && booking.occupancyKind === 'BOOKING' && EXTENDABLE_STATUSES.includes(booking.status)
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
+    hasExtendTrigger && 'pr-11',
     isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',

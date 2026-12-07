@@ -12,8 +12,10 @@ import {
 } from '@/api/workshop'
 import {
   runAssignWorkshopOrderMechanic,
+  runExtendWorkshopOrder,
   runRescheduleWorkshopOrder,
   runUpdateWorkshopOrderTaskStatus,
+  type WorkshopOrderExtendRequest,
   type WorkshopOrderRescheduleRequest,
   type WorkshopOrderRowActionContext,
 } from './work-order-row-actions'
@@ -79,6 +81,13 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
     [t, updateOrder],
   )
 
+  const extend = useCallback(
+    async (request: WorkshopOrderExtendRequest) => {
+      await runExtendWorkshopOrder(request, updateOrder.mutateAsync, t)
+    },
+    [t, updateOrder],
+  )
+
   const cancelLoanerBooking = useCallback(
     async (bookingId: string) => {
       await runCancelLoanerBooking(bookingId, cancelLoaner.mutateAsync, t)
@@ -95,6 +104,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
       assignMechanic,
       updateTaskStatus,
       reschedule,
+      extend,
       cancelLoanerBooking,
       undoNotes: (orderId: string) => {
         const entry = getUndoEligibleEntry()
@@ -103,6 +113,6 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
         }
       },
     }),
-    [assignMechanic, cancelLoanerBooking, generatePdf, mechanics, navigate, reschedule, t, updateTaskStatus],
+    [assignMechanic, cancelLoanerBooking, generatePdf, mechanics, extend, navigate, reschedule, t, updateTaskStatus],
   )
 }

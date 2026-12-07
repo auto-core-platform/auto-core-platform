@@ -572,7 +572,8 @@
         "jobCardPdf": "Job card PDF",
         "assignMechanic": "Assign mechanic",
         "taskState": "Task status",
-        "reschedule": "Reschedule"
+        "reschedule": "Reschedule",
+        "extend": "Extend booking"
       },
       "columns": {
         "orderNo": "Order No.",

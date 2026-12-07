@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -24,7 +24,17 @@ function runningOrder() {
 test.describe('AUT-2073: order detail times', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  async function openOrder(page: import('@playwright/test').Page, patchStatus: number) {
+  // Page errors and console errors; the mocked 409 shows up only as a failed resource load.
+  function collectBrowserErrors(page: Page) {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+    })
+    return errors
+  }
+
+  async function openOrder(page: Page, patchStatus: number) {
     let patchBody: Record<string, unknown> | null = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       if (route.request().method() === 'PATCH') {
@@ -47,6 +57,7 @@ test.describe('AUT-2073: order detail times', () => {
   }
 
   test('WHEN the end of a running order is extended THEN only the end is sent', async ({ page }, testInfo) => {
+    const consoleErrors = collectBrowserErrors(page)
     const body = await openOrder(page, 200)
     await page.getByTestId('order-times-trigger').click()
     await expect(page.getByLabel('Beginn')).toBeDisabled()
@@ -61,16 +72,20 @@ test.describe('AUT-2073: order detail times', () => {
       scheduledStartAt: '2026-08-21T06:00:00.000Z',
       scheduledEndAt: '2026-08-21T09:00:00.000Z',
     })
+    expect(consoleErrors).toEqual([])
   })
 
   test('WHEN the server reports a conflicting following booking THEN the editor stays open with an error toast', async ({ page }, testInfo) => {
+    const consoleErrors = collectBrowserErrors(page)
     await openOrder(page, 409)
     await page.getByTestId('order-times-trigger').click()
     await page.getByLabel('Ende').fill('11:00')
     await page.getByTestId('order-times-save').click()
 
-    await expect(page.getByText(/already occupied|konnte nicht/i).first()).toBeVisible()
+    const toast = page.getByText(/already occupied|konnte nicht/i).first()
+    await expect(toast).toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('order-times-editor')).toBeVisible()
+    expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2073-order-times-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

@@ -10,3 +10,6 @@ export const PlannerExtendContext = createContext<PlannerExtendHandler | undefin
 export function extendEndByMinutes(endIso: string, minutes: number): string {
   return new Date(new Date(endIso).getTime() + minutes * 60_000).toISOString()
 }
+
+/** Statuses whose end can be moved from the planner card. */
+export const EXTENDABLE_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS']

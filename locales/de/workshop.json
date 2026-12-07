@@ -572,7 +572,8 @@
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
-        "reschedule": "Termin verschieben"
+        "reschedule": "Termin verschieben",
+        "extend": "Termin verlängern"
       },
       "columns": {
         "orderNo": "Auftragsnr.",

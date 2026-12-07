@@ -335,6 +335,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.setViewportSize({ width, height: 812 })
       const orderPath = '/api/workshop/orders/0011'
       const bookings = overlapping.map((booking) => ({ ...booking }))
+      const consoleErrors = collectBrowserErrors(page)
       await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
         if (route.request().method() === 'PATCH') Object.assign(bookings[1]!, route.request().postDataJSON())
         await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
@@ -355,6 +356,7 @@ test.describe('Blueprint: Workshop Planner', () => {
         scheduledEndAt: `${monday}T08:30:00.000Z`,
       })
       await expect(page.getByTestId('planner-booking-0011')).toContainText('WO-2026-0011')
+      expect(consoleErrors).toEqual([])
       await testInfo.attach(`aut-2073-extend-plus-1h-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
@@ -366,6 +368,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
       await route.fulfill({ status: 409, json: { statusCode: 409, message: 'Bay is already occupied by WO-2026-0012' } })
     })
+    const consoleErrors = collectBrowserErrors(page)
     await openLayout(page, 'day', [running])
 
     const patch = page.waitForRequest((request) =>
@@ -378,7 +381,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       scheduledStartAt: `${monday}T06:00:00.000Z`,
       scheduledEndAt: `${monday}T08:00:00.000Z`,
     })
-    await expect(page.getByText(P.page.rescheduleFailed).or(page.getByText(/already occupied/i)).first()).toBeVisible()
+    await expect(page.getByText(P.page.rescheduleFailed).or(page.getByText(/already occupied/i)).first()).toBeInViewport({ ratio: 1 })
+    // Only the intentionally mocked 409 may fail.
+    expect(consoleErrors.filter((error) => !error.startsWith('409 '))).toEqual([])
     await testInfo.attach('aut-2073-running-extend-conflict-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

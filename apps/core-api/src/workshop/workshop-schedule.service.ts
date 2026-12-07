@@ -132,10 +132,6 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
   return { bayId: dto.bayId, start, end };
 }
 
-    );
-  }
-}
-
 function assertScheduleChangeAllowed(
   existing: Parameters<typeof assertInProgressExtensionOnly>[0] & {
     status: WorkshopOrderStatus;

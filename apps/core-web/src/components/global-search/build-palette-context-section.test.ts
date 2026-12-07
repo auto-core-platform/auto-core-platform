@@ -392,6 +392,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
           t: translations.workshop,
           updateTaskStatus: vi.fn(),
           reschedule: vi.fn(),
+          extend: vi.fn(),
         },
         customer: { navigate: vi.fn(), onDelete: vi.fn(), t: translations.customers },
         vehicle: { navigate: vi.fn(), t: translations.vehicles },
@@ -403,6 +404,10 @@ describe('work order reschedule and task status in Cmd+K', () => {
     )
     expect(section?.items.map((item) => item.id)).toContain(ENTITY_ACTION_IDS.workOrderReschedule)
     expect(inProgress?.items.map((item) => item.id)).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)
+    // AUT-2073: a running order cannot move, but its end can be extended and its times edited.
+    expect(inProgress?.items.map((item) => item.id)).toEqual(
+      expect.arrayContaining([ENTITY_ACTION_IDS.workOrderExtend, ENTITY_ACTION_IDS.workOrderEditTimes]),
+    )
   })
 })
 

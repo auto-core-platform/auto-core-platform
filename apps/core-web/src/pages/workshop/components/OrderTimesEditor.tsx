@@ -5,6 +5,8 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
 import { Pencil } from 'lucide-react'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -12,7 +14,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Start and end times of the order; a running order keeps its start and only gets a later end. */
 export function OrderTimesEditor({ times }: { times: WorkshopOrderScheduleView['times'] }) {
   const { t } = useTranslation('workshop')
-  const [open, setOpen] = React.useState(false)
+  const { open, onOpenChange: setOpen } = useActionDialogParam(ENTITY_ACTION_IDS.workOrderEditTimes)
   const [start, setStart] = React.useState(times.start)
   const [end, setEnd] = React.useState(times.end)
 

@@ -9,9 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { PlannerExtendContext, extendEndByMinutes } from './planner-extend'
+import { EXTENDABLE_STATUSES, PlannerExtendContext, extendEndByMinutes } from './planner-extend'
 
-const EXTENDABLE_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS']
 const STEPS = [
   { key: 'plus30', minutes: 30 },
   { key: 'plus60', minutes: 60 },
@@ -24,7 +23,7 @@ export function PlannerExtendMenu({
   style,
 }: {
   booking: PlannerBooking
-  dayEnd: Date
+  dayEnd: Date | null
   style: React.CSSProperties
 }) {
   const { t } = useTranslation('workshop')
@@ -32,7 +31,7 @@ export function PlannerExtendMenu({
   if (!extend || booking.occupancyKind !== 'BOOKING' || !EXTENDABLE_STATUSES.includes(booking.status)) {
     return null
   }
-  const canReachClose = Date.parse(booking.scheduledEndAt) < dayEnd.getTime()
+  const canReachClose = dayEnd !== null && Date.parse(booking.scheduledEndAt) < dayEnd.getTime()
 
   return (
     <div className="pointer-events-none absolute z-20 h-22" style={style}>
@@ -59,7 +58,7 @@ export function PlannerExtendMenu({
             {t(`planner.extend.${key}`)}
           </DropdownMenuItem>
         ))}
-        {canReachClose && (
+        {canReachClose && dayEnd && (
           <DropdownMenuItem
             className="min-h-11"
             onSelect={() => extend(booking, dayEnd.toISOString())}
