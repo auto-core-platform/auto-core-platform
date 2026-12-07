@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useCreateLocation, type LocationType, type StorageLocation } from '@/api/locations'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { LocationSeriesFields } from './location-series-fields'
@@ -57,7 +57,6 @@ export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
             <Card>
                 <CardHeader>
                     <CardTitle>{t('storageLocations.add.title')}</CardTitle>
-                    <CardDescription>{t('storageLocations.add.description')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={form.handleCreate} className="space-y-4">

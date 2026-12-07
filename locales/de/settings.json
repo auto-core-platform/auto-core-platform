@@ -205,8 +205,7 @@
     "loading": "Hierarchie wird geladen…",
     "empty": "Keine Lagerorte gefunden. Legen Sie Ihr erstes Lager an.",
     "add": {
-      "title": "Lagerort anlegen",
-      "description": "Neue Lagereinheit anlegen."
+      "title": "Lagerort anlegen"
     },
     "form": {
       "name": "Name",
@@ -1067,7 +1066,6 @@
       "deactivate": "Mitglied deaktivieren",
       "reactivate": "Mitglied reaktivieren",
       "resendInvite": "Einladung erneut senden",
-
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."

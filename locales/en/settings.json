@@ -205,8 +205,7 @@
     "loading": "Loading hierarchy...",
     "empty": "No locations found. Create your first warehouse.",
     "add": {
-      "title": "Add Location",
-      "description": "Create a new storage unit."
+      "title": "Add Location"
     },
     "form": {
       "name": "Name",
@@ -1067,7 +1066,6 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
-
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."
