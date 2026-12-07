@@ -27,8 +27,8 @@ const closedHours: EffectiveHours = {
 };
 
 const bays = [
-  { id: 'bay-1', name: 'Bay 1', sortOrder: 1 },
-  { id: 'bay-2', name: 'Bay 2', sortOrder: 2 },
+  { id: 'bay-1', name: 'Bay 1', sortOrder: 1, isActive: true },
+  { id: 'bay-2', name: 'Bay 2', sortOrder: 2, isActive: true },
 ];
 const monday = { date: '2026-10-12', hours: weekdayHours };
 const saturday = { date: '2026-10-17', hours: saturdayHours };
@@ -409,7 +409,7 @@ describe('workshop-capacity.helpers', () => {
         },
       } as unknown as Parameters<typeof buildCapacityBays>[0]['days'][number];
       const [bay1] = buildCapacityBays({
-        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 1 }],
+        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 1, isActive: true }],
         days: [closedSunday],
         orders: rows,
       });

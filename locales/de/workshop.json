@@ -440,7 +440,8 @@
       "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
-      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen"
+      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "inactiveBay": "inaktiv"
     },
     "page": {
       "title": "Werkstattplaner",
@@ -898,7 +899,8 @@
       "bay": "Hebebühne",
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
-      "dayBooked": "{{hours}} gebucht"
+      "dayBooked": "{{hours}} gebucht",
+      "inactiveBay": "inaktiv"
     },
     "cell": {
       "closed": "Geschlossen",

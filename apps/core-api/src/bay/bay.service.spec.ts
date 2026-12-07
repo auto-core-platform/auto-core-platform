@@ -227,4 +227,36 @@ describe('BayService', () => {
       await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
     });
   });
+
+  describe('getDeactivationImpact (AUT-2136)', () => {
+    it('counts open orders on the bay scoped to tenant and site', async () => {
+      mockPrisma.bay.findFirst.mockResolvedValue(baseBay);
+      mockPrisma.workshopOrder.count.mockResolvedValue(3);
+
+      await expect(service.getDeactivationImpact('bay-1')).resolves.toEqual({
+        openOrders: 3,
+      });
+      expect(mockPrisma.bay.findFirst).toHaveBeenCalledWith({
+        where: { id: 'bay-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+        select: { id: true },
+      });
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: {
+          bay_id: 'bay-1',
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+        },
+      });
+    });
+
+    it('reports 404 for a bay of another tenant or site', async () => {
+      mockPrisma.bay.findFirst.mockResolvedValue(null);
+
+      await expect(service.getDeactivationImpact('bay-x')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.workshopOrder.count).not.toHaveBeenCalled();
+    });
+  });
 });

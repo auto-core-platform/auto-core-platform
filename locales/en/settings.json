@@ -1017,7 +1017,15 @@
       "updateNameFailed": "Failed to update bay name",
       "updateStatusFailed": "Failed to update bay status",
       "sortOrderUpdated": "Bay sort order updated",
-      "updateSortOrderFailed": "Failed to update bay sort order"
+      "updateSortOrderFailed": "Failed to update bay sort order",
+      "impactFailed": "Could not check bookings"
+    },
+    "deactivate": {
+      "title": "Deactivate bay?",
+      "description_one": "{{count}} open order on {{name}}. Reschedule first?",
+      "description_other": "{{count}} open orders on {{name}}. Reschedule first?",
+      "plannerLink": "Open planner",
+      "confirm": "Deactivate anyway"
     }
   },
   "team": {
@@ -1051,7 +1059,6 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
-
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."

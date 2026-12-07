@@ -36,7 +36,12 @@ export type CapacityOrderRow = {
   carriedOverFrom: string | null;
 };
 
-export type CapacityBayInput = { id: string; name: string; sortOrder: number };
+export type CapacityBayInput = {
+  id: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+};
 export type CapacityDayInput = { date: string; hours: EffectiveHours };
 
 /** An active workshop order as read by the service (tenant- and site-filtered). */
@@ -117,6 +122,7 @@ export function buildCapacityBays(input: {
     id: bay.id,
     name: bay.name,
     sortOrder: bay.sortOrder,
+    isActive: bay.isActive,
     days: input.days.map(({ date }) =>
       buildCapacityCell({
         date,

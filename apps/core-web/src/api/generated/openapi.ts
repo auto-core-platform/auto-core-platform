@@ -5773,6 +5773,22 @@ export interface paths {
         patch: operations["BayController_update"];
         trace?: never;
     };
+    "/api/bays/{id}/deactivation-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BayController_getDeactivationImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/permissions": {
         parameters: {
             query?: never;
@@ -10879,6 +10895,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
         };
         PlannerHolidayDto: {
             /** @example 2026-10-26 */
@@ -11035,6 +11052,7 @@ export interface components {
             id: string;
             name: string;
             sortOrder: number;
+            isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         WorkshopCapacityWeekDto: {
@@ -15173,6 +15191,10 @@ export interface components {
         BaysListResponseDto: {
             data: components["schemas"]["BayResponseDto"][];
             meta: components["schemas"]["BaysListMetaDto"];
+        };
+        BayDeactivationImpactDto: {
+            /** @description Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row */
+            openOrders: number;
         };
         CreateBayDto: {
             name: string;
@@ -29348,6 +29370,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    BayController_getDeactivationImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BayDeactivationImpactDto"];
+                };
             };
         };
     };

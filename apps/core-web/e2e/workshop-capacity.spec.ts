@@ -227,6 +227,25 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
+  for (const width of [1280, 375]) {
+    test(`AUT-2136: WHEN a bay is inactive but still has orders THEN it keeps its own row marked inaktiv at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+        const week = buildWeek('2026-10-12', false)
+        week.bays = week.bays.map((bay) => ({ ...bay, isActive: bay.name !== 'Bay 3' }))
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(week) })
+      })
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
+      await expect(page.getByRole('link', { name: /WO-DEMO-301/ })).toBeVisible()
+      await testInfo.attach(`capacity-inactive-bay-row-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('shows no unassigned row when every order has a bay', async ({ page }, testInfo) => {
     await setupCapacityRoutes(page, [], false)
     const corePage = new AutoCorePage(page, C.page.title)

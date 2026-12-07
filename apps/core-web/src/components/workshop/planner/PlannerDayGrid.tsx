@@ -5,10 +5,11 @@ import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import { buildDayWindow } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
+import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
 type PlannerDayGridProps = {
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   date: string
   timezone: string
   slots: PlannerSlot[]
@@ -175,6 +176,7 @@ export function PlannerDayGrid({
   const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow)
   const rows = bays.map((bay) => ({
     ...bay,
+    label: plannerBayLabel(bay, t('planner.grid.inactiveBay')),
     bookings: positionedBookings.filter(({ booking }) => booking.bayId === bay.id),
   }))
 
@@ -183,7 +185,7 @@ export function PlannerDayGrid({
       <div className="space-y-3">
         {rows.map((bay) => (
           <div key={bay.id} className="rounded-lg border border-border bg-muted/50 p-3">
-            <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
+            <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
                 <DayBookingLanes bookings={bay.bookings} />
@@ -219,7 +221,7 @@ export function PlannerDayGrid({
         {rows.map((bay) => (
           <React.Fragment key={bay.id}>
             <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
-              {bay.name}
+              {bay.label}
             </div>
             <div className="relative col-start-2 col-end-[-1] border-b border-border">
               <div className="absolute inset-0 grid" style={{ gridTemplateColumns: slotColumns }}>

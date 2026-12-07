@@ -440,7 +440,8 @@
       "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
-      "moreOrders_other": "Show {{count}} more orders on {{date}}"
+      "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "inactiveBay": "inactive"
     },
     "page": {
       "title": "Workshop Planner",
@@ -898,7 +899,8 @@
       "bay": "Bay",
       "today": "Today",
       "unassigned": "No bay",
-      "dayBooked": "{{hours}} booked"
+      "dayBooked": "{{hours}} booked",
+      "inactiveBay": "inactive"
     },
     "cell": {
       "closed": "Closed",

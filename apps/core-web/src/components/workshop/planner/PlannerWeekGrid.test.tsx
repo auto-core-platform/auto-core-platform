@@ -82,4 +82,28 @@ describe('PlannerWeekGrid', () => {
     fireEvent.click(within(today).getByRole('button'))
     expect(onDayClick).toHaveBeenCalledTimes(1)
   })
+
+  it('AUT-2136: WHEN a bay is inactive THEN it keeps its own row marked inaktiv with its booking', () => {
+    render(
+      <MemoryRouter>
+        <PlannerWeekGrid
+          bays={[
+            { id: 'bay-1', name: 'Bühne 1', isActive: false },
+            { id: 'bay-2', name: 'Bühne 2', isActive: true },
+          ]}
+          dates={['2026-08-21']}
+          timezone="Europe/Vienna"
+          openings={[{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }]}
+          holidays={[]}
+          bookings={[{ ...plannerBooking('0001', '08:00', '09:00'), bayId: 'bay-1' }]}
+          onDayClick={() => undefined}
+          onShowDay={() => undefined}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Bühne 1 (inaktiv)')).toBeInTheDocument()
+    expect(screen.getByText('Bühne 2')).toBeInTheDocument()
+    expect(within(screen.getByTestId('planner-week-slot-bay-1__2026-08-21')).getByTestId('planner-booking-0001')).toBeInTheDocument()
+  })
 })

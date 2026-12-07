@@ -10,13 +10,14 @@ import {
 } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
+import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 
 type PlannerWeekGridProps = {
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   dates: string[]
   timezone: string
   openings: WorkshopOpeningHour[]
@@ -155,7 +156,7 @@ export function PlannerWeekGrid({
         {bays.map((bay) => (
           <Fragment key={bay.id}>
             <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
-              {bay.name}
+              {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
             </div>
             {days.map(({ date, hours, isPast, from, to, startIso }) => {
               const dayBookings = bookings.filter(

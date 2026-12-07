@@ -19,6 +19,7 @@ import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
 import type { TFunction } from 'i18next'
 import type { components } from '@/api/generated/openapi'
+import type { PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -62,7 +63,7 @@ type WorkshopPlannerPageViewProps = {
   shiftAnchor: (days: number) => void
   pendingMoves: ReadonlySet<string>
   isLoading: boolean
-  bays: Array<{ id: string; name: string }>
+  bays: PlannerBayLike[]
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
