@@ -7,7 +7,9 @@ import {
   Body,
   Param,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LaborService } from './labor.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
@@ -44,6 +46,7 @@ import {
 } from './labor-search-query.js';
 
 @ApiTags('labor')
+@UseGuards(PermissionGuard)
 @Controller('labor')
 export class LaborController {
   constructor(

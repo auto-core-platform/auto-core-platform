@@ -180,12 +180,15 @@ function StorageLocationsTab() {
 // ─── Revenue Groups Section ────────────────────────────────────────────────
 function RevenueGroupsSection() {
     const { data: groups, isLoading } = useRevenueGroups()
+    const access = useAccess()
 
     return (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
-            <div className="flex justify-end mb-6 max-sm:flex-wrap max-sm:gap-3">
-                <AddRevenueGroupDialog />
-            </div>
+            {can(access, 'finance.revenue_group.create') ? (
+                <div className="flex justify-end mb-6 max-sm:flex-wrap max-sm:gap-3">
+                    <AddRevenueGroupDialog />
+                </div>
+            ) : null}
             {isLoading ? (
                 <SettingsTabLoadingState className="py-12" />
             ) : (

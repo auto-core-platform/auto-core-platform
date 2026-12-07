@@ -1,3 +1,4 @@
+import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { toast } from 'sonner'
 import { parseDiscountValue } from '@/lib/discount'
 import { formatInvoiceNumber } from '@/lib/format'
@@ -140,10 +141,21 @@ export function computeUpdatedLineDiscountValue(
 
 export async function executeCreateDraftInvoice(
   orderId: string,
-  createDraftInvoice: { mutateAsync: (id: string) => Promise<Invoice & { invoices?: unknown[] }> },
+  createDraftInvoice: {
+    mutateAsync: (
+      input: string | { orderId: string; estimateOverrideReason?: string },
+    ) => Promise<Invoice & { invoices?: unknown[] }>
+  },
+  estimateGate?: {
+    reason?: string
+    /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
+    onNotApproved: (estimateNumber: string) => void
+  },
 ): Promise<string | null> {
   try {
-    const invoice = await createDraftInvoice.mutateAsync(orderId)
+    const invoice = await createDraftInvoice.mutateAsync(
+      estimateGate?.reason ? { orderId, estimateOverrideReason: estimateGate.reason } : orderId,
+    )
     toast.success(
       i18n.t('checkout.toast.draftInvoiceCreated', {
         ns: 'workshop',
@@ -156,6 +168,11 @@ export async function executeCreateDraftInvoice(
     }
     return invoice.id
   } catch (error: unknown) {
+    const estimateNumber = estimateGate ? estimateNotApprovedNumber(error) : null
+    if (estimateGate && estimateNumber !== null) {
+      estimateGate.onNotApproved(estimateNumber)
+      return null
+    }
     toast.error(
       getErrorMessage(error, i18n.t('checkout.toast.draftInvoiceFailed', { ns: 'workshop' })),
     )

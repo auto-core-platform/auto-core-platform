@@ -13,6 +13,7 @@ describe('TyreStorageController mechanic access', () => {
     'findOne',
     'inspect',
     'resolve',
+    'prepareList',
     'tickPreparation',
     'untickPreparation',
   ] as const)('permits mechanics to %s', (method) => {
@@ -21,7 +22,7 @@ describe('TyreStorageController mechanic access', () => {
     ).toBe(true);
   });
 
-  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'updateSettings', 'prepareList'] as const)(
+  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'updateSettings'] as const)(
     'keeps %s restricted to office sessions',
     (method) => {
       expect(

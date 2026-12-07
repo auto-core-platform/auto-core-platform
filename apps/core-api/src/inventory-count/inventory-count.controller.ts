@@ -16,10 +16,14 @@ import {
 } from '@nestjs/swagger';
 import {
   AddInventoryCountLinesDto,
+  CompleteInventoryCountDto,
   CreateInventoryCountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
-import { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import {
+  InventoryCountPostingPreviewDto,
+  InventoryCountResponseDto,
+} from './dto/inventory-count-response.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { InventoryCountService } from './inventory-count.service.js';
 
@@ -96,8 +100,17 @@ export class InventoryCountController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete counting (COUNTING to COMPLETED)' })
   @ApiOkResponse({ type: InventoryCountResponseDto })
-  complete(@Param('id') id: string) {
-    return this.service.complete(id);
+  complete(@Param('id') id: string, @Body() dto: CompleteInventoryCountDto) {
+    return this.service.complete(id, dto);
+  }
+
+  @Get(':id/posting-preview')
+  @ApiOperation({
+    summary: 'Preview what posting would book now (read-only)',
+  })
+  @ApiOkResponse({ type: InventoryCountPostingPreviewDto })
+  postingPreview(@Param('id') id: string) {
+    return this.service.postingPreview(id);
   }
 
   @Post(':id/post')
