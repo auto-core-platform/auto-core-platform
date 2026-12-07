@@ -15389,6 +15389,13 @@ export interface components {
             /** @description autoscan InstallationId for scanner entries. */
             installationId?: string;
         };
+        CompleteInventoryCountDto: {
+            /**
+             * @description Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused.
+             * @default false
+             */
+            uncountedAsZero: boolean;
+        };
         PlatformTenantResponseDto: {
             /** Format: uuid */
             id: string;
@@ -29748,7 +29755,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

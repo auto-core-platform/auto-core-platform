@@ -1466,6 +1466,12 @@
         "blockedLines"
       ]
     },
+    "INVENTORY_COUNT_UNCOUNTED_LINES": {
+      "public": true,
+      "params": [
+        "uncountedCount"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
-import { differingLineCount, parseBlockedLines, totalDifferenceValue } from './inventory-count-logic'
+import { differingLineCount, parseBlockedLines, totalDifferenceValue, uncountedLineCount } from './inventory-count-logic'
 
 type PostDialogProps = {
   count: InventoryCount
@@ -63,6 +63,11 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost }: 
             })}
           </p>
         )}
+        {blocked.length === 0 && uncountedLineCount(count.lines) > 0 ? (
+          <p className="text-sm text-destructive" data-testid="inventory-count-post-uncounted">
+            {t('inventory:inventoryCounts.post.uncounted', { count: uncountedLineCount(count.lines) })}
+          </p>
+        ) : null}
         <DialogFooter className="max-sm:gap-2">
           <Button variant="outline" className="max-sm:min-h-11" onClick={() => close(false)}>
             {blocked.length > 0 ? t('common:actions.close') : t('common:actions.cancel')}

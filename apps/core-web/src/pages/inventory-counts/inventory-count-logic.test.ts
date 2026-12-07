@@ -13,6 +13,7 @@ import {
   lineDifferenceValue,
   parseBlockedLines,
   totalDifferenceValue,
+  uncountedLineCount,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -100,6 +101,14 @@ describe('canEnterCounts', () => {
     expect(canEnterCounts('COUNTING', accessOf('SALES'))).toBe(true)
     expect(canEnterCounts('COMPLETED', accessOf('SALES'))).toBe(false)
     expect(canEnterCounts('COUNTING', accessOf('TECH'))).toBe(false)
+  })
+})
+
+describe('uncountedLineCount', () => {
+  it('counts lines without a counted quantity; a counted 0 is counted', () => {
+    expect(uncountedLineCount([])).toBe(0)
+    expect(uncountedLineCount([line({ countedQty: '0' }), line({ countedQty: '4' })])).toBe(0)
+    expect(uncountedLineCount([line({ countedQty: null }), line({ countedQty: '0' }), line({ countedQty: null })])).toBe(2)
   })
 })
 
