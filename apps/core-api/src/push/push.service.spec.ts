@@ -120,40 +120,43 @@ describe('PushService', () => {
     });
   });
 
-  it('gives a mechanic the estimate-decided push on the first registration, without overriding a choice (AUT-2212)', async () => {
-    const { service, prisma, tenantContext } = setup();
-    tenantContext.getAuthenticatedUser.mockReturnValue({
-      userId: 'uid-1',
-      role: 'TECH',
-    });
-    prisma.pushDevice.upsert.mockResolvedValue(device);
-
-    await service.registerDevice({ token: 't', platform: 'TABLET' } as never);
-
-    expect(prisma.pushPreference.createMany).toHaveBeenCalledWith({
-      data: [
+  it.each([
+    [
+      'TECH',
+      [
         {
           tenant_id: 'tenant-1',
           user_id: 'user-1',
           enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
         },
       ],
-      skipDuplicates: true,
-    });
-  });
+    ],
+    ['ADMIN', null],
+  ])(
+    'registration as %s creates the default opt-in row only for mechanics (AUT-2212)',
+    async (role, expectedRows) => {
+      const { service, prisma, tenantContext } = setup();
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'uid-1',
+        role,
+      });
+      prisma.pushDevice.upsert.mockResolvedValue(device);
 
-  it('does not opt office roles in when they register a device', async () => {
-    const { service, prisma, tenantContext } = setup();
-    tenantContext.getAuthenticatedUser.mockReturnValue({
-      userId: 'uid-1',
-      role: 'ADMIN',
-    });
-    prisma.pushDevice.upsert.mockResolvedValue(device);
+      await service.registerDevice({
+        token: 't',
+        platform: 'DESKTOP',
+      } as never);
 
-    await service.registerDevice({ token: 't', platform: 'DESKTOP' } as never);
-
-    expect(prisma.pushPreference.createMany).not.toHaveBeenCalled();
-  });
+      if (expectedRows) {
+        expect(prisma.pushPreference.createMany).toHaveBeenCalledWith({
+          data: expectedRows,
+          skipDuplicates: true,
+        });
+      } else {
+        expect(prisma.pushPreference.createMany).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("revokes only the caller's own device, and answers 404 for anything else", async () => {
     const { service, prisma } = setup();

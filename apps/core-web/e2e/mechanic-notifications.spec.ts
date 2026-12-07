@@ -42,7 +42,9 @@ test.describe('Mechanic notifications (AUT-2212)', () => {
     await new AutoCorePage(page, '').navigate('/mechanic/queue');
 
     const bell = page.getByRole('button', { name: deWorkshop.mechanic.queue.notifications });
+    await expect(bell).toBeVisible();
     expect((await bell.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    await testInfo.attach('mechanic-notifications-entry-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     await bell.click();
 
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -58,7 +60,7 @@ test.describe('Mechanic notifications (AUT-2212)', () => {
     await testInfo.attach('mechanic-notifications-toggled-off-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('empty state: no device registered shows the inactive explanation', async ({ page }, testInfo) => {
+  test('empty state: no events chosen yet, so every box is unchecked', async ({ page }, testInfo) => {
     await mockMechanicShell(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) =>
       route.fulfill(json({ enabledEvents: [], quietStartMin: null, quietEndMin: null })),
@@ -68,6 +70,7 @@ test.describe('Mechanic notifications (AUT-2212)', () => {
 
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByText(t.device.title)).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_TASK_WAITING_CUSTOMER.label) })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).not.toBeChecked();
     await testInfo.attach('mechanic-notifications-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });

@@ -18,15 +18,11 @@ type Handler = { controller: { prototype: object }; method: string };
 const NAV_ENDPOINTS: Record<string, Handler[]> = {
   'my-tasks': [{ controller: MechanicController, method: 'getQueue' }],
   punch: [{ controller: HrController, method: 'clock' }],
-  'tyre-prepare': [
-    { controller: TyreStorageController, method: 'prepareList' },
-  ],
+  'tyre-prepare': [{ controller: TyreStorageController, method: 'prepareList' }],
 };
 
 function isOpenToMechanics({ controller, method }: Handler): boolean {
-  const handler = (controller.prototype as Record<string, () => unknown>)[
-    method
-  ];
+  const handler = (controller.prototype as Record<string, () => unknown>)[method];
   const guards = [
     ...((Reflect.getMetadata(GUARDS_METADATA, controller) as unknown[]) ?? []),
     ...((Reflect.getMetadata(GUARDS_METADATA, handler) as unknown[]) ?? []),
@@ -41,10 +37,7 @@ function isOpenToMechanics({ controller, method }: Handler): boolean {
 describe('mechanic navigation endpoints are open to mechanic-mode sessions (AUT-2089)', () => {
   it('covers every entry id of MechanicPhoneNav', () => {
     const source = readFileSync(
-      new URL(
-        '../../../core-web/src/components/navigation/MechanicPhoneNav.tsx',
-        import.meta.url,
-      ),
+      new URL('../../../core-web/src/components/navigation/MechanicPhoneNav.tsx', import.meta.url),
       'utf8',
     );
     const ids = [...source.matchAll(/\bid: '([a-z-]+)'/g)]
@@ -53,30 +46,18 @@ describe('mechanic navigation endpoints are open to mechanic-mode sessions (AUT-
     expect(ids.sort()).toEqual(Object.keys(NAV_ENDPOINTS).sort());
   });
 
-  it.each(Object.entries(NAV_ENDPOINTS))(
-    'nav entry %s loads without 403',
-    (_id, handlers) => {
-      for (const handler of handlers) {
-        expect([handler.method, isOpenToMechanics(handler)]).toEqual([
-          handler.method,
-          true,
-        ]);
-      }
-    },
-  );
+  it.each(Object.entries(NAV_ENDPOINTS))('nav entry %s loads without 403', (_id, handlers) => {
+    for (const handler of handlers) {
+      expect([handler.method, isOpenToMechanics(handler)]).toEqual([handler.method, true]);
+    }
+  });
 });
 
-describe('mechanic notifications page endpoints are open to mechanic-mode sessions (AUT-2212)', () => {
-  it.each([
-    'listDevices',
-    'registerDevice',
-    'getPreferences',
-    'updatePreferences',
-    'sendTest',
-  ])('push endpoint %s loads without 403', (method) => {
-    expect([
-      method,
-      isOpenToMechanics({ controller: PushController, method }),
-    ]).toEqual([method, true]);
-  });
+describe('mechanic notifications endpoints are open to mechanic-mode sessions (AUT-2212)', () => {
+  it.each(['listDevices', 'registerDevice', 'revokeDevice', 'getPreferences', 'updatePreferences', 'sendTest'])(
+    'push endpoint %s loads without 403',
+    (method) => {
+      expect([method, isOpenToMechanics({ controller: PushController, method })]).toEqual([method, true]);
+    },
+  );
 });
