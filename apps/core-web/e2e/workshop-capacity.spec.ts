@@ -229,6 +229,13 @@ test.describe('Workshop capacity week board', () => {
 
   for (const width of [1280, 375]) {
     test(`AUT-2136: WHEN a bay is inactive but still has orders THEN it keeps its own row marked inaktiv at ${width}px`, async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          errors.push(message.text())
+        }
+      })
       await page.setViewportSize({ width, height: 812 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
         const week = buildWeek('2026-10-12', false)
@@ -239,6 +246,9 @@ test.describe('Workshop capacity week board', () => {
 
       await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
       await expect(page.getByRole('link', { name: /WO-DEMO-301/ })).toBeVisible()
+      // The inactive bay offers no capacity: no free-hours status in its row.
+      await expect(page.getByRole('row').filter({ hasText: 'Bay 3 (inaktiv)' }).getByText(/frei/)).toHaveCount(0)
+      expect(errors).toEqual([])
       await testInfo.attach(`capacity-inactive-bay-row-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',

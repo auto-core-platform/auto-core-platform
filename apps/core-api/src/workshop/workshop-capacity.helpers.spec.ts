@@ -115,6 +115,32 @@ describe('workshop-capacity.helpers', () => {
   });
 
   describe('buildCapacityBays', () => {
+    it('AUT-2136: gives a deactivated bay no capacity, never overbooked, but keeps its orders', () => {
+      const [inactive] = buildCapacityBays({
+        bays: [{ ...bays[0], isActive: false }],
+        days: [monday],
+        orders: [
+          row({
+            orderId: 'o-1',
+            bayId: 'bay-1',
+            localDate: '2026-10-12',
+            plannedLaborHours: new Prisma.Decimal('5'),
+          }),
+        ],
+      });
+
+      expect(inactive.isActive).toBe(false);
+      expect(inactive.days[0]).toMatchObject({
+        capacityHours: 0,
+        bookedHours: 5,
+        freeHours: 0,
+        isOverbooked: false,
+      });
+      expect(inactive.days[0].orders.map((order) => order.orderId)).toEqual([
+        'o-1',
+      ]);
+    });
+
     it('sums planned labor hours per bay and day and reports free hours', () => {
       const [bay1] = buildCapacityBays({
         bays,

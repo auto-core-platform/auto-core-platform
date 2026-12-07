@@ -5,6 +5,18 @@ import { DE_SETTINGS } from './helpers/de-settings'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay, createMockListResponse } from './utils/mock-factories'
 
+/** Page errors and console errors of the flow (network 4xx/5xx are asserted separately where mocked on purpose). */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      errors.push(message.text())
+    }
+  })
+  return errors
+}
+
 const json = (body: unknown, status = 200) => ({
   status,
   contentType: 'application/json',
@@ -52,6 +64,7 @@ for (const width of [1280, 375]) {
     test.use({ viewport: { width, height: 812 } })
 
     test('WHEN a bay with open orders is deactivated THEN a confirmation shows the count and a planner link and nothing is saved before confirming', async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
       const calls = await mockBaySettings(page, { openOrders: 3 })
       await openDeactivate(page)
 
@@ -69,6 +82,7 @@ for (const width of [1280, 375]) {
 
       await dialog.getByRole('button', { name: DE_SETTINGS.bays.deactivate.confirm }).click()
       await expect.poll(() => calls).toEqual(['PATCH {"isActive":false}'])
+      expect(errors).toEqual([])
     })
 
     test('WHEN the confirmation is cancelled THEN the bay stays active', async ({ page }) => {
@@ -89,11 +103,16 @@ for (const width of [1280, 375]) {
     })
 
     test('WHEN the booking check fails THEN an error toast shows and the bay is not deactivated', async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
       const calls = await mockBaySettings(page, 'fail')
       await openDeactivate(page)
 
-      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      const toast = page.locator('[data-sonner-toast][data-type="error"]')
+      await expect(toast).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
       expect(calls).toEqual([])
+      // Only the deliberately mocked 500 may surface as a console error.
+      expect(errors.filter((message) => !message.includes('500'))).toEqual([])
       await testInfo.attach(`bay-deactivate-check-failed-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -118,52 +137,68 @@ test.describe('AUT-2136 planner keeps bookings on a deactivated bay', () => {
     vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-123UA' },
   }
 
+  async function openPlanner(page: Page, mode: 'day' | 'week') {
+    const openings = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+      weekday,
+      isClosed: false,
+      openTime: '07:30',
+      closeTime: '17:00',
+    }))
+    const planner = {
+      timezone: 'Europe/Vienna',
+      slotMinutes: 60,
+      range: { from: '2026-12-06T23:00:00.000Z', to: '2026-12-07T23:00:00.000Z' },
+      bays: [
+        { id: bayTwo.id, name: bayTwo.name, sortOrder: 2, isActive: true },
+        { id: bayOne.id, name: bayOne.name, sortOrder: 1, isActive: false },
+      ],
+      openings,
+      holidays: [],
+      employeesAway: [],
+      bookings: [booking],
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+      route.fulfill(
+        json({
+          timezone: planner.timezone,
+          slotMinutes: 60,
+          holidayCountryIso: 'AT',
+          holidaySubdivisionCode: null,
+          openingHours: openings,
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill(json(planner)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill(json({ mechanics: [], bays: planner.bays })),
+    )
+    await page.addInitScript((view) => {
+      window.localStorage.setItem('workshop-planner-view', view)
+      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+    }, mode)
+    await new AutoCorePage(page, DE_WORKSHOP.planner.page.title).navigate('/workshop/planner?date=2026-12-07')
+  }
+
   for (const mode of ['day', 'week'] as const) {
     for (const width of [1280, 375]) {
-      test(`WHEN the bay is inactive THEN WO-2026-0001 stays visible on its own row in the ${mode} view at ${width}px`, async ({ page }, testInfo) => {
+      test(`WHEN the bay is inactive THEN WO-2026-0001 stays visible on its own row in the ${mode} view at ${width}px and its empty slots take no booking`, async ({ page }, testInfo) => {
+        const errors = collectBrowserErrors(page)
         await page.setViewportSize({ width, height: 812 })
-        const openings = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
-          weekday,
-          isClosed: false,
-          openTime: '07:30',
-          closeTime: '17:00',
-        }))
-        const planner = {
-          timezone: 'Europe/Vienna',
-          slotMinutes: 60,
-          range: { from: '2026-12-06T23:00:00.000Z', to: '2026-12-07T23:00:00.000Z' },
-          bays: [
-            { id: bayTwo.id, name: bayTwo.name, sortOrder: 2, isActive: true },
-            { id: bayOne.id, name: bayOne.name, sortOrder: 1, isActive: false },
-          ],
-          openings,
-          holidays: [],
-          employeesAway: [],
-          bookings: [booking],
-        }
-        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
-          route.fulfill(
-            json({
-              timezone: planner.timezone,
-              slotMinutes: 60,
-              holidayCountryIso: 'AT',
-              holidaySubdivisionCode: null,
-              openingHours: openings,
-            }),
-          ),
-        )
-        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill(json(planner)))
-        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
-          route.fulfill(json({ mechanics: [], bays: planner.bays })),
-        )
-        await page.addInitScript((view) => {
-          window.localStorage.setItem('workshop-planner-view', view)
-          window.localStorage.setItem('acp:sidebar-collapsed', 'true')
-        }, mode)
-        await new AutoCorePage(page, DE_WORKSHOP.planner.page.title).navigate('/workshop/planner?date=2026-12-07')
+        await openPlanner(page, mode)
 
         await expect(page.getByText('Bühne 1 (inaktiv)')).toBeVisible()
         await expect(page.getByTestId('planner-booking-wo-1')).toBeVisible()
+        const inactiveSlots =
+          mode === 'day'
+            ? page.locator(`[data-testid^="planner-slot-${bayOne.id}__"]`)
+            : page.locator(`[data-testid^="planner-week-slot-${bayOne.id}__"] button[aria-label]`)
+        await expect(inactiveSlots.first()).toBeDisabled()
+        const activeSlots =
+          mode === 'day'
+            ? page.locator(`[data-testid^="planner-slot-${bayTwo.id}__"]`)
+            : page.locator(`[data-testid^="planner-week-slot-${bayTwo.id}__"] button[aria-label]`)
+        await expect(activeSlots.first()).toBeEnabled()
+        expect(errors).toEqual([])
         await testInfo.attach(`planner-inactive-bay-row-${mode}-de-${width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -171,4 +206,37 @@ test.describe('AUT-2136 planner keeps bookings on a deactivated bay', () => {
       })
     }
   }
+
+  test('WHEN WO-2026-0001 is dragged from the inactive bay to Bühne 2 THEN the reschedule carries the new bayId', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/wo-1'
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), (route) =>
+      route.fulfill(json({ id: 'wo-1', status: 'SCHEDULED' })),
+    )
+    await openPlanner(page, 'day')
+
+    const card = page.getByTestId('planner-booking-wo-1')
+    const target = page.getByTestId(`planner-slot-${bayTwo.id}__2026-12-07T09:30:00.000Z`)
+    const [sourceBox, targetBox] = await Promise.all([card.boundingBox(), target.boundingBox()])
+    if (!sourceBox || !targetBox) throw new Error('Expected visible planner elements')
+
+    const patch = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+    )
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+
+    expect((await patch).postDataJSON()).toMatchObject({
+      bayId: bayTwo.id,
+      scheduledStartAt: '2026-12-07T09:30:00.000Z',
+    })
+    expect(errors).toEqual([])
+    await testInfo.attach('planner-inactive-bay-rescheduled-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

@@ -254,7 +254,7 @@ describe('WorkshopCapacityPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('AUT-2136: WHEN a bay is inactive THEN its row stays, marked inaktiv, and is not offered in the free slot search', () => {
+  it('AUT-2136: WHEN a bay is inactive THEN its row stays, marked inaktiv, without free-hours status', () => {
     const [bay1, bay2] = buildBays()
     mockCapacity({ data: buildWeek([{ ...bay1, isActive: false }, bay2]) })
     renderPage()
@@ -263,6 +263,9 @@ describe('WorkshopCapacityPage', () => {
       'Bay 1 (inaktiv)',
       'Bay 2',
     ])
+    const inactiveRow = screen.getByRole('rowheader', { name: 'Bay 1 (inaktiv)' }).closest('tr')!
+    expect(inactiveRow.querySelector('[role="meter"]')).toBeNull()
+    expect(inactiveRow).not.toHaveTextContent(/frei/)
   })
 
   it('hides the unassigned row when every order has a bay', () => {

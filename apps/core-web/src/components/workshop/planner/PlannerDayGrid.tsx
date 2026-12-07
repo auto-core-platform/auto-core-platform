@@ -133,17 +133,20 @@ function DroppableSlot({
   bayId,
   slot,
   isPast,
+  isInactiveBay,
   onSlotClick,
 }: {
   bayId: string
   slot: PlannerSlot
   isPast: boolean
+  /** Deactivated bay: no new bookings and no drops. */
+  isInactiveBay: boolean
   onSlotClick: (bayId: string, startIso: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const startIso = slot.start.toISOString()
   const droppableId = slotDroppableId(bayId, startIso)
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast })
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
 
   return (
     <button
@@ -151,9 +154,9 @@ function DroppableSlot({
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      disabled={isPast}
+      disabled={isPast || isInactiveBay}
       className={`h-full border-r border-border transition-colors disabled:cursor-not-allowed ${
-        isPast ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
+        isPast || isInactiveBay ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
       aria-label={isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })}
@@ -231,6 +234,7 @@ export function PlannerDayGrid({
                     bayId={bay.id}
                     slot={slot}
                     isPast={isPastPlannerSlot(slot.start, now)}
+                    isInactiveBay={bay.isActive === false}
                     onSlotClick={onSlotClick}
                   />
                 ))}

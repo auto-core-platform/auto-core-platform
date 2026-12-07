@@ -421,6 +421,12 @@ describe('Workshop capacity week (e2e)', () => {
     ]);
     const retired = week.bays[2].days[0].orders.map((o) => o.orderNumber);
     expect(retired).toEqual(['WO-CAP-6']);
+    // A retired bay offers no capacity: nothing free, never overbooked.
+    expect(week.bays[2].days[0]).toMatchObject({
+      capacityHours: 0,
+      freeHours: 0,
+      isOverbooked: false,
+    });
   });
 
   it('sums labor hours per bay and day and reports the free hours left', async () => {

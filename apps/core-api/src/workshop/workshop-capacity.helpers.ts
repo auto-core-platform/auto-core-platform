@@ -123,15 +123,17 @@ export function buildCapacityBays(input: {
     name: bay.name,
     sortOrder: bay.sortOrder,
     isActive: bay.isActive,
-    days: input.days.map(({ date }) =>
-      buildCapacityCell({
+    days: input.days.map(({ date }) => {
+      const cell = buildCapacityCell({
         date,
-        capacity: capacityByDate.get(date) ?? ZERO,
+        // A deactivated bay has no bookable capacity: it only keeps its orders visible.
+        capacity: bay.isActive ? (capacityByDate.get(date) ?? ZERO) : ZERO,
         orders: [...(ordersByCell.get(cellKey(bay.id, date)) ?? [])].sort(
           compareOrders,
         ),
-      }),
-    ),
+      });
+      return bay.isActive ? cell : { ...cell, isOverbooked: false };
+    }),
   }));
 }
 
