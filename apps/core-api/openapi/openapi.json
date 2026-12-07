@@ -6038,6 +6038,61 @@
         ]
       }
     },
+    "/api/finance/dunning/proposal": {
+      "get": {
+        "operationId": "DunningProposalController_proposal",
+        "parameters": [
+          {
+            "name": "excludeCustomerIds",
+            "required": false,
+            "in": "query",
+            "description": "Customers deselected in the proposal (comma separated).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "excludeInvoiceIds",
+            "required": false,
+            "in": "query",
+            "description": "Invoices deselected in the proposal (comma separated).",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -33685,6 +33740,146 @@
         },
         "required": [
           "levels"
+        ]
+      },
+      "DunningProposalPositionDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "YYYY-MM-DD (Europe/Vienna)."
+          },
+          "daysOverdue": {
+            "type": "number"
+          },
+          "level": {
+            "type": "number",
+            "description": "Level of this position."
+          },
+          "outstanding": {
+            "type": "string",
+            "description": "Decimal string, EUR."
+          },
+          "fee": {
+            "type": "string",
+            "description": "Proposal value only: no VAT, never part of outstanding."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "invoiceDate",
+          "dueDate",
+          "daysOverdue",
+          "level",
+          "outstanding",
+          "fee"
+        ]
+      },
+      "DunningProposalNoticeDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number",
+            "description": "Highest position level."
+          },
+          "outstandingTotal": {
+            "type": "string"
+          },
+          "feeTotal": {
+            "type": "string",
+            "description": "Position fees plus the notice fee; shown apart."
+          },
+          "hasCredit": {
+            "type": "boolean",
+            "description": "Customer has an overpayment (no offsetting)."
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningProposalPositionDto"
+            }
+          }
+        },
+        "required": [
+          "customerId",
+          "customerName",
+          "customerType",
+          "level",
+          "outstandingTotal",
+          "feeTotal",
+          "hasCredit",
+          "positions"
+        ]
+      },
+      "DunningPaymentTermMissingDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerId"
+        ]
+      },
+      "DunningProposalDto": {
+        "type": "object",
+        "properties": {
+          "referenceDay": {
+            "type": "string",
+            "description": "Reference day, YYYY-MM-DD (Europe/Vienna)."
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningProposalNoticeDto"
+            }
+          },
+          "paymentTermMissing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningPaymentTermMissingDto"
+            }
+          }
+        },
+        "required": [
+          "referenceDay",
+          "legalEntityId",
+          "notices",
+          "paymentTermMissing"
         ]
       },
       "ReceivableBucket": {
