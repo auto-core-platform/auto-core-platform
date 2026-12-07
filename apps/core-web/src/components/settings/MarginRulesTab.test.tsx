@@ -282,6 +282,25 @@ describe('MarginRulesTab', () => {
     expect(createMutation.mutateAsync).not.toHaveBeenCalled()
   })
 
+  it('clears the markup field error once the RRP preference is ticked and then saves', async () => {
+    createMutation.mutateAsync.mockResolvedValue({})
+    renderTab()
+    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'UVP-Regel' } })
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+    expect(await screen.findByText(deSettings.marginRules.form.markupRequired)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText(deSettings.marginRules.form.useSupplierRrp))
+    expect(screen.queryByText(deSettings.marginRules.form.markupRequired)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+    await waitFor(() =>
+      expect(createMutation.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ markup_percent: null, use_supplier_rrp: true }),
+      ),
+    )
+  })
+
   it('shows error when markup_percent < 0 on submit', async () => {
     renderTab()
 

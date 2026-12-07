@@ -1,0 +1,48 @@
+/**
+ * AUT-867 / ADR-0034 rollout 2: seeds `TenantRole` system roles, assignments and owner/demo flags from the
+ * legacy `TenantMember.role`. Idempotent: a tenant is recorded as completed and skipped on every later run,
+ * and members already touched by an authorization writer are never overwritten. Authorization is unchanged.
+ *
+ * Production runs only after explicit approval; run on QA first.
+ *
+ * Usage (from repository root):
+ *   npm run db:backfill:shadow-roles --workspace=core-api
+ *   npm run db:backfill:shadow-roles --workspace=core-api -- --tenant=<tenant-id>
+ */
+import 'dotenv/config';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { backfillShadowRoles } from '../src/permissions/shadow-backfill.js';
+import { isDirectRun } from './is-direct-run.mjs';
+
+export function parseShadowBackfillArgv(argv: string[]): { tenantId?: string } {
+  const flags = argv.slice(2);
+  const unknown = flags.find((flag) => !flag.startsWith('--tenant='));
+  if (unknown) {
+    throw new Error(
+      `Unknown argument ${unknown}. Usage: --tenant=<tenant-id> (optional)`,
+    );
+  }
+  const tenantId = flags[0]?.slice('--tenant='.length);
+  return tenantId ? { tenantId } : {};
+}
+
+async function main(): Promise<void> {
+  const db = new SystemPrismaService();
+  await db.onModuleInit();
+  try {
+    const summary = await backfillShadowRoles(
+      db,
+      parseShadowBackfillArgv(process.argv),
+    );
+    console.log(JSON.stringify(summary));
+  } finally {
+    await db.onModuleDestroy();
+  }
+}
+
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

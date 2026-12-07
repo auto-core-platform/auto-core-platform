@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -21,6 +21,8 @@ export type EntityActionConfirmRequest = {
   cancelLabel?: string
   destructive?: boolean
   onConfirm: () => void
+  /** A ready-made element (the estimate question of AUT-2023) shown as it is, in place of the confirm dialog. */
+  element?: ReactElement
 }
 
 type ConfirmListener = (request: EntityActionConfirmRequest | null) => void
@@ -58,6 +60,7 @@ export function EntityActionConfirmHost() {
   }
 
   return (
+    pending?.element ?? (
     <AlertDialog
       open={Boolean(pending)}
       onOpenChange={(open) => {
@@ -92,5 +95,6 @@ export function EntityActionConfirmHost() {
         </AlertDialogContent>
       ) : null}
     </AlertDialog>
+    )
   )
 }

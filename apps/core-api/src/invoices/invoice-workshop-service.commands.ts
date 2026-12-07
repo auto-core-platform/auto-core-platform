@@ -31,12 +31,18 @@ export type InvoicesServiceDeps = {
 export async function createWorkshopDraftInvoice(
   deps: InvoicesServiceDeps,
   orderId: string,
+  estimateOverrideReason?: string,
 ) {
   assertRequiredStringId(orderId, 'Workshop order ID');
   const { tenantId, siteId } = await resolveWorkshopInvoiceDraftScope(deps);
-  return executeCreateDraftInvoice(deps.prisma, tenantId, siteId, {
-    workshopOrderId: orderId,
-  });
+  const authUser = deps.tenantContext.getAuthenticatedUser?.();
+  return executeCreateDraftInvoice(
+    deps.prisma,
+    tenantId,
+    siteId,
+    { workshopOrderId: orderId, estimateOverrideReason },
+    { userId: authUser?.userId, email: authUser?.email, role: authUser?.role },
+  );
 }
 
 export async function issueTenantInvoice(
@@ -97,8 +103,12 @@ export class InvoicesService {
     private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
-  createDraftInvoice(orderId: string) {
-    return createWorkshopDraftInvoice(this.deps(), orderId);
+  createDraftInvoice(orderId: string, estimateOverrideReason?: string) {
+    return createWorkshopDraftInvoice(
+      this.deps(),
+      orderId,
+      estimateOverrideReason,
+    );
   }
 
   issueInvoice(targetInvoiceId: string, override?: CustomerBlockOverrideDto) {
