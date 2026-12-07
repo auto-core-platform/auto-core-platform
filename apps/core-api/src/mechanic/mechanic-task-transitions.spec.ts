@@ -5,6 +5,7 @@ import {
   WorkshopOrderStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import type { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import {
   closeLaborEntryAndTransitionTask,
@@ -18,6 +19,9 @@ describe('mechanic-task-transitions', () => {
   const tenantId = 'tenant-1';
   const taskId = 'task-1';
   const mechanicId = 'tech-1';
+  const mockStore = {
+    appendInTx: jest.fn().mockResolvedValue(null),
+  };
 
   describe('pauseReasonToTaskStatus', () => {
     it('maps WAITING_PARTS to WAITING_PARTS', () => {
@@ -156,30 +160,65 @@ describe('mechanic-task-transitions', () => {
   });
 
   describe('ensureOrderInProgress', () => {
-    it('updates parent order status to IN_PROGRESS', async () => {
-      const mockTx = {
+    function txWith(
+      order: { status: WorkshopOrderStatus; site_id: string } | null,
+      count = 1,
+    ) {
+      return {
         workshopOrder: {
-          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findFirst: jest.fn().mockResolvedValue(order),
+          updateMany: jest.fn().mockResolvedValue({ count }),
         },
       } as unknown as Prisma.TransactionClient;
+    }
 
-      await ensureOrderInProgress(mockTx, tenantId, 'order-1');
+    it('moves the order to IN_PROGRESS and emits a status event', async () => {
+      const store = { appendInTx: jest.fn().mockResolvedValue(null) };
+      const mockTx = txWith({
+        status: WorkshopOrderStatus.INTAKE,
+        site_id: 'site-1',
+      });
+
+      await ensureOrderInProgress(mockTx, store, tenantId, 'order-1');
+
       expect(mockTx.workshopOrder.updateMany).toHaveBeenCalledWith({
         where: {
           id: 'order-1',
           tenant_id: tenantId,
-          NOT: {
-            status: {
-              in: [
-                WorkshopOrderStatus.IN_PROGRESS,
-                WorkshopOrderStatus.COMPLETED,
-                WorkshopOrderStatus.INVOICED,
-              ],
-            },
-          },
+          status: WorkshopOrderStatus.INTAKE,
         },
         data: { status: WorkshopOrderStatus.IN_PROGRESS },
       });
+      expect(store.appendInTx).toHaveBeenCalledWith(
+        mockTx,
+        expect.objectContaining({
+          eventType: 'workshop_order.status_changed.v1',
+          entityId: 'order-1',
+          payload: { from_status: 'INTAKE', to_status: 'IN_PROGRESS' },
+        }),
+      );
+    });
+
+    it('emits nothing when the order is already past the start', async () => {
+      const store = { appendInTx: jest.fn() };
+      const mockTx = txWith(null);
+
+      await ensureOrderInProgress(mockTx, store, tenantId, 'order-1');
+
+      expect(mockTx.workshopOrder.updateMany).not.toHaveBeenCalled();
+      expect(store.appendInTx).not.toHaveBeenCalled();
+    });
+
+    it('emits nothing when another request moved the order first', async () => {
+      const store = { appendInTx: jest.fn() };
+      const mockTx = txWith(
+        { status: WorkshopOrderStatus.INTAKE, site_id: 'site-1' },
+        0,
+      );
+
+      await ensureOrderInProgress(mockTx, store, tenantId, 'order-1');
+
+      expect(store.appendInTx).not.toHaveBeenCalled();
     });
   });
 
@@ -211,6 +250,7 @@ describe('mechanic-task-transitions', () => {
       const attempt = completeLaborAndTask(
         mockTx,
         { completeStockPrep: jest.fn() } as unknown as VehicleLedgerService,
+        mockStore,
         {
           tenantId,
           siteId: 'site-1',
@@ -266,7 +306,7 @@ describe('mechanic-task-transitions', () => {
         completeStockPrep: jest.fn().mockResolvedValue(undefined),
       } as unknown as VehicleLedgerService;
 
-      await completeLaborAndTask(mockTx, mockVehicleLedger, {
+      await completeLaborAndTask(mockTx, mockVehicleLedger, mockStore, {
         tenantId,
         siteId: 'site-1',
         taskId,
@@ -322,7 +362,7 @@ describe('mechanic-task-transitions', () => {
         completeStockPrep: jest.fn().mockResolvedValue(undefined),
       } as unknown as VehicleLedgerService;
 
-      await completeLaborAndTask(mockTx, mockVehicleLedger, {
+      await completeLaborAndTask(mockTx, mockVehicleLedger, mockStore, {
         tenantId,
         siteId: 'site-1',
         taskId,

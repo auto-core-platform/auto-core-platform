@@ -1,3 +1,4 @@
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -42,6 +43,10 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue({
+      status: 'INTAKE',
+      site_id: 'site-1',
+    });
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
@@ -64,6 +69,9 @@ describe('MechanicExecutionService', () => {
       }),
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
+      asFake<DomainEventStoreService>({
+        appendInTx: jest.fn().mockResolvedValue(null),
+      }),
     );
     (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
       userId: 'user-1',
@@ -1534,15 +1542,17 @@ describe('MechanicExecutionService', () => {
           name: 'Ölfilter Continental',
           retail_price: new Prisma.Decimal('12.50'),
         });
-        (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue({
-          id: 'line-2',
-          type: WorkshopLineItemType.PART,
-          catalog_item_id: 'cat-1',
-          item_no: 'OF-1013-CON',
-          description: 'Ölfilter Continental',
-          quantity: new Prisma.Decimal(2),
-          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
-        });
+        (mockPrisma.workshopTaskLineItem.create as jest.Mock).mockResolvedValue(
+          {
+            id: 'line-2',
+            type: WorkshopLineItemType.PART,
+            catalog_item_id: 'cat-1',
+            item_no: 'OF-1013-CON',
+            description: 'Ölfilter Continental',
+            quantity: new Prisma.Decimal(2),
+            part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+          },
+        );
         (mockPrisma.inventoryStock.findMany as jest.Mock).mockResolvedValue(
           freeStock > 0
             ? [
@@ -1555,7 +1565,9 @@ describe('MechanicExecutionService', () => {
               ]
             : [],
         );
-        (mockPrisma.catalogItemDefaultLocation.findMany as jest.Mock).mockResolvedValue([]);
+        (
+          mockPrisma.catalogItemDefaultLocation.findMany as jest.Mock
+        ).mockResolvedValue([]);
         (mockPrisma.partsReservation.create as jest.Mock).mockImplementation(
           ({ data }: { data: Record<string, unknown> }) =>
             Promise.resolve({ id: 'reservation-1', ...data }),
@@ -1586,7 +1598,10 @@ describe('MechanicExecutionService', () => {
         });
         const where = (mockPrisma.inventoryStock.findMany as jest.Mock).mock
           .calls[0][0].where;
-        expect(where).toMatchObject({ tenant_id: TENANT_ID, site_id: 'site-1' });
+        expect(where).toMatchObject({
+          tenant_id: TENANT_ID,
+          site_id: 'site-1',
+        });
       });
 
       it('keeps the line a Fehlmenge with no partial booking when stock is short', async () => {

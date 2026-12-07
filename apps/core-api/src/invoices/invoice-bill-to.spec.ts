@@ -323,6 +323,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
           tenantId: 'tenant-1',
           invoiceId: 'inv-1',
           snapshotCommit: snapshotCommit as never,
+          domainEventStore: { appendInTx: jest.fn() },
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(snapshotCommit.prepareV2Snapshot).not.toHaveBeenCalled();

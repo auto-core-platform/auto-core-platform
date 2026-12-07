@@ -1,3 +1,4 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
   Injectable,
@@ -83,6 +84,7 @@ export class WorkshopOrderCompletionService {
     private readonly vehicleLedger: VehicleLedgerService,
     private readonly readyEmail: WorkshopOrderReadyEmailService,
     private readonly wakeUps: NotificationCloudTasksService,
+    private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
   async buildExecutionContext(): Promise<Record<string, unknown>> {
@@ -194,6 +196,7 @@ export class WorkshopOrderCompletionService {
                 siteId: expectedSiteId,
                 orderId: ord,
                 nextOrderStatus: next,
+                domainEventStore: this.domainEventStore,
               },
               parsed.notify_customer
                 ? async (trx, tid, sid, oid) => {

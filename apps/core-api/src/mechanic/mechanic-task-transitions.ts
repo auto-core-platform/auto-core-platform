@@ -1,3 +1,5 @@
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import { ConflictException } from '@nestjs/common';
 import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import {
@@ -160,10 +162,11 @@ export async function startLaborAndTransitionTask(
  */
 export async function ensureOrderInProgress(
   tx: Prisma.TransactionClient,
+  domainEventStore: DomainEventStoreService,
   tenantId: string,
   orderId: string,
 ): Promise<void> {
-  await tx.workshopOrder.updateMany({
+  const order = await tx.workshopOrder.findFirst({
     where: {
       id: orderId,
       tenant_id: tenantId,
@@ -177,8 +180,24 @@ export async function ensureOrderInProgress(
         },
       },
     },
+    select: { status: true, site_id: true },
+  });
+  if (!order) {
+    return;
+  }
+  const moved = await tx.workshopOrder.updateMany({
+    where: { id: orderId, tenant_id: tenantId, status: order.status },
     data: { status: WorkshopOrderStatus.IN_PROGRESS },
   });
+  if (moved.count > 0 && order.site_id) {
+    await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+      tenantId,
+      siteId: order.site_id,
+      orderId,
+      fromStatus: order.status,
+      toStatus: WorkshopOrderStatus.IN_PROGRESS,
+    });
+  }
 }
 
 export interface CompleteLaborAndTaskParams {
@@ -203,6 +222,7 @@ export interface CompleteLaborAndTaskParams {
 export async function completeLaborAndTask(
   tx: Prisma.TransactionClient,
   vehicleLedger: VehicleLedgerService,
+  domainEventStore: DomainEventStoreService,
   params: CompleteLaborAndTaskParams,
 ): Promise<void> {
   const { tenantId, taskId, orderId, openEntryId, allOtherTasksDone } = params;
@@ -295,6 +315,13 @@ export async function completeLaborAndTask(
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
     if (completed.count > 0) {
+      await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+        tenantId,
+        siteId: params.siteId,
+        orderId,
+        fromStatus: WorkshopOrderStatus.IN_PROGRESS,
+        toStatus: WorkshopOrderStatus.COMPLETED,
+      });
       await vehicleLedger.completeStockPrep(
         tx,
         tenantId,

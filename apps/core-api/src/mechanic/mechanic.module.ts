@@ -1,3 +1,4 @@
+import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
@@ -33,6 +34,7 @@ import { RateLimitStore } from './rate-limit/rate-limit.store.js';
     WorkshopModule,
     MechanicMcpModule,
     InventoryModule,
+    DomainEventStoreModule,
   ],
   controllers: [MechanicController],
   providers: [

@@ -61,6 +61,7 @@ function buildServices(existing: unknown, activeSiteId = 'site-1') {
       }),
     },
     partsRequisitionService: { releaseReservation: jest.fn() },
+    domainEventStore: { appendInTx: jest.fn().mockResolvedValue(null) },
   } as any;
   return { services, prisma, tx, updatedOrder };
 }
@@ -195,6 +196,39 @@ describe('executeUpdateOrder', () => {
       data: expect.objectContaining({ bay_id: 'bay-2' }),
     });
     expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+    expect(services.domainEventStore.appendInTx).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        eventType: 'workshop_order.rescheduled.v1',
+        entityId: 'wo-1',
+        payload: {
+          previous: { bay_id: 'bay-1', start_at: null, end_at: null },
+          current: {
+            bay_id: 'bay-2',
+            start_at: '2026-10-20T08:00:00.000Z',
+            end_at: '2026-10-20T10:00:00.000Z',
+          },
+        },
+      }),
+    );
+  });
+
+  it('emits no reschedule event when only the mechanic changes', async () => {
+    const { services } = buildServices({
+      ...persistedOrder,
+      scheduled_start_at: new Date('2026-10-20T08:00:00Z'),
+      scheduled_end_at: new Date('2026-10-20T10:00:00Z'),
+    });
+    services.scheduleService.rescheduleOrder.mockResolvedValue({
+      bayId: 'bay-1',
+      mechanicId: 'm-1',
+      start: new Date('2026-10-20T08:00:00Z'),
+      end: new Date('2026-10-20T10:00:00Z'),
+    });
+
+    await executeUpdateOrder(services, 'wo-1', { mechanicId: 'm-1' });
+
+    expect(services.domainEventStore.appendInTx).not.toHaveBeenCalled();
   });
 
   it('rejects a stale expected site before writing anything', async () => {

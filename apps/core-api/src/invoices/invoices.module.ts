@@ -1,3 +1,4 @@
+import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { Module } from '@nestjs/common';
 import { InvoicesController } from './invoices.controller.js';
 import { InvoicesService } from './invoices.service.js';
@@ -11,7 +12,13 @@ import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-pro
 import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule, DocumentBrandingModule, AuditModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    DocumentBrandingModule,
+    AuditModule,
+    DomainEventStoreModule,
+  ],
   controllers: [InvoicesController],
   providers: [
     InvoicesService,

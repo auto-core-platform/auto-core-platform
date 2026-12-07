@@ -1,3 +1,4 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -76,6 +77,7 @@ export class MechanicExecutionService {
     private readonly wakeUps: NotificationCloudTasksService,
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
+    private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
   /**
@@ -284,7 +286,12 @@ export class MechanicExecutionService {
       });
 
       // Ensure the parent order is IN_PROGRESS when work begins.
-      await ensureOrderInProgress(tx, tenantId, task.workshop_order_id);
+      await ensureOrderInProgress(
+        tx,
+        this.domainEventStore,
+        tenantId,
+        task.workshop_order_id,
+      );
     });
 
     this.emitTaskUpdated(tenantId, taskId);
@@ -431,7 +438,12 @@ export class MechanicExecutionService {
       });
 
       // Ensure the parent order is IN_PROGRESS.
-      await ensureOrderInProgress(tx, tenantId, targetTask.workshop_order_id);
+      await ensureOrderInProgress(
+        tx,
+        this.domainEventStore,
+        tenantId,
+        targetTask.workshop_order_id,
+      );
       return waitingRows;
     });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
@@ -561,22 +573,27 @@ export class MechanicExecutionService {
 
     const queuedOutboxId = await this.prisma.$transaction(async (tx) => {
       let outboxId: string | null = null;
-      await completeLaborAndTask(tx, this.vehicleLedger, {
-        tenantId,
-        siteId: task.workshop_order.site_id ?? '',
-        taskId,
-        orderId,
-        openEntryId: openEntry?.id ?? null,
-        allOtherTasksDone,
-        onOrderCompleted: async (t, ten, siteId, oid) => {
-          outboxId = await this.readyEmail.onOrderCompletedInTx(t, {
-            tenantId: ten,
-            siteId,
-            orderId: oid,
-            occurredAt: new Date(),
-          });
+      await completeLaborAndTask(
+        tx,
+        this.vehicleLedger,
+        this.domainEventStore,
+        {
+          tenantId,
+          siteId: task.workshop_order.site_id ?? '',
+          taskId,
+          orderId,
+          openEntryId: openEntry?.id ?? null,
+          allOtherTasksDone,
+          onOrderCompleted: async (t, ten, siteId, oid) => {
+            outboxId = await this.readyEmail.onOrderCompletedInTx(t, {
+              tenantId: ten,
+              siteId,
+              orderId: oid,
+              occurredAt: new Date(),
+            });
+          },
         },
-      });
+      );
       return outboxId;
     });
     if (queuedOutboxId) {
