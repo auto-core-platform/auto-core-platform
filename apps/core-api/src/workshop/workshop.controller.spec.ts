@@ -12,6 +12,7 @@ import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
+import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopInvoiceService } from './workshop-invoice.service.js';
@@ -305,6 +306,7 @@ describe('WorkshopHolidayController', () => {
       controllers: [WorkshopHolidayController],
       providers: [
         { provide: WorkshopHolidayService, useValue: mockHolidayService },
+        { provide: WorkshopCalendarImpactService, useValue: {} },
       ],
     }).compile();
 
