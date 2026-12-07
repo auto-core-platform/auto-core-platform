@@ -1,16 +1,16 @@
-import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
-import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
 import {
   type PlannerBooking,
   useCreateWorkshopOrder,
   useWorkshopResources,
-  useWorkshopSearch,
 } from '@/api/workshop'
+import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
+import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -43,8 +43,6 @@ import type { components } from '@/api/generated/openapi'
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
-
-type ExistingVehicle = Vehicle & { customer: Customer | null }
 
 export type PlannerCreatePrefill = {
   bayId: string
@@ -82,7 +80,7 @@ export function PlannerCreateSheet({
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [selectedVehicle, setSelectedVehicle] = useState<ExistingVehicle | null>(null)
+  const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
   const [bayId, setBayId] = useState('')
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
@@ -117,9 +115,7 @@ export function PlannerCreateSheet({
     onOpenChange(nextOpen)
   }
 
-  const { data: searchData, isLoading: searchLoading } = useWorkshopSearch(debouncedSearch)
-  const vehicles =
-    (searchData as WorkshopSearchResponse | undefined)?.data?.vehicles ?? []
+  const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
 
   const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
   const effectiveHours = startDate
@@ -242,32 +238,12 @@ export function PlannerCreateSheet({
               placeholder={t('planner.createSheet.searchPlaceholder')}
             />
             {searchLoading && <p className="text-xs text-muted-foreground">{t('planner.createSheet.searching')}</p>}
-            {vehicles.length > 0 && (
-              <ul className="rounded-md border border-border divide-y max-h-40 overflow-y-auto">
-                {vehicles.map((vehicle) => (
-                  <li key={vehicle.id}>
-                    <button
-                      type="button"
-                      className={`w-full px-3 py-2 text-left text-sm hover:bg-muted/50 ${
-                        selectedVehicle?.id === vehicle.id ? 'bg-muted' : ''
-                      }`}
-                      onClick={() => setSelectedVehicle(vehicle as ExistingVehicle)}
-                    >
-                      <span className="font-medium">
-                        {formatVehicleLabel(vehicle)}
-                      </span>
-                      {vehicle.plate && (
-                        <span className="text-muted-foreground"> · {vehicle.plate}</span>
-                      )}
-                      {vehicle.customer && (
-                        <span className="block text-xs text-muted-foreground">
-                          {vehicle.customer.first_name} {vehicle.customer.last_name}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            {showResults && (
+              <PlannerSearchResultList
+                results={searchResults}
+                selectedId={selectedVehicle?.id}
+                onSelect={setSelectedVehicle}
+              />
             )}
           </div>
 
