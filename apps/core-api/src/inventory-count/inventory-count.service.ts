@@ -24,7 +24,10 @@ import type {
   RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
-import type { InventoryCountResponseDto } from './dto/inventory-count-response.dto.js';
+import type {
+  InventoryCountPostingPreviewDto,
+  InventoryCountResponseDto,
+} from './dto/inventory-count-response.dto.js';
 import {
   markCounterFinished,
   recordCountEntry,
@@ -353,6 +356,16 @@ export class InventoryCountService {
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
         completed_at: new Date(),
       });
+      // Lines sent back but not recounted lose the mark, so the reviewer can ask for them again.
+      await tx.inventoryCountLine.updateMany({
+        where: {
+          count_id: id,
+          tenant_id: access.tenantId,
+          site_id: access.siteId,
+          recount_requested: true,
+        },
+        data: { recount_requested: false },
+      });
       await this.auditCount(tx, id, 'inventory_count.complete', {
         uncountedAsZeroCount: uncounted.length,
       });
@@ -457,7 +470,21 @@ export class InventoryCountService {
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);
     }
-    return serializeInventoryCount(count);
+    const states = await this.posting.lineStates(
+      access,
+      id,
+      count.status,
+      count.count_number,
+    );
+    return serializeInventoryCount(count, undefined, states);
+  }
+
+  async postingPreview(id: string): Promise<InventoryCountPostingPreviewDto> {
+    const preview = await this.posting.preview(await this.access(), id);
+    return {
+      positionCount: preview.positionCount,
+      totalValue: preview.totalValue.toString(),
+    };
   }
 
   private async requireStatus(

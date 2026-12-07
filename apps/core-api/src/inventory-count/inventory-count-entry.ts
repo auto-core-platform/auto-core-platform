@@ -72,7 +72,7 @@ export async function recordZeroEntries(
       tenant_id: access.tenantId,
       site_id: access.siteId,
     },
-    data: { counted_qty: new Prisma.Decimal(0) },
+    data: { counted_qty: new Prisma.Decimal(0), recount_requested: false },
   });
 }
 

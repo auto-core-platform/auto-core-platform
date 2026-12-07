@@ -305,6 +305,7 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   'InventoryCountController.cancel': op('stock.count', BACK_OFFICE, 'site'),
   'InventoryCountController.complete': op('stock.adjust', ADMINS, 'site'),
   'InventoryCountController.requestRecount': op('stock.adjust', ADMINS, 'site'),
+  'InventoryCountController.postingPreview': op('stock.adjust', ADMINS, 'site'),
   'InventoryCountController.post': op('stock.adjust', ADMINS, 'site', [
     'fiscal_lock',
   ]),

@@ -294,6 +294,8 @@
       "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
       "emptyLines": "Keine Positionen.",
       "expected": "Soll",
+      "onHandAtCount": "Bestand beim Zählen",
+      "movedSinceOpen": "{{delta}} seit Öffnen",
       "hidden": "Verborgen",
       "counted": "Gezählt",
       "difference": "Differenz",
@@ -353,6 +355,7 @@
       "openFailed": "Inventur konnte nicht geöffnet werden.",
       "completeFailed": "Inventur konnte nicht abgeschlossen werden.",
       "postFailed": "Inventur konnte nicht gebucht werden.",
+      "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht abgebrochen werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
       "recountFailed": "Nachzählung fehlgeschlagen."
@@ -535,7 +538,29 @@
       "disposedAt": "Entsorgt am: {{value}}",
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
-      "eventTimeline": "Ereignisverlauf"
+      "eventTimeline": "Ereignisverlauf",
+      "recorded": {
+        "title": "Erfasste Satzdaten",
+        "source": "Aus Einlagerung/Import, nicht gemessen",
+        "count": "Anzahl",
+        "rim": "Felge",
+        "brandModel": "Marke / Modell",
+        "dimension": "Dimension",
+        "dot": "DOT",
+        "tread": "Profiltiefe",
+        "condition": "Zustand",
+        "treadLevel": {
+          "URGENT": "Dringend",
+          "RECOMMENDED": "Knapp"
+        },
+        "treadValue": "{{position}}: {{value}} mm",
+        "dotReplace": "Austausch empfohlen"
+      },
+      "rimType": {
+        "NONE": "Ohne Felge",
+        "STEEL": "Stahl",
+        "ALLOY": "Alu"
+      }
     },
     "printTag": {
       "number": "Nr.: {{value}}",

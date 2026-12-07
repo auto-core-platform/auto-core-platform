@@ -31,6 +31,8 @@ type CountBody = {
     id: string;
     sku: string;
     expectedQtySnapshot: string | null;
+    onHandAtCount: string | null;
+    bookingDifference: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
     recountRequested: boolean;
@@ -256,6 +258,73 @@ describe('Inventory count (e2e)', () => {
     await act(completed.id, 'post', 200);
 
     await expectSingleMinusTwoPosting('11');
+  });
+
+  async function preview(
+    id: string,
+    expected: number,
+    authorization = `Bearer ${adminToken}`,
+  ) {
+    return http()
+      .get(`/api/inventory-counts/${id}/posting-preview`)
+      .set('Authorization', authorization)
+      .expect(expected);
+  }
+
+  it('AUT-2112: a receipt after opening is counted: difference 0 and nothing to post, before and after posting', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await receive(2);
+    await enter(created.id, opened.lines[0].id, 12);
+    const completed = await act(created.id, 'complete', 200);
+
+    expect(completed.lines[0]).toMatchObject({
+      expectedQtySnapshot: '10',
+      onHandAtCount: '12',
+      bookingDifference: '0',
+    });
+    const before = await preview(created.id, 200);
+    expect(before.body).toEqual({ positionCount: 0, totalValue: '0' });
+
+    const posted = await act(created.id, 'post', 200);
+
+    expect(posted.lines[0]).toMatchObject({
+      onHandAtCount: '12',
+      bookingDifference: '0',
+    });
+    expect(await countAdjustments()).toHaveLength(0);
+  });
+
+  it('AUT-2112: preview and posted line show the booked difference and write nothing', async () => {
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    await preview(created.id, 409);
+    await receive(2);
+    await enter(created.id, opened.lines[0].id, 8);
+    const completed = await act(created.id, 'complete', 200);
+
+    expect(completed.lines[0].bookingDifference).toBe('-4');
+    const before = await preview(created.id, 200);
+    expect(before.body).toEqual({ positionCount: 1, totalValue: '-18' });
+    expect(await countAdjustments()).toHaveLength(0);
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('12');
+
+    const posted = await act(created.id, 'post', 200);
+
+    expect(posted.lines[0].bookingDifference).toBe('-4');
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-4');
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('8');
+  });
+
+  it('AUT-2112: the preview is stock.adjust only', async () => {
+    const completed = await countedAndCompleted(8);
+    const sales = await memberBearer(TenantMemberRole.SALES);
+
+    await preview(completed.id, 403, sales);
   });
 
   it('scenario 3: a recount keeps both entries and the line shows the latest', async () => {
@@ -623,7 +692,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
-  it('answers 404 and changes nothing for a count of another site on open, cancel, complete and post', async () => {
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post and preview', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -659,6 +728,7 @@ describe('Inventory count (e2e)', () => {
     await act(foreign[0].id, 'cancel', 404);
     await act(foreign[1].id, 'complete', 404);
     await act(foreign[2].id, 'post', 404);
+    await preview(foreign[2].id, 404);
 
     const after = await tenantPrisma.inventoryCount.findMany({
       where: { site_id: otherSite.id },
@@ -811,6 +881,19 @@ describe('Inventory count (e2e)', () => {
     await act(completed.id, 'complete', 200);
     await act(completed.id, 'post', 200);
     expect((await stockRow()).quantity_on_hand.toString()).toBe('6');
+  });
+
+  it('AUT-2115: completing again clears a recount mark that was not worked off, so the line can be sent back again', async () => {
+    const completed = await countedAndCompleted(25);
+    const lineId = completed.lines[0].id;
+    await recount(completed.id, [lineId]);
+
+    const again = await act(completed.id, 'complete', 200);
+
+    expect(again.status).toBe('COMPLETED');
+    expect(again.lines[0].recountRequested).toBe(false);
+    const second = await recount(completed.id, [lineId]);
+    expect(second.lines[0].recountRequested).toBe(true);
   });
 
   it('AUT-2115: recount is refused unless the count is COMPLETED, for foreign lines and for non-adjust roles', async () => {

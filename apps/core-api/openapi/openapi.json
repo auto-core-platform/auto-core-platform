@@ -20002,6 +20002,37 @@
         ]
       }
     },
+    "/api/inventory-counts/{id}/posting-preview": {
+      "get": {
+        "operationId": "InventoryCountController_postingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountPostingPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview what posting would book now (read-only)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/inventory-counts/{id}/post": {
       "post": {
         "operationId": "InventoryCountController_post",
@@ -51583,6 +51614,16 @@
             "type": "string",
             "nullable": true
           },
+          "onHandAtCount": {
+            "type": "string",
+            "nullable": true,
+            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+          },
+          "bookingDifference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
+          },
           "entries": {
             "type": "array",
             "items": {
@@ -51827,6 +51868,23 @@
         },
         "required": [
           "lineIds"
+        ]
+      },
+      "InventoryCountPostingPreviewDto": {
+        "type": "object",
+        "properties": {
+          "positionCount": {
+            "type": "number",
+            "description": "Lines posting would book an adjustment for."
+          },
+          "totalValue": {
+            "type": "string",
+            "description": "Value of those differences at cost price."
+          }
+        },
+        "required": [
+          "positionCount",
+          "totalValue"
         ]
       },
       "PlatformTenantResponseDto": {
@@ -54552,6 +54610,14 @@
                 "$ref": "#/components/schemas/TyreMeasurementResponseDto"
               }
             ]
+          },
+          "recordedEvaluation": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TyreEvaluationResponseDto"
+            },
+            "description": "Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement."
           },
           "nextWorkshopOrder": {
             "nullable": true,

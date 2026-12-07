@@ -446,7 +446,14 @@
       "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
-      "moreOrders_other": "Show {{count}} more orders on {{date}}"
+      "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "awayLabel": "Away",
+      "mechanicAway": "Away",
+      "affected_one": "{{count}} order affected",
+      "affected_other": "{{count}} orders affected",
+      "filterAffected": "Affected only",
+      "filterAll": "Show all",
+      "awayRegion": "Absences"
     },
     "page": {
       "title": "Workshop Planner",

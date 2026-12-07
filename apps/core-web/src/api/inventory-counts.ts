@@ -9,12 +9,14 @@ export const inventoryCountKeys = {
   all: ['inventory-counts'] as const,
   list: () => [...inventoryCountKeys.all, 'list'] as const,
   detail: (countId: string) => [...inventoryCountKeys.all, 'detail', countId] as const,
+  postingPreview: (countId: string) => [...inventoryCountKeys.all, 'posting-preview', countId] as const,
 } as const
 
 export type InventoryCount = components['schemas']['InventoryCountResponseDto']
 export type InventoryCountLine = components['schemas']['InventoryCountLineResponseDto']
 export type InventoryCountEntry = components['schemas']['InventoryCountEntryResponseDto']
 export type CreateInventoryCountPayload = components['schemas']['CreateInventoryCountDto']
+export type InventoryCountPostingPreview = components['schemas']['InventoryCountPostingPreviewDto']
 export type InventoryCountStatus = InventoryCount['status']
 export type InventoryCountScope = InventoryCount['scope']
 
@@ -51,6 +53,21 @@ export function inventoryCountDetailQueryOptions(countId: string) {
 
 export function useInventoryCount(countId: string) {
   return useQuery({ ...inventoryCountDetailQueryOptions(countId), enabled: Boolean(countId) })
+}
+
+/** What posting would book right now (server plan, read-only); fetched fresh each time the post dialog opens. */
+export function useInventoryCountPostingPreview(countId: string, enabled: boolean) {
+  return useQuery<InventoryCountPostingPreview>({
+    queryKey: inventoryCountKeys.postingPreview(countId),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/posting-preview`)
+      if (!response.ok) throw new Error(i18n.t('inventory:inventoryCounts.errors.postPreviewFailed'))
+      return (await response.json()) as InventoryCountPostingPreview
+    },
+  })
 }
 
 async function settle(queryClient: ReturnType<typeof useQueryClient>, count: InventoryCount) {

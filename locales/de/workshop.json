@@ -446,7 +446,14 @@
       "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
-      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen"
+      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "awayLabel": "Abwesend",
+      "mechanicAway": "Abwesend",
+      "affected_one": "{{count}} Auftrag betroffen",
+      "affected_other": "{{count}} Aufträge betroffen",
+      "filterAffected": "Nur betroffene",
+      "filterAll": "Alle anzeigen",
+      "awayRegion": "Abwesenheiten"
     },
     "page": {
       "title": "Werkstattplaner",
