@@ -162,7 +162,7 @@ const FieldPickerTrigger = React.forwardRef<HTMLButtonElement, FieldPickerTrigge
         className={cn(
           'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-sm',
           'ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-          'disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11',
+          'disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 pointer-coarse:min-h-11',
           className,
         )}
       >
@@ -200,7 +200,7 @@ const BadgePickerTrigger = React.forwardRef<HTMLButtonElement, BadgePickerTrigge
         className={cn(
           'inline-flex items-start rounded-md border-0 bg-transparent p-0',
           'min-h-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          'disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11',
+          'disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11 pointer-coarse:min-h-11',
           className,
         )}
       >
