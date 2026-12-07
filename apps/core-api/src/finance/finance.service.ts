@@ -246,14 +246,15 @@ export class FinanceService {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const { lock_date, ...rest } = data;
+    const { lock_date: rawLockDate, ...rest } = data;
+    // One calendar day (yyyy-MM-dd) drives both the rules and the stored value.
+    const lock_date =
+      typeof rawLockDate === 'string' ? rawLockDate.slice(0, 10) : rawLockDate;
     const updateData: Prisma.FinanceSettingsUpdateInput = {
       ...rest,
       ...(lock_date !== undefined && {
         lock_date:
-          lock_date === null
-            ? null
-            : new Date(`${lock_date.slice(0, 10)}T00:00:00.000Z`),
+          lock_date === null ? null : new Date(`${lock_date}T00:00:00.000Z`),
       }),
     };
 

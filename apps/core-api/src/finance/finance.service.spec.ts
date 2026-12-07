@@ -471,6 +471,7 @@ describe('FinanceService.updateSettings', () => {
     it.each([
       { label: 'a future date', next: '2026-12-31' },
       { label: 'today in the site time zone', next: '2026-12-07' },
+      { label: 'today as an offset timestamp', next: '2026-12-07T00:30:00+01:00' },
     ])('rejects $label with 422 FISCAL_LOCK_DATE_MUST_BE_PAST', async ({ next }) => {
       const { tx, service } = buildService();
       await expect(service.updateSettings({ lock_date: next })).rejects.toMatchObject({
@@ -507,21 +508,25 @@ describe('FinanceService.updateSettings', () => {
       expect(tx.financeSettings.update).not.toHaveBeenCalled();
     });
 
-    it.each([
-      { label: 'a transaction dated today', date: new Date('2026-12-06T23:30:00.000Z') },
-      { label: 'the day after the lock date', date: new Date('2026-12-01T00:00:00.000Z') },
-    ])('keeps $label postable with lock_date 2026-11-30', async ({ date }) => {
+    function buildValidateService(lockDate: Date) {
       const prisma = {
         financeSettings: {
-          findFirst: jest.fn().mockResolvedValue({
-            lock_date: new Date('2026-11-30T00:00:00.000Z'),
-          }),
+          findFirst: jest.fn().mockResolvedValue({ lock_date: lockDate }),
         },
       } as unknown as PrismaService;
       const tenantContext = {
         getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
       } as unknown as TenantContextService;
-      const service = new FinanceService(prisma, tenantContext, {} as SiteContextService);
+      return new FinanceService(prisma, tenantContext, {} as SiteContextService);
+    }
+
+    it.each([
+      { label: 'a transaction dated today', date: new Date('2026-12-06T23:30:00.000Z') },
+      { label: 'the day after the lock date', date: new Date('2026-12-01T00:00:00.000Z') },
+      { label: 'noon the day after the lock date', date: new Date('2026-12-01T12:00:00.000Z') },
+      { label: 'the lock day evening (already 1 December in Vienna)', date: new Date('2026-11-30T23:30:00.000Z') },
+    ])('keeps $label postable with lock_date 2026-11-30', async ({ date }) => {
+      const service = buildValidateService(new Date('2026-11-30T00:00:00.000Z'));
       await expect(service.validateTransactionDate(date)).resolves.toBeUndefined();
     });
 
@@ -530,37 +535,10 @@ describe('FinanceService.updateSettings', () => {
       '2026-11-30T10:00:00.000Z',
       '2026-11-30T12:00:00.000Z',
     ])('blocks %s on the lock day with FISCAL_PERIOD_LOCKED (AUT-2225)', async (iso) => {
-      const prisma = {
-        financeSettings: {
-          findFirst: jest.fn().mockResolvedValue({
-            lock_date: new Date('2026-11-30T00:00:00.000Z'),
-          }),
-        },
-      } as unknown as PrismaService;
-      const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      } as unknown as TenantContextService;
-      const service = new FinanceService(prisma, tenantContext, {} as SiteContextService);
+      const service = buildValidateService(new Date('2026-11-30T00:00:00.000Z'));
       await expect(service.validateTransactionDate(new Date(iso))).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
       });
-    });
-
-    it('keeps 2026-11-30T23:30Z postable (1 December in Vienna)', async () => {
-      const prisma = {
-        financeSettings: {
-          findFirst: jest.fn().mockResolvedValue({
-            lock_date: new Date('2026-11-30T00:00:00.000Z'),
-          }),
-        },
-      } as unknown as PrismaService;
-      const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      } as unknown as TenantContextService;
-      const service = new FinanceService(prisma, tenantContext, {} as SiteContextService);
-      await expect(
-        service.validateTransactionDate(new Date('2026-11-30T23:30:00.000Z')),
-      ).resolves.toBeUndefined();
     });
 
     it('stores a timestamp lock_date as start of day UTC of that calendar day', async () => {
@@ -573,25 +551,6 @@ describe('FinanceService.updateSettings', () => {
           }),
         }),
       );
-    });
-
-    it('still blocks a transaction on the lock date itself', async () => {
-      const prisma = {
-        financeSettings: {
-          findFirst: jest.fn().mockResolvedValue({
-            lock_date: new Date('2026-11-30T00:00:00.000Z'),
-          }),
-        },
-      } as unknown as PrismaService;
-      const tenantContext = {
-        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
-      } as unknown as TenantContextService;
-      const service = new FinanceService(prisma, tenantContext, {} as SiteContextService);
-      await expect(
-        service.validateTransactionDate(new Date('2026-11-30T00:00:00.000Z')),
-      ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'FISCAL_PERIOD_LOCKED' }),
-      });
     });
 
     it('accepts yesterday in the site time zone', async () => {
