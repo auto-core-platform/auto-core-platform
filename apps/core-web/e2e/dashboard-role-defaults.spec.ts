@@ -125,7 +125,10 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
   test('empty dashboard offers Widget hinzufügen and adds a source without leaving the page', async ({ page }, testInfo) => {
     const problems = trackProblems(page)
     await mockDashboard(page)
-    await page.addInitScript(([key]) => window.localStorage.setItem(key, '[]'), [WIDGET_STORAGE_KEY])
+    await page.addInitScript(([key]) => {
+      window.localStorage.setItem(key, '[]')
+      window.localStorage.setItem(`${key}:defaults`, '1')
+    }, [WIDGET_STORAGE_KEY])
 
     await page.goto('/dashboard')
 
@@ -149,9 +152,29 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     expect(problems).toEqual([])
   })
 
+  test('an existing user with a stored empty list and no marker gets the defaults once', async ({ page }) => {
+    await mockDashboard(page)
+    // Runs on every navigation, so it seeds the old stored value only once per tab (a reload keeps what the app wrote).
+    await page.addInitScript(([key]) => {
+      if (window.sessionStorage.getItem('seeded-old-value')) return
+      window.sessionStorage.setItem('seeded-old-value', '1')
+      window.localStorage.setItem(key, '[]')
+    }, [WIDGET_STORAGE_KEY])
+
+    await page.goto('/dashboard')
+
+    const grid = page.locator('.dashboard-widgets-grid')
+    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toBeVisible()
+    await page.reload()
+    await expect(grid.getByRole('button', { name: TEMPLATES.workshopToday, exact: true })).toHaveCount(1)
+  })
+
   test('Cmd+K offers Widget hinzufügen on the dashboard', async ({ page }, testInfo) => {
     await mockDashboard(page)
-    await page.addInitScript(([key]) => window.localStorage.setItem(key, '[]'), [WIDGET_STORAGE_KEY])
+    await page.addInitScript(([key]) => {
+      window.localStorage.setItem(key, '[]')
+      window.localStorage.setItem(`${key}:defaults`, '1')
+    }, [WIDGET_STORAGE_KEY])
     await page.goto('/dashboard')
     await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
 

@@ -72,8 +72,6 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
   // The effect should only persist widgets when hydratedStorageKey === storageKey.
   React.useEffect(() => {
     if (hydratedStorageKey !== storageKey) return
-    // A never-configured dashboard writes nothing yet, so role defaults can still be put in (removing all later sticks).
-    if (widgets.length === 0 && window.localStorage.getItem(storageKey) === null) return
     window.localStorage.setItem(storageKey, JSON.stringify(widgets))
   }, [storageKey, hydratedStorageKey, widgets])
 

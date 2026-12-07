@@ -81,3 +81,6 @@ export const DASHBOARD_SOURCE_CHOICES: readonly { sourceKey: string; href: strin
   { sourceKey: 'vendors', href: '/vendors', permission: 'vendor.read' },
   { sourceKey: 'inventory', href: '/inventory', permission: 'catalog.read' },
 ]
+
+/** Set once the role defaults were offered; a stored empty list alone cannot tell "never configured" from "removed all". */
+export const defaultsMarkerKey = (storageKey: string) => `${storageKey}:defaults`

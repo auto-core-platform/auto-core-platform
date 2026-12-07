@@ -214,7 +214,10 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
 
   test('dashboard shows compact onboarding and empty widget messages', async ({ page }, testInfo) => {
     // Role defaults are put in on a first visit; this test needs the empty state of a user who removed them.
-    await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', '[]'))
+    await page.addInitScript(() => {
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', '[]')
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1')
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0 } })),
     )

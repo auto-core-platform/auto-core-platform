@@ -19,18 +19,17 @@ const input: Omit<DashboardWidget, 'id' | 'createdAt'> = {
 
 beforeEach(() => window.localStorage.clear())
 
-describe('DashboardWidgetsProvider role defaults', () => {
-  it('WHEN nothing was ever stored THEN nothing is written until the first widget is added', () => {
+describe('DashboardWidgetsProvider persistence', () => {
+  it('WHEN a widget is added THEN it is stored under the key of the user', () => {
     const { result } = renderHook(() => useDashboardWidgets(), { wrapper })
     expect(result.current.storageKey).toBe(KEY)
     expect(result.current.widgets).toEqual([])
-    expect(window.localStorage.getItem(KEY)).toBeNull()
     act(() => result.current.addWidget(input))
     expect(result.current.widgets).toHaveLength(1)
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? '[]')).toHaveLength(1)
   })
 
-  it('WHEN the user removed every widget THEN the empty list stays and is not seeded again', () => {
+  it('WHEN the user removed every widget THEN the empty list is stored', () => {
     const { result, rerender } = renderHook(() => useDashboardWidgets(), { wrapper })
     act(() => result.current.addWidget(input))
     act(() => result.current.removeWidget(result.current.widgets[0].id))

@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { AddWidgetSourceDialog } from '@/features/dashboard-widgets/AddWidgetSourceDialog'
-import { defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
+import { defaultsMarkerKey, defaultWidgetsForAccess } from '@/features/dashboard-widgets/default-widget-templates'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
   fetchWidgetRows,
@@ -146,7 +146,9 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
   const { widgets, removeWidget, addWidget, storageKey } = useDashboardWidgets()
   const access = useAccess()
-  const [neverConfigured] = useState(() => window.localStorage.getItem(storageKey) === null)
+  const markerKey = defaultsMarkerKey(storageKey)
+  const [defaultsPending] = useState(() => window.localStorage.getItem(markerKey) === null)
+  const [startedEmpty] = useState(widgets.length === 0)
   const seeded = useRef(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
@@ -154,13 +156,16 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
 
-  // First visit: role defaults with live numbers, once the permissions are known.
+  // First visit (no marker yet): role defaults for an empty dashboard, once the permissions are known. Existing
+  // users with a stored empty list get them once too; whoever then removes every widget keeps an empty dashboard.
   useEffect(() => {
-    if (!neverConfigured || !access.ready || seeded.current) return
+    if (!defaultsPending || !access.ready || seeded.current) return
     seeded.current = true
+    window.localStorage.setItem(markerKey, '1')
+    if (!startedEmpty) return
     // `addWidget` prepends, so the defaults go in reversed to keep the template order.
     defaultWidgetsForAccess(access).reverse().forEach(addWidget)
-  }, [neverConfigured, access, addWidget])
+  }, [defaultsPending, startedEmpty, markerKey, access, addWidget])
 
   // The default widget titles live in the lazy workshop bundle.
   if (bundleStatus !== 'ready') return null

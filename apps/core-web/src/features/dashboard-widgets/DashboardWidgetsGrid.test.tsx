@@ -73,7 +73,8 @@ function requestedUrls() {
 beforeEach(() => {
   mocks.access = NO_ACCESS
   mocks.addWidget.mockReset()
-  window.localStorage.setItem('acp:dashboard-widgets:test', '[]')
+  window.localStorage.clear()
+  window.localStorage.setItem(MARKER, '1')
   mocks.capabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
   mocks.fetchWithAuth.mockImplementation(async () => new Response(JSON.stringify({ data: VEHICLES })))
 })
@@ -324,6 +325,8 @@ describe('DashboardWidgetsGrid empty state', () => {
 
 
 
+const MARKER = 'acp:dashboard-widgets:test:defaults'
+
 function accessWith(...permissions: string[]): Access {
   return toAccess({ permissions, uiProfile: 'STANDARD', permissionsVersion: 'v' })
 }
@@ -358,17 +361,34 @@ describe('DashboardWidgetsGrid empty state and role defaults (AUT-1260)', () => 
     expect(screen.queryByRole('button', { name: 'Fahrzeuge' })).toBeNull()
   })
 
-  it('WHEN the user never configured the dashboard THEN the role defaults are put in once the access is known', () => {
-    window.localStorage.removeItem('acp:dashboard-widgets:test')
+  it('WHEN the defaults were never offered (also to a user with a stored empty list) THEN they are put in once the access is known and the marker is set', () => {
+    window.localStorage.removeItem(MARKER)
     mocks.access = accessWith('workshop.order.read')
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([added]) => (added as DashboardWidget).templateKey)
     // addWidget prepends, so the template order ends up reversed in the call order.
     expect(added).toEqual(['workshopOverdue', 'workshopReady', 'workshopToday'])
+    expect(window.localStorage.getItem(MARKER)).toBe('1')
+  })
+
+  it('WHEN the user removed every widget after the defaults were offered THEN the dashboard stays empty', () => {
+    mocks.access = accessWith('workshop.order.read')
+    renderGrid()
+    expect(mocks.addWidget).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Widget hinzufügen' })).toBeInTheDocument()
+  })
+
+  it('WHEN a user with own widgets meets the release THEN no defaults are added, only the marker is set', () => {
+    window.localStorage.removeItem(MARKER)
+    mocks.access = accessWith('workshop.order.read')
+    mocks.widgets = [widget('own', '/vehicles', { name: 'Vehicles Total', metricCalculation: 'count' })]
+    renderGrid()
+    expect(mocks.addWidget).not.toHaveBeenCalled()
+    expect(window.localStorage.getItem(MARKER)).toBe('1')
   })
 
   it('WHEN the access is not loaded yet THEN nothing is put in', () => {
-    window.localStorage.removeItem('acp:dashboard-widgets:test')
+    window.localStorage.removeItem(MARKER)
     renderGrid()
     expect(mocks.addWidget).not.toHaveBeenCalled()
   })
