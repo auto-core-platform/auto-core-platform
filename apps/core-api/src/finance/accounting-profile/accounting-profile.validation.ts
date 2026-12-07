@@ -14,6 +14,7 @@ import {
 } from './accounting-profile.serializer-params.js';
 import {
   type AccountingMappingRule,
+  normalizeAccountingMappingRules,
   normalizeAccountingTaxRate,
 } from './accounting-profile.types.js';
 
@@ -218,7 +219,9 @@ export function validateAccountingProfilePatch(
   }
 
   if (patch.mappingRules !== undefined) {
-    normalized.mappingRules = parseMappingRules(patch.mappingRules);
+    normalized.mappingRules = normalizeAccountingMappingRules(
+      parseMappingRules(patch.mappingRules),
+    );
   }
 
   if (patch.serializerParams !== undefined) {

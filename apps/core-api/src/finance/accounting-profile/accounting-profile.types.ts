@@ -54,6 +54,24 @@ export function normalizeAccountingTaxRate(value: string): string {
     : value.trim();
 }
 
+/**
+ * Normalizes the tax rate of every rule and keeps one rule per
+ * (category, tax mode, rate); the last one wins, like an edit overriding an older entry.
+ */
+export function normalizeAccountingMappingRules(
+  rules: AccountingMappingRule[],
+): AccountingMappingRule[] {
+  const byKey = new Map<string, AccountingMappingRule>();
+  for (const rule of rules) {
+    const taxRate = normalizeAccountingTaxRate(rule.taxRate);
+    byKey.set(`${rule.sourceCategoryKey}|${rule.taxMode}|${taxRate}`, {
+      ...rule,
+      taxRate,
+    });
+  }
+  return [...byKey.values()];
+}
+
 export function revenueGroupSourceCategoryKey(revenueGroupId: number): string {
   return `revenue_group:${revenueGroupId}`;
 }

@@ -3,8 +3,10 @@ import {
   DEFAULT_AT_PROFILE_CODE,
   DEFAULT_DE_PROFILE_CODE,
 } from './accounting-profile.codes.js';
-import { computeAccountingProfileReadiness } from './accounting-profile-readiness.js';
-import { buildRequiredSourceCategories } from './accounting-profile-readiness.js';
+import {
+  buildRequiredSourceCategories,
+  computeAccountingProfileReadiness,
+} from './accounting-profile-readiness.js';
 import type { AccountingMappingRule } from './accounting-profile.types.js';
 
 const baseRule = (

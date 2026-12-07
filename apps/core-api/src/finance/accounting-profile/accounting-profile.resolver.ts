@@ -4,6 +4,7 @@ import {
   type AccountingTaxMode,
   type ResolvedAccountingAllocation,
   FIXED_SOURCE_CATEGORY_KEYS,
+  normalizeAccountingMappingRules,
   normalizeAccountingTaxRate,
   revenueGroupSourceCategoryKey,
 } from './accounting-profile.types.js';
@@ -20,7 +21,7 @@ function parseMappingRules(value: unknown): AccountingMappingRule[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value as AccountingMappingRule[];
+  return normalizeAccountingMappingRules(value as AccountingMappingRule[]);
 }
 
 export function resolveSourceCategoryKey(
@@ -50,7 +51,7 @@ export function resolveAccountingAllocation(
     (candidate) =>
       candidate.sourceCategoryKey === sourceCategoryKey &&
       candidate.taxMode === input.taxMode &&
-      normalizeAccountingTaxRate(candidate.taxRate) === normalizedTaxRate,
+      candidate.taxRate === normalizedTaxRate,
   );
 
   if (!rule || !profile.default_debtor_account?.trim()) {

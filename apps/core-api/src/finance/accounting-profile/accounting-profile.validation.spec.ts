@@ -113,6 +113,27 @@ describe('accounting-profile.validation', () => {
     expect(patch.mappingRules?.[0]?.taxRate).toBe('20.00');
   });
 
+  it('keeps one rule per category when "20" and "20.00" are saved together', () => {
+    const rule = (taxRate: string, revenueAccount: string) => ({
+      sourceCategoryKey: 'revenue_group:1',
+      sourceCategoryLabel: 'Parts',
+      taxMode: 'STANDARD' as const,
+      taxRate,
+      revenueAccount,
+      taxTreatment: 'automatic' as const,
+    });
+    const patch = validateAccountingProfilePatch(
+      { mappingRules: [rule('20', '4000'), rule('20.00', '4100')] },
+      deContext,
+    );
+
+    expect(patch.mappingRules).toHaveLength(1);
+    expect(patch.mappingRules?.[0]).toMatchObject({
+      taxRate: '20.00',
+      revenueAccount: '4100',
+    });
+  });
+
   it('rejects manual_bu without buKey', () => {
     expect(() =>
       validateAccountingProfilePatch(

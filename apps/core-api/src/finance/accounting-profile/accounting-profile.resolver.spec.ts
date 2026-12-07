@@ -114,4 +114,31 @@ describe('accounting-profile.resolver', () => {
 
     expect(allocation?.revenueAccount).toBe('4000');
   });
+
+  it('prefers the last of duplicate rules that differ only in tax-rate text', () => {
+    const rule = (taxRate: string, revenueAccount: string) => ({
+      sourceCategoryKey: 'revenue_group:1',
+      sourceCategoryLabel: 'Parts',
+      taxMode: 'STANDARD' as const,
+      taxRate,
+      revenueAccount,
+      taxTreatment: 'automatic' as const,
+      buKey: null,
+    });
+    const allocation = resolveAccountingAllocation(
+      baseProfile({
+        mapping_rules: [rule('20', '4000'), rule('20.00', '4100')],
+      }),
+      'DE',
+      {
+        sourceCategoryKey: 'revenue_group:1',
+        sourceCategoryLabel: 'Parts',
+        taxMode: 'STANDARD',
+        taxRate: '20.00',
+        revenueGroupId: 1,
+      },
+    );
+
+    expect(allocation?.revenueAccount).toBe('4100');
+  });
 });
