@@ -1,13 +1,21 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
-import { X } from 'lucide-react'
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
   fetchWidgetRows,
@@ -95,13 +103,79 @@ function WidgetCardBody({
   )
 }
 
+type WidgetNeighbours = { previousId?: string; nextId?: string }
+
+function WidgetMenu({
+  widget,
+  source,
+  displayName,
+  neighbours,
+}: {
+  widget: DashboardWidget
+  source: DashboardWidgetTableSource
+  displayName: string
+  neighbours: WidgetNeighbours
+}) {
+  const { t } = useTranslation('common')
+  const { updateWidget, swapWidgets } = useDashboardWidgets()
+  const [editOpen, setEditOpen] = useState(false)
+  const itemClass = 'min-h-11 gap-2'
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t('dashboard.widgetMenuAria', { name: displayName })}>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className={itemClass} onSelect={() => setEditOpen(true)}>
+            <Pencil className="h-4 w-4" />
+            {t('dashboard.editWidget')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={itemClass}
+            disabled={!neighbours.previousId}
+            onSelect={() => neighbours.previousId && swapWidgets(widget.id, neighbours.previousId)}
+          >
+            <ArrowUp className="h-4 w-4" />
+            {t('dashboard.moveWidgetUp')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={itemClass}
+            disabled={!neighbours.nextId}
+            onSelect={() => neighbours.nextId && swapWidgets(widget.id, neighbours.nextId)}
+          >
+            <ArrowDown className="h-4 w-4" />
+            {t('dashboard.moveWidgetDown')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DashboardWidgetDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        source={source}
+        widget={widget}
+        onSubmit={(values) => {
+          updateWidget(widget.id, values)
+          toast.success(t('dashboard.widgetUpdated'))
+          setEditOpen(false)
+        }}
+      />
+    </>
+  )
+}
+
 function DashboardWidgetCard({
   widget,
   source,
+  neighbours,
   onRemove,
 }: {
   widget: DashboardWidget
   source: DashboardWidgetTableSource
+  neighbours: WidgetNeighbours
   onRemove: () => void
 }) {
   const { t } = useTranslation('common')
@@ -123,9 +197,12 @@ function DashboardWidgetCard({
             <CardTitle className="text-base font-semibold hover:text-primary transition-colors">{displayName}</CardTitle>
           </button>
         </div>
-        <Button variant="ghost" size="icon" onClick={onRemove} aria-label={t('dashboard.removeWidgetAria', { name: displayName })}>
-          <X className="h-4 w-4" />
-        </Button>
+        <div className="flex shrink-0 items-center">
+          <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
+          <Button variant="ghost" size="icon" className="size-11" onClick={onRemove} aria-label={t('dashboard.removeWidgetAria', { name: displayName })}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
@@ -155,7 +232,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
 
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
-      {visibleWidgets.map((widget) => {
+      {visibleWidgets.map((widget, index) => {
         const source = sourcesByKey[widget.sourceKey]
         const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
         if (!source) {
@@ -180,7 +257,15 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             </Card>
           )
         }
-        return <DashboardWidgetCard key={widget.id} widget={widget} source={source} onRemove={() => removeWidget(widget.id)} />
+        return (
+          <DashboardWidgetCard
+            key={widget.id}
+            widget={widget}
+            source={source}
+            neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
+            onRemove={() => removeWidget(widget.id)}
+          />
+        )
       })}
     </div>
   )

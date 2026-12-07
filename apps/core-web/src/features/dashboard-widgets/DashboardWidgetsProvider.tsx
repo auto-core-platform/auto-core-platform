@@ -6,11 +6,18 @@ const STORAGE_PREFIX = 'acp:dashboard-widgets:'
 const MAX_WIDGETS = 30
 
 type CreateDashboardWidgetInput = Omit<DashboardWidget, 'id' | 'createdAt'>
+type DashboardWidgetChanges = Pick<
+  DashboardWidget,
+  'name' | 'displayType' | 'groupByField' | 'metricCalculation' | 'metricField'
+>
 
 type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
   addWidget: (input: CreateDashboardWidgetInput) => void
   removeWidget: (id: string) => void
+  updateWidget: (id: string, changes: DashboardWidgetChanges) => void
+  /** Swaps a widget with another one (the visible neighbour when moving up/down). */
+  swapWidgets: (idA: string, idB: string) => void
 }
 
 const DashboardWidgetsContext = React.createContext<DashboardWidgetsContextValue | null>(null)
@@ -80,7 +87,7 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
         id: createWidgetId(),
         createdAt: new Date().toISOString(),
       }
-      return [next, ...previous].slice(0, MAX_WIDGETS)
+      return [...previous, next].slice(-MAX_WIDGETS)
     })
   }, [])
 
@@ -88,13 +95,30 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
     setWidgets((previous) => previous.filter((widget) => widget.id !== id))
   }, [])
 
+  const updateWidget = React.useCallback((id: string, changes: DashboardWidgetChanges) => {
+    setWidgets((previous) => previous.map((widget) => (widget.id === id ? { ...widget, ...changes } : widget)))
+  }, [])
+
+  const swapWidgets = React.useCallback((idA: string, idB: string) => {
+    setWidgets((previous) => {
+      const a = previous.findIndex((widget) => widget.id === idA)
+      const b = previous.findIndex((widget) => widget.id === idB)
+      if (a < 0 || b < 0 || a === b) return previous
+      const next = [...previous]
+      ;[next[a], next[b]] = [next[b], next[a]]
+      return next
+    })
+  }, [])
+
   const value = React.useMemo<DashboardWidgetsContextValue>(
     () => ({
       widgets,
       addWidget,
       removeWidget,
+      updateWidget,
+      swapWidgets,
     }),
-    [widgets, addWidget, removeWidget],
+    [widgets, addWidget, removeWidget, updateWidget, swapWidgets],
   )
 
   return <DashboardWidgetsContext.Provider value={value}>{children}</DashboardWidgetsContext.Provider>

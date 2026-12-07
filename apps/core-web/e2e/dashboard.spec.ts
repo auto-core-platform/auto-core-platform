@@ -2,6 +2,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
+import { DE_SHELL } from './helpers/de-shell';
 import { createMockInventoryItem, createMockSalesOrder, createMockListResponse } from './utils/mock-factories';
 
 /**
@@ -321,3 +322,88 @@ async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets:
     { value: serialized },
   );
 }
+
+test.describe('Dashboard widget edit and order (AUT-1258)', () => {
+  // Seeds only when nothing is stored yet, so edits survive page.reload().
+  const seedWidgetsOnce = (page: import('@playwright/test').Page, widgets: MockWidget[]) =>
+    page.addInitScript(
+      ({ value }: { value: string }) => {
+        const storageKey = 'acp:dashboard-widgets:e2e-test-user';
+        if (window.localStorage.getItem(storageKey) === null) window.localStorage.setItem(storageKey, value);
+      },
+      { value: JSON.stringify(widgets) },
+    );
+
+  const emptyInventory = (page: import('@playwright/test').Page) =>
+    page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      });
+    });
+
+
+  test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
+    await seedWidgetsOnce(page, [
+      createListWidget({ id: 'w-a', name: 'Erstes Widget' }),
+      createListWidget({ id: 'w-b', name: 'Zweites Widget' }),
+    ]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+
+    await page.getByRole('button', { name: 'Menü für Widget Zweites Widget' }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Widget bearbeiten' });
+    await expect(dialog.getByLabel('Widget-Name')).toHaveValue('Zweites Widget');
+    await dialog.getByLabel('Widget-Name').fill('Wichtigste Kennzahl');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await page.getByRole('button', { name: 'Menü für Widget Wichtigste Kennzahl' }).click();
+    await page.getByRole('menuitem', { name: 'Nach oben' }).click();
+
+    await page.reload();
+    const titles = page.locator('.dashboard-widgets-grid button[title]');
+    await expect(titles).toHaveText(['Wichtigste Kennzahl', 'Erstes Widget']);
+    await testInfo.attach('aut-1258-widget-renamed-moved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the widget menu is opened at 375px THEN trigger and items are at least 44px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+
+    const trigger = page.getByRole('button', { name: 'Menü für Widget Erstes Widget' });
+    const triggerBox = await trigger.boundingBox();
+    expect(triggerBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await trigger.click();
+    for (const name of ['Bearbeiten', 'Nach oben', 'Nach unten']) {
+      const box = await page.getByRole('menuitem', { name }).boundingBox();
+      expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44);
+    }
+    await testInfo.attach('aut-1258-widget-menu-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the locale is English THEN the menu texts are English', async ({ page }) => {
+    await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'First widget' })]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: DE_SHELL.user.accountEmail }).click();
+    await page.getByTestId('language-option-en').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Menu for widget First widget' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeVisible();
+  });
+});
