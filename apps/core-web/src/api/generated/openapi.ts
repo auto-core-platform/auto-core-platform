@@ -16934,7 +16934,7 @@ export interface components {
             items: components["schemas"]["BookingRequestListItemDto"][];
         };
         AcceptBookingRequestDto: {
-            /** @description Existing customer; matched by email or created when omitted. */
+            /** @description Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created. */
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
