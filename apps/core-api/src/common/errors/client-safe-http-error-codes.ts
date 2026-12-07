@@ -672,7 +672,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'candidateName',
     'candidatePhone',
   ],
-  PICK_STOCK_SHORTAGE: ['missing', 'available'],
+  PICK_STOCK_SHORTAGE: [
+    'lineId',
+    'itemNo',
+    'requested',
+    'missing',
+    'available',
+    'pickable',
+  ],
   // Receiving a purchase would change year, make or model of the known vehicle: current vs. incoming values.
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS: [
     'currentYear',

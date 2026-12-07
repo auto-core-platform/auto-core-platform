@@ -2110,8 +2110,12 @@
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [
+        "lineId",
+        "itemNo",
+        "requested",
         "missing",
-        "available"
+        "available",
+        "pickable"
       ]
     },
     "PLAN_STALE": {

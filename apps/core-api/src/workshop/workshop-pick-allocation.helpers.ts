@@ -376,7 +376,7 @@ function itemNoByCatalogItemId(
 ): string {
   return (
     plans.find((plan) => plan.line.catalog_item_id === catalogItemId)?.line
-      .item_no ?? ''
+      .item_no ?? catalogItemId
   );
 }
 

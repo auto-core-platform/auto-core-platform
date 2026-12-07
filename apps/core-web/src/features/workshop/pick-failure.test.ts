@@ -67,6 +67,15 @@ describe('marking the failed line', () => {
     ).toEqual({ lineId: 'line-1', available: 1 })
   })
 
+  it('marks the line of a stock shortage and offers the pickable quantity, not the free stock', () => {
+    expect(
+      lineErrorOf(
+        { code: 'PICK_STOCK_SHORTAGE', lineId: 'line-1', itemNo: 'OIL-1', requested: '2', missing: '1', available: '0', pickable: '1' },
+        lines,
+      ),
+    ).toEqual({ lineId: 'line-1', available: 1 })
+  })
+
   it('finds the line by part number when only the stock is short', () => {
     expect(
       lineErrorOf({ code: 'WORKSHOP_PICK_INSUFFICIENT_STOCK', itemNo: 'OIL-1', requested: '2', available: '0' }, lines),

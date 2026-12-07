@@ -15,6 +15,7 @@ const PICK_LINE_ERROR_CODES = new Set([
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
   'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+  'PICK_STOCK_SHORTAGE',
 ])
 
 /** Maps a coded pick failure to the drawer row it concerns (by line id, else by part number). */
@@ -24,16 +25,16 @@ function resolvePickLineError(
 ): PickLineError | null {
   const normalized = normalizeApiError(error)
   if (!normalized?.code || !PICK_LINE_ERROR_CODES.has(normalized.code)) return null
-  const { lineId, itemNo, available } = normalized.params
+  const { lineId, itemNo, available, pickable } = normalized.params
   const line = lines.find(
     (candidate) =>
       candidate.workshopTaskLineItemId === lineId || (!lineId && candidate.itemNo === itemNo),
   )
   if (!line) return null
   // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
-  // available quantity cannot be attributed to one line, so mark the row but do not offer a quantity.
+  // available quantity (`pickable` = open reservation + free stock, when the server names it) cannot be attributed to one line, so mark the row but do not offer a quantity.
   const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
-  const whole = Math.floor(Number(available))
+  const whole = Math.floor(Number(pickable ?? available))
   return {
     lineId: line.workshopTaskLineItemId,
     available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,

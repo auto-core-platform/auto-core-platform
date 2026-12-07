@@ -599,7 +599,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   LOANER_BOOKING_OVERLAP: ["bookedFrom","bookedTo"],
   LOANER_ODOMETER_IN_INVALID: ["minOdometer"],
   MECHANIC_TASK_PARTS_OPEN: ["parts"],
-  PICK_STOCK_SHORTAGE: ["missing","available"],
+  PICK_STOCK_SHORTAGE: ["lineId","itemNo","requested","missing","available","pickable"],
   SALES_ORDER_HAS_INVOICE: ["invoiceId"],
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ["locationName","available"],
   TYRE_DOT_FUTURE_DATE: ["position"],

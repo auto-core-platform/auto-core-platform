@@ -464,10 +464,11 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
-  test('names the shortage instead of a generic 422 when stock is missing', async ({
+  test('names part and quantities for the stock shortage the backend returns', async ({
     page,
   }, testInfo) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const unexpectedErrors = trackUnexpectedErrors(page);
 
     await page.route(
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
@@ -478,9 +479,13 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           body: JSON.stringify({
             statusCode: 422,
             code: 'PICK_STOCK_SHORTAGE',
-            message: 'Shortage for line line-1: 1 more needed than available in stock (1 available).',
+            message: 'Shortage for line line-1: 1 more needed than available in stock (0 available).',
+            lineId: 'line-1',
+            itemNo: '06J-115-403-Q',
+            requested: '2',
             missing: '1',
-            available: '1',
+            available: '0',
+            pickable: '1',
           }),
         });
       },
@@ -497,10 +502,18 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       .getByRole('button', { name: PICK.drawer.confirm, exact: true })
       .click();
 
-    const toast = page.locator('[data-sonner-toast]', { hasText: 'Fehlmenge 1, verfügbar 1.' });
-    await expect(toast).toBeVisible();
-    await expect(toast).toHaveCSS('opacity', '1');
+    const expectedMessage = deErrorCode('PICK_STOCK_SHORTAGE')
+      .replace('{{itemNo}}', '06J-115-403-Q')
+      .replace('{{requested}}', '2')
+      .replace('{{missing}}', '1')
+      .replace('{{available}}', '0');
+    const rowAlert = page.getByRole('alert').filter({ hasText: expectedMessage });
+    await expect(rowAlert).toBeVisible();
+    await expect(
+      rowAlert.getByRole('button', { name: PICK.drawer.useAvailable.replace('{{available}}', '1') }),
+    ).toBeVisible();
     await expect(page.getByText('Die Anfrage konnte nicht verarbeitet werden.')).toHaveCount(0);
+    expect(unexpectedErrors).toEqual([]);
     await testInfo.attach('pick-drawer-shortage-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -919,6 +932,7 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
 
   test('shows the tote mismatch text instead of the generic conflict text', async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const unexpectedErrors = trackUnexpectedErrors(page);
     await page.route(
       new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
       async (route) => {
@@ -946,5 +960,6 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
 
     await expect(page.getByText(deErrorCode('WORKSHOP_PICK_TOTE_MISMATCH')).first()).toBeVisible();
     await expect(page.getByText(PICK.drawer.conflict)).toHaveCount(0);
+    expect(unexpectedErrors).toEqual([]);
   });
 });

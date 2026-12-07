@@ -619,9 +619,17 @@ describe('WorkshopPickPartsService', () => {
         freeStock,
       });
 
-      await expect(pickLine1(pickQuantity)).rejects.toThrow(
-        `Shortage for line line-1: ${missing} more needed than available in stock (${available} available).`,
-      );
+      await expect(pickLine1(pickQuantity)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'PICK_STOCK_SHORTAGE',
+          message: `Shortage for line line-1: ${missing} more needed than available in stock (${available} available).`,
+          lineId: 'line-1',
+          requested: String(pickQuantity),
+          missing: String(missing),
+          available: String(available),
+          pickable: String(pickQuantity - missing + available),
+        }),
+      });
 
       expect(mockAtpService.reserveOnHand).not.toHaveBeenCalled();
       expect(mockPrisma.partsReservation.create).not.toHaveBeenCalled();

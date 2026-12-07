@@ -706,8 +706,11 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
 
       expect(res.body).toMatchObject({
         code: 'PICK_STOCK_SHORTAGE',
+        lineId: fixture.lineId,
+        requested: '1',
         missing: '1',
         available: '0',
+        pickable: '0',
       });
       expect(
         await prisma.partsReservation.count({

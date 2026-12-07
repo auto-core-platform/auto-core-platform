@@ -522,7 +522,7 @@
     "PART_NOT_AVAILABLE": "Teileposition erfordert einen Katalogartikel.",
     "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "Für einen Telefonkontakt ohne Telefon-Einwilligung muss ein Grund angegeben werden.",
-    "PICK_STOCK_SHORTAGE": "Fehlmenge {{missing}}, verfügbar {{available}}.",
+    "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, Fehlmenge {{missing}}, verfügbar {{available}}.",
     "PLAN_STALE": "Die Vorschau ist veraltet oder wurde noch nicht geprüft. Bitte prüfen Sie den Befehl erneut.",
     "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
     "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
