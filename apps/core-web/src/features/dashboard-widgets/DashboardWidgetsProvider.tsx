@@ -11,6 +11,9 @@ type DashboardWidgetsContextValue = {
   widgets: DashboardWidget[]
   addWidget: (input: CreateDashboardWidgetInput) => void
   removeWidget: (id: string) => void
+  restoreWidget: (widget: DashboardWidget, index: number) => void
+  /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
+  storageKey: string
 }
 
 const DashboardWidgetsContext = React.createContext<DashboardWidgetsContextValue | null>(null)
@@ -88,13 +91,24 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
     setWidgets((previous) => previous.filter((widget) => widget.id !== id))
   }, [])
 
+  const restoreWidget = React.useCallback((widget: DashboardWidget, index: number) => {
+    setWidgets((previous) => {
+      if (previous.some((entry) => entry.id === widget.id) || previous.length >= MAX_WIDGETS) return previous
+      const next = [...previous]
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, widget)
+      return next
+    })
+  }, [])
+
   const value = React.useMemo<DashboardWidgetsContextValue>(
     () => ({
       widgets,
       addWidget,
       removeWidget,
+      restoreWidget,
+      storageKey,
     }),
-    [widgets, addWidget, removeWidget],
+    [widgets, addWidget, removeWidget, restoreWidget, storageKey],
   )
 
   return <DashboardWidgetsContext.Provider value={value}>{children}</DashboardWidgetsContext.Provider>

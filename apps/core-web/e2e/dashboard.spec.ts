@@ -77,15 +77,9 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 
   test('shows empty state when no widgets are saved', async ({ page }) => {
-    // Clear any stale localStorage before navigating
-    await page.addInitScript(() => {
-      // Remove all dashboard widget keys
-      for (const key of Object.keys(window.localStorage)) {
-        if (key.startsWith('acp:dashboard-widgets:')) {
-          window.localStorage.removeItem(key);
-        }
-      }
-    });
+    // A user who removed every widget keeps an empty dashboard (no role defaults are put back in).
+    await seedWidgetsForApp(page, []);
+    await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
 
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
@@ -125,6 +119,41 @@ test.describe('Blueprint: Dashboard Page', () => {
     // List preview rows should render (using listPreviewFields: sku, name, status)
     await expect(page.getByText('BRK-001')).toBeVisible();
     await expect(page.getByText('OIL-005')).toBeVisible();
+  });
+
+  test('WHEN a list widget row is clicked THEN the record detail opens (AUT-1255)', async ({ page }, testInfo) => {
+    await seedWidgetsForApp(page, [createListWidget()]);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([createMockInventoryItem({ id: 'item-1', sku: 'BRK-001', name: 'Brake Pad Set', brand: 'Bosch', status: 'ACTIVE' })]),
+        ),
+      });
+    });
+
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    // The smoke run has no backend: unrelated dashboard cards 502, so only this widget's own request counts.
+    page.on('response', (response) => {
+      if (response.url().includes('/api/inventory') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/dashboard');
+    const link = page.getByRole('link', { name: /BRK-001/ });
+    await expect(link).toHaveAttribute('href', '/inventory/item-1/ledger');
+    const box = await link.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await link.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1255-dashboard-list-row-link-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.waitForLoadState('networkidle');
+    expect(problems).toEqual([]);
+
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
   });
 
   test('renders a metric widget with summed value', async ({ page }) => {
@@ -207,6 +236,57 @@ test.describe('Blueprint: Dashboard Page', () => {
     // Widget should disappear, empty state should appear
     await expect(page.getByText('Removable Widget')).not.toBeVisible();
     await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible();
+  });
+
+  test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
+    const first = createListWidget({ id: 'w-first', name: 'First Widget' });
+    const second = createListWidget({ id: 'w-second', name: 'Second Widget' });
+    const third = createListWidget({ id: 'w-third', name: 'Third Widget' });
+    await seedWidgetsForApp(page, [first, second, third]);
+    // "Failed to load resource" lines come from unrelated cards without a backend; network health is asserted per
+    // response on the widget endpoint instead.
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/inventory') && response.status() >= 400) {
+        errors.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+    });
+
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
+
+    await page
+      .getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') })
+      .click();
+
+    await expect(page.getByText('Second Widget')).toHaveCount(0);
+    await expect(page.getByText(DE_COMMON.dashboard.widgetRemoved)).toBeVisible();
+    // Wait for the enter animation so the screenshot shows the complete toast.
+    await expect(page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget })).toBeInViewport({ ratio: 1 });
+    await testInfo.attach('dashboard-widget-removed-undo-toast-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget }).click();
+
+    const titles = page.locator('.dashboard-widgets-grid h2');
+    await expect(page.getByText('Second Widget')).toBeVisible();
+    await expect(titles).toHaveText(['First Widget', 'Second Widget', 'Third Widget']);
+    await testInfo.attach('dashboard-widget-restored-after-undo-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(errors).toEqual([]);
   });
 
   test('renders multiple widgets in the grid', async ({ page }) => {

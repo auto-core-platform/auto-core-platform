@@ -29,6 +29,8 @@ export function vin(tag: string) {
  */
 export async function createVehicleStockSuite(options?: {
   configureModule?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+  /** Runs before `app.init()`, e.g. to install the production exception filter. */
+  configureApp?: (app: INestApplication) => void;
 }) {
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (options?.configureModule) {
@@ -38,6 +40,7 @@ export async function createVehicleStockSuite(options?: {
   const app = moduleFixture.createNestApplication();
   app.setGlobalPrefix('api');
   app.useGlobalPipes(createGlobalValidationPipe());
+  options?.configureApp?.(app);
   await app.init();
   const archiveReadKeys = installFakeInvoiceArchiveStorage(app).readKeys;
   const basePrisma = app.get<PrismaService>(PrismaService);

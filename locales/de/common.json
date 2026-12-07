@@ -11,6 +11,7 @@
     "save": "Speichern",
     "confirm": "Bestätigen",
     "close": "Schließen",
+    "open": "Öffnen",
     "retry": "Erneut versuchen"
   },
   "peek": {
@@ -138,6 +139,8 @@
     },
     "openSourceTitle": "Quelltabelle mit gespeicherten Filtern öffnen",
     "removeWidgetAria": "Widget {{name}} entfernen",
+    "widgetRemoved": "Widget entfernt",
+    "undoRemoveWidget": "Rückgängig",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
     "cardLoadFailed": "Konnte nicht geladen werden",

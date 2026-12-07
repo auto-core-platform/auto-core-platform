@@ -17,6 +17,12 @@ import {
   LOANER_VEHICLE_OVERDUE,
 } from './loaner.constants.js';
 
+export type LoanerOverlapCustomer = {
+  first_name: string;
+  last_name: string;
+  company_name: string | null;
+};
+
 export interface LoanerOverlapPeriod {
   from: Date;
   to: Date;
@@ -45,6 +51,7 @@ export function formatLoanerPeriodBound(value: Date): string {
 /** The body carries the booked period so the client copy can name it. */
 export function loanerOverlapException(
   period?: LoanerOverlapPeriod,
+  nextCustomer?: LoanerOverlapCustomer | null,
 ): ConflictException {
   return new ConflictException({
     code: LOANER_BOOKING_OVERLAP,
@@ -53,6 +60,18 @@ export function loanerOverlapException(
       bookedFrom: formatLoanerPeriodBound(period.from),
       bookedTo: formatLoanerPeriodBound(period.to),
     }),
+    ...(period &&
+      nextCustomer && {
+        conflict: {
+          customerLabel:
+            nextCustomer.company_name ||
+            [nextCustomer.first_name, nextCustomer.last_name]
+              .filter(Boolean)
+              .join(' '),
+          plannedFrom: period.from.toISOString(),
+          plannedTo: period.to.toISOString(),
+        },
+      }),
   });
 }
 

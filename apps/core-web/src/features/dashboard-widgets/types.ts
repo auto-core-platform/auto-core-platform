@@ -37,6 +37,13 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.vendor'
   | 'dashboard.fields.year'
 
+export type DashboardWidgetTemplateKey =
+  | 'workshopToday'
+  | 'workshopReady'
+  | 'workshopOverdue'
+  | 'workshopByStatus'
+  | 'purchaseBillsOpen'
+
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
 export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 
@@ -57,6 +64,8 @@ export interface DashboardWidgetTableSource {
   labelKey: DashboardSourceLabelKey
   fields: DashboardWidgetFieldDefinition[]
   listPreviewFields: string[]
+  /** Route of the record behind a list row; null when the row has no id. Omitted when the source has no detail page. */
+  detailHref?: (row: unknown) => string | null
 }
 
 export interface DashboardWidget {
@@ -69,6 +78,8 @@ export interface DashboardWidget {
   groupByField?: string
   metricCalculation?: DashboardWidgetMetricCalculation
   metricField?: string
+  /** Set on role defaults: the title is translated from this key, so it follows the language. */
+  templateKey?: DashboardWidgetTemplateKey
   createdAt: string
 }
 

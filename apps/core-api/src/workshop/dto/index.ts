@@ -23,3 +23,4 @@ export * from './find-all-workshop-orders-query.dto.js';
 export * from './update-workshop-inspection.dto.js';
 export * from './workshop-inspection-response.dto.js';
 export * from './add-workshop-task-package.dto.js';
+export * from './workshop-part-request.dto.js';

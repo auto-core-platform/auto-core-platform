@@ -10,7 +10,12 @@ const VALID_CREATE = {
   last_name: 'Mustermann',
   email: 'max@example.at',
   phone: '+43 664 123456',
-  address: { street: 'Mustergasse 1', zip: '1010', city: 'Wien', country: 'AT' },
+  address: {
+    street: 'Mustergasse 1',
+    zip: '1010',
+    city: 'Wien',
+    country: 'AT',
+  },
   preferred_language: 'de',
   idempotency_key: 'aut613-create-1',
 };
@@ -24,19 +29,23 @@ const VALID_UPDATE = {
 
 describe('customer proposal schemas (AUT-613)', () => {
   it('accepts a complete create input', () => {
-    expect(proposeCustomerCreateInputSchema.safeParse(VALID_CREATE).success).toBe(
-      true,
-    );
+    expect(
+      proposeCustomerCreateInputSchema.safeParse(VALID_CREATE).success,
+    ).toBe(true);
   });
 
   it('accepts a complete update input', () => {
-    expect(proposeCustomerUpdateInputSchema.safeParse(VALID_UPDATE).success).toBe(
-      true,
-    );
+    expect(
+      proposeCustomerUpdateInputSchema.safeParse(VALID_UPDATE).success,
+    ).toBe(true);
   });
 
   it('requires the identity fields of a create', () => {
-    const { first_name: _first, last_name: _last, ...withoutName } = VALID_CREATE;
+    const {
+      first_name: _first,
+      last_name: _last,
+      ...withoutName
+    } = VALID_CREATE;
     expect(
       proposeCustomerCreateInputSchema.safeParse(withoutName).success,
     ).toBe(false);

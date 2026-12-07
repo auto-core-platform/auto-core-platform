@@ -511,6 +511,12 @@
     "tyre": {
       "urgent": "Urgent",
       "open": "Open tyre set {{label}}"
+    },
+    "extend": {
+      "trigger": "Change end of {{order}}",
+      "plus30": "+30 min",
+      "plus60": "+1 h",
+      "untilClose": "Until closing"
     }
   },
   "resumeWaitingTasks": {
@@ -579,6 +585,14 @@
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts"
+    },
+    "requests": {
+      "title": "Open requests",
+      "assign": "Assign article",
+      "searchPlaceholder": "Search article…",
+      "assigned": "Article assigned.",
+      "assignFailed": "Assigning failed.",
+      "loadFailed": "Loading failed."
     }
   },
   "orders": {
@@ -599,7 +613,7 @@
         "jobCardPdf": "Job card PDF",
         "assignMechanic": "Assign mechanic",
         "taskState": "Task status",
-        "reschedule": "Reschedule"
+        "reschedule": "Change booking"
       },
       "columns": {
         "orderNo": "Order No.",
@@ -720,7 +734,12 @@
     "vin": "VIN",
     "plate": "Plate",
     "mileage": "Mileage",
-    "fuel": "Fuel"
+    "fuel": "Fuel",
+    "times": {
+      "edit": "Change time",
+      "invalid": "End must be after start",
+      "endOnly": "Running order: only the end can be extended"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -1305,6 +1324,7 @@
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
       "cancelFailed": "Cancellation failed",
+      "extendSuccess": "Loan extended",
       "noShowRecorded": "No-show recorded",
       "noShowFailed": "Recording failed",
       "rateSaved": "Daily rate saved",
@@ -1314,6 +1334,32 @@
         "reasonRequired": "Reason needed for changed cost"
       },
       "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+    },
+    "availability": {
+      "title": "Availability",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "free": "Free",
+      "busyBy": "Booked: {{customer}} until {{date}}",
+      "busy": "Booked",
+      "maintenance": "In maintenance",
+      "book": "Book",
+      "bookAria": "Book {{name}}",
+      "invalidRange": "End must be after start.",
+      "loadFailed": "Could not load availability.",
+      "loading": "Loading…",
+      "empty": "No loaner vehicles.",
+      "quickRange": "Quick range",
+      "overdueAt": "Overdue at {{customer}} since {{date}}"
+    },
+    "extend": "Extend",
+    "extendDialog": {
+      "title": "Extend loan",
+      "newReturn": "New return date",
+      "plusOneDay": "+1 day",
+      "untilOrderEnd": "Until order end",
+      "invalidDate": "Return must be after the start",
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
     },
     "fieldError": {
       "odometerRequired": "Odometer missing",
@@ -1930,7 +1976,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
     "bookingRequestReject": "Reject booking request",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Extend loaner vehicle loan"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -2089,5 +2136,18 @@
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
     "recipient": "Recipient"
+  },
+  "dashboard": {
+    "addWidget": "Add widget",
+    "pickSourceTitle": "Add widget",
+    "pickSourceDescription": "Pick a source. Change filters later in the list.",
+    "pickSourceEmpty": "No source available.",
+    "templates": {
+      "workshopToday": "Planned today",
+      "workshopReady": "Ready for pickup",
+      "workshopOverdue": "Overdue",
+      "workshopByStatus": "Orders by status",
+      "purchaseBillsOpen": "Open vendor bills"
+    }
   }
 }
