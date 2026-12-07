@@ -125,6 +125,11 @@ npm run db:seed:ui-audit --workspace=core-api
 - It adds two stocked bins per site (`WH-VIE-01-A01/A02` at MAIN, `WH-GRZ-01-A01/A02` at GRZ),
   booked as manual receipts. The same parts lie at both sites, so `/stock-transfers` works in both
   directions. Stock from `prisma db seed` sits on warehouse locations, which transfers cannot use.
+- Pick list (`/workshop/pick-list`, AUT-2059): 5 staging totes per site (`VIE-TOTE-01..05`,
+  `GRZ-TOTE-01..05`), part stock for the workshop orders on MAIN bins, an open ON_HAND reservation for
+  every pick line (`UIA-WO-11` keeps a Fehlmenge on `WB-1034-BOS`), `UIA-WO-10` fully and `UIA-WO-11`
+  partly staged (plus a REQUESTED part line). `quantity_reserved` outside bins and totes is reset to 0,
+  because reservations only exist on bins. The default fixtures of `prisma db seed` stay unchanged.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
