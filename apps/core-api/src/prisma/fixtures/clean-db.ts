@@ -538,7 +538,12 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },
   { table: 'saved_view_imports', clean: (p) => p.savedViewImport.deleteMany() },
+  {
+    table: 'tenant_member_role_assignments',
+    clean: (p) => p.tenantMemberRoleAssignment.deleteMany(),
+  },
   { table: 'tenant_members', clean: (p) => p.tenantMember.deleteMany() },
+  { table: 'tenant_roles', clean: (p) => p.tenantRole.deleteMany() },
   {
     table: 'workshop_command_presets',
     clean: (p) => p.workshopCommandPreset.deleteMany(),

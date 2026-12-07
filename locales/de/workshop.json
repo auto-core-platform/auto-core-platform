@@ -453,7 +453,8 @@
       "affected_other": "{{count}} Aufträge betroffen",
       "filterAffected": "Nur betroffene",
       "filterAll": "Alle anzeigen",
-      "awayRegion": "Abwesenheiten"
+      "awayRegion": "Abwesenheiten",
+      "conflict": "Außerhalb der Zeiten"
     },
     "page": {
       "title": "Werkstattplaner",

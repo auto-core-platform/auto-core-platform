@@ -26,6 +26,7 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
+import { isOtherSiteProposal } from '../proposal-groups'
 import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
@@ -161,6 +162,14 @@ function OrderContext({
         testId={`vehicle-link-${orderId}`}
         missing={t('approvals.vehicleMissing')}
       />
+      {orderSummary && !orderSummary.in_active_site && orderSummary.site_name ? (
+        <MetaField
+          label={t('approvals.site')}
+          value={orderSummary.site_name}
+          missing=""
+          testId={`site-${orderId}`}
+        />
+      ) : null}
     </>
   )
 }
@@ -257,6 +266,7 @@ function ProposalActions({
 }) {
   const { t } = useTranslation('agent')
   const isHumanOnly = proposal.tier === 'HUMAN_ONLY'
+  const otherSite = isOtherSiteProposal(proposal)
 
   if (proposal.status !== 'PENDING') {
     return (
@@ -267,7 +277,7 @@ function ProposalActions({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {/* CRITICAL SAFETY GUARD: If HUMAN_ONLY, NEVER render Approve button! */}
       {isHumanOnly ? (
         <ManualHint />
@@ -277,7 +287,7 @@ function ProposalActions({
           variant="default"
           size="sm"
           onClick={() => onApprove(proposal)}
-          disabled={isActionPending}
+          disabled={isActionPending || otherSite}
           className="bg-success hover:bg-success/90 text-primary-foreground"
           data-testid={`approve-btn-${proposal.id}`}
         >
@@ -285,6 +295,16 @@ function ProposalActions({
           {isActionPending ? t('approvals.approving') : t('approvals.approve')}
         </Button>
       )}
+      {otherSite && !isHumanOnly ? (
+        <span
+          className="basis-full text-xs text-muted-foreground"
+          data-testid={`other-site-hint-${proposal.id}`}
+        >
+          {t('approvals.otherSiteHint', {
+            site: proposal.workshop_order_summary?.site_name ?? '',
+          })}
+        </span>
+      ) : null}
       <Button
         type="button"
         variant="outline"

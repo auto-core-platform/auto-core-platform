@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
-import { buildDayWindow } from '@/features/workshop/planner/planner-hours'
+import { buildDayWindow, isBookingInHoursConflict } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
@@ -91,8 +91,10 @@ type PositionedBooking = ReturnType<typeof buildDayTimeline>['positionedBookings
 
 function DayBookingLanes({
   bookings,
+  isConflict,
 }: {
   bookings: PositionedBooking[]
+  isConflict: (booking: PlannerBooking) => boolean
 }) {
   const laneEnds: number[] = []
   const bookingsWithLanes = [...bookings]
@@ -113,6 +115,7 @@ function DayBookingLanes({
         <PlannerBookingBlock
           key={booking.orderId}
           booking={booking}
+          isConflict={isConflict(booking)}
           style={{
             left: `${left}%`,
             width: `${width}%`,
@@ -172,6 +175,7 @@ export function PlannerDayGrid({
 }: PlannerDayGridProps) {
   const { t } = useTranslation('workshop')
   const dayWindow = buildDayWindow(hours, timezone, date)
+  const isConflict = (booking: PlannerBooking) => isBookingInHoursConflict(booking, hours, timezone, date, now)
   const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow)
   const rows = bays.map((bay) => ({
     ...bay,
@@ -186,7 +190,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} />
+                <DayBookingLanes bookings={bay.bookings} isConflict={isConflict} />
               </div>
             </div>
           </div>
@@ -233,7 +237,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} />
+              <DayBookingLanes bookings={bay.bookings} isConflict={isConflict} />
             </div>
           </React.Fragment>
         ))}

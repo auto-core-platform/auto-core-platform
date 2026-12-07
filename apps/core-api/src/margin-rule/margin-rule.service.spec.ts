@@ -233,6 +233,43 @@ describe('MarginRuleService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects a rule without markup and without RRP preference', async () => {
+      await expect(
+        service.create({ name: 'Ohne Aufschlag', markup_percent: null }),
+      ).rejects.toMatchObject({
+        response: { code: 'MARGIN_RULE_MARKUP_REQUIRED' },
+      });
+      expect(mockPrisma.marginRule.create).not.toHaveBeenCalled();
+    });
+
+    it('accepts a rule without markup when the supplier RRP is preferred', async () => {
+      mockPrisma.marginRule.create.mockResolvedValue({
+        id: 'r',
+        tenant_id: 'tenant-1',
+        name: 'UVP',
+        priority: 0,
+        brand_id: null,
+        revenue_group_id: null,
+        cost_min: null,
+        cost_max: null,
+        markup_percent: null,
+        use_supplier_rrp: true,
+        rounding: MarginRoundingStrategy.NONE,
+        is_active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await service.create({ name: 'UVP', use_supplier_rrp: true });
+      expect(mockPrisma.marginRule.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            markup_percent: null,
+            use_supplier_rrp: true,
+          }),
+        }),
+      );
+    });
+
     it('throws ForbiddenException if non-admin (TECH) tries to create', async () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
         userId: 'tech-user',
@@ -249,10 +286,26 @@ describe('MarginRuleService', () => {
   });
 
   describe('update', () => {
+    it('rejects clearing the markup without RRP preference', async () => {
+      mockPrisma.marginRule.findFirst.mockResolvedValue({
+        id: 'rule-1',
+        tenant_id: 'tenant-1',
+        markup_percent: new Prisma.Decimal('35.00'),
+        use_supplier_rrp: false,
+      });
+      await expect(
+        service.update('rule-1', { markup_percent: null }),
+      ).rejects.toMatchObject({
+        response: { code: 'MARGIN_RULE_MARKUP_REQUIRED' },
+      });
+    });
+
     it('updates a margin rule successfully', async () => {
       mockPrisma.marginRule.findFirst.mockResolvedValue({
         id: 'rule-1',
         tenant_id: 'tenant-1',
+        markup_percent: new Prisma.Decimal('35.00'),
+        use_supplier_rrp: false,
       });
       mockPrisma.brand.findFirst.mockResolvedValue({ id: 11, name: 'Continental' });
 
