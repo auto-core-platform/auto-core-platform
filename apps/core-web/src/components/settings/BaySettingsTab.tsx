@@ -20,6 +20,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BayDeactivationDialog } from './BayDeactivationDialog'
+import { useBayDeactivation } from './useBayDeactivation'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -139,6 +141,8 @@ export function BaySettingsTab() {
     },
     [updateMutation],
   )
+
+  const deactivation = useBayDeactivation(runUpdate)
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -260,12 +264,11 @@ export function BaySettingsTab() {
             {
               label: row.isActive ? t('legalEntities.table.deactivate') : t('legalEntities.table.reactivate'),
               onClick: () => {
-                void runUpdate(
-                  row.id,
-                  { isActive: !row.isActive },
-                  row.isActive ? t('bays.toast.deactivated') : t('bays.toast.activated'),
-                  t('bays.toast.updateStatusFailed'),
-                )
+                if (row.isActive) {
+                  void deactivation.requestDeactivation(row)
+                  return
+                }
+                void runUpdate(row.id, { isActive: true }, t('bays.toast.activated'), t('bays.toast.updateStatusFailed'))
               },
             },
             {
@@ -278,6 +281,12 @@ export function BaySettingsTab() {
           ],
         }}
         {...tableState}
+      />
+
+      <BayDeactivationDialog
+        request={deactivation.request}
+        onConfirm={deactivation.confirm}
+        onCancel={deactivation.cancel}
       />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

@@ -120,6 +120,44 @@ describe('PushService', () => {
     });
   });
 
+  it.each([
+    [
+      'TECH',
+      [
+        {
+          tenant_id: 'tenant-1',
+          user_id: 'user-1',
+          enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
+        },
+      ],
+    ],
+    ['ADMIN', null],
+  ])(
+    'registration as %s creates the default opt-in row only for mechanics (AUT-2212)',
+    async (role, expectedRows) => {
+      const { service, prisma, tenantContext } = setup();
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'uid-1',
+        role,
+      });
+      prisma.pushDevice.upsert.mockResolvedValue(device);
+
+      await service.registerDevice({
+        token: 't',
+        platform: 'DESKTOP',
+      } as never);
+
+      if (expectedRows) {
+        expect(prisma.pushPreference.createMany).toHaveBeenCalledWith({
+          data: expectedRows,
+          skipDuplicates: true,
+        });
+      } else {
+        expect(prisma.pushPreference.createMany).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it("revokes only the caller's own device, and answers 404 for anything else", async () => {
     const { service, prisma } = setup();
     await service.revokeDevice('device-1');

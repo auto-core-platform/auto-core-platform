@@ -216,3 +216,19 @@ export async function findUndoableJobIds(
   }
   return findUndoableJobIdsRaw(prisma, tenantId, groups);
 }
+
+/**
+ * Baseline for the "modified since import" undo guard. Never uses `updatedAt`: the undo claim
+ * itself rewrites it, so it would move the threshold behind every later change.
+ */
+export function resolveImportUndoBaseline(job: {
+  appliedAt: Date | null;
+  failed_at: Date | null;
+  createdAt: Date;
+}): Date {
+  const { appliedAt, failed_at: failedAt } = job;
+  if (appliedAt && failedAt) {
+    return appliedAt.getTime() >= failedAt.getTime() ? appliedAt : failedAt;
+  }
+  return appliedAt ?? failedAt ?? job.createdAt;
+}

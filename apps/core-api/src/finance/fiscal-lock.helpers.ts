@@ -1,5 +1,41 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  calendarDateInTimeZone,
+  DEFAULT_INVOICE_TIME_ZONE,
+} from '../sales/helpers/invoice-number.helpers.js';
+
+/**
+ * Compares calendar days, not instants: the lock day itself is closed.
+ * `lockDate` is stored as start of day UTC of the lock calendar day.
+ */
+export function isInLockedFiscalPeriod(
+  date: Date,
+  lockDate: Date | null,
+  timeZone: string = DEFAULT_INVOICE_TIME_ZONE,
+): boolean {
+  if (!lockDate) {
+    return false;
+  }
+  return (
+    calendarDateInTimeZone(date, timeZone) <=
+    lockDate.toISOString().slice(0, 10)
+  );
+}
+
+export function assertNotInLockedFiscalPeriod(
+  date: Date,
+  lockDate: Date | null,
+  timeZone?: string,
+): void {
+  if (lockDate && isInLockedFiscalPeriod(date, lockDate, timeZone)) {
+    throw new UnprocessableEntityException({
+      code: 'FISCAL_PERIOD_LOCKED',
+      message: `Transaction date ${date.toISOString()} is in a locked fiscal period.`,
+      lockDate: lockDate.toISOString(),
+    });
+  }
+}
 
 export async function lockFinanceSettings(
   tx: Prisma.TransactionClient,
@@ -26,11 +62,5 @@ export async function lockFinanceSettingsAndAssertOpen(
     select: { lock_date: true },
   });
 
-  if (settings?.lock_date && date <= settings.lock_date) {
-    throw new UnprocessableEntityException({
-      code: 'FISCAL_PERIOD_LOCKED',
-      message: `Transaction date ${date.toISOString()} is in a locked fiscal period.`,
-      lockDate: settings.lock_date.toISOString(),
-    });
-  }
+  assertNotInLockedFiscalPeriod(date, settings?.lock_date ?? null);
 }

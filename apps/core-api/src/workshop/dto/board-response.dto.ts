@@ -98,6 +98,14 @@ export class BoardTaskDto {
   @ApiProperty({ enum: WorkshopTaskStatus })
   status!: WorkshopTaskStatus;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Own mechanic of the task; it takes precedence over the order mechanic.',
+  })
+  mechanicId!: string | null;
+
   @ApiProperty({ type: [BoardLineItemDto] })
   lineItems!: BoardLineItemDto[];
 }

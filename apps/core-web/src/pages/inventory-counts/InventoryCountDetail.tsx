@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
@@ -7,6 +7,7 @@ import { useAccess } from '@/access/use-access'
 import {
   useInventoryCount,
   useInventoryCountAction,
+  useRequestInventoryRecount,
   useWriteInventoryCountEntry,
   type InventoryCount,
 } from '@/api/inventory-counts'
@@ -23,7 +24,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
-import { canEnterCounts, uncountedLineCount, type LineFilter } from './inventory-count-logic'
+import { can } from '@/access/access'
+import { canEnterCounts, defaultLineFilter, uncountedLineCount, type LineFilter } from './inventory-count-logic'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
@@ -71,8 +73,16 @@ function CountHeader({ count, context }: { count: InventoryCount; context: Inven
 
 function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; filter: LineFilter; onFilterChange: (filter: LineFilter) => void }) {
   const { t } = useTranslation('inventory')
-  const canEnter = canEnterCounts(count.status, useAccess())
+  const access = useAccess()
+  const canEnter = canEnterCounts(count.status, access)
   const write = useWriteInventoryCountEntry(count.id)
+  const recount = useRequestInventoryRecount(count.id)
+  const { mutateAsync: requestRecount } = recount
+  const onRequestRecount = useCallback((lineId: string) => requestRecount([lineId]), [requestRecount])
+  const stableCount = useMemo(
+    () => ({ id: count.id, status: count.status, countNumber: count.countNumber }),
+    [count.id, count.status, count.countNumber],
+  )
   return (
     <Card>
       <CardHeader className="flex-row items-center gap-2 space-y-0">
@@ -91,8 +101,11 @@ function LinesCard({ count, filter, onFilterChange }: { count: InventoryCount; f
             filter={filter}
             onFilterChange={onFilterChange}
             actions={{
+              count: stableCount,
+              canRequestRecount: count.status === 'COMPLETED' && can(access, 'stock.adjust'),
+              onRequestRecount,
               canEnter,
-              isWriting: write.isPending,
+              isWriting: write.isPending || recount.isPending,
               onEnter: (lineId, quantity) => write.mutateAsync({ lineId, quantity }),
             }}
           />
@@ -112,7 +125,7 @@ export default function InventoryCountDetail() {
   useDocumentTitle(count?.countNumber)
   const [postOpen, setPostOpen] = useState(false)
   const [completeOpen, setCompleteOpen] = useState(false)
-  const [lineFilter, setLineFilter] = useState<LineFilter>('all')
+  const [chosenFilter, setLineFilter] = useState<LineFilter | null>(null)
   const actionMutation = useInventoryCountAction(id)
 
   const context: InventoryCountDetailContext = {
@@ -124,6 +137,8 @@ export default function InventoryCountDetail() {
     openPost: () => setPostOpen(true),
     print: () => window.print(),
   }
+
+  const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
   if (isLoading) return <DetailSkeleton label={t('inventoryCounts.detail.loading')} />
   if (error || !count) {
