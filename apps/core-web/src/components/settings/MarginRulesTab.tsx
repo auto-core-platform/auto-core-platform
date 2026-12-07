@@ -608,9 +608,10 @@ export function MarginRulesTab() {
                 <Checkbox
                   id="rule-use-rrp"
                   checked={formData.use_supplier_rrp}
-                  onCheckedChange={(checked) =>
+                  onCheckedChange={(checked) => {
+                    setMarkupError(false)
                     setFormData((prev) => ({ ...prev, use_supplier_rrp: checked === true }))
-                  }
+                  }}
                 />
                 <Label htmlFor="rule-use-rrp" className="font-normal cursor-pointer">
                   {t('marginRules.form.useSupplierRrp')}

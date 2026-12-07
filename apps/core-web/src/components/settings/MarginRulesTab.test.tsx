@@ -282,30 +282,22 @@ describe('MarginRulesTab', () => {
     expect(createMutation.mutateAsync).not.toHaveBeenCalled()
   })
 
-  it('shows a field error and does not save when markup and RRP preference are both missing', async () => {
-    renderTab()
-    fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
-    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Ohne Aufschlag' } })
-    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
-
-    expect(await screen.findByText(deSettings.marginRules.form.markupRequired)).toBeInTheDocument()
-    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
-  })
-
-  it('asks for confirmation before saving a 0 % markup', async () => {
+  it('clears the markup field error once the RRP preference is ticked and then saves', async () => {
     createMutation.mutateAsync.mockResolvedValue({})
     renderTab()
     fireEvent.click(screen.getByRole('button', { name: /Margenregel/i }))
-    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'Null' } })
-    fireEvent.change(screen.getByLabelText(/^Aufschlag/i), { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText(/^Bezeichnung/i), { target: { value: 'UVP-Regel' } })
     fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
+    expect(await screen.findByText(deSettings.marginRules.form.markupRequired)).toBeInTheDocument()
 
-    expect(await screen.findByText(deSettings.marginRules.zeroMarkup.title)).toBeInTheDocument()
-    expect(createMutation.mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByLabelText(deSettings.marginRules.form.useSupplierRrp))
+    expect(screen.queryByText(deSettings.marginRules.form.markupRequired)).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: deSettings.marginRules.zeroMarkup.confirm }))
+    fireEvent.click(screen.getByRole('button', { name: /Regel erstellen/i }))
     await waitFor(() =>
-      expect(createMutation.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ markup_percent: 0 })),
+      expect(createMutation.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ markup_percent: null, use_supplier_rrp: true }),
+      ),
     )
   })
 

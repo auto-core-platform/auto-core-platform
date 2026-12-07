@@ -6,8 +6,23 @@ import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const copy = deSettings.marginRules
 
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
 async function openCreateDialog(page: Page, posts: unknown[]) {
   await mockCommonSettingsApi(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/margin-rules(\/threshold)?(\?.*)?$/, async (route) => {
     const request = route.request()
     if (request.method() === 'POST') {
@@ -30,10 +45,12 @@ for (const { width, height } of [
 
     test('no markup and no RRP: field error, nothing is sent', async ({ page }, testInfo) => {
       const posts: unknown[] = []
+      const problems = watchForErrors(page)
       await openCreateDialog(page, posts)
       await page.getByRole('button', { name: copy.form.create }).click()
       await expect(page.getByText(copy.form.markupRequired)).toBeVisible()
       expect(posts).toHaveLength(0)
+      expect(problems).toEqual([])
       await testInfo.attach(`margin-rule-markup-required-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -42,6 +59,7 @@ for (const { width, height } of [
 
     test('0 % markup: confirmation first, then saved', async ({ page }, testInfo) => {
       const posts: unknown[] = []
+      const problems = watchForErrors(page)
       await openCreateDialog(page, posts)
       await page.getByLabel(/^Aufschlag/).fill('0')
       await page.getByRole('button', { name: copy.form.create }).click()
@@ -53,6 +71,8 @@ for (const { width, height } of [
       })
       await page.getByRole('button', { name: copy.zeroMarkup.confirm }).click()
       await expect.poll(() => posts.length).toBe(1)
+      await expect(page.getByText(copy.zeroMarkup.title)).toBeHidden()
+      expect(problems).toEqual([])
     })
   })
 }
