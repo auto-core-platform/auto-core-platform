@@ -1350,6 +1350,7 @@
     "noResults": "Keine passenden Katalogpositionen gefunden.",
     "laborGroup": "Arbeit",
     "partsGroup": "Teile",
+    "freeText": "Freitext, nicht im Lager",
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",

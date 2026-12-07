@@ -105,6 +105,7 @@ export async function disposeWorkshopInvoicingSuite({
   await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
   await prisma.invoiceItem.deleteMany();
   await prisma.invoice.deleteMany();
+  await prisma.partsReservation.deleteMany();
   await prisma.workshopTaskLineItem.deleteMany();
   await prisma.workshopTask.deleteMany();
   await prisma.workshopOrder.deleteMany();
