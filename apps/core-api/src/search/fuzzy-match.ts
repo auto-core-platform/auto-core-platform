@@ -100,26 +100,45 @@ export function withinOneEdit(a: string, b: string): boolean {
     : restB.slice(1) === restA;
 }
 
-/**
- * Candidate conditions as groups: a row qualifies when it contains every fragment of at least one group (groups are
- * OR-ed, the fragments of a group AND-ed). The term is cut into non-overlapping fragments and each group omits one of
- * them, because a single typo (or swap) damages at most one fragment. Requiring all remaining fragments keeps the
- * candidate window free of unrelated rows that merely share one common fragment ("mann"). With fewer than three
- * fragments each fragment is its own group.
- */
-export function fragmentGroups(text: string, size: number): string[][] {
+function chunkText(text: string, size: number, offset: number): string[] {
   const chunks: string[] = [];
   for (
-    let i = 0;
+    let i = offset;
     i + size <= text.length && chunks.length < MAX_FRAGMENTS;
     i += size
   ) {
     chunks.push(text.slice(i, i + size));
   }
+  return chunks;
+}
+
+function groupsOf(chunks: string[]): string[][] {
   if (chunks.length < 3) return chunks.map((chunk) => [chunk]);
   return chunks.map((_, skipped) =>
     chunks.filter((_chunk, index) => index !== skipped),
   );
+}
+
+/**
+ * Candidate conditions as groups: a row qualifies when it contains every fragment of at least one group (groups are
+ * OR-ed, the fragments of a group AND-ed). The term is cut into non-overlapping fragments and each group omits one of
+ * them, so a typo that damages one fragment is tolerated, while a row that merely shares one common fragment ("mann")
+ * does not fill the candidate window. A swap of two neighbours across a fragment boundary damages two fragments, so
+ * the same is done for a second cutting shifted by one character, where that swap lies inside one fragment. With
+ * fewer than three fragments each fragment is its own group (short terms keep this limit: a boundary swap is lost).
+ */
+export function fragmentGroups(text: string, size: number): string[][] {
+  const shifted = chunkText(text, size, 1);
+  // Single-fragment groups are weak filters, so the shifted cutting only adds groups when it has three fragments.
+  const groups = [
+    ...groupsOf(chunkText(text, size, 0)),
+    ...(shifted.length >= 3 ? groupsOf(shifted) : []),
+  ];
+  const seen = new Set<string>();
+  return groups.filter((group) => {
+    const key = group.join('|');
+    return seen.has(key) ? false : (seen.add(key), true);
+  });
 }
 
 export function candidateAnchors(term: string): string[][] {

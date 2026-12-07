@@ -2,6 +2,7 @@ import { TIER_SCORE } from './search-ranking.js';
 import {
   appendFuzzyMatches,
   candidateAnchors,
+  fragmentGroups,
   fuzzySimilarity,
   fuzzyThreshold,
   withinOneEdit,
@@ -40,6 +41,46 @@ describe('fuzzy-match', () => {
       ).toBe(true);
     }
     expect(candidateAnchors('abc')).toEqual([]);
+  });
+
+  /** Every single deletion, insertion, replacement and neighbour swap of `word`. */
+  function singleTypos(word: string, alphabet: string): string[] {
+    const typos: string[] = [];
+    for (let i = 0; i <= word.length; i++) {
+      for (const char of alphabet) {
+        typos.push(word.slice(0, i) + char + word.slice(i));
+        if (i < word.length)
+          typos.push(word.slice(0, i) + char + word.slice(i + 1));
+      }
+      if (i < word.length) typos.push(word.slice(0, i) + word.slice(i + 1));
+      if (i + 1 < word.length) {
+        typos.push(
+          word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2),
+        );
+      }
+    }
+    return typos.filter((typo) => typo !== word);
+  }
+
+  const qualifies = (groups: string[][], row: string) =>
+    groups.some((group) => group.every((fragment) => row.includes(fragment)));
+
+  it.each(['mustermann', 'turboschrauber', 'bremsbelag'])(
+    'qualifies %s for every single deletion, insertion, replacement and swap',
+    (word) => {
+      const failing = singleTypos(word, 'abcdefghijklmnopqrstuvwxyz').filter(
+        (typo) => !qualifies(candidateAnchors(typo), word),
+      );
+      expect(failing).toEqual([]);
+    },
+  );
+
+  it('qualifies the plate W12345A for every single edit', () => {
+    const plate = 'W12345A';
+    const failing = singleTypos(plate, '0123456789ABCW').filter(
+      (typo) => !qualifies(fragmentGroups(typo, 2), plate),
+    );
+    expect(failing).toEqual([]);
   });
 
   it('does not qualify a word that only shares one common fragment', () => {
