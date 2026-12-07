@@ -96,7 +96,9 @@ describe('ImportUndoPreviewService', () => {
       role: 'TECH',
     });
 
-    await expect(service.previewUndo(jobId)).rejects.toThrow(ForbiddenException);
+    await expect(service.previewUndo(jobId)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('throws NotFoundException when job does not exist', async () => {

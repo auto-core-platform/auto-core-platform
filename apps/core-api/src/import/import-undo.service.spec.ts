@@ -112,6 +112,7 @@ type FakeJob = {
   createdAt: Date;
   updatedAt: Date;
   appliedAt: Date | null;
+  failed_at: Date | null;
   worker_claim_seq: number;
   worker_recovery_seq: number;
   worker_enqueue_seq: number;
@@ -177,10 +178,7 @@ function makeHistory(
   };
 }
 
-function matchesStatus(
-  current: ImportJobStatus,
-  expected: unknown,
-): boolean {
+function matchesStatus(current: ImportJobStatus, expected: unknown): boolean {
   if (expected === undefined) return true;
   if (typeof expected === 'string') return current === expected;
   const list = (expected as { in?: unknown[] }).in;
@@ -270,7 +268,11 @@ function selectHistories(
     .filter((history) => {
       if (history.tenant_id !== where.tenant_id) return false;
       if (history.import_job_id !== where.import_job_id) return false;
-      if (oldCostFilter && 'not' in oldCostFilter && history.old_cost === null) {
+      if (
+        oldCostFilter &&
+        'not' in oldCostFilter &&
+        history.old_cost === null
+      ) {
         return false;
       }
       if (typeof cursor === 'string' && history.id <= cursor) return false;
@@ -327,6 +329,8 @@ function createHarness(
     refs?: Record<string, Record<string, unknown>[]>;
     options?: Record<string, unknown>;
     totals?: Record<string, number>;
+    appliedAt?: Date | null;
+    failedAt?: Date | null;
   } = {},
 ): Harness {
   const entityType = String(params.entityType ?? ImportEntityType.CUSTOMER);
@@ -339,7 +343,11 @@ function createHarness(
             .filter((row) => row.entity_id)
             .map((row) => [
               row.entity_id as string,
-              { id: row.entity_id, tenant_id: TENANT_ID, updatedAt: BEFORE_APPLIED_AT },
+              {
+                id: row.entity_id,
+                tenant_id: TENANT_ID,
+                updatedAt: BEFORE_APPLIED_AT,
+              },
             ]),
         ),
     ),
@@ -360,7 +368,8 @@ function createHarness(
       created_by: 'admin-user',
       createdAt: new Date('2026-10-30T09:00:00.000Z'),
       updatedAt: new Date('2026-10-30T10:00:01.000Z'),
-      appliedAt: APPLIED_AT,
+      appliedAt: params.appliedAt === undefined ? APPLIED_AT : params.appliedAt,
+      failed_at: params.failedAt ?? null,
       worker_claim_seq: 0,
       worker_recovery_seq: 0,
       worker_enqueue_seq: 0,
@@ -383,16 +392,17 @@ function createHarness(
 
   for (const model of GUARD_MODELS) {
     prisma[model] = {
-      findMany: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
-        if (model === entityModel) {
-          const ids = ((where.id as { in?: string[] } | undefined)?.in ??
-            []);
-          return ids
-            .map((id) => entities.get(id))
-            .filter((row): row is Record<string, unknown> => Boolean(row));
-        }
-        return db.refs[model] ?? [];
-      }),
+      findMany: jest.fn(
+        async ({ where }: { where: Record<string, unknown> }) => {
+          if (model === entityModel) {
+            const ids = (where.id as { in?: string[] } | undefined)?.in ?? [];
+            return ids
+              .map((id) => entities.get(id))
+              .filter((row): row is Record<string, unknown> => Boolean(row));
+          }
+          return db.refs[model] ?? [];
+        },
+      ),
       findFirst: jest.fn(async () => null),
       deleteMany: jest.fn(async () => ({ count: 0 })),
       updateMany: jest.fn(async () => ({ count: 0 })),
@@ -407,7 +417,13 @@ function createHarness(
     },
   );
   prisma[entityModel].updateMany = jest.fn(
-    async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string };
+      data: Record<string, unknown>;
+    }) => {
       db.updatedEntities.push({ id: where.id, data });
       return { count: 1 };
     },
@@ -425,8 +441,13 @@ function createHarness(
   );
   prisma.catalogPriceHistory = {
     findMany: jest.fn(
-      async ({ where, take }: { where: Record<string, unknown>; take?: number }) =>
-        selectHistories(db, where, take),
+      async ({
+        where,
+        take,
+      }: {
+        where: Record<string, unknown>;
+        take?: number;
+      }) => selectHistories(db, where, take),
     ),
     findFirst: jest.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
@@ -470,8 +491,13 @@ function createHarness(
   };
   prisma.importJobRow = {
     findMany: jest.fn(
-      async ({ where, take }: { where: Record<string, unknown>; take?: number }) =>
-        selectRows(db, where, take),
+      async ({
+        where,
+        take,
+      }: {
+        where: Record<string, unknown>;
+        take?: number;
+      }) => selectRows(db, where, take),
     ),
     findFirst: jest.fn(
       async ({ where }: { where: Record<string, unknown> }) =>
@@ -482,7 +508,11 @@ function createHarness(
         selectRows(db, where).length,
     ),
     update: jest.fn(
-      async ({ where }: { where: { tenant_id_import_job_id_row_no: { row_no: number } } }) => {
+      async ({
+        where,
+      }: {
+        where: { tenant_id_import_job_id_row_no: { row_no: number } };
+      }) => {
         const row = db.rows.find(
           (candidate) =>
             candidate.row_no === where.tenant_id_import_job_id_row_no.row_no,
@@ -498,20 +528,22 @@ function createHarness(
   prisma.tenantMember = {
     findFirst: jest.fn(async () => ({ id: 'member-1' })),
   };
-  prisma.$transaction = jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => {
-    db.beforeTransaction?.();
-    db.txCount += 1;
-    if (db.killAfterTx !== null && db.txCount > db.killAfterTx) {
-      throw new Error('column "x" of relation "y" does not exist');
-    }
-    const snapshot = takeSnapshot(db);
-    try {
-      return await callback(prisma);
-    } catch (error) {
-      restoreSnapshot(db, snapshot);
-      throw error;
-    }
-  });
+  prisma.$transaction = jest.fn(
+    async (callback: (tx: unknown) => Promise<unknown>) => {
+      db.beforeTransaction?.();
+      db.txCount += 1;
+      if (db.killAfterTx !== null && db.txCount > db.killAfterTx) {
+        throw new Error('column "x" of relation "y" does not exist');
+      }
+      const snapshot = takeSnapshot(db);
+      try {
+        return await callback(prisma);
+      } catch (error) {
+        restoreSnapshot(db, snapshot);
+        throw error;
+      }
+    },
+  );
 
   const tenantContext = {
     getTenantId: jest.fn(async () => TENANT_ID),
@@ -522,15 +554,17 @@ function createHarness(
     })),
   };
   const systemPrisma = {
-    withCronJobLock: jest.fn(async (_name: string, task: () => Promise<void>) => {
-      await task();
-      return true;
-    }),
+    withCronJobLock: jest.fn(
+      async (_name: string, task: () => Promise<void>) => {
+        await task();
+        return true;
+      },
+    ),
     tenant: { findMany: jest.fn(async () => [{ id: TENANT_ID }]) },
   };
   const requestContext = {
-    runAsWorker: jest.fn(
-      async (_tenantId: string, task: () => Promise<void>) => task(),
+    runAsWorker: jest.fn(async (_tenantId: string, task: () => Promise<void>) =>
+      task(),
     ),
   };
   const cloudTasks = {
@@ -834,7 +868,11 @@ describe('ImportUndoService', () => {
       expect(result.httpStatus).toBe(202);
       expect(result.job.status).toBe(ImportJobStatus.UNDOING);
       expect(harness.cloudTasks.enqueueImportWorker).toHaveBeenCalledWith(
-        expect.objectContaining({ tenantId: TENANT_ID, jobId: JOB_ID, phase: 'undo' }),
+        expect.objectContaining({
+          tenantId: TENANT_ID,
+          jobId: JOB_ID,
+          phase: 'undo',
+        }),
       );
       expect(harness.db.deletedEntityIds).toEqual([]);
       expect(harness.db.job.status).toBe(ImportJobStatus.UNDOING);
@@ -857,10 +895,12 @@ describe('ImportUndoService', () => {
       });
       harness.cloudTasks.isEnabled.mockReturnValue(true);
 
-      await withEnv({ CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' }, () =>
-        harness.service.undoJobHttp(JOB_ID, {
-          confirmedEntityIds: ['cust-1'],
-        }),
+      await withEnv(
+        { CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' },
+        () =>
+          harness.service.undoJobHttp(JOB_ID, {
+            confirmedEntityIds: ['cust-1'],
+          }),
       );
 
       const worker = harness.undoWorker();
@@ -1033,6 +1073,48 @@ describe('ImportUndoService', () => {
       expect(confirmed.db.deletedEntityIds).toEqual(['cust-conflict']);
     });
 
+    describe('FAILED job without appliedAt', () => {
+      const FAILED_AT = new Date('2026-10-30T10:00:00.000Z');
+      const rows = () => [makeRow(1, ImportRowAction.CREATE, 'cust-edited')];
+      // Edited after the failure but before the undo claim bumps the job's updatedAt.
+      const entities = {
+        'cust-edited': {
+          id: 'cust-edited',
+          tenant_id: TENANT_ID,
+          updatedAt: new Date(FAILED_AT.getTime() + 60_000),
+        },
+      };
+      const failedParams = () => ({
+        rows: rows(),
+        entities,
+        status: ImportJobStatus.FAILED,
+        appliedAt: null,
+        failedAt: FAILED_AT,
+        totals: { create: 1, update: 0 },
+      });
+
+      it('blocks a record changed after failed_at as MODIFIED_SINCE_IMPORT', async () => {
+        const harness = createHarness(failedParams());
+
+        await harness.service.undoJob(JOB_ID);
+
+        expect(harness.db.deletedEntityIds).toEqual([]);
+        expect(harness.undoOutcome()?.blocked_reasons).toEqual({
+          'cust-edited': UNDO_BLOCKED_REASONS.MODIFIED_SINCE_IMPORT,
+        });
+      });
+
+      it('reverts the same record once its id is confirmed', async () => {
+        const harness = createHarness(failedParams());
+
+        await harness.service.undoJob(JOB_ID, {
+          confirmedEntityIds: ['cust-edited'],
+        });
+
+        expect(harness.db.deletedEntityIds).toEqual(['cust-edited']);
+      });
+    });
+
     it('blocks UPDATE rows without a before snapshot', async () => {
       const harness = createHarness({
         rows: [makeRow(1, ImportRowAction.UPDATE, 'cust-nosnap', null)],
@@ -1118,10 +1200,13 @@ describe('ImportUndoService', () => {
         totals: { create: 1, update: 0 },
       });
       harness.cloudTasks.isEnabled.mockReturnValue(true);
-      await withEnv({ CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' }, () =>
-        harness.service.undoJobHttp(JOB_ID),
+      await withEnv(
+        { CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' },
+        () => harness.service.undoJobHttp(JOB_ID),
       );
-      (harness.prisma as any).importJob.updateMany.mockResolvedValue({ count: 0 });
+      (harness.prisma as any).importJob.updateMany.mockResolvedValue({
+        count: 0,
+      });
 
       await harness.service.runUndoWorkerAttempt({
         tenantId: TENANT_ID,
@@ -1158,10 +1243,11 @@ describe('ImportUndoService', () => {
       };
       harness.db.job.options_json = { undo_worker: lease };
       harness.db.beforeTransaction = () => {
-        (harness.db.job.options_json as ImportJobOptionsWithUndo).undo_worker = {
-          ...lease,
-          lease_token: 'lease-b',
-        };
+        (harness.db.job.options_json as ImportJobOptionsWithUndo).undo_worker =
+          {
+            ...lease,
+            lease_token: 'lease-b',
+          };
       };
 
       await harness.service.runUndoWorkerAttempt({
@@ -1185,7 +1271,8 @@ describe('ImportUndoService', () => {
         ],
         totals: { create: 3, update: 0 },
       });
-      const rawMessage = 'duplicate key value violates unique constraint "x_pkey"';
+      const rawMessage =
+        'duplicate key value violates unique constraint "x_pkey"';
       (harness.prisma as any).customer.deleteMany.mockImplementation(
         async ({ where }: { where: { id: string } }) => {
           if (where.id === 'cust-broken') throw new Error(rawMessage);
@@ -1305,10 +1392,9 @@ describe('ImportUndoService', () => {
     });
 
     it('restores prices and deletes the history row', async () => {
-      const harness = priceHarness(
-        [makeHistory(1, 'item-1', 15)],
-        { 'item-1': catalogItem('item-1') },
-      );
+      const harness = priceHarness([makeHistory(1, 'item-1', 15)], {
+        'item-1': catalogItem('item-1'),
+      });
 
       const job = await harness.service.undoJob(JOB_ID);
 
@@ -1322,7 +1408,10 @@ describe('ImportUndoService', () => {
 
     it('counts a blocked catalog item once even with several history rows', async () => {
       const harness = priceHarness(
-        [makeHistory(1, 'item-blocked', 15), makeHistory(2, 'item-blocked', 16)],
+        [
+          makeHistory(1, 'item-blocked', 15),
+          makeHistory(2, 'item-blocked', 16),
+        ],
         { 'item-blocked': catalogItem('item-blocked') },
         { invoiceItem: [{ id: 'ii-1', catalog_item_id: 'item-blocked' }] },
       );
@@ -1406,10 +1495,9 @@ describe('ImportUndoService', () => {
 
     it('refuses a price-list job whose histories all lack an old cost before claiming', async () => {
       // All-new prices have nothing to restore; claiming would run a full pass that changes nothing.
-      const harness = priceHarness(
-        [makeHistory(1, 'item-no-old', null)],
-        { 'item-no-old': catalogItem('item-no-old') },
-      );
+      const harness = priceHarness([makeHistory(1, 'item-no-old', null)], {
+        'item-no-old': catalogItem('item-no-old'),
+      });
 
       await expect(harness.service.undoJobHttp(JOB_ID)).rejects.toMatchObject({
         response: {
@@ -1518,12 +1606,16 @@ describe('ImportUndoService', () => {
         rows: [makeRow(1, ImportRowAction.CREATE, 'cust-1')],
       });
       harness.cloudTasks.isEnabled.mockReturnValue(true);
-      await withEnv({ CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' }, () =>
-        harness.service.undoJobHttp(JOB_ID),
+      await withEnv(
+        { CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' },
+        () => harness.service.undoJobHttp(JOB_ID),
       );
       expect(harness.db.job.status).toBe(ImportJobStatus.UNDOING);
 
-      const resumed = await harness.service.resumeStaleUndoJob(TENANT_ID, JOB_ID);
+      const resumed = await harness.service.resumeStaleUndoJob(
+        TENANT_ID,
+        JOB_ID,
+      );
 
       expect(resumed).toBe(false);
       expect(harness.db.job.worker_recovery_seq).toBe(0);
@@ -1590,7 +1682,8 @@ describe('ImportUndoService', () => {
         blocked: 0,
       });
       expect(harness.undoWorker()?.processed_rows).toBeUndefined();
-      const invoiceQueries = (harness.prisma as any).invoice.findMany.mock.calls;
+      const invoiceQueries = (harness.prisma as any).invoice.findMany.mock
+        .calls;
       expect(invoiceQueries.length).toBeLessThanOrEqual(rowCount / 1000);
       expect(invoiceQueries[0][0].where.customer_id.in).toHaveLength(1000);
     }, 600_000);
@@ -1618,16 +1711,14 @@ describe('ImportUndoService', () => {
       const fulfilled = results.filter(
         (result) => result.status === 'fulfilled',
       ) as PromiseFulfilledResult<{ httpStatus: number }>[];
-      const rejected = results.filter(
-        (result) => result.status === 'rejected',
-      );
+      const rejected = results.filter((result) => result.status === 'rejected');
 
       expect(fulfilled).toHaveLength(1);
       expect(fulfilled[0].value.httpStatus).toBe(202);
       expect(rejected).toHaveLength(1);
-      expect((rejected[0].reason as { response: { code: string } }).response.code).toMatch(
-        /^IMPORT_JOB_(BUSY|CONFLICT)$/,
-      );
+      expect(
+        (rejected[0].reason as { response: { code: string } }).response.code,
+      ).toMatch(/^IMPORT_JOB_(BUSY|CONFLICT)$/);
       expect(harness.cloudTasks.enqueueImportWorker).toHaveBeenCalledTimes(1);
     });
   });
@@ -1659,11 +1750,10 @@ describe('ImportUndoService', () => {
     }
 
     function taskIds(harness: Harness): string[] {
-      return harness.cloudTasks.enqueueImportWorker.mock.calls.map(
-        (call) =>
-          deterministicImportWorkerTaskId(
-            (call[0] as { taskIdentity: ImportWorkerTaskIdentity }).taskIdentity,
-          ),
+      return harness.cloudTasks.enqueueImportWorker.mock.calls.map((call) =>
+        deterministicImportWorkerTaskId(
+          (call[0] as { taskIdentity: ImportWorkerTaskIdentity }).taskIdentity,
+        ),
       );
     }
 
@@ -1746,10 +1836,16 @@ describe('ImportUndoService', () => {
 
     it('releases the lease on handoff so the next unit can claim it', async () => {
       const harness = await dispatchOnlyHarness(6);
-      const enqueue = { CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' };
+      const enqueue = {
+        CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test',
+      };
 
       await withEnv(
-        { ...enqueue, IMPORT_UNDO_BATCH_SIZE: '2', IMPORT_UNDO_UNIT_ROW_BUDGET: '2' },
+        {
+          ...enqueue,
+          IMPORT_UNDO_BATCH_SIZE: '2',
+          IMPORT_UNDO_UNIT_ROW_BUDGET: '2',
+        },
         () =>
           harness.service.runUndoWorkerAttempt({
             tenantId: TENANT_ID,
@@ -1816,12 +1912,19 @@ describe('ImportUndoService', () => {
 
     it('does not dispatch a continuation once the handoff release matched no row', async () => {
       const harness = await dispatchOnlyHarness(6);
-      const enqueue = { CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test' };
-      const dispatched = harness.cloudTasks.enqueueImportWorker.mock.calls.length;
+      const enqueue = {
+        CLOUD_TASKS_TARGET_BASE_URL: 'https://api.example.test',
+      };
+      const dispatched =
+        harness.cloudTasks.enqueueImportWorker.mock.calls.length;
       takeoverOnLeaseRead(harness, 2);
 
       await withEnv(
-        { ...enqueue, IMPORT_UNDO_BATCH_SIZE: '2', IMPORT_UNDO_UNIT_ROW_BUDGET: '2' },
+        {
+          ...enqueue,
+          IMPORT_UNDO_BATCH_SIZE: '2',
+          IMPORT_UNDO_UNIT_ROW_BUDGET: '2',
+        },
         () =>
           harness.service.runUndoWorkerAttempt({
             tenantId: TENANT_ID,
@@ -1890,8 +1993,8 @@ describe('ImportUndoService', () => {
       expect(harness.db.job.status).toBe(ImportJobStatus.UNDOING);
       expireUndoClaim(harness);
       const claimedToken = harness.undoWorker()?.lease_token;
-      const enqueuedBefore = harness.cloudTasks.enqueueImportWorker.mock.calls
-        .length;
+      const enqueuedBefore =
+        harness.cloudTasks.enqueueImportWorker.mock.calls.length;
       (harness.prisma as any).importJob.findFirst.mockResolvedValueOnce({
         ...harness.db.job,
         updatedAt: new Date(harness.db.job.updatedAt.getTime() - 1000),
