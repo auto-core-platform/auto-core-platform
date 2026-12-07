@@ -18,12 +18,22 @@ export function lineDifference(
   return Number(line.countedQty) - Number(line.expectedQtySnapshot)
 }
 
-/** Value of the difference at the catalog cost price; null without a difference or a cost price. */
+/** Value of the difference at the unit value the server books it at (average or last EK); null without a difference or a valuation basis. */
 export function lineDifferenceValue(
   line: Pick<InventoryCountLine, 'countedQty' | 'expectedQtySnapshot' | 'bookingDifference' | 'unitCost'>,
 ): number | null {
   const difference = lineDifference(line)
   return difference == null || line.unitCost == null ? null : difference * Number(line.unitCost)
+}
+
+/** The server values differences once the count is completed (preview) or posted (booked); before that a missing value means nothing. */
+export function valuationApplies(status: InventoryCountStatus): boolean {
+  return status === 'COMPLETED' || status === 'POSTED'
+}
+
+/** Lines with a difference the server cannot value; posting them is refused. */
+export function unvaluedDifferingLines(lines: readonly InventoryCountLine[]): InventoryCountLine[] {
+  return lines.filter((line) => (lineDifference(line) ?? 0) !== 0 && line.unitCost == null)
 }
 
 /** Stock moved between opening and counting: on-hand at the count minus the quantity at opening; null when unknown or unchanged. */
