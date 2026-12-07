@@ -57,6 +57,8 @@ export interface DashboardWidgetTableSource {
   labelKey: DashboardSourceLabelKey
   fields: DashboardWidgetFieldDefinition[]
   listPreviewFields: string[]
+  /** Route of the record behind a list row; null when the row has no id. Omitted when the source has no detail page. */
+  detailHref?: (row: unknown) => string | null
 }
 
 export interface DashboardWidget {
