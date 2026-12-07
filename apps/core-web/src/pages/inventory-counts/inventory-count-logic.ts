@@ -33,6 +33,11 @@ export function movedSinceOpen(line: Pick<InventoryCountLine, 'onHandAtCount' | 
   return moved === 0 ? null : moved
 }
 
+/** Lines nobody has entered a quantity for; completing counts them as 0 only on the user's decision. */
+export function uncountedLineCount(lines: readonly Pick<InventoryCountLine, 'countedQty'>[]): number {
+  return lines.filter((line) => line.countedQty == null).length
+}
+
 export type CounterProgress = {
   key: string
   name: string | null

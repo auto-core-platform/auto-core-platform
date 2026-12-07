@@ -173,6 +173,9 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "loadError": {
+      "title": "Board konnte nicht geladen werden"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
@@ -428,6 +431,12 @@
       "day": "Tag",
       "week": "Woche"
     },
+    "overlap": {
+      "count_one": "{{count}} Überbuchung",
+      "count_other": "{{count}} Überbuchungen",
+      "show": "Anzeigen",
+      "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
+    },
     "grid": {
       "closed": "Geschlossen",
       "closedWithHoliday": "Geschlossen — {{name}}",
@@ -449,6 +458,7 @@
       "goToSettings": "Zu den Einstellungen",
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
+      "closedDayDrop": "Werkstatt am {{date}} geschlossen",
       "rescheduleFailed": "Werkstattauftrag konnte nicht verschoben werden"
     },
     "createSheet": {
@@ -522,6 +532,9 @@
       "searchTote": "Behälter suchen…",
       "searchToteAria": "Behälter suchen",
       "noTote": "Kein Bereitstellungsbehälter gefunden.",
+      "noToteHint": "Behälter unter Einstellungen → Lagerorte anlegen.",
+      "createTote": "Behälter anlegen",
+      "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
@@ -1344,6 +1357,7 @@
     "noResults": "Keine passenden Katalogpositionen gefunden.",
     "laborGroup": "Arbeit",
     "partsGroup": "Teile",
+    "freeText": "Freitext, nicht im Lager",
     "stock": "Bestand: {{qty}}",
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
@@ -2017,5 +2031,9 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen"
+  },
+  "issueConfirm": {
+    "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
+    "recipient": "Empfänger"
   }
 }

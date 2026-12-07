@@ -321,6 +321,7 @@ export class CatalogService {
   ) {
     const partResults: Array<{
       id: string;
+      catalogItemId: string | null;
       supplierPartNumber: string;
       oemNumber: string | null;
       description: string;
@@ -347,6 +348,7 @@ export class CatalogService {
       );
       partResults.push({
         id: item.id,
+        catalogItemId: item.id,
         supplierPartNumber: item.sku,
         oemNumber: null,
         description: item.name,
@@ -369,6 +371,7 @@ export class CatalogService {
       seenPartNumbers.add(normalizedPartNumber);
       partResults.push({
         id: part.id,
+        catalogItemId: null,
         supplierPartNumber: part.supplier_part_number,
         oemNumber: part.oem_number,
         description: part.description,

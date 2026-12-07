@@ -95,15 +95,23 @@ export function useCreateInventoryCount() {
 
 export type InventoryCountAction = 'open' | 'complete' | 'post' | 'cancel'
 
+/** An action, or completing with the user's decision to record uncounted lines as 0. */
+export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true }
+
 export function useInventoryCountAction(countId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...inventoryCountKeys.all, 'action'],
-    mutationFn: async (action: InventoryCountAction) =>
-      readCount(
-        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, { method: 'POST' }),
+    mutationFn: async (input: InventoryCountActionInput) => {
+      const { action, uncountedAsZero } = typeof input === 'string' ? { action: input, uncountedAsZero: false } : input
+      return readCount(
+        await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/${action}`, {
+          method: 'POST',
+          ...(uncountedAsZero ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uncountedAsZero }) } : {}),
+        }),
         i18n.t(`inventory:inventoryCounts.errors.${action}Failed`),
-      ),
+      )
+    },
     onSuccess: (count) => settle(queryClient, count),
   })
 }

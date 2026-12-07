@@ -285,6 +285,40 @@ describe('CatalogService Search (Mocked)', () => {
     );
   });
 
+  it('returns a stock link for stock hits and none for master-part hits', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: { make: 'Volkswagen', model: 'Golf VII', year: 2018, engine_code: null },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'cat-1',
+        sku: 'BP-1014-ZF',
+        name: 'Brake Pads',
+        cost_price: null,
+        retail_price: 74,
+        brand: { name: 'ZF' },
+        stocks: [],
+      },
+    ]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([
+      {
+        id: 'mp-1',
+        supplier_part_number: 'MP-77',
+        oem_number: null,
+        description: 'Wiper',
+        brand: 'Bosch',
+      },
+    ]);
+
+    const result = await service.search('test', 'mock-order-id');
+
+    expect(result.parts).toEqual([
+      expect.objectContaining({ id: 'cat-1', catalogItemId: 'cat-1' }),
+      expect.objectContaining({ id: 'mp-1', catalogItemId: null }),
+    ]);
+  });
+
   it('limits labor to the vehicle make and make-less operations by default', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       vehicle: {

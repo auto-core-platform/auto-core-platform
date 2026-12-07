@@ -205,8 +205,7 @@
     "loading": "Hierarchie wird geladen…",
     "empty": "Keine Lagerorte gefunden. Legen Sie Ihr erstes Lager an.",
     "add": {
-      "title": "Lagerort anlegen",
-      "description": "Neue Lagereinheit anlegen."
+      "title": "Lagerort anlegen"
     },
     "form": {
       "name": "Name",
@@ -217,7 +216,8 @@
       "parent": "Übergeordneter Lagerort",
       "parentNone": "Keiner (Stamm)",
       "parentSelect": "Übergeordneten Ort wählen",
-      "submit": "Lagerort anlegen"
+      "submit": "Lagerort anlegen",
+      "toteParentRequired": "Lager als Übergeordneten Ort wählen."
     },
     "types": {
       "warehouse": "Lager",
@@ -225,7 +225,7 @@
       "shelf": "Regal",
       "bin": "Fach",
       "customer_storage": "Kundenlager",
-      "staging_tote": "Bereitstellungsbox",
+      "staging_tote": "Bereitstellungsbehälter",
       "vehicle_lot": "Fahrzeugstellplatz",
       "in_transit": "Unterwegs"
     },
@@ -236,6 +236,19 @@
       "createFailed": "Lagerort konnte nicht angelegt werden",
       "deleted": "Lagerort gelöscht",
       "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+    },
+    "series": {
+      "toggle": "Als Serie anlegen",
+      "from": "Von",
+      "to": "Bis",
+      "submit": "Serie anlegen",
+      "created": "Behälter angelegt: {{count}}",
+      "failed": "Bereits angelegt: {{count}}",
+      "errors": {
+        "invalidRange": "Ungültiger Nummernkreis",
+        "tooMany": "Maximal {{max}} pro Serie",
+        "missingPrefix": "Name und Code angeben"
+      }
     }
   },
   "marginRules": {
@@ -1051,7 +1064,6 @@
       "deactivate": "Mitglied deaktivieren",
       "reactivate": "Mitglied reaktivieren",
       "resendInvite": "Einladung erneut senden",
-
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
