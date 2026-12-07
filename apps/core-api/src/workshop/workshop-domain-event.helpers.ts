@@ -123,10 +123,7 @@ export async function appendWorkshopOrderStatusChangedDomainEvent(
     siteId: input.siteId,
     entityId: input.orderId,
     eventType: DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1,
-    occurrenceKey: workshopOrderStatusChangedOccurrenceKey(
-      input.orderId,
-      input.toStatus,
-    ),
+    occurrenceKey: workshopOrderStatusChangedOccurrenceKey(randomUUID()),
     occurredAt: input.occurredAt ?? new Date(),
     traceId: input.traceId ?? randomUUID(),
     payload: buildWorkshopOrderStatusChangedPayload({

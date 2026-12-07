@@ -128,13 +128,13 @@ export function buildWorkshopOrderRescheduledPayload(input: {
   };
 }
 
+/** A status can recur (a new task reopens a completed order), so every change gets its own id. */
 export function workshopOrderStatusChangedOccurrenceKey(
-  orderId: string,
-  toStatus: WorkshopOrderStatus,
+  changeId: string,
 ): string {
   return buildDomainEventOccurrenceKey(
     DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1,
-    `${orderId}:${toStatus}`,
+    changeId,
   );
 }
 

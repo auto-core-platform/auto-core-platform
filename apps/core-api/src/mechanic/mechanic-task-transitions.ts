@@ -170,6 +170,7 @@ export async function ensureOrderInProgress(
     where: {
       id: orderId,
       tenant_id: tenantId,
+      site_id: { not: null },
       NOT: {
         status: {
           in: [

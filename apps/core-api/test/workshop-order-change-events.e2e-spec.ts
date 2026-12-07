@@ -22,6 +22,11 @@ import { teardownTestApp } from './test-lifecycle.js';
 const STATUS_CHANGED = DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1;
 const RESCHEDULED = DOMAIN_EVENT_TYPES.workshopOrderRescheduledV1;
 
+/** Day `offset` days before today (UTC), derived from the same clock as the app. */
+function dayAgo(offset: number): string {
+  return new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+}
+
 describe('Workshop order change events (e2e, AUT-1159)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -168,18 +173,15 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
   describe('scenario 1: reschedule', () => {
     it('commits one rescheduled event with the slot only and a delivery for a subscriber', async () => {
       const endpointId = await createEndpoint();
-      const orderId = await scheduleOrder(
-        (await newVehicle()).id,
-        '2026-09-07',
-      );
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(40));
 
       await http()
         .patch(`/api/workshop/orders/${orderId}`)
         .set('Authorization', staff)
         .send({
           bayId: otherBayId,
-          scheduledStartAt: '2026-09-08T10:00:00.000Z',
-          scheduledEndAt: '2026-09-08T11:00:00.000Z',
+          scheduledStartAt: `${dayAgo(41)}T10:00:00.000Z`,
+          scheduledEndAt: `${dayAgo(41)}T11:00:00.000Z`,
           allowPastStart: true,
         })
         .expect(200);
@@ -189,13 +191,13 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
       expect(events[0].payload).toEqual({
         previous: {
           bay_id: bayId,
-          start_at: '2026-09-07T08:00:00.000Z',
-          end_at: '2026-09-07T09:00:00.000Z',
+          start_at: `${dayAgo(40)}T08:00:00.000Z`,
+          end_at: `${dayAgo(40)}T09:00:00.000Z`,
         },
         current: {
           bay_id: otherBayId,
-          start_at: '2026-09-08T10:00:00.000Z',
-          end_at: '2026-09-08T11:00:00.000Z',
+          start_at: `${dayAgo(41)}T10:00:00.000Z`,
+          end_at: `${dayAgo(41)}T11:00:00.000Z`,
         },
       });
       expect(JSON.stringify(events[0].payload)).not.toMatch(
@@ -211,10 +213,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     });
 
     it('writes no event when the order does not move (empty state)', async () => {
-      const orderId = await scheduleOrder(
-        (await newVehicle()).id,
-        '2026-09-09',
-      );
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(42));
 
       await http()
         .patch(`/api/workshop/orders/${orderId}`)
@@ -226,10 +225,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     });
 
     it('writes no event when the transaction fails after the write attempt (rollback)', async () => {
-      const orderId = await scheduleOrder(
-        (await newVehicle()).id,
-        '2026-09-10',
-      );
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(43));
       const before = await tenantPrisma.domainEvent.count({
         where: { tenant_id: tenant.tenantId },
       });
@@ -242,8 +238,8 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         .set('Authorization', staff)
         .send({
           bayId: otherBayId,
-          scheduledStartAt: '2026-09-11T10:00:00.000Z',
-          scheduledEndAt: '2026-09-11T11:00:00.000Z',
+          scheduledStartAt: `${dayAgo(44)}T10:00:00.000Z`,
+          scheduledEndAt: `${dayAgo(44)}T11:00:00.000Z`,
           allowPastStart: true,
         })
         .expect(500);
@@ -264,7 +260,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
   describe('scenario 2 and 3: status change and dry run', () => {
     it('commits a status-changed event with the check-in', async () => {
       const vehicle = await newVehicle();
-      const orderId = await scheduleOrder(vehicle.id, '2026-09-14');
+      const orderId = await scheduleOrder(vehicle.id, dayAgo(45));
 
       await http()
         .post('/api/workshop/orders')
@@ -292,7 +288,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     it('creates no event and no delivery for the same check-in with dry_run', async () => {
       await createEndpoint();
       const vehicle = await newVehicle();
-      const orderId = await scheduleOrder(vehicle.id, '2026-09-15');
+      const orderId = await scheduleOrder(vehicle.id, dayAgo(46));
       await fanOut();
       const eventsBefore = await tenantPrisma.domainEvent.count({
         where: { tenant_id: tenant.tenantId },
@@ -331,7 +327,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
   describe('scenario 4: replay', () => {
     it('delivers the new event types in sequence order to a subscriber that replays', async () => {
       const vehicle = await newVehicle();
-      const orderId = await scheduleOrder(vehicle.id, '2026-09-16');
+      const orderId = await scheduleOrder(vehicle.id, dayAgo(47));
       const first = await tenantPrisma.domainEvent.findFirstOrThrow({
         where: { tenant_id: tenant.tenantId, entity_id: orderId },
         orderBy: { sequence: 'asc' },
@@ -341,8 +337,8 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         .set('Authorization', staff)
         .send({
           bayId: otherBayId,
-          scheduledStartAt: '2026-09-17T10:00:00.000Z',
-          scheduledEndAt: '2026-09-17T11:00:00.000Z',
+          scheduledStartAt: `${dayAgo(48)}T10:00:00.000Z`,
+          scheduledEndAt: `${dayAgo(48)}T11:00:00.000Z`,
           allowPastStart: true,
         })
         .expect(200);
