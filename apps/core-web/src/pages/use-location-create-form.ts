@@ -1,0 +1,112 @@
+import * as React from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import type { LocationType, StorageLocation, useCreateLocation } from '@/api/locations'
+import { getErrorMessage } from '@/lib/error-utils'
+import { buildLocationSeries, MAX_LOCATION_SERIES } from '@/lib/location-series'
+import type { SeriesRange } from './location-series-fields'
+
+const EMPTY_ITEM = { name: '', code: '', type: 'warehouse' as LocationType, parentId: '' }
+const DEFAULT_RANGE: SeriesRange = { from: '1', to: '50' }
+
+function flatten(nodes: StorageLocation[], result: StorageLocation[] = []) {
+    nodes.forEach(node => {
+        result.push(node)
+        if (node.children) flatten(node.children, result)
+    })
+    return result
+}
+
+const toNumber = (value: string) => (value.trim() === '' ? NaN : Number(value))
+
+interface Options {
+    tree: StorageLocation[] | undefined
+    createMutation: ReturnType<typeof useCreateLocation>
+    refetch: () => unknown
+}
+
+/** Form state and submit handlers for creating one storage location or a numbered series of staging totes. */
+export function useLocationCreateForm({ tree, createMutation, refetch }: Options) {
+    const { t } = useTranslation('settings')
+    const [newItem, setNewItem] = React.useState(EMPTY_ITEM)
+    const [seriesEnabled, setSeriesEnabled] = React.useState(false)
+    const [seriesRange, setSeriesRange] = React.useState(DEFAULT_RANGE)
+    const isTote = newItem.type === 'staging_tote'
+
+    const flatLocations = tree ? flatten(tree) : []
+    const warehouses = flatLocations.filter(loc => loc.type === 'warehouse')
+    const onlyWarehouseId = warehouses.length === 1 ? warehouses[0].id : ''
+
+    // A staging tote needs a warehouse parent: preselect it when there is exactly one (also once the tree has loaded).
+    React.useEffect(() => {
+        if (isTote && onlyWarehouseId) {
+            setNewItem(prev => (prev.type === 'staging_tote' && !prev.parentId ? { ...prev, parentId: onlyWarehouseId } : prev))
+        }
+    }, [isTote, onlyWarehouseId])
+
+    const resetForm = () => {
+        setNewItem(EMPTY_ITEM)
+        setSeriesEnabled(false)
+        setSeriesRange(DEFAULT_RANGE)
+        refetch()
+    }
+
+    const createSeries = async () => {
+        const series = buildLocationSeries({
+            name: newItem.name,
+            code: newItem.code,
+            from: toNumber(seriesRange.from),
+            to: toNumber(seriesRange.to),
+        })
+        if (!series.ok) {
+            toast.error(t(`storageLocations.series.errors.${series.error}`, { max: MAX_LOCATION_SERIES }))
+            return
+        }
+        let created = 0
+        try {
+            for (const entry of series.entries) {
+                await createMutation.mutateAsync({ ...entry, type: newItem.type, parentId: newItem.parentId || undefined })
+                created += 1
+            }
+            toast.success(t('storageLocations.series.created', { count: created }))
+            resetForm()
+        } catch (error: unknown) {
+            if (created > 0) refetch()
+            const message = getErrorMessage(error, t('storageLocations.toast.createFailed'))
+            toast.error(created > 0 ? `${message}. ${t('storageLocations.series.failed', { count: created })}` : message)
+        }
+    }
+
+    const createSingle = async () => {
+        try {
+            await createMutation.mutateAsync({
+                name: newItem.name,
+                code: newItem.code,
+                type: newItem.type,
+                parentId: newItem.parentId || undefined,
+            })
+            toast.success(t('storageLocations.toast.created'))
+            resetForm()
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, t('storageLocations.toast.createFailed')))
+        }
+    }
+
+    const handleCreate = async (e: React.FormEvent) => {
+        e.preventDefault()
+        await (isTote && seriesEnabled ? createSeries() : createSingle())
+    }
+
+    return {
+        newItem,
+        setNewItem,
+        isTote,
+        seriesEnabled,
+        setSeriesEnabled,
+        seriesRange,
+        setSeriesRange,
+        flatLocations,
+        toteNeedsParent: isTote && !newItem.parentId,
+        handleCreate,
+    }
+}

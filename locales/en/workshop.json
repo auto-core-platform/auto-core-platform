@@ -173,6 +173,9 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "loadError": {
+      "title": "Could not load board"
+    },
     "reassign": {
       "title": "Reassign",
       "hintAria": "About Reassign",
@@ -439,6 +442,8 @@
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
       "bookSlot": "Book {{label}}",
+      "past": "Past",
+      "pastSlot": "{{label}} passed",
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}"
@@ -526,6 +531,9 @@
       "searchTote": "Search tote...",
       "searchToteAria": "Search tote",
       "noTote": "No staging tote found.",
+      "noToteHint": "Create totes in Settings → Storage locations.",
+      "createTote": "Create tote",
+      "noToteNoAccess": "Ask an admin to create totes.",
       "selectedTote": "Selected tote {{code}}",
       "chooseTote": "Choose one staging tote for this transfer.",
       "requiredParts": "Required Parts",
@@ -535,6 +543,9 @@
       "colPart": "Part",
       "colTask": "Task",
       "colRequired": "Required",
+      "colPicked": "Staged",
+      "colOpen": "Open",
+      "linePicked": "Complete",
       "colPickQty": "Pick Qty",
       "qtyAria": "Quantity for {{description}} ({{itemNo}})",
       "noParts": "No pickable parts were found for this workshop order.",

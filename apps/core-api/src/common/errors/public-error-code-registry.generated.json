@@ -2476,6 +2476,10 @@
       "public": true,
       "params": []
     },
+    "SCHEDULE_START_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "SEAT_HEATING": {
       "public": false,
       "params": []

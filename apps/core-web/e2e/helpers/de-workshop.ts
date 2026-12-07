@@ -9,6 +9,7 @@ export const DE_WORKSHOP = {
     reassign: deWorkshop.board.reassign,
     emptyColumn: deWorkshop.board.emptyColumn,
     emptyResources: deWorkshop.board.emptyResources,
+    loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,
     technicianAssigned: deWorkshop.orderDetail.toast.technicianAssigned,
     a11y: deWorkshop.board.a11y,
