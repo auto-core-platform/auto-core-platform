@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { QuickRegisterDialog, toRegisterPayload } from './QuickRegisterDialog'
+import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
 import * as workshopApi from '@/api/workshop'
 import { expectFieldErrorLinked, expectFieldValid } from '@/test/form-a11y'
 import { toast } from 'sonner'
@@ -127,6 +128,51 @@ describe('QuickRegisterDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: qr.register }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(qr.error))
+  })
+
+  describe('existing VIN (409 VEHICLE_ALREADY_EXISTS)', () => {
+    const conflict = () =>
+      createHttpError('x', 409, {
+        code: 'VEHICLE_ALREADY_EXISTS',
+        vehicleId: 'v-golf',
+        plate: 'W-12345AB',
+        make: 'VW',
+        model: 'Golf VII',
+        ownerName: 'Max Mustermann',
+        ownerCustomerId: 'c-max',
+      })
+
+    function setup() {
+      const mutate = vi.fn((data, opts) => {
+        if (data.confirmOwnerChange) opts.onSuccess()
+        else opts.onError(conflict())
+      })
+      ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        mutate,
+        isPending: false,
+      })
+      render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+      fillRequired()
+      fireEvent.click(screen.getByRole('button', { name: qr.register }))
+      return mutate
+    }
+
+    it('withdraws the panel when a field is edited after the 409', async () => {
+      const mutate = setup()
+      await screen.findByTestId('quick-register-existing')
+      // An edit withdraws the panel, so the owner of the old values can no longer be confirmed.
+      fireEvent.change(screen.getByLabelText(qr.lastName), { target: { value: 'Anders' } })
+      await waitFor(() => expect(screen.queryByTestId('quick-register-existing')).toBeNull())
+      expect(mutate).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('parseExistingVehicle', () => {
+    it('ignores other errors and bodies without a vehicle id', () => {
+      expect(parseExistingVehicle(createHttpError('x', 409, { code: 'HTTP_409' }))).toBeNull()
+      expect(parseExistingVehicle(createHttpError('x', 409, { code: 'VEHICLE_ALREADY_EXISTS' }))).toBeNull()
+      expect(parseExistingVehicle(new Error('x'))).toBeNull()
+    })
   })
 })
 

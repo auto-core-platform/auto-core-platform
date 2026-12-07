@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DateField } from '@/components/ui/date-field'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -94,7 +95,12 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
 
   return (
     <>
-      <TableCell>{row.mechanic_name ?? t('workshopKpi.total')}</TableCell>
+      <TableCell>
+        {row.mechanic_name ?? t('workshopKpi.total')}
+        {row.mechanic_inactive && (
+          <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
+        )}
+      </TableCell>
       <TableCell>{formatKpiPeriod(row.period)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>

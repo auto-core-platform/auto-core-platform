@@ -1,5 +1,6 @@
 {
   "workshopKpi": {
+    "untilToday": "Kennzahlen bis heute ({{date}})",
     "pageTitle": "Werkstatt-KPIs",
     "pageDescription": "Auslastung, Leistungsgrad und Lagerumschlag.",
     "exportCsv": "CSV exportieren",
@@ -14,6 +15,7 @@
       "month": "Monat"
     },
     "total": "Gesamt",
+    "inactive": "inaktiv",
     "never": "Nie",
     "laborPerformance": {
       "title": "Arbeitsleistung",

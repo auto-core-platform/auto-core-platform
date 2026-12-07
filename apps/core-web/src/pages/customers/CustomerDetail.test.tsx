@@ -25,6 +25,7 @@ vi.mock('@/api/client', () => ({
 }))
 // The legacy open items badge has its own spec; here it must not add a request.
 vi.mock('@/components/customers/LegacyOpenItemsBadge', () => ({ LegacyOpenItemsBadge: () => null }))
+vi.mock('@/components/customers/ReceivablesBadge', () => ({ ReceivablesBadge: () => null }))
 vi.mock('@/api/customers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/customers')>()
   return {

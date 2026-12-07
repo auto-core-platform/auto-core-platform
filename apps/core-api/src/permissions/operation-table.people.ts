@@ -90,6 +90,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.updateWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
   'TenantMemberController.findAll': op('member.read', ADMINS, 'tenant'),
   'TenantMemberController.invite': op('member.invite', ADMINS, 'tenant'),
+  'TenantMemberController.resendInvite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.update': op('member.update', ADMINS, 'tenant'),
   'TenantMemberController.remove': op('member.update', ADMINS, 'tenant'),
 };

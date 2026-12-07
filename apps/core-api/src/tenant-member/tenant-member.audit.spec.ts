@@ -4,7 +4,10 @@ import { platformMembershipAuditActor } from './tenant-member.audit.js';
 
 describe('platformMembershipAuditActor', () => {
   it('uses the explicit target tenant even when the caller has no tenant', () => {
-    const user = { userId: 'u1', email: 'root@example.com' } as AuthenticatedUser;
+    const user = {
+      userId: 'u1',
+      email: 'root@example.com',
+    } as AuthenticatedUser;
 
     expect(platformMembershipAuditActor(user, 'tenant-target')).toMatchObject({
       tenantId: 'tenant-target',

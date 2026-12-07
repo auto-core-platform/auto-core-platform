@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { DateField } from '@/components/ui/date-field'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
+
+const ALL = 'all'
+const AMOUNT = /^\d{1,10}([.,]\d{1,2})?$/
+
+type Props = {
+  filter: ReceivablesFilter
+  onChange: (filter: ReceivablesFilter) => void
+}
+
+/** Minimum open amount; applied once the text is a valid amount, an empty field clears it. */
+function MinOutstandingField({ value, onChange }: { value: string | undefined; onChange: (value: string | undefined) => void }) {
+  const { t } = useTranslation('finance')
+  const [draft, setDraft] = useState(value ?? '')
+  useEffect(() => setDraft(value ?? ''), [value])
+  const invalid = draft !== '' && !AMOUNT.test(draft)
+  return (
+    <div className='space-y-1'>
+      <Input
+        inputMode='decimal'
+        className='min-h-11 w-full sm:w-36'
+        aria-label={t('receivables.filters.minOutstanding')}
+        placeholder={t('receivables.filters.minOutstanding')}
+        aria-invalid={invalid || undefined}
+        value={draft}
+        onChange={(event) => {
+          const text = event.target.value.trim()
+          setDraft(text)
+          if (text === '') onChange(undefined)
+          else if (AMOUNT.test(text)) onChange(text.replace(',', '.'))
+        }}
+      />
+      {invalid ? <p role='alert' className='text-xs text-destructive'>{t('receivables.filters.invalidAmount')}</p> : null}
+    </div>
+  )
+}
+
+export function ReceivablesFilterBar({ filter, onChange }: Props) {
+  const { t } = useTranslation('finance')
+  const patch = (next: Partial<ReceivablesFilter>) => onChange({ ...filter, ...next })
+  return (
+    <div role='group' aria-label={t('receivables.filters.region')} className='flex flex-wrap items-start gap-2'>
+      <Button
+        type='button'
+        variant={filter.overdueOnly ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={Boolean(filter.overdueOnly)}
+        onClick={() => patch({ overdueOnly: filter.overdueOnly ? undefined : true })}
+      >
+        {t('receivables.filters.overdueOnly')}
+      </Button>
+      <Select
+        value={filter.customerType ?? ALL}
+        onValueChange={(value) => patch({ customerType: value === 'PRIVATE' || value === 'COMPANY' ? value : undefined })}
+      >
+        <SelectTrigger className='min-h-11 w-full sm:w-40' aria-label={t('receivables.filters.customerType')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>{t('receivables.filters.allTypes')}</SelectItem>
+          <SelectItem value='PRIVATE'>{t('receivables.filters.PRIVATE')}</SelectItem>
+          <SelectItem value='COMPANY'>{t('receivables.filters.COMPANY')}</SelectItem>
+        </SelectContent>
+      </Select>
+      <MinOutstandingField value={filter.minOutstanding} onChange={(minOutstanding) => patch({ minOutstanding })} />
+      <div className='w-full sm:w-44'>
+        <span className='text-xs text-muted-foreground'>{t('receivables.filters.dueFrom')}</span>
+        <DateField
+          value={filter.dueFrom ?? ''}
+          onChange={(value) => patch({ dueFrom: value || undefined })}
+          aria-label={t('receivables.filters.dueFrom')}
+        />
+      </div>
+      <div className='w-full sm:w-44'>
+        <span className='text-xs text-muted-foreground'>{t('receivables.filters.dueTo')}</span>
+        <DateField
+          value={filter.dueTo ?? ''}
+          onChange={(value) => patch({ dueTo: value || undefined })}
+          aria-label={t('receivables.filters.dueTo')}
+        />
+      </div>
+      {filter.customerId ? (
+        <span className='inline-flex min-h-11 items-center rounded-md border px-3 text-sm'>{t('receivables.filters.customerActive')}</span>
+      ) : null}
+      {hasReceivablesFilter(filter) ? (
+        <Button type='button' variant='ghost' className='min-h-11' onClick={() => onChange({})}>
+          {t('receivables.filters.reset')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
