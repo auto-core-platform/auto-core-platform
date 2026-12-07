@@ -12523,10 +12523,19 @@
         ]
       }
     },
-    "/api/vehicle-stock/gewaehrleistung-due": {
+    "/api/vehicle-stock/gewaehrleistung-due/capped-count": {
       "get": {
-        "operationId": "VehicleStockController_gewaehrleistungDue",
+        "operationId": "VehicleStockController_gewaehrleistungDueCappedCount",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "endsWithinDays",
             "required": true,
@@ -12539,6 +12548,76 @@
                 90
               ]
             }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "gewaehrleistung_ends_on"
+              ]
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12547,7 +12626,131 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GewaehrleistungDueListResponseDto"
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the Gewährleistung-due list (ADR-0035)",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/gewaehrleistung-due": {
+      "get": {
+        "operationId": "VehicleStockController_gewaehrleistungDue",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endsWithinDays",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "enum": [
+                30,
+                60,
+                90
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN).",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "gewaehrleistung_ends_on"
+              ]
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GewaehrleistungDueListResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GewaehrleistungDueCursorPageResponseDto"
+                    }
+                  ]
                 }
               }
             }
@@ -42782,6 +42985,154 @@
           "days_to_sell_average"
         ]
       },
+      "GewaehrleistungDueVehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "year",
+          "vin",
+          "plate"
+        ]
+      },
+      "GewaehrleistungDueCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "company_name"
+        ]
+      },
+      "GewaehrleistungDueListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sale_number": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "handed_over_at": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "gewaehrleistung_ends_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "presumption_ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "gewaehrleistung_rule_version": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
+          }
+        },
+        "required": [
+          "id",
+          "sale_number",
+          "vehicle_id",
+          "customer_id",
+          "handed_over_at",
+          "gewaehrleistung_ends_on",
+          "presumption_ends_on",
+          "gewaehrleistung_rule_version",
+          "vehicle",
+          "customer"
+        ]
+      },
+      "GewaehrleistungDueListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GewaehrleistungDueListItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "GewaehrleistungDueCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GewaehrleistungDueListItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "VehicleStockAgeReportRowDto": {
         "type": "object",
         "properties": {
@@ -43076,136 +43427,6 @@
           "data",
           "meta",
           "totals"
-        ]
-      },
-      "GewaehrleistungDueVehicleDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "make": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "year": {
-            "type": "number"
-          },
-          "vin": {
-            "type": "string",
-            "nullable": true
-          },
-          "plate": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "make",
-          "model",
-          "year",
-          "vin",
-          "plate"
-        ]
-      },
-      "GewaehrleistungDueCustomerDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "first_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "last_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "company_name": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "first_name",
-          "last_name",
-          "company_name"
-        ]
-      },
-      "GewaehrleistungDueListItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "sale_number": {
-            "type": "string"
-          },
-          "vehicle_id": {
-            "type": "string"
-          },
-          "customer_id": {
-            "type": "string"
-          },
-          "handed_over_at": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "gewaehrleistung_ends_on": {
-            "type": "string",
-            "format": "date"
-          },
-          "presumption_ends_on": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "gewaehrleistung_rule_version": {
-            "type": "string",
-            "nullable": true
-          },
-          "vehicle": {
-            "$ref": "#/components/schemas/GewaehrleistungDueVehicleDto"
-          },
-          "customer": {
-            "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
-          }
-        },
-        "required": [
-          "id",
-          "sale_number",
-          "vehicle_id",
-          "customer_id",
-          "handed_over_at",
-          "gewaehrleistung_ends_on",
-          "presumption_ends_on",
-          "gewaehrleistung_rule_version",
-          "vehicle",
-          "customer"
-        ]
-      },
-      "GewaehrleistungDueListResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/GewaehrleistungDueListItemDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
         ]
       },
       "PatchVehicleStockDto": {
