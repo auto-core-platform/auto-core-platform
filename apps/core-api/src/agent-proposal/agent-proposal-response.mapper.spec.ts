@@ -96,6 +96,8 @@ describe('toAgentProposalResponseDto', () => {
       vehicle_id: null,
       vehicle_registration: null,
       vehicle_description: null,
+      site_name: null,
+      in_active_site: true,
     };
     const summaries = new Map([['wo-9', summary]]);
 
