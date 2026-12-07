@@ -45,6 +45,8 @@ import { recentItemsKey, useRecentItems, type RecentSearchItem } from './global-
 interface GlobalSearchDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Text typed before the palette input existed (lazy chunk and locale bundle still loading). */
+  initialQuery?: string
 }
 
 type PaletteSubPage = {
@@ -370,13 +372,15 @@ function SearchPalette({
   open,
   onOpenChange,
   onOpenCommand,
+  initialQuery = '',
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onOpenCommand: () => void
+  initialQuery?: string
 }) {
   const { t } = useTranslation(['nav', 'settings'])
-  const [search, setSearch] = React.useState('')
+  const [search, setSearch] = React.useState(initialQuery)
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
@@ -498,7 +502,7 @@ function SearchPalette({
   )
 }
 
-function GlobalSearchDialogContent({ open, onOpenChange }: GlobalSearchDialogProps) {
+function GlobalSearchDialogContent({ open, onOpenChange, initialQuery }: GlobalSearchDialogProps) {
   const [commandMode, setCommandMode] = React.useState(false)
   const navigate = useNavigate()
 
@@ -528,11 +532,12 @@ function GlobalSearchDialogContent({ open, onOpenChange }: GlobalSearchDialogPro
       open={open}
       onOpenChange={onOpenChange}
       onOpenCommand={() => setCommandMode(true)}
+      initialQuery={initialQuery}
     />
   )
 }
 
-export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogProps) {
+export function GlobalSearchDialog({ open, onOpenChange, initialQuery }: GlobalSearchDialogProps) {
   const { status, retry } = useLazyNamespaceBundleReady(GLOBAL_SEARCH_LAZY_NAMESPACES)
 
   if (status !== 'ready') {
@@ -549,5 +554,5 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     )
   }
 
-  return <GlobalSearchDialogContent open={open} onOpenChange={onOpenChange} />
+  return <GlobalSearchDialogContent open={open} onOpenChange={onOpenChange} initialQuery={initialQuery} />
 }

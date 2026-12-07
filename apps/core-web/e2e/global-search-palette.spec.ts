@@ -191,6 +191,69 @@ test.describe('AUT-663: global search palette', () => {
     });
   }
 
+  test.describe('AUT-2257: type-ahead on the first open after a page load', () => {
+    const orderId = 'f0000000-0000-4000-8000-000000000003';
+    const ROUTES = [
+      { name: 'dashboard', path: '/dashboard' },
+      { name: 'customers', path: '/customers' },
+      { name: 'work order', path: `/workshop/orders/${orderId}` },
+    ];
+
+    async function slowSearchChunk(page: Page) {
+      // Hold the lazy chunk back so keystrokes arrive before the palette input exists.
+      await page.route(/GlobalSearch/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+    }
+
+    for (const { name, path } of ROUTES) {
+      for (const width of [1280, 375]) {
+        test(`keeps text typed right after Ctrl+K on ${name} at ${width}px`, async ({ page }, testInfo) => {
+          const requests: SearchRequest[] = [];
+          await mockSearch(page, requests);
+          if (name === 'work order') {
+            await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+              route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
+            );
+          }
+          await page.setViewportSize({ width, height: 812 });
+          await slowSearchChunk(page);
+          await page.goto(path);
+          await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
+          await page.keyboard.press('ControlOrMeta+k');
+          await page.keyboard.type('qa');
+
+          const input = page.getByPlaceholder(PLACEHOLDER);
+          await expect(input).toBeVisible({ timeout: 15_000 });
+          await expect(input).toHaveValue('qa');
+          await expect(input).toBeFocused();
+          await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
+            body: await page.screenshot(), contentType: 'image/png',
+          });
+        });
+      }
+    }
+
+    test('still types into a warm palette and reopens it', async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.goto('/dashboard');
+      const input = await openPalette(page);
+      await input.fill('first');
+      await page.keyboard.press('Escape');
+      await expect(input).toHaveCount(0);
+
+      await page.waitForTimeout(1000);
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.keyboard.type('qa');
+      const reopened = page.getByPlaceholder(PLACEHOLDER);
+      await expect(reopened).toHaveValue('qa');
+      await testInfo.attach('search-type-ahead-warm-reopen', {
+        body: await page.screenshot(), contentType: 'image/png',
+      });
+    });
+  });
+
   test.describe('AUT-692: context actions from the action registry', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';
     const customerId = 'c0000000-0000-4000-8000-000000000001';
