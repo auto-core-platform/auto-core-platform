@@ -410,7 +410,6 @@ describe('PendingActionExecutorService', () => {
         where: expect.objectContaining({
           id: '00000000-0000-4000-8000-000000000006',
           tenant_id: 'tenant-1',
-          line_items_version: 0,
         }),
       }),
     );

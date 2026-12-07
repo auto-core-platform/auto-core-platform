@@ -138,7 +138,11 @@
       "accountPlaceholder": "4000",
       "defaultCheckbox": "Als Standard für neue Artikel setzen",
       "creating": "Wird angelegt…",
-      "create": "Gruppe anlegen"
+      "create": "Gruppe anlegen",
+      "taxRateOther": "Anderer Satz …",
+      "taxRateCustom": "Eigener Satz (%)",
+      "taxRateConfirm": "Abweichenden Satz bestätigen",
+      "taxRateError": "Satz zwischen 0 und 100, höchstens 2 Nachkommastellen."
     },
     "toast": {
       "created": "Erlösgruppe angelegt",
@@ -149,7 +153,8 @@
       "taxRate": "Steuersatz",
       "accountNumber": "Kontonummer",
       "default": "Standard",
-      "defaultBadge": "Standard"
+      "defaultBadge": "Standard",
+      "invalidRate": "Ungültiger Satz"
     }
   },
   "brands": {
@@ -305,6 +310,7 @@
       "priority": "Priorität",
       "markup": "Aufschlag (%)",
       "markupPlaceholder": "z.B. 35",
+      "markupRequired": "Bitte einen Aufschlag angeben oder UVP bevorzugen.",
       "brand": "Marke (optional)",
       "allBrands": "Alle Marken",
       "revenueGroup": "Erlösgruppe (optional)",
@@ -328,6 +334,10 @@
       "ROUND_90": "Auf .90",
       "ROUND_99": "Auf .99",
       "WHOLE_EURO": "Voller Euro"
+    },
+    "zeroMarkup": {
+      "title": "0 % Aufschlag: Verkaufspreis = Einkaufspreis",
+      "confirm": "Mit 0 % speichern"
     },
     "toast": {
       "nameRequired": "Bitte geben Sie eine Bezeichnung ein",
@@ -696,7 +706,21 @@
         "saveFailed": "Feiertag konnte nicht gespeichert werden"
       }
     },
-    "weekdaysTitle": "Wochentage"
+    "weekdaysTitle": "Wochentage",
+    "impact": {
+      "title_one": "{{count}} Termin betroffen",
+      "title_other": "{{count}} Termine betroffen",
+      "reason": {
+        "CLOSED": "Geschlossen",
+        "OUTSIDE_HOURS": "Außerhalb der Zeiten"
+      },
+      "more_one": "+ {{count}} weiterer Termin",
+      "more_other": "+ {{count}} weitere Termine",
+      "cancel": "Abbrechen",
+      "openPlanner": "Im Planer umplanen",
+      "saveAnyway": "Trotzdem speichern",
+      "checkFailed": "Auswirkung auf Termine konnte nicht geprüft werden"
+    }
   },
   "labor": {
     "categories": {
@@ -2043,7 +2067,6 @@
       "url": "URL",
       "urlPlaceholder": "https://partner.example.com/hooks",
       "events": "Ereignisse (optional)",
-      "eventsPlaceholder": "appointment.created, …",
       "creating": "Wird angelegt…",
       "submit": "Webhook anlegen",
       "nameRequired": "Name eingeben.",
@@ -2082,6 +2105,23 @@
       "AUTH_FAILURES": "Pausiert: Endpunkt lehnt die Signatur ab",
       "ENDPOINT_GONE": "Pausiert: Endpunkt existiert nicht mehr",
       "REPEATED_FAILURES": "Pausiert: wiederholte Zustellfehler"
+    },
+    "allEventsHelp": "Alle aktuellen und künftigen Ereignisse.",
+    "unknownEvents": "Unbekannter Ereignistyp: dieser Webhook erhält ihn nie.",
+    "eventTypesLoadFailed": "Ereignisliste konnte nicht geladen werden",
+    "eventTypes": {
+      "workshop_order_scheduled_v1": {
+        "name": "Werkstattauftrag eingeplant",
+        "description": "Ein Werkstattauftrag wurde einem Termin zugewiesen."
+      },
+      "workshop_estimate_decided_v1": {
+        "name": "Kostenvoranschlag entschieden",
+        "description": "Ein Kunde hat einen Kostenvoranschlag angenommen oder abgelehnt."
+      },
+      "workshop_order_ready_v1": {
+        "name": "Werkstattauftrag fertig",
+        "description": "Ein Werkstattauftrag ist zur Abholung bereit."
+      }
     }
   }
 }
