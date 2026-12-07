@@ -15,6 +15,8 @@ import {
   assertActiveTargetSiteMembership,
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 
 export interface AssertOrderRetargetingPrerequisitesParams {
@@ -31,10 +33,12 @@ export interface ExecuteUpdateOrderRetargetingParams {
   prisma: PrismaService;
   tenantContext: TenantContextService;
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
+  domainEventStore: DomainEventStoreService;
   tenantId: string;
   id: string;
   existing: {
     site_id: string | null;
+    bay_id: string | null;
     status: WorkshopOrderStatus;
     staging_location_id: string | null;
     reported_issue: string | null;
@@ -169,6 +173,7 @@ export async function executeUpdateOrderRetargeting(
     prisma,
     tenantContext,
     partsRequisitionService,
+    domainEventStore,
     tenantId,
     id,
     existing,
@@ -216,6 +221,28 @@ export async function executeUpdateOrderRetargeting(
         'Workshop order state or site changed concurrently. Please refresh.',
       );
     }
+
+    await appendWorkshopOrderRescheduledIfMoved(tx, domainEventStore, {
+      tenantId,
+      siteId: dto.siteId!,
+      orderId: id,
+      previous: {
+        bayId: existing.bay_id,
+        startAt: existing.scheduled_start_at,
+        endAt: existing.scheduled_end_at,
+      },
+      current: {
+        bayId: dto.bayId !== undefined ? dto.bayId : existing.bay_id,
+        startAt: resolveNullableDate(
+          dto.scheduledStartAt,
+          existing.scheduled_start_at,
+        ),
+        endAt: resolveNullableDate(
+          dto.scheduledEndAt,
+          existing.scheduled_end_at,
+        ),
+      },
+    });
 
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: dto.siteId },

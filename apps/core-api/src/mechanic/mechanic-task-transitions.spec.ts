@@ -182,30 +182,27 @@ describe('mechanic-task-transitions', () => {
       await ensureOrderInProgress(mockTx, store, tenantId, 'order-1');
 
       expect(mockTx.workshopOrder.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'order-1',
-          tenant_id: tenantId,
-          status: WorkshopOrderStatus.INTAKE,
-        },
+        where: expect.objectContaining({ id: 'order-1', tenant_id: tenantId }),
         data: { status: WorkshopOrderStatus.IN_PROGRESS },
       });
       expect(store.appendInTx).toHaveBeenCalledWith(
         mockTx,
         expect.objectContaining({
           eventType: 'workshop_order.status_changed.v1',
+          siteId: 'site-1',
           entityId: 'order-1',
           payload: { from_status: 'INTAKE', to_status: 'IN_PROGRESS' },
         }),
       );
     });
 
-    it('emits nothing when the order is already past the start', async () => {
+    it('still moves an order without a site, but writes no event', async () => {
       const store = { appendInTx: jest.fn() };
       const mockTx = txWith(null);
 
       await ensureOrderInProgress(mockTx, store, tenantId, 'order-1');
 
-      expect(mockTx.workshopOrder.updateMany).not.toHaveBeenCalled();
+      expect(mockTx.workshopOrder.updateMany).toHaveBeenCalledTimes(1);
       expect(store.appendInTx).not.toHaveBeenCalled();
     });
 
@@ -323,6 +320,75 @@ describe('mechanic-task-transitions', () => {
         tenantId,
         'order-1',
         'site-1',
+      );
+    });
+
+    it('completes an order without a site and writes no event', async () => {
+      const store = { appendInTx: jest.fn() };
+      const mockTx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+        partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+        laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        workshopOrder: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as Prisma.TransactionClient;
+
+      await completeLaborAndTask(
+        mockTx,
+        { completeStockPrep: jest.fn() } as unknown as VehicleLedgerService,
+        store,
+        {
+          tenantId,
+          siteId: '',
+          taskId,
+          orderId: 'order-1',
+          openEntryId: null,
+          allOtherTasksDone: true,
+        },
+      );
+
+      expect(mockTx.workshopOrder.updateMany).toHaveBeenCalled();
+      expect(store.appendInTx).not.toHaveBeenCalled();
+    });
+
+    it('emits the completed status event with the order site', async () => {
+      const store = { appendInTx: jest.fn() };
+      const mockTx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+        partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+        laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        workshopOrder: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as Prisma.TransactionClient;
+
+      await completeLaborAndTask(
+        mockTx,
+        { completeStockPrep: jest.fn() } as unknown as VehicleLedgerService,
+        store,
+        {
+          tenantId,
+          siteId: 'site-1',
+          taskId,
+          orderId: 'order-1',
+          openEntryId: null,
+          allOtherTasksDone: true,
+        },
+      );
+
+      expect(store.appendInTx).toHaveBeenCalledWith(
+        mockTx,
+        expect.objectContaining({
+          siteId: 'site-1',
+          payload: { from_status: 'IN_PROGRESS', to_status: 'COMPLETED' },
+        }),
       );
     });
 

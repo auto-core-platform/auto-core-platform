@@ -14,6 +14,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
       prisma as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
     );
     return { service, findMany };
   }
@@ -23,7 +24,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
     order_number: 'WO-2026-0003',
     status: 'INTAKE',
     customer: null,
-    vehicle: { id: 'v1', make: 'Skoda', model: 'Octavia', year: 2020, plate: null },
+    vehicle: {
+      id: 'v1',
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2020,
+      plate: null,
+    },
     mechanic_id: null,
     bay_id: null,
     staging_location_id: null,
@@ -34,9 +41,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns the scheduled window and keeps the tenant/site scope', async () => {
     const { service, findMany } = build(
-      jest.fn().mockResolvedValue([
-        { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
-      ]),
+      jest
+        .fn()
+        .mockResolvedValue([
+          { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
+        ]),
     );
 
     const result = await service.getBoardActive();
@@ -53,9 +62,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns null for unplanned orders', async () => {
     const { service } = build(
-      jest.fn().mockResolvedValue([
-        { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
-      ]),
+      jest
+        .fn()
+        .mockResolvedValue([
+          { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
+        ]),
     );
 
     const result = await service.getBoardActive();

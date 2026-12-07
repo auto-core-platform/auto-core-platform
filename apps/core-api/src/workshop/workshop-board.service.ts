@@ -1,3 +1,5 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import {
   Inject,
   Injectable,
@@ -26,6 +28,7 @@ export class WorkshopBoardService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
   async getBoardResources() {
@@ -234,7 +237,13 @@ export class WorkshopBoardService {
 
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        status: true,
+        bay_id: true,
+        scheduled_start_at: true,
+        scheduled_end_at: true,
+      },
     });
 
     if (!order) {
@@ -255,18 +264,36 @@ export class WorkshopBoardService {
       bayId: dto.bayId,
     });
 
-    // Single-row update — last-write-wins (per ADR-0013)
-    const updateResult = await this.prisma.workshopOrder.updateMany({
-      where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
-      data: {
-        ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
-        ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
-      },
-    });
+    // Single-row update — last-write-wins (per ADR-0013). The event commits with the write.
+    await this.prisma.$transaction(async (tx) => {
+      const updateResult = await tx.workshopOrder.updateMany({
+        where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
+        data: {
+          ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
+          ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
+        },
+      });
 
-    if (updateResult.count === 0) {
-      throw new NotFoundException(`Workshop order ${dto.orderId} not found`);
-    }
+      if (updateResult.count === 0) {
+        throw new NotFoundException(`Workshop order ${dto.orderId} not found`);
+      }
+
+      await appendWorkshopOrderRescheduledIfMoved(tx, this.domainEventStore, {
+        tenantId,
+        siteId,
+        orderId: dto.orderId,
+        previous: {
+          bayId: order.bay_id,
+          startAt: order.scheduled_start_at,
+          endAt: order.scheduled_end_at,
+        },
+        current: {
+          bayId: dto.bayId !== undefined ? dto.bayId : order.bay_id,
+          startAt: order.scheduled_start_at,
+          endAt: order.scheduled_end_at,
+        },
+      });
+    });
 
     const updated = await this.prisma.workshopOrder.findFirstOrThrow({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },

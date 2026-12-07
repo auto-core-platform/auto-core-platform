@@ -16,7 +16,7 @@ import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import { executeUpdateOrderRetargeting } from './workshop-intake-retarget.helpers.js';
-import { appendWorkshopOrderRescheduledDomainEvent } from './workshop-domain-event.helpers.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -125,44 +125,27 @@ export async function executeRescheduleOrder(
       throw new NotFoundException(`Workshop order ${id} not found`);
     }
 
-    if (isSlotMoved(existing, scheduleData)) {
-      await appendWorkshopOrderRescheduledDomainEvent(tx, domainEventStore, {
-        tenantId,
-        siteId,
-        orderId: id,
-        previous: {
-          bayId: existing.bay_id,
-          startAt: existing.scheduled_start_at,
-          endAt: existing.scheduled_end_at,
-        },
-        current: {
-          bayId: scheduleData.bayId,
-          startAt: scheduleData.start,
-          endAt: scheduleData.end,
-        },
-      });
-    }
+    await appendWorkshopOrderRescheduledIfMoved(tx, domainEventStore, {
+      tenantId,
+      siteId,
+      orderId: id,
+      previous: {
+        bayId: existing.bay_id,
+        startAt: existing.scheduled_start_at,
+        endAt: existing.scheduled_end_at,
+      },
+      current: {
+        bayId: scheduleData.bayId,
+        startAt: scheduleData.start,
+        endAt: scheduleData.end,
+      },
+    });
 
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: siteId },
       include: ORDER_WITH_INVOICE_RELATIONS,
     });
   });
-}
-
-/** A mechanic-only change keeps bay and window, so it is no reschedule. */
-function isSlotMoved(
-  existing: Pick<
-    ExecuteRescheduleOrderParams['existing'],
-    'bay_id' | 'scheduled_start_at' | 'scheduled_end_at'
-  >,
-  next: { bayId: string; start: Date; end: Date },
-): boolean {
-  return (
-    existing.bay_id !== next.bayId ||
-    existing.scheduled_start_at?.getTime() !== next.start.getTime() ||
-    existing.scheduled_end_at?.getTime() !== next.end.getTime()
-  );
 }
 
 export async function executeBasicOrderUpdate(
@@ -269,6 +252,7 @@ export async function executeUpdateOrder(
       prisma: services.prisma,
       tenantContext: services.tenantContext,
       partsRequisitionService: services.partsRequisitionService,
+      domainEventStore: services.domainEventStore,
       tenantId,
       id,
       existing,

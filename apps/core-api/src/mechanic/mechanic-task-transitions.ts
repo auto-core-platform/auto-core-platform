@@ -166,36 +166,37 @@ export async function ensureOrderInProgress(
   tenantId: string,
   orderId: string,
 ): Promise<void> {
-  const order = await tx.workshopOrder.findFirst({
+  const notStarted = {
+    NOT: {
+      status: {
+        in: [
+          WorkshopOrderStatus.IN_PROGRESS,
+          WorkshopOrderStatus.COMPLETED,
+          WorkshopOrderStatus.INVOICED,
+        ],
+      },
+    },
+  };
+  // Only the event needs a site (domain_events.site_id is required); the status moves for every order.
+  const sited = await tx.workshopOrder.findFirst({
     where: {
       id: orderId,
       tenant_id: tenantId,
       site_id: { not: null },
-      NOT: {
-        status: {
-          in: [
-            WorkshopOrderStatus.IN_PROGRESS,
-            WorkshopOrderStatus.COMPLETED,
-            WorkshopOrderStatus.INVOICED,
-          ],
-        },
-      },
+      ...notStarted,
     },
     select: { status: true, site_id: true },
   });
-  if (!order) {
-    return;
-  }
   const moved = await tx.workshopOrder.updateMany({
-    where: { id: orderId, tenant_id: tenantId, status: order.status },
+    where: { id: orderId, tenant_id: tenantId, ...notStarted },
     data: { status: WorkshopOrderStatus.IN_PROGRESS },
   });
-  if (moved.count > 0 && order.site_id) {
+  if (moved.count > 0 && sited?.site_id) {
     await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
       tenantId,
-      siteId: order.site_id,
+      siteId: sited.site_id,
       orderId,
-      fromStatus: order.status,
+      fromStatus: sited.status,
       toStatus: WorkshopOrderStatus.IN_PROGRESS,
     });
   }
@@ -316,13 +317,19 @@ export async function completeLaborAndTask(
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
     if (completed.count > 0) {
-      await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
-        tenantId,
-        siteId: params.siteId,
-        orderId,
-        fromStatus: WorkshopOrderStatus.IN_PROGRESS,
-        toStatus: WorkshopOrderStatus.COMPLETED,
-      });
+      if (params.siteId) {
+        await appendWorkshopOrderStatusChangedDomainEvent(
+          tx,
+          domainEventStore,
+          {
+            tenantId,
+            siteId: params.siteId,
+            orderId,
+            fromStatus: WorkshopOrderStatus.IN_PROGRESS,
+            toStatus: WorkshopOrderStatus.COMPLETED,
+          },
+        );
+      }
       await vehicleLedger.completeStockPrep(
         tx,
         tenantId,

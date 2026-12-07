@@ -161,3 +161,22 @@ export async function appendWorkshopOrderRescheduledDomainEvent(
     }),
   });
 }
+
+function sameSlot(a: WorkshopOrderSlot, b: WorkshopOrderSlot): boolean {
+  return (
+    a.bayId === b.bayId &&
+    a.startAt?.getTime() === b.startAt?.getTime() &&
+    a.endAt?.getTime() === b.endAt?.getTime()
+  );
+}
+
+/** Writes the reschedule event only when bay or window really changed (a mechanic-only change is none). */
+export async function appendWorkshopOrderRescheduledIfMoved(
+  tx: DomainEventTxClient,
+  store: DomainEventStoreService,
+  input: Parameters<typeof appendWorkshopOrderRescheduledDomainEvent>[2],
+): Promise<void> {
+  if (!sameSlot(input.previous, input.current)) {
+    await appendWorkshopOrderRescheduledDomainEvent(tx, store, input);
+  }
+}

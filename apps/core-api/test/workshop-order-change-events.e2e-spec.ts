@@ -212,16 +212,41 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
       expect(rows[0].event_type).toBe(RESCHEDULED);
     });
 
-    it('writes no event when the order does not move (empty state)', async () => {
+    it('writes no event when only the mechanic changes (empty state)', async () => {
       const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(42));
+      const mechanic = await tenantPrisma.employee.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name: 'Change Mechanic',
+          role: 'MECHANIC',
+          is_active: true,
+        },
+      });
 
       await http()
         .patch(`/api/workshop/orders/${orderId}`)
         .set('Authorization', staff)
-        .send({ notes: 'Nur eine Notiz' })
+        .send({ mechanicId: mechanic.id })
         .expect(200);
 
       expect(await eventsOf(orderId, RESCHEDULED)).toHaveLength(0);
+    });
+
+    it('commits a rescheduled event when the board moves the order to another bay', async () => {
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(49));
+
+      await http()
+        .patch('/api/workshop/board/assign')
+        .set('Authorization', staff)
+        .send({ orderId, bayId: otherBayId })
+        .expect(200);
+
+      const events = await eventsOf(orderId, RESCHEDULED);
+      expect(events).toHaveLength(1);
+      expect(events[0].payload).toMatchObject({
+        previous: { bay_id: bayId },
+        current: { bay_id: otherBayId },
+      });
     });
 
     it('writes no event when the transaction fails after the write attempt (rollback)', async () => {
