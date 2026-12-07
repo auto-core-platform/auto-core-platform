@@ -542,7 +542,6 @@
     },
     "requests": {
       "title": "Offene Anforderungen",
-      "empty": "Keine offenen Anforderungen.",
       "assign": "Artikel zuordnen",
       "assignTitle": "Artikel zuordnen",
       "searchPlaceholder": "Artikel suchen…",

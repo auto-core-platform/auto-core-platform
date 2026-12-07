@@ -18,6 +18,7 @@ import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { listVehicleStockReportsActions, vehicleStockReportsBucketActionId } from '@/features/actions/vehicle-stock-reports-actions'
+import { createWorkshopPartRequestAssignAction, useWorkshopPartRequestPaletteState } from '@/features/actions/workshop-part-request-actions'
 import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
@@ -41,6 +42,7 @@ type PageActionsCtx = {
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
   dueCount: number
   reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
+  partRequests: ReturnType<typeof useWorkshopPartRequestPaletteState>
   /** Global (any page) palette actions, listed before the page's own. */
   scanItems: PaletteContextAction[]
 }
@@ -101,6 +103,8 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 }
 
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
+  [APP_ROUTE_PATHS.workshopPickList]: (c) =>
+    mapRegistryActionsToPalette([createWorkshopPartRequestAssignAction(c.partRequests)], c.access, {}, { open: (id) => openDialog(c, id) }, () => ''),
   [APP_ROUTE_PATHS.legacyOpenItems]: (c) => {
     const action = createLegacyOpenItemsExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
@@ -231,6 +235,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
   const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
   const reportsRecord = useVehicleStockReportsPaletteRecord()
+  const partRequests = useWorkshopPartRequestPaletteState()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const contextEnabled = open && !entityPrefixFilter
@@ -250,6 +255,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
     inventoryT,
     dueCount,
     reportsRecord,
+    partRequests,
   })
   const contextSection = combinePageAndRecordActions(
     translations.nav('globalSearch.contextActions.heading'),

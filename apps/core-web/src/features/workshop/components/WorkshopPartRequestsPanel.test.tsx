@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { MemoryRouter } from 'react-router-dom'
 import { WorkshopPartRequestsPanel } from './WorkshopPartRequestsPanel'
 import { deWorkshop } from '@/test/de-workshop'
 import { changeUiLanguage } from '@/lib/i18n'
@@ -38,7 +39,9 @@ function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <WorkshopPartRequestsPanel />
+      <MemoryRouter>
+        <WorkshopPartRequestsPanel />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -89,10 +92,16 @@ describe('WorkshopPartRequestsPanel', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(R.assignFailed))
   })
 
-  it('shows the empty state', () => {
+  it('renders nothing without open requests', () => {
     mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [], isError: false })
+    const { container } = renderPanel()
+    expect(container.textContent).toBe('')
+  })
+
+  it('tags the assign button with its registry action id', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
     renderPanel()
-    expect(screen.getByText(R.empty).textContent).toBe(R.empty)
+    expect(screen.getByRole('button', { name: R.assign }).getAttribute('data-action-id')).toBe('workshopPartRequest.assign')
   })
 
   it('shows the load error', () => {

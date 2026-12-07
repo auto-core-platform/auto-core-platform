@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Link2 } from 'lucide-react'
@@ -7,6 +7,12 @@ import { useInventory } from '@/api/inventory'
 import { useAssignWorkshopPartRequest, useWorkshopPartRequests } from '@/api/workshop'
 import type { WorkshopPartRequest } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import {
+  usePublishWorkshopPartRequests,
+  workshopPartRequestAssignActionId,
+} from '@/features/actions/workshop-part-request-actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,13 +23,20 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
-function AssignDialog({ request }: { request: WorkshopPartRequest }) {
+function AssignDialog({
+  request,
+  open,
+  onOpenChange,
+}: {
+  request: WorkshopPartRequest
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const { t } = useTranslation('workshop')
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const assign = useAssignWorkshopPartRequest()
   const { data: inventory } = useInventory({ search: query, pageSize: 10 }, { enabled: open })
@@ -35,7 +48,7 @@ function AssignDialog({ request }: { request: WorkshopPartRequest }) {
         onSuccess: () => {
           toast.success(t('pick.requests.assigned'))
           setQuery('')
-          setOpen(false)
+          onOpenChange(false)
         },
         onError: (error) => toast.error(getErrorMessage(error, t('pick.requests.assignFailed'))),
       },
@@ -43,13 +56,7 @@ function AssignDialog({ request }: { request: WorkshopPartRequest }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant='outline' className='min-h-11'>
-          <Link2 className='mr-2 h-4 w-4' />
-          {t('pick.requests.assign')}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('pick.requests.assignTitle')}</DialogTitle>
@@ -93,6 +100,34 @@ export function WorkshopPartRequestsPanel() {
   const access = useAccess()
   const allowed = canManageWorkshopTasks(access)
   const { data: requests = [], isError } = useWorkshopPartRequests(allowed)
+  const [assignActionId, setAssignActionId] = useState<string | null>(null)
+  const assignLabel = t('pick.requests.assign')
+
+  const paletteState = useMemo(
+    () => ({
+      label: assignLabel,
+      entries: allowed
+        ? requests.map((request) => ({
+            lineItemId: request.lineItemId,
+            label: `${request.itemNo} · ${request.description} (${request.orderNumber})`,
+          }))
+        : [],
+    }),
+    [allowed, assignLabel, requests],
+  )
+  usePublishWorkshopPartRequests(paletteState)
+
+  const dispatchAction = useCallback(
+    (actionId: string) => {
+      if (!actionId.startsWith(ENTITY_ACTION_IDS.workshopPartRequestAssign)) return false
+      if (!allowed) return true
+      if (requests.length === 0) return false
+      setAssignActionId(actionId)
+      return true
+    },
+    [allowed, requests.length],
+  )
+  useActionParamDispatch(dispatchAction)
 
   if (!allowed) return null
   if (isError) {
@@ -102,13 +137,7 @@ export function WorkshopPartRequestsPanel() {
       </p>
     )
   }
-  if (requests.length === 0) {
-    return (
-      <p className='text-sm text-muted-foreground' data-testid='part-requests-empty'>
-        {t('pick.requests.empty')}
-      </p>
-    )
-  }
+  if (requests.length === 0) return null
 
   return (
     <section className='space-y-3 rounded-lg border p-4' aria-labelledby='part-requests-heading'>
@@ -120,7 +149,7 @@ export function WorkshopPartRequestsPanel() {
       </div>
       <ul className='divide-y'>
         {requests.map((request) => (
-          <li key={request.lineItemId} className='flex flex-wrap items-center gap-3 py-2'>
+          <li key={request.lineItemId} className='flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:gap-3'>
             <div className='min-w-0 flex-1'>
               <p className='font-medium'>
                 {request.itemNo} · {request.description} × {request.qty}
@@ -130,7 +159,20 @@ export function WorkshopPartRequestsPanel() {
                 {formatDateTime(request.requestedAt)}
               </p>
             </div>
-            <AssignDialog request={request} />
+            <Button
+              variant='outline'
+              className='min-h-11'
+              data-action-id={ENTITY_ACTION_IDS.workshopPartRequestAssign}
+              onClick={() => setAssignActionId(workshopPartRequestAssignActionId(request.lineItemId))}
+            >
+              <Link2 className='mr-2 h-4 w-4' />
+              {assignLabel}
+            </Button>
+            <AssignDialog
+              request={request}
+              open={assignActionId === workshopPartRequestAssignActionId(request.lineItemId)}
+              onOpenChange={(next) => setAssignActionId(next ? workshopPartRequestAssignActionId(request.lineItemId) : null)}
+            />
           </li>
         ))}
       </ul>

@@ -58,6 +58,7 @@ export class WorkshopPartRequestsService {
         },
       },
       orderBy: { createdAt: 'asc' },
+      take: 200,
       select: {
         id: true,
         item_no: true,
@@ -160,8 +161,14 @@ export class WorkshopPartRequestsService {
         );
       }
 
-      const updated = await tx.workshopTaskLineItem.update({
-        where: { id: line.id },
+      // Conditional on the open state so two parts clerks assigning at once cannot overwrite each other.
+      const claimed = await tx.workshopTaskLineItem.updateMany({
+        where: {
+          id: line.id,
+          tenant_id: tenantId,
+          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+          catalog_item_id: null,
+        },
         data: {
           catalog_item_id: catalogItem.id,
           item_no: catalogItem.sku,
@@ -169,6 +176,14 @@ export class WorkshopPartRequestsService {
           unit_price: catalogItem.retail_price ?? new Prisma.Decimal(0),
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
         },
+      });
+      if (claimed.count !== 1) {
+        throw new UnprocessableEntityException(
+          'Only open part requests can be linked to a catalog article.',
+        );
+      }
+      const updated = await tx.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: line.id, tenant_id: tenantId },
         select: {
           id: true,
           type: true,

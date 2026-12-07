@@ -542,7 +542,6 @@
     },
     "requests": {
       "title": "Open requests",
-      "empty": "No open requests.",
       "assign": "Assign article",
       "assignTitle": "Assign article",
       "searchPlaceholder": "Search article…",

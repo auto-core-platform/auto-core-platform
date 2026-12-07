@@ -8,7 +8,11 @@ import { WorkshopPartRequestsService } from './workshop-part-requests.service.js
 
 describe('WorkshopPartRequestsService', () => {
   const tx = {
-    workshopTaskLineItem: { findFirst: jest.fn(), update: jest.fn() },
+    workshopTaskLineItem: {
+      findFirst: jest.fn(),
+      findFirstOrThrow: jest.fn(),
+      updateMany: jest.fn(),
+    },
     workshopTask: { updateMany: jest.fn() },
     catalogItem: { findFirst: jest.fn() },
     $queryRaw: jest.fn().mockResolvedValue([]),
@@ -93,7 +97,7 @@ describe('WorkshopPartRequestsService', () => {
     await expect(service.list()).resolves.toEqual({ data: [] });
   });
 
-  it.each(['TECH', 'VIEWER'])('refuses list and assign for role %s', async (role) => {
+  it.each(['TECH', 'ACCOUNTING'])('refuses list and assign for role %s', async (role) => {
     tenantContext.getAuthenticatedUser.mockReturnValue({ role });
     await expect(service.list()).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
@@ -120,7 +124,8 @@ describe('WorkshopPartRequestsService', () => {
       name: 'Wischerblatt',
       retail_price: new Prisma.Decimal('12.50'),
     });
-    tx.workshopTaskLineItem.update.mockResolvedValue({
+    tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
+    tx.workshopTaskLineItem.findFirstOrThrow.mockResolvedValue({
       id: 'li-1',
       type: 'PART',
       catalog_item_id: 'c-1',
@@ -143,7 +148,7 @@ describe('WorkshopPartRequestsService', () => {
       id: 'c-1',
       tenant_id: 'tenant-1',
     });
-    expect(tx.workshopTaskLineItem.update.mock.calls[0][0].data).toMatchObject({
+    expect(tx.workshopTaskLineItem.updateMany.mock.calls[0][0].data).toMatchObject({
       catalog_item_id: 'c-1',
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
     });
@@ -153,21 +158,36 @@ describe('WorkshopPartRequestsService', () => {
     );
   });
 
-  it('rejects a line that is not open or a foreign catalog article', async () => {
-    tx.workshopTaskLineItem.findFirst.mockResolvedValue({
-      ...requestedLine,
-      part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+  it.each([
+    [
+      'a line that is not open',
+      { ...requestedLine, part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK },
+      { id: 'c-1', sku: 'S', name: 'N', retail_price: null },
+      UnprocessableEntityException,
+    ],
+    ['a foreign catalog article', requestedLine, null, NotFoundException],
+  ])('rejects %s', async (_name, line, catalogItem, errorType) => {
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue(line);
+    tx.catalogItem.findFirst.mockResolvedValue(catalogItem);
+    await expect(
+      service.assign('li-1', { catalogItemId: 'c-1' }),
+    ).rejects.toBeInstanceOf(errorType);
+    expect(tx.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects when a concurrent assign claimed the line first', async () => {
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue(requestedLine);
+    tx.catalogItem.findFirst.mockResolvedValue({
+      id: 'c-1',
+      sku: 'S',
+      name: 'N',
+      retail_price: null,
     });
+    tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 0 });
     await expect(
       service.assign('li-1', { catalogItemId: 'c-1' }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
-
-    tx.workshopTaskLineItem.findFirst.mockResolvedValue(requestedLine);
-    tx.catalogItem.findFirst.mockResolvedValue(null);
-    await expect(
-      service.assign('li-1', { catalogItemId: 'other-tenant' }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(tx.workshopTaskLineItem.update).not.toHaveBeenCalled();
+    expect(atp.reserveOnHand).not.toHaveBeenCalled();
   });
 
   it('returns 404 for a line of another tenant or site', async () => {
