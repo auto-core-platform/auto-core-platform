@@ -60,6 +60,12 @@
       "serverConfirmedReason": "Parts pick writes stock reservations and inventory transfers; client cannot safely predict availability."
     },
     {
+      "operationId": "workshop.part-request.assign",
+      "owningHook": "useAssignWorkshopPartRequest",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Linking a request to a catalog article reserves stock and re-prices the line; the server decides availability."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",

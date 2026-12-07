@@ -14,7 +14,11 @@ describe('projectCustomerDetail', () => {
         vehicles: [vehicle],
         sales_orders: [],
         workshop_orders: [
-          { id: 'order-1', scheduled_start_at: new Date('2026-12-01T07:00:00.000Z'), vehicle },
+          {
+            id: 'order-1',
+            scheduled_start_at: new Date('2026-12-01T07:00:00.000Z'),
+            vehicle,
+          },
         ],
         invoices: [],
       } as never,
@@ -63,7 +67,12 @@ describe('projectCustomerDetail', () => {
             valid_from: new Date('2020-01-01T00:00:00.000Z'),
             valid_to: null,
             source: 'MANUAL',
-            vehicle: { id: 'vehicle-1', make: 'Synthetic', model: 'Car', plate: null },
+            vehicle: {
+              id: 'vehicle-1',
+              make: 'Synthetic',
+              model: 'Car',
+              plate: null,
+            },
           },
           {
             id: 'party-2',
@@ -72,7 +81,12 @@ describe('projectCustomerDetail', () => {
             valid_from: null,
             valid_to: new Date('2021-01-01T00:00:00.000Z'),
             source: 'LEGACY_IMPORT',
-            vehicle: { id: 'vehicle-2', make: 'Synthetic', model: 'Van', plate: 'S-1' },
+            vehicle: {
+              id: 'vehicle-2',
+              make: 'Synthetic',
+              model: 'Van',
+              plate: 'S-1',
+            },
           },
         ],
       } as never,
