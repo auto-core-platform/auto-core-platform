@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Inbox, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   HISTORY_PERIODS,
   HISTORY_STATUSES,
@@ -16,34 +18,60 @@ const SEARCH_DEBOUNCE_MS = 300
 
 type History = ReturnType<typeof useApprovalHistoryFilters>
 
-function Chip({
-  active,
-  onClick,
-  testId,
+const ALL = 'all'
+
+/** Single-choice chip row; the "all" chip clears the filter. */
+function ChipGroup<T extends string>({
+  label,
+  value,
+  allLabel,
+  options,
+  onChange,
+  testIdPrefix,
   children,
 }: {
-  active: boolean
-  onClick: () => void
-  testId: string
-  children: string
+  label: string
+  value: T | null
+  allLabel: string
+  options: ReadonlyArray<{ value: T; label: string }>
+  onChange: (value: T | null) => void
+  testIdPrefix: string
+  children?: ReactNode
 }) {
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant={active ? 'default' : 'outline'}
-      aria-pressed={active}
-      onClick={onClick}
-      data-testid={testId}
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      aria-label={label}
+      value={value ?? ALL}
+      onValueChange={(next) => {
+        // Radix reports '' when the active chip is pressed again: keep the selection.
+        if (next === '') return
+        onChange(next === ALL ? null : (next as T))
+      }}
+      className="flex flex-wrap items-center gap-2"
     >
+      <ToggleGroupItem value={ALL} className="max-sm:min-h-11" data-testid={`${testIdPrefix}-all`}>
+        {allLabel}
+      </ToggleGroupItem>
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          className="max-sm:min-h-11"
+          data-testid={`${testIdPrefix}-${option.value}`}
+        >
+          {option.label}
+        </ToggleGroupItem>
+      ))}
       {children}
-    </Button>
+    </ToggleGroup>
   )
 }
 
 /** Search box plus status and period chips for the all-status proposal list. */
 export function ApprovalsHistoryFilters({ history }: { history: History }) {
-  const { state, setQuery: onQueryChange, setStatus: onStatusChange, setPeriod: onPeriodChange, reset: onReset } = history
+  const { state, setQuery: onQueryChange, setStatus: onStatusChange, setPeriod: onPeriodChange } = history
   const { t } = useTranslation('agent')
   const [draft, setDraft] = useState(state.q)
   const statusLabels: Record<HistoryStatus, string> = {
@@ -87,60 +115,28 @@ export function ApprovalsHistoryFilters({ history }: { history: History }) {
           data-testid="approvals-search-input"
         />
       </div>
-      <div
-        role="group"
-        aria-label={t('approvals.history.statusGroup')}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <Chip
-          active={state.status === null}
-          onClick={() => onStatusChange(null)}
-          testId="history-status-all"
-        >
-          {t('approvals.history.statusAll')}
-        </Chip>
-        {HISTORY_STATUSES.map((status) => (
-          <Chip
-            key={status}
-            active={state.status === status}
-            onClick={() => onStatusChange(status)}
-            testId={`history-status-${status}`}
-          >
-            {statusLabels[status]}
-          </Chip>
-        ))}
-      </div>
-      <div
-        role="group"
-        aria-label={t('approvals.history.periodGroup')}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <Chip
-          active={state.period === null}
-          onClick={() => onPeriodChange(null)}
-          testId="history-period-all"
-        >
-          {t('approvals.history.periodAll')}
-        </Chip>
-        {HISTORY_PERIODS.map((period) => (
-          <Chip
-            key={period}
-            active={state.period === period}
-            onClick={() => onPeriodChange(period)}
-            testId={`history-period-${period}`}
-          >
-            {periodLabels[period]}
-          </Chip>
-        ))}
+      <ChipGroup
+        label={t('approvals.history.statusGroup')}
+        value={state.status}
+        allLabel={t('approvals.history.statusAll')}
+        options={HISTORY_STATUSES.map((status) => ({ value: status, label: statusLabels[status] }))}
+        onChange={onStatusChange}
+        testIdPrefix="history-status"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <ChipGroup
+          label={t('approvals.history.periodGroup')}
+          value={state.period}
+          allLabel={t('approvals.history.periodAll')}
+          options={HISTORY_PERIODS.map((period) => ({ value: period, label: periodLabels[period] }))}
+          onChange={onPeriodChange}
+          testIdPrefix="history-period"
+        />
         {hasActiveHistoryFilters(state) && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={onReset}
-            data-testid="history-reset-btn"
-          >
-            {t('approvals.history.reset')}
+          <Button asChild size="sm" variant="ghost">
+            <Link to={{ search: '?view=all' }} replace data-testid="history-reset-btn">
+              {t('approvals.history.reset')}
+            </Link>
           </Button>
         )}
       </div>

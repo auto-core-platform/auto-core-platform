@@ -204,15 +204,15 @@ describe('ApprovalsTab history search and filters (AUT-1246)', () => {
     )
     expect(screen.getByTestId('location')).toHaveTextContent('q=WO-2026-0001')
     expect(screen.getByTestId('location')).toHaveTextContent('status=REJECTED')
-    expect(screen.getByTestId('history-status-REJECTED')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('history-status-REJECTED')).toHaveAttribute('data-state', 'on')
   })
 
   it('restores search, status and period from the URL', () => {
     renderTabAt('/agent/supervision?view=all&q=Bremse&status=APPROVED&period=30d')
 
     expect(screen.getByTestId('approvals-search-input')).toHaveValue('Bremse')
-    expect(screen.getByTestId('history-status-APPROVED')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('history-period-30d')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('history-status-APPROVED')).toHaveAttribute('data-state', 'on')
+    expect(screen.getByTestId('history-period-30d')).toHaveAttribute('data-state', 'on')
     expect(useAgentProposals).toHaveBeenLastCalledWith(
       expect.objectContaining({ limit: 100, status: 'APPROVED', q: 'Bremse', created_from: expect.any(String) }),
       true,

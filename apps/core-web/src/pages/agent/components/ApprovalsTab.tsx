@@ -37,6 +37,7 @@ export function ApprovalsTab({
 }: ApprovalsTabProps) {
   const history = useApprovalHistoryFilters()
   const pendingOnly = !history.state.showAll
+  const setPendingOnly = (value: boolean) => history.setShowAll(!value)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [rejectingProposal, setRejectingProposal] =
     useState<AgentProposal | null>(null)
@@ -162,7 +163,7 @@ export function ApprovalsTab({
             type="button"
             variant={pendingOnly ? 'default' : 'outline'}
             size="sm"
-            onClick={() => history.setShowAll(false)}
+            onClick={() => setPendingOnly(true)}
             data-testid="filter-pending-btn"
           >
             {t('approvals.pendingOnly')}
@@ -171,7 +172,7 @@ export function ApprovalsTab({
             type="button"
             variant={!pendingOnly ? 'default' : 'outline'}
             size="sm"
-            onClick={() => history.setShowAll(true)}
+            onClick={() => setPendingOnly(false)}
             data-testid="filter-all-btn"
           >
             {t('approvals.showAll')}

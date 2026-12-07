@@ -91,6 +91,5 @@ export function useApprovalHistoryFilters() {
     setQuery: (value: string) => update({ q: value.trim() ? value : null }),
     setStatus: (value: HistoryStatus | null) => update({ status: value }),
     setPeriod: (value: HistoryPeriod | null) => update({ period: value }),
-    reset: () => update({ q: null, status: null, period: null }),
   }
 }

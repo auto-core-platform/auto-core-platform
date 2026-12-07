@@ -126,7 +126,7 @@ test('filters survive a reload because they live in the URL (de)', async ({ page
   await page.setViewportSize({ width: 1280, height: 812 })
   await open(page, '/agent/supervision?view=all&status=REJECTED&q=WO-2026-0002', DE_AGENT.header.title)
   await expect(page.getByTestId('approvals-search-input')).toHaveValue('WO-2026-0002')
-  await expect(page.getByTestId('history-status-REJECTED')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('history-status-REJECTED')).toHaveAttribute('data-state', 'on')
   await expect(page.getByTestId('proposal-card-hist-rejected')).toBeVisible()
 
   await page.reload()
