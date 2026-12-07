@@ -605,7 +605,7 @@
     {
       "operationId": "loaner.extend-booking",
       "owningHook": "useExtendLoanerBooking",
-      "sourceFile": "api/loaner-vehicles.ts",
+      "sourceFile": "api/loaner-booking-extend.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Extending a handed-over booking is checked on the server against follow-up reservations of the same vehicle; the conflicting booking is reported back."
     },

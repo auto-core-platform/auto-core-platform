@@ -6,10 +6,12 @@ import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
 import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
+import * as extendApi from '@/api/loaner-booking-extend'
 import * as loanerApi from '@/api/loaner-vehicles'
 import * as workshopApi from '@/api/workshop'
 
 vi.mock('@/api/loaner-vehicles')
+vi.mock('@/api/loaner-booking-extend')
 vi.mock('@/api/workshop')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
@@ -171,10 +173,10 @@ describe('LoanerVehiclesPage', () => {
       isPending: false,
     } as unknown as ReturnType<typeof loanerApi.useHandOverLoanerBooking>)
 
-    vi.mocked(loanerApi.useExtendLoanerBooking).mockReturnValue({
+    vi.mocked(extendApi.useExtendLoanerBooking).mockReturnValue({
       mutateAsync: extendMutate,
       isPending: false,
-    } as unknown as ReturnType<typeof loanerApi.useExtendLoanerBooking>)
+    } as unknown as ReturnType<typeof extendApi.useExtendLoanerBooking>)
 
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
       data: undefined,
