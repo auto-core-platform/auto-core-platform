@@ -3,6 +3,8 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { TenantMemberRole } from '@prisma/client';
 import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
+import { syncActivatedMemberShadow } from '../permissions/shadow-roles.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
 @Injectable()
@@ -49,6 +51,7 @@ export class LandingDemoAccessCleanupService {
     const firebaseAuth = getFirebaseAdminAuth();
     for (const membership of expired) {
       await this.systemPrisma.$transaction(async (tx) => {
+        await acquireTenantAuthorizationLock(tx, membership.tenant_id);
         await tx.tenantMember.update({
           where: { id: membership.id },
           data: { is_active: false },
@@ -58,6 +61,11 @@ export class LandingDemoAccessCleanupService {
           tenantId: membership.tenant_id,
           userId: membership.user.id,
         });
+        await syncActivatedMemberShadow(
+          tx,
+          membership.tenant_id,
+          membership.user.id,
+        );
       });
 
       const remainingActiveMemberships =

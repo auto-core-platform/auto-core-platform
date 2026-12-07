@@ -127,3 +127,20 @@ export function isOutsideEffectiveHours(
   const window = buildDayWindow(hours, timezone, date)
   return start < window.start || end > window.end
 }
+
+/**
+ * A booked appointment that now sits on a closed day or outside the opening window
+ * (AUT-2137). Past appointments and floor occupancy are not conflicts.
+ */
+export function isBookingInHoursConflict(
+  booking: { occupancyKind: string; scheduledStartAt: string; scheduledEndAt: string },
+  hours: EffectiveHours,
+  timezone: string,
+  date: string,
+  now: Date,
+): boolean {
+  if (booking.occupancyKind !== 'BOOKING') return false
+  const end = new Date(booking.scheduledEndAt)
+  if (end <= now) return false
+  return isOutsideEffectiveHours(new Date(booking.scheduledStartAt), end, hours, timezone, date)
+}

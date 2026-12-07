@@ -191,4 +191,141 @@ describe('Catalog Module (e2e)', () => {
       }
     }
   });
+
+  it('search sums stock only for the active site and skips staging totes and transit', async () => {
+    const ts = Date.now();
+    const sku = `${PREFIX}STK-${ts}`;
+    const otherSku = `${PREFIX}OTH-${ts}`;
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { code: 'MAIN' },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        vin: `${PREFIX}stk-${ts}`,
+        make: 'Toyota',
+        model: 'Corolla',
+        year: 2020,
+      },
+    });
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Catalog',
+        last_name: 'Stock',
+        email: `${PREFIX}stk-${ts}@test.com`,
+      },
+    });
+    const workshopOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSite.id,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        order_number: `WO-${PREFIX}stk-${ts}`,
+        status: 'INTAKE',
+        odometer: 0,
+        fuel_level: 50,
+      },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: `E2ECAT${ts}`.slice(0, 20),
+        name: 'Catalog other site',
+        is_active: true,
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku,
+        name: 'Stock Scope Item',
+        retail_price: 10,
+      },
+    });
+    const otherItem = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: otherSku,
+        name: 'Stock Scope Item',
+        retail_price: 10,
+      },
+    });
+    const mkLoc = (
+      siteId: string,
+      code: string,
+      type: 'bin' | 'staging_tote',
+    ) =>
+      prisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: `${PREFIX}${code}-${ts}`,
+          name: code,
+          type,
+        },
+      });
+    const binB = await mkLoc(mainSite.id, 'B2', 'bin');
+    const binA = await mkLoc(mainSite.id, 'A1', 'bin');
+    const tote = await mkLoc(mainSite.id, 'A0TOTE', 'staging_tote');
+    const foreignBin = await mkLoc(otherSite.id, 'A00', 'bin');
+    const stock = (
+      catalogItemId: string,
+      siteId: string,
+      locationId: string,
+      qty: number,
+    ) =>
+      prisma.inventoryStock.create({
+        data: {
+          tenant_id: tenantId,
+          catalog_item_id: catalogItemId,
+          site_id: siteId,
+          location_id: locationId,
+          quantity_on_hand: qty,
+        },
+      });
+    try {
+      await stock(item.id, mainSite.id, binB.id, 3);
+      await stock(item.id, mainSite.id, binA.id, 2);
+      await stock(item.id, mainSite.id, tote.id, 7);
+      await stock(item.id, otherSite.id, foreignBin.id, 11);
+      await stock(otherItem.id, otherSite.id, foreignBin.id, 5);
+
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/catalog/search?q=Stock Scope Item&workshopOrderId=${workshopOrder.id}`,
+        )
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      const parts = res.body.parts as Array<{
+        catalogItemId: string;
+        quantityOnHand: number;
+        binLocation: string | null;
+      }>;
+      const hit = parts.find((p) => p.catalogItemId === item.id);
+      expect(hit?.quantityOnHand).toBe(5);
+      expect(hit?.binLocation).toBe(`${PREFIX}A1-${ts}`);
+      const other = parts.find((p) => p.catalogItemId === otherItem.id);
+      expect(other?.quantityOnHand).toBe(0);
+      expect(other?.binLocation).toBeNull();
+    } finally {
+      const itemIds = [item.id, otherItem.id];
+      await prisma.inventoryStock.deleteMany({
+        where: { catalog_item_id: { in: itemIds } },
+      });
+      await prisma.storageLocation.deleteMany({
+        where: { id: { in: [binA.id, binB.id, tote.id, foreignBin.id] } },
+      });
+      await prisma.catalogItem.deleteMany({ where: { id: { in: itemIds } } });
+      await prisma.workshopOrder.deleteMany({
+        where: { id: workshopOrder.id },
+      });
+      await prisma.site.deleteMany({ where: { id: otherSite.id } });
+      await prisma.vehicle.deleteMany({ where: { id: vehicle.id } });
+      await prisma.customer.deleteMany({ where: { id: customer.id } });
+    }
+  });
 });

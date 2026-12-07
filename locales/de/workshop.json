@@ -446,7 +446,15 @@
       "pastSlot": "{{label}} vergangen",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
-      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen"
+      "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "awayLabel": "Abwesend",
+      "mechanicAway": "Abwesend",
+      "affected_one": "{{count}} Auftrag betroffen",
+      "affected_other": "{{count}} Aufträge betroffen",
+      "filterAffected": "Nur betroffene",
+      "filterAll": "Alle anzeigen",
+      "awayRegion": "Abwesenheiten",
+      "conflict": "Außerhalb der Zeiten"
     },
     "page": {
       "title": "Werkstattplaner",
@@ -1450,7 +1458,11 @@
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
-    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen)."
+    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "orderClosedNote": {
+      "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
+      "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
+    }
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",
@@ -2042,6 +2054,21 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen"
+  },
+  "estimateGate": {
+    "title": "KVA {{number}} nicht freigegeben",
+    "recordApproval": "Freigabe erfassen",
+    "proceedWithoutApproval": "Ohne Freigabe fortfahren",
+    "confirmProceed": "Fortfahren",
+    "cancel": "Abbrechen",
+    "reasonLabel": "Grund",
+    "reasonPlaceholder": "Warum ohne Freigabe?",
+    "status": {
+      "DRAFT": "Entwurf – noch nicht gesendet",
+      "SENT": "Gesendet – Kunde ausstehend",
+      "DECLINED": "Vom Kunden abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    }
   },
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",

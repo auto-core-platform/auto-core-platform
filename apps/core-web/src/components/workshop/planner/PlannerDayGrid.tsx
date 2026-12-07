@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
-import { buildDayWindow, closingTimeOf } from '@/features/workshop/planner/planner-hours'
+import { buildDayWindow, closingTimeOf, isBookingInHoursConflict } from '@/features/workshop/planner/planner-hours'
 import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerExtendMenu } from './PlannerExtendMenu'
@@ -93,9 +93,11 @@ type PositionedBooking = ReturnType<typeof buildDayTimeline>['positionedBookings
 function DayBookingLanes({
   bookings,
   dayEnd,
+  isConflict,
 }: {
   bookings: PositionedBooking[]
   dayEnd: Date | null
+  isConflict: (booking: PlannerBooking) => boolean
 }) {
   const laneEnds: number[] = []
   const bookingsWithLanes = [...bookings]
@@ -116,7 +118,7 @@ function DayBookingLanes({
         const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
         return (
           <React.Fragment key={booking.orderId}>
-            <PlannerBookingBlock booking={booking} style={position} />
+            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} />
             <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
           </React.Fragment>
         )
@@ -174,6 +176,7 @@ export function PlannerDayGrid({
   const { t } = useTranslation('workshop')
   const dayWindow = buildDayWindow(hours, timezone, date)
   const closingTime = closingTimeOf(hours, dayWindow)
+  const isConflict = (booking: PlannerBooking) => isBookingInHoursConflict(booking, hours, timezone, date, now)
   const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow)
   const rows = bays.map((bay) => ({
     ...bay,
@@ -188,7 +191,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} />
+                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
               </div>
             </div>
           </div>
@@ -235,7 +238,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} />
+              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
             </div>
           </React.Fragment>
         ))}

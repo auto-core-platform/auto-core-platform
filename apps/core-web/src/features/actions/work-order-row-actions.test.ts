@@ -323,6 +323,53 @@ describe('work order row actions', () => {
     })
   })
 
+  // AUT-2023: an unapproved estimate hands over to the gate instead of an error toast, and the retry carries the reason.
+  it('hands an unapproved-estimate refusal to the gate without an error toast', async () => {
+    const { toast } = await import('sonner')
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'toast-err')
+    const refusal = {
+      response: {
+        status: 409,
+        data: { code: 'WORKSHOP_ESTIMATE_NOT_APPROVED', estimateNumber: 'KV-2026-0004', estimateStatus: 'DRAFT' },
+      },
+    }
+    const mutateTask = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValueOnce({})
+    const onNotApproved = vi.fn()
+
+    const first = await runUpdateWorkshopOrderTaskStatus('order-1', 'task-1', 'DONE', mutateTask, t, 'IN_PROGRESS', {
+      onNotApproved,
+    })
+    expect(first).toBe(false)
+    expect(onNotApproved).toHaveBeenCalledWith('KV-2026-0004')
+    expect(errorSpy).not.toHaveBeenCalled()
+
+    const second = await runUpdateWorkshopOrderTaskStatus('order-1', 'task-1', 'DONE', mutateTask, t, 'IN_PROGRESS', {
+      reason: 'Kunde telefonisch einverstanden',
+      onNotApproved,
+    })
+    expect(second).toBe(true)
+    expect(mutateTask).toHaveBeenLastCalledWith({
+      orderId: 'order-1',
+      taskId: 'task-1',
+      status: 'DONE',
+      estimateOverrideReason: 'Kunde telefonisch einverstanden',
+    })
+  })
+
+  it('still shows the error toast for other task update failures', async () => {
+    const { toast } = await import('sonner')
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'toast-err')
+    const onNotApproved = vi.fn()
+    const mutateTask = vi.fn().mockRejectedValue(new Error('boom'))
+
+    const saved = await runUpdateWorkshopOrderTaskStatus('order-1', 'task-1', 'DONE', mutateTask, t, 'IN_PROGRESS', {
+      onNotApproved,
+    })
+    expect(saved).toBe(false)
+    expect(onNotApproved).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledWith('orderDetail.toast.taskStatusUpdateFailed')
+  })
+
   // AUT-949 Scenario 6: task status change shows a success toast with Undo that restores the previous status.
   it('shows a success toast with Undo for task status changes and restores previous status on Undo', async () => {
     const { toast } = await import('sonner')

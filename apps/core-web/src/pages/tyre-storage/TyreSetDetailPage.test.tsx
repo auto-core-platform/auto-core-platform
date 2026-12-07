@@ -106,6 +106,75 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByText('Noch keine Reifenmessung vorhanden.')).toBeVisible()
   })
 
+  function evaluation(status: 'GOOD' | 'RECOMMENDED' | 'URGENT', reasonCodes: string[] = [], dot: { ageMonths: number | null; minimumAgeMonths?: number; productionWeek: number; productionYear: number | null } | null = null) {
+    return { status, reasonCodes, dot } as unknown as NonNullable<TyreSet['recordedEvaluation']>[string]
+  }
+
+  it('shows recorded set data with backend-evaluated badges when no measurement exists (AUT-2091)', async () => {
+    Object.assign(state.tyreSet, {
+      rimType: 'STEEL', brand: 'Michelin', model: 'Primacy 4+', dimension: '205/55 R16', dotCodes: ['2423', '1012'],
+      treadDepthMm: { FL: 3.2, FR: 3.2, RL: 6, RR: 1.2 }, conditionNotes: 'Profil knapp, Erneuerung empfehlen',
+      recordedEvaluation: {
+        FL: evaluation('URGENT', [], { ageMonths: 30, productionWeek: 24, productionYear: 2023 }), FR: evaluation('RECOMMENDED'),
+        RL: evaluation('GOOD'), RR: evaluation('URGENT', ['DOT_REPLACEMENT_RECOMMENDED'], { ageMonths: 150, productionWeek: 10, productionYear: 2012 }),
+      },
+    })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getByText('Michelin Primacy 4+')).toBeVisible()
+    expect(card.getByText('2423 · 30 Monate')).toBeVisible()
+    expect(card.getByText('1012 · 150 Monate')).toBeVisible()
+    expect(card.getAllByText('Austausch empfohlen')).toHaveLength(1)
+    expect(card.getByText('Stahl')).toBeVisible()
+    expect(card.getByText('Profil knapp, Erneuerung empfehlen')).toBeVisible()
+    expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
+    expect(card.getByText(/Vorne rechts: 3,2 mm/)).toHaveAttribute('data-tread-status', 'RECOMMENDED')
+    expect(card.getByText(/Hinten links: 6 mm/)).toHaveAttribute('data-tread-status', 'GOOD')
+    expect(card.getAllByText('Dringend')).toHaveLength(2)
+    expect(card.getAllByText('Knapp')).toHaveLength(1)
+  })
+
+  it('lists duplicate and blank scanner DOT slots once without key warnings (AUT-2091)', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    Object.assign(state.tyreSet, { dotCodes: ['2423', '2423', '', '2423'], treadDepthMm: { FL: 5 }, recordedEvaluation: { FL: evaluation('GOOD', [], { ageMonths: 30, productionWeek: 24, productionYear: 2023 }) } })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getAllByText('2423 · 30 Monate')).toHaveLength(1)
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('falls back to the minimum age for legacy DOTs without exact age (AUT-2091)', async () => {
+    Object.assign(state.tyreSet, { dotCodes: ['242'], treadDepthMm: { FL: 5 }, recordedEvaluation: { FL: evaluation('GOOD', [], { ageMonths: null, minimumAgeMonths: 300, productionWeek: 24, productionYear: null }) } })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getByText('242 · Mindestens 300 Monate')).toBeVisible()
+  })
+
+  it('shows no badge when the backend could not evaluate the tread (AUT-2091)', async () => {
+    Object.assign(state.tyreSet, { treadDepthMm: { FL: 3.2 } })
+    renderPage()
+    const card = within(await screen.findByTestId('tyre-set-recorded-data'))
+    expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'NONE')
+    expect(card.queryByText('Knapp')).not.toBeInTheDocument()
+    expect(card.queryByText('Dringend')).not.toBeInTheDocument()
+  })
+
+  it('shows dashes on the rows without data (AUT-2091)', async () => {
+    renderPage()
+    const card = await screen.findByTestId('tyre-set-recorded-data')
+    for (const label of ['Marke / Modell', 'DOT', 'Profiltiefe', 'Zustand']) {
+      expect(within(card).getByText(label).nextElementSibling).toHaveTextContent('—')
+    }
+  })
+
+  it('does not duplicate set data next to a measurement (AUT-2091)', async () => {
+    state.tyreSet.latestMeasurement = measurement
+    renderPage()
+    await screen.findByRole('heading', { name: 'Reifengutachten' })
+    expect(screen.queryByTestId('tyre-set-recorded-data')).not.toBeInTheDocument()
+  })
+
   it('keeps storage details and event notes visible alongside the report', async () => {
     state.tyreSet.binLabel = 'B-4'
     state.tyreSet.locationCode = 'RACK-A'

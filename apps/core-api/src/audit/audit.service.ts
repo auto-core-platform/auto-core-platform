@@ -37,7 +37,7 @@ export class AuditService {
       query.limit,
     );
     const where = AuditQueryBuilder.buildWhere(tenantId, query);
-    const orderBy = AuditQueryBuilder.buildOrderBy();
+    const orderBy = AuditQueryBuilder.buildOrderBy(query);
 
     const [records, total] = await Promise.all([
       this.prisma.auditLog.findMany({
