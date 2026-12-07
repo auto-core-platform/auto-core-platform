@@ -1788,7 +1788,52 @@
       "public": true,
       "params": []
     },
+    "LOANER_ALREADY_RETURNED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_BOOKING_OVERLAP": {
+      "public": true,
+      "params": [
+        "bookedFrom",
+        "bookedTo"
+      ]
+    },
+    "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FLEET_DELETE_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FLEET_NOT_BOOKABLE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_FORBIDDEN_WRITE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_INVALID_HANDOVER_STATE": {
+      "public": true,
+      "params": []
+    },
     "LOANER_NOT_PERMITTED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_ODOMETER_IN_INVALID": {
+      "public": true,
+      "params": [
+        "minOdometer"
+      ]
+    },
+    "LOANER_RETURN_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
     },
@@ -1963,6 +2008,10 @@
       "params": []
     },
     "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
       "public": true,
       "params": []
     },
@@ -2526,6 +2575,10 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_INVITE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_LAST_ADMIN": {
       "public": true,
       "params": []
@@ -2733,6 +2786,17 @@
     "VAT_CONTAINER_UNSUPPORTED": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "vehicleId",
+        "plate",
+        "make",
+        "model",
+        "ownerName",
+        "ownerCustomerId"
+      ]
     },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
@@ -2972,6 +3036,14 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
+      "public": true,
+      "params": [
+        "candidateCustomerId",
+        "candidateName",
+        "candidatePhone"
+      ]
     },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": false,

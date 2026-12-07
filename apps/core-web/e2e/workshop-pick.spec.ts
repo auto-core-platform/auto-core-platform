@@ -74,6 +74,52 @@ async function seedWorkshopOrderForPick(page: Page) {
   };
 }
 
+const pickPart = (id: string, itemNo: string, status: string) => ({
+  id,
+  type: 'PART',
+  catalogItemId: `catalog-${id}`,
+  itemNo,
+  description: itemNo,
+  qty: 2,
+  unitPrice: 10,
+  partExecutionStatus: status,
+});
+
+const pickTask = (lineItems: unknown[]) => [
+  { id: 'task-1', title: 'Service', done: false, status: 'NOT_STARTED', mechanicNotes: '', lineItems },
+];
+
+async function mockQueueOrders(page: Page, orders: unknown[]) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockListResponse(orders as never[])),
+    });
+  });
+}
+
+/** One fully staged order plus one order with a staged and an open line. */
+async function mockMixedQueue(page: Page) {
+  await mockQueueOrders(page, [
+    createMockWorkshopOrder({
+      id: 'ws-done',
+      order_number: 'WO-2026-0003',
+      status: 'IN_PROGRESS',
+      tasks: pickTask([pickPart('l-done', 'BP-1014-ZF', 'STAGED')]),
+    }),
+    createMockWorkshopOrder({
+      id: 'ws-open',
+      order_number: 'WO-2026-0004',
+      status: 'IN_PROGRESS',
+      tasks: pickTask([
+        pickPart('l-staged', 'STAGED-1', 'STAGED'),
+        pickPart('l-open', 'OPEN-1', 'PENDING_PICK'),
+      ]),
+    }),
+  ]);
+}
+
 async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123') {
   const mockedOrder = createMockWorkshopOrder({
     id: orderId,
@@ -226,6 +272,67 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(row.getByText('Annahme', { exact: true })).toBeVisible()
     await expect(row.getByText('WO-2026-0099', { exact: true })).toBeVisible()
   })
+
+  test('hides fully picked orders from the queue at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockMixedQueue(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    const rows = page.locator('[data-table-row="true"]');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().getByText('WO-2026-0004', { exact: true })).toBeVisible();
+    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
+    await testInfo.attach('pick-queue-only-open-orders-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('counts only open lines in the queue row at desktop width', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockMixedQueue(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    // WO-2026-0004 has one STAGED line (qty 2) and one PENDING_PICK line (qty 2): only the open one counts.
+    const row = page.getByRole('row').filter({ hasText: 'WO-2026-0004' });
+    await expect(row).toHaveCount(1);
+    const cells = row.getByRole('cell');
+    await expect(cells.nth(3)).toHaveText('1');
+    await expect(cells.nth(4)).toHaveText('2');
+    await testInfo.attach('pick-queue-open-line-counts-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows an empty queue when every order is fully picked at 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-done',
+        order_number: 'WO-2026-0003',
+        status: 'IN_PROGRESS',
+        tasks: pickTask([pickPart('l-done', 'BP-1014-ZF', 'CONSUMED')]),
+      }),
+    ]);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
+    await testInfo.attach('pick-queue-empty-all-picked-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 
   test('should prefill required quantities and restore defaults via Pick All', async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);

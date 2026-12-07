@@ -33,10 +33,10 @@ import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-chec
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
 import {
-  getRequiredPartLines,
+  getOpenPickPartLines,
   getTotalRequiredQuantity,
   getWorkshopCustomerDisplayName,
-  isWorkshopOrderPickEligible,
+  hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
 
 const WORKSHOP_API = '/api/workshop'
@@ -402,11 +402,11 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
 }
 
 function countPickablePartLines(order: WorkshopOrder) {
-  return getRequiredPartLines(order).length
+  return getOpenPickPartLines(order).length
 }
 
 function totalPickablePartQuantity(order: WorkshopOrder) {
-  return getTotalRequiredQuantity(getRequiredPartLines(order))
+  return getTotalRequiredQuantity(getOpenPickPartLines(order))
 }
 
 function comparePickListOrders(
@@ -522,7 +522,7 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
         : []
 
       const normalizedOrders = [firstPage, ...additionalPages].flatMap((page) => page.data)
-      const filteredOrders = normalizedOrders.filter(isWorkshopOrderPickEligible)
+      const filteredOrders = normalizedOrders.filter(hasOpenPickQuantity)
       const sortedOrders = [...filteredOrders].sort((left, right) =>
         comparePickListOrders(left, right, queryParams?.sortField, queryParams?.sortDirection),
       )

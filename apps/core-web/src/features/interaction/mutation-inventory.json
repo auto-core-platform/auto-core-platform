@@ -582,6 +582,20 @@
       "serverConfirmedReason": "One-time import writes the server saved_view_imports marker, validates each view, enforces per-list limits, and returns imported/skipped counts."
     },
     {
+      "operationId": "loaner.vehicle.updateRate",
+      "owningHook": "useUpdateLoanerVehicle",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The daily rate drives the loaner cost proposed on return; the server validates write access and the value."
+    },
+    {
+      "operationId": "tenant-member.resendInvite",
+      "owningHook": "useResendTenantMemberInvite",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
       "operationId": "custom-field.create",
       "owningHook": "useCreateCustomFieldDefinition",
       "sourceFile": "api/custom-fields.ts",

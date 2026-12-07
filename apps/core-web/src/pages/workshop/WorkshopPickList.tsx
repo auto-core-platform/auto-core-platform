@@ -15,7 +15,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
 import {
   getWorkshopCustomerDisplayName,
-  getRequiredPartLines,
+  getOpenPickPartLines,
   getTotalRequiredQuantity,
 } from '@/features/workshop/pick-utils'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
@@ -51,7 +51,7 @@ export default function WorkshopPickList() {
   const rows = useMemo<WorkshopPickQueueRow[]>(() => {
     const source = responseData?.data ?? []
     return source.map((order) => {
-      const requiredPartLines = getRequiredPartLines(order)
+      const requiredPartLines = getOpenPickPartLines(order)
       return {
         id: order.id,
         orderNo: order.order_number ?? order.id,

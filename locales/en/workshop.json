@@ -781,7 +781,8 @@
     "loading": "Loading …",
     "utilisation": "Utilisation",
     "productivity": "Productivity",
-    "previousMonth": "(prev. month {{value}})",
+    "previousMonth": "(prev. month 1–{{day}}: {{value}})",
+    "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
     "reportLink": "Open workshop report"
   },
@@ -803,7 +804,20 @@
     "registering": "Registering...",
     "register": "Register",
     "success": "Vehicle registered successfully",
-    "error": "Failed to register vehicle"
+    "error": "Failed to register vehicle",
+    "existingTitle": "Vehicle already exists",
+    "existingHintLabel": "Owner change note",
+    "existingHint": "Changing the owner overwrites owner and plate as of today. The previous owner stays in the history. Open items stay with the previous owner.",
+    "existingVehicle": "Vehicle",
+    "existingOwner": "Owner",
+    "existingOwnerLine": "Owner: {{name}}",
+    "useExisting": "Use this vehicle",
+    "changeOwner": "Change owner",
+    "match": {
+      "title": "Customer with this email exists",
+      "useExisting": "Use this customer",
+      "createNew": "Create new anyway"
+    }
   },
   "startService": {
     "title": "Start service",
@@ -883,7 +897,9 @@
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",
-      "today": "Today"
+      "today": "Today",
+      "unassigned": "No bay",
+      "dayBooked": "{{hours}} booked"
     },
     "cell": {
       "closed": "Closed",
@@ -893,9 +909,11 @@
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
+      "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}"
     },
     "chip": {
+      "day": "Day {{index}}/{{count}}",
       "starts": "Starts {{time}}",
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
@@ -1256,7 +1274,37 @@
       "returnSuccess": "Return logged",
       "returnFailed": "Return failed",
       "bookingCancelled": "Booking cancelled",
-      "cancelFailed": "Cancellation failed"
+      "cancelFailed": "Cancellation failed",
+      "rateSaved": "Daily rate saved",
+      "rateInvalid": "Invalid daily rate",
+      "cost": {
+        "amountInvalid": "Invalid cost amount",
+        "reasonRequired": "Reason needed for changed cost"
+      },
+      "returnOrderInvoiced": "Returned, order already invoiced: cost not booked"
+    },
+    "cost": {
+      "title": "Cost",
+      "dailyRate": "Daily rate",
+      "noRate": "No daily rate",
+      "days": "Days (actual / planned)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Late",
+      "lateValue": "{{count}} day(s)",
+      "fuel": "Fuel (out → in)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Proposal",
+      "bearer": "Cost bearer",
+      "amount": "Amount (€)",
+      "reason": "Reason",
+      "noOrder": "No order linked: cost is not booked.",
+      "orderInvoiced": "Order already invoiced: cost is not booked.",
+      "bearers": {
+        "CUSTOMER": "Customer",
+        "GOODWILL": "Goodwill (house)",
+        "WARRANTY": "Manufacturer"
+      },
+      "previewFailed": "Cost could not be calculated."
     }
   },
   "taskList": {
@@ -1953,6 +2001,10 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
+    "candidatesTitle": "Select customer",
+    "candidatesHint": "Same phone number, or same name and plate:",
+    "candidateBlocked": "Blocked",
+    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "accepted": "Request accepted",
     "rejectTitle": "Reject request?",
