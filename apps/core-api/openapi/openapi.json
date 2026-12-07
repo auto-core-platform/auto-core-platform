@@ -54492,6 +54492,14 @@
               }
             ]
           },
+          "recordedEvaluation": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TyreEvaluationResponseDto"
+            },
+            "description": "Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement."
+          },
           "nextWorkshopOrder": {
             "nullable": true,
             "description": "Due-for-swap list only: earliest open scheduled order of the same vehicle and site.",

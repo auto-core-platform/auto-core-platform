@@ -16331,6 +16331,10 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement. */
+            recordedEvaluation?: {
+                [key: string]: components["schemas"]["TyreEvaluationResponseDto"];
+            } | null;
             /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
             nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;

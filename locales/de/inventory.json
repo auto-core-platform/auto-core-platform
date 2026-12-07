@@ -530,7 +530,29 @@
       "disposedAt": "Entsorgt am: {{value}}",
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
-      "eventTimeline": "Ereignisverlauf"
+      "eventTimeline": "Ereignisverlauf",
+      "recorded": {
+        "title": "Erfasste Satzdaten",
+        "source": "Aus Einlagerung/Import, nicht gemessen",
+        "count": "Anzahl",
+        "rim": "Felge",
+        "brandModel": "Marke / Modell",
+        "dimension": "Dimension",
+        "dot": "DOT",
+        "tread": "Profiltiefe",
+        "condition": "Zustand",
+        "treadLevel": {
+          "URGENT": "Dringend",
+          "RECOMMENDED": "Knapp"
+        },
+        "treadValue": "{{position}}: {{value}} mm",
+        "dotReplace": "Austausch empfohlen"
+      },
+      "rimType": {
+        "NONE": "Ohne Felge",
+        "STEEL": "Stahl",
+        "ALLOY": "Alu"
+      }
     },
     "printTag": {
       "number": "Nr.: {{value}}",
