@@ -35,6 +35,20 @@ async function mockNewCustomerPage(page: Page) {
   );
   await mockJson(page, '/api/customers/cust-new/notes', { data: [] });
   await mockJson(page, '/api/customers/cust-new/activity', { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } });
+  await mockJson(page, '/api/finance/receivables/summary', {
+    referenceDate: '2026-01-01',
+    totalOutstanding: '0.00',
+    totalOverdue: '0.00',
+    invoiceCount: 0,
+    nonEurInvoiceCount: 0,
+    buckets: [],
+  });
+  await mockJson(page, '/api/finance/legacy-open-items/customers/cust-new/summary', {
+    count: 0,
+    overdue_count: 0,
+    net_open_amount: '0.00',
+    currency: 'EUR',
+  });
   await mockJson(page, /\/api\/tyre-sets\/by-customer\/.*/, []);
 }
 
