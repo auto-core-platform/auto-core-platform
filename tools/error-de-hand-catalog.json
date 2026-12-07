@@ -47,7 +47,7 @@
   "INVENTORY_COUNT_INVALID_STATE": "Der aktuelle Status der Inventur erlaubt diese Aktion nicht.",
   "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Buchen nicht möglich: Der Bestand von {{sku}} in {{locationCode}} fiele unter den reservierten Bestand.",
   "INVENTORY_COUNT_OVERLAP": "{{countNumber}} zählt diese Lagerplätze bereits. Bitte zuerst {{countNumber}} buchen oder abbrechen.",
-  "INVENTORY_COUNT_UNCOUNTED_LINES": "Abschließen nicht möglich: ungezählte Positionen ({{uncountedCount}}). Bitte zählen oder als 0 erfassen.",
+  "INVENTORY_COUNT_UNCOUNTED_LINES": "Abschließen nicht möglich: {{uncountedCount}} ungezählt.",
   "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Buchen nicht möglich: {{sku}} in {{locationCode}} wurde nach der Zählung bereits durch eine andere Inventur gebucht.",
   "BRAND_LOGO_TOO_LARGE": "Das Logo ist zu groß. Maximale Größe: {{maxMiB}} MiB.",
   "BRAND_PDF_ACTIONS": "Dieses PDF enthält Aktionen, die nicht unterstützt werden.",

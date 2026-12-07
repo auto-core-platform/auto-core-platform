@@ -288,7 +288,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.goto(`/inventory-counts/${COUNT_ID}`)
     await page.getByRole('button', { name: T.actions.complete, exact: true }).click()
 
-    await expect(page.getByText(/Abschließen nicht möglich: ungezählte Positionen \(1\)/)).toBeVisible()
+    await expect(page.getByText(/Abschließen nicht möglich: 1 ungezählt/)).toBeVisible()
     await expect(page.getByText(DE_STATUS.COUNTING, { exact: true })).toBeVisible()
     await attach(page, testInfo, 'inventory-count-complete-409-de-1280')
   })

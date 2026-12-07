@@ -412,7 +412,7 @@ export const CANONICAL_EN_MESSAGES = {
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
   INVENTORY_COUNT_UNCOUNTED_LINES:
-    'Cannot complete: uncounted lines ({{uncountedCount}}). Count them or record them as 0.',
+    'Cannot complete: {{uncountedCount}} uncounted.',
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED:
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   MECHANIC_TASK_PARTS_OPEN:
