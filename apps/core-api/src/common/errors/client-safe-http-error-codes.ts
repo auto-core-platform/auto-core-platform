@@ -611,6 +611,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+  // Stocktake differences are valued like manual corrections (AUT-2113).
+  'INVENTORY_COUNT_POSTING_NO_VALUATION',
   // Completing a stocktake with lines nobody counted (AUT-2114).
   'INVENTORY_COUNT_UNCOUNTED_LINES',
 ]);
@@ -769,6 +771,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'locationCode',
     'blockedLines',
   ],
+  // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
+  INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

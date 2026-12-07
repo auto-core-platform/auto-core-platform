@@ -28,8 +28,48 @@ function failureReason(error: string | undefined, t: TFunction<'agent'>): string
   return t('approvals.batch.unknownError')
 }
 
+const EMPTY_RETAINED: ReadonlyMap<string, AgentProposal> = new Map()
+
 const orderLabel = (group: ProposalGroup) =>
   group.summary?.order_number ?? group.key.slice(0, 8)
+
+type BatchResult = Awaited<ReturnType<ReturnType<typeof useBatchApplyAgentProposals>['mutateAsync']>>
+
+/** Splits a batch answer into applied ids, per-card reasons and the failed cards (shown as FAILED, like the server stores them). */
+function settleBatch(results: BatchResult, proposals: AgentProposal[], t: TFunction<'agent'>) {
+  const failed = results.filter((result) => result.status === 'failed')
+  const failedIds = new Set(failed.map((result) => result.id))
+  return {
+    appliedIds: results.filter((result) => result.status === 'applied').map((result) => result.id),
+    failures: new Map(failed.map((result) => [result.id, failureReason(result.error, t)])),
+    retained: new Map(
+      proposals
+        .filter((proposal) => failedIds.has(proposal.id))
+        .map((proposal) => [proposal.id, { ...proposal, status: 'FAILED' as const }]),
+    ),
+  }
+}
+
+/** Failed cards of the last bulk approval; the server drops them from PENDING, so they are kept until reset. */
+function useBatchFailures(enabled: boolean) {
+  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
+  const [retained, setRetained] = useState<ReadonlyMap<string, AgentProposal>>(new Map())
+  const set = useCallback(
+    (next: { failures: ReadonlyMap<string, string>; retained: ReadonlyMap<string, AgentProposal> }) => {
+      setFailures(next.failures)
+      setRetained(next.retained)
+    },
+    [],
+  )
+  const reset = useCallback(() => {
+    setFailures(new Map())
+    setRetained(new Map())
+  }, [])
+  useEffect(() => {
+    if (!enabled) reset()
+  }, [enabled, reset])
+  return { failures, retained: enabled ? retained : EMPTY_RETAINED, set, reset }
+}
 
 /**
  * Selection, bulk approval and per-card failures of the pending list. HUMAN_ONLY and
@@ -44,7 +84,8 @@ export function useBatchApproval(
   const access = useActionAccess()
   const { mutateAsync, isPending } = useBatchApplyAgentProposals()
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
-  const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
+  const failureState = useBatchFailures(enabled)
+  const setFailureState = failureState.set
 
   const approvableIds = useMemo(
     () => new Set(proposals.filter(isBatchApprovable).map((proposal) => proposal.id)),
@@ -65,32 +106,26 @@ export function useBatchApproval(
     })
   }, [])
   const clear = useCallback(() => setPicked(new Set()), [])
-
   const approve = useCallback(
     async (ids: string[]) => {
       const sendable = ids.filter((id) => approvableIds.has(id))
       if (sendable.length === 0 || isPending) return
       try {
         const results = await mutateAsync(sendable)
-        const failed = results.filter((result) => result.status === 'failed')
-        const appliedIds = results
-          .filter((result) => result.status === 'applied')
-          .map((result) => result.id)
-        setFailures(
-          new Map(failed.map((result) => [result.id, failureReason(result.error, t)])),
-        )
-        setPicked((current) => new Set([...current].filter((id) => !appliedIds.includes(id))))
+        const settled = settleBatch(results, proposals, t)
+        setFailureState(settled)
+        setPicked((current) => new Set([...current].filter((id) => !settled.appliedIds.includes(id))))
         const message = t('approvals.batch.result', {
-          applied: appliedIds.length,
-          failed: failed.length,
+          applied: settled.appliedIds.length,
+          failed: settled.failures.size,
         })
-        if (failed.length > 0) toast.error(message)
+        if (settled.failures.size > 0) toast.error(message)
         else toast.success(message)
       } catch (err: unknown) {
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, mutateAsync, isPending, t],
+    [approvableIds, proposals, mutateAsync, isPending, setFailureState, t],
   )
 
   const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])
@@ -130,7 +165,9 @@ export function useBatchApproval(
     selection: new Set(selection) as ReadonlySet<string>,
     toggle,
     clear,
-    failures,
+    failures: failureState.failures,
+    retained: failureState.retained,
+    resetFailures: failureState.reset,
     isPending,
   }
 }
@@ -142,18 +179,25 @@ export function useApprovalRows<TOther extends { type: string }>(
   flatRows: Array<ProposalRow | TOther>,
   pendingOnly: boolean,
 ) {
-  const rows = useMemo<Array<GroupedRow<TOther>>>(
-    () => (pendingOnly ? groupLineProposals(flatRows) : flatRows),
-    [flatRows, pendingOnly],
-  )
   const groups = useMemo(
-    () => rows.flatMap((row) => (row.type === 'group' ? [(row as { group: ProposalGroup }).group] : [])),
-    [rows],
+    () =>
+      (pendingOnly ? groupLineProposals(flatRows) : []).flatMap((row) =>
+        row.type === 'group' ? [(row as { group: ProposalGroup }).group] : [],
+      ),
+    [flatRows, pendingOnly],
   )
   const proposals = useMemo(
     () => flatRows.flatMap((row) => (row.type === 'proposal' ? [(row as ProposalRow).proposal] : [])),
     [flatRows],
   )
   const batch = useBatchApproval(proposals, groups, pendingOnly)
+  const rows = useMemo<Array<GroupedRow<TOther>>>(() => {
+    if (!pendingOnly) return flatRows
+    const shown = new Set(proposals.map((proposal) => proposal.id))
+    const kept = [...batch.retained.values()]
+      .filter((proposal) => !shown.has(proposal.id))
+      .map((proposal) => ({ type: 'proposal' as const, proposal }))
+    return groupLineProposals<TOther>([...flatRows, ...kept])
+  }, [flatRows, proposals, batch.retained, pendingOnly])
   return { rows, batch, canBatch: pendingOnly && can(batch.access, 'agent.proposal.apply') }
 }

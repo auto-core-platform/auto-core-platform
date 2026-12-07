@@ -72,7 +72,8 @@ async function mockSupervision(page: Page, initial: unknown[], outcomes: Record<
       const outcome = outcomes[id] ?? 'applied'
       return outcome === 'applied' ? { id, status: 'applied' } : { id, status: 'failed', error: outcome.error }
     })
-    pending = pending.filter((item) => results.find((result) => result.id === item.id)?.status !== 'applied')
+    // Like the backend: a failed proposal becomes FAILED and no longer shows up as PENDING.
+    pending = pending.filter((item) => !results.some((result) => result.id === item.id))
     await route.fulfill(json({ results }))
   })
   await page.route(/\/api\/agent-proposals\/[^/]+\/approve$/, async (route) => {
@@ -147,7 +148,8 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText(DE_AGENT.approvals.batch.reasonNotPending)
     await expect(page.getByTestId(`proposal-card-${LABOR.id}`)).toHaveCount(0)
     await expect(page.getByTestId(`proposal-card-${PART.id}`)).toBeVisible()
-    await expect(page.getByTestId('batch-selection-bar')).toContainText('1 ausgewählt')
+    await expect(page.getByTestId('batch-selection-bar')).toHaveCount(0)
+    await expect(page.getByTestId(`select-${PART.id}`)).toHaveCount(0)
     expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
     expect(await controlsShorterThan44(page.getByTestId('approvals-tab')), 'controls under 44px').toEqual([])
     await page.getByTestId(`batch-failure-${PART.id}`).scrollIntoViewIfNeeded()
