@@ -1,0 +1,78 @@
+---
+title: "Online-Buchung"
+description: "Öffentlichen Buchungslink freigeben, Terminanfragen prüfen und annehmen oder ablehnen."
+---
+
+**Online-Buchung** lässt Kunden einen Termin über einen öffentlichen Link anfragen. Die Werkstatt bestätigt oder lehnt die Anfrage ab. Standardmäßig ist die Funktion aus.
+
+Nur Rollen mit der Einstellung **Online-Buchung** sehen den Bereich. **Buchungsanfragen** erscheinen in der Seitenleiste unter **Werkstatt**, sobald die Online-Buchung für den Mandanten an ist.
+
+## Einschalten
+
+<Steps>
+  <Step title="Online-Buchung öffnen">
+    Zahnrad → **Online-Buchung**.
+  </Step>
+  <Step title="Schalter setzen">
+    **Online-Buchung aktiv**. Hinweis: *Kunden buchen über den öffentlichen Link. Standardmäßig aus.* Solange der Schalter aus ist, sehen Sie nur diesen Schalter.
+  </Step>
+  <Step title="Link weitergeben">
+    Unter **Buchungslink** steht die Adresse `/book/` plus **Kennung**. **Link kopieren** (Toast **Link kopiert**). Die **Kennung** ändern Sie und bestätigen mit **Speichern** (Toast **Link gespeichert**). Hinweis: *Diesen Link an Kunden weitergeben.*
+  </Step>
+  <Step title="Terminarten pflegen">
+    Unter **Terminarten** **Terminart** wählen. Im Dialog **Neue Terminart**: **Name**, **Dauer (Min.)** und **Online buchbar**. **Speichern** (Toast **Terminart gespeichert**). In der Liste: Badge **Online** oder **Inaktiv**, **Aktivieren** / **Deaktivieren**, **Terminart bearbeiten**. Leer: **Keine Terminarten**.
+  </Step>
+</Steps>
+
+<Warning>
+Steht **E-Mail-Versand aus – Kunden erhalten keinen Code**, funktioniert die Online-Buchung nicht: ohne Versand gibt es keinen Bestätigungscode. Auf der öffentlichen Seite steht dann **Online-Buchung derzeit nicht möglich** und *Bestätigungscodes können gerade nicht versendet werden. Bitte rufen Sie uns an.*
+</Warning>
+
+## Öffentliche Seite
+
+Kunden öffnen `/book/` und die Kennung. Seitentitel **Termin buchen**.
+
+<Steps>
+  <Step title="Terminart und Zeit">
+    **1. Terminart**, danach **2. Termin** mit **Früher** und **Später**. Ohne freie Zeiten: **Keine freien Termine in diesem Zeitraum.**
+  </Step>
+  <Step title="Daten und Code">
+    **3. Ihre Daten**: **Name**, **E-Mail**, **Kennzeichen**, optional **Telefon (optional)**, **Fahrzeug (optional)** und **Nachricht (optional)**. Unter **Datenschutz** steht, wofür die Angaben verwendet werden. **Weiter** sendet den Code (Anzeige **Wird geprüft …**).
+  </Step>
+  <Step title="Reservieren">
+    **E-Mail bestätigen**: **Code aus der E-Mail**, Text **Code gesendet an …**. **Termin reservieren**. Danach **Termin reserviert**, der gewählte Slot und **Reserviert bis** mit Datum. *Die Werkstatt bestätigt per E-Mail.*
+  </Step>
+</Steps>
+
+Die E-Mail heißt **Ihr Bestätigungscode für …** und enthält den Code mit der Gültigkeit in Minuten. Ist der Slot inzwischen weg, erscheint **Dieser Termin ist nicht mehr frei. Bitte neu wählen:** und **Nächste freie Termine**. Schlägt die Sicherheitsprüfung fehl, lautet die Meldung **Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.** Eine Anfrage, die online nicht möglich ist, endet mit **Diese Anfrage ist online nicht möglich. Bitte rufen Sie die Werkstatt an.**
+
+**Fahrzeug (optional)** ist ein Freitext. Marke, Modell und Baujahr bleiben leer, bis jemand sie am Fahrzeug ergänzt. Die Annahme erfindet diese Felder nicht.
+
+## Anfragen in der Werkstatt
+
+Seitenleiste → **Buchungsanfragen**. Hinweis: *Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.* Jede Karte zeigt **Terminart**, **Termin** und **Reserviert bis**. Leer: **Keine offenen Anfragen**.
+
+<Steps>
+  <Step title="Annehmen">
+    **Annehmen** öffnet **Anfrage annehmen?** Ohne Treffer bestätigen Sie mit **Annehmen** (Toast **Anfrage angenommen**). Gibt es passende Kunden, erscheint **Kunde auswählen** (*Gleiche Telefonnummer oder gleicher Name und Kennzeichen*) und **Weiter**. Ein gesperrter Treffer ist mit **Gesperrt** markiert.
+  </Step>
+  <Step title="Ablehnen">
+    **Ablehnen** öffnet **Anfrage ablehnen?** mit **Grund**: **Keine Kapazität**, **Leistung nicht angeboten**, **Bitte anrufen** oder **Sonstiges**. Toast **Anfrage abgelehnt**.
+  </Step>
+</Steps>
+
+Eine abweichende E-Mail legt nicht still einen zweiten Kunden an. Passt Telefon oder Name plus Kennzeichen, wählen Sie den Kunden im Dialog.
+
+<Warning>
+Gehört das Kennzeichen bereits einem anderen Kunden, bricht **Annehmen** ab: **Dieses Kennzeichen gehört einem anderen Kunden. Halter im Fahrzeug prüfen.** Die Anfrage wird nicht als Dublette des anderen Kunden behandelt.
+</Warning>
+
+Nach **Annehmen** geht eine E-Mail **Terminbestätigung …** mit Termin, Art, Adresse und Telefon. Der Satz *Dies ist eine Terminbestätigung, keine Auftragserteilung.* steht dabei. Eine Ablehnung geht als **Ihre Terminanfrage bei …** mit dem Grund.
+
+Läuft die Reservierung ab, erhält der Kunde **Die Reservierung ist abgelaufen.** Der dafür vorgesehene Lauf steht unter [Geplante Core-API-Jobs](/operations/core-api-scheduled-jobs).
+
+## Ausschalten
+
+**Online-Buchung aktiv** aus, solange Anfragen offen sind: Dialog **Online-Buchung ausschalten?** Der Text nennt die Anzahl offener Anfragen, die abgesagt werden, und dass die Bühne frei wird. **Ausschalten und absagen**. Die Kundenmail nennt **Die Online-Terminbuchung ist derzeit nicht verfügbar.**
+
+Verwandt: [Werkstattplaner](/workflows/workshop-planner), [Werkstatt-Annahme](/workflows/workshop-intake).

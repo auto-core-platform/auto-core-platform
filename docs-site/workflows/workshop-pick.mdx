@@ -1,19 +1,33 @@
 ---
 title: "Teile-Kommissionierung"
-description: "Welche Aufträge noch Teile brauchen — und Kommissionierung direkt in den Auftrag."
+description: "Offene Werkstattaufträge kommissionieren, Bestand reservieren und bereitgelegte Teile quittieren."
 ---
 
-Unter **Werkstattaufträge** oben rechts **Teile-Kommissionierung** wählen. Spalten: Auftragsnr., Kunde, Fahrzeug, Teilpositionen, benötigte Menge, Status. Zeile anklicken öffnet die Kommissionierungs-Schublade.
+Unter **Werkstattaufträge** oben rechts **Teile-Kommissionierung**. Hinweis: *Zu kommissionierende Teile für offene Aufträge.* In der Warteschlange liegen nur offene Aufträge mit noch zu kommissionierenden Katalogteilen. Vollständig bereitgelegte Aufträge verschwinden aus der Liste. Freitext-Teile (zum Beispiel vom Mechaniker per **Teil anfordern**) erscheinen weder in der Warteschlange noch in der Schublade.
+
+Suche: **Kommissionierung durchsuchen…** Spalten: **Auftragsnr.**, **Kunde**, **Fahrzeug**, **Teilepositionen**, **Gesamtmenge**, **Eröffnet**, **Status**.
 
 <Steps>
-  <Step title="Warteschlange öffnen">
-    Aufträge mit benötigten Teilpositionen landen hier.
+  <Step title="Schublade öffnen">
+    Zeile anklicken öffnet **Teile kommissionieren**. Ist der Auftrag nicht in Annahme oder in Arbeit, steht **Dieser Auftrag ist nicht für Kommissionierung freigegeben.**
   </Step>
-  <Step title="Kommissionieren">
-    Kommissionierungs-Schublade der Zeile öffnen. In der Kopfzeile sehen Sie den Auftragsstatus in Ihrer Oberflächensprache. Nur Katalog-Teilepositionen erscheinen — Freitext-Teile (z. B. vom Mechaniker per **Teil anfordern**) sind weder in der Warteschlange noch hier. Mengen gegen die benötigten Positionen ziehen. Der Bestand läuft über das Lagerjournal.
+  <Step title="Behälter und Menge">
+    **Zielbehälter** → **Bereitstellungsbehälter wählen…** Die Spalten zeigen **Benötigt**, **Bereitgelegt** und **Offen**. **Fehlmenge** nennt die Stückzahl, die nicht gedeckt ist. **Alles kommissionieren** füllt die offenen Mengen. **Kommissionierung bestätigen**. Toast: **Teile kommissioniert und bereitgestellt.**
   </Step>
 </Steps>
 
-<Check>
-Ist die benötigte Menge null, sollte der Auftrag nicht in der Teile-Kommissionierung liegen. Legen Sie zuerst Teilpositionen am Werkstattauftrag an.
-</Check>
+Die Kommissionierung reserviert den Bestand. Reicht er nicht, lautet die Meldung **Fehlmenge …, verfügbar …**
+
+Ohne Behälter: **Kein Bereitstellungsbehälter gefunden.** und **Behälter unter Einstellungen → Lagerorte anlegen.** **Behälter anlegen** öffnet [Lagerorte](/settings/storage-locations). Ohne Recht auf Lagerorte: **Behälter beim Admin anfragen.** Den Typ **Bereitstellungsbehälter** legen Sie unter einem Lager an.
+
+Der Mechaniker bestätigt bereitgelegte Teile mit **Teile erhalten**. Siehe [Mechaniker-Warteschlange](/workflows/mechanic).
+
+## Teileanfrage
+
+**Teil anfordern** setzt den Status **Angefordert**. Die Zeile kann einen Katalogartikel tragen. Der Teiledienst erhält die Meldung **Teil angefordert** (in den [Benachrichtigungen](/settings/notifications) derselbe Name). In der Zeilensuche speichern Sie ein Teil mit Bezug zum Lagerartikel; ohne Treffer bleibt die Zeile **Freitext, nicht im Lager**. Die Suche zeigt **Bestand**.
+
+## Kundenaufträge
+
+Auf dem [Kundenauftrag](/workflows/sales-orders) zeigt die Spalte **Kommissioniert**, wie viel bereits gezogen ist. Die Teile liegen am Lagerort **Kommissionierplatz** (Code `KOM`), bis die Rechnung sie verbraucht. **Kommissionierung zurücksetzen** (Dialog **Kommissionierung zurücksetzen?**, Text *Die Teile gehen zurück an ihren Lagerplatz.*) legt sie zurück. Toast **Kommissionierung zurückgesetzt**.
+
+Beim **Rechnung ausstellen** aus dem Kundenauftrag wird der Lagerbestand für Katalogpositionen abgebucht. Kommissionierte Menge, die die Rechnung nicht verbraucht, wird freigegeben. Nur Positionen mit Artikel lassen sich kommissionieren (**Nur Positionen mit Artikel können kommissioniert werden.**). Ein fakturierter Auftrag: **Ein fakturierter Auftrag kann nicht kommissioniert werden.**
