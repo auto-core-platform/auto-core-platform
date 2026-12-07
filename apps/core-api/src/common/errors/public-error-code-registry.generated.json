@@ -2779,6 +2779,17 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "vehicleId",
+        "plate",
+        "make",
+        "model",
+        "ownerName",
+        "ownerCustomerId"
+      ]
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []

@@ -1,0 +1,363 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import {
+  E2E_SCOPE_CONTEXT,
+  e2eActiveScopeContextDigest,
+  ensureDefaultScopeContextHandshake,
+  mockScopeContextHandshake,
+} from './utils/scope-context-handshake'
+import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval'
+
+const t = deFinance.receivables
+const CUSTOMER_A = '11111111-1111-4111-8111-111111111111'
+const CUSTOMER_B = '22222222-2222-4222-8222-222222222222'
+const BUCKETS = ['NOT_DUE', 'DAYS_1_30', 'DAYS_31_60', 'DAYS_61_90', 'DAYS_91_PLUS'] as const
+
+type Row = ReturnType<typeof row>
+
+function row(id: string, number: string, customerId: string, customerName: string, bucket: (typeof BUCKETS)[number], outstanding: string, daysOverdue: number) {
+  return {
+    id,
+    invoiceNumber: number,
+    status: 'ISSUED',
+    invoiceDate: '2026-10-01',
+    dueDate: '2026-11-01',
+    customerId,
+    customerName,
+    customerType: 'COMPANY',
+    legalEntityId: null,
+    legalEntityName: null,
+    siteId: null,
+    siteName: null,
+    currency: 'EUR',
+    gross: outstanding,
+    credited: '0.00',
+    paid: '0.00',
+    outstanding,
+    daysOverdue,
+    bucket,
+    lastPaymentDate: null,
+    paymentUnderReview: false,
+    overpayment: false,
+  }
+}
+
+const ROWS: Row[] = [
+  row('inv-1', 'RE-1001', CUSTOMER_A, 'Muster GmbH', 'DAYS_1_30', '700.00', 12),
+  row('inv-2', 'RE-1002', CUSTOMER_A, 'Muster GmbH', 'DAYS_91_PLUS', '250.50', 120),
+  row('inv-3', 'RE-1003', CUSTOMER_B, 'Beta GmbH', 'NOT_DUE', '1000.00', 0),
+  row('inv-4', 'RE-1004', CUSTOMER_B, 'Beta GmbH', 'DAYS_1_30', '49.50', 5),
+]
+
+const sum = (rows: Row[]) => rows.reduce((total, item) => total + Number(item.outstanding), 0).toFixed(2)
+
+/** The server's filter: the same rows feed list, summary, customers and CSV. */
+function filtered(params: URLSearchParams) {
+  return ROWS.filter(
+    (item) =>
+      (!params.get('bucket') || item.bucket === params.get('bucket')) &&
+      (params.get('overdueOnly') !== 'true' || item.daysOverdue > 0) &&
+      (!params.get('customerId') || item.customerId === params.get('customerId')),
+  )
+}
+
+function summaryOf(rows: Row[]) {
+  return {
+    referenceDate: '2026-12-05',
+    totalOutstanding: sum(rows),
+    totalOverdue: sum(rows.filter((item) => item.daysOverdue > 0)),
+    invoiceCount: rows.length,
+    nonEurInvoiceCount: 0,
+    buckets: BUCKETS.map((bucket) => {
+      const inBucket = rows.filter((item) => item.bucket === bucket)
+      return { bucket, invoiceCount: inBucket.length, outstanding: sum(inBucket) }
+    }),
+  }
+}
+
+function customersOf(rows: Row[]) {
+  return [...new Set(rows.map((item) => item.customerId))].map((customerId) => {
+    const own = rows.filter((item) => item.customerId === customerId)
+    return {
+      customerId,
+      customerName: own[0].customerName,
+      customerType: 'COMPANY',
+      openTotal: sum(own),
+      overdueTotal: sum(own.filter((item) => item.daysOverdue > 0)),
+      oldestDueDate: '2026-11-01',
+      invoiceCount: own.length,
+      nonEurInvoiceCount: 0,
+      buckets: { notDue: '0.00', days1To30: '0.00', days31To60: '0.00', days61To90: '0.00', days91Plus: '0.00' },
+    }
+  })
+}
+
+type Requests = { list: URL[]; summary: URL[]; csv: URL[] }
+
+async function mockReceivables(
+  page: Page,
+  options: { rows?: Row[]; failList?: boolean; handshakePost?: () => typeof E2E_SCOPE_CONTEXT } = {},
+): Promise<Requests> {
+  const requests: Requests = { list: [], summary: [], csv: [] }
+  if (options.handshakePost) await mockScopeContextHandshake(page, { onPost: options.handshakePost })
+  else await ensureDefaultScopeContextHandshake(page)
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  const source = options.rows ?? ROWS
+  const pick = (params: URLSearchParams) => (options.rows ? source : filtered(params))
+  const page_ = (data: unknown[], url: URL, total?: number) => ({
+    data,
+    meta: {
+      nextCursor: null,
+      hasNextPage: false,
+      limit: 50,
+      scopeContextDigest: e2eActiveScopeContextDigest(page),
+      ...(total === undefined ? {} : { totalCount: total }),
+    },
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables'), (route) => {
+    const url = new URL(route.request().url())
+    requests.list.push(url)
+    if (options.failList) return route.fulfill(json({}, 500))
+    const rows = pick(url.searchParams)
+    const direction = url.searchParams.get('sortDirection') === 'desc' ? -1 : 1
+    const sorted = [...rows].sort((a, b) => (Number(a.outstanding) - Number(b.outstanding)) * direction)
+    return route.fulfill(json(page_(url.searchParams.get('sortField') ? sorted : rows, url, rows.length)))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/customers'), (route) => {
+    const url = new URL(route.request().url())
+    return route.fulfill(json(page_(customersOf(pick(url.searchParams)), url)))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => {
+    const url = new URL(route.request().url())
+    requests.summary.push(url)
+    return route.fulfill(json(summaryOf(pick(url.searchParams))))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/export.csv'), (route) => {
+    const url = new URL(route.request().url())
+    requests.csv.push(url)
+    const lines = pick(url.searchParams).map((item) => `${item.invoiceNumber};${item.outstanding}`)
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/csv; charset=utf-8',
+      headers: { 'Content-Disposition': 'attachment; filename="offene-posten.csv"' },
+      body: ['Rechnungsnr.;Offen', ...lines].join('\n'),
+    })
+  })
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  return requests
+}
+
+async function setBankFlag(page: Page, enabled: boolean) {
+  await page.addInitScript((value) => window.localStorage.setItem('e2e-bank-reconciliation-enabled', value), String(enabled))
+}
+
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1, name: t.title })
+
+test.describe('Receivables page (AUT-1076)', () => {
+  test('a clicked bucket filters the list and its sum equals the header figure', async ({ page }, testInfo) => {
+    const requests = await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(heading(page)).toBeVisible()
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('2.000,00')
+    await attach(page, testInfo, 'receivables-list-de-1280')
+
+    await page.getByTestId('receivables-bucket-DAYS_1_30').click()
+    await expect(page).toHaveURL(/bucket=DAYS_1_30/)
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await expect(page.getByText('RE-1004').first()).toBeVisible()
+    // 700,00 + 49,50: the header is the summary's figure for the same filter.
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('749,50')
+    await page.mouse.move(0, 0)
+    await expect(page.getByTestId('receivables-bucket-DAYS_1_30')).toHaveAttribute('aria-pressed', 'true')
+    expect(requests.summary.at(-1)?.searchParams.get('bucket')).toBe('DAYS_1_30')
+    await attach(page, testInfo, 'receivables-bucket-filter-de-1280')
+  })
+
+  test('filter and sort live in the URL and reopen the same list', async ({ page }, testInfo) => {
+    const requests = await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await page.getByRole('button', { name: t.filters.overdueOnly }).click()
+    await expect(page).toHaveURL(/overdueOnly=true/)
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await page.getByRole('button', { name: t.columns.outstanding, exact: true }).click()
+    await expect(page).toHaveURL(/sortField=outstanding/)
+
+    const url = page.url()
+    await page.goto('about:blank')
+    await page.goto(url)
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: t.filters.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+    const last = requests.list.at(-1)
+    expect(last?.searchParams.get('overdueOnly')).toBe('true')
+    expect(last?.searchParams.get('sortField')).toBe('outstanding')
+    await attach(page, testInfo, 'receivables-url-filter-sort-de-1280')
+  })
+
+  test('a scope switch clears the list', async ({ page }, testInfo) => {
+    let handshakes = 0
+    await mockReceivables(page, {
+      handshakePost: () => {
+        handshakes += 1
+        return handshakes === 1
+          ? E2E_SCOPE_CONTEXT
+          : { scopeContext: 'e2e-scope-context-token-v2', scopeContextDigest: 'e2e-scope-context-digest-v2', continuityDigest: 'e2e-continuity' }
+      },
+    })
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await page.waitForTimeout(REALTIME_RESYNC_MIN_INTERVAL_MS + 500)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect.poll(() => handshakes).toBeGreaterThanOrEqual(2)
+    await expect(page.getByText('RE-1001')).toHaveCount(0)
+    await attach(page, testInfo, 'receivables-tenant-switch-de-1280')
+  })
+
+  test('the CSV download carries the active filter', async ({ page }, testInfo) => {
+    const requests = await mockReceivables(page)
+    await page.goto('/finance/receivables?bucket=DAYS_1_30')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: t.export }).click()
+    expect((await download).suggestedFilename()).toBe('offene-posten.csv')
+    expect(requests.csv).toHaveLength(1)
+    expect(requests.csv[0].searchParams.get('bucket')).toBe('DAYS_1_30')
+    await attach(page, testInfo, 'receivables-csv-de-1280')
+  })
+
+  test('the bank link only shows when the bank flag is on', async ({ page }, testInfo) => {
+    await setBankFlag(page, false)
+    await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: t.bankLink })).toHaveCount(0)
+    await attach(page, testInfo, 'receivables-bank-flag-off-de-1280')
+  })
+
+  test('shows the bank link with the flag on', async ({ page }, testInfo) => {
+    await setBankFlag(page, true)
+    await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(page.getByRole('link', { name: t.bankLink })).toHaveAttribute('href', '/finance/bank-reconciliation')
+    await attach(page, testInfo, 'receivables-bank-flag-on-de-1280')
+  })
+
+  test('the customers tab lists customers and opens that customer\'s invoices', async ({ page }, testInfo) => {
+    await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await page.getByRole('tab', { name: t.tabs.customers }).click()
+    await expect(page).toHaveURL(/tab=customers/)
+    await expect(page.getByText('Beta GmbH').first()).toBeVisible()
+    await attach(page, testInfo, 'receivables-customers-tab-de-1280')
+    await page.getByRole('row').filter({ hasText: 'Beta GmbH' }).getByText('2', { exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`customerId=${CUSTOMER_B}`))
+    await expect(page).not.toHaveURL(/tab=customers/)
+    await expect(page.getByText('RE-1003').first()).toBeVisible()
+    await expect(page.getByText('RE-1001')).toHaveCount(0)
+  })
+
+  test('a member without the permission gets no nav entry and the no-access state', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    const requests = await mockReceivables(page)
+    await page.goto('/dashboard')
+    await expect(page.locator('a[href="/settings"]')).toBeVisible()
+    await expect(page.locator('a[href="/finance/receivables"]')).toHaveCount(0)
+    await page.goto('/finance/receivables')
+    await expect(page.getByText(deCommon.access.none)).toBeVisible()
+    expect(requests.list).toHaveLength(0)
+    await attach(page, testInfo, 'receivables-no-access-de-1280')
+  })
+
+  test('opens from Cmd+K and offers the CSV export there', async ({ page }, testInfo) => {
+    await mockReceivables(page)
+    await page.goto('/dashboard')
+    await expect(page.locator('a[href="/finance/receivables"]')).toBeVisible()
+    await page.keyboard.press('Control+k')
+    const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
+    await input.fill(deNav.modules.receivables)
+    await page.getByRole('option', { name: new RegExp(`^${deNav.modules.receivables}`) }).first().click()
+    await expect(heading(page)).toBeVisible()
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await page.keyboard.press('Control+k')
+    await page.getByPlaceholder(deNav.globalSearch.placeholder).fill(t.export)
+    await expect(page.getByRole('option', { name: new RegExp(t.export) })).toBeVisible()
+    await attach(page, testInfo, 'receivables-cmdk-de-1280')
+  })
+
+  test('renders no dunning column or action', async ({ page }, testInfo) => {
+    await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    await expect(page.getByText(/mahn/i)).toHaveCount(0)
+    await attach(page, testInfo, 'receivables-no-dunning-de-1280')
+  })
+
+  test('is usable at 390px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockReceivables(page)
+    await page.goto('/finance/receivables')
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    for (const locator of [
+      page.getByRole('button', { name: t.export }),
+      page.getByRole('button', { name: t.filters.overdueOnly }),
+      page.getByTestId('receivables-bucket-DAYS_1_30'),
+      page.getByRole('tab', { name: t.tabs.customers }),
+    ]) {
+      expect((await locator.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    await attach(page, testInfo, 'receivables-list-de-390')
+    await page.getByTestId('receivables-bucket-DAYS_1_30').click()
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await page.mouse.move(0, 0)
+    await expect(page.getByTestId('receivables-bucket-DAYS_1_30')).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'receivables-bucket-filter-de-390')
+  })
+
+  test('shows the empty and the error state at 390px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockReceivables(page, { rows: [] })
+    await page.goto('/finance/receivables')
+    await expect(page.getByText(t.empty)).toBeVisible()
+    await page.getByText(t.empty).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-empty-de-390')
+
+    const failing = await page.context().newPage()
+    await failing.setViewportSize({ width: 390, height: 844 })
+    await mockReceivables(failing, { failList: true })
+    await failing.goto('/finance/receivables')
+    await expect(failing.getByRole('button', { name: /erneut/i })).toBeVisible()
+    await failing.getByRole('button', { name: /erneut/i }).scrollIntoViewIfNeeded()
+    await attach(failing, testInfo, 'receivables-error-de-390')
+  })
+
+  test('the customer detail shows open and overdue amounts', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}`), (route) =>
+      route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_A, first_name: 'Jane', last_name: 'Smith' }) }),
+    )
+    await mockReceivables(page)
+    await page.goto(`/customers/${CUSTOMER_A}`)
+    const badge = page.getByTestId('receivables-badge')
+    await expect(badge).toContainText('950,50')
+    await expect(badge).toContainText('davon überfällig')
+    await expect(badge).toHaveClass(/bg-destructive/)
+    await attach(page, testInfo, 'receivables-customer-badge-de-1280')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(badge).toBeVisible()
+    await attach(page, testInfo, 'receivables-customer-badge-de-390')
+  })
+})

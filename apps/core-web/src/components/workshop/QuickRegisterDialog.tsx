@@ -9,6 +9,7 @@ import type { RegisterIntakePayload } from '../../api/types'
 import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
 import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
+import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -16,6 +17,8 @@ interface QuickRegisterDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
     defaultVin?: string
+    /** Continues with the vehicle that already exists (e.g. starts the service for it). */
+    onUseExistingVehicle?: (vehicle: { id: string, description: string, customerId: string }) => void
 }
 
 /** Drops blank optional fields so the API never receives "" and coerces the year. */
@@ -60,7 +63,7 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
     else toast.error(t('quickRegister.error'))
 }
 
-export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickRegisterDialogProps) {
+export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
     const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
@@ -69,7 +72,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
         }
     })
 
-    const { isPending, candidate, submit, choose, clearMatch } = useQuickRegisterSubmit({
+    const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
         onRegistered: () => {
             onOpenChange(false)
@@ -83,13 +86,38 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin }: QuickReg
         submit(toRegisterPayload(data))
     }
 
+    const handleOpenChange = (next: boolean) => {
+        if (!next) clearMatch()
+        onOpenChange(next)
+    }
+
+    const useExisting = () => {
+        if (!existingVehicle) return
+        onUseExistingVehicle?.({
+            id: existingVehicle.vehicleId,
+            description: `${existingVehicle.make} ${existingVehicle.model} (${existingVehicle.plate})`,
+            customerId: existingVehicle.ownerCustomerId,
+        })
+        onOpenChange(false)
+        reset()
+        clearMatch()
+    }
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent fullScreenOnPhone className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{t('quickRegister.title')}</DialogTitle>
                 </DialogHeader>
                 <QuickRegisterCustomerMatch candidate={candidate} disabled={isPending} onChoose={choose} />
+                {existingVehicle && (
+                    <QuickRegisterExistingVehicle
+                        vehicle={existingVehicle}
+                        pending={isPending}
+                        onUse={useExisting}
+                        onChangeOwner={confirmOwnerChange}
+                    />
+                )}
                 <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-2">

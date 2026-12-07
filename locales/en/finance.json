@@ -648,5 +648,66 @@
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
     "nextPage": "Next page"
+  },
+  "receivables": {
+    "title": "Receivables",
+    "asOf": "As of {{date}}",
+    "tabs": {
+      "invoices": "Invoices",
+      "customers": "Customers"
+    },
+    "export": "Download CSV",
+    "exportFailed": "Export failed.",
+    "summaryFailed": "Totals could not be loaded.",
+    "bankLink": "Match in bank reconciliation",
+    "empty": "No open items.",
+    "emptyFiltered": "No open items for this filter.",
+    "saveViewTitle": "Save receivables view",
+    "summary": {
+      "total": "Open",
+      "overdue": "Of which overdue",
+      "nonEur": "{{count}} in other currency, not summed",
+      "region": "Aging"
+    },
+    "buckets": {
+      "NOT_DUE": "Not due",
+      "DAYS_1_30": "1–30 days",
+      "DAYS_31_60": "31–60 days",
+      "DAYS_61_90": "61–90 days",
+      "DAYS_91_PLUS": "Over 90 days"
+    },
+    "filters": {
+      "overdueOnly": "Overdue only",
+      "minOutstanding": "Open from (€)",
+      "dueFrom": "Due from",
+      "dueTo": "Due until",
+      "customerType": "Customer type",
+      "allTypes": "All",
+      "PRIVATE": "Private",
+      "COMPANY": "Company",
+      "reset": "Reset",
+      "invalidAmount": "Enter a valid amount.",
+      "region": "Filters",
+      "customerActive": "Customer selected"
+    },
+    "columns": {
+      "invoiceNumber": "Invoice",
+      "dueDate": "Due",
+      "customer": "Customer",
+      "outstanding": "Open",
+      "daysOverdue": "Days overdue",
+      "openTotal": "Total open",
+      "overdueTotal": "Overdue",
+      "oldestDue": "Oldest due date",
+      "invoiceCount": "Invoices",
+      "bucket": "Age"
+    },
+    "flags": {
+      "underReview": "Payment under review",
+      "overpayment": "Overpayment"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "draftNumber": "No number"
   }
 }
