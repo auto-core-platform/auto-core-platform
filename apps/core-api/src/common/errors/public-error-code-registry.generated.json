@@ -1799,6 +1799,10 @@
         "bookedTo"
       ]
     },
+    "LOANER_FEE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_FLEET_DELETE_BLOCKED": {
       "public": true,
       "params": []
@@ -2778,6 +2782,17 @@
     "VAT_CONTAINER_UNSUPPORTED": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_ALREADY_EXISTS": {
+      "public": true,
+      "params": [
+        "vehicleId",
+        "plate",
+        "make",
+        "model",
+        "ownerName",
+        "ownerCustomerId"
+      ]
     },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,

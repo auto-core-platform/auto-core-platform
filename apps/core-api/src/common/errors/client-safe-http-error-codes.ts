@@ -66,6 +66,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_BOOKING_OVERLAP',
   'LOANER_RETURN_BEFORE_HANDOVER',
   'LOANER_ODOMETER_IN_INVALID',
+  'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
   'LOANER_INVALID_HANDOVER_STATE',
   'LOANER_FORBIDDEN_WRITE',
@@ -83,6 +84,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
   'VENDOR_HAS_LINKED_RECORDS',
+  'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
   'SELECTION_NOT_OFFERED',
@@ -654,6 +656,15 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Existing vehicle (same VIN) found during intake registration.
+  VEHICLE_ALREADY_EXISTS: [
+    'vehicleId',
+    'plate',
+    'make',
+    'model',
+    'ownerName',
+    'ownerCustomerId',
+  ],
   // Existing customer with the same email (AUT-1943): the client offers to use them or create a new one.
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH: [
     'candidateCustomerId',

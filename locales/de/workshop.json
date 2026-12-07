@@ -800,6 +800,14 @@
     "register": "Registrieren",
     "success": "Fahrzeug erfolgreich registriert",
     "error": "Fahrzeug konnte nicht registriert werden",
+    "existingTitle": "Fahrzeug existiert bereits",
+    "existingHintLabel": "Hinweis zum Halterwechsel",
+    "existingHint": "Halter wechseln überschreibt Halter und Kennzeichen ab heute. Der bisherige Halter bleibt im Verlauf. Offene Vorgänge bleiben beim bisherigen Halter.",
+    "existingVehicle": "Fahrzeug",
+    "existingOwner": "Halter",
+    "existingOwnerLine": "Halter: {{name}}",
+    "useExisting": "Dieses Fahrzeug verwenden",
+    "changeOwner": "Halter wechseln",
     "match": {
       "title": "Kunde mit dieser E-Mail vorhanden",
       "useExisting": "Diesen Kunden verwenden",
@@ -1261,7 +1269,37 @@
       "returnSuccess": "Rückgabe protokolliert",
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
-      "cancelFailed": "Stornieren fehlgeschlagen"
+      "cancelFailed": "Stornieren fehlgeschlagen",
+      "rateSaved": "Tagessatz gespeichert",
+      "rateInvalid": "Ungültiger Tagessatz",
+      "cost": {
+        "amountInvalid": "Ungültiger Kostenbetrag",
+        "reasonRequired": "Grund für abweichende Kosten angeben"
+      },
+      "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "cost": {
+      "title": "Kosten",
+      "dailyRate": "Tagessatz",
+      "noRate": "Kein Tagessatz",
+      "days": "Tage (tatsächlich / geplant)",
+      "daysValue": "{{actual}} / {{planned}}",
+      "late": "Verspätung",
+      "lateValue": "{{count}} Tag(e)",
+      "fuel": "Tank (Ausgabe → Rückgabe)",
+      "fuelValue": "{{out}} % → {{in}} %",
+      "proposal": "Vorschlag",
+      "bearer": "Kostenträger",
+      "amount": "Betrag (€)",
+      "reason": "Grund",
+      "noOrder": "Kein Auftrag verknüpft: Kosten werden nicht gebucht.",
+      "orderInvoiced": "Auftrag bereits abgerechnet: Kosten werden nicht gebucht.",
+      "bearers": {
+        "CUSTOMER": "Kunde",
+        "GOODWILL": "Kulanz (Haus)",
+        "WARRANTY": "Hersteller"
+      },
+      "previewFailed": "Kosten konnten nicht berechnet werden."
     }
   },
   "taskList": {

@@ -11433,6 +11433,36 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/return-cost-preview": {
+      "get": {
+        "operationId": "LoanerBookingsController_returnCostPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerReturnCostPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/return": {
       "post": {
         "operationId": "LoanerBookingsController_returnBooking",
@@ -36658,6 +36688,9 @@
           },
           "phone": {
             "type": "string"
+          },
+          "confirmOwnerChange": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -41539,7 +41572,8 @@
             ]
           },
           "dailyRateCents": {
-            "type": "object"
+            "type": "number",
+            "nullable": true
           },
           "insuranceNote": {
             "type": "object"
@@ -41679,6 +41713,16 @@
             "format": "date-time",
             "type": "string"
           },
+          "feeOutcome": {
+            "type": "string",
+            "enum": [
+              "ATTACHED",
+              "NOT_CHARGED",
+              "NO_ORDER",
+              "ORDER_INVOICED"
+            ],
+            "description": "Set on return: what happened with the loaner cost."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -41803,6 +41847,53 @@
           "driverLicenceChecked"
         ]
       },
+      "LoanerReturnCostPreviewDto": {
+        "type": "object",
+        "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "plannedDays": {
+            "type": "number"
+          },
+          "actualDays": {
+            "type": "number"
+          },
+          "lateDays": {
+            "type": "number"
+          },
+          "suggestedCents": {
+            "type": "number"
+          },
+          "fuelOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderInvoiced": {
+            "type": "boolean"
+          },
+          "splitInvoicingEnabled": {
+            "type": "boolean",
+            "description": "Only with split invoicing can goodwill/warranty be booked as cost bearer."
+          }
+        },
+        "required": [
+          "dailyRateCents",
+          "plannedDays",
+          "actualDays",
+          "lateDays",
+          "suggestedCents",
+          "fuelOut",
+          "workshopOrderId",
+          "orderInvoiced",
+          "splitInvoicingEnabled"
+        ]
+      },
       "ReturnLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -41816,6 +41907,24 @@
           },
           "damageNotesIn": {
             "type": "string"
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "WARRANTY"
+            ],
+            "description": "Who bears the loaner cost (default CUSTOMER)."
+          },
+          "feeCents": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Loaner cost in cents; defaults to the proposal (actual days x daily rate)."
+          },
+          "feeReason": {
+            "type": "string",
+            "description": "Reason; required when the cost differs from the proposal or is not charged to the customer."
           }
         },
         "required": [
