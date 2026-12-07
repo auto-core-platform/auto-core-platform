@@ -529,15 +529,14 @@
         "brandModel": "Marke / Modell",
         "dimension": "Dimension",
         "dot": "DOT",
-        "dotAge_one": "{{count}} Jahr alt",
-        "dotAge_other": "{{count}} Jahre alt",
         "tread": "Profiltiefe",
         "condition": "Zustand",
         "treadLevel": {
-          "urgent": "Dringend",
-          "recommended": "Knapp"
+          "URGENT": "Dringend",
+          "RECOMMENDED": "Knapp"
         },
-        "treadValue": "{{position}}: {{value}} mm"
+        "treadValue": "{{position}}: {{value}} mm",
+        "dotReplace": "Austausch empfohlen"
       },
       "rimType": {
         "NONE": "Ohne Felge",

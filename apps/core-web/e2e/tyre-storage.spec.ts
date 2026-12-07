@@ -1668,6 +1668,12 @@ test.describe('AUT-2091: recorded set data without measurement', () => {
     treadDepthMm: { FL: 3.2, FR: 3.2, RL: 3.5, RR: 3.5 },
     conditionNotes: 'Profil knapp, Erneuerung empfehlen',
     latestMeasurement: null,
+    recordedEvaluation: Object.fromEntries(
+      (['FL', 'FR', 'RL', 'RR'] as const).map((position) => [
+        position,
+        { status: 'URGENT', reasonCodes: ['AT_WINTER_TREAD_INSUFFICIENT'], dot: { ageMonths: 38 } },
+      ]),
+    ),
   }
 
   async function openDetail(page: Page, tyreSet: typeof importedSet) {
@@ -1689,12 +1695,24 @@ test.describe('AUT-2091: recorded set data without measurement', () => {
       await expect(card).toContainText('2423')
       await expect(card).toContainText('Stahl')
       await expect(card).toContainText('Profil knapp, Erneuerung empfehlen')
-      await expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-level', 'recommended')
+      await expect(card.getByText(/Vorne links: 3,2 mm/)).toHaveAttribute('data-tread-status', 'URGENT')
+      await expect(card.getByText('2423 · 38 Monate')).toBeVisible()
       await expect(page.getByText(deWorkshop.tyreReport.empty)).toBeVisible()
       await expectNoPageScroll(page)
-      await testInfo.attach(`aut-2091-recorded-data-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-2091-recorded-data-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     })
   }
+
+  test('WHEN a set has no measurement THEN the recorded-data card renders in English (EN 375)', async ({ page }, testInfo) => {
+    await page.addInitScript(([key]) => window.localStorage.setItem(key, 'en'), [UI_LANGUAGE_STORAGE_KEY])
+    await page.setViewportSize({ width: 375, height: 812 })
+    const card = await openDetail(page, importedSet)
+    await expect(card).toContainText('Recorded set data')
+    await expect(card).toContainText('Michelin Primacy 4+')
+    await card.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-2091-recorded-data-en-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
 
   test('WHEN a set has a measurement THEN no recorded-data block is shown (EN 1280)', async ({ page }, testInfo) => {
     await page.addInitScript(([key]) => window.localStorage.setItem(key, 'en'), [UI_LANGUAGE_STORAGE_KEY])

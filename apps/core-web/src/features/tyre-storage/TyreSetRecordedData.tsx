@@ -5,28 +5,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import type { TyreSet } from '@/api/tyre-storage'
 
 const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const
-const URGENT_BELOW_MM = 1.6
-const RECOMMENDED_BELOW_MM = 4
-const BADGE_STATUS = { urgent: 'URGENT', recommended: 'RECOMMENDED' } as const
-
-export type TreadLevel = 'urgent' | 'recommended' | 'good'
-
-export function treadLevel(mm: number): TreadLevel {
-  if (mm < URGENT_BELOW_MM) return 'urgent'
-  if (mm < RECOMMENDED_BELOW_MM) return 'recommended'
-  return 'good'
-}
-
-/** DOT "WWYY" (week, year) -> whole years since production, or null when unparsable. */
-export function dotAgeYears(dot: string, now: Date = new Date()): number | null {
-  const match = /^(\d{2})(\d{2})$/.exec(dot.trim())
-  if (!match) return null
-  const week = Number(match[1])
-  if (week < 1 || week > 53) return null
-  const produced = Date.UTC(2000 + Number(match[2]), 0, 1 + (week - 1) * 7)
-  const years = Math.floor((now.getTime() - produced) / (365.25 * 24 * 3600 * 1000))
-  return years < 0 ? null : years
-}
+type Evaluation = NonNullable<TyreSet['recordedEvaluation']>[string]
 
 function treadEntries(treadDepthMm: TyreSet['treadDepthMm']) {
   const depths = (treadDepthMm ?? {}) as Partial<Record<(typeof WHEELS)[number], number>>
@@ -36,6 +15,12 @@ function treadEntries(treadDepthMm: TyreSet['treadDepthMm']) {
   })
 }
 
+/** Badge status from the backend evaluation (season, country and tenant limits); none when OK or unevaluated. */
+function badgeStatus(evaluation: Evaluation | undefined): 'URGENT' | 'RECOMMENDED' | null {
+  const status = evaluation?.status
+  return status === 'URGENT' || status === 'RECOMMENDED' ? status : null
+}
+
 export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const { t } = useTranslation(['inventory', 'workshop'])
   const emDash = t('inventory:shared.emDash')
@@ -43,6 +28,10 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const brandModel = [tyreSet.brand, tyreSet.model].filter(Boolean).join(' ')
   const treads = treadEntries(tyreSet.treadDepthMm)
   const dots = tyreSet.dotCodes ?? []
+  const evaluations = tyreSet.recordedEvaluation ?? {}
+  const evaluated = Object.values(evaluations)
+  const dotAgeMonths = evaluated.find((e) => e.dot)?.dot?.ageMonths ?? null
+  const dotReplace = evaluated.some((e) => e.reasonCodes.includes('DOT_REPLACEMENT_RECOMMENDED'))
   const rows: { key: string; label: string; value: React.ReactNode }[] = [
     { key: 'count', label: t(`${prefix}.count`), value: String(tyreSet.tyreCount) },
     { key: 'rim', label: t(`${prefix}.rim`), value: t(`inventory:tyreStorage.detail.rimType.${tyreSet.rimType}`) },
@@ -51,10 +40,18 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
     {
       key: 'dot',
       label: t(`${prefix}.dot`),
-      value: dots.length === 0 ? emDash : dots.map((dot) => {
-        const age = dotAgeYears(dot)
-        return age == null ? dot : `${dot} · ${t(`${prefix}.dotAge`, { count: age })}`
-      }).join(', '),
+      value: dots.length === 0 ? emDash : (
+        <span className="flex flex-wrap items-center gap-2">
+          <span>
+            {dots.map((dot, index) =>
+              index === 0 && dotAgeMonths != null
+                ? `${dot} · ${t('workshop:tyreReport.age', { count: dotAgeMonths })}`
+                : dot,
+            ).join(', ')}
+          </span>
+          {dotReplace ? <StatusBadge status="RECOMMENDED" label={t(`${prefix}.dotReplace`)} /> : null}
+        </span>
+      ),
     },
     {
       key: 'tread',
@@ -62,16 +59,17 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
       value: treads.length === 0 ? emDash : (
         <ul className="grid gap-2 sm:grid-cols-2" data-testid="recorded-tread">
           {treads.map(({ position, value }) => {
-            const level = treadLevel(value)
+            const evaluation = evaluations[position]
+            const status = badgeStatus(evaluation)
             const positionLabel = t(`workshop:tyreReport.positions.${position}`)
             return (
               <li key={position} className="flex flex-wrap items-center gap-2">
-                <span data-tread-level={level}>
+                <span data-tread-status={evaluation?.status ?? 'NONE'}>
                   {t(`${prefix}.treadValue`, { position: positionLabel, value: formatNumber(value) })}
                 </span>
-                {level === 'good' ? null : (
-                  <StatusBadge status={BADGE_STATUS[level]} label={t(`${prefix}.treadLevel.${level}`)} />
-                )}
+                {status ? (
+                  <StatusBadge status={status} label={t(`${prefix}.treadLevel.${status}`)} />
+                ) : null}
               </li>
             )
           })}

@@ -529,15 +529,14 @@
         "brandModel": "Brand / model",
         "dimension": "Dimension",
         "dot": "DOT",
-        "dotAge_one": "{{count}} year old",
-        "dotAge_other": "{{count}} years old",
         "tread": "Tread depth",
         "condition": "Condition",
         "treadLevel": {
-          "urgent": "Urgent",
-          "recommended": "Low"
+          "URGENT": "Urgent",
+          "RECOMMENDED": "Low"
         },
-        "treadValue": "{{position}}: {{value}} mm"
+        "treadValue": "{{position}}: {{value}} mm",
+        "dotReplace": "Replacement advised"
       },
       "rimType": {
         "NONE": "No rim",
