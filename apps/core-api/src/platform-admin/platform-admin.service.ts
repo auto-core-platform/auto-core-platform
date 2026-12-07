@@ -22,6 +22,7 @@ import { seedPickerlInspectionTemplate } from '../prisma/fixtures/pickerl-inspec
 import { seedAnnahmeCheckInspectionTemplate } from '../prisma/fixtures/annahme-check-inspection-template.fixture.js';
 import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-equipment-options.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import { ensureSystemRoles } from '../permissions/system-roles.js';
 
 type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
   include: {
@@ -91,6 +92,7 @@ export class PlatformAdminService {
         await seedPickerlInspectionTemplate(tx, createdTenant.id);
         await seedAnnahmeCheckInspectionTemplate(tx, createdTenant.id);
         await seedVehicleEquipmentOptions(tx, createdTenant.id);
+        await ensureSystemRoles(tx, createdTenant.id);
 
         return createdTenant;
       });
