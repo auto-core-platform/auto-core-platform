@@ -247,10 +247,8 @@
         "tooMany": "Max. {{max}} per series",
         "missingPrefix": "Enter name and code"
       },
-      "created_one": "{{count}} tote created",
-      "created_other": "{{count}} totes created",
-      "failed_one": "{{count}} already created.",
-      "failed_other": "{{count}} already created."
+      "created": "Totes created: {{count}}",
+      "failed": "Already created: {{count}}"
     }
   },
   "marginRules": {

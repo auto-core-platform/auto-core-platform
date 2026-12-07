@@ -186,7 +186,7 @@ test.describe('AUT-2044: Bereitstellungsbehälter anlegen', () => {
     await expect.poll(() => created.length).toBe(3)
     expect(created.map((entry) => entry.code)).toEqual(['TOTE-001', 'TOTE-002', 'TOTE-003'])
     expect(created.every((entry) => entry.type === 'staging_tote' && entry.parentId === WAREHOUSE.id)).toBe(true)
-    const toast = page.locator('[data-sonner-toast]', { hasText: '3 Behälter angelegt' })
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Behälter angelegt: 3' })
     await expect(toast).toBeVisible()
     await expect(toast).toHaveCSS('opacity', '1')
     for (const code of ['TOTE-001', 'TOTE-002', 'TOTE-003']) {
