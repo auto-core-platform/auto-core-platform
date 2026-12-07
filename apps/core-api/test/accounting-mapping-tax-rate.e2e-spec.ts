@@ -225,7 +225,7 @@ describe('Accounting mapping tax-rate normalization (e2e)', () => {
       {
         quantity: 1,
         unitPrice: 100,
-        invoiceDate: '2026-03-05',
+        invoiceDate: new Date().toISOString().slice(0, 10),
         siteId: deSiteId,
         legalEntityId: deEntityId,
       },
