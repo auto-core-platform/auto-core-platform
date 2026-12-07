@@ -879,7 +879,7 @@
         "preview": "{{count}} items, {{changed}} change to {{rate}}",
         "apply": "Apply",
         "applied": "Hourly rate changed",
-        "note": "Applies to active labor values in the current filter. Existing order lines keep their rate.",
+        "note": "Active values in the filter only. Existing order lines keep their rate.",
         "noteAria": "Note on bulk change"
       },
       "toast": {

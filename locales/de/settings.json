@@ -879,7 +879,7 @@
         "preview": "{{count}} Positionen, {{changed}} ändern sich auf {{rate}}",
         "apply": "Anwenden",
         "applied": "Stundensatz geändert",
-        "note": "Gilt für aktive Arbeitswerte im aktuellen Filter. Bestehende Positionen in Aufträgen behalten ihren Satz.",
+        "note": "Gilt für aktive Werte im Filter. Bestehende Auftragspositionen behalten ihren Satz.",
         "noteAria": "Hinweis zur Sammeländerung"
       },
       "toast": {
