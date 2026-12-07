@@ -47,6 +47,8 @@ interface GlobalSearchDialogProps {
   onOpenChange: (open: boolean) => void
   /** Text typed before the palette input existed (lazy chunk and locale bundle still loading). */
   initialQuery?: string
+  /** Called once the palette input has mounted with `initialQuery`. */
+  onInitialQueryUsed?: () => void
 }
 
 type PaletteSubPage = {
@@ -373,14 +375,19 @@ function SearchPalette({
   onOpenChange,
   onOpenCommand,
   initialQuery = '',
+  onInitialQueryUsed,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onOpenCommand: () => void
   initialQuery?: string
+  onInitialQueryUsed?: () => void
 }) {
   const { t } = useTranslation(['nav', 'settings'])
   const [search, setSearch] = React.useState(initialQuery)
+  React.useEffect(() => {
+    onInitialQueryUsed?.()
+  }, [onInitialQueryUsed])
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
@@ -502,7 +509,7 @@ function SearchPalette({
   )
 }
 
-function GlobalSearchDialogContent({ open, onOpenChange, initialQuery }: GlobalSearchDialogProps) {
+function GlobalSearchDialogContent({ open, onOpenChange, initialQuery, onInitialQueryUsed }: GlobalSearchDialogProps) {
   const [commandMode, setCommandMode] = React.useState(false)
   const navigate = useNavigate()
 
@@ -533,11 +540,12 @@ function GlobalSearchDialogContent({ open, onOpenChange, initialQuery }: GlobalS
       onOpenChange={onOpenChange}
       onOpenCommand={() => setCommandMode(true)}
       initialQuery={initialQuery}
+      onInitialQueryUsed={onInitialQueryUsed}
     />
   )
 }
 
-export function GlobalSearchDialog({ open, onOpenChange, initialQuery }: GlobalSearchDialogProps) {
+export function GlobalSearchDialog({ open, onOpenChange, initialQuery, onInitialQueryUsed }: GlobalSearchDialogProps) {
   const { status, retry } = useLazyNamespaceBundleReady(GLOBAL_SEARCH_LAZY_NAMESPACES)
 
   if (status !== 'ready') {
@@ -554,5 +562,10 @@ export function GlobalSearchDialog({ open, onOpenChange, initialQuery }: GlobalS
     )
   }
 
-  return <GlobalSearchDialogContent open={open} onOpenChange={onOpenChange} initialQuery={initialQuery} />
+  return <GlobalSearchDialogContent
+      open={open}
+      onOpenChange={onOpenChange}
+      initialQuery={initialQuery}
+      onInitialQueryUsed={onInitialQueryUsed}
+    />
 }

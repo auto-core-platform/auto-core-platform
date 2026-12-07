@@ -250,6 +250,8 @@ test.describe('AUT-663: global search palette', () => {
           await expect(input).toBeVisible({ timeout: 15_000 });
           await expect(input).toHaveValue('qa');
           await expect(input).toBeFocused();
+          await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+          expect(requests.map((request) => request.q)).toContain('qa');
           await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
             body: await page.screenshot(), contentType: 'image/png',
           });
@@ -257,8 +259,10 @@ test.describe('AUT-663: global search palette', () => {
       }
     }
 
-    test('still types into a warm palette and reopens it', async ({ page }, testInfo) => {
+    for (const width of [1280, 375]) {
+    test(`still types into a warm palette and reopens it at ${width}px`, async ({ page }, testInfo) => {
       await mockSearch(page);
+      await page.setViewportSize({ width, height: 812 });
       await page.goto('/dashboard');
       const input = await openPalette(page);
       await input.fill('first');
@@ -270,10 +274,11 @@ test.describe('AUT-663: global search palette', () => {
       await page.keyboard.type('qa');
       const reopened = page.getByPlaceholder(PLACEHOLDER);
       await expect(reopened).toHaveValue('qa');
-      await testInfo.attach('search-type-ahead-warm-reopen', {
+      await testInfo.attach(`search-type-ahead-warm-reopen-${width}`, {
         body: await page.screenshot(), contentType: 'image/png',
       });
     });
+    }
   });
 
   test.describe('AUT-692: context actions from the action registry', () => {

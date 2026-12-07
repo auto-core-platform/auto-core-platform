@@ -149,11 +149,11 @@ function GlobalSearchHost({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const typedAhead = useGlobalSearchTypeAhead(open)
+  const [typedAhead, consumeTypeAhead] = useGlobalSearchTypeAhead(open)
   if (!open) return null
   return (
     <React.Suspense fallback={null}>
-      <GlobalSearch open onOpenChange={onOpenChange} initialQuery={typedAhead} />
+      <GlobalSearch open onOpenChange={onOpenChange} initialQuery={typedAhead} onInitialQueryUsed={consumeTypeAhead} />
     </React.Suspense>
   )
 }
