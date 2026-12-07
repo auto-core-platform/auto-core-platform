@@ -264,6 +264,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await brake.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '1') }).click()
     await expect(brake.getByTestId('inventory-count-entry')).toHaveCount(1)
     await expect(brake.getByTestId('inventory-count-entry')).toContainText('0')
+    await brake.getByTestId('inventory-count-entry').scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'inventory-count-complete-as-zero-trail-de-1280')
   })
 

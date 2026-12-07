@@ -27,6 +27,7 @@ import type { InventoryCountResponseDto } from './dto/inventory-count-response.d
 import {
   markCounterFinished,
   recordCountEntry,
+  recordZeroEntries,
 } from './inventory-count-entry.js';
 import { allocateInventoryCountNumber } from './inventory-count-number.util.js';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
@@ -344,19 +345,15 @@ export class InventoryCountService {
           uncountedCount: String(uncounted.length),
         });
       }
-      for (const line of uncounted) {
-        await recordCountEntry(tx, access, {
-          lineId: line.id,
-          quantity: new Decimal(0),
-          userId,
-          installationId: null,
-        });
-      }
+      await recordZeroEntries(tx, access, {
+        lineIds: uncounted.map((line) => line.id),
+        userId,
+      });
       await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
         completed_at: new Date(),
       });
       await this.auditCount(tx, id, 'inventory_count.complete', {
-        uncountedAsZero: uncounted.length,
+        uncountedAsZeroCount: uncounted.length,
       });
     });
     return this.load(this.prisma, access, id);
