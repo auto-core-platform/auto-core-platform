@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
+import { getApiErrorBody } from '@/api/api-error'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +19,7 @@ import {
 } from '@/api/agent-supervision-triage'
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
-import { useApprovalRows } from './use-batch-approval'
+import { isStaleTargetMessage, useApprovalRows } from './use-batch-approval'
 import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
 import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { RejectProposalDialog } from './RejectProposalDialog'
@@ -100,6 +101,7 @@ export function ApprovalsTab({
   const isError = pendingOnly ? triageError : proposalsError
 
   const refetch = () => {
+    batch.resetFailures()
     void refetchProposals()
     if (pendingOnly) {
       void refetchTriage()
@@ -138,7 +140,12 @@ export function ApprovalsTab({
       await approveMutation.mutateAsync(proposal.id)
       toast.success(t('approvals.approveSuccess'))
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, t('approvals.approveError')))
+      const serverMessage = getApiErrorBody(err)?.message
+      toast.error(
+        isStaleTargetMessage(typeof serverMessage === 'string' ? serverMessage : undefined)
+          ? t('approvals.batch.reasonStale')
+          : getErrorMessage(err, t('approvals.approveError')),
+      )
     }
   }
 
