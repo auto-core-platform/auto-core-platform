@@ -213,6 +213,11 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
   })
 
   test('dashboard shows compact onboarding and empty widget messages', async ({ page }, testInfo) => {
+    // Role defaults are put in on a first visit; this test needs the empty state of a user who removed them.
+    await page.addInitScript(() => {
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', '[]')
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1')
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0 } })),
     )
@@ -499,6 +504,8 @@ test.describe('AUT-952: Kompakte Texte — no repeated OK badges or explanatory 
 
   // Scenario 6
   test('WHEN check-in, customer detail, vehicle detail, estimates and inventory list are opened at 375px in DE and EN THEN helper texts and inventory OK badge are absent', async ({ page }) => {
+    // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+    test.slow()
     await page.setViewportSize({ width: 375, height: 667 })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-1'), (route) =>
       route.fulfill(json({ id: 'wo-1', order_number: 'WO-2026-0001', status: 'INTAKE', customer: { id: 'c-1', first_name: 'Max', last_name: 'Muster' }, vehicle: { id: 'v-1', make: 'Audi', model: 'A4', year: 2020, plate: 'W-1' }, tasks: [] })),
@@ -612,6 +619,12 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
       route.fulfill(json({ mechanics: [], bays: [] })),
     )
@@ -662,6 +675,8 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
     { name: 'desktop', width: 1280, height: 800 },
   ] as const) {
     test(`WHEN listed pages are opened at ${viewport.name} in DE and EN THEN explanatory subtitles are absent`, async ({ page }) => {
+      // 18 full page loads with networkidle plus two language-switch reloads exceed the default 30s on slow runners.
+      test.slow()
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
       const subtitleChecks = [
@@ -696,6 +711,8 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
     { name: 'desktop', width: 1280, height: 800 },
   ] as const) {
     test(`WHEN onboarding card, settings lock date, credit-note detail, sidebar favorites and brake card are opened at ${viewport.name} in DE and EN THEN helper sentences are absent while distinctive data stays`, async ({ page }) => {
+      // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+      test.slow()
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/cn-1'), (route) =>
         route.fulfill(
@@ -1041,6 +1058,8 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
     test(`WHEN purchase-orders, vendors, and purchase-bills are opened at ${viewport.name}px in DE and EN THEN subtitles are absent while row data stays`, async ({
       page,
     }, testInfo) => {
+      // Several full page loads with networkidle in two languages exceed the default 30s on slow runners.
+      test.slow()
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
       for (const language of ['de', 'en'] as const) {

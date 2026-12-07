@@ -239,6 +239,7 @@ export const ENTITY_ACTION_IDS = {
   vendorNewPurchaseBill: 'vendor.newPurchaseBill',
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
+  dashboardAddWidget: 'dashboard.addWidget',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

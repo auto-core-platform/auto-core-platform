@@ -6,6 +6,7 @@ import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useDueTyreSets } from '@/api/tyre-storage'
+import { createDashboardAddWidgetAction } from '@/features/actions/dashboard-actions'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
@@ -102,6 +103,10 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 }
 
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
+  [APP_ROUTE_PATHS.dashboard]: (c) => {
+    const action = createDashboardAddWidgetAction(c.translations.workshop)
+    return mapRegistryActionsToPalette([action], c.access, {}, { openSourcePicker: () => openDialog(c, action.id) }, () => '')
+  },
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')

@@ -125,7 +125,12 @@ export function canOpenBackOfficeDetail(access: Access | null | undefined): bool
 
 /** Vehicle stock reports: the report read permission of the catalogue. */
 export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return can(access, 'vehicle_stock.report.read')
+}
+
+/** Vehicle stock list, detail and their actions: `vehicle_stock.read` (the server still decides per request). */
+export function canOpenVehicleStock(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle_stock.read')
 }
 
 export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {

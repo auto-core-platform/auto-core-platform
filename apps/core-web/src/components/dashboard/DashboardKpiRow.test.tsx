@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { Access } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
+import { deVehicles } from '@/test/de-vehicles'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { DashboardKpiRow } from './DashboardKpiRow'
 
@@ -45,6 +46,9 @@ function renderRow() {
   )
 }
 
+/** Lets queued effects and fetches run so an absent request can be asserted. */
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+
 function pickerlRequests() {
   return mocks.fetchWithAuth.mock.calls
     .map(([url]) => url as string)
@@ -79,7 +83,7 @@ describe('dashboard KPI row Pickerl cards (AUT-686)', () => {
 
     renderRow()
 
-    await waitFor(() => expect(mocks.fetchWithAuth).toHaveBeenCalled())
+    await settle()
     expect(screen.queryByText(PICKERL_TITLE)).not.toBeInTheDocument()
     expect(pickerlRequests()).toEqual([])
   })
@@ -96,12 +100,37 @@ describe('dashboard KPI row Pickerl cards (AUT-686)', () => {
   })
 })
 
+describe('dashboard KPI row aged stock card (AUT-1776)', () => {
+  const stockAgeRequests = () => mocks.fetchWithAuth.mock.calls.map(([url]) => url as string).filter((url) => url.includes('stock-age'))
+
+  it('hides the aged stock card and sends no stock-age request for ACCOUNTING', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('ACCOUNTING')
+
+    renderRow()
+
+    await settle()
+    expect(screen.queryByText(deVehicles.dashboardWidgets.agedStockTitle)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
+    expect(stockAgeRequests()).toEqual([])
+  })
+
+  it('still shows the aged stock card and requests stock-age for SALES', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.access = accessForRole('SALES')
+
+    renderRow()
+
+    await waitFor(() => expect(stockAgeRequests()).not.toHaveLength(0))
+  })
+})
+
 describe('dashboard KPI row error states (AUT-1253)', () => {
   const WORKSHOP_CAPABILITIES = AT_CAPABILITIES
 
   beforeEach(() => {
     mocks.capabilities = WORKSHOP_CAPABILITIES
-    mocks.access = { ...accessForRole(null), permissions: new Set(['vehicle.pickerl.read']) }
+    mocks.access = { ...accessForRole(null), permissions: new Set(['vehicle.pickerl.read', 'vehicle_stock.report.read']) }
   })
 
   it('shows an error with retry instead of 0 when the Pickerl and stock endpoints fail, and recovers on retry', async () => {
@@ -158,6 +187,7 @@ describe('dashboard KPI row tyre-prepare and keyboard retry (AUT-1253)', () => {
 
   it('does not navigate away when Enter or Space is pressed on the stock-age retry button', async () => {
     mocks.capabilities = { ...AT_CAPABILITIES, pickerl57a: false }
+    mocks.access = accessForRole('SALES')
     mocks.fetchWithAuth.mockImplementation(async () => new Response('{}', { status: 500 }))
 
     renderRow()

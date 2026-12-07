@@ -144,7 +144,7 @@ export function WorkshopKpiDashboardWidget() {
         <WorkshopKpiBody current={current} previous={previous} day={ranges.day} />
         <Link
           to="/workshop/reports/kpis"
-          className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+          className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
         >
           {t('kpi.reportLink')}
         </Link>

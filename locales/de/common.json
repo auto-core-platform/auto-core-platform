@@ -147,6 +147,8 @@
     "moveWidgetUp": "Nach oben",
     "moveWidgetDown": "Nach unten",
     "removeWidgetAria": "Widget {{name}} entfernen",
+    "widgetRemoved": "Widget entfernt",
+    "undoRemoveWidget": "Rückgängig",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
     "cardLoadFailed": "Konnte nicht geladen werden",
@@ -249,6 +251,8 @@
     "importedCount_other": "{{count}} Ansichten übernommen"
   },
   "onboarding": {
+    "progress": "{{done}} von {{total}} erledigt",
+    "done": "Erledigt",
     "title": "Werkstatt einrichten",
     "description": "Vier Schritte bis zum ersten Auftrag am Board.",
     "dismissAria": "Onboarding-Checkliste ausblenden",

@@ -810,6 +810,10 @@
       "public": false,
       "params": []
     },
+    "FIRST_REGISTRATION_MISSING": {
+      "public": false,
+      "params": []
+    },
     "FISCAL_LOCK_DATE_CANNOT_REWIND": {
       "public": true,
       "params": []
@@ -2564,6 +2568,12 @@
     "SPLIT_INVOICING_USE_APP": {
       "public": false,
       "params": []
+    },
+    "STAGING_TOTE_OCCUPIED": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
     },
     "STALE_CATALOG": {
       "public": false,

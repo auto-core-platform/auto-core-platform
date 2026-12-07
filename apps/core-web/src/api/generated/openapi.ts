@@ -2726,6 +2726,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/staging-totes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getStagingTotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-parts": {
         parameters: {
             query?: never;
@@ -11912,6 +11928,18 @@ export interface components {
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        WorkshopStagingToteDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            occupiedByOrderNumber: string | null;
+        };
+        WorkshopStagingTotesResponseDto: {
+            totes: components["schemas"]["WorkshopStagingToteDto"][];
+            /** Format: uuid */
+            suggestedLocationId: string | null;
         };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
@@ -23366,12 +23394,18 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Free-text search term for order number, customer, plate, or vehicle */
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23430,8 +23464,14 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23703,6 +23743,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getStagingTotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staging totes of the active site, occupied ones named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopStagingTotesResponseDto"];
                 };
             };
         };

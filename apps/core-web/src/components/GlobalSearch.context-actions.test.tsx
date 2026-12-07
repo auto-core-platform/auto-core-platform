@@ -665,9 +665,10 @@ describe('GlobalSearch context actions', () => {
     expect(screen.queryByText('Change price')).not.toBeInTheDocument()
   })
 
-  it('shows no context group off a record page', () => {
+  it('shows only the page action, no record actions, off a record page', () => {
     renderOnRoute('/dashboard')
-    expect(screen.queryByText('Current record')).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Add widget/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Delete/ })).not.toBeInTheDocument()
     expect(screen.getByText('Create Sales Order')).toBeInTheDocument()
   })
 
@@ -800,6 +801,12 @@ describe('GlobalSearch context actions', () => {
     expect(screen.getByRole('option', { name: /Due for swap \(2\)/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('option', { name: /^Tyre set/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/tyre-storage?action=tyreSet.create', { replace: true })
+  })
+
+  it('offers "Add widget" on the dashboard and opens the source picker through ?action= (AUT-1260)', () => {
+    renderOnRoute('/dashboard')
+    fireEvent.click(screen.getByRole('option', { name: /Add widget/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
   })
 
   describe('tyre label scan (AUT-1136)', () => {

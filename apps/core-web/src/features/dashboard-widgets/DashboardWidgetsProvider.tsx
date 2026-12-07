@@ -18,6 +18,9 @@ type DashboardWidgetsContextValue = {
   updateWidget: (id: string, changes: DashboardWidgetChanges) => void
   /** Swaps a widget with another one (the visible neighbour when moving up/down). */
   swapWidgets: (idA: string, idB: string) => void
+  restoreWidget: (widget: DashboardWidget, index: number) => void
+  /** Where the widgets are stored; nothing is stored for a never-configured dashboard (role defaults go in then). */
+  storageKey: string
 }
 
 const DashboardWidgetsContext = React.createContext<DashboardWidgetsContextValue | null>(null)
@@ -110,6 +113,15 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
     })
   }, [])
 
+  const restoreWidget = React.useCallback((widget: DashboardWidget, index: number) => {
+    setWidgets((previous) => {
+      if (previous.some((entry) => entry.id === widget.id) || previous.length >= MAX_WIDGETS) return previous
+      const next = [...previous]
+      next.splice(Math.min(Math.max(index, 0), next.length), 0, widget)
+      return next
+    })
+  }, [])
+
   const value = React.useMemo<DashboardWidgetsContextValue>(
     () => ({
       widgets,
@@ -117,8 +129,10 @@ export function DashboardWidgetsProvider({ userKey, children }: DashboardWidgets
       removeWidget,
       updateWidget,
       swapWidgets,
+      restoreWidget,
+      storageKey,
     }),
-    [widgets, addWidget, removeWidget, updateWidget, swapWidgets],
+    [widgets, addWidget, removeWidget, updateWidget, swapWidgets, restoreWidget, storageKey],
   )
 
   return <DashboardWidgetsContext.Provider value={value}>{children}</DashboardWidgetsContext.Provider>

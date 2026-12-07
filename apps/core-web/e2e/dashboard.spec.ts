@@ -78,15 +78,9 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 
   test('shows empty state when no widgets are saved', async ({ page }) => {
-    // Clear any stale localStorage before navigating
-    await page.addInitScript(() => {
-      // Remove all dashboard widget keys
-      for (const key of Object.keys(window.localStorage)) {
-        if (key.startsWith('acp:dashboard-widgets:')) {
-          window.localStorage.removeItem(key);
-        }
-      }
-    });
+    // A user who removed every widget keeps an empty dashboard (no role defaults are put back in).
+    await seedWidgetsForApp(page, []);
+    await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
 
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
@@ -245,6 +239,57 @@ test.describe('Blueprint: Dashboard Page', () => {
     await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible();
   });
 
+  test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
+    const first = createListWidget({ id: 'w-first', name: 'First Widget' });
+    const second = createListWidget({ id: 'w-second', name: 'Second Widget' });
+    const third = createListWidget({ id: 'w-third', name: 'Third Widget' });
+    await seedWidgetsForApp(page, [first, second, third]);
+    // "Failed to load resource" lines come from unrelated cards without a backend; network health is asserted per
+    // response on the widget endpoint instead.
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/inventory') && response.status() >= 400) {
+        errors.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+    });
+
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle');
+
+    await page
+      .getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', 'Second Widget') })
+      .click();
+
+    await expect(page.getByText('Second Widget')).toHaveCount(0);
+    await expect(page.getByText(DE_COMMON.dashboard.widgetRemoved)).toBeVisible();
+    // Wait for the enter animation so the screenshot shows the complete toast.
+    await expect(page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget })).toBeInViewport({ ratio: 1 });
+    await testInfo.attach('dashboard-widget-removed-undo-toast-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: DE_COMMON.dashboard.undoRemoveWidget }).click();
+
+    const titles = page.locator('.dashboard-widgets-grid h2');
+    await expect(page.getByText('Second Widget')).toBeVisible();
+    await expect(titles).toHaveText(['First Widget', 'Second Widget', 'Third Widget']);
+    await testInfo.attach('dashboard-widget-restored-after-undo-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(errors).toEqual([]);
+  });
+
   test('renders multiple widgets in the grid', async ({ page }) => {
     const listWidget = createListWidget();
     const metricWidget = createMetricWidget();
@@ -400,6 +445,24 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
         body: JSON.stringify(createMockListResponse([])),
       });
     });
+
+  // The onboarding card probes the step lists with pageSize=1 on every dashboard visit; answer those so unrelated
+  // 502s stay out of the error watch. Wider list reads fall through to the test's own mocks.
+  test.beforeEach(async ({ page }) => {
+    for (const path of ['/api/customers', '/api/vehicles', '/api/inventory', '/api/workshop/orders']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), async (route) => {
+        if (new URL(route.request().url()).searchParams.get('pageSize') !== '1') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockListResponse([])),
+        });
+      });
+    }
+  });
 
 
   test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
