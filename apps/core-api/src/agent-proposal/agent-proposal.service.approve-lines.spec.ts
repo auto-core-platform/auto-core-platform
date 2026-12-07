@@ -269,56 +269,13 @@ describe('AgentProposalService approve lines', () => {
       });
     });
 
-    it('throws ConflictException when task line_items_version CAS fails', async () => {
+    it('executes add_line despite a stale expected_line_items_version (AUT-2220)', async () => {
       const proposal = createMockProposal({
         action_type: 'workshop_order.add_line',
         payload_json: {
           order_id: 'wo-1',
           task_id: 'task-1',
           expected_line_items_version: 2,
-          unit_price: 50,
-          quantity: 1,
-        },
-      });
-      mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
-      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
-      mockPrisma.workshopTask.updateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(service.approveProposal(proposalId)).rejects.toThrow(
-        'Workshop task line items changed; please reload and retry',
-      );
-
-      expect(mockPrisma.workshopTask.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: 'task-1',
-          tenant_id: tenantId,
-          workshop_order: { site_id: 'site-1' },
-          line_items_version: 2,
-        },
-        data: { line_items_version: { increment: 1 } },
-      });
-
-      expect(mockPrisma.agentProposal.updateMany).toHaveBeenLastCalledWith({
-        where: {
-          id: proposalId,
-          tenant_id: tenantId,
-          status: {
-            in: [AgentProposalStatus.PENDING, AgentProposalStatus.APPROVED],
-          },
-        },
-        data: {
-          status: AgentProposalStatus.FAILED,
-          reason: 'Workshop task line items changed; please reload and retry',
-        },
-      });
-    });
-
-    it('uses targetTask.line_items_version when expected_line_items_version is omitted', async () => {
-      const proposal = createMockProposal({
-        action_type: 'workshop_order.add_line',
-        payload_json: {
-          order_id: 'wo-1',
-          task_id: 'task-1',
           unit_price: 50,
           quantity: 1,
         },
@@ -336,7 +293,7 @@ describe('AgentProposalService approve lines', () => {
         id: 'wo-1',
         status: WorkshopOrderStatus.IN_PROGRESS,
         purpose: null,
-        tasks: [{ id: 'task-1', line_items_version: 4 }],
+        tasks: [{ id: 'task-1', line_items_version: 5 }],
       });
 
       await service.approveProposal(proposalId);
@@ -346,9 +303,49 @@ describe('AgentProposalService approve lines', () => {
           id: 'task-1',
           tenant_id: tenantId,
           workshop_order: { site_id: 'site-1' },
-          line_items_version: 4,
         },
         data: { line_items_version: { increment: 1 } },
+      });
+      expect(mockPrisma.workshopTaskLineItem.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the proposal PENDING with a plain hint when the target task is gone (AUT-2220)', async () => {
+      const proposal = createMockProposal({
+        action_type: 'workshop_order.add_line',
+        payload_json: {
+          order_id: 'wo-1',
+          task_id: 'deleted-task',
+          unit_price: 50,
+          quantity: 1,
+        },
+      });
+      mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
+      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopOrder.findFirst.mockResolvedValueOnce({
+        id: 'wo-1',
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        purpose: null,
+        tasks: [{ id: 'task-1', line_items_version: 4 }],
+      });
+
+      await expect(service.approveProposal(proposalId)).rejects.toThrow(
+        'Auftrag wurde inzwischen geändert – bitte prüfen',
+      );
+
+      expect(mockPrisma.agentProposal.updateMany).toHaveBeenLastCalledWith({
+        where: {
+          id: proposalId,
+          tenant_id: tenantId,
+          status: {
+            in: [AgentProposalStatus.PENDING, AgentProposalStatus.APPROVED],
+          },
+        },
+        data: {
+          status: AgentProposalStatus.PENDING,
+          reason: 'Auftrag wurde inzwischen geändert – bitte prüfen',
+          decided_by: null,
+          decided_at: null,
+        },
       });
     });
   });

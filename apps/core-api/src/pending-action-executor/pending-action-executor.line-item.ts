@@ -8,7 +8,6 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from '../workshop/workshop-estimate-overrun-sync.js';
-import { incrementTaskLineItemsVersion } from '../workshop/workshop-task-line-items.helpers.js';
 import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
@@ -16,7 +15,10 @@ import {
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import { proposeLineItemInputSchema } from '../mcp/mcp-tool-schemas.js';
 import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
-import { asRecord } from './pending-action-executor.util.js';
+import {
+  asRecord,
+  StaleProposalTargetException,
+} from './pending-action-executor.util.js';
 
 export function proposeLinePolicyContext(
   input: unknown,
@@ -152,8 +154,8 @@ export async function addLineItemWithoutSync(
     ? order.tasks.find((candidate) => candidate.id === taskId)
     : order.tasks[0];
   if (!task && taskId) {
-    throw new NotFoundException(
-      `Workshop task ${taskId} not found on order ${orderId}`,
+    throw new StaleProposalTargetException(
+      'Auftrag wurde inzwischen geändert – bitte prüfen',
     );
   }
   if (!task) {
@@ -165,16 +167,21 @@ export async function addLineItemWithoutSync(
       },
     });
   }
-  const expectedVersion = Number(
-    record.expected_line_items_version ?? task.line_items_version,
-  );
-  await incrementTaskLineItemsVersion({
-    tx: prisma,
-    tenantId,
-    siteId,
-    taskId: task.id,
-    expectedLineItemsVersion: expectedVersion,
+  // add_line only adds: lines added meanwhile must not fail it, so the
+  // optimistic lock is not applied; the version is bumped unconditionally.
+  const bumped = await prisma.workshopTask.updateMany({
+    where: {
+      id: task.id,
+      tenant_id: tenantId,
+      workshop_order: { site_id: siteId },
+    },
+    data: { line_items_version: { increment: 1 } },
   });
+  if (bumped.count !== 1) {
+    throw new StaleProposalTargetException(
+      'Auftrag wurde inzwischen geändert – bitte prüfen',
+    );
+  }
   const unitPrice =
     line.unit_price_cents !== undefined
       ? Number(line.unit_price_cents) / 100
