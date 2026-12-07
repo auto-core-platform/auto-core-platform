@@ -19623,6 +19623,36 @@
         ]
       }
     },
+    "/api/bays/{id}/deactivation-impact": {
+      "get": {
+        "operationId": "BayController_getDeactivationImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BayDeactivationImpactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bays"
+        ]
+      }
+    },
     "/api/me/permissions": {
       "get": {
         "operationId": "MePermissionsController_getPermissions",
@@ -36585,12 +36615,16 @@
           },
           "sortOrder": {
             "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "name",
-          "sortOrder"
+          "sortOrder",
+          "isActive"
         ]
       },
       "PlannerHolidayDto": {
@@ -37111,6 +37145,9 @@
           "sortOrder": {
             "type": "number"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "days": {
             "type": "array",
             "items": {
@@ -37122,6 +37159,7 @@
           "id",
           "name",
           "sortOrder",
+          "isActive",
           "days"
         ]
       },
@@ -51506,6 +51544,18 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BayDeactivationImpactDto": {
+        "type": "object",
+        "properties": {
+          "openOrders": {
+            "type": "number",
+            "description": "Open orders (scheduled, intake, in progress) planned on the bay that would lose their bay row"
+          }
+        },
+        "required": [
+          "openOrders"
         ]
       },
       "CreateBayDto": {

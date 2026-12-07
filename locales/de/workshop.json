@@ -447,6 +447,7 @@
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
+      "inactiveBay": "inaktiv",
       "awayLabel": "Abwesend",
       "mechanicAway": "Abwesend",
       "affected_one": "{{count}} Auftrag betroffen",
@@ -916,7 +917,8 @@
       "bay": "Hebebühne",
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
-      "dayBooked": "{{hours}} gebucht"
+      "dayBooked": "{{hours}} gebucht",
+      "inactiveBay": "inaktiv"
     },
     "cell": {
       "closed": "Geschlossen",

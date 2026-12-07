@@ -447,6 +447,7 @@
       "bookSlotAria": "Book slot",
       "moreOrders_one": "Show {{count}} more order on {{date}}",
       "moreOrders_other": "Show {{count}} more orders on {{date}}",
+      "inactiveBay": "inactive",
       "awayLabel": "Away",
       "mechanicAway": "Away",
       "affected_one": "{{count}} order affected",
@@ -916,7 +917,8 @@
       "bay": "Bay",
       "today": "Today",
       "unassigned": "No bay",
-      "dayBooked": "{{hours}} booked"
+      "dayBooked": "{{hours}} booked",
+      "inactiveBay": "inactive"
     },
     "cell": {
       "closed": "Closed",
