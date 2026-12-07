@@ -1,15 +1,20 @@
-import { InventoryCountStatus, Prisma } from '@prisma/client';
+import {
+  InventoryCountStatus,
+  Prisma,
+  StockAdjustmentValueSource,
+} from '@prisma/client';
 import type {
   InventoryCountEntryResponseDto,
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import type { CountLineState } from './inventory-count-posting.service.js';
 
 export const INVENTORY_COUNT_INCLUDE = {
   lines: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
-      catalog_item: { select: { sku: true, name: true, cost_price: true } },
+      catalog_item: { select: { sku: true, name: true } },
       location: { select: { code: true } },
       entries: {
         orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }],
@@ -26,6 +31,15 @@ export const INVENTORY_COUNT_INCLUDE = {
 export type InventoryCountWithLines = Prisma.InventoryCountGetPayload<{
   include: typeof INVENTORY_COUNT_INCLUDE;
 }>;
+
+/** Unit value a line's difference is booked at (open counts) or was booked at (posted), by `itemId|locationId`. */
+export type LineCostByKey = ReadonlyMap<
+  string,
+  { unitCost: string; valueSource: StockAdjustmentValueSource }
+>;
+
+export const lineCostKey = (itemId: string, locationId: string): string =>
+  `${itemId}|${locationId}`;
 
 type LineRow = InventoryCountWithLines['lines'][number];
 
@@ -65,7 +79,10 @@ function serializeEntry(
 function serializeLine(
   line: LineRow,
   hideExpected: boolean,
+  state: CountLineState | undefined,
+  costs: LineCostByKey | undefined,
 ): InventoryCountLineResponseDto {
+  const cost = costs?.get(lineCostKey(line.catalog_item_id, line.location_id));
   return {
     id: line.id,
     catalogItemId: line.catalog_item_id,
@@ -76,9 +93,12 @@ function serializeLine(
     expectedQtySnapshot: hideExpected
       ? null
       : line.expected_qty_snapshot.toString(),
-    unitCost: line.catalog_item.cost_price?.toString() ?? null,
+    unitCost: cost?.unitCost ?? null,
+    unitCostSource: cost?.valueSource ?? null,
     addedOnScanner: line.added_on_scanner,
     countedQty: line.counted_qty?.toString() ?? null,
+    onHandAtCount: state?.onHandAtCount.toString() ?? null,
+    bookingDifference: state?.difference.toString() ?? null,
     entries: line.entries.map(serializeEntry),
   };
 }
@@ -92,6 +112,8 @@ export interface InventoryCountProgress {
 export function serializeInventoryCount(
   count: InventoryCountWithLines,
   progress?: InventoryCountProgress,
+  states?: ReadonlyMap<string, CountLineState>,
+  costs?: LineCostByKey,
 ): InventoryCountResponseDto {
   const hideExpected = isExpectedHidden(count);
   return {
@@ -116,6 +138,8 @@ export function serializeInventoryCount(
     countedLineCount:
       progress?.countedLineCount ??
       count.lines.filter((line) => line.counted_qty !== null).length,
-    lines: count.lines.map((line) => serializeLine(line, hideExpected)),
+    lines: count.lines.map((line) =>
+      serializeLine(line, hideExpected, states?.get(line.id), costs),
+    ),
   };
 }

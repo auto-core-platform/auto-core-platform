@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { InventoryCountEntry, InventoryCountLine } from '@/api/inventory-counts'
+import type { InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { filterLines, lineDifference, lineDifferenceValue, pageOfLines, type LineFilter } from './inventory-count-logic'
+import { filterLines, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, valuationApplies, type LineFilter } from './inventory-count-logic'
 
 type LineActions = {
   canEnter: boolean
@@ -88,11 +88,21 @@ function EntryForm({ line, actions }: { line: InventoryCountLine; actions: LineA
   )
 }
 
-function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineActions }) {
+/** Value of the difference with its source; "unvalued" only where the server values differences (completed, posted). */
+function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
+  const { t } = useTranslation('inventory')
+  const value = lineDifferenceValue(line)
+  const unvalued = valued && (lineDifference(line) ?? 0) !== 0 && line.unitCost == null
+  const source = line.unitCostSource ? ` · ${t(`inventoryCounts.detail.valueSource.${line.unitCostSource}`)}` : ''
+  const text = value != null ? `${formatCurrency(value)}${source}` : unvalued ? t('inventoryCounts.detail.unvalued') : t('shared.emDash')
+  return <Stat label={t('inventoryCounts.detail.value')} value={text} testId="inventory-count-value" />
+}
+
+function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions: LineActions; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
-  const value = lineDifferenceValue(line)
+  const moved = movedSinceOpen(line)
   return (
     <li className="space-y-3 rounded-md border border-border p-3" data-testid="inventory-count-line">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -101,19 +111,28 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
         </p>
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
           testId="inventory-count-expected"
         />
+        {line.onHandAtCount == null ? null : (
+          <Stat label={t('inventoryCounts.detail.onHandAtCount')} value={formatNumber(line.onHandAtCount)} testId="inventory-count-on-hand" />
+        )}
         <Stat label={t('inventoryCounts.detail.counted')} value={line.countedQty == null ? dash : formatNumber(line.countedQty)} />
         <Stat
           label={t('inventoryCounts.detail.difference')}
           value={difference == null ? dash : formatNumber(difference, { signDisplay: 'exceptZero' })}
+          testId="inventory-count-difference"
         />
-        <Stat label={t('inventoryCounts.detail.value')} value={value == null ? dash : formatCurrency(value)} />
+        <ValueStat line={line} valued={valued} />
       </dl>
+      {moved == null ? null : (
+        <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
+          {t('inventoryCounts.detail.movedSinceOpen', { delta: formatNumber(moved, { signDisplay: 'exceptZero' }) })}
+        </p>
+      )}
       {actions.canEnter ? <EntryForm line={line} actions={actions} /> : null}
       {line.entries.length > 0 ? (
         <Collapsible>
@@ -134,7 +153,19 @@ function LineCard({ line, actions }: { line: InventoryCountLine; actions: LineAc
 const FILTERS: readonly LineFilter[] = ['all', 'differences', 'uncounted']
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
-export function InventoryCountLines({ lines, actions, filter, onFilterChange }: { lines: InventoryCountLine[]; actions: LineActions; filter: LineFilter; onFilterChange: (filter: LineFilter) => void }) {
+export function InventoryCountLines({
+  lines,
+  status,
+  actions,
+  filter,
+  onFilterChange,
+}: {
+  lines: InventoryCountLine[]
+  status: InventoryCountStatus
+  actions: LineActions
+  filter: LineFilter
+  onFilterChange: (filter: LineFilter) => void
+}) {
   const { t } = useTranslation('inventory')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -177,7 +208,7 @@ export function InventoryCountLines({ lines, actions, filter, onFilterChange }: 
       ) : (
         <ul className="space-y-3">
           {view.rows.map((line) => (
-            <LineCard key={line.id} line={line} actions={actions} />
+            <LineCard key={line.id} line={line} actions={actions} valued={valuationApplies(status)} />
           ))}
         </ul>
       )}

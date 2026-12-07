@@ -1,0 +1,156 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
+import { expectNoPageScroll } from './utils/phone-layout'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
+
+/** AUT-2193: audit logs are paged, searched, sorted and filtered by the server; filters live in the URL. */
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+const TOTAL = 193
+const openingHours = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, isClosed: weekday >= 6, openTime: '07:30', closeTime: '17:00' }))
+
+type Row = Record<string, unknown> & { entityId: string; occurredAt: string; actorUserId: string; action: string }
+
+// Entry 0 is the newest, entry 192 the oldest; every entry sits one hour before the previous one.
+const BASE = Date.UTC(2026, 10, 20, 12, 0, 0)
+const rows: Row[] = Array.from({ length: TOTAL }, (_, index) => ({
+  id: `audit-${index}`,
+  tenantId: 'tenant-1',
+  entityType: 'Invoice',
+  entityId: index === TOTAL - 1 ? 'RE-2026-0007' : `RE-2026-${String(1000 + index)}`,
+  action: index % 2 === 0 ? 'UPDATE' : 'CREATE',
+  actorUserId: index % 3 === 0 ? 'user-anna' : 'user-bernd',
+  actorEmail: index % 3 === 0 ? 'anna@example.test' : 'bernd@example.test',
+  actorRole: 'ADMIN',
+  actorType: 'USER',
+  requestId: `req-${index}`,
+  source: 'API',
+  ipAddress: null,
+  userAgent: null,
+  before: null,
+  after: null,
+  diff: null,
+  changedFields: ['total'],
+  redactedFields: [],
+  occurredAt: new Date(BASE - index * 3_600_000).toISOString(),
+}))
+
+const oldestEntry = (page: Page) => page.getByRole('button', { name: /RE-2026-0007/ }).first()
+
+async function installApi(page: Page, requests: URL[]) {
+  await page.route(/\/api\/audit-logs(\?.*)?$/, (route: Route) => {
+    const url = new URL(route.request().url())
+    requests.push(url)
+    const q = url.searchParams
+    const search = (q.get('search') ?? '').toLowerCase()
+    let matches = rows.filter(
+      (row) =>
+        (!q.get('action') || row.action === q.get('action')) &&
+        (!q.get('actorUserId') || row.actorUserId === q.get('actorUserId')) &&
+        (!q.get('startDate') || row.occurredAt >= q.get('startDate')!) &&
+        (!q.get('endDate') || row.occurredAt <= q.get('endDate')!) &&
+        (!search || row.entityId.toLowerCase().includes(search)),
+    )
+    if (q.get('sortField') === 'entityId') {
+      const dir = q.get('sortDirection') === 'asc' ? 1 : -1
+      matches = [...matches].sort((a, b) => dir * a.entityId.localeCompare(b.entityId))
+    }
+    const limit = Number(q.get('limit') ?? 20)
+    const pageNumber = Number(q.get('page') ?? 1)
+    return route.fulfill(
+      json({
+        data: matches.slice((pageNumber - 1) * limit, pageNumber * limit),
+        meta: { total: matches.length, page: pageNumber, limit, totalPages: Math.max(1, Math.ceil(matches.length / limit)) },
+      }),
+    )
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/tenant-members(\?.*)?$/, (route) =>
+    route.fulfill(
+      json({
+        data: [
+          { id: 'm1', tenantId: 'tenant-1', userId: 'user-anna', email: 'anna@example.test', firstName: 'Anna', lastName: 'Berger', role: 'ADMIN', isActive: true, invitationStatus: 'ACCEPTED', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
+          { id: 'm2', tenantId: 'tenant-1', userId: 'user-bernd', email: 'bernd@example.test', firstName: 'Bernd', lastName: 'Huber', role: 'ADMIN', isActive: true, invitationStatus: 'ACCEPTED', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },
+        ],
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+    route.fulfill(json({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: [] })))
+}
+
+for (const width of [375, 1280] as const) {
+  test.describe(`Audit logs server-side list at ${width}px (AUT-2193)`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    test('last page shows the oldest entry and the page count matches meta.total', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests: URL[] = []
+      await installApi(page, requests)
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs?page=10')
+
+      await expect(oldestEntry(page)).toBeVisible()
+      await expect(page.getByText(new RegExp(`${deCommon.dataTable.page}\\s*10\\s*${deCommon.dataTable.of}\\s*10`))).toBeVisible()
+      expect(requests.at(-1)?.searchParams.get('page')).toBe('10')
+      await expectNoPageScroll(page)
+      await oldestEntry(page).scrollIntoViewIfNeeded()
+      await page.screenshot({ fullPage: true }).then((body) => testInfo.attach(`audit-logs-last-page-de-${width}`, { body, contentType: 'image/png' }))
+      expect(errors).toEqual([])
+    })
+
+    test('search is sent to the server and finds an entry beyond the first 100', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests: URL[] = []
+      await installApi(page, requests)
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await page.getByPlaceholder(deSettings.auditLogs.searchPlaceholder).first().fill('RE-2026-0007')
+      await expect(oldestEntry(page)).toBeVisible()
+      await expect.poll(() => requests.some((url) => url.searchParams.get('search') === 'RE-2026-0007')).toBe(true)
+      await expect(page).toHaveURL(/search=RE-2026-0007/)
+      await testInfo.attach(`audit-logs-search-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('actor and period filters narrow the list server-side and live in the URL', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests: URL[] = []
+      await installApi(page, requests)
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs?filter_actor=user-anna&filter_from=2026-11-19&filter_to=2026-11-20')
+
+      await expect.poll(() => requests.at(-1)?.searchParams.get('actorUserId')).toBe('user-anna')
+      const last = requests.at(-1)!
+      expect(last.searchParams.get('startDate')).toBe('2026-11-18T23:00:00.000Z')
+      expect(last.searchParams.get('endDate')).toBe('2026-11-20T22:59:59.999Z')
+      await expect(page.getByRole('combobox', { name: deSettings.auditLogs.filters.actor })).toContainText('Anna Berger')
+      await expect(page).toHaveURL(/filter_actor=user-anna/)
+      await testInfo.attach(`audit-logs-actor-period-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deSettings.auditLogs.filters.clearRange }).click()
+      await expect(page).not.toHaveURL(/filter_from/)
+      expect(errors).toEqual([])
+    })
+
+    test('no match shows the empty state', async ({ page }, testInfo) => {
+      await installApi(page, [])
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs?search=does-not-exist')
+
+      await expect(page.getByText(deCommon.dataTable.noResults).first()).toBeVisible()
+      await testInfo.attach(`audit-logs-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('a failed load shows a retry instead of a blank table', async ({ page }, testInfo) => {
+      await installApi(page, [])
+      await page.route(/\/api\/audit-logs(\?.*)?$/, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }))
+      await new AutoCorePage(page, '').navigate('/settings/audit-logs')
+
+      await expect(page.getByRole('button', { name: deCommon.dataTable.loading.retry }).first()).toBeVisible()
+      await testInfo.attach(`audit-logs-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}

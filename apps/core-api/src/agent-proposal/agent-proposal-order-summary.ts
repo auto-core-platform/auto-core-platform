@@ -15,6 +15,8 @@ export interface WorkshopOrderSummarySource {
   order_number: string;
   customer_id: string | null;
   vehicle_id: string | null;
+  site_id: string | null;
+  site: { name: string } | null;
   customer: WorkshopOrderCustomerNameSource | null;
   vehicle: {
     plate: string | null;
@@ -26,6 +28,7 @@ export interface WorkshopOrderSummarySource {
 
 export function toWorkshopOrderSummary(
   order: WorkshopOrderSummarySource,
+  activeSiteId: string | null,
 ): AgentProposalWorkshopOrderSummaryDto {
   const vehicleDescription = [
     knownVehicleYear(order.vehicle.year)?.toString() ?? '',
@@ -43,6 +46,8 @@ export function toWorkshopOrderSummary(
     vehicle_id: order.vehicle_id,
     vehicle_registration: order.vehicle.plate?.trim() || null,
     vehicle_description: vehicleDescription || null,
+    site_name: order.site?.name ?? null,
+    in_active_site: !order.site_id || order.site_id === activeSiteId,
   };
 }
 

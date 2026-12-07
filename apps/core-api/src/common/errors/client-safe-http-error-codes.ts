@@ -269,6 +269,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'ESTIMATE_CUSTOMER_INCOMPLETE',
   'SELLER_IDENTITY_INCOMPLETE',
   'WORKSHOP_ORDER_NOT_ESTIMATABLE',
+  'WORKSHOP_ESTIMATE_NOT_APPROVED',
   'ESTIMATE_ROLE_FORBIDDEN',
   // Back-office workshop role gate (task writes, checklist, waiting tasks, completion). UI maps it to the errors:codes copy.
   'WORKSHOP_ROLE_FORBIDDEN',
@@ -609,6 +610,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Overlapping stocktakes (AUT-2111).
   'INVENTORY_COUNT_OVERLAP',
   'INVENTORY_COUNT_POSTING_ALREADY_BOOKED',
+  // Stocktake differences are valued like manual corrections (AUT-2113).
+  'INVENTORY_COUNT_POSTING_NO_VALUATION',
   // Completing a stocktake with lines nobody counted (AUT-2114).
   'INVENTORY_COUNT_UNCOUNTED_LINES',
 ]);
@@ -748,6 +751,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
+  WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.
   STOCK_ADJUST_INSUFFICIENT_ON_HAND: ['locationName', 'available'],
   // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
@@ -765,6 +770,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'locationCode',
     'blockedLines',
   ],
+  // Names the first line, and all lines (comma-joined), without an average or last purchase cost.
+  INVENTORY_COUNT_POSTING_NO_VALUATION: ['sku', 'locationCode', 'blockedLines'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */
