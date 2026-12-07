@@ -7,6 +7,7 @@ import {
   buildMembershipUpdateData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
+import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 
 describe('buildMembershipUpdateData', () => {
@@ -96,6 +97,7 @@ describe('membership role change when the audit insert fails', () => {
     const systemPrisma = {
       tenantMember: {
         findFirst: jest.fn().mockResolvedValue(membership),
+        findUnique: jest.fn().mockResolvedValue(null),
         findFirstOrThrow: jest.fn().mockResolvedValue(committedMembership),
         update,
         count: jest.fn().mockResolvedValue(1),
@@ -104,6 +106,7 @@ describe('membership role change when the audit insert fails', () => {
       tenant: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      $executeRaw: jest.fn().mockResolvedValue(1),
       user: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'user-1',
@@ -122,7 +125,11 @@ describe('membership role change when the audit insert fails', () => {
       },
       auditLog: { create: auditCreate },
       $transaction: jest.fn(
-        async (fn: (client: typeof systemPrisma) => Promise<{ role: TenantMemberRole }>) => {
+        async (
+          fn: (
+            client: typeof systemPrisma,
+          ) => Promise<{ role: TenantMemberRole }>,
+        ) => {
           const result = await fn(systemPrisma);
           committedRole = result.role;
           return result;
@@ -159,6 +166,7 @@ describe('membership role change when the audit insert fails', () => {
       tenantContext as unknown as TenantContextService,
       realtime as unknown as DashboardRealtimeService,
       { $transaction: jest.fn() } as unknown as PrismaService,
+      { deliver: jest.fn() } as unknown as TenantInvitationService,
     );
 
     let thrown: unknown;

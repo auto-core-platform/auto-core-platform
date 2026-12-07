@@ -2,6 +2,7 @@ import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-co
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -23,6 +24,7 @@ import {
   executeTaskUpdateTransaction,
   handleTaskLineItemsError,
   recalculateAndApplyOrderStatus,
+  validateCatalogItemIds,
   validateLaborOperationIds,
   validateTaskForLineItemReplacement,
 } from './workshop-task.helpers.js';
@@ -36,6 +38,7 @@ export type WorkshopTaskServiceDeps = {
   partsReservations: PartsRequisitionService;
   readyEmail: WorkshopOrderReadyEmailService;
   wakeUps: NotificationCloudTasksService;
+  atp: AtpService;
 };
 
 async function applyDerivedOrderStatus(
@@ -124,6 +127,7 @@ export async function runWorkshopTaskUpdate(
 ) {
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Updating workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
+  const authUser = deps.tenantContext.getAuthenticatedUser?.();
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
     let outboxId: string | null = null;
     await executeTaskUpdateTransaction({
@@ -133,6 +137,11 @@ export async function runWorkshopTaskUpdate(
       orderId,
       taskId,
       dto,
+      actor: {
+        userId: authUser?.userId,
+        email: authUser?.email,
+        role: authUser?.role,
+      },
       applyDerivedStatus: async (t, ten, ord, next) => {
         const outcome = await applyDerivedOrderStatus(deps, {
           tx: t,
@@ -207,6 +216,7 @@ export async function runWorkshopTaskLineItemReplacement(
     taskId,
   });
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
+  await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
 
   try {
     await deps.prisma.$transaction(async (tx) => {
@@ -216,6 +226,7 @@ export async function runWorkshopTaskLineItemReplacement(
         siteId,
         taskId,
         dto,
+        atp: deps.atp,
         releaseReservation: (reservationId, options, client) =>
           deps.partsReservations.releaseReservation(
             reservationId,
@@ -245,6 +256,7 @@ export class WorkshopTaskService {
     private readonly partsReservations: PartsRequisitionService,
     private readonly readyEmail: WorkshopOrderReadyEmailService,
     private readonly wakeUps: NotificationCloudTasksService,
+    @Inject(AtpService) private readonly atp: AtpService,
   ) {}
 
   async listForMcp(input: { page: number; pageSize: number }) {
@@ -334,6 +346,7 @@ export class WorkshopTaskService {
       partsReservations: this.partsReservations,
       readyEmail: this.readyEmail,
       wakeUps: this.wakeUps,
+      atp: this.atp,
     };
   }
 }

@@ -135,6 +135,8 @@ export function MarginRulesTab() {
   const [editingRule, setEditingRule] = React.useState<MarginRule | null>(null)
   const [formData, setFormData] = React.useState<RuleFormData>(DEFAULT_FORM_DATA)
   const [deleteCandidate, setDeleteCandidate] = React.useState<MarginRule | null>(null)
+  const [markupError, setMarkupError] = React.useState(false)
+  const [zeroMarkupConfirmOpen, setZeroMarkupConfirmOpen] = React.useState(false)
 
   const sortedRules = React.useMemo(() => {
     return [...rules].sort((a, b) =>
@@ -153,6 +155,7 @@ export function MarginRulesTab() {
   const openCreateDialog = () => {
     setEditingRule(null)
     setFormData(DEFAULT_FORM_DATA)
+    setMarkupError(false)
     setDialogOpen(true)
   }
 
@@ -170,6 +173,7 @@ export function MarginRulesTab() {
       rounding: rule.rounding,
       is_active: rule.is_active,
     })
+    setMarkupError(false)
     setDialogOpen(true)
   }
 
@@ -205,6 +209,21 @@ export function MarginRulesTab() {
       return
     }
 
+    if (formData.markup_percent == null && !formData.use_supplier_rrp) {
+      setMarkupError(true)
+      return
+    }
+    setMarkupError(false)
+
+    if (formData.markup_percent === 0) {
+      setZeroMarkupConfirmOpen(true)
+      return
+    }
+
+    await saveRule()
+  }
+
+  const saveRule = async () => {
     try {
       if (editingRule) {
         const payload: UpdateMarginRulePayload = {
@@ -449,14 +468,22 @@ export function MarginRulesTab() {
                   step="0.1"
                   min="0"
                   value={formData.markup_percent ?? ''}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    setMarkupError(false)
                     setFormData((prev) => ({
                       ...prev,
                       markup_percent: e.target.value === '' ? null : Number(e.target.value),
                     }))
-                  }
+                  }}
                   placeholder={t('marginRules.form.markupPlaceholder')}
+                  aria-invalid={markupError}
+                  aria-describedby={markupError ? 'rule-markup-error' : undefined}
                 />
+                {markupError ? (
+                  <p id="rule-markup-error" role="alert" className="text-sm text-destructive">
+                    {t('marginRules.form.markupRequired')}
+                  </p>
+                ) : null}
               </div>
             </div>
 
@@ -581,9 +608,10 @@ export function MarginRulesTab() {
                 <Checkbox
                   id="rule-use-rrp"
                   checked={formData.use_supplier_rrp}
-                  onCheckedChange={(checked) =>
+                  onCheckedChange={(checked) => {
+                    setMarkupError(false)
                     setFormData((prev) => ({ ...prev, use_supplier_rrp: checked === true }))
-                  }
+                  }}
                 />
                 <Label htmlFor="rule-use-rrp" className="font-normal cursor-pointer">
                   {t('marginRules.form.useSupplierRrp')}
@@ -621,6 +649,25 @@ export function MarginRulesTab() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={zeroMarkupConfirmOpen} onOpenChange={setZeroMarkupConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('marginRules.zeroMarkup.title')}</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setZeroMarkupConfirmOpen(false)
+                void saveRule()
+              }}
+            >
+              {t('marginRules.zeroMarkup.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete Rule Confirmation */}
       <AlertDialog

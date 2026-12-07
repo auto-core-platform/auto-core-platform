@@ -32,10 +32,10 @@ import { applyChecklistEdits, revertChecklistEdits } from '@/api/inspection-chec
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
 import {
-  getRequiredPartLines,
+  getOpenPickPartLines,
   getTotalRequiredQuantity,
   getWorkshopCustomerDisplayName,
-  isWorkshopOrderPickEligible,
+  hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
 
 const WORKSHOP_API = '/api/workshop'
@@ -72,6 +72,7 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
+  pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
   order: (id: string) => workshopKeys.detail(id),
@@ -82,6 +83,7 @@ export const workshopKeys = {
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
       : ([...workshopKeys.all, 'planner'] as const),
   capacity: (weekStart?: string) => [...workshopKeys.all, 'capacity', weekStart ?? 'current'] as const,
+  freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
     [...workshopKeys.all, 'holidays', from ?? 'year', to ?? 'year'] as const,
@@ -398,11 +400,11 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
 }
 
 function countPickablePartLines(order: WorkshopOrder) {
-  return getRequiredPartLines(order).length
+  return getOpenPickPartLines(order).length
 }
 
 function totalPickablePartQuantity(order: WorkshopOrder) {
-  return getTotalRequiredQuantity(getRequiredPartLines(order))
+  return getTotalRequiredQuantity(getOpenPickPartLines(order))
 }
 
 function comparePickListOrders(
@@ -518,7 +520,7 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
         : []
 
       const normalizedOrders = [firstPage, ...additionalPages].flatMap((page) => page.data)
-      const filteredOrders = normalizedOrders.filter(isWorkshopOrderPickEligible)
+      const filteredOrders = normalizedOrders.filter(hasOpenPickQuantity)
       const sortedOrders = [...filteredOrders].sort((left, right) =>
         comparePickListOrders(left, right, queryParams?.sortField, queryParams?.sortDirection),
       )
@@ -799,6 +801,8 @@ type UpdateWorkshopTaskVariables = {
   status?: WorkshopTaskStatus
   mechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-2023: reason to complete the order although its estimate was not approved. */
+  estimateOverrideReason?: string
 }
 
 function patchWorkshopOrderTask(
@@ -836,11 +840,11 @@ export const useUpdateWorkshopTask = () => {
   return useMutation({
     ...updateWorkshopTaskOptimistic,
     mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
-      const { orderId, taskId, title, status, mechanicNotes, costBearer } = variables
+      const { orderId, taskId, ...body } = variables
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, status, mechanicNotes, costBearer }),
+        body: JSON.stringify(body),
       })
       if (!response.ok) {
         throw await parseErrorResponse(response, 'Failed to update task')
@@ -908,6 +912,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   standardAw?: number | null
   actualHours?: number | null
   internalCostRate?: number | null
+  catalogItemId?: string | null
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {
@@ -947,6 +952,25 @@ export const useReplaceWorkshopTaskLineItems = () => {
   })
 }
 
+export interface WorkshopPickAvailabilityLine {
+  workshopTaskLineItemId: string
+  remaining: string
+  shortage: string
+}
+
+/** Fehlmenge per pickable line (stock at the active site that no reservation covers). */
+export function useWorkshopPickAvailability(orderId: string | null, enabled: boolean) {
+  return useQuery<{ lines: WorkshopPickAvailabilityLine[] }>({
+    queryKey: workshopKeys.pickAvailability(orderId ?? ''),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/pick-availability`)
+      if (!response.ok) throw new Error('Failed to fetch pick availability')
+      return response.json()
+    },
+    enabled: enabled && !!orderId,
+  })
+}
+
 export const usePickWorkshopParts = () => {
   const queryClient = useQueryClient()
   return useMutation<WorkshopPickPartsResponse, WorkshopApiError, { orderId: string; payload: WorkshopPickPartsPayload }>({
@@ -963,6 +987,7 @@ export const usePickWorkshopParts = () => {
     },
     onSuccess: (_result, { orderId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
       queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },

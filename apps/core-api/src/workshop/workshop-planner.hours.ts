@@ -6,6 +6,20 @@ import {
   parseLocalDate,
 } from './workshop-planner.time.js';
 
+type HolidayHoursRow = Pick<
+  WorkshopHoliday,
+  | 'name'
+  | 'observed_on'
+  | 'repeats_annually'
+  | 'is_closed'
+  | 'open_time'
+  | 'close_time'
+>;
+type OpeningHoursRow = Pick<
+  WorkshopOpeningHour,
+  'weekday' | 'is_closed' | 'open_time' | 'close_time'
+>;
+
 export type EffectiveHours = {
   isClosed: boolean;
   openTime: string | null;
@@ -20,8 +34,8 @@ export type EffectiveHours = {
  */
 export function effectiveHours(
   isoDate: string,
-  holidays: WorkshopHoliday[],
-  openings: WorkshopOpeningHour[],
+  holidays: HolidayHoursRow[],
+  openings: OpeningHoursRow[],
 ): EffectiveHours {
   const { year, month, day } = parseLocalDate(isoDate);
   const oneOff = holidays.find(

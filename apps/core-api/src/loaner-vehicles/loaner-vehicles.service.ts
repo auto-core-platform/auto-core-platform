@@ -4,11 +4,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CostBearer,
   LoanerBookingStatus,
   LoanerVehicle,
   LoanerVehicleStatus,
   Prisma,
+  WorkshopOrderStatus,
 } from '@prisma/client';
+import {
+  buildLoanerFeeLineItemData,
+  LOANER_FEE_DESCRIPTION,
+} from '../workshop/workshop-loaner-fee.helpers.js';
+import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -27,16 +34,27 @@ import type {
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { getLoanerNow } from './loaner-clock.js';
 import {
+  computeLoanerReturnCost,
+  resolveLoanerFeeLineAmount,
+} from './loaner-return-cost.helpers.js';
+import {
   loanerAlreadyReturnedException,
+  loanerFeeReasonRequiredException,
   loanerFleetDeleteBlockedException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
   loanerOdometerInInvalidException,
+  type LoanerOverlapPeriod,
   loanerOverlapException,
   loanerReturnBeforeHandoverException,
   loanerVehicleOnLoanException,
+  loanerVehicleOverdueException,
 } from './loaner.errors.js';
-import { mapLoanerBooking, mapLoanerVehicle } from './loaner.mapper.js';
+import {
+  mapLoanerBooking,
+  mapLoanerVehicle,
+  type LoanerBookingResponse,
+} from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
 
 const LOANER_VEHICLE_INCLUDE = {
@@ -299,6 +317,12 @@ export class LoanerVehiclesService {
       dto.loanerVehicleId,
     );
     this.assertFleetBookable(fleetVehicle);
+    await this.assertNotOverdueOnLoan(
+      this.prisma,
+      tenantId,
+      siteId,
+      dto.loanerVehicleId,
+    );
     await this.assertCustomerInTenant(tenantId, dto.customerId);
     if (dto.workshopOrderId) {
       await this.assertWorkshopOrderInSite(
@@ -328,7 +352,15 @@ export class LoanerVehiclesService {
       });
       return mapLoanerBooking(created);
     } catch (error) {
-      this.rethrowLoanerBookingCreateError(error);
+      this.rethrowLoanerBookingCreateError(
+        error,
+        await this.resolveOverlapPeriod(error, this.prisma, {
+          tenantId,
+          vehicleId: dto.loanerVehicleId,
+          from: plannedFrom,
+          to: plannedTo,
+        }),
+      );
       throw error;
     }
   }
@@ -364,6 +396,12 @@ export class LoanerVehiclesService {
       );
     }
     this.assertFleetBookable(fleetVehicle);
+    await this.assertNotOverdueOnLoan(
+      tx,
+      input.tenantId,
+      input.siteId,
+      input.loanerVehicleId,
+    );
 
     const customer = await tx.customer.findFirst({
       where: { tenant_id: input.tenantId, id: input.customerId },
@@ -392,6 +430,17 @@ export class LoanerVehiclesService {
       ? await this.resolveInternalUserId(authUser.userId, input.tenantId)
       : null;
 
+    // The transaction is aborted after a constraint error, so look up the conflicting period up front.
+    const conflict = await this.findOverlappingPeriod(tx, {
+      tenantId: input.tenantId,
+      vehicleId: input.loanerVehicleId,
+      from: plannedFrom,
+      to: plannedTo,
+    });
+    if (conflict) {
+      throw loanerOverlapException(conflict);
+    }
+
     try {
       const created = await tx.loanerBooking.create({
         data: {
@@ -407,8 +456,36 @@ export class LoanerVehiclesService {
       });
       return created;
     } catch (error) {
-      this.rethrowLoanerBookingCreateError(error);
+      // A race past the pre-check cannot be looked up in the aborted transaction.
+      this.rethrowLoanerBookingCreateError(error, {
+        from: plannedFrom,
+        to: plannedTo,
+      });
       throw error;
+    }
+  }
+
+  /** Same "occupied" rule as getAvailability: an overdue handed-over loan blocks the vehicle until return. */
+  private async assertNotOverdueOnLoan(
+    client: Pick<Prisma.TransactionClient, 'loanerBooking'>,
+    tenantId: string,
+    siteId: string,
+    loanerVehicleId: string,
+    excludeBookingId?: string,
+  ): Promise<void> {
+    const overdue = await client.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        loaner_vehicle_id: loanerVehicleId,
+        loaner_vehicle: { site_id: siteId },
+        ...(excludeBookingId && { id: { not: excludeBookingId } }),
+        status: LoanerBookingStatus.HANDED_OVER,
+        planned_to: { lte: getLoanerNow() },
+      },
+      select: { id: true },
+    });
+    if (overdue) {
+      throw loanerVehicleOverdueException();
     }
   }
 
@@ -429,6 +506,15 @@ export class LoanerVehiclesService {
       : existing.planned_to;
     this.assertPlannedRange(plannedFrom, plannedTo);
 
+    if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
+      await this.assertNotOverdueOnLoan(
+        this.prisma,
+        tenantId,
+        siteId,
+        existing.loaner_vehicle_id,
+        existing.id,
+      );
+    }
     if (dto.customerId) {
       await this.assertCustomerInTenant(tenantId, dto.customerId);
     }
@@ -481,7 +567,18 @@ export class LoanerVehiclesService {
       });
       return mapLoanerBooking(updated);
     } catch (error) {
-      this.rethrowLoanerConstraintIfNeeded(error);
+      this.rethrowLoanerConstraintIfNeeded(
+        error,
+        this.isLoanerOverlapError(error)
+          ? await this.resolveOverlapPeriod(error, this.prisma, {
+              tenantId,
+              vehicleId: existing.loaner_vehicle_id,
+              from: plannedFrom,
+              to: plannedTo,
+              excludeBookingId: id,
+            })
+          : undefined,
+      );
       throw error;
     }
   }
@@ -664,11 +761,20 @@ export class LoanerVehiclesService {
       existing.odometer_out != null &&
       dto.odometerIn < existing.odometer_out
     ) {
-      throw loanerOdometerInInvalidException();
+      throw loanerOdometerInInvalidException(existing.odometer_out);
     }
 
     const now = getLoanerNow();
+    const fee = await this.resolveReturnFee(
+      tenantId,
+      siteId,
+      existing,
+      dto,
+      now,
+    );
+
     const updated = await this.prisma.$transaction(async (tx) => {
+      await assertSplitInvoicingAllowedFor(tx, tenantId, [fee.costBearer]);
       const result = await tx.loanerBooking.updateMany({
         where: {
           tenant_id: tenantId,
@@ -682,21 +788,11 @@ export class LoanerVehiclesService {
           odometer_in: dto.odometerIn,
           fuel_in: dto.fuelIn,
           damage_notes_in: dto.damageNotesIn ?? null,
+          ...(fee.notes !== undefined && { notes: fee.notes }),
         },
       });
       if (result.count === 0) {
-        const current = await tx.loanerBooking.findFirst({
-          where: { tenant_id: tenantId, id },
-          select: { status: true },
-        });
-        if (
-          current?.status === LoanerBookingStatus.RETURNED ||
-          current?.status === LoanerBookingStatus.CANCELLED ||
-          current?.status === LoanerBookingStatus.NO_SHOW
-        ) {
-          throw loanerAlreadyReturnedException();
-        }
-        throw loanerReturnBeforeHandoverException();
+        await this.throwReturnNotAllowed(tx, tenantId, id);
       }
 
       const booking = await tx.loanerBooking.findFirstOrThrow({
@@ -709,10 +805,196 @@ export class LoanerVehiclesService {
         siteId,
         booking.loaner_vehicle_id,
       );
-      return booking;
+      const feeOutcome = await this.attachReturnFeeLine(tx, {
+        tenantId,
+        siteId,
+        orderId: booking.workshop_order_id,
+        ...fee,
+      });
+      return { booking, feeOutcome };
     });
 
-    return mapLoanerBooking(updated);
+    return {
+      ...mapLoanerBooking(updated.booking),
+      feeOutcome: updated.feeOutcome,
+    };
+  }
+
+  private async throwReturnNotAllowed(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    id: string,
+  ): Promise<never> {
+    const current = await tx.loanerBooking.findFirst({
+      where: { tenant_id: tenantId, id },
+      select: { status: true },
+    });
+    if (
+      current?.status === LoanerBookingStatus.RETURNED ||
+      current?.status === LoanerBookingStatus.CANCELLED ||
+      current?.status === LoanerBookingStatus.NO_SHOW
+    ) {
+      throw loanerAlreadyReturnedException();
+    }
+    throw loanerReturnBeforeHandoverException();
+  }
+
+  /** Cost, bearer and reason of a return; a reason is required for changed or not customer-paid cost. */
+  private async resolveReturnFee(
+    tenantId: string,
+    siteId: string,
+    booking: {
+      planned_from: Date;
+      planned_to: Date;
+      handed_over_at: Date | null;
+      loaner_vehicle_id: string;
+      notes: string | null;
+    },
+    dto: ReturnLoanerBookingDto,
+    now: Date,
+  ) {
+    const cost = computeLoanerReturnCost({
+      plannedFrom: booking.planned_from,
+      plannedTo: booking.planned_to,
+      handedOverAt: booking.handed_over_at,
+      returnedAt: now,
+      dailyRateCents: await this.findDailyRateCents(
+        tenantId,
+        siteId,
+        booking.loaner_vehicle_id,
+      ),
+    });
+    const costBearer = dto.costBearer ?? CostBearer.CUSTOMER;
+    const feeCents = dto.feeCents ?? cost.suggestedCents;
+    const feeReason = dto.feeReason?.trim() || null;
+    const changed =
+      feeCents !== cost.suggestedCents || costBearer !== CostBearer.CUSTOMER;
+    if (changed && !feeReason) {
+      throw loanerFeeReasonRequiredException();
+    }
+    const notes = feeReason
+      ? [booking.notes, `${LOANER_FEE_DESCRIPTION}: ${feeReason}`]
+          .filter(Boolean)
+          .join('\n')
+      : undefined;
+    return { cost, costBearer, feeCents, feeReason, notes };
+  }
+
+  /** Cost proposal for the return dialog (actual duration up to now). */
+  async getReturnCostPreview(id: string) {
+    await this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    const cost = computeLoanerReturnCost({
+      plannedFrom: booking.planned_from,
+      plannedTo: booking.planned_to,
+      handedOverAt: booking.handed_over_at,
+      returnedAt: getLoanerNow(),
+      dailyRateCents: await this.findDailyRateCents(
+        tenantId,
+        siteId,
+        booking.loaner_vehicle_id,
+      ),
+    });
+    const order = booking.workshop_order_id
+      ? await this.prisma.workshopOrder.findFirst({
+          where: {
+            tenant_id: tenantId,
+            id: booking.workshop_order_id,
+            site_id: siteId,
+          },
+          select: { status: true },
+        })
+      : null;
+    const settings = await this.prisma.financeSettings.findFirst({
+      where: { tenant_id: tenantId },
+      select: { split_invoicing_enabled: true },
+    });
+    return {
+      ...cost,
+      splitInvoicingEnabled: settings?.split_invoicing_enabled === true,
+      fuelOut: booking.fuel_out,
+      workshopOrderId: booking.workshop_order_id,
+      orderInvoiced: order?.status === WorkshopOrderStatus.INVOICED,
+    };
+  }
+
+  private async findDailyRateCents(
+    tenantId: string,
+    siteId: string,
+    loanerVehicleId: string,
+  ): Promise<number | null> {
+    const vehicle = await this.prisma.loanerVehicle.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId, id: loanerVehicleId },
+      select: { daily_rate_cents: true },
+    });
+    return vehicle?.daily_rate_cents ?? null;
+  }
+
+  private async findOrCreateFeeTaskId(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    orderId: string,
+  ): Promise<string> {
+    const task =
+      (await tx.workshopTask.findFirst({
+        where: { tenant_id: tenantId, workshop_order_id: orderId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      })) ??
+      (await tx.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: 'General Service',
+        },
+        select: { id: true },
+      }));
+    return task.id;
+  }
+
+  /** Hangs the loaner cost on the linked order as a FEE line (not on an invoiced order). */
+  private async attachReturnFeeLine(
+    tx: Prisma.TransactionClient,
+    params: {
+      tenantId: string;
+      siteId: string;
+      orderId: string | null;
+      cost: ReturnType<typeof computeLoanerReturnCost>;
+      feeCents: number;
+      costBearer: CostBearer;
+      feeReason: string | null;
+    },
+  ): Promise<NonNullable<LoanerBookingResponse['feeOutcome']>> {
+    const { tenantId, orderId, cost, feeCents, costBearer, feeReason } = params;
+    if (!orderId) return 'NO_ORDER';
+    if (feeCents === 0) return 'NOT_CHARGED';
+    const order = await tx.workshopOrder.findFirst({
+      where: { tenant_id: tenantId, id: orderId, site_id: params.siteId },
+      select: { status: true },
+    });
+    if (!order) return 'NO_ORDER';
+    if (order.status === WorkshopOrderStatus.INVOICED) return 'ORDER_INVOICED';
+
+    const taskId = await this.findOrCreateFeeTaskId(tx, tenantId, orderId);
+    const line = buildLoanerFeeLineItemData({
+      tenantId,
+      workshopTaskId: taskId,
+      ...resolveLoanerFeeLineAmount(cost, feeCents),
+    });
+    await tx.workshopTaskLineItem.create({
+      data: {
+        ...line,
+        cost_bearer: costBearer,
+        customer_share_pct:
+          costBearer === CostBearer.CUSTOMER ? null : new Prisma.Decimal(0),
+        fitment_notes: feeReason,
+      },
+    });
+    return 'ATTACHED';
   }
 
   async listOverdue(asOfRaw?: string) {
@@ -803,10 +1085,67 @@ export class LoanerVehiclesService {
     this.rethrowLoanerConstraintIfNeeded(error);
   }
 
+  /** The period of an active booking that overlaps the requested range, if any. */
+  private async findOverlappingPeriod(
+    client: Pick<PrismaService, 'loanerBooking'>,
+    input: {
+      tenantId: string;
+      vehicleId: string;
+      from: Date;
+      to: Date;
+      excludeBookingId?: string;
+    },
+  ): Promise<LoanerOverlapPeriod | undefined> {
+    const other = await client.loanerBooking.findFirst({
+      where: {
+        tenant_id: input.tenantId,
+        loaner_vehicle_id: input.vehicleId,
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+        planned_from: { lt: input.to },
+        planned_to: { gt: input.from },
+        ...(input.excludeBookingId && { id: { not: input.excludeBookingId } }),
+      },
+      orderBy: { planned_from: 'asc' },
+      select: { planned_from: true, planned_to: true },
+    });
+    return other
+      ? { from: other.planned_from, to: other.planned_to }
+      : undefined;
+  }
+
   /** @internal exposed for unit tests */
-  rethrowLoanerConstraintIfNeeded(error: unknown): void {
+  async resolveOverlapPeriod(
+    error: unknown,
+    client: Pick<PrismaService, 'loanerBooking'>,
+    input: {
+      tenantId: string;
+      vehicleId: string;
+      from: Date;
+      to: Date;
+      excludeBookingId?: string;
+    },
+  ): Promise<LoanerOverlapPeriod | undefined> {
+    if (
+      !this.isLoanerOverlapError(error) &&
+      !this.isLoanerSerializationConflict(error)
+    ) {
+      return undefined;
+    }
+    return (
+      (await this.findOverlappingPeriod(client, input)) ?? {
+        from: input.from,
+        to: input.to,
+      }
+    );
+  }
+
+  /** @internal exposed for unit tests */
+  rethrowLoanerConstraintIfNeeded(
+    error: unknown,
+    overlapPeriod?: LoanerOverlapPeriod,
+  ): void {
     if (this.isLoanerOverlapError(error)) {
-      throw loanerOverlapException();
+      throw loanerOverlapException(overlapPeriod);
     }
     if (this.isLoanerVehicleOnLoanError(error)) {
       throw loanerVehicleOnLoanException();
@@ -814,15 +1153,22 @@ export class LoanerVehiclesService {
   }
 
   /** @internal exposed for unit tests */
-  rethrowLoanerBookingCreateError(error: unknown): void {
-    if (
+  rethrowLoanerBookingCreateError(
+    error: unknown,
+    overlapPeriod?: LoanerOverlapPeriod,
+  ): void {
+    if (this.isLoanerSerializationConflict(error)) {
+      throw loanerOverlapException(overlapPeriod);
+    }
+    this.rethrowLoanerConstraintIfNeeded(error, overlapPeriod);
+  }
+
+  private isLoanerSerializationConflict(error: unknown): boolean {
+    return (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2034' &&
       error.meta?.modelName === 'LoanerBooking'
-    ) {
-      throw loanerOverlapException();
-    }
-    this.rethrowLoanerConstraintIfNeeded(error);
+    );
   }
 
   /** @internal exposed for unit tests */

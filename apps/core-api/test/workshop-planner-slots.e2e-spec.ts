@@ -1,0 +1,174 @@
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createMemberBearer,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  seedTestTenantMember,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+/** Any one-day window works for the 403 check; derive it from the clock instead of a calendar literal. */
+const PLANNER_FROM = new Date(new Date().setUTCHours(0, 0, 0, 0));
+
+describe('Workshop planner next free slots (e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let tenantId: string;
+  let bayId: string;
+  let salesToken: string;
+  let mechanicToken: string;
+  let accountingBearer: string;
+  let otherTenantId: string;
+  let otherBayId: string;
+  let techUserId: string | undefined;
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
+    const tenant = await createTestTenant(basePrisma, 'workshop-slots');
+    tenantId = tenant.tenantId;
+    const prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const authService = app.get(AuthService);
+    salesToken = createTestAuthToken(authService, tenant, { role: 'SALES' });
+    accountingBearer = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenant,
+      'ACCOUNTING',
+    );
+    const techFirebaseUid = `slots-tech-${randomUUID()}`;
+    const techEmail = `${techFirebaseUid}@example.com`;
+    const techUser = await basePrisma.user.create({
+      data: { firebaseUid: techFirebaseUid, email: techEmail },
+    });
+    techUserId = techUser.id;
+    await seedTestTenantMember(basePrisma, {
+      tenantId,
+      userId: techUser.id,
+      role: 'TECH',
+    });
+    mechanicToken = authService.createTestToken({
+      sub: techFirebaseUid,
+      email: techEmail,
+      tenantId,
+      role: 'TECH',
+    });
+    bayId = (
+      await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          name: 'Slot Bay',
+          is_active: true,
+          sort_order: 1,
+        },
+      })
+    ).id;
+
+    const other = await createTestTenant(basePrisma, 'workshop-slots-other');
+    otherTenantId = other.tenantId;
+    const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
+    otherBayId = (
+      await otherPrisma.bay.create({
+        data: {
+          tenant_id: otherTenantId,
+          site_id: await resolveTestMainSiteId(basePrisma, otherTenantId),
+          name: 'Foreign Bay',
+          is_active: true,
+          sort_order: 1,
+        },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    for (const id of [tenantId, otherTenantId]) {
+      if (id) {
+        await cleanupTestTenantGraph(basePrisma, id);
+      }
+    }
+    if (techUserId) {
+      await basePrisma.user.delete({ where: { id: techUserId } }).catch(() => undefined);
+    }
+    await teardownTestApp(app, basePrisma);
+  });
+
+  it('lets SALES list the next free slots of the active site', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/planner/slots?durationMinutes=180&limit=3')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(200);
+
+    expect(res.body.durationMinutes).toBeGreaterThanOrEqual(180);
+    expect(res.body.slots.length).toBeGreaterThan(0);
+    expect(res.body.slots.length).toBeLessThanOrEqual(3);
+    expect(res.body.slots[0]).toMatchObject({
+      bayId,
+      bayName: 'Slot Bay',
+    });
+    const [first, second] = res.body.slots;
+    if (second) {
+      expect(new Date(second.startAt).getTime()).toBeGreaterThanOrEqual(
+        new Date(first.endAt).getTime(),
+      );
+    }
+  });
+
+  it.each([
+    '/api/workshop/planner/slots?durationMinutes=180',
+    `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
+  ])('returns 403 on %s for a role without planner access', async (url) => {
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${mechanicToken}`)
+      .expect(403);
+  });
+
+  it.each([
+    '/api/workshop/planner/slots?durationMinutes=180',
+    `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
+  ])('returns 403 on %s for ACCOUNTING without planner.read', async (url) => {
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', accountingBearer)
+      .expect(403);
+  });
+
+  it('keeps the planner grid readable for SALES', async () => {
+    await request(app.getHttpServer())
+      .get(
+        `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
+      )
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(200);
+  });
+
+  it('rejects a missing or out-of-range duration with 400', async () => {
+    await request(app.getHttpServer())
+      .get('/api/workshop/planner/slots')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/workshop/planner/slots?durationMinutes=5')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(400);
+  });
+
+  it('does not expose a bay of another tenant', async () => {
+    await request(app.getHttpServer())
+      .get(
+        `/api/workshop/planner/slots?durationMinutes=60&bayId=${otherBayId}`,
+      )
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(404);
+  });
+});

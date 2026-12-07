@@ -4,6 +4,7 @@ import type { TenantContextService } from '../common/services/tenant-context.ser
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TENANT_MEMBER_ERROR_CODES } from './tenant-member.guards.js';
+import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 
 type Role = TenantMemberRole;
@@ -36,6 +37,7 @@ function setup(
 ) {
   const calls: string[] = [];
   const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
     tenant: {
       updateMany: jest.fn(() => {
         calls.push('lock');
@@ -44,6 +46,7 @@ function setup(
     },
     tenantMember: {
       findFirst: jest.fn().mockResolvedValue(target),
+      findUnique: jest.fn().mockResolvedValue(null),
       findFirstOrThrow: jest.fn().mockResolvedValue(target),
       count: jest.fn(() => {
         calls.push('count');
@@ -70,6 +73,7 @@ function setup(
     tenantContext as unknown as TenantContextService,
     {} as DashboardRealtimeService,
     prisma as unknown as PrismaService,
+    {} as TenantInvitationService,
   );
   return { service, systemPrisma, prisma, tx, calls };
 }

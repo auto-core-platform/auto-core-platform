@@ -113,11 +113,12 @@ describe('AuditQueryBuilder', () => {
       });
     });
 
-    it('should apply search term to entity_id, actor_email, and request_id insensitive contains', () => {
+    it('should apply search term to entity_type, entity_id, actor_email, and request_id insensitive contains', () => {
       const where = AuditQueryBuilder.buildWhere(tenantId, {
         search: '  term123  ',
       });
       expect(where.OR).toEqual([
+        { entity_type: { contains: 'term123', mode: 'insensitive' } },
         { entity_id: { contains: 'term123', mode: 'insensitive' } },
         { actor_email: { contains: 'term123', mode: 'insensitive' } },
         { request_id: { contains: 'term123', mode: 'insensitive' } },
@@ -156,6 +157,7 @@ describe('AuditQueryBuilder', () => {
           lte: new Date('2026-01-31T23:59:59Z'),
         },
         OR: [
+          { entity_type: { contains: 'keyword', mode: 'insensitive' } },
           { entity_id: { contains: 'keyword', mode: 'insensitive' } },
           { actor_email: { contains: 'keyword', mode: 'insensitive' } },
           { request_id: { contains: 'keyword', mode: 'insensitive' } },
@@ -211,6 +213,21 @@ describe('AuditQueryBuilder', () => {
     it('should return default ordering by occurred_at desc with id desc as unique tie-breaker', () => {
       expect(AuditQueryBuilder.buildOrderBy()).toEqual([
         { occurred_at: 'desc' },
+        { id: 'desc' },
+      ]);
+    });
+  });
+
+  describe('buildOrderBy with sort params', () => {
+    it('maps the sort field to its column and keeps id as tie-breaker', () => {
+      expect(
+        AuditQueryBuilder.buildOrderBy({
+          sortField: 'entityType',
+          sortDirection: 'asc',
+        }),
+      ).toEqual([{ entity_type: 'asc' }, { id: 'asc' }]);
+      expect(AuditQueryBuilder.buildOrderBy({ sortField: 'action' })).toEqual([
+        { action: 'desc' },
         { id: 'desc' },
       ]);
     });

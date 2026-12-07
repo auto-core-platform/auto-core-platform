@@ -452,6 +452,38 @@ describe('Loaner vehicles (e2e)', () => {
       .post(`/api/workshop/loaner-bookings/${created.body.id}/cancel`)
       .set('Authorization', `Bearer ${mechanicToken}`)
       .expect(403);
+
+    await request(app.getHttpServer())
+      .get(`/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`)
+      .set('Authorization', `Bearer ${advisorToken}`)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toMatchObject({
+          actualDays: expect.any(Number),
+          suggestedCents: expect.any(Number),
+          splitInvoicingEnabled: false,
+        });
+      });
+
+    for (const token of [salesToken, mechanicToken]) {
+      await request(app.getHttpServer())
+        .get(
+          `/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`,
+        )
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+    }
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.body.id}/return`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({
+        odometerIn: 1000,
+        fuelIn: 50,
+        feeCents: 0,
+        feeReason: 'Kulanz',
+      })
+      .expect(403);
   });
 
   it('rejects return before handover', async () => {
@@ -582,16 +614,6 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-10-01T08:00:00.000Z',
       plannedTo: '2026-10-05T18:00:00.000Z',
     });
-    await request(app.getHttpServer())
-      .post(`/api/workshop/loaner-bookings/${overdueBooking.id}/hand-over`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        odometerOut: 1000,
-        fuelOut: 50,
-        driverLicenceChecked: true,
-      })
-      .expect(201);
-
     const notYetDue = await createReservedBooking({
       plannedFrom: '2026-11-01T08:00:00.000Z',
       plannedTo: '2026-11-10T18:00:00.000Z',
@@ -601,6 +623,16 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-10-14T08:00:00.000Z',
       plannedTo: '2026-10-15T12:00:00.000Z',
     });
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${overdueBooking.id}/hand-over`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        odometerOut: 1000,
+        fuelOut: 50,
+        driverLicenceChecked: true,
+      })
+      .expect(201);
 
     const overdue = await request(app.getHttpServer())
       .get('/api/workshop/loaner-bookings/overdue')
@@ -734,6 +766,11 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-12-01T08:00:00.000Z',
       plannedTo: '2026-12-05T18:00:00.000Z',
     });
+    const second = await createReservedBooking({
+      plannedFrom: '2026-12-10T08:00:00.000Z',
+      plannedTo: '2026-12-12T18:00:00.000Z',
+    });
+
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${first.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -743,11 +780,6 @@ describe('Loaner vehicles (e2e)', () => {
         driverLicenceChecked: true,
       })
       .expect(201);
-
-    const second = await createReservedBooking({
-      plannedFrom: '2026-12-10T08:00:00.000Z',
-      plannedTo: '2026-12-12T18:00:00.000Z',
-    });
 
     const conflict = await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${second.id}/hand-over`)
@@ -762,6 +794,31 @@ describe('Loaner vehicles (e2e)', () => {
     expect(conflict.body.code ?? conflict.body.message).toEqual(
       expect.stringMatching(new RegExp(LOANER_VEHICLE_ON_LOAN)),
     );
+  });
+
+  it('rejects a new reservation while the vehicle is overdue on loan (AUT-1994)', async () => {
+    setLoanerNowForTests(new Date('2026-12-06T10:00:00.000Z'));
+    const first = await createReservedBooking({
+      plannedFrom: '2026-12-01T08:00:00.000Z',
+      plannedTo: '2026-12-05T18:00:00.000Z',
+    });
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${first.id}/hand-over`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ odometerOut: 3000, fuelOut: 70, driverLicenceChecked: true })
+      .expect(201);
+
+    const rejected = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-bookings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        loanerVehicleId,
+        customerId,
+        plannedFrom: '2026-12-07T07:00:00.000Z',
+        plannedTo: '2026-12-07T16:00:00.000Z',
+      })
+      .expect(409);
+    expect(rejected.body.code).toBe('LOANER_VEHICLE_OVERDUE');
   });
 
   it('blocks fleet delete when booking history exists', async () => {
@@ -815,8 +872,10 @@ describe('Loaner vehicles (e2e)', () => {
     }
 
     function bookingWindow(dayOffset: number) {
-      const from = new Date('2026-12-01T08:00:00.000Z');
-      from.setUTCDate(from.getUTCDate() + dayOffset);
+      // Relative to now: the API refuses SCHEDULED starts in the past (AUT-2062).
+      const from = new Date();
+      from.setUTCHours(8, 0, 0, 0);
+      from.setUTCDate(from.getUTCDate() + 2 + dayOffset);
       const to = new Date(from.getTime() + 2 * 60 * 60 * 1000);
       return { from: from.toISOString(), to: to.toISOString() };
     }

@@ -21,6 +21,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'WorkshopHolidayController.previewCalendarImpact': op(
+    'workshop.holiday.manage',
+    ADMINS,
+    'site',
+  ),
   'WorkshopHolidayController.importHolidays': op(
     'workshop.holiday.manage',
     ADMINS,
@@ -47,6 +52,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopPlannerController.getPlanner': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'WorkshopPlannerController.listNextSlots': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
     'site',
@@ -139,6 +149,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrderTasksController.addTaskLineFromCatalog': op(
     'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.getPickAvailability': op(
+    'workshop.parts.pick',
     BACK_OFFICE_DEMO,
     'site',
     ['document_site'],
@@ -461,6 +477,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['employee_identity', 'business_state'],
   ),
   'LoanerBookingsController.returnBooking': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['employee_identity', 'business_state'],
+  ),
+  'LoanerBookingsController.returnCostPreview': op(
     'loaner.booking.return',
     BACK_OFFICE,
     'site',

@@ -1,0 +1,251 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RequirePermission } from '@/access/RequirePermission'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
+import { fetchWithAuth } from '@/api/client'
+import { fetchCursorListPage } from '@/api/cursor-list-fetch'
+import { mockListLayout } from '@/components/data-table/data-table-infinite-test-utils'
+import { triggerBlobDownload } from '@/lib/download'
+import deCommon from '../../../../../locales/de/common.json'
+import deFinance from '../../../../../locales/de/finance.json'
+import ReceivablesPage from './ReceivablesPage'
+
+const session = vi.hoisted(() => ({
+  role: 'ACCOUNTING' as FixtureRole,
+  bankReconciliationEnabled: false,
+  digest: 'tenant-a' as string | undefined,
+}))
+
+vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/api/cursor-list-fetch', () => ({ fetchCursorListPage: vi.fn(), fetchCursorListCount: vi.fn() }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(session.role),
+  useRetryAccess: vi.fn(),
+}))
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { bankReconciliationEnabled: session.bankReconciliationEnabled } }),
+}))
+vi.mock('@/auth/use-scope-context-digest', () => ({
+  useScopeContextDigest: () => session.digest,
+  useScopeContextReady: () => true,
+  useScopeContextQuarantined: () => false,
+  useScopeHandshakeBlocking: () => false,
+  useScopeExplicitRefreshRequired: () => false,
+}))
+
+const savedViews = vi.hoisted(() => ({ addSavedView: vi.fn() }))
+
+vi.mock('@/features/saved-views/SavedViewsProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/saved-views/SavedViewsProvider')>()
+  return {
+    ...actual,
+    useSavedViews: () => ({
+      savedViews: [],
+      isLoading: false,
+      isOfflineError: false,
+      addSavedView: savedViews.addSavedView,
+      renameSavedView: vi.fn(),
+      removeSavedView: vi.fn(),
+      shareSavedView: vi.fn(),
+      copySavedView: vi.fn(),
+      renamingView: null,
+      requestRename: vi.fn(),
+      cancelRename: vi.fn(),
+    }),
+  }
+})
+
+const t = deFinance.receivables
+const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
+
+function invoice(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    invoiceNumber: `RE-${id}`,
+    status: 'ISSUED',
+    invoiceDate: '2026-11-02',
+    dueDate: '2026-11-20',
+    customerId: CUSTOMER_ID,
+    customerName: 'Muster GmbH',
+    customerType: 'COMPANY',
+    legalEntityId: null,
+    legalEntityName: null,
+    siteId: null,
+    siteName: null,
+    currency: 'EUR',
+    gross: '1000.00',
+    credited: '0.00',
+    paid: '0.00',
+    outstanding: '700.00',
+    daysOverdue: 12,
+    bucket: 'DAYS_1_30',
+    lastPaymentDate: null,
+    paymentUnderReview: false,
+    overpayment: false,
+    ...overrides,
+  }
+}
+
+function summaryOf(total: string, overdue: string, count: number, bucket = 'DAYS_1_30') {
+  return {
+    referenceDate: '2026-12-05',
+    totalOutstanding: total,
+    totalOverdue: overdue,
+    invoiceCount: count,
+    nonEurInvoiceCount: 0,
+    buckets: [
+      { bucket: 'NOT_DUE', invoiceCount: 0, outstanding: '0.00' },
+      { bucket, invoiceCount: count, outstanding: total },
+      { bucket: 'DAYS_91_PLUS', invoiceCount: 0, outstanding: '0.00' },
+    ],
+  }
+}
+
+const listPage = (rows: unknown[], totalCount = rows.length) => ({
+  data: rows,
+  meta: { nextCursor: null, hasNextPage: false, limit: 50, totalCount },
+})
+
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid='location'>{`${location.pathname}${location.search}`}</output>
+}
+
+function pageTree(initial: string, client: QueryClient) {
+  return (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initial]}>
+        <LocationProbe />
+        <Routes>
+          <Route
+            path='/finance/receivables'
+            element={
+              <RequirePermission anyOf={['finance.receivables.read']}>
+                <ReceivablesPage />
+              </RequirePermission>
+            }
+          />
+          <Route path='/sales/invoices/:id' element={<h1>Rechnung offen</h1>} />
+          <Route path='/customers/:id' element={<h1>Kunde offen</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+}
+
+function renderPage(initial = '/finance/receivables', client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(pageTree(initial, client))
+}
+
+function calls(mock: unknown) {
+  return vi.mocked(mock as typeof fetchWithAuth).mock.calls.map((call) => String(call[0]))
+}
+
+let restoreLayout: () => void
+
+beforeEach(() => {
+  restoreLayout = mockListLayout()
+  session.role = 'ACCOUNTING'
+  session.bankReconciliationEnabled = false
+  session.digest = 'tenant-a'
+  vi.mocked(fetchWithAuth).mockReset()
+  vi.mocked(fetchCursorListPage).mockReset()
+  vi.mocked(triggerBlobDownload).mockReset()
+  vi.mocked(fetchWithAuth).mockImplementation((url) => {
+    const target = String(url)
+    if (target.includes('/export.csv')) return Promise.resolve(new Response('csv', { status: 200 }))
+    return Promise.resolve(new Response(JSON.stringify(summaryOf('700.00', '700.00', 1))))
+  })
+  vi.mocked(fetchCursorListPage).mockResolvedValue(listPage([invoice('a')]) as never)
+})
+
+afterEach(() => {
+  restoreLayout()
+  cleanup()
+})
+
+describe('ReceivablesPage', () => {
+  it('shows the header figures from /summary, not the sum of the loaded rows', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify(summaryOf('99999.00', '88888.00', 40)))),
+    )
+    renderPage()
+    await waitFor(() => expect(screen.getByTestId('receivables-total-outstanding')).toHaveTextContent(/99\.999,00/))
+    expect(screen.getByTestId('receivables-total-overdue')).toHaveTextContent(/88\.888,00/)
+    expect(await screen.findByText('RE-a')).toBeInTheDocument()
+    expect(calls(fetchWithAuth).some((url) => url.startsWith('/api/finance/receivables/summary'))).toBe(true)
+  })
+
+  it('offers no toolbar search (the API has no search parameter)', async () => {
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByPlaceholderText(deCommon.dataTable.filterPlaceholder)).not.toBeInTheDocument()
+  })
+
+  it('reads filter and sort from the URL (saved view link) and requests them', async () => {
+    renderPage('/finance/receivables?overdueOnly=true&minOutstanding=100&customerType=COMPANY&sortField=outstanding&sortDirection=desc')
+    await screen.findByText('RE-a')
+    const listUrl = calls(fetchCursorListPage)[0]
+    expect(listUrl).toContain('overdueOnly=true')
+    expect(listUrl).toContain('minOutstanding=100')
+    expect(listUrl).toContain('customerType=COMPANY')
+    expect(listUrl).toContain('sortField=outstanding')
+    expect(listUrl).toContain('sortDirection=desc')
+    expect(screen.getByRole('button', { name: t.filters.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('writes the overdue toggle and a valid amount into the URL, and rejects an invalid amount', async () => {
+    renderPage()
+    await screen.findByText('RE-a')
+    fireEvent.click(screen.getByRole('button', { name: t.filters.overdueOnly }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('overdueOnly=true'))
+    const amount = screen.getByLabelText(t.filters.minOutstanding)
+    fireEvent.change(amount, { target: { value: 'abc' } })
+    expect(screen.getByRole('alert')).toHaveTextContent(t.filters.invalidAmount)
+    fireEvent.change(amount, { target: { value: '250,50' } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('minOutstanding=250.50'))
+  })
+
+  it('saves the current filter and sort as a view that reopens the same list', async () => {
+    savedViews.addSavedView.mockResolvedValue({ created: true })
+    renderPage('/finance/receivables?bucket=DAYS_31_60&sortField=outstanding&sortDirection=desc')
+    await screen.findByText('RE-a')
+    fireEvent.click(screen.getByRole('button', { name: deCommon.savedViews.saveAria.replace('{{title}}', t.saveViewTitle) }))
+    fireEvent.click(await screen.findByRole('button', { name: /speichern/i }))
+    await waitFor(() => expect(savedViews.addSavedView).toHaveBeenCalledTimes(1))
+    const href = savedViews.addSavedView.mock.calls[0][0].href as string
+    expect(href).toContain('/finance/receivables?')
+    expect(href).toContain('bucket=DAYS_31_60')
+    expect(href).toContain('sortField=outstanding')
+    expect(href).toContain('sortDirection=desc')
+  })
+
+  it.each([
+    { role: 'ACCOUNTING', flag: true },
+    { role: 'ADMIN', flag: false },
+  ] as const)('shows no bank link for $role when the flag is $flag', async ({ role, flag }) => {
+    session.role = role
+    session.bankReconciliationEnabled = flag
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByRole('link', { name: t.bankLink })).not.toBeInTheDocument()
+  })
+
+  it('clears the list under a new tenant digest while its request is pending', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const view = renderPage('/finance/receivables', client)
+    await screen.findByText('RE-a')
+    expect(calls(fetchCursorListPage)).toHaveLength(1)
+    vi.mocked(fetchCursorListPage).mockReturnValue(new Promise(() => undefined) as never)
+    session.digest = 'tenant-b'
+    view.rerender(pageTree('/finance/receivables', client))
+    await waitFor(() => expect(screen.queryByText('RE-a')).not.toBeInTheDocument())
+    await waitFor(() => expect(fetchCursorListPage).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(fetchCursorListPage).mock.calls[1][2]).toEqual({ expectedScopeDigest: 'tenant-b' })
+    expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
+  })
+})

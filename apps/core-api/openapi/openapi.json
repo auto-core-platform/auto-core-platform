@@ -1328,9 +1328,37 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search across entityId, actorEmail, and requestId",
+            "description": "Free-text search across entityType, entityId, actorEmail, and requestId",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "description": "Sort direction (default: desc)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Sort field (default: occurredAt)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "occurredAt",
+                "action",
+                "entityType",
+                "entityId"
+              ]
             }
           },
           {
@@ -8170,6 +8198,38 @@
         ]
       }
     },
+    "/api/workshop/holidays/impact": {
+      "post": {
+        "operationId": "WorkshopController_previewCalendarImpact",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarImpactRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarImpactResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/holidays/import": {
       "post": {
         "operationId": "WorkshopController_importHolidays",
@@ -8354,6 +8414,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlannerGridResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/planner/slots": {
+      "get": {
+        "operationId": "WorkshopPlannerController_listNextSlots",
+        "parameters": [
+          {
+            "name": "bayId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "durationMinutes",
+            "required": true,
+            "in": "query",
+            "description": "Wanted slot length. Rounded up to the site slot grid.",
+            "schema": {
+              "minimum": 15,
+              "maximum": 720,
+              "type": "number"
+            }
+          },
+          {
+            "name": "fromDate",
+            "required": false,
+            "in": "query",
+            "description": "First local day to search (site timezone). Defaults to today; slots in the past are never returned.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerSlotsResponseDto"
                 }
               }
             }
@@ -9060,6 +9184,37 @@
           },
           "409": {
             "description": "Catalog hit context conflict"
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/pick-availability": {
+      "get": {
+        "operationId": "WorkshopController_getPickAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shortage (Fehlmenge) per pickable part line at the active site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
           }
         },
         "summary": "",
@@ -11328,6 +11483,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/return-cost-preview": {
+      "get": {
+        "operationId": "LoanerBookingsController_returnCostPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerReturnCostPreviewDto"
                 }
               }
             }
@@ -19808,6 +19993,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -19821,6 +20016,37 @@
           }
         },
         "summary": "Complete counting (COUNTING to COMPLETED)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/posting-preview": {
+      "get": {
+        "operationId": "InventoryCountController_postingPreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountPostingPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview what posting would book now (read-only)",
         "tags": [
           "inventory-counts"
         ]
@@ -20005,7 +20231,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
                 }
               }
             }
@@ -20231,7 +20457,37 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tenant-members"
+        ]
+      }
+    },
+    "/api/tenant-members/{id}/resend-invite": {
+      "post": {
+        "operationId": "TenantMemberController_resendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberInviteResponseDto"
                 }
               }
             }
@@ -24550,6 +24806,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-event-types": {
+      "get": {
+        "operationId": "WebhookEventTypeController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEventTypeListResponseDto"
                 }
               }
             }
@@ -30857,6 +31134,11 @@
           "workshopOrderId": {
             "type": "string",
             "example": "workshop-order-id"
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
           }
         },
         "required": [
@@ -33320,7 +33602,10 @@
             "type": "string"
           },
           "tax_rate": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 20
           },
           "account_number": {
             "type": "string"
@@ -35726,6 +36011,143 @@
           "observedOn"
         ]
       },
+      "CalendarImpactHolidayDto": {
+        "type": "object",
+        "properties": {
+          "holidayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing holiday that this change replaces."
+          },
+          "observedOn": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "repeatsAnnually": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "closeTime": {
+            "type": "string",
+            "example": "12:00"
+          }
+        },
+        "required": [
+          "observedOn"
+        ]
+      },
+      "WorkshopOpeningHourDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "openTime": {
+            "type": "string",
+            "example": "07:30"
+          },
+          "closeTime": {
+            "type": "string",
+            "example": "17:00"
+          }
+        },
+        "required": [
+          "weekday",
+          "isClosed",
+          "openTime",
+          "closeTime"
+        ]
+      },
+      "CalendarImpactRequestDto": {
+        "type": "object",
+        "properties": {
+          "holiday": {
+            "$ref": "#/components/schemas/CalendarImpactHolidayDto"
+          },
+          "openingHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOpeningHourDto"
+            }
+          }
+        }
+      },
+      "CalendarImpactConflictReason": {
+        "type": "string",
+        "enum": [
+          "CLOSED",
+          "OUTSIDE_HOURS"
+        ]
+      },
+      "CalendarImpactConflictDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "WO-2026-0010"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CalendarImpactConflictReason"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "scheduledEndAt",
+          "reason"
+        ]
+      },
+      "CalendarImpactResponseDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "Number of affected appointments."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarImpactConflictDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "conflicts"
+        ]
+      },
       "ImportWorkshopHolidaysDto": {
         "type": "object",
         "properties": {
@@ -35787,33 +36209,6 @@
             "nullable": true
           }
         }
-      },
-      "WorkshopOpeningHourDto": {
-        "type": "object",
-        "properties": {
-          "weekday": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 7
-          },
-          "isClosed": {
-            "type": "boolean"
-          },
-          "openTime": {
-            "type": "string",
-            "example": "07:30"
-          },
-          "closeTime": {
-            "type": "string",
-            "example": "17:00"
-          }
-        },
-        "required": [
-          "weekday",
-          "isClosed",
-          "openTime",
-          "closeTime"
-        ]
       },
       "WorkshopSettingsResponseDto": {
         "type": "object",
@@ -36022,6 +36417,33 @@
           "year"
         ]
       },
+      "PlannerBookingWarningDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MECHANIC_OVERLAP"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "description": "Other order the mechanic is booked on."
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "mechanicName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "orderId",
+          "orderNumber",
+          "mechanicName"
+        ]
+      },
       "TyreSeason": {
         "type": "string",
         "enum": [
@@ -36125,6 +36547,13 @@
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
           },
+          "warnings": {
+            "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerBookingWarningDto"
+            }
+          },
           "tyreSets": {
             "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
             "type": "array",
@@ -36198,6 +36627,55 @@
           "bookings"
         ]
       },
+      "PlannerFreeSlotDto": {
+        "type": "object",
+        "properties": {
+          "bayId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bayName": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "bayId",
+          "bayName",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "PlannerSlotsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "number",
+            "description": "Searched length after rounding to the slot grid."
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerFreeSlotDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "durationMinutes",
+          "slots"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -36223,6 +36701,11 @@
             "type": "number",
             "example": 9.5
           },
+          "bookedHours": {
+            "type": "number",
+            "example": 6.5,
+            "description": "Planned hours of all active orders that day, including orders without a bay."
+          },
           "holidayName": {
             "type": "string",
             "nullable": true
@@ -36231,7 +36714,8 @@
         "required": [
           "date",
           "isClosed",
-          "capacityHours"
+          "capacityHours",
+          "bookedHours"
         ]
       },
       "WorkshopCapacityOrderDto": {
@@ -36265,7 +36749,17 @@
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
-            "description": "Sum of LABOR line quantities (hours)."
+            "description": "This day's share of the order's LABOR hours."
+          },
+          "dayIndex": {
+            "type": "number",
+            "example": 2,
+            "description": "1-based position among the days the order occupies."
+          },
+          "dayCount": {
+            "type": "number",
+            "example": 3,
+            "description": "Days the order occupies; hours are spread over them."
           },
           "scheduledStartAt": {
             "type": "string",
@@ -36285,6 +36779,8 @@
           "status",
           "occupancyKind",
           "plannedLaborHours",
+          "dayIndex",
+          "dayCount",
           "carriedOverFrom"
         ]
       },
@@ -36379,6 +36875,13 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityBayDto"
             }
+          },
+          "unassigned": {
+            "description": "Active orders without a bay, one cell per day (no capacity of their own).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityCellDto"
+            }
           }
         },
         "required": [
@@ -36386,7 +36889,8 @@
           "today",
           "weekStart",
           "days",
-          "bays"
+          "bays",
+          "unassigned"
         ]
       },
       "RegisterIntakeDto": {
@@ -36410,6 +36914,9 @@
           "customerId": {
             "type": "string"
           },
+          "createNewCustomer": {
+            "type": "boolean"
+          },
           "firstName": {
             "type": "string"
           },
@@ -36421,6 +36928,9 @@
           },
           "phone": {
             "type": "string"
+          },
+          "confirmOwnerChange": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -37471,6 +37981,10 @@
           "blockOverrideReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           }
         },
         "required": [
@@ -37620,6 +38134,10 @@
           },
           "qty": {
             "type": "number"
+          },
+          "pickedQty": {
+            "type": "number",
+            "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
           },
           "unitPrice": {
             "type": "number"
@@ -38196,6 +38714,10 @@
           "expectedSiteId": {
             "type": "string",
             "format": "uuid"
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           }
         }
       },
@@ -38372,6 +38894,44 @@
           "lineItemsVersion"
         ]
       },
+      "WorkshopPickAvailabilityLineDto": {
+        "type": "object",
+        "properties": {
+          "workshopTaskLineItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remaining": {
+            "type": "string",
+            "example": "2",
+            "description": "Quantity still to be picked."
+          },
+          "shortage": {
+            "type": "string",
+            "example": "1",
+            "description": "Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered."
+          }
+        },
+        "required": [
+          "workshopTaskLineItemId",
+          "remaining",
+          "shortage"
+        ]
+      },
+      "WorkshopPickAvailabilityResponseDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPickAvailabilityLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
       "PickWorkshopPartsLineDto": {
         "type": "object",
         "properties": {
@@ -38508,6 +39068,11 @@
             "format": "uuid",
             "nullable": true,
             "description": "Warranty claim of the order this task belongs to."
+          },
+          "estimateOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
           }
         }
       },
@@ -38643,6 +39208,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stock item of a new PART line (from the line search). Omit for a free-text part."
+          },
           "standardAw": {
             "type": "number",
             "minimum": 0
@@ -38739,6 +39309,9 @@
             "type": "string",
             "nullable": true
           },
+          "mechanic_inactive": {
+            "type": "boolean"
+          },
           "period": {
             "type": "string"
           },
@@ -38780,6 +39353,7 @@
           "key",
           "mechanic_id",
           "mechanic_name",
+          "mechanic_inactive",
           "period",
           "available_hours",
           "clocked_hours",
@@ -38804,6 +39378,11 @@
             "type": "string",
             "format": "date"
           },
+          "effective_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day counted for available hours: min(to, today in the site time zone). Earlier than from when the whole range is in the future."
+          },
           "timezone": {
             "type": "string"
           },
@@ -38822,6 +39401,7 @@
         "required": [
           "from",
           "to",
+          "effective_to",
           "timezone",
           "groupBy",
           "unassigned_mechanic_count"
@@ -41254,7 +41834,8 @@
             ]
           },
           "dailyRateCents": {
-            "type": "object"
+            "type": "number",
+            "nullable": true
           },
           "insuranceNote": {
             "type": "object"
@@ -41394,6 +41975,16 @@
             "format": "date-time",
             "type": "string"
           },
+          "feeOutcome": {
+            "type": "string",
+            "enum": [
+              "ATTACHED",
+              "NOT_CHARGED",
+              "NO_ORDER",
+              "ORDER_INVOICED"
+            ],
+            "description": "Set on return: what happened with the loaner cost."
+          },
           "customer": {
             "$ref": "#/components/schemas/LoanerBookingCustomerSummaryDto"
           },
@@ -41518,6 +42109,53 @@
           "driverLicenceChecked"
         ]
       },
+      "LoanerReturnCostPreviewDto": {
+        "type": "object",
+        "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "plannedDays": {
+            "type": "number"
+          },
+          "actualDays": {
+            "type": "number"
+          },
+          "lateDays": {
+            "type": "number"
+          },
+          "suggestedCents": {
+            "type": "number"
+          },
+          "fuelOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderInvoiced": {
+            "type": "boolean"
+          },
+          "splitInvoicingEnabled": {
+            "type": "boolean",
+            "description": "Only with split invoicing can goodwill/warranty be booked as cost bearer."
+          }
+        },
+        "required": [
+          "dailyRateCents",
+          "plannedDays",
+          "actualDays",
+          "lateDays",
+          "suggestedCents",
+          "fuelOut",
+          "workshopOrderId",
+          "orderInvoiced",
+          "splitInvoicingEnabled"
+        ]
+      },
       "ReturnLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -41531,6 +42169,24 @@
           },
           "damageNotesIn": {
             "type": "string"
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "WARRANTY"
+            ],
+            "description": "Who bears the loaner cost (default CUSTOMER)."
+          },
+          "feeCents": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Loaner cost in cents; defaults to the proposal (actual days x daily rate)."
+          },
+          "feeReason": {
+            "type": "string",
+            "description": "Reason; required when the cost differs from the proposal or is not charged to the customer."
           }
         },
         "required": [
@@ -44174,6 +44830,15 @@
             "type": "string",
             "nullable": true,
             "example": "2019 Volkswagen Golf"
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the site that owns the order."
+          },
+          "in_active_site": {
+            "type": "boolean",
+            "description": "False when the order belongs to another site than the active one. Such a proposal can only be approved after switching to that site."
           }
         },
         "required": [
@@ -44183,7 +44848,9 @@
           "customer_id",
           "vehicle_id",
           "vehicle_registration",
-          "vehicle_description"
+          "vehicle_description",
+          "site_name",
+          "in_active_site"
         ]
       },
       "AgentProposalResponseDto": {
@@ -46413,6 +47080,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
+          },
           "supplierPartNumber": {
             "type": "string"
           },
@@ -46444,6 +47117,7 @@
         },
         "required": [
           "id",
+          "catalogItemId",
           "supplierPartNumber",
           "oemNumber",
           "description",
@@ -51101,7 +51775,17 @@
           "unitCost": {
             "type": "string",
             "nullable": true,
-            "description": "Catalog cost price; values the difference."
+            "description": "Unit value the difference is booked at (posted: was booked at); null without a valuation basis."
+          },
+          "unitCostSource": {
+            "type": "string",
+            "enum": [
+              "AVG",
+              "LAST_EK",
+              "MANUAL"
+            ],
+            "nullable": true,
+            "description": "Source of unitCost: average cost (AVG) or last EK (LAST_EK)."
           },
           "addedOnScanner": {
             "type": "boolean"
@@ -51109,6 +51793,16 @@
           "countedQty": {
             "type": "string",
             "nullable": true
+          },
+          "onHandAtCount": {
+            "type": "string",
+            "nullable": true,
+            "description": "On-hand when the latest entry was counted (completed or posted counts)."
+          },
+          "bookingDifference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Difference posting books (completed) or booked (posted): counted minus on-hand at count."
           },
           "entries": {
             "type": "array",
@@ -51330,6 +52024,33 @@
           "quantity"
         ]
       },
+      "CompleteInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "uncountedAsZero": {
+            "type": "boolean",
+            "default": false,
+            "description": "Decide that lines nobody counted are recorded as 0; without it, completing a count with uncounted lines is refused."
+          }
+        }
+      },
+      "InventoryCountPostingPreviewDto": {
+        "type": "object",
+        "properties": {
+          "positionCount": {
+            "type": "number",
+            "description": "Lines posting would book an adjustment for."
+          },
+          "totalValue": {
+            "type": "string",
+            "description": "Value of those differences at cost price."
+          }
+        },
+        "required": [
+          "positionCount",
+          "totalValue"
+        ]
+      },
       "PlatformTenantResponseDto": {
         "type": "object",
         "properties": {
@@ -51459,7 +52180,7 @@
           "role"
         ]
       },
-      "TenantMemberResponseDto": {
+      "TenantMemberInviteResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -51495,6 +52216,15 @@
           "isActive": {
             "type": "boolean"
           },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -51502,6 +52232,15 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "inviteLink": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link to set the password; null when none could be created."
+          },
+          "emailSent": {
+            "type": "boolean",
+            "description": "True when the invitation e-mail was sent."
           }
         },
         "required": [
@@ -51511,8 +52250,11 @@
           "email",
           "role",
           "isActive",
+          "invitationStatus",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "inviteLink",
+          "emailSent"
         ]
       },
       "UpdatePlatformTenantDto": {
@@ -51646,6 +52388,72 @@
         },
         "required": [
           "level"
+        ]
+      },
+      "TenantMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invitationStatus": {
+            "type": "string",
+            "enum": [
+              "INVITED",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "INVITED until the first sign-in; null when the status is unknown."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "invitationStatus",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "TenantMembersListMetaDto": {
@@ -53967,6 +54775,14 @@
               }
             ]
           },
+          "recordedEvaluation": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TyreEvaluationResponseDto"
+            },
+            "description": "Detail only, set without measurement: evaluation of the stored tread depths per wheel position (FL, FR, RL, RR) with the same rules as a measurement."
+          },
           "nextWorkshopOrder": {
             "nullable": true,
             "description": "Due-for-swap list only: earliest open scheduled order of the same vehicle and site.",
@@ -55819,7 +56635,7 @@
         "properties": {
           "customerId": {
             "type": "string",
-            "description": "Existing customer; matched by email or created when omitted."
+            "description": "Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created."
           },
           "vehicleId": {
             "type": "string",
@@ -57138,6 +57954,13 @@
               "type": "string"
             }
           },
+          "unknownEventTypes": {
+            "description": "Stored event type filters that match no known event type. Such an endpoint never receives them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -57191,6 +58014,7 @@
           "name",
           "url",
           "eventTypes",
+          "unknownEventTypes",
           "enabled",
           "status",
           "previousSecretActive",
@@ -57230,7 +58054,7 @@
             "description": "HTTPS URL on port 443. Private and local targets are refused."
           },
           "eventTypes": {
-            "description": "Event type filters. Empty or omitted means all events.",
+            "description": "Event type filters from `GET /webhook-event-types` (wildcards only over known types). Empty or omitted means all events. Unknown types are refused with `WEBHOOK_EVENT_TYPE_UNKNOWN`.",
             "type": "array",
             "items": {
               "type": "string"
@@ -57256,6 +58080,13 @@
             "type": "string"
           },
           "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unknownEventTypes": {
+            "description": "Stored event type filters that match no known event type. Such an endpoint never receives them.",
             "type": "array",
             "items": {
               "type": "string"
@@ -57318,6 +58149,7 @@
           "name",
           "url",
           "eventTypes",
+          "unknownEventTypes",
           "enabled",
           "status",
           "previousSecretActive",
@@ -57483,6 +58315,32 @@
           "requeued",
           "alreadyDelivered",
           "nextFromSequence"
+        ]
+      },
+      "WebhookEventTypeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "workshop_order.ready.v1"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "WebhookEventTypeListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEventTypeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "PublicAddressDto": {

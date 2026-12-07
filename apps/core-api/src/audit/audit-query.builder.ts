@@ -3,10 +3,18 @@ import { Prisma, type AuditLog } from '@prisma/client';
 import { redactAuditSecrets } from './audit-redaction.util.js';
 import type { AuditJsonValue } from './audit.types.js';
 import type {
+  AuditSortField,
   QueryAuditLogsDto,
   AuditLogListResponseDto,
   AuditLogResponseDto,
 } from './dto/index.js';
+
+const AUDIT_SORT_COLUMNS = {
+  occurredAt: 'occurred_at',
+  action: 'action',
+  entityType: 'entity_type',
+  entityId: 'entity_id',
+} as const satisfies Record<AuditSortField, string>;
 
 export interface AuditPaginationParams {
   page: number;
@@ -85,8 +93,6 @@ export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
 export class AuditQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
   static readonly DEFAULT_LIMIT = 20;
-  static readonly DEFAULT_ORDER_BY: Prisma.AuditLogOrderByWithRelationInput[] =
-    [{ occurred_at: 'desc' }, { id: 'desc' }];
 
   static resolvePagination(
     page?: number,
@@ -175,14 +181,20 @@ export class AuditQueryBuilder {
 
     const trimmed = search.trim();
     return [
+      { entity_type: { contains: trimmed, mode: 'insensitive' } },
       { entity_id: { contains: trimmed, mode: 'insensitive' } },
       { actor_email: { contains: trimmed, mode: 'insensitive' } },
       { request_id: { contains: trimmed, mode: 'insensitive' } },
     ];
   }
 
-  static buildOrderBy(): Prisma.AuditLogOrderByWithRelationInput[] {
-    return this.DEFAULT_ORDER_BY;
+  static buildOrderBy(
+    query: Pick<QueryAuditLogsDto, 'sortField' | 'sortDirection'> = {},
+  ): Prisma.AuditLogOrderByWithRelationInput[] {
+    const direction = query.sortDirection ?? 'desc';
+    const column = AUDIT_SORT_COLUMNS[query.sortField ?? 'occurredAt'];
+    // Stable tie-break so pages never repeat or skip rows.
+    return [{ [column]: direction }, { id: direction }];
   }
 
   static mapRecordToDto(record: AuditLog): AuditLogResponseDto {

@@ -12,6 +12,7 @@ import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
+import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopInvoiceService } from './workshop-invoice.service.js';
@@ -19,6 +20,7 @@ import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
@@ -45,6 +47,7 @@ describe('WorkshopOrdersController', () => {
         { provide: WorkshopInvoiceService, useValue: {} },
         { provide: EffectiveCapabilitiesService, useValue: {} },
         { provide: WorkshopOrderListService, useValue: {} },
+        { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();
 
@@ -303,6 +306,7 @@ describe('WorkshopHolidayController', () => {
       controllers: [WorkshopHolidayController],
       providers: [
         { provide: WorkshopHolidayService, useValue: mockHolidayService },
+        { provide: WorkshopCalendarImpactService, useValue: {} },
       ],
     }).compile();
 
@@ -375,6 +379,7 @@ describe('WorkshopPlannerController', () => {
   let controller: WorkshopPlannerController;
   const mockPlannerService = {
     getPlanner: jest.fn(),
+    findNextSlots: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -383,7 +388,10 @@ describe('WorkshopPlannerController', () => {
       providers: [
         { provide: WorkshopPlannerService, useValue: mockPlannerService },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(WorkshopPlannerController);
     jest.clearAllMocks();
@@ -393,5 +401,13 @@ describe('WorkshopPlannerController', () => {
     mockPlannerService.getPlanner.mockResolvedValue({ grid: [] });
     await controller.getPlanner({} as any);
     expect(mockPlannerService.getPlanner).toHaveBeenCalled();
+  });
+
+  it('delegates listNextSlots', async () => {
+    mockPlannerService.findNextSlots.mockResolvedValue({ slots: [] });
+    await controller.listNextSlots({ durationMinutes: 180 });
+    expect(mockPlannerService.findNextSlots).toHaveBeenCalledWith({
+      durationMinutes: 180,
+    });
   });
 });
