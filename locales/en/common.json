@@ -139,6 +139,8 @@
     },
     "openSourceTitle": "Open source table with saved filters",
     "removeWidgetAria": "Remove widget {{name}}",
+    "widgetRemoved": "Widget removed",
+    "undoRemoveWidget": "Undo",
     "loadingWidget": "Loading widget…",
     "loadWidgetFailed": "Unable to load widget data.",
     "cardLoadFailed": "Could not be loaded",

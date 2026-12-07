@@ -31,6 +31,7 @@ vi.mock('./DashboardWidgetsProvider', () => ({
   useDashboardWidgets: () => ({
     widgets: mocks.widgets,
     removeWidget: vi.fn(),
+    restoreWidget: vi.fn(),
     addWidget: mocks.addWidget,
     storageKey: 'acp:dashboard-widgets:test',
   }),

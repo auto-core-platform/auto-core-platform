@@ -21,6 +21,7 @@ import {
   type WidgetRowsResult,
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
+import { useRemoveWidgetWithUndo } from '@/features/dashboard-widgets/use-remove-widget-with-undo'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
@@ -144,7 +145,8 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
   const { t } = useTranslation('common')
   const { t: tw } = useTranslation('workshop')
   const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
-  const { widgets, removeWidget, addWidget, storageKey } = useDashboardWidgets()
+  const { widgets, addWidget, storageKey } = useDashboardWidgets()
+  const removeWidget = useRemoveWidgetWithUndo()
   const access = useAccess()
   const markerKey = defaultsMarkerKey(storageKey)
   const [defaultsPending] = useState(() => window.localStorage.getItem(markerKey) === null)
