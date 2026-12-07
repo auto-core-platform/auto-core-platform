@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerBooking } from '@/test/planner-booking.fixture'
+import deWorkshop from '../../../../../../locales/de/workshop.json'
 import { PlannerWeekGrid } from './PlannerWeekGrid'
 
 function renderWeek(bookings: PlannerBooking[]) {
@@ -110,5 +111,39 @@ describe('PlannerWeekGrid', () => {
     expect(inactiveButton).toBeDisabled()
     const activeCell = screen.getByTestId('planner-week-slot-bay-2__2026-08-21')
     expect(within(activeCell).getByRole('button')).toBeEnabled()
+  })
+
+  it('marks a booking on a closed holiday as a conflict, but not on an open day (AUT-2137)', () => {
+    const now = new Date('2026-08-01T00:00:00.000Z')
+    const props = {
+      bays: [{ id: 'bay-2', name: 'Bay 2' }],
+      timezone: 'Europe/Vienna',
+      openings: [{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }],
+      bookings: [plannerBooking('0001', '08:00', '09:30')],
+      onDayClick: () => undefined,
+      onShowDay: () => undefined,
+      now,
+    }
+    const { rerender } = render(
+      <MemoryRouter>
+        <PlannerWeekGrid
+          {...props}
+          dates={['2026-08-21']}
+          holidays={[{ date: '2026-08-21', name: 'Betriebsversammlung', isClosed: true }]}
+        />
+      </MemoryRouter>,
+    )
+    const closedCard = screen.getByTestId('planner-booking-0001')
+    expect({
+      conflict: closedCard.dataset.conflict,
+      label: within(closedCard).queryByTestId('planner-booking-conflict')?.textContent,
+    }).toEqual({ conflict: 'true', label: deWorkshop.planner.grid.conflict })
+
+    rerender(
+      <MemoryRouter>
+        <PlannerWeekGrid {...props} dates={['2026-08-21']} holidays={[]} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('planner-booking-0001').dataset.conflict).toBeUndefined()
   })
 })

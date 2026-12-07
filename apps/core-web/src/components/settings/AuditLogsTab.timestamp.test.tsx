@@ -32,7 +32,13 @@ vi.mock('@/api/audit', () => ({
       meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
     },
     isLoading: false,
+    isError: false,
+    refetch: () => undefined,
   }),
+}))
+
+vi.mock('@/api/tenant-members', () => ({
+  useTenantMembers: () => ({ data: { data: [] } }),
 }))
 
 vi.mock('@/api/workshop', () => ({

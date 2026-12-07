@@ -454,7 +454,8 @@
       "affected_other": "{{count}} orders affected",
       "filterAffected": "Affected only",
       "filterAll": "Show all",
-      "awayRegion": "Absences"
+      "awayRegion": "Absences",
+      "conflict": "Outside hours"
     },
     "page": {
       "title": "Workshop Planner",

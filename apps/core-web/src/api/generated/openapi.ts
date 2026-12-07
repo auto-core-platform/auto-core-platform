@@ -2338,6 +2338,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_previewCalendarImpact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/import": {
         parameters: {
             query?: never;
@@ -10859,6 +10875,52 @@ export interface components {
             openTime?: string;
             closeTime?: string;
         };
+        CalendarImpactHolidayDto: {
+            /**
+             * Format: uuid
+             * @description Existing holiday that this change replaces.
+             */
+            holidayId?: string;
+            /** @example 2026-12-07 */
+            observedOn: string;
+            repeatsAnnually?: boolean;
+            isClosed?: boolean;
+            /** @example 08:00 */
+            openTime?: string;
+            /** @example 12:00 */
+            closeTime?: string;
+        };
+        WorkshopOpeningHourDto: {
+            weekday: number;
+            isClosed: boolean;
+            /** @example 07:30 */
+            openTime: string;
+            /** @example 17:00 */
+            closeTime: string;
+        };
+        CalendarImpactRequestDto: {
+            holiday?: components["schemas"]["CalendarImpactHolidayDto"];
+            openingHours?: components["schemas"]["WorkshopOpeningHourDto"][];
+        };
+        /** @enum {string} */
+        CalendarImpactConflictReason: "CLOSED" | "OUTSIDE_HOURS";
+        CalendarImpactConflictDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @example WO-2026-0010 */
+            orderNumber: string;
+            customerName?: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string;
+            /** Format: date-time */
+            scheduledEndAt: string;
+            reason: components["schemas"]["CalendarImpactConflictReason"];
+        };
+        CalendarImpactResponseDto: {
+            /** @description Number of affected appointments. */
+            total: number;
+            conflicts: components["schemas"]["CalendarImpactConflictDto"][];
+        };
         ImportWorkshopHolidaysDto: {
             /** @example AT */
             countryIsoCode?: string;
@@ -10878,14 +10940,6 @@ export interface components {
             isClosed?: boolean;
             openTime?: string | null;
             closeTime?: string | null;
-        };
-        WorkshopOpeningHourDto: {
-            weekday: number;
-            isClosed: boolean;
-            /** @example 07:30 */
-            openTime: string;
-            /** @example 17:00 */
-            closeTime: string;
         };
         WorkshopSettingsResponseDto: {
             timezone: string;
@@ -15391,8 +15445,13 @@ export interface components {
             locationCode: string;
             /** @description Hidden (null) while a blind count is in progress. */
             expectedQtySnapshot?: string | null;
-            /** @description Catalog cost price; values the difference. */
+            /** @description Unit value the difference is booked at (posted: was booked at); null without a valuation basis. */
             unitCost?: string | null;
+            /**
+             * @description Source of unitCost: average cost (AVG) or last EK (LAST_EK).
+             * @enum {string|null}
+             */
+            unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
             countedQty?: string | null;
             /** @description On-hand when the latest entry was counted (completed or posted counts). */
@@ -18808,8 +18867,12 @@ export interface operations {
                 limit?: number;
                 /** @description Page number */
                 page?: number;
-                /** @description Free-text search across entityId, actorEmail, and requestId */
+                /** @description Free-text search across entityType, entityId, actorEmail, and requestId */
                 search?: string;
+                /** @description Sort direction (default: desc) */
+                sortDirection?: "asc" | "desc";
+                /** @description Sort field (default: occurredAt) */
+                sortField?: "occurredAt" | "action" | "entityType" | "entityId";
                 /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
@@ -22666,6 +22729,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopHolidayDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_previewCalendarImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarImpactRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarImpactResponseDto"];
                 };
             };
         };
