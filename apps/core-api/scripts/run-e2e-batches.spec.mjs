@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildDbUrl, parsePrepareDbArgs } from './prepare-e2e-dbs.mjs';
 import {
   assignBalancedE2eShard,
   buildListTestsArgs,
@@ -141,4 +142,22 @@ test('parseDbUrlsOption parses --db-urls flag and E2E_DATABASE_URLS env', () => 
     ['postgres://b/1', 'postgres://b/2'],
   );
   assert.deepEqual(parseDbUrlsOption([], {}), []);
+});
+
+test('parsePrepareDbArgs parses --count and --prefix options and validates bounds', () => {
+  assert.deepEqual(parsePrepareDbArgs([]), { count: 2, prefix: null });
+  assert.deepEqual(parsePrepareDbArgs(['--count=4', '--prefix=e2e_db']), {
+    count: 4,
+    prefix: 'e2e_db',
+  });
+  assert.throws(() => parsePrepareDbArgs(['--count=0']), RangeError);
+  assert.throws(() => parsePrepareDbArgs(['--count=17']), RangeError);
+  assert.throws(() => parsePrepareDbArgs(['--count=abc']), RangeError);
+});
+
+test('buildDbUrl replaces database pathname cleanly', () => {
+  assert.equal(
+    buildDbUrl('postgresql://postgres:postgres@127.0.0.1:5432/auto_core_test', 'auto_core_test_shard_1'),
+    'postgresql://postgres:postgres@127.0.0.1:5432/auto_core_test_shard_1',
+  );
 });

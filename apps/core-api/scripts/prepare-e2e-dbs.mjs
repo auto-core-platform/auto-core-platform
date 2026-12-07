@@ -11,23 +11,22 @@ export function validateDbIdentifier(name) {
   return name;
 }
 
-export function parsePrepareDbArgs(argv) {
-  let count = 2;
-  let prefix = null;
+function findOptionValue(argv, flagPrefix) {
+  const entry = argv.find((arg) => arg.startsWith(flagPrefix));
+  return entry ? entry.slice(flagPrefix.length) : null;
+}
 
-  for (const arg of argv) {
-    if (arg.startsWith('--count=')) {
-      count = Number(arg.slice('--count='.length));
-    } else if (arg.startsWith('--prefix=')) {
-      prefix = arg.slice('--prefix='.length);
-    }
-  }
-
+function assertValidDbCount(count) {
   if (!Number.isInteger(count) || count < 1 || count > 16) {
     throw new RangeError(`Invalid --count=${count}: expected an integer between 1 and 16.`);
   }
+}
 
-  return { count, prefix };
+export function parsePrepareDbArgs(argv) {
+  const rawCount = findOptionValue(argv, '--count=');
+  const count = rawCount === null ? 2 : Number(rawCount);
+  assertValidDbCount(count);
+  return { count, prefix: findOptionValue(argv, '--prefix=') };
 }
 
 export function buildDbUrl(baseUrl, dbName) {

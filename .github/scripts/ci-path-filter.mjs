@@ -85,6 +85,7 @@ const SHARED_CODE_PREFIXES = [
   'tools/generate-public-error-registry',
   'tools/public-error-registry',
   'tools/sync-error-de-translations',
+  'tools/ci-shard-lib',
   '.github/workflows/e2e-fullstack.yaml',
 ]
 
@@ -127,6 +128,32 @@ function isPureDocsOrAuxiliary(lowerPath) {
   )
 }
 
+const ALL_KEYS = Object.keys(ALL_TRUE_OUTPUTS)
+
+const PATH_RULES = [
+  { match: (p) => p.startsWith('infra/'), enable: ['infra'] },
+  { match: (p) => p === '.dockerignore', enable: ['docker'] },
+  { match: (p) => matchesAny(p, BACKEND_EXACT_OR_PREFIX), enable: ['backend', 'docker', 'api_contract_code'] },
+  { match: (p) => matchesAny(p, FRONTEND_EXACT_OR_PREFIX), enable: ['frontend', 'api_contract_code'] },
+  { match: (p) => matchesAny(p, SHARED_CODE_PREFIXES), enable: ['backend', 'frontend', 'api_contract_code'] },
+  { match: (p) => isPureDocsOrAuxiliary(p), enable: [] },
+  { match: (p) => matchesAny(p, SHARED_ROOT_WITHOUT_INFRA), enable: ['backend', 'frontend', 'docker', 'api_contract_code'] },
+]
+
+function domainsForPath(lowerPath) {
+  const rule = PATH_RULES.find((entry) => entry.match(lowerPath))
+  // Fail closed for build.yaml, .github/actions/*, ci-path-filter*, or unknown root files.
+  return rule ? rule.enable : ALL_KEYS
+}
+
+function applyPathDomains(out, rawPath) {
+  const normalized = normalizeRepoPath(rawPath)
+  if (!normalized) return
+  for (const key of domainsForPath(normalized.toLowerCase())) {
+    out[key] = true
+  }
+}
+
 /**
  * Classifies changed repo-relative paths into CI domain booleans.
  * Fails closed: empty lists or unrecognized files enable all relevant checks.
@@ -148,58 +175,7 @@ export function classifyChangedPaths(paths) {
   }
 
   for (const rawPath of paths) {
-    const normalized = normalizeRepoPath(rawPath)
-    if (!normalized) continue
-    const lower = normalized.toLowerCase()
-
-    if (lower.startsWith('infra/')) {
-      out.infra = true
-      continue
-    }
-
-    if (lower === '.dockerignore') {
-      out.docker = true
-      continue
-    }
-
-    if (matchesAny(lower, BACKEND_EXACT_OR_PREFIX)) {
-      out.backend = true
-      out.docker = true
-      out.api_contract_code = true
-      continue
-    }
-
-    if (matchesAny(lower, FRONTEND_EXACT_OR_PREFIX)) {
-      out.frontend = true
-      out.api_contract_code = true
-      continue
-    }
-
-    if (matchesAny(lower, SHARED_CODE_PREFIXES)) {
-      out.backend = true
-      out.frontend = true
-      out.api_contract_code = true
-      continue
-    }
-
-    if (isPureDocsOrAuxiliary(lower)) {
-      continue
-    }
-
-    if (matchesAny(lower, SHARED_ROOT_WITHOUT_INFRA)) {
-      out.backend = true
-      out.frontend = true
-      out.docker = true
-      out.api_contract_code = true
-      continue
-    }
-
-    // Fail closed for build.yaml, .github/actions/*, ci-path-filter*, or unknown root files.
-    out.backend = true
-    out.frontend = true
-    out.docker = true
-    out.infra = true
-    out.api_contract_code = true
+    applyPathDomains(out, rawPath)
   }
 
   return out
