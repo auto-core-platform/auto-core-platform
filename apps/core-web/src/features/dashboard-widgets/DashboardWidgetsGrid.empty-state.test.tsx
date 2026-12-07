@@ -14,7 +14,7 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   widgets: [] as DashboardWidget[],
-  neverConfigured: false,
+  storageKey: 'acp:dashboard-widgets:test',
   access: null as unknown as Access,
   addWidget: vi.fn(),
 }))
@@ -30,7 +30,7 @@ vi.mock('./DashboardWidgetsProvider', () => ({
     widgets: mocks.widgets,
     removeWidget: vi.fn(),
     addWidget: mocks.addWidget,
-    neverConfigured: mocks.neverConfigured,
+    storageKey: mocks.storageKey,
   }),
 }))
 
@@ -50,7 +50,7 @@ function renderGrid() {
 
 beforeEach(() => {
   mocks.widgets = []
-  mocks.neverConfigured = false
+  window.localStorage.setItem(mocks.storageKey, '[]')
   mocks.access = accessWith('workshop.order.read', 'customer.read')
   mocks.addWidget.mockReset()
 })
@@ -82,7 +82,7 @@ describe('dashboard empty state and role defaults', () => {
   })
 
   it('WHEN the user never configured the dashboard THEN role defaults are put in once the access is known', () => {
-    mocks.neverConfigured = true
+    window.localStorage.removeItem(mocks.storageKey)
     renderGrid()
     const added = mocks.addWidget.mock.calls.map(([widget]) => (widget as DashboardWidget).templateKey)
     // addWidget prepends, so the template order ends up reversed in the call order.
@@ -90,7 +90,7 @@ describe('dashboard empty state and role defaults', () => {
   })
 
   it('WHEN the access is not loaded yet THEN nothing is seeded', () => {
-    mocks.neverConfigured = true
+    window.localStorage.removeItem(mocks.storageKey)
     mocks.access = { ...accessWith(), ready: false }
     renderGrid()
     expect(mocks.addWidget).not.toHaveBeenCalled()

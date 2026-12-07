@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON } from './helpers/de-common'
+import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockListResponse } from './utils/mock-factories'
 
 /**
@@ -49,15 +50,15 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await page.goto('/dashboard')
 
     const grid = page.locator('.dashboard-widgets-grid')
-    await expect(grid.getByText(DE_COMMON.dashboard.templates.workshopToday)).toBeVisible()
-    await expect(grid.getByText(DE_COMMON.dashboard.templates.workshopReady)).toBeVisible()
-    await expect(grid.getByText(DE_COMMON.dashboard.templates.workshopOverdue)).toBeVisible()
+    await expect(grid.getByText(workshopDe.dashboard.templates.workshopToday)).toBeVisible()
+    await expect(grid.getByText(workshopDe.dashboard.templates.workshopReady)).toBeVisible()
+    await expect(grid.getByText(workshopDe.dashboard.templates.workshopOverdue)).toBeVisible()
     await expect(grid.getByText('WA-3')).toBeVisible()
     expect(requested.some((url) => url.searchParams.get('statuses') === 'COMPLETED')).toBe(true)
     expect(requested.some((url) => url.searchParams.get('scheduledFrom') && url.searchParams.get('scheduledBefore'))).toBe(true)
     await attach(page, testInfo, 'dashboard-role-defaults-de-desktop')
 
-    await grid.getByRole('button', { name: DE_COMMON.dashboard.templates.workshopToday, exact: true }).click()
+    await grid.getByRole('button', { name: workshopDe.dashboard.templates.workshopToday, exact: true }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\?.*filter_statuses=SCHEDULED,INTAKE,IN_PROGRESS&filter_scheduled_from=today/)
     await expect.poll(() => requested.some((url) => url.pathname.endsWith('/capped-count') || url.searchParams.get('scheduledFrom') !== null)).toBe(true)
     await attach(page, testInfo, 'dashboard-today-link-filtered-list-de-desktop')
@@ -69,7 +70,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await mockOrders(page, [])
     await page.goto('/dashboard')
 
-    const title = page.locator('.dashboard-widgets-grid').getByRole('button', { name: DE_COMMON.dashboard.templates.workshopToday, exact: true })
+    const title = page.locator('.dashboard-widgets-grid').getByRole('button', { name: workshopDe.dashboard.templates.workshopToday, exact: true })
     await expect(title).toBeVisible()
     expect((await title.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await title.scrollIntoViewIfNeeded()
@@ -87,7 +88,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
     await page.goto('/dashboard')
 
     await expect(page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
-    const add = page.getByRole('button', { name: DE_COMMON.dashboard.addWidget })
+    const add = page.getByRole('button', { name: workshopDe.dashboard.addWidget })
     expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, 'dashboard-empty-state-de-desktop')
 

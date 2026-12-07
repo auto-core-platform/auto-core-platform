@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +24,7 @@ import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/das
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
@@ -140,18 +141,26 @@ function DashboardWidgetCard({
 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
-  const { widgets, removeWidget, addWidget, neverConfigured } = useDashboardWidgets()
+  const { t: tw } = useTranslation('workshop')
+  const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
+  const { widgets, removeWidget, addWidget, storageKey } = useDashboardWidgets()
   const access = useAccess()
+  const [neverConfigured] = useState(() => window.localStorage.getItem(storageKey) === null)
+  const seeded = useRef(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
 
   // First visit: role defaults with live numbers, once the permissions are known.
   useEffect(() => {
-    if (!neverConfigured || !access.ready) return
+    if (!neverConfigured || !access.ready || seeded.current) return
+    seeded.current = true
     // `addWidget` prepends, so the defaults go in reversed to keep the template order.
     defaultWidgetsForAccess(access).reverse().forEach(addWidget)
   }, [neverConfigured, access, addWidget])
+
+  // The default widget titles live in the lazy workshop bundle.
+  if (bundleStatus !== 'ready') return null
 
   if (widgets.length === 0) {
     return (
@@ -163,7 +172,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
               <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
             </div>
             <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={() => setPickerOpen(true)}>
-              {t('dashboard.addWidget')}
+              {tw('dashboard.addWidget')}
             </Button>
           </div>
           <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />

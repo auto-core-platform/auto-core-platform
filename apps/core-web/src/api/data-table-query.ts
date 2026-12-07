@@ -1,6 +1,5 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { clampPageSize } from '@/lib/list-page-size'
-import { resolveRelativeDay } from '@/lib/relative-day'
 
 interface BuildDataTableUrlOptions {
   sortFieldMap?: Record<string, string>
@@ -58,7 +57,7 @@ export function buildDataTableUrl(
     for (const [field, queryName] of Object.entries(options.exactFilterMap)) {
       const value = queryParams.filters.find((f) => f.field === field)?.value
       if (value) {
-        params.append(queryName, resolveRelativeDay(value))
+        params.append(queryName, value)
       }
     }
   }

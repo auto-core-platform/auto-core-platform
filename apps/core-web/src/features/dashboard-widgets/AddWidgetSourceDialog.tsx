@@ -17,6 +17,7 @@ type AddWidgetSourceDialogProps = {
 /** Source picker of the empty dashboard: one tap adds a list widget of that source without leaving the page. */
 export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDialogProps) {
   const { t } = useTranslation('common')
+  const { t: tw } = useTranslation('workshop')
   const access = useAccess()
   const { addWidget } = useDashboardWidgets()
   const choices = DASHBOARD_SOURCE_CHOICES.filter((choice) => can(access, choice.permission))
@@ -25,11 +26,11 @@ export function AddWidgetSourceDialog({ open, onOpenChange }: AddWidgetSourceDia
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('dashboard.pickSourceTitle')}</DialogTitle>
-          <DialogDescription className="sr-only">{t('dashboard.pickSourceDescription')}</DialogDescription>
+          <DialogTitle>{tw('dashboard.pickSourceTitle')}</DialogTitle>
+          <DialogDescription className="sr-only">{tw('dashboard.pickSourceDescription')}</DialogDescription>
         </DialogHeader>
         {choices.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('dashboard.pickSourceEmpty')}</p>
+          <p className="text-sm text-muted-foreground">{tw('dashboard.pickSourceEmpty')}</p>
         ) : (
           <ul className="grid gap-2">
             {choices.map((choice) => {

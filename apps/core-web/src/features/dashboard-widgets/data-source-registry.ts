@@ -1,6 +1,6 @@
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
-import { WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop'
+import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import { isAbortError } from '@/lib/error-utils'
@@ -22,7 +22,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     pathPrefix: '/workshop/orders',
     serverFilterFields: Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP),
     buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/workshop/orders', queryParams, {
+      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(queryParams), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
         searchFallbackFilterFields: [
           'order_number',

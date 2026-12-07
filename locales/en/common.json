@@ -191,17 +191,6 @@
       "year": "Year",
       "vehicle": "Vehicle",
       "dueMonth": "Due month"
-    },
-    "addWidget": "Add widget",
-    "pickSourceTitle": "Add widget",
-    "pickSourceDescription": "Pick a source. Change filters later in the list.",
-    "pickSourceEmpty": "No source available.",
-    "templates": {
-      "workshopToday": "Planned today",
-      "workshopReady": "Ready for pickup",
-      "workshopOverdue": "Overdue",
-      "workshopByStatus": "Orders by status",
-      "purchaseBillsOpen": "Open vendor bills"
     }
   },
   "savedViews": {

@@ -2061,5 +2061,18 @@
   "issueConfirm": {
     "finalNote": "The invoice number is assigned permanently.",
     "recipient": "Recipient"
+  },
+  "dashboard": {
+    "addWidget": "Add widget",
+    "pickSourceTitle": "Add widget",
+    "pickSourceDescription": "Pick a source. Change filters later in the list.",
+    "pickSourceEmpty": "No source available.",
+    "templates": {
+      "workshopToday": "Planned today",
+      "workshopReady": "Ready for pickup",
+      "workshopOverdue": "Overdue",
+      "workshopByStatus": "Orders by status",
+      "purchaseBillsOpen": "Open vendor bills"
+    }
   }
 }

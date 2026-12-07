@@ -453,7 +453,7 @@ async function parseErrorResponse(response: Response, fallbackMessage: string): 
 async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promise<WorkshopOrderResponse> {
   const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
     searchFallbackFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
-    exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
+    exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
   })
 
   const response = await fetchWithAuth(url)
@@ -469,19 +469,10 @@ async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promi
 /** Old links and saved views put the search into these filters; the offset and the cursor list read them alike. */
 export const WORKSHOP_ORDER_SEARCH_FILTER_FIELDS = ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate']
 
-/** Filters the order API applies itself; `scheduled_*` accept `today` / `tomorrow` (dashboard links stay current). */
-export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
-  customer_id: 'customerId',
-  vehicle_id: 'vehicleId',
-  statuses: 'statuses',
-  scheduled_from: 'scheduledFrom',
-  scheduled_before: 'scheduledBefore',
-}
-
 export function useWorkshopOrders(
   queryParams?: DataTableQueryParams,
   /** Order list only: offset fallback under the scope gate (`scopeDigest`) and the offset-latch handoff (ADR-0038). */
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; exactFilterMap?: Record<string, string> },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<WorkshopOrderResponse>({
@@ -492,7 +483,7 @@ export function useWorkshopOrders(
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+        exactFilterMap: options?.exactFilterMap ?? { customer_id: 'customerId', vehicle_id: 'vehicleId' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop orders')

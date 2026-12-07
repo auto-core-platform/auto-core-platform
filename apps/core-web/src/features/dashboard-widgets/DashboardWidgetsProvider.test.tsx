@@ -20,13 +20,13 @@ const input: Omit<DashboardWidget, 'id' | 'createdAt'> = {
 beforeEach(() => window.localStorage.clear())
 
 describe('DashboardWidgetsProvider role defaults', () => {
-  it('WHEN nothing was ever stored THEN the first added widget is stored and ends the never-configured state', () => {
+  it('WHEN nothing was ever stored THEN nothing is written until the first widget is added', () => {
     const { result } = renderHook(() => useDashboardWidgets(), { wrapper })
-    expect(result.current.neverConfigured).toBe(true)
+    expect(result.current.storageKey).toBe(KEY)
+    expect(result.current.widgets).toEqual([])
     expect(window.localStorage.getItem(KEY)).toBeNull()
     act(() => result.current.addWidget(input))
     expect(result.current.widgets).toHaveLength(1)
-    expect(result.current.neverConfigured).toBe(false)
     expect(JSON.parse(window.localStorage.getItem(KEY) ?? '[]')).toHaveLength(1)
   })
 
@@ -37,7 +37,5 @@ describe('DashboardWidgetsProvider role defaults', () => {
     rerender()
     expect(result.current.widgets).toEqual([])
     expect(window.localStorage.getItem(KEY)).toBe('[]')
-    const second = renderHook(() => useDashboardWidgets(), { wrapper })
-    expect(second.result.current.neverConfigured).toBe(false)
   })
 })
