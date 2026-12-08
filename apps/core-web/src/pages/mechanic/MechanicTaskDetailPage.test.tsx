@@ -187,11 +187,92 @@ describe('MechanicTaskDetailPage', () => {
     await changeUiLanguage('en')
     vi.clearAllMocks()
     asMock(mechanicApi.useUploadVoiceNote).mockReturnValue(createMutationMock())
+    asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: [] } })
   })
 
   afterEach(() => {
     vi.useRealTimers()
     cleanup()
+  })
+
+  // ─── AUT-1499: next task on the same vehicle ─────────────────────────────────
+
+  describe('handoff to the next task of the order', () => {
+    const queueItem = (taskId: string, taskTitle: string, overrides: Record<string, unknown> = {}) => ({
+      taskId,
+      taskTitle,
+      taskStatus: 'NOT_STARTED',
+      orderId: ORDER_ID,
+      orderNumber: 'WO-2026-0001',
+      vehicle: baseTask.vehicle,
+      sequence: 2,
+      partLines: [],
+      updatedAt: '2026-04-28T10:00:00.000Z',
+      ...overrides,
+    })
+
+    function setupInProgress(queue: unknown[], startMutateAsync = vi.fn().mockResolvedValue({})) {
+      setupDefaultMocks(makeTask({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
+      asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: queue } })
+      asMock(mechanicApi.useStartTask).mockReturnValue(createMutationMock({ mutateAsync: startMutateAsync }))
+    }
+
+    async function completeTask() {
+      fireEvent.click(screen.getByRole('button', { name: /^Complete$/i }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: /^Yes, complete$/i }))
+    }
+
+    it('lists open tasks of the same order only', () => {
+      setupInProgress([
+        queueItem('s1', 'Sibling open'),
+        queueItem('s2', 'Sibling done', { taskStatus: 'DONE' }),
+        queueItem('o1', 'Other order', { orderId: 'order-2' }),
+      ])
+      renderDetailPage()
+      expect(screen.getByText('More tasks on this vehicle')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /Sibling open/ })).toHaveAttribute('href', '/mechanic/tasks/s1')
+      expect(screen.queryByText('Sibling done')).not.toBeInTheDocument()
+      expect(screen.queryByText('Other order')).not.toBeInTheDocument()
+    })
+
+    it('shows no siblings section when the queue is empty', () => {
+      setupInProgress([])
+      renderDetailPage()
+      expect(screen.queryByText('More tasks on this vehicle')).not.toBeInTheDocument()
+    })
+
+    it('offers the next task with one-tap start after completing', async () => {
+      const startMutateAsync = vi.fn().mockResolvedValue({})
+      setupInProgress([queueItem('s1', 'Inspection §57a')], startMutateAsync)
+      renderDetailPage()
+      await completeTask()
+
+      expect(await screen.findByText('Next task on this vehicle: Inspection §57a')).toBeInTheDocument()
+      expect(screen.queryByText('Queue Page')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Start now' }))
+      await waitFor(() => expect(startMutateAsync).toHaveBeenCalledWith({ taskId: 's1' }))
+    })
+
+    it('says the order is done when it was the last task, and returns to the queue on request', async () => {
+      setupInProgress([])
+      renderDetailPage()
+      await completeTask()
+
+      expect(await screen.findByText('Order done – service advisor informed')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'To queue' }))
+      expect(await screen.findByText('Queue Page')).toBeInTheDocument()
+    })
+
+    it('shows an error toast and stays put when the next task cannot be started', async () => {
+      setupInProgress([queueItem('s1', 'Inspection §57a')], vi.fn().mockRejectedValue(new Error('boom')))
+      renderDetailPage()
+      await completeTask()
+      fireEvent.click(await screen.findByRole('button', { name: 'Start now' }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(screen.queryByText('Queue Page')).not.toBeInTheDocument()
+    })
   })
 
   // ─── Primary action placement (top-right) ────────────────────────────────────

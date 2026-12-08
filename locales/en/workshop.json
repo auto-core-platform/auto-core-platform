@@ -270,6 +270,16 @@
         "title": "Customer Complaint"
       },
       "refreshTask": "Refresh task",
+      "siblings": {
+        "title": "More tasks on this vehicle",
+        "open": "Open"
+      },
+      "handoff": {
+        "next": "Next task on this vehicle: {{title}}",
+        "startNext": "Start now",
+        "toQueue": "To queue",
+        "orderDone": "Order done – service advisor informed"
+      },
       "header": {
         "backAria": "Back to queue",
         "order": "Order {{orderNumber}}",

@@ -270,6 +270,16 @@
         "title": "Kundenanliegen"
       },
       "refreshTask": "Aufgabe aktualisieren",
+      "siblings": {
+        "title": "Weitere Aufgaben an diesem Fahrzeug",
+        "open": "Öffnen"
+      },
+      "handoff": {
+        "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
+        "startNext": "Jetzt starten",
+        "toQueue": "Zur Warteschlange",
+        "orderDone": "Auftrag fertig – Serviceberater informiert"
+      },
       "header": {
         "backAria": "Zurück zur Warteschlange",
         "order": "Auftrag {{orderNumber}}",
