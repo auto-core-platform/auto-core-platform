@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID } from "@/components/global-search/global-search-quick-actions-data"
+import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
 import { BrandCombobox } from "@/components/BrandCombobox"
 import { trimInventoryTextFields } from "@/components/inventory/blank-field-errors"
 import type { CreateInventoryItemInput } from "@/api/inventory"
@@ -21,6 +23,7 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
     const { t } = useTranslation(['inventory', 'common'])
     const [open, setOpen] = React.useState(false)
     const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
+    useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
