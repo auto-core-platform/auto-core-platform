@@ -34,6 +34,7 @@ import {
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
   minutesToHours,
+  splitDateRangeByYear,
   validateDateRange,
   validateLeaveTransition,
 } from './hr-leave.helpers.js';
@@ -516,6 +517,39 @@ export class HrLeaveService {
   }
 
   /**
+   * Charges each year part; parts without workdays are dropped. Throws 400
+   * when no part has chargeable minutes.
+   */
+  private async chargeableParts(
+    tenantId: string,
+    employeeId: string,
+    ranges: ValidatedDateRange[],
+  ): Promise<Array<{ range: ValidatedDateRange; minutesCharged: number }>> {
+    const calendar = await this.workdayService.loadTenantCalendar(tenantId);
+    const parts: Array<{ range: ValidatedDateRange; minutesCharged: number }> =
+      [];
+    for (const range of ranges) {
+      const minutesCharged = await this.workdayService.countChargeableMinutes(
+        tenantId,
+        employeeId,
+        range.startOnStr,
+        range.endOnStr,
+        calendar.timezone,
+        calendar.openingHours,
+        calendar.holidays,
+      );
+      if (minutesCharged > 0) parts.push({ range, minutesCharged });
+    }
+    if (parts.length === 0) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORKDAYS,
+        message: 'Leave range contains zero chargeable minutes',
+      });
+    }
+    return parts;
+  }
+
+  /**
    * Checks that no other BOOKED leave for the employee overlaps with the
    * given range. When excludeId is provided that booking is excluded from
    * the check (used during updates).
@@ -603,54 +637,56 @@ export class HrLeaveService {
       createdByUserId,
     } = input;
 
-    const range = validateDateRange(startOnStr, endOnStr);
+    const ranges = splitDateRangeByYear(startOnStr, endOnStr);
     assertNotBeforeHireDate(hiredOn, startOnStr);
 
-    const minutesCharged = await this.computeChargeableMinutes(
-      tenantId,
-      employeeId,
-      range,
-    );
+    const parts = await this.chargeableParts(tenantId, employeeId, ranges);
 
     const created = await this.prisma.$transaction(async (tx) => {
       await this.lockEmployeeForLeave(tx, tenantId, employeeId);
 
-      await this.assertNoOverlap(tx, tenantId, employeeId, range);
+      const rows = [];
+      for (const { range, minutesCharged } of parts) {
+        await this.assertNoOverlap(tx, tenantId, employeeId, range);
 
-      const balance = await this.getOrUpsertBalance(
-        tx,
-        tenantId,
-        employeeId,
-        range.year,
-        annualLeaveMinutes,
-      );
+        const balance = await this.getOrUpsertBalance(
+          tx,
+          tenantId,
+          employeeId,
+          range.year,
+          annualLeaveMinutes,
+        );
 
-      await this.assertSufficientBalance(
-        tx,
-        tenantId,
-        employeeId,
-        range.year,
-        entitledBalance(balance, hiredOn, range.year),
-        minutesCharged,
-      );
+        await this.assertSufficientBalance(
+          tx,
+          tenantId,
+          employeeId,
+          range.year,
+          entitledBalance(balance, hiredOn, range.year),
+          minutesCharged,
+        );
 
-      return tx.leaveRequest.create({
-        data: {
-          tenant_id: tenantId,
-          employee_id: employeeId,
-          start_on: range.startOnDate,
-          end_on: range.endOnDate,
-          status: LeaveRequestStatus.BOOKED,
-          minutes_charged: minutesCharged,
-          note: note?.trim() || null,
-          created_by_user_id: createdByUserId,
-        },
-        include: {
-          employee: {
-            select: { id: true, name: true, role: true },
-          },
-        },
-      });
+        rows.push(
+          await tx.leaveRequest.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: employeeId,
+              start_on: range.startOnDate,
+              end_on: range.endOnDate,
+              status: LeaveRequestStatus.BOOKED,
+              minutes_charged: minutesCharged,
+              note: note?.trim() || null,
+              created_by_user_id: createdByUserId,
+            },
+            include: {
+              employee: {
+                select: { id: true, name: true, role: true },
+              },
+            },
+          }),
+        );
+      }
+      return rows[0];
     });
 
     return toLeaveRequestDto(created);
