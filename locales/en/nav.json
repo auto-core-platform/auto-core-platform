@@ -145,6 +145,7 @@
       "vehicleSale": "Vehicle sales",
       "invoice": "Invoices",
       "creditNote": "Credit notes",
+      "legacyOpenItem": "Legacy open items",
       "part": "Parts",
       "laborOperation": "Labor operations",
       "vendor": "Vendors",

@@ -130,7 +130,7 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
-function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES') {
+function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO') {
   session.role = role
   return render(
     <MemoryRouter>
@@ -310,11 +310,53 @@ describe('EmployeeTable', () => {
     expect(screen.queryByLabelText(deHr.employees.detailSheet.carryoverAria)).not.toBeInTheDocument()
   })
 
-  it('SALES sees the name as detail link without rename', () => {
+  it('SALES (employee.update) can rename via the pencil', () => {
     renderEmployeeTable('SALES')
+
+    expect(screen.getByRole('button', { name: deHr.employees.rename })).toBeInTheDocument()
+  })
+
+  it('DEMO (read only) sees name, role, language, status and sort order as plain text', () => {
+    renderEmployeeTable('DEMO')
 
     expect(screen.getByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deHr.employees.rename })).not.toBeInTheDocument()
+    const row = screen.getByText('Ada Lovelace').closest('tr') as HTMLElement
+    expect(within(row).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(within(row).getByText(String(employeeFixture.sortOrder))).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: String(employeeFixture.sortOrder) })).not.toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.roles.MECHANIC)).toBeInTheDocument()
+    expect(within(row).queryByRole('button', { name: /Aktiv/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(hireDateAria('Ada Lovelace'))).not.toBeInTheDocument()
+  })
+
+  it('DEMO sees no deactivate action on an active row, SALES does', () => {
+    renderEmployeeTable('DEMO')
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
+    expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()
+    cleanup()
+
+    renderEmployeeTable('SALES')
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
+    expect(screen.getByText(deHr.employees.deactivate)).toBeInTheDocument()
+  })
+
+  it.each([
+    { role: 'DEMO', canDelete: false },
+    { role: 'SALES', canDelete: true },
+    { role: 'ADMIN', canDelete: true },
+  ] as const)('inactive row: $role sees delete = $canDelete', ({ role, canDelete }) => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, isActive: false }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+    renderEmployeeTable(role)
+    fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
+    expect(screen.queryByText(deHr.employees.deletePermanently) !== null).toBe(canDelete)
+    expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (role) => {

@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechaniker",
       "SERVICE_ADVISOR": "Serviceberater",
-      "PARTS_CLERK": "Teileverkauf"
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "languageDefault": "Standard (Zielsprache)",
     "notSet": "Nicht gesetzt",
@@ -269,6 +275,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },
@@ -363,6 +370,7 @@
     "startAria": "{{day}} Beginn",
     "endAria": "{{day}} Ende",
     "breakAria": "{{day}} Pausenminuten",
+    "breakHint": "Über 6 h ohne 30 Min. Pause: {{days}}",
     "toast": {
       "updated": "Arbeitszeitmodell aktualisiert",
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",
