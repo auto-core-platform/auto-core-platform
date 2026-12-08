@@ -68,7 +68,6 @@
     },
     "detailSheet": {
       "title": "Mitarbeiterdetails",
-      "description": "Stammdaten und Urlaubsinformationen.",
       "hireDate": "Eintrittsdatum",
       "leaveAllowance": "Urlaubsanspruch",
       "remaining": "Resturlaub",
@@ -76,12 +75,21 @@
       "allowanceDays": "Urlaubsanspruch (Tage)",
       "allowanceDaysPlaceholder": "z. B. 25",
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
-      "saveAllowance": "Anspruch speichern",
       "carryover": "Übertrag dieses Jahr (Min.)",
       "carryoverAria": "Übertrag dieses Jahr",
-      "saveLeaveBalance": "Urlaubssaldo speichern",
-      "saveMaster": "Speichern",
-      "resetMaster": "Verwerfen"
+      "sections": {
+        "master": "Stammdaten",
+        "schedule": "Arbeitszeit",
+        "leave": "Urlaub",
+        "evidence": "Nachweise"
+      },
+      "unsaved": "Ungespeichert",
+      "saveMaster": "Stammdaten speichern",
+      "saveLeave": "Urlaub speichern",
+      "unsavedTitle": "Änderungen verwerfen?",
+      "unsavedBody": "Ungespeicherte Eingaben gehen verloren.",
+      "keepEditing": "Weiter bearbeiten",
+      "discard": "Verwerfen"
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
@@ -369,7 +377,7 @@
     "saveCorrection": "Korrektur speichern",
     "saving": "Speichern…",
     "newVersion": "Neue Version",
-    "hideNewVersion": "Neue Version ausblenden",
+    "hideNewVersion": "Abbrechen",
     "previousVersions": "Frühere Versionen",
     "fromDate": "Ab {{date}}",
     "loading": "Arbeitszeitmodell wird geladen…",

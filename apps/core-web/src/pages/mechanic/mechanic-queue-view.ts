@@ -43,3 +43,15 @@ export function getMechanicQueueView({
   if (itemCount === 0) return 'empty'
   return 'list'
 }
+
+export type MechanicQueuePartsReadiness = { kind: 'none' } | { kind: 'ready' } | { kind: 'open'; count: number }
+
+/** Cancelled lines are ignored; STAGED/CONSUMED are done; anything else (incl. no status) is still open. */
+export function getMechanicQueuePartsReadiness(item: MechanicQueueItem): MechanicQueuePartsReadiness {
+  const lines = item.partLines.filter((line) => line.partExecutionStatus !== 'CANCELLED')
+  if (lines.length === 0) return { kind: 'none' }
+  const count = lines.filter(
+    (line) => line.partExecutionStatus !== 'STAGED' && line.partExecutionStatus !== 'CONSUMED',
+  ).length
+  return count === 0 ? { kind: 'ready' } : { kind: 'open', count }
+}

@@ -1,7 +1,9 @@
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useCreateInventoryItem, type CreateInventoryItemInput } from '@/api/inventory'
+import { describeAddItemFieldErrors, type AddItemDraft } from '@/components/add-item-form'
 import type { InventoryItem } from '@/api/types'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 
@@ -29,7 +31,8 @@ export function useInventoryPendingCreate(
 ) {
   const { t } = useTranslation('inventory')
   const createItem = useCreateInventoryItem()
-  return useListPendingCreate<CreateInventoryItemInput, InventoryItem>({
+  const [draft, setDraft] = useState<AddItemDraft | null>(null)
+  const pending = useListPendingCreate<CreateInventoryItemInput, InventoryItem>({
     create: createItem.mutateAsync,
     buildRow: buildPendingItem,
     serverRows,
@@ -44,4 +47,14 @@ export function useInventoryPendingCreate(
       void refreshList().catch(() => undefined)
     },
   })
+  /** Reopens the dialog for a failed row with its entries and the refused fields marked. */
+  const edit = useCallback(
+    (localId: string) => {
+      const reopened = pending.reopen(localId)
+      if (reopened) setDraft({ payload: reopened.payload, errors: describeAddItemFieldErrors(reopened.error) })
+    },
+    [pending],
+  )
+  const clearDraft = useCallback(() => setDraft(null), [])
+  return { ...pending, edit, draft, clearDraft }
 }

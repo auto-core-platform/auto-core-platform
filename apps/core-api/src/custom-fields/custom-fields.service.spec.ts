@@ -253,4 +253,75 @@ describe('CustomFieldsService', () => {
       }),
     ).rejects.toThrow(UnprocessableEntityException);
   });
+
+  describe('reorderDefinitions', () => {
+    const ids = [
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222',
+      '33333333-3333-4333-8333-333333333333',
+    ];
+
+    it('sets sort_order 0..n-1 for the complete list and audits once', async () => {
+      const { service, prisma, auditService } = makeMocks('ADMIN');
+      prisma.customFieldDefinition.findMany.mockResolvedValue(
+        ids.map((id) => ({ id })),
+      );
+      const reversed = [...ids].reverse();
+
+      await service.reorderDefinitions({
+        entity: CustomFieldEntity.CUSTOMER,
+        orderedIds: reversed,
+      });
+
+      expect(prisma.customFieldDefinition.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: tenantId, entity: CustomFieldEntity.CUSTOMER },
+        select: { id: true },
+      });
+      expect(prisma.customFieldDefinition.updateMany.mock.calls).toEqual(
+        reversed.map((id, index) => [
+          {
+            where: {
+              id,
+              tenant_id: tenantId,
+              entity: CustomFieldEntity.CUSTOMER,
+            },
+            data: { sort_order: index },
+          },
+        ]),
+      );
+      expect(auditService.recordTenantMutation).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['incomplete list', [ids[0], ids[1]]],
+      ['unknown id', [ids[0], ids[1], '44444444-4444-4444-8444-444444444444']],
+      ['duplicate ids', [ids[0], ids[0], ids[1]]],
+    ])('rejects %s with 422 and writes nothing', async (_name, orderedIds) => {
+      const { service, prisma, auditService } = makeMocks('ADMIN');
+      prisma.customFieldDefinition.findMany.mockResolvedValue(
+        ids.map((id) => ({ id })),
+      );
+
+      await expect(
+        service.reorderDefinitions({
+          entity: CustomFieldEntity.CUSTOMER,
+          orderedIds,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOM_FIELD_REORDER_INVALID' },
+      });
+      expect(prisma.customFieldDefinition.updateMany).not.toHaveBeenCalled();
+      expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+    });
+
+    it.each(['SALES', 'TECH'])('rejects role %s with 403', async (role) => {
+      const { service } = makeMocks(role);
+      await expect(
+        service.reorderDefinitions({
+          entity: CustomFieldEntity.CUSTOMER,
+          orderedIds: ids,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
 });
