@@ -1029,6 +1029,39 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(page).toHaveURL('/inventory');
   });
 
+  test('AUT-1456: WHEN the ledger is opened on a 768px tablet THEN quantity is visible without horizontal scroll', async ({ page }, testInfo) => {
+    const uuid = '3f2a9c1e-7b4d-4e86-9a15-c0d2e8b6f471';
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ ...transactions[0], reference_id: uuid }]),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
+
+    const list = page.getByTestId('inventory-ledger-mobile-list');
+    await expect(list).toBeVisible();
+    await expect(page.getByTestId('inventory-ledger-table')).toBeHidden();
+    const qty = list.getByText('+12', { exact: true });
+    await expect(qty).toBeVisible();
+    const box = (await qty.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(768);
+    await expect(list.getByText(uuid)).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut-1456-ledger-tablet-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-966: WHEN a bare item URL has query parameters THEN the ledger preserves them', async ({ page }) => {
     await mockLedger(page);
     await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });
