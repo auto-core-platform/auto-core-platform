@@ -16,6 +16,7 @@ import {
   outstanding,
   type BankInvoice,
 } from './bank-matching.query.js';
+import { loadReferencedInvoices } from './bank-referenced-invoices.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
 
 const SUGGESTION_LIMIT = 3;
@@ -166,7 +167,7 @@ export class BankSuggestionsService {
       this.tenantContext,
       id,
     );
-    if (!allocatable) return { data: [] };
+    if (!allocatable) return { data: [], referencedInvoices: [] };
     const { access, transfer, available } = allocatable;
 
     const evidenceScope = {
@@ -198,7 +199,11 @@ export class BankSuggestionsService {
           : undefined;
     } while (afterId);
 
-    return { data: best };
+    const referencedInvoices = await loadReferencedInvoices(this.prisma, {
+      transfer,
+      siteIds: access.siteIds,
+    });
+    return { data: best, referencedInvoices };
   }
 
   private async rankPage(
