@@ -255,6 +255,7 @@
     "mechanicTask": "Task",
     "login": "Sign in",
     "notFound": "Page not found",
-    "tyrePrepare": "Prepare tyres"
+    "tyrePrepare": "Prepare tyres",
+    "mechanicLeave": "My leave"
   }
 }

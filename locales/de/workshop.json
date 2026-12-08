@@ -240,11 +240,21 @@
       "emptyDescription": "Zugewiesene Arbeiten erscheinen hier.",
       "clockLoadError": "Zeiterfassung konnte nicht geladen werden",
       "punchError": "Stempeln fehlgeschlagen",
+      "runningSection": "Läuft gerade",
+      "runningSince": "Läuft seit {{time}}",
+      "interrupted": "Unterbrochen",
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
       "scheduled": "Geplant: {{date}}",
-      "scanLabel": "Etikett scannen"
+      "scanLabel": "Etikett scannen",
+      "leaveLink": "Mein Urlaub",
+      "parts": {
+        "none": "Keine Teile",
+        "ready": "Teile bereit",
+        "open_one": "{{count}} Teil offen",
+        "open_other": "{{count}} Teile offen"
+      }
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",
@@ -275,8 +285,6 @@
         "order": "Auftrag {{orderNumber}}",
         "start": "Starten",
         "resume": "Fortsetzen",
-        "switchHere": "Hier weitermachen",
-        "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
         "complete": "Abschließen",
         "completeBlocked": "Erst Teile ausgeben lassen"
@@ -363,6 +371,7 @@
       "switch": {
         "title": "Zu dieser Aufgabe wechseln",
         "description": "Wie ist der Status der Aufgabe, die Sie verlassen?",
+        "descriptionRunning": "„{{title}}“ ({{orderNumber}}{{plate}}) läuft seit {{time}}. Wie geht es dort weiter?",
         "retrying": "Keine aktive Aufgabe zum Wechseln — Start wird versucht…",
         "confirm": "Wechsel bestätigen",
         "reasons": {

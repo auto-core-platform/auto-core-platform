@@ -68,7 +68,6 @@
     },
     "detailSheet": {
       "title": "Employee Details",
-      "description": "Review roster and leave information.",
       "hireDate": "Hire date",
       "leaveAllowance": "Leave allowance",
       "remaining": "Remaining",
@@ -76,12 +75,21 @@
       "allowanceDays": "Leave allowance (days)",
       "allowanceDaysPlaceholder": "e.g. 25",
       "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
-      "saveAllowance": "Save allowance",
       "carryover": "Carryover this year (min)",
       "carryoverAria": "Carryover this year",
-      "saveLeaveBalance": "Save leave balance",
-      "saveMaster": "Save",
-      "resetMaster": "Discard"
+      "sections": {
+        "master": "Details",
+        "schedule": "Work schedule",
+        "leave": "Leave",
+        "evidence": "Evidence"
+      },
+      "unsaved": "Unsaved",
+      "saveMaster": "Save details",
+      "saveLeave": "Save leave",
+      "unsavedTitle": "Discard changes?",
+      "unsavedBody": "Unsaved input will be lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
     },
     "validation": {
       "nameRequired": "Employee name is required",
@@ -329,6 +337,17 @@
       "bookFor": "Book leave for {{name}} on {{date}}",
       "cellAria": "{{name}}, {{date}}, status {{status}}",
       "weekdays": {"0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun"}
+    },
+    "mechanic": {
+      "title": "My leave",
+      "back": "Back to queue",
+      "book": "Book leave",
+      "empty": "No bookings yet.",
+      "loadError": "Could not load leave",
+      "retry": "Retry",
+      "cancelled": "Leave cancelled",
+      "bookingsAria": "My leave bookings",
+      "keep": "Keep"
     }
   },
   "mechanicAway": {
@@ -364,7 +383,7 @@
     "saveCorrection": "Save correction",
     "saving": "Saving…",
     "newVersion": "New version",
-    "hideNewVersion": "Hide new version",
+    "hideNewVersion": "Cancel",
     "previousVersions": "Previous versions",
     "fromDate": "From {{date}}",
     "loading": "Loading work schedule…",
