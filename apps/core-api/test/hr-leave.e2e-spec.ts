@@ -203,8 +203,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-12-28',
-          endOn: '2027-01-04',
+          startOn: `${bookingYear}-12-28`,
+          endOn: `${bookingYear + 1}-01-04`,
           note: 'New Year trip',
         })
         .expect(400);
@@ -218,8 +218,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-10-05',
-          endOn: '2026-10-01',
+          startOn: addDays(bookingStart, 4),
+          endOn: bookingStart,
         })
         .expect(400);
 
@@ -232,13 +232,36 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-08-30',
-          endOn: '2026-08-30',
+          startOn: addDays(bookingStart, 6),
+          endOn: addDays(bookingStart, 6),
         })
         .expect(400);
 
       expect(res.body.code).toBe('LEAVE_NO_WORKDAYS');
       expect(res.body.message).toContain('zero chargeable minutes');
+    });
+
+    it('rejects a self-booking that starts before today with 400 LEAVE_START_IN_PAST (AUT-1424)', async () => {
+      const yesterday = addDays(viennaDate(new Date()), -1);
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/me/leave')
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .send({ startOn: yesterday, endOn: yesterday })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_START_IN_PAST');
+    });
+
+    it('OWNER can still back-date a booking through POST /api/hr/me/leave (AUT-1424)', async () => {
+      const yesterday = addDays(viennaDate(new Date()), -1);
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/me/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ startOn: yesterday, endOn: yesterday });
+
+      // 201 on a working day; 400 LEAVE_NO_WORKDAYS on a closed day. Never the past-check.
+      expect([201, 400]).toContain(res.status);
+      expect(res.body.code).not.toBe('LEAVE_START_IN_PAST');
     });
 
     let createdBookingId: string;
