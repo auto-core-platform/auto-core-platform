@@ -1073,7 +1073,7 @@ test.describe('Credit notes UI', () => {
     expect(problems).toEqual([]);
   });
 
-  test('AUT-1350 WHEN a sales user opens a finalized stock credit note THEN no stock hint is shown', async ({ page }) => {
+  test('AUT-1350 WHEN a sales user opens a finalized stock credit note THEN no stock hint is shown', async ({ page }, testInfo) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('e2e-active-role', 'SALES');
     });
@@ -1081,5 +1081,9 @@ test.describe('Credit notes UI', () => {
 
     await expect(page.getByText('Oil Filter')).toBeVisible();
     await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
+    await testInfo.attach('credit-note-no-stock-hint-sales-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });
