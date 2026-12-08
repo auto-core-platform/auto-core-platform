@@ -226,6 +226,7 @@
     "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Eine Verkürzung der gesetzlichen Gewährleistungsfrist setzt einen Verbraucherkauf voraus.",
     "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",
     "GUARDED_REQUEST_INVALID": "Die geschützte Preisänderung ist ungültig.",
+    "HR_ATTENDANCE_INVALID_TRANSITION": "{{employeeName}}: Der Stempelstatus hat sich geändert. Der aktuelle Status wird angezeigt.",
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": "Es gibt bereits eine spätere Stempelung. Bitte informieren Sie Ihre Vorgesetzten.",
     "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
     "HTTP_400": "Die Anfrage konnte nicht verarbeitet werden.",

@@ -9719,6 +9719,11 @@ export interface components {
              */
             outstanding_amount?: string;
             /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
+            /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
              */
@@ -9791,6 +9796,11 @@ export interface components {
              * @example 70.00
              */
             outstanding_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -10586,6 +10596,11 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
+            /**
+             * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
+             * @example 161.40
+             */
+            customerCredit?: string;
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;

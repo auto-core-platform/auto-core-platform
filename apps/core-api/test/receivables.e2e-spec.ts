@@ -230,6 +230,46 @@ describe('Receivables API (e2e)', () => {
     });
   });
 
+  it('AUT-1349 reports customer credit of a paid, fully credited invoice only for the customer filter, tenant-scoped and 403 without permission', async () => {
+    const creditCustomer = await prisma.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Guthaben',
+        last_name: 'Kunde',
+      },
+    });
+    const paid = await createInvoice({
+      gross: 161.4,
+      number: 'RE-RCV-CREDIT',
+      customerId: creditCustomer.id,
+    });
+    await pay(paid.id, 161.4);
+    await creditNote(paid.id, 161.4, CreditNoteStatus.FINALIZED);
+    const draftOnly = await createInvoice({
+      gross: 50,
+      number: 'RE-RCV-CREDIT-DRAFT',
+      customerId: creditCustomer.id,
+    });
+    await pay(draftOnly.id, 50);
+    await creditNote(draftOnly.id, 50, CreditNoteStatus.DRAFT);
+
+    const summary = (auth: string, customerId: string) =>
+      get('/summary', { customerId }, auth);
+    const withCustomer = await summary(admin, creditCustomer.id).expect(200);
+    expect(withCustomer.body.customerCredit).toBe('161.40');
+    const withoutCustomer = await get('/summary').expect(200);
+    expect(withoutCustomer.body).not.toHaveProperty('customerCredit');
+    // The accounting member has no site membership in the fixture: the credit is limited to the caller's sites.
+    const accountingView = await summary(accounting, creditCustomer.id).expect(
+      200,
+    );
+    expect(accountingView.body.customerCredit).toBe('0.00');
+    expect((await summary(sales, creditCustomer.id)).status).toBe(403);
+    const otherTenant = await summary(otherAdmin, creditCustomer.id);
+    expect(otherTenant.body.customerCredit ?? '0.00').toBe('0.00');
+  });
+
   it('lists a FINALIZED invoice (vehicle sale / sales order) and flags pending payments and overpayment', async () => {
     await createInvoice({ status: 'FINALIZED', number: 'RE-RCV-FIN' });
     const pending = await createInvoice({ number: 'RE-RCV-PENDING' });
