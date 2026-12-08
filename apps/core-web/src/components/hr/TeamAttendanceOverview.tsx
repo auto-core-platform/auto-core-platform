@@ -28,6 +28,7 @@ type TeamAttendanceOverviewProps = {
   employeeNames: ReadonlyMap<string, string>
   events: readonly AttendanceEvent[]
   isLoading: boolean
+  hasError: boolean
   selectedEmployeeId: string
   onSelectEmployee: (employeeId: string) => void
 }
@@ -141,6 +142,7 @@ export function TeamAttendanceOverview({
   employeeNames,
   events,
   isLoading,
+  hasError,
   selectedEmployeeId,
   onSelectEmployee,
 }: TeamAttendanceOverviewProps) {
@@ -158,6 +160,9 @@ export function TeamAttendanceOverview({
     [day, employees, events, leave, nowMs, today],
   )
   const visibleRows = rows.filter((row) => matchesFilter(row, filter))
+
+  // The alert above explains the failure; rows built from no data would invent "not clocked in".
+  if (hasError) return null
 
   return (
     <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>

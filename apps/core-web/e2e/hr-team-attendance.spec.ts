@@ -61,7 +61,7 @@ async function open(page: Page) {
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 }
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
@@ -128,6 +128,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 
       const alert = page.getByRole('alert').filter({ hasText: 'Anwesenheit nicht verfügbar' })
       await alert.scrollIntoViewIfNeeded()
       await expect(alert).toBeVisible()
+      await expect(page.getByTestId(/^team-attendance-row-/)).toHaveCount(0)
       await attach(page, testInfo, `team-attendance-error-de-${w}`)
     })
   })

@@ -329,6 +329,7 @@ function ManagerAttendanceSection({
         employeeNames={employeeNames}
         events={attendanceEvents}
         isLoading={isAttendanceLoading}
+        hasError={Boolean(attendanceError)}
         selectedEmployeeId={selectedEmployeeId}
         onSelectEmployee={onSelectEmployee}
       />
