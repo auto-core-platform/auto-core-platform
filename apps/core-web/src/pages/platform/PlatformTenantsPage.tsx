@@ -439,7 +439,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       </Dialog>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full sm:max-w-xl'>
+        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>
             <SheetDescription>
@@ -497,12 +497,12 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           ) : null}
           {detailTenant ? (
             <>
+              <PlatformTenantInviteSection tenant={detailTenant} />
               <TenantFeaturesSection
                 tenant={detailTenant}
                 isPending={updateMutation.isPending}
                 onConfirm={handleFeatureChange}
               />
-              <PlatformTenantInviteSection tenant={detailTenant} />
             </>
           ) : null}
         </SheetContent>
