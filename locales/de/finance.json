@@ -561,6 +561,16 @@
     "emptyMatchedDescription": "Bestätigte Zuordnungen erscheinen hier und können bei Bedarf rückgängig gemacht werden.",
     "emptyIgnoredTitle": "Keine ignorierten Bankumsätze",
     "emptyIgnoredDescription": "Ignorierte Umsätze erscheinen hier.",
+    "ignored": {
+      "filterLabel": "Art",
+      "credits": "Gutschriften",
+      "debits": "Abbuchungen",
+      "reason": "Grund",
+      "by": "Von",
+      "at": "Am",
+      "debitNote": "Abbuchung – wird nicht abgeglichen",
+      "noReason": "Kein Grund erfasst"
+    },
     "filters": {
       "unmatched": "Offen",
       "matched": "Zugeordnet",

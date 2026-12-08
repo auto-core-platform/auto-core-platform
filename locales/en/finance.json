@@ -561,6 +561,16 @@
     "emptyMatchedDescription": "Confirmed allocations appear here and can be undone if needed.",
     "emptyIgnoredTitle": "No ignored bank transactions",
     "emptyIgnoredDescription": "Ignored transactions appear here.",
+    "ignored": {
+      "filterLabel": "Type",
+      "credits": "Credits",
+      "debits": "Debits",
+      "reason": "Reason",
+      "by": "By",
+      "at": "On",
+      "debitNote": "Debit – not reconciled",
+      "noReason": "No reason recorded"
+    },
     "filters": {
       "unmatched": "Open",
       "matched": "Matched",
