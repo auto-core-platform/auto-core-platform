@@ -158,6 +158,10 @@ for (const viewport of [
       const warning = dialog.getByTestId('platform-tenant-similar-warning')
       await expect(warning).toBeVisible()
       await expect(warning.getByRole('button', { name: /Autohaus Gruber GmbH \(autohaus-gruber,/ })).toBeVisible()
+      const link = warning.getByRole('button', { name: /angelegt am 01\.12\.2026\)/ })
+      await expect(link).toBeVisible()
+      const [linkBox, dialogBox] = [await link.boundingBox(), await dialog.boundingBox()]
+      expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width)
       await testInfo.attach(`platform-tenant-similar-warning-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

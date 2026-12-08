@@ -7,6 +7,7 @@ const LEGAL_FORMS = new Set(['gmbh', 'ag', 'kg', 'ug', 'ohg', 'gbr', 'mbh', 'ek'
 /** Name without legal form, case, diacritics and punctuation, so "Autohaus Gruber GmbH" equals "autohaus gruber". */
 function normalizeTenantName(name: string) {
   const words = name
+    .replace(/ß/g, 'ss')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
@@ -17,7 +18,7 @@ function normalizeTenantName(name: string) {
   return words.join(' ')
 }
 
-function findSimilarTenants(tenants: PlatformTenant[], name: string) {
+export function findSimilarTenants(tenants: PlatformTenant[], name: string) {
   const wanted = normalizeTenantName(name)
   if (!wanted) return []
   return tenants.filter((tenant) => normalizeTenantName(tenant.name) === wanted)

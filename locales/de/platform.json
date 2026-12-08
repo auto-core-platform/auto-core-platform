@@ -13,7 +13,6 @@
     },
     "createDialog": {
       "title": "Mandant anlegen",
-      "description": "Legt den Mandanten und die Standard-Finanzeinstellungen an.",
       "slugPlaceholder": "north-branch",
       "submit": "Mandant anlegen",
       "adminEmail": "Erster Admin (E-Mail, optional)"

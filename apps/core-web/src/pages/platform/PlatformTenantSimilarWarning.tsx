@@ -16,7 +16,7 @@ export function PlatformTenantSimilarWarning({ similar, isPending, onOpenTenant,
   const { t } = useTranslation('platform')
 
   return (
-    <div role='alert' data-testid='platform-tenant-similar-warning' className='space-y-3 rounded-md border border-border bg-muted/50 px-3 py-3 text-sm'>
+    <div role='alert' data-testid='platform-tenant-similar-warning' className='min-w-0 space-y-3 rounded-md border border-border bg-muted/50 px-3 py-3 text-sm'>
       <p className='font-medium'>{t('tenants.similar.title')}</p>
       <ul className='space-y-1'>
         {similar.map((tenant) => (
@@ -24,7 +24,7 @@ export function PlatformTenantSimilarWarning({ similar, isPending, onOpenTenant,
             <Button
               type='button'
               variant='link'
-              className='h-auto min-h-11 p-0 text-left sm:min-h-0'
+              className='h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left sm:min-h-0'
               onClick={() => onOpenTenant(tenant)}
             >
               {t('tenants.similar.item', {

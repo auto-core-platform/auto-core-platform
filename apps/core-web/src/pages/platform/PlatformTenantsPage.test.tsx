@@ -123,47 +123,6 @@ describe('PlatformTenantsPage', () => {
     expect(createMutateAsync.mock.calls[0][0]).not.toHaveProperty('plan')
   })
 
-  it('warns about a similar tenant name; cancel does not create, confirm creates', async () => {
-    vi.mocked(useAuthSession).mockReturnValue({
-      data: { platformRole: 'SUPER_ADMIN' },
-      isLoading: false,
-    } as ReturnType<typeof useAuthSession>)
-    createMutateAsync.mockClear()
-    createMutateAsync.mockResolvedValue(platformTenantsResult.data.data[0])
-
-    render(
-      <MemoryRouter initialEntries={['/platform/tenants']}>
-        <Routes>
-          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.createButton }))
-    const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.name), {
-      target: { value: 'north branch GmbH' },
-    })
-    fireEvent.change(within(dialog).getByLabelText(dePlatform.tenants.form.slug), {
-      target: { value: 'north-branch-2' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
-
-    expect(within(dialog).getByTestId('platform-tenant-similar-warning')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: /North Branch \(north-branch,/ })).toBeInTheDocument()
-    expect(createMutateAsync).not.toHaveBeenCalled()
-
-    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.similar.cancel }))
-    expect(within(dialog).queryByTestId('platform-tenant-similar-warning')).not.toBeInTheDocument()
-    expect(createMutateAsync).not.toHaveBeenCalled()
-
-    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
-    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.similar.confirm }))
-    await waitFor(() =>
-      expect(createMutateAsync).toHaveBeenCalledWith({ name: 'north branch GmbH', slug: 'north-branch-2' }),
-    )
-  })
-
   it('updates tenants without a plan field in the sheet or payload', () => {
     vi.mocked(useAuthSession).mockReturnValue({
       data: { platformRole: 'SUPER_ADMIN' },

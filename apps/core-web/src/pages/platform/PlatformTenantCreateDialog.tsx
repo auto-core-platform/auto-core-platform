@@ -31,9 +31,13 @@ export function PlatformTenantCreateDialog(props: Props) {
   const { t } = useTranslation('platform')
   const { form, onFormChange, isPending, onCreate } = props
   const { similarTenants, clear, confirmThen } = useSimilarTenantGuard(props.tenants, form.name)
+  const create = async () => {
+    await onCreate()
+    clear()
+  }
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    void confirmThen(onCreate)
+    void confirmThen(create)
   }
 
   return (
@@ -83,7 +87,7 @@ export function PlatformTenantCreateDialog(props: Props) {
                 clear()
                 props.onOpenSimilar(tenant)
               }}
-              onConfirm={() => void onCreate()}
+              onConfirm={() => void create()}
               onCancel={clear}
             />
           ) : (
