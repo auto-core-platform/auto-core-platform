@@ -592,6 +592,14 @@
       "public": true,
       "params": []
     },
+    "DASHBOARD_WIDGET_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DASHBOARD_WIDGET_LIMIT": {
+      "public": true,
+      "params": []
+    },
     "DEFAULT_LOCATION_HOLDS_STOCK": {
       "public": true,
       "params": []
@@ -2693,6 +2701,13 @@
       "public": false,
       "params": []
     },
+    "STOCK_ADJUST_COUNT_CONFLICT": {
+      "public": true,
+      "params": [
+        "locationName",
+        "available"
+      ]
+    },
     "STOCK_ADJUST_INSUFFICIENT_ON_HAND": {
       "public": true,
       "params": [
@@ -2725,6 +2740,10 @@
       "params": [
         "max"
       ]
+    },
+    "TENANT_INACTIVE": {
+      "public": true,
+      "params": []
     },
     "TENANT_MEMBER_INVITE_NOT_PENDING": {
       "public": true,

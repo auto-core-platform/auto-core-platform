@@ -8,8 +8,24 @@ import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
 import type { DraftLine } from './stock-transfer-create-parts'
 
+/** Optional start values, e.g. from the item detail: source site and one part with its quantity. */
+export type StockTransferCreatePrefill = {
+  fromSiteId: string
+  part: { id: string; sku: string; name: string }
+  quantity: string
+}
+
+function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: string; lines: DraftLine[] } {
+  if (!prefill) return { fromSiteId: '', lines: [] }
+  const { part, quantity } = prefill
+  return {
+    fromSiteId: prefill.fromSiteId,
+    lines: [{ catalogItemId: part.id, sku: part.sku, name: part.name, requestedQty: quantity }],
+  }
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
-export function useStockTransferCreateForm(open: boolean) {
+export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const { t } = useTranslation(['inventory', 'common'])
   const sessionQuery = useAuthSession()
   const { data: mySites = [] } = useMySites(open)
@@ -22,10 +38,10 @@ export function useStockTransferCreateForm(open: boolean) {
     mySites.map((site) => site.id),
   )
 
-  const [fromSiteId, setFromSiteId] = useState('')
+  const [fromSiteId, setFromSiteId] = useState(() => initialDraft(prefill).fromSiteId)
   const [toSiteId, setToSiteId] = useState(defaultToSiteId)
   const [searchQuery, setSearchQuery] = useState('')
-  const [lines, setLines] = useState<DraftLine[]>([])
+  const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
 
   const showSourceBin = canSuggestSourceBin(fromSiteId, memberSiteIds)
   const { data: locations = [] } = useLocations({ enabled: open && showSourceBin })
@@ -40,10 +56,11 @@ export function useStockTransferCreateForm(open: boolean) {
   }, [open, defaultToSiteId])
 
   const reset = () => {
-    setFromSiteId('')
+    const initial = initialDraft(prefill)
+    setFromSiteId(initial.fromSiteId)
     setToSiteId(defaultToSiteId)
     setSearchQuery('')
-    setLines([])
+    setLines(initial.lines)
   }
 
   const addLine = (item: { id: string; sku: string; name: string }) => {
