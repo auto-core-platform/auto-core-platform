@@ -51410,6 +51410,16 @@
             "nullable": true,
             "description": "The linked User.id for this employee, or null if not linked."
           },
+          "userEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "E-mail of the linked login (same tenant only), or null."
+          },
+          "userDisplayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the linked login, or null when it has none."
+          },
           "motherLanguageCode": {
             "type": "string",
             "nullable": true,
