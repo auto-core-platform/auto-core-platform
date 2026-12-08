@@ -132,15 +132,6 @@ export class CustomerDetailResponseDto {
   @ApiProperty({ type: CustomerHistoryMetaDto })
   workshop_orders_meta!: CustomerHistoryMetaDto;
 
-  @ApiProperty({
-    type: String,
-    required: false,
-    example: '161.40',
-    description:
-      'Open customer credit summed over the customer invoices (paid beyond gross minus finalized credit notes).',
-  })
-  customer_credit_amount?: string;
-
   @ApiProperty({ type: CustomerHistoryMetaDto })
   invoices_meta!: CustomerHistoryMetaDto;
 

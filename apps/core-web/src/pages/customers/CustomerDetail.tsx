@@ -23,7 +23,7 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
-import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
+import { CustomerReceivablesCredit } from '@/components/finance/CustomerCreditNotice'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
 
 export default function CustomerDetail() {
@@ -114,7 +114,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
         }
       />
 
-      <CustomerCreditNotice amount={customer.customer_credit_amount} />
+      <CustomerReceivablesCredit customerId={customer.id} />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         <div className='lg:col-span-1 space-y-6'>

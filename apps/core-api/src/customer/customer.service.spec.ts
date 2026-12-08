@@ -84,7 +84,7 @@ describe('CustomerService', () => {
         }),
     ),
     salesOrder: { count: jest.fn() },
-    invoice: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    invoice: { count: jest.fn() },
     workshopOrder: { count: jest.fn() },
     vehicle: { count: jest.fn() },
     vehiclePurchase: { count: jest.fn() },

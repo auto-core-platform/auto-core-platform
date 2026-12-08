@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next'
+import { useAccess } from '@/access/use-access'
+import { useCustomerReceivablesSummary } from '@/api/receivables'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
 import { InfoHint } from '@/components/ui/info-hint'
+import { canReadReceivables } from '@/lib/receivables-access'
 import { formatCurrency } from '@/lib/utils'
 
 /** Customer credit as a number; absent or non-positive amounts mean no credit. */
@@ -37,4 +40,11 @@ function CustomerCreditNoticeLoaded({ amount, className }: Props) {
       <InfoHint label={t('customerCredit.noteLabel')}>{t('customerCredit.note')}</InfoHint>
     </div>
   )
+}
+
+/** Customer file: the credit comes with the receivables summary, so it needs the receivables permission and the caller's sites. */
+export function CustomerReceivablesCredit({ customerId }: { customerId: string }) {
+  const access = useAccess()
+  const summary = useCustomerReceivablesSummary(customerId, canReadReceivables(access))
+  return <CustomerCreditNotice amount={summary.data?.customerCredit} />
 }

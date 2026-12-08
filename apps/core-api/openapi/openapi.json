@@ -33476,11 +33476,6 @@
           "workshop_orders_meta": {
             "$ref": "#/components/schemas/CustomerHistoryMetaDto"
           },
-          "customer_credit_amount": {
-            "type": "string",
-            "example": "161.40",
-            "description": "Open customer credit summed over the customer invoices (paid beyond gross minus finalized credit notes)."
-          },
           "invoices_meta": {
             "$ref": "#/components/schemas/CustomerHistoryMetaDto"
           },
@@ -34912,6 +34907,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
             }
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites."
           }
         },
         "required": [

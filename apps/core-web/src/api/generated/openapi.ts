@@ -10183,11 +10183,6 @@ export interface components {
             workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             invoices?: components["schemas"]["InvoiceSummaryDto"][];
             workshop_orders_meta: components["schemas"]["CustomerHistoryMetaDto"];
-            /**
-             * @description Open customer credit summed over the customer invoices (paid beyond gross minus finalized credit notes).
-             * @example 161.40
-             */
-            customer_credit_amount?: string;
             invoices_meta: components["schemas"]["CustomerHistoryMetaDto"];
             legacy_restricted_at?: string | null;
             legacy_restricted_reason?: string | null;
@@ -10585,6 +10580,11 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
+            /**
+             * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
+             * @example 161.40
+             */
+            customerCredit?: string;
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
