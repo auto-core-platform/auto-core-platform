@@ -371,20 +371,20 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
 
   it('filters list and count by status, in this site only, and binds the cursor to it', async () => {
     await seedNotes([
-      { reason: 'S draft 1', status: 'DRAFT' },
-      { reason: 'S draft 2', status: 'DRAFT' },
-      { reason: 'S void', status: 'VOID' },
-      { reason: 'S draft elsewhere', status: 'DRAFT', site_id: otherSiteId },
+      { reason: 'Zq draft 1', status: 'DRAFT' },
+      { reason: 'Zq draft 2', status: 'DRAFT' },
+      { reason: 'Zq void', status: 'VOID' },
+      { reason: 'Zq draft elsewhere', status: 'DRAFT', site_id: otherSiteId },
     ]);
-    const drafts = await list({ status: 'DRAFT', search: 'S ' }).expect(200);
+    const drafts = await list({ status: 'DRAFT', search: 'Zq ' }).expect(200);
     expect(
       (drafts.body.data as { reason: string }[])
         .map((row) => row.reason)
         .sort(),
-    ).toEqual(['S draft 1', 'S draft 2']);
-    const counted = await count({ status: 'DRAFT', search: 'S ' }).expect(200);
+    ).toEqual(['Zq draft 1', 'Zq draft 2']);
+    const counted = await count({ status: 'DRAFT', search: 'Zq ' }).expect(200);
     expect(counted.body).toMatchObject({ count: 2, isCapped: false });
-    const voided = await count({ status: 'VOID', search: 'S ' }).expect(200);
+    const voided = await count({ status: 'VOID', search: 'Zq ' }).expect(200);
     expect(voided.body).toMatchObject({ count: 1 });
     await list({ status: 'BOGUS' }).expect(400);
     const first = await list({ limit: '1', status: 'DRAFT' }).expect(200);

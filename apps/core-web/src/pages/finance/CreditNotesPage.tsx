@@ -129,6 +129,7 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.status')} />
         ),
