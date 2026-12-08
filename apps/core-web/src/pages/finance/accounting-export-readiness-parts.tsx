@@ -95,7 +95,7 @@ export function ReadinessFilters({
   const { t } = useTranslation('finance')
 
   return (
-    <div className="grid gap-4 md:grid-cols-5 mb-6">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-6">
       <div className="space-y-1.5">
         <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
         <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
@@ -181,7 +181,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
       : undefined
 
   return (
-    <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid gap-4 md:grid-cols-4 mb-6">
+    <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 mb-6">
       <SummaryCard label={t('accountingExportReadiness.documents')} value={summary?.documentCount} />
       <SummaryCard label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount} tone="positive" />
       <SummaryCard label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount} tone="negative" />
