@@ -556,6 +556,7 @@ describe('EmployeeService', () => {
 
   it('lists open orders of an employee scoped to the tenant', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
+    mockPrisma.site.findMany.mockResolvedValueOnce([{ id: 'site-1' }]);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       { id: 'o1', order_number: 'A-1', status: 'IN_PROGRESS' },
       { id: 'o2', order_number: 'A-2', status: 'INTAKE' },
@@ -567,6 +568,7 @@ describe('EmployeeService', () => {
       expect.objectContaining({
         where: {
           tenant_id: 'tenant-1',
+          site_id: { in: ['site-1'] },
           mechanic_id: 'emp-1',
           status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
         },
@@ -594,6 +596,7 @@ describe('EmployeeService', () => {
       .mockResolvedValueOnce(baseEmployee)
       .mockResolvedValueOnce({ id: 'emp-2' })
       .mockResolvedValueOnce({ ...baseEmployee, is_active: false });
+    mockPrisma.site.findMany.mockResolvedValueOnce([{ id: 'site-1' }]);
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 4 });
 
     await service.update('emp-1', {
@@ -608,6 +611,7 @@ describe('EmployeeService', () => {
     expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
       where: {
         tenant_id: 'tenant-1',
+        site_id: { in: ['site-1'] },
         mechanic_id: 'emp-1',
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
       },

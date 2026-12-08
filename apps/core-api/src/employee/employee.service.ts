@@ -97,9 +97,11 @@ export class EmployeeService {
     if (!employee) {
       throw new NotFoundException(`Employee with ID ${id} not found`);
     }
+    const siteIds = await this.listTenantSiteIds(tenantId);
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
+        site_id: { in: siteIds },
         mechanic_id: id,
         status: { in: [...OPEN_ORDER_STATUSES] },
       },
@@ -241,9 +243,11 @@ export class EmployeeService {
         );
       }
       if (reassignOpenOrdersTo !== undefined) {
+        const siteIds = await this.listTenantSiteIds(tenantId, transaction);
         await transaction.workshopOrder.updateMany({
           where: {
             tenant_id: tenantId,
+            site_id: { in: siteIds },
             mechanic_id: id,
             status: { in: [...OPEN_ORDER_STATUSES] },
           },
@@ -275,6 +279,17 @@ export class EmployeeService {
       throw new NotFoundException(`Employee with ID ${id} not found`);
     }
     return employee;
+  }
+
+  private async listTenantSiteIds(
+    tenantId: string,
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<string[]> {
+    const sites = await db.site.findMany({
+      where: { tenant_id: tenantId },
+      select: { id: true },
+    });
+    return sites.map((site) => site.id);
   }
 
   private async assertReassignTarget(
