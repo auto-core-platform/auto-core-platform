@@ -240,6 +240,9 @@
       "emptyDescription": "Jobs you are assigned appear here.",
       "clockLoadError": "Failed to load attendance clock",
       "punchError": "Failed to punch attendance clock",
+      "runningSection": "Running now",
+      "runningSince": "Running since {{time}}",
+      "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
@@ -255,6 +258,7 @@
         "readyByDateTime": "Ready by {{date}}, {{time}}"
       },
       "scanLabel": "Scan label",
+      "leaveLink": "My leave",
       "parts": {
         "none": "No parts",
         "ready": "Parts ready",
@@ -291,8 +295,6 @@
         "order": "Order {{orderNumber}}",
         "start": "Start",
         "resume": "Resume",
-        "switchHere": "Switch Here",
-        "switchTitle": "Switch from another task to this one",
         "pause": "Pause",
         "complete": "Complete",
         "completeBlocked": "Parts must be issued first"
@@ -340,10 +342,15 @@
       },
       "requestPart": {
         "title": "Request a Part",
-        "itemNo": "Part Number / SKU",
-        "itemNoPlaceholder": "e.g. OIL-FILTER-01",
-        "description": "Description",
-        "descriptionPlaceholder": "e.g. Oil filter — 2.0 TDI",
+        "search": "Part or description",
+        "searchPlaceholder": "e.g. oil filter Continental",
+        "noMatch": "No match. Send free text.",
+        "partNo": "Part no.: {{itemNo}}",
+        "inStock": "in stock",
+        "outOfStock": "out of stock",
+        "quantityDecrease": "Decrease quantity",
+        "quantityIncrease": "Increase quantity",
+        "requiredLegend": "Required",
         "quantity": "Quantity",
         "submit": "Submit Request"
       },
@@ -379,6 +386,7 @@
       "switch": {
         "title": "Switch to This Task",
         "description": "What is the status of the task you are leaving?",
+        "descriptionRunning": "“{{title}}” ({{orderNumber}}{{plate}}) is running since {{time}}. What happens there next?",
         "retrying": "No active task to switch from — trying start instead…",
         "confirm": "Confirm Switch",
         "reasons": {
@@ -406,8 +414,7 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Part number is required.",
-          "descriptionRequired": "Description is required.",
+          "descriptionRequired": "Enter a part or description.",
           "quantityMin": "Quantity must be at least 0.01."
         },
         "toast": {

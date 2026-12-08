@@ -58,6 +58,7 @@ export function MechanicTaskDetailView({
   const lifecycle = useTaskLifecycle({
     taskId: task.taskId,
     refetch,
+    runningTask: task.runningTask,
     cancelPendingSave: diagnostics.cancelPendingSave,
     onCompleted: notesDraft.clear,
   });
@@ -86,10 +87,6 @@ export function MechanicTaskDetailView({
         actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts)}
         actionHandlers={{
           onStart: () => void lifecycle.handleStart(),
-          onOpenSwitch: () => {
-            lifecycle.setSwitchRetrying(false);
-            lifecycle.setSwitchDialogOpen(true);
-          },
           onOpenPause: () => lifecycle.setPauseDialogOpen(true),
           onComplete: () => lifecycle.setCompleteDialogOpen(true),
         }}
@@ -177,6 +174,7 @@ export function MechanicTaskDetailView({
       <SwitchTaskDialog
         open={lifecycle.switchDialogOpen}
         selectedReason={lifecycle.selectedSwitchReason}
+        runningTask={task.runningTask}
         retrying={lifecycle.switchRetrying}
         pending={
           lifecycle.switchTask.isPending || lifecycle.startTask.isPending
@@ -205,12 +203,11 @@ export function MechanicTaskDetailView({
       <RequestPartDialog
         open={partRequest.requestPartOpen}
         partForm={partRequest.partForm}
-        partFormError={partRequest.partFormError}
+        partFormErrors={partRequest.partFormErrors}
         pending={partRequest.requestPart.isPending}
         onOpenChange={partRequest.setRequestPartOpen}
-        onFormChange={(updates) =>
-          partRequest.setPartForm((previous) => ({ ...previous, ...updates }))
-        }
+        taskId={task.taskId}
+        onFormChange={partRequest.updatePartForm}
         onSubmit={() => void partRequest.handleRequestPartSubmit()}
       />
     </div>

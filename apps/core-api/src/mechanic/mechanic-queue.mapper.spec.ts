@@ -4,11 +4,13 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import type { MechanicQueueItemDto } from './dto/mechanic-queue-item.dto.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
   mapToMechanicTaskDetail,
+  sortMechanicQueueItems,
 } from './mechanic-queue.mapper.js';
 
 describe('mechanic-queue.mapper', () => {
@@ -78,6 +80,8 @@ describe('mechanic-queue.mapper', () => {
       scheduledDate: '2026-09-10',
       orderScheduledStartAt: '2026-09-10T08:00:00.000Z',
       orderScheduledEndAt: null,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
       partLines: [
         {
           id: 'li-1',
@@ -136,6 +140,7 @@ describe('mechanic-queue.mapper', () => {
       taskTitle: 'Oil service',
       taskStatus: WorkshopTaskStatus.IN_PROGRESS,
       hasOpenLaborEntry: true,
+      runningTask: null,
       mechanicNotes: 'Done oil filter replacement',
       orderId: 'order-1',
       orderNumber: 'WO-102',
@@ -223,5 +228,84 @@ describe('mechanic-queue.mapper', () => {
       true,
       false,
     ]);
+  });
+
+  describe('sortMechanicQueueItems', () => {
+    const item = (
+      id: string,
+      orderId: string,
+      sequence: number,
+      taskStatus: WorkshopTaskStatus,
+      extra: Partial<MechanicQueueItemDto> = {},
+    ): MechanicQueueItemDto => ({
+      taskId: id,
+      taskTitle: id,
+      taskStatus,
+      orderId,
+      orderNumber: orderId,
+      vehicle: { id: 'v', make: 'Audi', model: 'A4', year: 2020, plate: null },
+      sequence,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
+      partLines: [],
+      updatedAt: new Date('2026-09-10T08:00:00Z'),
+      ...extra,
+    });
+    const ids = (items: MechanicQueueItemDto[]) => items.map((i) => i.taskId);
+
+    const NS = WorkshopTaskStatus.NOT_STARTED;
+    const IP = WorkshopTaskStatus.IN_PROGRESS;
+    const running = {
+      hasOpenLaborEntry: true,
+      laborStartedAt: new Date('2026-09-10T08:12:00Z'),
+    };
+
+    it.each<[string, MechanicQueueItemDto[], string[]]>([
+      [
+        'running task first even if it is sequence 2',
+        [
+          item('a1', 'A', 1, NS),
+          item('b1', 'B', 1, NS),
+          item('a2', 'A', 2, IP, running),
+        ],
+        ['a2', 'a1', 'b1'],
+      ],
+      [
+        'tasks of the same order grouped',
+        [item('a1', 'A', 1, NS), item('b1', 'B', 1, NS), item('a2', 'A', 2, NS)],
+        ['a1', 'a2', 'b1'],
+      ],
+      [
+        'interrupted before open',
+        [
+          item('a1', 'A', 1, NS),
+          item('b1', 'B', 1, IP),
+          item('c1', 'C', 1, WorkshopTaskStatus.WAITING_PARTS),
+        ],
+        ['b1', 'c1', 'a1'],
+      ],
+      [
+        'open orders by planned date, unscheduled last',
+        [
+          item('a1', 'A', 1, NS),
+          item('b1', 'B', 1, NS, { scheduledDate: '2026-09-11' }),
+          item('c1', 'C', 1, NS, { scheduledDate: '2026-09-10' }),
+        ],
+        ['c1', 'b1', 'a1'],
+      ],
+      [
+        'order of the running task stays together before interrupted orders (seed)',
+        [
+          item('wo3-1', 'WO3', 1, IP, running),
+          item('wo4-1', 'WO4', 1, IP),
+          item('wo9-1', 'WO9', 1, NS),
+          item('wo3-2', 'WO3', 2, NS),
+          item('wo4-2', 'WO4', 2, NS),
+        ],
+        ['wo3-1', 'wo3-2', 'wo4-1', 'wo4-2', 'wo9-1'],
+      ],
+    ])('%s', (_name, input, expected) => {
+      expect(ids(sortMechanicQueueItems(input))).toEqual(expected);
+    });
   });
 });

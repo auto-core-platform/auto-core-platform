@@ -2,7 +2,7 @@ import { test, expect, type Locator } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /**
- * AUT-1394: after "Anspruch speichern" the detail shows allowance and remaining leave from the refetched server
+ * AUT-1394: after "Urlaub speichern" the detail shows allowance and remaining leave from the refetched server
  * data, not from a local copy.
  */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -46,20 +46,20 @@ const CARRYOVER_MINUTES = 500
 const cases = [
   {
     key: 'allowance',
-    title: 'Anspruch speichern',
+    title: 'the allowance is saved',
     save: async (sheet: Locator) => {
       await sheet.getByLabel('Urlaubsanspruch (Tage)').fill('25')
-      await sheet.getByRole('button', { name: 'Anspruch speichern' }).click()
+      await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
     },
     expectedAllowance: NEW_MINUTES,
     expectedRemaining: NEW_MINUTES,
   },
   {
     key: 'carryover',
-    title: 'Urlaubssaldo speichern',
+    title: 'the carryover is saved',
     save: async (sheet: Locator) => {
       await sheet.getByLabel('Übertrag dieses Jahr', { exact: true }).fill(String(CARRYOVER_MINUTES))
-      await sheet.getByRole('button', { name: 'Urlaubssaldo speichern' }).click()
+      await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
     },
     expectedAllowance: OLD_MINUTES,
     expectedRemaining: OLD_MINUTES + CARRYOVER_MINUTES,
@@ -125,6 +125,7 @@ for (const width of [1280, 375]) {
         : page.getByRole('cell', { name: /^\d+ Min\.$/ }).last()
       ).click({ position: { x: 6, y: 6 } })
       const sheet = page.getByRole('dialog')
+      await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
       await scenario.save(sheet)
 
       const allowance = sheet.getByText('Urlaubsanspruch', { exact: true }).locator('xpath=..')

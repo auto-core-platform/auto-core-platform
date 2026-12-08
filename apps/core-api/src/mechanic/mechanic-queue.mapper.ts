@@ -71,6 +71,8 @@ export type RawQueueTaskRecord = {
     quantity: Prisma.Decimal | number;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
   }>;
+  /** Open labor entries of the requesting mechanic (ended_at = null). */
+  labor_entries?: Array<{ started_at: Date }>;
 };
 
 export type RawTaskDetailRecord = {
@@ -119,6 +121,7 @@ export function mapToMechanicQueueItem(
   const order = task.workshop_order;
   const vehicle = order.vehicle;
   const bay = task.bay ?? null;
+  const openLabor = task.labor_entries?.[0] ?? null;
 
   return {
     taskId: task.id,
@@ -141,6 +144,8 @@ export function mapToMechanicQueueItem(
       : null,
     orderScheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
     orderScheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
+    hasOpenLaborEntry: openLabor !== null,
+    laborStartedAt: openLabor ? openLabor.started_at : null,
     partLines: task.line_items.map((li) => ({
       id: li.id,
       description: li.description,
@@ -151,6 +156,18 @@ export function mapToMechanicQueueItem(
   } satisfies MechanicQueueItemDto;
 }
 
+export type RunningTaskRecord = {
+  started_at: Date;
+  workshop_task: {
+    id: string;
+    title: string;
+    workshop_order: {
+      order_number: string;
+      vehicle: { plate: string | null };
+    };
+  };
+};
+
 /**
  * Maps a raw Prisma workshop task record to MechanicTaskDetailDto.
  */
@@ -158,6 +175,7 @@ export function mapToMechanicTaskDetail(
   task: RawTaskDetailRecord,
   hasOpenLaborEntry: boolean,
   blockingLineIds: ReadonlySet<string> = new Set(),
+  runningElsewhere: RunningTaskRecord | null = null,
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -168,6 +186,17 @@ export function mapToMechanicTaskDetail(
     taskTitle: task.title,
     taskStatus: task.status,
     hasOpenLaborEntry,
+    runningTask: runningElsewhere
+      ? {
+          taskId: runningElsewhere.workshop_task.id,
+          taskTitle: runningElsewhere.workshop_task.title,
+          orderNumber:
+            runningElsewhere.workshop_task.workshop_order.order_number,
+          plate:
+            runningElsewhere.workshop_task.workshop_order.vehicle.plate ?? null,
+          startedAt: runningElsewhere.started_at,
+        }
+      : null,
     mechanicNotes: task.mechanic_notes ?? null,
     orderId: order.id,
     orderNumber: order.order_number,
@@ -199,4 +228,86 @@ export function mapToMechanicTaskDetail(
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   } satisfies MechanicTaskDetailDto;
+}
+
+const INTERRUPTED_STATUSES: ReadonlySet<WorkshopTaskStatus> = new Set([
+  WorkshopTaskStatus.IN_PROGRESS,
+  WorkshopTaskStatus.WAITING_PARTS,
+  WorkshopTaskStatus.WAITING_CUSTOMER,
+  WorkshopTaskStatus.PAUSED,
+]);
+
+/** 0 = running (open labor), 1 = interrupted/started, 2 = not yet started. */
+function queueTier(item: MechanicQueueItemDto): number {
+  if (item.hasOpenLaborEntry) return 0;
+  return INTERRUPTED_STATUSES.has(item.taskStatus) ? 1 : 2;
+}
+
+function compareDateStrings(a?: string | null, b?: string | null): number {
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return a < b ? -1 : 1;
+}
+
+/**
+ * Orders queue items for the mechanic (AUT-1489):
+ *  1. running tasks (open labor entry) first, newest start first;
+ *  2. remaining tasks grouped per order; the order of a running task first,
+ *     then orders ranked by their most urgent
+ *     task (interrupted before open), then planned date, then input order;
+ *  3. inside an order by task sequence.
+ */
+export function sortMechanicQueueItems(
+  items: MechanicQueueItemDto[],
+): MechanicQueueItemDto[] {
+  const running = items
+    .filter((i) => i.hasOpenLaborEntry)
+    .sort(
+      (a, b) =>
+        (b.laborStartedAt?.getTime() ?? 0) - (a.laborStartedAt?.getTime() ?? 0),
+    );
+  const rest = items.filter((i) => !i.hasOpenLaborEntry);
+
+  const rank = new Map<
+    string,
+    { tier: number; date: string | null; pos: number }
+  >();
+  // An order holding the running task stays right behind the running block.
+  running.forEach((item, pos) => {
+    if (!rank.has(item.orderId)) {
+      rank.set(item.orderId, {
+        tier: -1,
+        date: null,
+        pos: pos - running.length,
+      });
+    }
+  });
+  rest.forEach((item, pos) => {
+    const tier = queueTier(item);
+    const date = item.scheduledDate ?? null;
+    const current = rank.get(item.orderId);
+    if (
+      !current ||
+      tier < current.tier ||
+      (tier === current.tier && compareDateStrings(date, current.date) < 0)
+    ) {
+      rank.set(item.orderId, { tier, date, pos: current?.pos ?? pos });
+    }
+  });
+
+  const sortedRest = [...rest].sort((a, b) => {
+    if (a.orderId !== b.orderId) {
+      const ra = rank.get(a.orderId)!;
+      const rb = rank.get(b.orderId)!;
+      return (
+        ra.tier - rb.tier ||
+        compareDateStrings(ra.date, rb.date) ||
+        ra.pos - rb.pos
+      );
+    }
+    return a.sequence - b.sequence;
+  });
+
+  return [...running, ...sortedRest];
 }
