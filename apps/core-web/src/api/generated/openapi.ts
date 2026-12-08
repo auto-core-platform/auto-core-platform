@@ -10663,11 +10663,21 @@ export interface components {
             documentManifest: Record<string, never>;
             siteIds: string[];
         };
+        AccountingExportReadinessProfileGapDto: {
+            /** @enum {string} */
+            code: "profileMissing" | "inactive" | "serializerNotReleased" | "missingField" | "missingSourceMappings";
+            /** @description Profile field key for missingField, e.g. chart. */
+            field?: string;
+            /** @description Source categories without revenue account (missingSourceMappings). */
+            count?: number;
+        };
         AccountingExportReadinessProfileDto: {
             /** @description Whether the legal entity has an accounting export profile. */
             configured: boolean;
             /** @description Whether export preview and generation accept the profile (configured, enabled and supported). */
             canGenerate: boolean;
+            /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
+            gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
@@ -10748,6 +10758,8 @@ export interface components {
             /** @description Whether the lock date covers the period end. Exports require a closed period. */
             periodClosed: boolean;
             lockDate: string | null;
+            /** @description First month (1-12) of the legal entity fiscal year; drives period quick picks. */
+            fiscalYearStartMonth: number;
             exportProfile: components["schemas"]["AccountingExportReadinessProfileDto"];
             summary: components["schemas"]["AccountingExportReadinessSummaryDto"];
             /** @description Blockers that apply to every export in the period but do not belong to a listed document, such as documents without a legal entity or site. */
