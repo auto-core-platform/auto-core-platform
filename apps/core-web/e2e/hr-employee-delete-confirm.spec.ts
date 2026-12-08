@@ -185,7 +185,7 @@ test.describe('Employee row actions de-768-touch', () => {
     await mockJson(page, '/api/me/sites', [])
     await mockJson(page, '/api/saved-views', [])
     await mockJson(page, '/api/tenant-members', { data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })
-    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
     const row = page.getByRole('row').filter({ hasText: 'Ivo Inaktiv' })
     const trigger = row.getByRole('button', { name: /Zeilenaktionen/ })

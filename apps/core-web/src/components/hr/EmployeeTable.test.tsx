@@ -130,10 +130,10 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
-function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO') {
+function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO', route = '/') {
   session.role = role
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
       <EmployeeTable
         canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
         createOpen={false}
@@ -353,7 +353,7 @@ describe('EmployeeTable', () => {
       },
       isLoading: false,
     } as ReturnType<typeof useEmployees>)
-    renderEmployeeTable(role)
+    renderEmployeeTable(role, '/?filter_status=all')
     fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
     expect(screen.queryByText(deHr.employees.deletePermanently) !== null).toBe(canDelete)
     expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()

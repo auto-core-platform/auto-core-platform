@@ -80,7 +80,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     })
 
     test('DEMO has no delete item for an inactive employee', async ({ page }, testInfo) => {
-      const errors = await openAs(page, 'DEMO', '/hr/employees')
+      const errors = await openAs(page, 'DEMO', '/hr/employees?filter_status=all')
       await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
       await openRowMenu(page, 'Ivo Inaktiv')
       await expect(menuItem(page, 'Details')).toBeVisible()
@@ -90,7 +90,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     })
 
     test('SALES (employee.delete) sees the delete item for an inactive employee', async ({ page }, testInfo) => {
-      const errors = await openAs(page, 'SALES', '/hr/employees')
+      const errors = await openAs(page, 'SALES', '/hr/employees?filter_status=all')
       await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
       await openRowMenu(page, 'Ivo Inaktiv')
       await expect(menuItem(page, 'Endgültig löschen')).toBeVisible()
