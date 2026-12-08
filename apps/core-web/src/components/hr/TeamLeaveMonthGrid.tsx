@@ -1,21 +1,26 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import type { LeaveRequest } from '@/api/hr'
+import { cn } from '@/lib/utils'
+import { formatIsoDateLong } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { TeamLeaveCell } from './TeamLeaveCell'
+import type { WorkshopHoliday } from '@/api/workshop'
+import { TeamLeaveCell, type TeamLeaveDay } from './TeamLeaveCell'
 import { TeamLeaveWeekView } from './TeamLeaveWeekView'
 
 type GridEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 
 export type TeamLeaveMonthGridProps = {
   month: string
-  /** ISO date of today in the tenant zone; the week view opens on its week. */
-  today: string
   employees: GridEmployee[]
   leaveRequests: LeaveRequest[]
   canBook: boolean
+  /** Workshop holidays; matched by date or, when repeating annually, by month and day. */
+  holidays?: (Pick<WorkshopHoliday, 'name' | 'observedOn' | 'repeatsAnnually'> & { isClosed?: boolean })[]
+  /** Tenant-local today (YYYY-MM-DD); the week view opens on its week. */
+  today?: string
   onEmptyCellClick: (employeeId: string, date: string) => void
   onBookedCellClick: (booking: LeaveRequest) => void
 }
@@ -27,17 +32,25 @@ function getMonthDays(month: string): string[] {
   return Array.from({ length: dayCount }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`)
 }
 
-function getBookingForCell(
-  leaveRequests: LeaveRequest[],
-  employeeId: string,
-  date: string,
-): LeaveRequest | undefined {
-  return leaveRequests.find(
-    (request) =>
-      request.employeeId === employeeId &&
-      request.status === 'BOOKED' &&
-      request.startOn <= date &&
-      request.endOn >= date,
+const WEEKDAY_KEYS = [
+  'leave.grid.weekdays.0',
+  'leave.grid.weekdays.1',
+  'leave.grid.weekdays.2',
+  'leave.grid.weekdays.3',
+  'leave.grid.weekdays.4',
+  'leave.grid.weekdays.5',
+  'leave.grid.weekdays.6',
+] as const
+
+function weekdayIndex(date: string): number {
+  return (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7
+}
+
+function findHoliday(holidays: TeamLeaveMonthGridProps['holidays'], date: string) {
+  return holidays?.find(
+    (holiday) =>
+      holiday.observedOn.slice(0, 10) === date ||
+      (holiday.repeatsAnnually && holiday.observedOn.slice(5, 10) === date.slice(5)),
   )
 }
 
@@ -58,21 +71,53 @@ function useIsCompactCalendar(): boolean {
   )
 }
 
+function getBookingForCell(
+  leaveRequests: LeaveRequest[],
+  employeeId: string,
+  date: string,
+): LeaveRequest | undefined {
+  return leaveRequests.find(
+    (request) =>
+      request.employeeId === employeeId &&
+      request.status === 'BOOKED' &&
+      request.startOn <= date &&
+      request.endOn >= date,
+  )
+}
+
 export function TeamLeaveMonthGrid({
   month,
-  today,
   employees,
   leaveRequests,
   canBook,
+  holidays,
+  today,
   onEmptyCellClick,
   onBookedCellClick,
 }: TeamLeaveMonthGridProps) {
-  const { t } = useTranslation('hr')
+  const { t, i18n } = useTranslation('hr')
   useEffect(() => {
     void ensureNamespaceLoaded('hr')
   }, [])
 
-  const days = getMonthDays(month)
+  const dayInfos = useMemo(
+    () =>
+      getMonthDays(month).map((date) => {
+        const weekday = weekdayIndex(date)
+        const holiday = findHoliday(holidays, date)
+        const info: TeamLeaveDay = {
+          date,
+          weekday,
+          holidayName: holiday?.name,
+          // Holidays on which the workshop stays open remain working days: named, but not shaded.
+          isOff: weekday >= 5 || (holiday !== undefined && holiday.isClosed !== false),
+          longDate: formatIsoDateLong(date, i18n.language),
+        }
+        return info
+      }),
+    [month, holidays, i18n.language],
+  )
+  const days = dayInfos.map((info) => info.date)
   const compact = useIsCompactCalendar()
   const getBooking = (employeeId: string, date: string) => getBookingForCell(leaveRequests, employeeId, date)
 
@@ -81,7 +126,8 @@ export function TeamLeaveMonthGrid({
       <TeamLeaveWeekView
         key={month}
         month={month}
-        today={today}
+        today={today ?? ''}
+        days={dayInfos}
         employees={employees}
         getBooking={getBooking}
         canBook={canBook}
@@ -100,24 +146,42 @@ export function TeamLeaveMonthGrid({
         <div className='sticky left-0 z-10 border-b border-r bg-background px-3 py-2 text-sm font-medium'>
           {t('leave.grid.employee')}
         </div>
-        {days.map((date) => (
-          <div key={date} className='border-b px-1 py-2 text-center text-xs font-medium text-muted-foreground'>
-            {Number(date.slice(-2))}
-          </div>
-        ))}
+        {dayInfos.map(({ date, weekday, holidayName, isOff }) => {
+          const isToday = date === today
+          return (
+            <div
+              key={date}
+              data-testid={`leave-head-${date}`}
+              data-today={isToday ? 'true' : undefined}
+              data-off={isOff ? 'true' : undefined}
+              title={holidayName}
+              aria-current={isToday ? 'date' : undefined}
+              className={cn(
+                'flex flex-col items-center border-b px-1 py-1 text-center text-xs font-medium text-muted-foreground',
+                weekday === 0 && 'border-l-2 border-l-border',
+                isOff && 'bg-muted',
+                isToday && 'border-b-2 border-b-primary font-semibold text-primary',
+              )}
+            >
+              <span>{t(WEEKDAY_KEYS[weekday])}</span>
+              <span>{Number(date.slice(-2))}</span>
+            </div>
+          )
+        })}
 
         {employees.map((employee) => (
           <div key={employee.id} className='contents'>
             <div className='sticky left-0 z-10 border-b border-r bg-background px-3 py-2 text-sm font-medium'>
               {employee.name}
             </div>
-            {days.map((date) => (
+            {dayInfos.map((day) => (
               <TeamLeaveCell
-                key={date}
+                key={day.date}
                 employeeId={employee.id}
                 employeeName={employee.name}
-                date={date}
-                booking={getBooking(employee.id, date)}
+                day={day}
+                today={today}
+                booking={getBooking(employee.id, day.date)}
                 canBook={canBook}
                 onEmptyCellClick={onEmptyCellClick}
                 onBookedCellClick={onBookedCellClick}

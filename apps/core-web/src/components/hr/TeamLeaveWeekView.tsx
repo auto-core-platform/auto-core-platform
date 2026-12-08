@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { formatWeekdayShort } from '@/lib/format'
-import { TeamLeaveCell, type TeamLeaveCellProps } from './TeamLeaveCell'
+import { cn } from '@/lib/utils'
+import { TeamLeaveCell, type TeamLeaveCellProps, type TeamLeaveDay } from './TeamLeaveCell'
 
 type WeekViewEmployee = { id: string; name: string }
 
@@ -12,6 +13,8 @@ export type TeamLeaveWeekViewProps = Pick<TeamLeaveCellProps, 'canBook' | 'onEmp
   month: string
   /** ISO date of "today" in the tenant zone; the week containing it opens first. */
   today: string
+  /** Day facts of the month (holidays, weekend shading, long dates). */
+  days: TeamLeaveDay[]
   employees: WeekViewEmployee[]
   getBooking: (employeeId: string, date: string) => TeamLeaveCellProps['booking']
 }
@@ -34,12 +37,13 @@ export function getInitialWeekIndex(weeks: Array<Array<string | null>>, today: s
   return index === -1 ? 0 : index
 }
 
-export function TeamLeaveWeekView({ month, today, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
+export function TeamLeaveWeekView({ month, today, days, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
   const { t } = useTranslation('hr')
   const weeks = getMonthWeeks(month)
   const [selected, setSelected] = useState(() => getInitialWeekIndex(weeks, today))
   const weekIndex = Math.min(selected, weeks.length - 1)
   const week = weeks[weekIndex]
+  const dayByDate = new Map(days.map((day) => [day.date, day]))
   const inMonth = week.filter((day): day is string => day !== null)
   const range = t('leave.grid.weekRange', {
     start: Number(inMonth[0].slice(-2)),
@@ -79,7 +83,19 @@ export function TeamLeaveWeekView({ month, today, employees, getBooking, ...cell
       <div className='overflow-hidden rounded-md border'>
         <div className='grid grid-cols-7'>
           {week.map((date, index) => (
-            <div key={date ?? `pad-${index}`} className='border-b border-r px-1 py-2 text-center text-xs font-medium text-muted-foreground'>
+            <div
+              key={date ?? `pad-${index}`}
+              data-testid={date ? `leave-head-${date}` : undefined}
+              data-today={date === today ? 'true' : undefined}
+              data-off={date && dayByDate.get(date)?.isOff ? 'true' : undefined}
+              aria-current={date === today ? 'date' : undefined}
+              title={date ? dayByDate.get(date)?.holidayName : undefined}
+              className={cn(
+                'border-b border-r px-1 py-2 text-center text-xs font-medium text-muted-foreground',
+                date && dayByDate.get(date)?.isOff && 'bg-muted',
+                date === today && 'border-b-2 border-b-primary font-semibold text-primary',
+              )}
+            >
               {date ? (
                 <>
                   <div>{formatWeekdayShort(date)}</div>
@@ -93,21 +109,23 @@ export function TeamLeaveWeekView({ month, today, employees, getBooking, ...cell
               <div className='col-span-7 truncate border-b bg-muted/40 px-3 py-1.5 text-sm font-medium'>
                 {employee.name}
               </div>
-              {week.map((date, index) =>
-                date ? (
+              {week.map((date, index) => {
+                const day = date ? dayByDate.get(date) : undefined
+                return day ? (
                   <TeamLeaveCell
                     key={date}
                     employeeId={employee.id}
                     employeeName={employee.name}
-                    date={date}
-                    booking={getBooking(employee.id, date)}
+                    day={day}
+                    today={today}
+                    booking={getBooking(employee.id, day.date)}
                     touch
                     {...cellHandlers}
                   />
                 ) : (
                   <div key={`pad-${index}`} aria-hidden className='min-h-11 border-b border-r bg-muted/20' />
-                ),
-              )}
+                )
+              })}
             </div>
           ))}
         </div>
