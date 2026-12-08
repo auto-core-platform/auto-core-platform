@@ -50,7 +50,7 @@ describe('TeamLeaveMonthGrid', () => {
     expect(bookedCell).toHaveAccessibleName(
       deHr.leave.grid.cellAria
         .replace('{{name}}', 'Ada Lovelace')
-        .replace('{{date}}', '2026-08-03')
+        .replace('{{date}}', 'Montag, 3. August 2026')
         .replace('{{status}}', 'Gebucht'),
     )
 
@@ -93,11 +93,55 @@ describe('TeamLeaveMonthGrid', () => {
       />,
     )
 
-    const bookedCell = screen.getByRole('button', { name: /Ada Lovelace, 2026-08-04/ })
+    const bookedCell = screen.getByRole('button', { name: /Ada Lovelace, Dienstag, 4. August 2026/ })
     expect(bookedCell.tagName).toBe('BUTTON')
     fireEvent.click(bookedCell)
     expect(onBookedCellClick).toHaveBeenCalledWith(bookedLeave)
 
     expect(bookedCell).toHaveAttribute('type', 'button')
+  })
+
+  it('shows weekday abbreviations, marks weekends, holidays and today, and names holidays in the tooltip', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        employees={employees}
+        leaveRequests={[]}
+        canBook
+        holidays={[{ name: 'Christtag', observedOn: '2020-12-25', repeatsAnnually: true }]}
+        today='2026-12-14'
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-head-2026-12-14')).toHaveTextContent('Mo14')
+    expect(screen.getByTestId('leave-head-2026-12-14')).toHaveAttribute('data-today', 'true')
+    expect(screen.getByTestId('leave-head-2026-12-12')).toHaveTextContent('Sa12')
+    expect(screen.getByTestId('leave-head-2026-12-12')).toHaveAttribute('data-off', 'true')
+    expect(screen.getByTestId('leave-head-2026-12-15')).not.toHaveAttribute('data-off')
+    expect(screen.getByTestId('leave-head-2026-12-25')).toHaveAttribute('title', 'Christtag')
+    expect(screen.getByTestId('leave-head-2026-12-25')).toHaveAttribute('data-off', 'true')
+    expect(screen.getByTestId('leave-cell-employee-1-2026-12-25')).toHaveAttribute('title', 'Christtag')
+    expect(screen.getByTestId('leave-cell-employee-1-2026-12-14')).toHaveAccessibleName(
+      'Urlaub buchen für Ada Lovelace am Montag, 14. Dezember 2026',
+    )
+  })
+
+  it('renders without holidays (empty state) and without booking rights', () => {
+    render(
+      <TeamLeaveMonthGrid
+        month='2026-12'
+        employees={employees}
+        leaveRequests={[]}
+        canBook={false}
+        onEmptyCellClick={vi.fn()}
+        onBookedCellClick={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-head-2026-12-01')).toHaveTextContent('Di1')
+    expect(screen.getByTestId('leave-head-2026-12-01')).not.toHaveAttribute('data-today')
+    expect(screen.getByTestId('leave-cell-employee-1-2026-12-05')).not.toHaveAttribute('title')
   })
 })

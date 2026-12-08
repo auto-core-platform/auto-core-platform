@@ -2,6 +2,7 @@ export {
   formatCurrency,
   formatInvoiceNumber,
   formatDate,
+  formatIsoDateLong,
   formatIsoDateOnly,
   formatDateLabel,
   formatDateTime,
