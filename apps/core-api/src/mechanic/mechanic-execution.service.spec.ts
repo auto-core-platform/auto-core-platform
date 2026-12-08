@@ -42,6 +42,7 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([]);
     process.env.WORKSHOP_MEDIA_BUCKET = 'workshop-media-bucket';
     pushNotifier = {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
@@ -337,6 +338,55 @@ describe('MechanicExecutionService', () => {
       expect(result.odometer).toBe(75000);
     });
 
+    it('exposes laborStartedAt and summed minutes across closed and open entries', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-05-01T08:30:00.000Z'));
+      try {
+        (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+          makeFullTask(),
+        );
+        (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue({
+          id: 'open-entry-1',
+          started_at: new Date('2026-05-01T08:12:00.000Z'),
+        });
+        (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
+          {
+            started_at: new Date('2026-04-30T10:00:00.000Z'),
+            ended_at: new Date('2026-04-30T10:10:00.000Z'),
+          },
+          {
+            started_at: new Date('2026-05-01T08:12:00.000Z'),
+            ended_at: null,
+          },
+        ]);
+
+        const result = await service.getMechanicTaskDetail(
+          MECHANIC_ID,
+          TASK_ID,
+        );
+
+        expect(result.laborStartedAt).toBe('2026-05-01T08:12:00.000Z');
+        expect(result.laborMinutesTotal).toBe(28);
+        expect(mockPrisma.laborEntry.findMany).toHaveBeenCalledWith({
+          where: { tenant_id: TENANT_ID, workshop_task_id: TASK_ID },
+          select: { started_at: true, ended_at: true },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('returns null laborStartedAt and 0 minutes without labor entries', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask(),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const result = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(result.laborStartedAt).toBeNull();
+      expect(result.laborMinutesTotal).toBe(0);
+    });
+
     it('exposes hasOpenLaborEntry=false when mechanic has no open labor on IN_PROGRESS task', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
         makeFullTask(),
@@ -353,7 +403,7 @@ describe('MechanicExecutionService', () => {
           employee_id: MECHANIC_ID,
           ended_at: null,
         },
-        select: { id: true },
+        select: { id: true, started_at: true },
       });
     });
 

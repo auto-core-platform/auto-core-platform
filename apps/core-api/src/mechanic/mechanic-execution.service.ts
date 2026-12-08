@@ -49,6 +49,7 @@ import {
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
   mapToMechanicTaskDetail,
+  sumLaborMinutes,
 } from './mechanic-queue.mapper.js';
 import {
   closeLaborEntryAndTransitionTask,
@@ -188,7 +189,11 @@ export class MechanicExecutionService {
         employee_id: mechanicId,
         ended_at: null,
       },
-      select: { id: true },
+      select: { id: true, started_at: true },
+    });
+    const laborEntries = await this.prisma.laborEntry.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { started_at: true, ended_at: true },
     });
 
     const reservations = await this.prisma.partsReservation.findMany({
@@ -214,6 +219,10 @@ export class MechanicExecutionService {
       task,
       openLaborEntry !== null,
       blockingLineIds,
+      {
+        startedAt: openLaborEntry?.started_at ?? null,
+        minutesTotal: sumLaborMinutes(laborEntries, new Date()),
+      },
     );
   }
 

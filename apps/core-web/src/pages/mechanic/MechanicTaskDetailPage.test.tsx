@@ -29,6 +29,8 @@ const baseTask: MechanicTaskDetail = {
   taskTitle: 'Oil Change',
   taskStatus: 'NOT_STARTED',
   hasOpenLaborEntry: false,
+  laborStartedAt: null,
+  laborMinutesTotal: 0,
   mechanicNotes: null as string | null,
   orderId: ORDER_ID,
   orderNumber: 'WO-2026-0001',

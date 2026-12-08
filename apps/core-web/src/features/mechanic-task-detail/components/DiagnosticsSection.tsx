@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { FINDING_NOTES_ID } from '../constants'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
 import { VoiceNoteControls } from './VoiceNoteControls'
@@ -63,6 +64,7 @@ export function DiagnosticsSection({
           onDiscardDraft={onDiscardVoiceDraft}
         />
         <textarea
+          id={FINDING_NOTES_ID}
           value={notesValue}
           onChange={(event) => onNotesChange(event.target.value)}
           placeholder={t('mechanic.taskDetail.diagnostics.placeholder')}

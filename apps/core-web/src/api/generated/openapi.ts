@@ -13587,6 +13587,10 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task. */
             hasOpenLaborEntry: boolean;
+            /** @description Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any. */
+            laborStartedAt?: string | null;
+            /** @description Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs. */
+            laborMinutesTotal: number;
             mechanicNotes?: string | null;
             orderId: string;
             orderNumber: string;

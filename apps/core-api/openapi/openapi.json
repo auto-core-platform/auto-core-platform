@@ -45594,6 +45594,15 @@
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
           },
+          "laborStartedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any."
+          },
+          "laborMinutesTotal": {
+            "type": "number",
+            "description": "Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs."
+          },
           "mechanicNotes": {
             "type": "string",
             "nullable": true
@@ -45654,6 +45663,7 @@
           "taskTitle",
           "taskStatus",
           "hasOpenLaborEntry",
+          "laborMinutesTotal",
           "orderId",
           "orderNumber",
           "odometer",
