@@ -244,6 +244,14 @@ test.describe('Mechanic queue card navigation', () => {
         }),
       )
 
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+        }),
+      )
+
       await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
 
       await expect(page.getByText('1 Teil offen')).toBeVisible()
