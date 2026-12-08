@@ -57,8 +57,9 @@ function precedingWord(reference: string, index: number): string {
 // A foreign prefix (VS-, SO-, GS-) is rejected: other documents share the
 // same {YYYY}-NNNN shape.
 function hasInvoiceReference(reference: string, number: string): boolean {
+  if (hasExactReference(reference, number)) return true;
   const groups = number.match(/\d+/gu) ?? [];
-  if (groups.length < 2) return hasExactReference(reference, number);
+  if (groups.length < 2) return false;
   const ownPrefix = (number.match(/^\p{L}+/u)?.[0] ?? '').toLowerCase();
   const pattern = groups.map(escapeRegex).join('[\\s.\\-/]*');
   const matcher = new RegExp(`(?<!\\d)${pattern}(?!\\d)`, 'gu');

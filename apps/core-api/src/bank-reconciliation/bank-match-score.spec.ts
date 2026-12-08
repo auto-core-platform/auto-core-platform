@@ -85,6 +85,16 @@ describe('invoice number recognition', () => {
     expect(hasInvoiceReference(reference, number)).toBe(false);
   });
 
+  it.each([
+    ['2026-0006', 'Zahlung 2026-0006'],
+    ['2026-RE-0006', 'Zahlung 2026-RE-0006'],
+  ])(
+    'always recognizes the exact number %s in %s',
+    (customNumber, reference) => {
+      expect(hasInvoiceReference(reference, customNumber)).toBe(true);
+    },
+  );
+
   it('keeps exact matching for numbers with a single digit group', () => {
     expect(hasInvoiceReference('Zahlung A4711 danke', 'A4711')).toBe(true);
     expect(hasInvoiceReference('Zahlung A47112', 'A4711')).toBe(false);
