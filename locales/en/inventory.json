@@ -192,7 +192,12 @@
     "submit": "Move",
     "validation": "Pick two different bins and a quantity above 0.",
     "success": "Stock moved",
-    "failed": "Move failed"
+    "failed": "Move failed",
+    "fromDetail": "{{free}} free",
+    "fromDetailReserved": "{{free}} free, {{reserved}} reserved",
+    "noSource": "No bin holds stock of this part.",
+    "exceedsFree": "Only {{free}} free in this bin.",
+    "all": "All"
   },
   "addItemDialog": {
     "trigger": "Item",
@@ -237,8 +242,8 @@
       "modeDelta": "Add or remove",
       "countedQuantity": "Counted quantity",
       "countedQuantityHint": "Actual quantity in the bin. The difference is booked.",
-      "currentStock": "Current: {{current}} pcs",
-      "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}"
+      "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}",
+      "currentStock": "Current stock: {{onHand}}"
     },
     "receiveStock": {
       "title": "Receive stock",

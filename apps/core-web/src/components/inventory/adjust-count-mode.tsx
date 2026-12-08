@@ -109,10 +109,8 @@ export function AdjustQuantityField(props: {
   onQuantityChange: (next: string) => void
   quantityError: string | null
   countPreview: CountPreview | null
-  /** On-hand quantity of the chosen bin, null until a bin and its valuation are loaded. */
-  currentStock: string | null
 }) {
-  const { mode, quantityText, onQuantityChange, quantityError, countPreview, currentStock } = props
+  const { mode, quantityText, onQuantityChange, quantityError, countPreview } = props
   const { t } = useTranslation('inventory')
   const isCount = mode === 'count'
   const hintKey = isCount
@@ -143,13 +141,6 @@ export function AdjustQuantityField(props: {
       ) : (
         <p className="text-xs text-muted-foreground">{t(hintKey)}</p>
       )}
-      {isCount && currentStock !== null && !countPreview ? (
-        <p data-testid="adjust-current-stock" className="text-xs text-muted-foreground tabular-nums">
-          {t('dialogs.adjustStock.currentStock', {
-            current: formatNumber(Number(currentStock)),
-          })}
-        </p>
-      ) : null}
       {countPreview ? <CountSummary preview={countPreview} /> : null}
     </div>
   )

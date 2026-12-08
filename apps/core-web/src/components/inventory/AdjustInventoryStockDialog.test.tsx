@@ -31,6 +31,13 @@ beforeEach(() => {
     if (url.includes('/locations')) {
       return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
     }
+    if (url.includes('/stock-by-location')) {
+      return Promise.resolve(
+        jsonResponse([
+          { location_id: 'bin-1', location_code: 'F1', location_name: 'Fach 1', quantity_on_hand: 4, quantity_reserved: 0, last_movement_at: null },
+        ]),
+      )
+    }
     if (url.includes('/adjustment-valuation')) {
       return Promise.resolve(
         jsonResponse({ unitCost: '12.3456', valueSource: 'AVG', canOverrideValue: false }),
@@ -71,6 +78,7 @@ describe('AdjustInventoryStockDialog', () => {
       if (url.includes('/locations')) {
         return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
       }
+      if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
       if (url.includes('/adjustment-valuation')) {
         return Promise.resolve(
           jsonResponse({ unitCost: '10.0000', valueSource: 'LAST_EK', canOverrideValue: true }),
@@ -121,6 +129,7 @@ describe('AdjustInventoryStockDialog', () => {
       if (url.includes('/locations')) {
         return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Regal A, Fach 02', code: 'F2', type: 'bin' }]))
       }
+      if (url.includes('/stock-by-location')) return Promise.resolve(jsonResponse([]))
       if (url.includes('/adjustment-valuation')) {
         return Promise.resolve(jsonResponse({ unitCost: '1.0000', valueSource: 'AVG', canOverrideValue: false }))
       }
@@ -173,6 +182,9 @@ describe('AdjustInventoryStockDialog', () => {
         const url = String(input)
         if (url.includes('/locations')) {
           return Promise.resolve(jsonResponse([{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }]))
+        }
+        if (url.includes('/stock-by-location')) {
+          return Promise.resolve(jsonResponse([]))
         }
         if (url.includes('/adjustment-valuation')) {
           return Promise.resolve(

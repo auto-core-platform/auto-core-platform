@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
   useAdjustInventoryStock,
+  useInventoryStockByLocation,
   useAdjustmentValuation,
   type AdjustmentValuation,
   type StockAdjustmentReason,
@@ -295,6 +296,17 @@ type AdjustInventoryStockDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+/** Locations of the active site plus the current on-hand quantity of the chosen bin (0 when it holds none). */
+function useAdjustBinData(itemId: string, open: boolean, locationId: string) {
+  const { data: locations } = useLocations({ enabled: open })
+  const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
+  const onHand = stockRows?.find((row) => row.location_id === locationId)?.quantity_on_hand ?? 0
+  return {
+    locations: locations ?? [],
+    currentOnHand: locationId && stockRows ? onHand : null,
+  }
+}
+
 export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: AdjustInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -302,9 +314,8 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
   }, [])
 
   const adjustMutation = useAdjustInventoryStock(itemId)
-  const { data: locations } = useLocations({ enabled: open })
-
   const [locationId, setLocationId] = React.useState('')
+  const { locations, currentOnHand } = useAdjustBinData(itemId, open, locationId)
   const [quantityText, setQuantityText] = React.useState('')
   const [reason, setReason] = React.useState<StockAdjustmentReason | ''>('')
   const [note, setNote] = React.useState('')
@@ -402,8 +413,13 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
                 placeholder={t('dialogs.adjustStock.selectBin')}
                 value={locationId}
                 onChange={setLocationId}
-                locations={locations ?? []}
+                locations={locations}
               />
+              {currentOnHand !== null ? (
+                <p className="text-xs text-muted-foreground" data-testid="adjust-current-stock">
+                  {t('dialogs.adjustStock.currentStock', { onHand: formatNumber(currentOnHand) })}
+                </p>
+              ) : null}
             </div>
 
             <AdjustModeToggle mode={mode} onChange={changeMode} />
@@ -417,7 +433,6 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
               }}
               quantityError={quantityError}
               countPreview={countPreview}
-              currentStock={locationId && valuation ? valuation.quantityOnHand : null}
             />
 
             <div className="grid gap-2">
