@@ -101,7 +101,7 @@ export class EmployeeService {
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
-        site_id: { in: siteIds },
+        OR: [{ site_id: { in: siteIds } }, { site_id: null }],
         mechanic_id: id,
         status: { in: [...OPEN_ORDER_STATUSES] },
       },
@@ -247,7 +247,7 @@ export class EmployeeService {
         await transaction.workshopOrder.updateMany({
           where: {
             tenant_id: tenantId,
-            site_id: { in: siteIds },
+            OR: [{ site_id: { in: siteIds } }, { site_id: null }],
             mechanic_id: id,
             status: { in: [...OPEN_ORDER_STATUSES] },
           },

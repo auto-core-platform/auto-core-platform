@@ -24,6 +24,12 @@ const employee = (id: string, name: string, isActive: boolean) => ({
 
 async function mockEmployees(page: Page, calls: string[], failDelete = false, openOrders: unknown[] = []) {
   const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false), employee('e3', 'Mia Mechanikerin', true)]
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })),
+  )
   await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
     route.fulfill(json({ count: openOrders.length, orders: openOrders })),
   )
@@ -52,6 +58,26 @@ async function openRowMenu(page: Page, name: string) {
   await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: /Zeilenaktionen/ }).click()
 }
 
+// Sonner fades the toast in; wait until it is fully opaque so the screenshot is readable.
+async function settledDeactivatedToast(page: Page) {
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Mitarbeiter deaktiviert' })
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveCSS('opacity', '1')
+  await expect(toast.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
+}
+
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
+  return errors
+}
+
 const menuItem = (page: Page, name: string) =>
   page.getByRole('menuitem', { name, exact: true }).or(page.getByRole('button', { name, exact: true }))
 
@@ -71,8 +97,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`employee-deactivate-dialog-empty-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Deaktivieren' }).click()
 
-      await expect(page.getByText('Mitarbeiter deaktiviert')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
+      await settledDeactivatedToast(page)
       expect(calls[0]).toContain('PATCH /api/employees/e1')
       expect(calls[0]).toContain('"isActive":false')
       await testInfo.attach(`employee-deactivated-undo-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -129,6 +154,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     ]
 
     test('dialog lists open orders and hands them to another mechanic', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
       const calls: string[] = []
       await mockEmployees(page, calls, false, orders)
       await new AutoCorePage(page, '').navigate('/hr/employees')
@@ -145,9 +171,10 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.getByRole('option', { name: 'Mia Mechanikerin' }).click()
       await dialog.getByRole('button', { name: 'Deaktivieren' }).click()
 
-      await expect(page.getByText('Mitarbeiter deaktiviert')).toBeVisible()
+      await settledDeactivatedToast(page)
       expect(calls[0]).toContain('PATCH /api/employees/e1')
       expect(calls[0]).toContain('"reassignOpenOrdersTo":"e3"')
+      expect(errors).toEqual([])
       await testInfo.attach(`employee-deactivated-reassigned-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -161,10 +188,19 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Abbrechen' }).click()
       await expect(page.getByTestId('employee-deactivate-dialog')).toHaveCount(0)
       expect(calls).toHaveLength(0)
-      if (width >= 1024) {
-        await expect(page.getByRole('row').filter({ hasText: 'Anna Aktiv' }).getByRole('button', { name: 'Aktiv', exact: true })).toHaveCount(0)
-      }
+
+      // The status is shown as a badge, not as a switch: no button role, a click sends no PATCH.
+      const rowOrCard = page.getByRole('row').filter({ hasText: 'Anna Aktiv' }).or(
+        page.getByRole('listitem').filter({ hasText: 'Anna Aktiv' }),
+      )
+      const badge = rowOrCard.getByText('Aktiv', { exact: true }).first()
+      await badge.scrollIntoViewIfNeeded()
+      await expect(badge).toBeVisible()
+      await expect(rowOrCard.getByRole('button', { name: 'Aktiv', exact: true })).toHaveCount(0)
       await testInfo.attach(`employee-deactivate-cancelled-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await badge.click()
+      await expect(page.getByText('Mitarbeiterdetails')).toBeVisible()
+      expect(calls).toHaveLength(0)
     })
   })
 }

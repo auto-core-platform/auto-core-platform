@@ -112,7 +112,7 @@ describe('EmployeeDeactivateDialog', () => {
 
     expect(confirmButton()).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
-    expect(onCancel).toHaveBeenCalled()
+    expect(onCancel).toHaveBeenCalledTimes(1)
     expect(onConfirm).not.toHaveBeenCalled()
   })
 })

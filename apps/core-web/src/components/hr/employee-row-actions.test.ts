@@ -8,27 +8,22 @@ const t = ((key: string) => deHr.employees[key.replace('employees.', '') as 'det
 const handlers = () => ({ openDetails: vi.fn(), deactivate: vi.fn(), activate: vi.fn(), remove: vi.fn() })
 
 describe('getEmployeeRowActions', () => {
-  it('offers Deaktivieren (no delete) for active employees', () => {
+  it.each([
+    [true, [deHr.employees.details, deHr.employees.deactivate], { 1: 'deactivate' }],
+    [
+      false,
+      [deHr.employees.details, deHr.employees.activate, deHr.employees.deletePermanently],
+      { 1: 'activate', 2: 'remove' },
+    ],
+  ] as const)('isActive=%s offers the expected actions', (isActive, labels, calls) => {
     const h = handlers()
-    const actions = getEmployeeRowActions({ id: 'e1', isActive: true } as Employee, t, h)
+    const row = { id: 'e1', isActive } as Employee
+    const actions = getEmployeeRowActions(row, t, h)
 
-    expect(actions.map((a) => a.label)).toEqual([deHr.employees.details, deHr.employees.deactivate])
-    actions[1].onClick()
-    expect(h.deactivate).toHaveBeenCalledWith({ id: 'e1', isActive: true })
-  })
-
-  it('offers Aktivieren and Endgültig löschen for inactive employees', () => {
-    const h = handlers()
-    const actions = getEmployeeRowActions({ id: 'e2', isActive: false } as Employee, t, h)
-
-    expect(actions.map((a) => a.label)).toEqual([
-      deHr.employees.details,
-      deHr.employees.activate,
-      deHr.employees.deletePermanently,
-    ])
-    actions[1].onClick()
-    actions[2].onClick()
-    expect(h.activate).toHaveBeenCalled()
-    expect(h.remove).toHaveBeenCalled()
+    expect(actions.map((a) => a.label)).toEqual(labels)
+    for (const [index, handler] of Object.entries(calls)) {
+      actions[Number(index)].onClick()
+      expect(h[handler as keyof typeof h]).toHaveBeenCalledWith(row)
+    }
   })
 })

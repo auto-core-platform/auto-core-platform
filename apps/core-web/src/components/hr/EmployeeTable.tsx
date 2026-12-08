@@ -577,6 +577,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} />,
         cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        meta: { mobile: 'status' },
       },
       {
         accessorKey: 'sortOrder',

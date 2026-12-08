@@ -568,7 +568,7 @@ describe('EmployeeService', () => {
       expect.objectContaining({
         where: {
           tenant_id: 'tenant-1',
-          site_id: { in: ['site-1'] },
+          OR: [{ site_id: { in: ['site-1'] } }, { site_id: null }],
           mechanic_id: 'emp-1',
           status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
         },
@@ -611,7 +611,7 @@ describe('EmployeeService', () => {
     expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
       where: {
         tenant_id: 'tenant-1',
-        site_id: { in: ['site-1'] },
+        OR: [{ site_id: { in: ['site-1'] } }, { site_id: null }],
         mechanic_id: 'emp-1',
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
       },
