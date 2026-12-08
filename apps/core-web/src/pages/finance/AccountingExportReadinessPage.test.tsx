@@ -34,6 +34,8 @@ const readinessResponse = {
     documentCount: 5,
     exportableCount: 3,
     blockedCount: 2,
+    exportableGross: '1250.50',
+    blockedGross: '52340.00',
     reasons: [
       { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
       { code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 },
@@ -55,6 +57,8 @@ const readinessResponse = {
       number: 'RE-2026-0002',
       date: '2026-03-12',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: 'Gewaehrleistung GmbH',
+      grossTotal: '18900.00',
       status: 'BLOCKED',
       blockers: [
         {
@@ -70,6 +74,8 @@ const readinessResponse = {
       number: 'CN-2026-0001',
       date: '2026-03-25',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: null,
+      grossTotal: '-100.00',
       status: 'EXPORTABLE',
       blockers: [],
       href: '/finance/credit-notes/cn-de',
@@ -151,6 +157,31 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
     ).toBeInTheDocument()
+  })
+
+  it('WHEN documents are listed THEN customer and gross amount show per row and the cards carry the gross sums', () => {
+    renderPage()
+
+    expect(screen.getByText('Gewaehrleistung GmbH')).toBeInTheDocument()
+    expect(screen.getByText(/18\.900,00/)).toBeInTheDocument()
+    expect(screen.getByText(/100,00/)).toBeInTheDocument()
+    const summary = screen.getByRole('region', {
+      name: deFinance.accountingExportReadiness.summaryRegion,
+    })
+    expect(summary).toHaveTextContent(/Brutto\s*€?\s*52\.340,00/)
+    expect(summary).toHaveTextContent(/Brutto\s*€?\s*1\.250,50/)
+  })
+
+  it('WHEN the gross header is clicked THEN the API is asked to sort by gross', () => {
+    renderPage()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${deFinance.accountingExportReadiness.grossColumn}$`) }),
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sortField: 'gross' }),
+    )
   })
 
   it('filters the document list by a reason chosen from the breakdown', () => {
