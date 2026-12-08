@@ -34,6 +34,8 @@ import {
   STOCK_ENABLED_LOCATION_TYPES,
 } from './ledger.service.js';
 import { AdjustInventoryStockDto } from './dto/adjust-inventory-stock.dto.js';
+import { CreateInventoryItemDto } from './dto/create-inventory-item.dto.js';
+import { InventoryService } from './inventory.service.js';
 import { ReceiveInventoryStockDto } from './dto/receive-inventory-stock.dto.js';
 import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
@@ -59,10 +61,57 @@ export class InventoryItemMutationsService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly valuationService: InventoryValuationService,
+    private readonly inventoryService: InventoryService,
     @Optional()
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
   ) {}
+
+  /**
+   * Creates the catalog item and books its opening stock in one transaction (same ledger path as `receiveStock`).
+   * Needs the stock-mutation right; without `initial_stock` the plain create path is used by the controller.
+   */
+  async createItemWithInitialStock(
+    dto: CreateInventoryItemDto & {
+      initial_stock: { locationId: string; quantity: number };
+    },
+  ) {
+    assertCanMutateInventoryStock(
+      this.tenantContext.getAuthenticatedUser()?.role,
+    );
+    const { initial_stock: initialStock, ...itemData } = dto;
+    return await this.prisma.$transaction(async (tx) => {
+      const created = await this.inventoryService.createItem(itemData, tx);
+      await this.ledgerService.recordTransactions(
+        [
+          {
+            itemId: created.id,
+            locationId: initialStock.locationId,
+            quantity: initialStock.quantity,
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: MANUAL_RECEIPT_REFERENCE,
+            costBasis: itemData.cost_price,
+          },
+        ],
+        tx,
+      );
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'CATALOG_ITEM',
+          entityId: created.id,
+          action: AuditLogAction.UPDATE,
+          source: 'inventory.manual_receive',
+          after: {
+            locationId: initialStock.locationId,
+            quantity: initialStock.quantity,
+            transactionType: TransactionType.PURCHASE_RECEIPT,
+          },
+        },
+        tx,
+      );
+      return created;
+    });
+  }
 
   async receiveStock(itemId: string, dto: ReceiveInventoryStockDto) {
     assertCanMutateInventoryStock(

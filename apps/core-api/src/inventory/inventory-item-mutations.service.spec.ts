@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { InventoryValuationService } from './inventory-valuation.service.js';
+import { InventoryService } from './inventory.service.js';
 
 describe('InventoryItemMutationsService', () => {
   let service: InventoryItemMutationsService;
@@ -27,6 +28,7 @@ describe('InventoryItemMutationsService', () => {
   const valuationService = {
     resolveLastEk: jest.fn().mockResolvedValue(null),
   };
+  const inventoryService = { createItem: jest.fn() };
   const tx = {
     catalogItem: {
       update: jest.fn(),
@@ -84,6 +86,7 @@ describe('InventoryItemMutationsService', () => {
         { provide: TenantContextService, useValue: tenantContext },
         { provide: SiteContextService, useValue: siteContext },
         { provide: InventoryValuationService, useValue: valuationService },
+        { provide: InventoryService, useValue: inventoryService },
       ],
     }).compile();
 
@@ -122,6 +125,70 @@ describe('InventoryItemMutationsService', () => {
       expect.objectContaining({ source: 'inventory.manual_receive' }),
       tx,
     );
+  });
+
+  describe('createItemWithInitialStock', () => {
+    const dto = {
+      sku: 'UIA-INV-0001',
+      name: 'Bremsscheibe vorne',
+      cost_price: 5,
+      retail_price: 9,
+      initial_stock: { locationId: 'loc-1', quantity: 2 },
+    };
+
+    it('creates the item and books the opening receipt in one transaction', async () => {
+      inventoryService.createItem.mockResolvedValue({ id: 'item-new' });
+
+      const result = await service.createItemWithInitialStock(dto);
+
+      expect(result).toEqual({ id: 'item-new' });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(inventoryService.createItem).toHaveBeenCalledWith(
+        expect.not.objectContaining({ initial_stock: expect.anything() }),
+        tx,
+      );
+      expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            itemId: 'item-new',
+            locationId: 'loc-1',
+            quantity: 2,
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: 'manual-receipt',
+            costBasis: 5,
+          }),
+        ],
+        tx,
+      );
+      expect(auditService.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityId: 'item-new',
+          source: 'inventory.manual_receive',
+        }),
+        tx,
+      );
+    });
+
+    it('rejects opening stock for roles without the stock right (403)', async () => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'TECH' });
+
+      await expect(
+        service.createItemWithInitialStock(dto),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('does not keep the item when the receipt is refused (rollback via thrown error)', async () => {
+      inventoryService.createItem.mockResolvedValue({ id: 'item-new' });
+      ledgerService.recordTransactions.mockRejectedValueOnce(
+        new BadRequestException('bad location'),
+      );
+
+      await expect(
+        service.createItemWithInitialStock(dto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
+    });
   });
 
   it('records an adjustment with a stable ledger reference and audit reason', async () => {

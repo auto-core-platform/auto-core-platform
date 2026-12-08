@@ -89,6 +89,11 @@ export function canEditInventoryItems(access: Access | null | undefined): boolea
   return can(access, 'stock.item.update')
 }
 
+/** Mirrors the backend `stock.receive` permission (opening stock on create; the server still decides per request). */
+export function canReceiveInventoryStock(access: Access | null | undefined): boolean {
+  return can(access, 'stock.receive')
+}
+
 /** Mirrors the backend `stock.move` permission (OWNER, ADMIN, SALES; the server still decides per request). */
 export function canMoveStock(access: Access | null | undefined): boolean {
   return can(access, 'stock.move')

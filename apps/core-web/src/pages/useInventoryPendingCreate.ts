@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -28,6 +29,7 @@ export function useInventoryPendingCreate(
   refreshList: () => Promise<void>,
 ) {
   const { t } = useTranslation('inventory')
+  const navigate = useNavigate()
   const createItem = useCreateInventoryItem()
   return useListPendingCreate<CreateInventoryItemInput, InventoryItem>({
     create: createItem.mutateAsync,
@@ -39,8 +41,13 @@ export function useInventoryPendingCreate(
         unconfirmed: t('addItemDialog.createUnconfirmed'),
         failed: t('addItemDialog.createFailed'),
       }),
-    onCreated: () => {
-      toast.success(t('addItemDialog.created'))
+    onCreated: (created, payload) => {
+      toast.success(t('addItemDialog.created'), {
+        action: {
+          label: t('addItemDialog.open'),
+          onClick: () => navigate(`/inventory/${created.id}/ledger?sku=${encodeURIComponent(payload.sku)}`),
+        },
+      })
       void refreshList().catch(() => undefined)
     },
   })

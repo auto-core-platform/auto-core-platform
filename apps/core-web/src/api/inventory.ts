@@ -404,6 +404,8 @@ export type CreateInventoryItemInput = {
     retail_price: number
     brandId?: number
     revenue_group_id?: number
+    /** Optional opening stock, booked with the create in one transaction (needs `stock.receive`). */
+    initial_stock?: { locationId: string; quantity: number }
 }
 
 export function useCreateInventoryItem() {

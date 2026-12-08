@@ -5,7 +5,19 @@ import {
   IsOptional,
   Min,
   IsInt,
+  IsUUID,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class InitialStockDto {
+  @IsUUID()
+  locationId!: string;
+
+  @IsNumber()
+  @Min(0.001)
+  quantity!: number;
+}
 
 export class CreateInventoryItemDto {
   @IsString()
@@ -35,4 +47,10 @@ export class CreateInventoryItemDto {
   @IsInt()
   @IsOptional()
   revenue_group_id?: number;
+
+  /** Optional opening stock, booked in the same transaction as the create (same ledger path as "receive"). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InitialStockDto)
+  initial_stock?: InitialStockDto;
 }

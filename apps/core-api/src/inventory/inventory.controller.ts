@@ -357,7 +357,14 @@ export class InventoryController {
   @Post()
   @ApiCreatedResponse({ type: CatalogItemResponseDto })
   async createItem(@Body() createInventoryItemDto: CreateInventoryItemDto) {
-    return await this.inventoryService.createItem(createInventoryItemDto);
+    const { initial_stock: initialStock, ...itemData } = createInventoryItemDto;
+    if (initialStock) {
+      return await this.inventoryItemMutations.createItemWithInitialStock({
+        ...itemData,
+        initial_stock: initialStock,
+      });
+    }
+    return await this.inventoryService.createItem(itemData);
   }
 }
 
