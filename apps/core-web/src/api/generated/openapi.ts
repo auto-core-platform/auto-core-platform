@@ -22343,7 +22343,10 @@ export interface operations {
                 /** @description Only items past their due date */
                 overdue?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description Export language (de or en); defaults to the user preference */
+                "Accept-Language"?: string;
+            };
             path?: never;
             cookie?: never;
         };

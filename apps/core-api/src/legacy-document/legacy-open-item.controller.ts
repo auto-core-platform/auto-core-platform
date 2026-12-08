@@ -5,11 +5,13 @@ import {
   Param,
   ParseUUIDPipe,
   Query,
+  Req,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { Readable } from 'node:stream';
-import { ApiOkResponse, ApiProduces } from '@nestjs/swagger';
+import { ApiHeader, ApiOkResponse, ApiProduces } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   LegacyOpenItemCustomerSummaryDto,
@@ -37,11 +39,26 @@ export class LegacyOpenItemController {
   @Get('export')
   @ApiProduces('text/csv')
   @Header('Cache-Control', 'no-store')
-  exportCsv(@Query() query: LegacyOpenItemQueryDto) {
-    return new StreamableFile(Readable.from(this.service.exportCsv(query)), {
-      type: 'text/csv; charset=utf-8',
-      disposition: 'attachment; filename="legacy-open-items.csv"',
-    });
+  @ApiHeader({
+    name: 'Accept-Language',
+    required: false,
+    description: 'Export language (de or en); defaults to the user preference',
+  })
+  exportCsv(@Query() query: LegacyOpenItemQueryDto, @Req() req: Request) {
+    const language = req.get('Accept-Language');
+    const locale =
+      language && language.trim() !== '*'
+        ? req.acceptsLanguages('de', 'en')
+        : false;
+    const exportLocale =
+      locale === 'de' || locale === 'en' ? locale : undefined;
+    return new StreamableFile(
+      Readable.from(this.service.exportCsv(query, exportLocale)),
+      {
+        type: 'text/csv; charset=utf-8',
+        disposition: 'attachment; filename="legacy-open-items.csv"',
+      },
+    );
   }
 
   @Get('customers/:customerId/summary')
