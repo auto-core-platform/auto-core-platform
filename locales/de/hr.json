@@ -146,6 +146,8 @@
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
     "columns": {
+      "employee": "Mitarbeiter",
+      "day": "Datum",
       "time": "Zeit",
       "event": "Ereignis",
       "source": "Quelle",
@@ -226,6 +228,15 @@
         "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
+    },
+    "summary": {
+      "title": "Tagessummen",
+      "work": "Arbeitszeit",
+      "pause": "Pause",
+      "doctor": "Arzt",
+      "running": "Läuft seit {{time}} ({{duration}})",
+      "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "unavailable": "Tagessummen nicht verfügbar."
     }
   },
   "punchBar": {

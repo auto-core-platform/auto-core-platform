@@ -9,7 +9,8 @@ import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_EMPLOYEE_ID = '22222222-2222-4222-8222-222222222222'
-const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }
+const emptySummary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false }
+const clock = { timezone: 'Europe/Vienna', state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [], summary: emptySummary }
 const workday = (weekday: number, isWorking: boolean) => ({
   weekday,
   isWorking,
@@ -46,6 +47,7 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => route.fulfill(json(clock)))
   await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) => route.fulfill(json(clock)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) => route.fulfill(json([])))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json(emptySummary)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), async (route) => {
     if (options.leaveDelayMs) await wait(options.leaveDelayMs)
     await route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] }))

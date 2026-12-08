@@ -376,7 +376,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const deleteMutation = useDeleteEmployee()
   const patchLeaveBalanceMutation = usePatchLeaveBalance()
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
-  const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null)
+  const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
@@ -384,7 +384,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
-  const sheetScheduleQuery = useEmployeeWorkSchedule(selectedEmployee?.id ?? null)
+  const sheetScheduleQuery = useEmployeeWorkSchedule(selectedSnapshot?.id ?? null)
   const sheetAvgMinutes = React.useMemo(() => {
     const current = sheetScheduleQuery.data?.current
     if (!current) {
@@ -397,6 +397,11 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const accounts = useEmployeeAccounts(canEditHr)
   const accountLabels = accounts.labels
   const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  // Detail reads the live list row by id (fresh server values); the snapshot is only a fallback.
+  const selectedEmployee = React.useMemo(
+    () => employees.find((employee) => employee.id === selectedSnapshot?.id) ?? selectedSnapshot,
+    [employees, selectedSnapshot],
+  )
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')

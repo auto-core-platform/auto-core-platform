@@ -268,6 +268,22 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('reports credited_amount from finalized credit notes only', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-credited',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '120.00',
+      snapshot: null,
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '120.00' },
+        { status: CreditNoteStatus.DRAFT, total_gross: '50.00' },
+      ],
+      payments: [],
+    });
+
+    expect(response.credited_amount).toBe('120.00');
+  });
+
   it.each([
     {
       name: 'paid and fully credited',

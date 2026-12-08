@@ -260,6 +260,59 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         .expect(403);
     });
 
+    it('TECH receives 403 on GET /api/hr/attendance/summary', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=${utcDateOnly(-30)}`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+    });
+
+    it('OWNER gets work 9:10 h and break 0:30 h for a past day from the database', async () => {
+      // 07:20-12:00 and 12:30-17:00 (Vienna winter time) on a past day derived from today; the offsets
+      // keep every event inside that Vienna day in summer and winter.
+      const summaryDay = utcDateOnly(-30);
+      const at = (hhmm: string) => new Date(`${summaryDay}T${hhmm}:00Z`);
+      const summaryEmployeeId = await runWithTenantContext(tenantId, async () => {
+        const employee = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: 'Summary Employee',
+          role: 'MECHANIC',
+        });
+        await basePrisma.attendanceEvent.createMany({
+          data: [
+            ['CLOCK_IN', '06:20'],
+            ['PAUSE', '11:00'],
+            ['CLOCK_IN', '11:30'],
+            ['CLOCK_OUT', '16:00'],
+          ].map(([type, time]) => ({
+            tenant_id: tenantId,
+            employee_id: employee.id,
+            type: type as 'CLOCK_IN' | 'PAUSE' | 'CLOCK_OUT',
+            source: 'MANAGER' as const,
+            occurred_at: at(time),
+          })),
+        });
+        return employee.id;
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/hr/attendance/summary?employeeId=${summaryEmployeeId}&day=${summaryDay}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+
+      expect(res.body).toEqual({
+        workMinutes: 550,
+        pauseMinutes: 30,
+        doctorMinutes: 0,
+        runningSince: null,
+        breakMissing: false,
+      });
+    });
+
     it('OWNER can read the current clock state for an active employee', async () => {
       const res = await request(app.getHttpServer())
         .get(`/api/hr/attendance/${otherEmployeeId}/clock`)
