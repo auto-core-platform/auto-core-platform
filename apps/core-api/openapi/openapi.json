@@ -45832,11 +45832,13 @@
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number"
+            "description": "SKU / part number; trimmed, must not be blank",
+            "maxLength": 100
           },
           "description": {
             "type": "string",
-            "description": "Part description"
+            "description": "Part description; trimmed, must not be blank",
+            "maxLength": 500
           },
           "qty": {
             "type": "number",
