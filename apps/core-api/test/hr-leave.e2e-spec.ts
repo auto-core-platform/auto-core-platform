@@ -309,6 +309,10 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     it('GET /api/hr/leave/preview reports workdays and remaining leave for the own employee without writing', async () => {
       const startOn = bookingStart;
       const endOn = addDays(bookingStart, 4);
+      const before = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
       const res = await request(app.getHttpServer())
         .get(`/api/hr/leave/preview?startOn=${startOn}&endOn=${endOn}`)
         .set('Authorization', `Bearer ${techAuthToken}`)
@@ -322,11 +326,11 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       );
       expect(res.body.bookable).toBe(true);
 
-      const booked = await request(app.getHttpServer())
+      const after = await request(app.getHttpServer())
         .get(`/api/hr/me/leave?year=${bookingYear}`)
         .set('Authorization', `Bearer ${techAuthToken}`)
         .expect(200);
-      expect(booked.body.bookings).toEqual([]);
+      expect(after.body.bookings).toEqual(before.body.bookings);
     });
 
     it('GET /api/hr/leave/preview is not bookable when the range exceeds the remaining allowance', async () => {
