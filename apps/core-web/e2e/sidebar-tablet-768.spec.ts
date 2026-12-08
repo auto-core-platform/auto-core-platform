@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
+import { DE_COMMON } from './helpers/de-common';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { createMockInventoryItem } from './utils/mock-factories';
@@ -112,6 +113,30 @@ test.describe('AUT-1457: icon rail on touch', () => {
     );
     expect(visibleLabels, 'label text visible in the icon rail').toEqual([]);
     await testInfo.attach('sidebar-touch-rail-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('AUT-1457: column menu on a tablet', () => {
+  test.use({ hasTouch: true });
+
+  test('WHEN a tablet visitor checks Verfügbar in the column menu THEN the column shows and ?cols= stays as it was', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openParts(page);
+    const available = new RegExp(DE_INVENTORY.partsList.columns.available);
+    await expect(page.getByRole('columnheader', { name: available })).toHaveCount(0);
+
+    await page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true }).click();
+    const item = page.getByRole('menuitemcheckbox', { name: available });
+    await expect(item).toHaveAttribute('aria-checked', 'false');
+    await item.click();
+
+    await expect(item).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('columnheader', { name: available })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('cols'), 'cols is not written').toBeNull();
+    expect(errors, 'console, page and network errors').toEqual([]);
+    await testInfo.attach('inventory-column-menu-available-shown-de-768', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 
