@@ -207,6 +207,65 @@ test.describe('Mechanic queue card navigation', () => {
     expect(problems).toEqual([])
   })
 
+  test('running task on top with start time, same-order tasks grouped (AUT-1489)', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const task = (id: string, title: string, order: string, sequence: number, extra: Record<string, unknown> = {}) => ({
+      taskId: id,
+      taskTitle: title,
+      taskStatus: 'NOT_STARTED',
+      orderId: order,
+      orderNumber: order,
+      reportedComplaint: null,
+      vehicle: { id: `v-${order}`, make: 'Audi', model: 'A4', year: 2020, plate: `W-${order}` },
+      bay: null,
+      sequence,
+      scheduledDate: null,
+      hasOpenLaborEntry: false,
+      laborStartedAt: null,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+      ...extra,
+    })
+    // API order: running first, then grouped by order (as the backend sorts).
+    const data = [
+      task('t-brakes', 'Bremsen', 'WO-0003', 1, {
+        taskStatus: 'IN_PROGRESS',
+        hasOpenLaborEntry: true,
+        laborStartedAt: '2026-08-27T06:12:00.000Z',
+      }),
+      task('t-57a', 'Pickerl §57a', 'WO-0003', 2),
+      task('t-klima', 'Klima', 'WO-0004', 1, { taskStatus: 'IN_PROGRESS' }),
+      task('t-oel', 'Ölservice', 'WO-0009', 1),
+    ]
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+
+    for (const [width, height] of [[768, 1024], [375, 812]]) {
+      await page.setViewportSize({ width, height })
+      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+      await expect(page.getByRole('heading', { name: 'Läuft gerade' })).toBeVisible()
+      await expect(page.getByText('Läuft seit 08:12')).toBeVisible()
+      await expect(page.getByText('Unterbrochen')).toHaveCount(1)
+      const titles = await page.locator('h2:not(#mechanic-queue-running)').allTextContents()
+      expect(titles).toEqual(['Bremsen', 'Pickerl §57a', 'Klima', 'Ölservice'])
+      await testInfo.attach(`mechanic-queue-running-on-top-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+    expect(problems).toEqual([])
+  })
+
   test('search finds the plate with spaces, hyphens and lowercase (AUT-1497)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const problems = watchForErrors(page)
