@@ -147,11 +147,20 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness'), (route) =>
       route.fulfill(
         json({
+          legalEntityId: 'le-1',
           legalEntity: { id: 'le-1', name: 'Autohaus GmbH' },
           dateFrom: '2026-09-01',
           dateTo: '2026-09-30',
           periodClosed: false,
-          exportProfile: { configured: false, canGenerate: false },
+          exportProfile: {
+            configured: true,
+            canGenerate: false,
+            gaps: [
+              { code: 'inactive' },
+              { code: 'missingField', field: 'chart' },
+              { code: 'missingSourceMappings', count: 3 },
+            ],
+          },
           summary: {
             documentCount: 0,
             exportableCount: 0,
@@ -169,7 +178,11 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.waitForLoadState('networkidle')
 
     // Short status line; the header settings button is the single settings action and stays 44px
-    await expect(page.getByText(DE_FINANCE.accountingExportReadiness.exportProfileMissing)).toBeVisible()
+    await expect(page.getByText(DE_FINANCE.accountingExportReadiness.exportProfileDisabled)).toBeVisible()
+    await expect(page.getByTestId('export-profile-gaps').getByRole('listitem')).toHaveCount(3)
+    const editProfile = page.getByRole('link', { name: DE_FINANCE.accountingExportReadiness.profileGaps.editProfile })
+    await expect(editProfile).toHaveAttribute('href', /subtab=accounting-export&legalEntityId=le-1/)
+    expect((await editProfile.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     const settingsButton = page.getByRole('link', { name: DE_FINANCE.actions.openSettings })
     await expect(settingsButton).toBeVisible()
     expect((await settingsButton.boundingBox())!.height).toBeGreaterThanOrEqual(44)
@@ -179,6 +192,10 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
     await page.screenshot({
       path: testInfo.outputPath('aut-844-export-readiness-375.png'),
       fullPage: true,
+    })
+    await testInfo.attach('aut-1295-export-profile-gaps-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
     })
   })
 
@@ -2037,10 +2054,10 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
           contentType: 'image/png',
         })
 
-        // 5. Stock transfers: active site name ("Vienna Workshop") is replaced with quiet em dash
+        // 5. Stock transfers: the active site is still named (AUT-1282), otherwise "Von" shows only dashes
         await page.goto('/stock-transfers')
         await expect(page.getByText('TR-2026-0001')).toBeVisible()
-        await expect(page.locator('main').getByText('Vienna Workshop')).toHaveCount(0)
+        await expect(page.locator('main').getByText('Vienna Workshop').first()).toBeVisible()
         if (viewport.width >= 640) {
           await expect(page.locator('main').getByText('Graz Branch')).toBeVisible()
         }
