@@ -5,7 +5,7 @@ import {
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { applyPeriodPatch, isReversedPeriod, type ExportPeriod } from './accounting-export-period'
+import { applyPeriodPatch, fallbackQueryPeriod, isReversedPeriod, type ExportPeriod } from './accounting-export-period'
 import { useReadinessUrlFilters } from './useReadinessUrlFilters'
 
 const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status', 'party', 'gross']
@@ -24,12 +24,15 @@ export function useAccountingExportReadinessState() {
   const { legalEntities, legalEntityId, period, reason, documentKind } = urlFilters
   const periodReversed = isReversedPeriod(period)
   // A reversed period is never sent: the query keeps the last valid one, so the list stays visible.
-  const [lastValidPeriod, setLastValidPeriod] = useState<ExportPeriod | null>(periodReversed ? null : period)
+  // A reversed period from the URL (reload, back, shared link) starts from Von up to its month end.
+  const [lastValidPeriod, setLastValidPeriod] = useState<ExportPeriod>(() => fallbackQueryPeriod(period))
   const queryPeriod = periodReversed ? lastValidPeriod : period
   const changePeriod = (patch: Partial<ExportPeriod>) => {
     const next = applyPeriodPatch(period, patch)
     setPeriod(next)
-    if (!isReversedPeriod(next)) setLastValidPeriod(next)
+    // A cleared field keeps its last date in the URL, so only the effective, complete period counts as valid.
+    const effective = { dateFrom: next.dateFrom || period.dateFrom, dateTo: next.dateTo || period.dateTo }
+    if (!isReversedPeriod(effective)) setLastValidPeriod(effective)
   }
 
   const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({
@@ -45,7 +48,7 @@ export function useAccountingExportReadinessState() {
     resetToFirstPage()
   }
 
-  const filters: AccountingExportReadinessParams | null = legalEntityId && queryPeriod
+  const filters: AccountingExportReadinessParams | null = legalEntityId
       ? {
           legalEntityId,
           dateFrom: queryPeriod.dateFrom,

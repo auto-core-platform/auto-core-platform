@@ -20,3 +20,8 @@ export function applyPeriodPatch(current: ExportPeriod, patch: Partial<ExportPer
   }
   return next
 }
+
+/** The period to query while the typed one is reversed and nothing valid was sent yet. */
+export function fallbackQueryPeriod(period: ExportPeriod): ExportPeriod {
+  return isReversedPeriod(period) ? { dateFrom: period.dateFrom, dateTo: endOfMonthIso(period.dateFrom) } : period
+}

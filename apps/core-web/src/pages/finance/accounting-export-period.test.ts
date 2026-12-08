@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyPeriodPatch, endOfMonthIso, isReversedPeriod } from './accounting-export-period'
+import { applyPeriodPatch, endOfMonthIso, fallbackQueryPeriod, isReversedPeriod } from './accounting-export-period'
 
 describe('accounting export period helpers', () => {
   it('finds the month end, incl. leap February', () => {
@@ -23,5 +23,15 @@ describe('accounting export period helpers', () => {
     expect(
       applyPeriodPatch({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }, { dateTo: '2026-11-30' }),
     ).toEqual({ dateFrom: '2026-12-01', dateTo: '2026-11-30' })
+  })
+  it('falls back to Von up to its month end for a reversed period, keeps a valid one', () => {
+    expect(fallbackQueryPeriod({ dateFrom: '2026-12-01', dateTo: '2026-11-30' })).toEqual({
+      dateFrom: '2026-12-01',
+      dateTo: '2026-12-31',
+    })
+    expect(fallbackQueryPeriod({ dateFrom: '2026-11-01', dateTo: '2026-11-30' })).toEqual({
+      dateFrom: '2026-11-01',
+      dateTo: '2026-11-30',
+    })
   })
 })

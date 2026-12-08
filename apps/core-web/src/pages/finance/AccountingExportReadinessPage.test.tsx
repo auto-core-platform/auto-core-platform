@@ -218,19 +218,45 @@ describe('AccountingExportReadinessPage', () => {
     )
   })
 
+  const augustPath = `${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-08-01&dateTo=2026-08-31`
+
   it('flags a Bis before Von and keeps querying the last valid period', () => {
     mockReadiness({ data: readinessResponse })
-    renderPage()
+    renderPage(augustPath)
     const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
 
-    fireEvent.change(to, { target: { value: '01.01.2000' } })
+    fireEvent.change(to, { target: { value: '31.07.2026' } })
 
     expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
     expect(to).toHaveAttribute('aria-invalid', 'true')
-    expect(asMock(readinessApi.useAccountingExportReadiness)).not.toHaveBeenLastCalledWith(
-      expect.objectContaining({ dateTo: '2000-01-01' }),
+    expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
     )
     expect(screen.getByText('RE-2026-0002')).toBeInTheDocument()
+  })
+
+  it('keeps the last complete period when Bis is cleared and then typed before Von', () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(augustPath)
+    const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
+
+    fireEvent.change(to, { target: { value: '' } })
+    fireEvent.change(to, { target: { value: '31.07.2026' } })
+
+    expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
+    )
+    expect(screen.getByText('RE-2026-0002')).toBeInTheDocument()
+  })
+
+  it('opens a reversed period from the URL with Von up to its month end instead of an empty list', () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-08-01&dateTo=2026-07-31`)
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
+    expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
+    )
   })
 
   it('does not query until a legal entity is available', () => {
