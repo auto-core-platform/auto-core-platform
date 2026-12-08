@@ -27997,10 +27997,14 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "code": {
+            "type": "string"
           }
         },
         "required": [
-          "name"
+          "name",
+          "code"
         ]
       },
       "InventoryTransactionResponseDto": {
