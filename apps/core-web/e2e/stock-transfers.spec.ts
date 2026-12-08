@@ -1297,3 +1297,34 @@ test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
     })
   }
 })
+
+test.describe('Stock Transfer list site columns (AUT-1282)', () => {
+  test('WHEN the active site is the source site THEN "Von" and "Nach" both show site names at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), MAIN_SITE_ID)
+    const transfer = createMockStockTransfer({
+      id: 'transfer-list-1282',
+      transferNumber: 'TR-1282',
+      fromSiteId: MAIN_SITE_ID,
+      fromSiteName: 'Vienna Workshop',
+      toSiteId: GRZ_SITE_ID,
+      toSiteName: 'Graz Workshop',
+      status: 'REQUESTED',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([transfer]) })
+    })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers')
+
+    await expect(page.getByText('Vienna Workshop').first()).toBeVisible()
+    await expect(page.getByText('Graz Workshop').first()).toBeVisible()
+    await testInfo.attach('stock-transfer-list-from-to-names-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

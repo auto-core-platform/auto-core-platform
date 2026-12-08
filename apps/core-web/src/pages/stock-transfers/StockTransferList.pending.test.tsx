@@ -208,17 +208,17 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
     expect(screen.getAllByText('Wien')).toHaveLength(1)
   })
 
-  // Regression guard (AUT-1112): active site name must not repeat on every row of StockTransferList.
-  it('replaces the active site name with a quiet em dash while keeping the other site visible', async () => {
+  // AUT-1282: the active site must still be named, otherwise "Von" shows only dashes for the own site.
+  it('shows both site names even when the active site is the source site', async () => {
     authSession.activeSiteId = 'site-w'
     transfers = [confirmed]
     try {
       renderList()
 
       await screen.findByText('TR-9')
-      expect(screen.queryByText('Wien')).not.toBeInTheDocument()
+      expect(screen.getByText('Wien')).toBeInTheDocument()
       expect(screen.getByText('Graz')).toBeInTheDocument()
-      expect(screen.getByText('—')).toBeInTheDocument()
+      expect(screen.queryByText('—')).not.toBeInTheDocument()
     } finally {
       authSession.activeSiteId = null
     }
