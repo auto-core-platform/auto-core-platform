@@ -7055,6 +7055,15 @@
         "operationId": "LegacyOpenItemController_exportCsv",
         "parameters": [
           {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "Export language (de or en); defaults to the user preference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "customerId",
             "required": false,
             "in": "query",
@@ -19000,6 +19009,36 @@
           },
           "409": {
             "description": "Employee is referenced by workshop orders, work records, or HR records"
+          }
+        },
+        "tags": [
+          "employees"
+        ]
+      }
+    },
+    "/api/employees/{id}/open-orders": {
+      "get": {
+        "operationId": "EmployeeController_openOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeOpenOrdersResponseDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -38811,7 +38850,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           },
           "isActive": {
@@ -51340,7 +51385,13 @@
         "enum": [
           "MECHANIC",
           "SERVICE_ADVISOR",
-          "PARTS_CLERK"
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
         ]
       },
       "EmployeeResponseDto": {
@@ -51371,6 +51422,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "The linked User.id for this employee, or null if not linked."
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "E-mail of the linked login (same tenant only), or null."
+          },
+          "userDisplayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the linked login, or null when it has none."
           },
           "motherLanguageCode": {
             "type": "string",
@@ -51459,6 +51520,48 @@
           "meta"
         ]
       },
+      "EmployeeOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status"
+        ]
+      },
+      "EmployeeOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeOpenOrderDto"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "orders"
+        ]
+      },
       "CreateEmployeeDto": {
         "type": "object",
         "properties": {
@@ -51526,6 +51629,12 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "reassignOpenOrdersTo": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
           },
           "sortOrder": {
             "type": "number",
@@ -51911,7 +52020,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           }
         },

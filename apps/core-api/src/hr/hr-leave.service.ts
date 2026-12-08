@@ -26,16 +26,34 @@ import type {
   ValidatedDateRange,
 } from './hr-leave.helpers.js';
 import {
+  assertNotBeforeHireDate,
   calculateRemainingLeaveMinutes,
+  entitledAllowanceMinutes,
   formatUtcDateOnly,
   toLeaveRequestDto,
   toUtcDateOnly,
   LEAVE_ERROR_CODES,
   minutesToHours,
+  splitDateRangeByYear,
   validateDateRange,
   validateLeaveTransition,
 } from './hr-leave.helpers.js';
 import { HrWorkdayService } from './hr-workday.service.js';
+
+function entitledBalance(
+  balance: { allowance_minutes: number; carryover_minutes: number },
+  hiredOn: Date | null | undefined,
+  year: number,
+) {
+  return {
+    ...balance,
+    allowance_minutes: entitledAllowanceMinutes(
+      balance.allowance_minutes,
+      hiredOn,
+      year,
+    ),
+  };
+}
 
 type LeaveDb = Prisma.TransactionClient | PrismaService;
 
@@ -91,7 +109,11 @@ export class HrLeaveService {
       .filter((b) => b.status === LeaveRequestStatus.BOOKED)
       .reduce((acc, curr) => acc + curr.minutes_charged, 0);
 
-    const allowanceMinutes = balance.allowance_minutes;
+    const allowanceMinutes = entitledAllowanceMinutes(
+      balance.allowance_minutes,
+      me.hired_on,
+      year,
+    );
     const carryoverMinutes = balance.carryover_minutes;
     const remainingMinutes = calculateRemainingLeaveMinutes(
       allowanceMinutes,
@@ -112,16 +134,34 @@ export class HrLeaveService {
     const me = await this.identityService.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
     const createdByUserId = await this.resolvePostgresUserId();
+    await this.assertSelfBookingNotInPast(tenantId, dto.startOn);
 
     return this.createLeaveBooking({
       tenantId,
       employeeId: me.id,
       annualLeaveMinutes: me.annual_leave_minutes,
+      hiredOn: me.hired_on,
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
       createdByUserId,
     });
+  }
+
+  /** Self-booking is allowed from today on (tenant timezone); OWNER/ADMIN may back-date. */
+  private async assertSelfBookingNotInPast(
+    tenantId: string,
+    startOnStr: string,
+  ): Promise<void> {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    if (role === 'OWNER' || role === 'ADMIN') return;
+    const calendar = await this.workdayService.loadTenantCalendar(tenantId);
+    if (startOnStr < formatLocalDate(new Date(), calendar.timezone)) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.START_IN_PAST,
+        message: 'Leave cannot start in the past',
+      });
+    }
   }
 
   async createEmployeeLeave(
@@ -143,6 +183,7 @@ export class HrLeaveService {
       tenantId,
       employeeId: employee.id,
       annualLeaveMinutes: employee.annual_leave_minutes,
+      hiredOn: employee.hired_on,
       startOnStr: dto.startOn,
       endOnStr: dto.endOn,
       note: dto.note,
@@ -258,6 +299,7 @@ export class HrLeaveService {
     const endOnStr = dto.endOn ?? formatUtcDateOnly(existing.end_on);
 
     const range = validateDateRange(startOnStr, endOnStr);
+    assertNotBeforeHireDate(existing.employee.hired_on, startOnStr);
 
     const minutesCharged = await this.computeChargeableMinutes(
       tenantId,
@@ -299,7 +341,7 @@ export class HrLeaveService {
         tenantId,
         existing.employee_id,
         range.year,
-        balance,
+        entitledBalance(balance, existing.employee.hired_on, range.year),
         minutesCharged,
         existing.id,
       );
@@ -492,6 +534,39 @@ export class HrLeaveService {
   }
 
   /**
+   * Charges each year part; parts without workdays are dropped. Throws 400
+   * when no part has chargeable minutes.
+   */
+  private async chargeableParts(
+    tenantId: string,
+    employeeId: string,
+    ranges: ValidatedDateRange[],
+  ): Promise<Array<{ range: ValidatedDateRange; minutesCharged: number }>> {
+    const calendar = await this.workdayService.loadTenantCalendar(tenantId);
+    const parts: Array<{ range: ValidatedDateRange; minutesCharged: number }> =
+      [];
+    for (const range of ranges) {
+      const minutesCharged = await this.workdayService.countChargeableMinutes(
+        tenantId,
+        employeeId,
+        range.startOnStr,
+        range.endOnStr,
+        calendar.timezone,
+        calendar.openingHours,
+        calendar.holidays,
+      );
+      if (minutesCharged > 0) parts.push({ range, minutesCharged });
+    }
+    if (parts.length === 0) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.NO_WORKDAYS,
+        message: 'Leave range contains zero chargeable minutes',
+      });
+    }
+    return parts;
+  }
+
+  /**
    * Checks that no other BOOKED leave for the employee overlaps with the
    * given range. When excludeId is provided that booking is excluded from
    * the check (used during updates).
@@ -572,59 +647,63 @@ export class HrLeaveService {
       tenantId,
       employeeId,
       annualLeaveMinutes,
+      hiredOn,
       startOnStr,
       endOnStr,
       note,
       createdByUserId,
     } = input;
 
-    const range = validateDateRange(startOnStr, endOnStr);
+    const ranges = splitDateRangeByYear(startOnStr, endOnStr);
+    assertNotBeforeHireDate(hiredOn, startOnStr);
 
-    const minutesCharged = await this.computeChargeableMinutes(
-      tenantId,
-      employeeId,
-      range,
-    );
+    const parts = await this.chargeableParts(tenantId, employeeId, ranges);
 
     const created = await this.prisma.$transaction(async (tx) => {
       await this.lockEmployeeForLeave(tx, tenantId, employeeId);
 
-      await this.assertNoOverlap(tx, tenantId, employeeId, range);
+      const rows = [];
+      for (const { range, minutesCharged } of parts) {
+        await this.assertNoOverlap(tx, tenantId, employeeId, range);
 
-      const balance = await this.getOrUpsertBalance(
-        tx,
-        tenantId,
-        employeeId,
-        range.year,
-        annualLeaveMinutes,
-      );
+        const balance = await this.getOrUpsertBalance(
+          tx,
+          tenantId,
+          employeeId,
+          range.year,
+          annualLeaveMinutes,
+        );
 
-      await this.assertSufficientBalance(
-        tx,
-        tenantId,
-        employeeId,
-        range.year,
-        balance,
-        minutesCharged,
-      );
+        await this.assertSufficientBalance(
+          tx,
+          tenantId,
+          employeeId,
+          range.year,
+          entitledBalance(balance, hiredOn, range.year),
+          minutesCharged,
+        );
 
-      return tx.leaveRequest.create({
-        data: {
-          tenant_id: tenantId,
-          employee_id: employeeId,
-          start_on: range.startOnDate,
-          end_on: range.endOnDate,
-          status: LeaveRequestStatus.BOOKED,
-          minutes_charged: minutesCharged,
-          note: note?.trim() || null,
-          created_by_user_id: createdByUserId,
-        },
-        include: {
-          employee: {
-            select: { id: true, name: true, role: true },
-          },
-        },
-      });
+        rows.push(
+          await tx.leaveRequest.create({
+            data: {
+              tenant_id: tenantId,
+              employee_id: employeeId,
+              start_on: range.startOnDate,
+              end_on: range.endOnDate,
+              status: LeaveRequestStatus.BOOKED,
+              minutes_charged: minutesCharged,
+              note: note?.trim() || null,
+              created_by_user_id: createdByUserId,
+            },
+            include: {
+              employee: {
+                select: { id: true, name: true, role: true },
+              },
+            },
+          }),
+        );
+      }
+      return rows[0];
     });
 
     return toLeaveRequestDto(created);

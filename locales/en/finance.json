@@ -97,6 +97,7 @@
     "noLegalEntities": "No legal entities yet. Create one first.",
     "openLegalEntitySettings": "Open legal entity settings",
     "from": "From",
+    "toBeforeFrom": "To is before From.",
     "to": "To",
     "reasonFilter": "Reason",
     "allReasons": "All reasons",
@@ -414,7 +415,11 @@
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
-      "quickCost": {"freight": "Freight", "packaging": "Packaging", "deposit": "Deposit"},
+      "quickCost": {
+        "freight": "Freight",
+        "packaging": "Packaging",
+        "deposit": "Deposit"
+      },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
@@ -675,7 +680,6 @@
       "undoneIgnore": "Ignore undone.",
       "undoFailed": "Failed to undo action."
     },
-    "ignoreDefaultReason": "Manually ignored",
     "shortcuts": {
       "navigate": "↑/↓ Select transaction",
       "select": "1–3 Pick suggestion",
@@ -700,6 +704,19 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "ignoreDialog": {
+      "title": "Reason for ignoring",
+      "quickLabel": "Quick reasons",
+      "customLabel": "Custom reason",
+      "customPlaceholder": "Custom reason …",
+      "confirm": "Ignore",
+      "reasons": {
+        "noInvoice": "No invoice in ACP",
+        "insuranceLeasing": "Insurance/leasing",
+        "privateShareholder": "Private/shareholder",
+        "refundNeeded": "Refund required"
+      }
     },
     "imports": {
       "title": "Statements",
@@ -757,6 +774,11 @@
       "PAYMENT": "Payment",
       "REFUND": "Refund",
       "REMINDER_FEE": "Reminder fee"
+    },
+    "csv": {
+      "currency": "Currency",
+      "yes": "Yes",
+      "no": "No"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
