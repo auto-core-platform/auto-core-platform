@@ -257,7 +257,7 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     expect(server.widgets.map((widget) => widget.name).sort()).toEqual([WIDGET_NAME, 'Nur am Tablet'].sort())
     expect(await storedWidgetKeys(tablet.page)).toEqual([])
     expect(tablet.errors).toEqual([])
-    // Only this device's own widget goes to the server; the one the server already holds is not sent again.
+    // One import request carries this device's own widget; the server keeps both sets (its de-duplication is covered by the API e2e).
     const imports = server.requests.filter((request) => request.path === '/import')
     expect(imports).toHaveLength(1)
     expect(imports[0].body).toMatchObject({ widgets: [{ name: 'Nur am Tablet' }] })
