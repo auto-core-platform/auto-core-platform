@@ -31,6 +31,7 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { LeaveYearSwitcher } from './LeaveYearSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
 import { useOwnLeaveRows } from './useOwnLeaveRows'
@@ -94,6 +95,7 @@ export default function HrLeavePage() {
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
   const [month, setMonth] = useState(() => getTenantMonth(DEFAULT_TIMEZONE))
+  const [leaveYear, setLeaveYear] = useState<number | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>()
   const [selectedStartOn, setSelectedStartOn] = useState<string | undefined>()
@@ -110,7 +112,7 @@ export default function HrLeavePage() {
     toast.error(getErrorMessage(hrMeQuery.error, t('leave.toast.loadProfileFailed')))
   }, [hrMeQuery.error])
 
-  const year = Number(month.slice(0, 4))
+  const year = leaveYear ?? Number(tenantToday.slice(0, 4))
   const monthRange = getMonthRange(month)
   const myLeaveQuery = useMyLeave(year)
   const teamLeaveQuery = useTeamLeave(monthRange.from, monthRange.to)
@@ -206,7 +208,7 @@ export default function HrLeavePage() {
           <p className='text-muted-foreground'>{t('leave.pageDescription')}</p>
         </div>
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
-          <RemainingLeaveBadge hrMe={hrMeQuery} myLeave={myLeaveQuery} schedule={meScheduleQuery} />
+          <RemainingLeaveBadge year={year} hrMe={hrMeQuery} myLeave={myLeaveQuery} schedule={meScheduleQuery} />
           <RegistryActionButton
             action={leaveActions.book}
             record={{}}
@@ -219,9 +221,12 @@ export default function HrLeavePage() {
       </div>
 
       <section className='space-y-4' aria-labelledby='my-leave-heading'>
-        <div>
-          <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave')}</h3>
-          <p className='text-sm text-muted-foreground'>{t('leave.myLeaveHint')}</p>
+        <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
+          <div>
+            <h3 id='my-leave-heading' className='text-lg font-semibold'>{t('leave.myLeave', { year })}</h3>
+            <p className='text-sm text-muted-foreground'>{t('leave.myLeaveHint')}</p>
+          </div>
+          <LeaveYearSwitcher year={year} onChange={setLeaveYear} />
         </div>
         <DataTable
           columns={tableColumns}

@@ -103,7 +103,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await mockHr(page, state)
     const errors = trackErrors(page)
     await new AutoCorePage(page, '').navigate('/hr/leave')
-    await expect(page.getByTitle(`Rest: ${REMAINING_BEFORE} Min.`)).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_BEFORE} Min\\.$`))).toBeVisible()
 
     await bookedCell(page, state).scrollIntoViewIfNeeded()
     await expect(bookedCell(page, state)).toBeVisible()
@@ -123,7 +123,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
 
     await expect(detail).toBeHidden()
     await expect(bookedCell(page, state)).not.toContainText('Gebucht')
-    await expect(page.getByTitle(`Rest: ${REMAINING_AFTER} Min.`)).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest \\d{4}: ${REMAINING_AFTER} Min\\.$`))).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-team-booking-cancelled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -204,4 +204,54 @@ test('AUT-1416: WHEN a role without the right has the detail open THEN Cmd+K off
   const palette = page.getByRole('dialog').filter({ has: paletteInput })
   await expect(palette.locator('[data-action-id]').first()).toBeVisible()
   await expect(palette.locator('[data-action-id="hrLeave.cancel"]')).toHaveCount(0)
+})
+
+for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+  test(`AUT-1427: WHEN the team calendar pages on THEN "Mein Urlaub" and the badge keep their year; the own picker changes it (${width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    const state = { cancelled: false, cancelStatus: 200, from: '' }
+    await mockHr(page, state)
+    const years: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) => {
+      years.push(new URL(route.request().url()).searchParams.get('year') ?? '')
+      return route.fulfill(json({ year: Number(years.at(-1)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: REMAINING_BEFORE, bookings: [] }))
+    })
+    const errors = trackErrors(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+
+    const yearLabel = page.getByTestId('leave-year')
+    await expect(yearLabel).toHaveText(/^\d{4}$/)
+    const year = Number(await yearLabel.textContent())
+    await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
+
+    // 12 months forward in the team calendar always crosses a year boundary.
+    const next = page.getByRole('region', { name: 'Teamurlaub' }).getByRole('button', { name: 'Weiter' })
+    for (let i = 0; i < 12; i += 1) await next.click()
+    await expect(yearLabel).toHaveText(String(year))
+    await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
+    expect(new Set(years)).toEqual(new Set([String(year)]))
+    await testInfo.attach(`hr-leave-own-year-kept-after-team-paging-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    const nextYear = page.getByRole('button', { name: 'Nächstes Jahr' })
+    expect((await nextYear.boundingBox())!.height).toBeGreaterThanOrEqual(width === 375 ? 44 : 32)
+    await nextYear.click()
+    await expect(yearLabel).toHaveText(String(year + 1))
+    await expect(page.getByRole('heading', { name: `Mein Urlaub ${year + 1}` })).toBeVisible()
+    await expect(page.getByTitle(new RegExp(`^Rest ${year + 1}: `))).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach(`hr-leave-own-year-picker-next-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
+
+test('AUT-1427: WHEN a role without the team calendar opens the page THEN the own year picker is still there', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+  await mockHr(page, { cancelled: false, cancelStatus: 200, from: '' })
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+
+  await expect(page.getByTestId('leave-year')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Teamurlaub' })).toHaveCount(0)
+  await testInfo.attach('hr-leave-own-year-picker-no-team-right-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
