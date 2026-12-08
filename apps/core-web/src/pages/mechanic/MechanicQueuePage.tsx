@@ -124,6 +124,7 @@ export default function MechanicQueuePage() {
         items={items}
         onRetry={() => void refetch()}
         onPrefetch={prefetchTaskDetail}
+        timeZone={clockResponse?.timezone}
       />
       {notificationsOpen ? (
         <MechanicNotificationsSheet onClose={() => setNotificationsOpen(false)} />

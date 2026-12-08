@@ -13549,6 +13549,10 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True when the requesting mechanic has an open labor entry. */
+            hasOpenLaborEntry: boolean;
+            /** Format: date-time */
+            laborStartedAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
             /** Format: date-time */
             updatedAt: string;
