@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
+import { type MechanicTaskDetail, useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { PauseReason, SwitchReason } from '../types'
@@ -10,6 +10,8 @@ import type { PauseReason, SwitchReason } from '../types'
 export type UseTaskLifecycleOptions = {
   taskId: string
   refetch: () => Promise<unknown>
+  /** Another task the mechanic is clocked in on: "Start" then opens the switch dialog. */
+  runningTask?: MechanicTaskDetail['runningTask']
   cancelPendingSave: () => void
   /** Called once the server has confirmed the completion (the unsynced notes draft is of no use anymore). */
   onCompleted?: () => void
@@ -26,6 +28,9 @@ export interface ExecuteTaskStartParams {
   onAttendanceRequired?: () => void
   /** Runs after a successful start, e.g. to reload the attendance state after a "Kommen". */
   onStarted?: () => void
+  /** Reloads the task after a 409 so the running task shows up; the switch dialog opens afterwards. */
+  refetch?: () => Promise<unknown>
+  onOtherTaskRunning?: () => void
 }
 
 export async function executeTaskStart({
@@ -34,14 +39,23 @@ export async function executeTaskStart({
   clockIn,
   onAttendanceRequired,
   onStarted,
+  refetch,
+  onOtherTaskRunning,
 }: ExecuteTaskStartParams): Promise<void> {
   try {
     await startTask.mutateAsync({ taskId, clockIn })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }))
     onStarted?.()
   } catch (error: unknown) {
+    // Attendance is also a 409: check its code first so it is not read as "another task runs".
     if (onAttendanceRequired && getErrorCode(error) === MECHANIC_ATTENDANCE_REQUIRED) {
       onAttendanceRequired()
+      return
+    }
+    if (getErrorStatus(error) === 409 && onOtherTaskRunning) {
+      // The page did not know yet that another task runs: reload, then ask how it continues there.
+      await refetch?.()
+      onOtherTaskRunning()
       return
     }
     toast.error(
@@ -215,7 +229,13 @@ export async function executeTaskSwitch({
   }
 }
 
-export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onCompleted }: UseTaskLifecycleOptions) {
+export function useTaskLifecycle({
+  taskId,
+  refetch,
+  runningTask,
+  cancelPendingSave,
+  onCompleted,
+}: UseTaskLifecycleOptions) {
   const navigate = useNavigate()
   const startTask = useStartTask()
   const switchTask = useSwitchTask()
@@ -232,10 +252,21 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
   const [clockInStartOpen, setClockInStartOpen] = useState(false)
   const queryClient = useQueryClient()
 
+  const openSwitchDialog = () => {
+    setSwitchRetrying(false)
+    setSwitchDialogOpen(true)
+  }
+
   const handleStart = async () => {
+    if (runningTask) {
+      openSwitchDialog()
+      return
+    }
     await executeTaskStart({
       taskId,
       startTask,
+      refetch,
+      onOtherTaskRunning: openSwitchDialog,
       onAttendanceRequired: () => setClockInStartOpen(true),
     })
   }

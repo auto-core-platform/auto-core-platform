@@ -69,12 +69,21 @@ describe('useTaskLifecycle', () => {
     mockRefetch.mockResolvedValue({})
   })
 
-  const setupHook = () =>
+  const runningTask = {
+    taskId: 'task-running',
+    taskTitle: 'Bremsbeläge vorne erneuern',
+    orderNumber: 'WO-2026-0003',
+    plate: 'W-7741UA',
+    startedAt: '2026-03-01T08:12:00.000Z',
+  }
+
+  const setupHook = (running?: typeof runningTask) =>
     renderHook(
       () =>
         useTaskLifecycle({
           taskId: TASK_ID,
           refetch: mockRefetch,
+          runningTask: running,
           cancelPendingSave: mockCancelPendingSave,
         }),
       { wrapper },
@@ -91,6 +100,31 @@ describe('useTaskLifecycle', () => {
   })
 
   describe('handleStart', () => {
+    it('opens the switch dialog instead of starting while another task runs', async () => {
+      const { result } = setupHook(runningTask)
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('reloads and opens the switch dialog instead of a conflict toast on a 409 start', async () => {
+      mockStartMutateAsync.mockRejectedValue({ response: { status: 409 }, message: 'Conflict' })
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(mockRefetch).toHaveBeenCalledOnce()
+      expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
     it('successfully starts the task and displays success toast', async () => {
       mockStartMutateAsync.mockResolvedValueOnce({})
       const { result } = setupHook()

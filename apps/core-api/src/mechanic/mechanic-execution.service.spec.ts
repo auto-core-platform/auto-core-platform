@@ -362,6 +362,58 @@ describe('MechanicExecutionService', () => {
       });
     });
 
+    it('exposes the task the mechanic is running elsewhere', async () => {
+      const startedAt = new Date('2026-03-01T08:12:00.000Z');
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask({ status: WorkshopTaskStatus.NOT_STARTED }),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          started_at: startedAt,
+          workshop_task: {
+            id: 'task-running',
+            title: 'Brake pads front',
+            workshop_order: {
+              order_number: 'WO-2026-0003',
+              vehicle: { plate: 'W-7741UA' },
+            },
+          },
+        });
+
+      const result = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(result.hasOpenLaborEntry).toBe(false);
+      expect(result.runningTask).toEqual({
+        taskId: 'task-running',
+        taskTitle: 'Brake pads front',
+        orderNumber: 'WO-2026-0003',
+        plate: 'W-7741UA',
+        startedAt,
+      });
+      expect(mockPrisma.laborEntry.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_ID,
+            employee_id: MECHANIC_ID,
+            ended_at: null,
+            workshop_task_id: { not: TASK_ID },
+          },
+        }),
+      );
+    });
+
+    it('returns runningTask=null when nothing runs elsewhere', async () => {
+      (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
+        makeFullTask(),
+      );
+      (mockPrisma.laborEntry.findFirst as jest.Mock).mockResolvedValue(null);
+
+      const result = await service.getMechanicTaskDetail(MECHANIC_ID, TASK_ID);
+
+      expect(result.runningTask).toBeNull();
+    });
+
     it('returns task detail when task is inherited from order assignment', async () => {
       (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(
         makeFullTask({

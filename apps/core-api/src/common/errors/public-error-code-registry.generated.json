@@ -345,6 +345,10 @@
       "public": true,
       "params": []
     },
+    "CATALOG_ITEM_SKU_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_COMPLETED": {
       "public": true,
       "params": []
@@ -569,6 +573,10 @@
       "params": []
     },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOM_FIELD_REORDER_INVALID": {
       "public": true,
       "params": []
     },
