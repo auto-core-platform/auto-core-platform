@@ -67,7 +67,17 @@ import {
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
-const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
+const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = [
+  'MECHANIC',
+  'SERVICE_ADVISOR',
+  'PARTS_CLERK',
+  'WORKSHOP_MANAGER',
+  'SALES',
+  'ACCOUNTING',
+  'APPRENTICE',
+  'DETAILER',
+  'OTHER',
+]
 
 type EmployeeTableProps = {
   canEditHr: boolean
