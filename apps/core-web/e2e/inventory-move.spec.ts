@@ -17,9 +17,10 @@ const stockRows = [
 ];
 
 const binLocations = [
-  { id: 'bin-a', name: 'Fach A1', code: 'A1', type: 'bin' },
-  { id: 'bin-b', name: 'Fach B2', code: 'B2', type: 'bin' },
-  { id: 'bin-c', name: 'General Bin', code: 'GB', type: 'bin' },
+  { id: 'wh-1', name: 'Hauptlager', code: 'W1', type: 'warehouse', parent_id: null },
+  { id: 'bin-a', name: 'Fach A1', code: 'A1', type: 'bin', parent_id: 'wh-1' },
+  { id: 'bin-b', name: 'Fach B2', code: 'B2', type: 'bin', parent_id: 'wh-1' },
+  { id: 'bin-c', name: 'General Bin', code: 'GB', type: 'bin', parent_id: 'wh-1' },
 ];
 
 const items = [
@@ -86,6 +87,8 @@ for (const viewport of [
       await expect(page.getByRole('option', { name: 'A1 — Fach A1 – 8 frei' })).toBeVisible();
       await expect(page.getByRole('option', { name: 'B2 — Fach B2 – 3 frei, 2 reserviert' })).toBeVisible();
       await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0);
+      await expect(page.getByText('W1 — Hauptlager', { exact: true })).toBeVisible();
+      await expect(page.getByText('Ohne Lager', { exact: true })).toHaveCount(0);
       await testInfo.attach(`umlagern-source-with-stock-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 

@@ -47,6 +47,7 @@ function BinSelect({
   onChange,
   locations,
   excludeId,
+  includeIds,
   detailById,
 }: {
   id: string
@@ -56,6 +57,7 @@ function BinSelect({
   onChange: (value: string) => void
   locations: StorageLocation[]
   excludeId?: string
+  includeIds?: ReadonlySet<string>
   detailById?: Record<string, string>
 }) {
   return (
@@ -69,23 +71,22 @@ function BinSelect({
         onChange={onChange}
         locations={locations}
         excludeId={excludeId}
+        includeIds={includeIds}
         detailById={detailById}
       />
     </div>
   )
 }
 
-function useMoveSources(itemId: string, open: boolean, initialFromId: string, locations: StorageLocation[]) {
+function useMoveSources(itemId: string, open: boolean, initialFromId: string) {
   const { t } = useTranslation('inventory')
   const { data: stockRows } = useInventoryStockByLocation(open ? itemId : '')
   const sources = React.useMemo(() => (stockRows ?? []).filter((row) => row.quantity_on_hand > 0), [stockRows])
   const [pickedFromId, setFromId] = React.useState(initialFromId)
-  const fromId = pickedFromId || (sources.length === 1 ? sources[0].location_id : '')
+  const pickedStillValid = Boolean(pickedFromId) && (!stockRows || sources.some((row) => row.location_id === pickedFromId))
+  const fromId = (pickedStillValid ? pickedFromId : '') || (sources.length === 1 ? sources[0].location_id : '')
   const fromRow = sources.find((row) => row.location_id === fromId)
-  const fromLocations = React.useMemo(
-    () => locations.filter((location) => sources.some((row) => row.location_id === location.id)),
-    [locations, sources],
-  )
+  const sourceIds = React.useMemo(() => new Set(sources.map((row) => row.location_id)), [sources])
   const detailById = Object.fromEntries(
     sources.map((row) => [
       row.location_id,
@@ -95,7 +96,7 @@ function useMoveSources(itemId: string, open: boolean, initialFromId: string, lo
       }),
     ]),
   )
-  return { stockRows, sources, fromLocations, detailById, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
+  return { stockRows, sources, sourceIds, detailById, fromId, setFromId, freeAtSource: fromRow ? freeQuantity(fromRow) : null }
 }
 
 function MoveQuantityField({
@@ -150,12 +151,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   const { t } = useTranslation('inventory')
   const moveMutation = useMoveInventoryStock(item.id)
   const { data: locations } = useLocations({ enabled: open })
-  const { stockRows, sources, fromLocations, detailById, fromId, setFromId, freeAtSource } = useMoveSources(
-    item.id,
-    open,
-    initialFromId,
-    locations ?? [],
-  )
+  const { stockRows, sources, sourceIds, detailById, fromId, setFromId, freeAtSource } = useMoveSources(item.id, open, initialFromId)
   const [toId, setToId] = React.useState('')
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)
@@ -198,7 +194,8 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               placeholder={t('moveStock.selectBin')}
               value={fromId}
               onChange={setFromId}
-              locations={fromLocations}
+              locations={locations ?? []}
+              includeIds={sourceIds}
               detailById={detailById}
             />
             {stockRows && sources.length === 0 ? (

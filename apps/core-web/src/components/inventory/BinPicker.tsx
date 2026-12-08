@@ -17,12 +17,14 @@ type BinPickerProps = {
   onChange: (id: string) => void
   locations: StorageLocation[]
   excludeId?: string
+  /** When set, only these bins are offered (grouping still uses the full location tree). */
+  includeIds?: ReadonlySet<string>
   /** Optional per-bin suffix shown after the label, e.g. the free quantity. */
   detailById?: Record<string, string>
 }
 
 /** Shared "choose bin": grouped by warehouse, shown as `Code — Name`, searchable by typing or scanning the code. */
-export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locations, excludeId, detailById }: BinPickerProps) {
+export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locations, excludeId, includeIds, detailById }: BinPickerProps) {
   const { t } = useTranslation('inventory')
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
@@ -33,9 +35,9 @@ export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locatio
   const visible = React.useMemo(
     () =>
       filterBinGroups(groups, query)
-        .map((group) => ({ ...group, bins: group.bins.filter((bin) => bin.id !== excludeId) }))
+        .map((group) => ({ ...group, bins: group.bins.filter((bin) => bin.id !== excludeId && (!includeIds || includeIds.has(bin.id))) }))
         .filter((group) => group.bins.length > 0),
-    [groups, query, excludeId],
+    [groups, query, excludeId, includeIds],
   )
   const selected = groups.flatMap((group) => group.bins).find((bin) => bin.id === value)
   const labelOf = (bin: { id: string; code: string; name: string }) => {
