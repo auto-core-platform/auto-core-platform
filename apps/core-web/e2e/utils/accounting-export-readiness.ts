@@ -49,7 +49,7 @@ export function makeReadiness(data: ReadinessDocument[]) {
     dateTo: '2026-12-31',
     periodClosed: true,
     lockDate: '2026-12-31',
-    exportProfile: { configured: true, canGenerate: true },
+    exportProfile: { configured: true, canGenerate: true, gaps: [] },
     summary: {
       documentCount: data.length,
       exportableCount: data.length - blockedCount,
