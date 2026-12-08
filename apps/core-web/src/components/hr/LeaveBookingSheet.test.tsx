@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
@@ -42,6 +42,11 @@ vi.mock('@/api/workshop', () => ({
 vi.mock('./usePlannerBookings', () => ({
   usePlannerBookings: plannerMocks.useWorkshopPlannerBookings,
 }))
+
+function LocationProbe() {
+  const location = useLocation()
+  return <span data-testid='location'>{location.pathname + location.search}</span>
+}
 
 function holidaysResult(data: Array<{ id: string }>) {
   return { isSuccess: true, data: { data } }
@@ -303,30 +308,41 @@ describe('LeaveBookingSheet', () => {
       vehicle: {},
     }
 
-    it('warns with order number and planner link, and still books with a toast link', async () => {
+    it('toasts all affected orders after booking and the action opens the planner on the first day', async () => {
       const { createEmployeeLeave } = setupMutations()
-      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([lukasOrder])
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([
+        lukasOrder,
+        { ...lukasOrder, orderId: 'o-2', orderNumber: 'WO-2026-0002', scheduledStartAt: '2026-12-08T06:00:00.000Z' },
+      ])
 
       session.role = 'ADMIN'
-      renderSheet({
-        initialEmployeeId: 'employee-2',
-        initialStartOn: '2026-12-07',
-        initialEndOn: '2026-12-07',
-        timezone: 'Europe/Vienna',
-      })
-
-      const hint = screen.getByTestId('leave-planned-orders')
-      expect(hint).toHaveTextContent('Grace Hopper: 1 geplanter Auftrag im Zeitraum')
-      expect(within(hint).getByRole('link')).toHaveAttribute('href', '/workshop/planner?date=2026-12-07')
-      expect(within(hint).getByRole('link')).toHaveTextContent('WO-2026-0001')
+      render(
+        <MemoryRouter>
+          <LeaveBookingSheet
+            open
+            onOpenChange={vi.fn()}
+            employee={employees[0]}
+            employees={employees}
+            initialEmployeeId='employee-2'
+            initialStartOn='2026-12-07'
+            initialEndOn='2026-12-08'
+            timezone='Europe/Vienna'
+          />
+          <LocationProbe />
+        </MemoryRouter>,
+      )
 
       fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
-      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalled())
+      await waitFor(() =>
+        expect(createEmployeeLeave).toHaveBeenCalledWith({ employeeId: 'employee-2', startOn: '2026-12-07', endOn: '2026-12-08' }),
+      )
       await waitFor(() => expect(plannerMocks.toastWarning).toHaveBeenCalledTimes(1))
-      const [message, options] = plannerMocks.toastWarning.mock.calls[0] as [string, { action: { label: string } }]
-      expect(message).toContain('WO-2026-0001')
+      const [message, options] = plannerMocks.toastWarning.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }]
+      expect(message).toBe('Gebucht. 2 geplante Aufträge betroffen (WO-2026-0001, WO-2026-0002).')
       expect(options.action.label).toBe(deHr.leave.bookingSheet.plannedOrders.replan)
+      options.action.onClick()
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/workshop/planner?date=2026-12-07'))
     })
 
     it('shows no warning and no toast without planned orders', async () => {
@@ -338,7 +354,7 @@ describe('LeaveBookingSheet', () => {
       expect(screen.queryByTestId('leave-planned-orders')).not.toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
-      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalled())
+      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalledWith(expect.objectContaining({ employeeId: employees[0].id })))
       expect(plannerMocks.toastWarning).not.toHaveBeenCalled()
     })
 

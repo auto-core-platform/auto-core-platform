@@ -18,17 +18,16 @@ export function LeavePlannedOrdersHint({ conflicts }: { conflicts: PlannedOrderC
       <AlertDescription>
         <ul className='space-y-1'>
           {conflicts.map((conflict) => (
-            <li key={conflict.orderId}>
-              <Link
-                to={plannerLinkForDate(conflict.date)}
-                className='inline-flex min-h-11 items-center font-medium underline'
-                aria-label={`${t('leave.bookingSheet.plannedOrders.replan')}: ${conflict.orderNumber}`}
-              >
+            <li key={conflict.orderId} className='flex flex-wrap items-center gap-x-3'>
+              <span>
                 {t('leave.bookingSheet.plannedOrders.item', {
                   orderNumber: conflict.orderNumber,
                   date: formatIsoDateOnly(conflict.date),
                   time: conflict.time,
                 })}
+              </span>
+              <Link to={plannerLinkForDate(conflict.date)} className='inline-flex min-h-11 items-center font-medium underline'>
+                {t('leave.bookingSheet.plannedOrders.replan')}
               </Link>
             </li>
           ))}

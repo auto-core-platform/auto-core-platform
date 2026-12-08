@@ -113,8 +113,8 @@ test.describe('Urlaub buchen: geplante Aufträge (AUT-1423)', () => {
 
       const hint = page.getByTestId('leave-planned-orders')
       await expect(hint).toContainText('Lukas Hofer: 1 geplanter Auftrag im Zeitraum')
-      const link = hint.getByRole('link', { name: /WO-2026-0001/ })
-      await expect(link).toContainText('WO-2026-0001')
+      await expect(hint).toContainText('WO-2026-0001, 07.12.2026 07:00')
+      const link = hint.getByRole('link', { name: 'Im Planer umplanen' })
       await expect(link).toHaveAttribute('href', '/workshop/planner?date=2026-12-07')
       expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)
       await attach(page, testInfo, `leave-planned-orders-warning-de-${width}`)
@@ -123,7 +123,9 @@ test.describe('Urlaub buchen: geplante Aufträge (AUT-1423)', () => {
       await page.getByRole('dialog').getByRole('button', { name: '+ Urlaub' }).click()
       await booked
       await expect(page.getByText(/Gebucht\. 1 geplanter Auftrag betroffen \(WO-2026-0001\)/)).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Im Planer umplanen' })).toBeVisible()
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]')
+      await expect(toast.getByRole('button', { name: 'Im Planer umplanen' })).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
       await attach(page, testInfo, `leave-planned-orders-toast-de-${width}`)
       expect(errors, 'console and network errors').toEqual([])
     })
