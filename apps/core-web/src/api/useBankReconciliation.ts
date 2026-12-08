@@ -92,7 +92,7 @@ async function refreshBankTransactions(
   })
   await Promise.all([
     ...cached.map((query) => refreshInfiniteList(queryClient, query.queryKey)),
-    queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.summaryAll }),
+    queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.summaryAll }, { cancelRefetch: false }),
   ])
 }
 
