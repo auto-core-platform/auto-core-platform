@@ -14,9 +14,12 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
+  BankImportAccountsResponseDto,
   BankStatementImportResponseDto,
   BankTransactionFilterQueryDto,
   BankTransactionSummaryDto,
+  ListBankStatementImportsQueryDto,
+  ListBankStatementImportsResponseDto,
   ListBankTransactionsQueryDto,
   ListBankTransactionsResponseDto,
 } from './bank-reconciliation.dto.js';
@@ -32,6 +35,7 @@ import {
 } from './bank-matching.dto.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
+import { BankImportHistoryService } from './bank-import-history.service.js';
 import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
@@ -46,6 +50,7 @@ export class BankReconciliationController {
     private readonly suggestions: BankSuggestionsService,
     private readonly allocations: BankAllocationService,
     private readonly candidates: BankCandidatesService,
+    private readonly importHistory: BankImportHistoryService,
   ) {}
 
   @Get('transactions/:id/suggestions')
@@ -122,5 +127,19 @@ export class BankReconciliationController {
     @Query() query: ListBankTransactionsQueryDto,
   ): Promise<ListBankTransactionsResponseDto> {
     return this.bankReconciliation.listTransactions(query);
+  }
+
+  @Get('imports')
+  @ApiOkResponse({ type: ListBankStatementImportsResponseDto })
+  listImports(
+    @Query() query: ListBankStatementImportsQueryDto,
+  ): Promise<ListBankStatementImportsResponseDto> {
+    return this.importHistory.listImports(query);
+  }
+
+  @Get('imports/accounts')
+  @ApiOkResponse({ type: BankImportAccountsResponseDto })
+  listImportAccounts(): Promise<BankImportAccountsResponseDto> {
+    return this.importHistory.listAccounts();
   }
 }

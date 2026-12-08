@@ -75,7 +75,12 @@ async function mockApis(page: Page, summaryStatus = 200) {
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   // Let the button colour transitions finish so the screenshot shows the settled state.
   await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((a) => a.finished)),
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
   );
   await testInfo.attach(name, {
     body: await page.screenshot(),

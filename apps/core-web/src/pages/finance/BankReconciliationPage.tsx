@@ -8,6 +8,7 @@ import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-
 import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { BankImportStatus } from '@/components/finance/BankImportStatus'
 import {
   TransactionDetailPane,
   TransactionListPane,
@@ -130,6 +131,7 @@ export default function BankReconciliationPage() {
         }
       />
 
+      <BankImportStatus />
       <BankTransactionFilterBar
         search={review.filterState.searchDraft}
         onSearchChange={review.filterState.setSearchDraft}

@@ -878,6 +878,24 @@ describe('DataTable Export CSV', () => {
     ])
   })
 
+  it('keeps a hidden column marked alwaysExport in the file but not on screen', async () => {
+    const columns = partColumns.map((column) =>
+      'accessorKey' in column && column.accessorKey === 'warehouse_location'
+        ? { ...column, meta: { label: 'Warehouse location', defaultHidden: true, alwaysExport: true } }
+        : column,
+    )
+    render(<PagedPartHarness rowCount={2} columns={columns} />)
+    expect(screen.queryByText('Bin 1')).not.toBeInTheDocument()
+
+    clickExportCsv()
+
+    expect((await downloadedCsv()).split('\r\n')).toEqual([
+      'SKU;Warehouse location;Customer;Notes',
+      'PART-1;Bin 1;Customer 1;Fast mover',
+      'PART-2;Bin 2;Customer 2;Fast mover',
+    ])
+  })
+
   it('neutralises formula-like cells and quotes fields that need it', async () => {
     render(
       <PagedPartHarness

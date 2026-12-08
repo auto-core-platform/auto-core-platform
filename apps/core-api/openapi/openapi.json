@@ -7350,6 +7350,54 @@
         "tags": [
           "bank-reconciliation"
         ]
+      },
+      "get": {
+        "operationId": "BankReconciliationController_listImports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "Normalized receiving IBAN.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBankStatementImportsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
       }
     },
     "/api/bank-reconciliation/transactions/summary": {
@@ -7522,6 +7570,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListBankTransactionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/imports/accounts": {
+      "get": {
+        "operationId": "BankReconciliationController_listImportAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportAccountsResponseDto"
                 }
               }
             }
@@ -36515,6 +36584,153 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BankStatementImportItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "statement_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "uploaded_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "imported_count": {
+            "type": "number"
+          },
+          "duplicate_count": {
+            "type": "number"
+          },
+          "total_entries": {
+            "type": "number"
+          },
+          "booking_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-01",
+            "description": "Earliest booking date of the import; null without entries."
+          },
+          "booking_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_entity_id",
+          "receiving_iban",
+          "file_name",
+          "statement_id",
+          "uploaded_by",
+          "imported_count",
+          "duplicate_count",
+          "total_entries",
+          "booking_from",
+          "booking_to",
+          "createdAt"
+        ]
+      },
+      "ListBankStatementImportsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankStatementImportItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "BookingPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-05"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "BankImportAccountDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "last_import": {
+            "$ref": "#/components/schemas/BankStatementImportItemDto"
+          },
+          "booked_until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05",
+            "description": "Latest booking date across all imports of the account."
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingPeriodDto"
+            }
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "receiving_iban",
+          "last_import",
+          "booked_until",
+          "gaps"
+        ]
+      },
+      "BankImportAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportAccountDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "DunningBlockReason": {

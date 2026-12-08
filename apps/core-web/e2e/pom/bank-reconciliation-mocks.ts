@@ -68,6 +68,9 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     body: JSON.stringify(body),
   })
   await mockBankTransactionSummary(page, 1, String(transaction.amount))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
     const status = new URL(route.request().url()).searchParams.get('status') ?? 'UNMATCHED'
     const data = options.transactionsFor?.(status) ?? [transaction]
@@ -167,6 +170,9 @@ export async function mockFilterableBankList(
     )
   })
   await page.route(/\/api\/bank-reconciliation\/transactions\/[^/]+\/suggestions$/, (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
     route.fulfill(json({ data: [] })),
   )
 }
