@@ -11,6 +11,8 @@ export {
   formatHours,
   formatMonthYear,
   formatNumber,
+  formatQuantity,
+  formatQuantityInput,
   formatOdometerKm,
   formatPercent,
   formatTimeInZone,
