@@ -67,6 +67,59 @@ describe('HrLeaveService', () => {
   // ── createMyLeave / createLeaveBooking ────────────────────────────────────
 
   describe('createMyLeave / createLeaveBooking', () => {
+    describe('start in the past (AUT-1424)', () => {
+      const salesUser = {
+        userId: 'fb-user-2',
+        email: 'sales@example.com',
+        role: 'SALES',
+      };
+
+      beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+        mockIdentityService.resolveMe.mockResolvedValue({
+          id: 'emp-1',
+          annual_leave_minutes: 12875,
+        });
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('rejects a non-admin booking that starts before today with 400 LEAVE_START_IN_PAST', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue(salesUser);
+        const rejection = service.createMyLeave({
+          startOn: '2026-11-23',
+          endOn: '2026-11-24',
+        });
+        await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+        await expect(rejection).rejects.toMatchObject({
+          response: { code: 'LEAVE_START_IN_PAST' },
+        });
+        expect(mockPrisma.leaveRequest.create).not.toHaveBeenCalled();
+      });
+
+      it('lets a non-admin book starting today (tenant timezone)', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue(salesUser);
+        mockWorkdayService.countChargeableMinutes.mockResolvedValue(0);
+        // Today in Vienna; zero workdays proves the past-check passed.
+        await expect(
+          service.createMyLeave({ startOn: '2026-12-06', endOn: '2026-12-06' }),
+        ).rejects.toMatchObject({ response: { code: 'LEAVE_NO_WORKDAYS' } });
+      });
+
+      it('lets an admin book in the past through createMyLeave', async () => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          ...salesUser,
+          role: 'ADMIN',
+        });
+        mockWorkdayService.countChargeableMinutes.mockResolvedValue(0);
+        await expect(
+          service.createMyLeave({ startOn: '2026-11-23', endOn: '2026-11-24' }),
+        ).rejects.toMatchObject({ response: { code: 'LEAVE_NO_WORKDAYS' } });
+      });
+    });
+
     describe('range over the year boundary', () => {
       const created = (startOn: string, endOn: string, minutes: number) => ({
         id: `leave-${startOn}`,
@@ -856,6 +909,11 @@ describe('HrLeaveService', () => {
 
   describe('validateDateRange (via createMyLeave)', () => {
     it('accepts same-day leave (startOn === endOn)', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'fb-user-1',
+        email: 'test@example.com',
+        role: 'ADMIN',
+      });
       mockIdentityService.resolveMe.mockResolvedValue({
         id: 'emp-1',
         annual_leave_minutes: 12875,
