@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import type { Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { canBookLeave, canManageHr, canViewTeamLeave } from './action-role-predicates'
+import { canBookLeave, canCreateEmployee, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
@@ -73,7 +73,7 @@ export function createHrEmployeeActions(t: TFunction<'hr'>) {
     kind: 'dialog',
     label: t('employees.createButton'),
     icon: UserPlus,
-    isAllowed: canManageHr,
+    isAllowed: canCreateEmployee,
     isEnabled: () => true,
     run: (_record, context) => {
       if (context.onOpenCreate) {
@@ -238,7 +238,7 @@ function useLeaveCancelActions({
     [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, selectedId, today],
   )
   usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
-  const leaveCancelActions = (row: { id: string }) => {
+  const leaveCancelActions = useCallback((row: { id: string }) => {
     const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false, canEdit: false }
     return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
       id: action.id,
@@ -246,7 +246,7 @@ function useLeaveCancelActions({
       destructive: action.destructive,
       onClick: () => action.onClick(record),
     }))
-  }
+  }, [access, cancelAction, cancelContext, cancelRecords])
 
   const selectedRecord = selectedBooking ? cancelRecords.find((record) => record.id === selectedBooking.id) : undefined
   const base = selectedRecord && { action: cancelAction, record: selectedRecord, context: cancelContext }

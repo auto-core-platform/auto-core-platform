@@ -5679,6 +5679,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/attendance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get work, break and doctor totals of one employee day (OWNER/ADMIN only) */
+        get: operations["HrController_attendanceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/attendance/{employeeId}/clock": {
         parameters: {
             query?: never;
@@ -11687,7 +11704,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
         };
@@ -15253,7 +15270,7 @@ export interface components {
             channels: components["schemas"]["VehicleListingChannelValidationDto"][];
         };
         /** @enum {string} */
-        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+        EmployeeRole: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         EmployeeResponseDto: {
             /** Format: uuid */
             id: string;
@@ -15379,11 +15396,27 @@ export interface components {
             voidedAt?: string | null;
             needsReview: boolean;
         };
+        AttendanceDaySummaryDto: {
+            /** @description Minutes worked (CLOCK_IN intervals) */
+            workMinutes: number;
+            /** @description Minutes on break (PAUSE intervals) */
+            pauseMinutes: number;
+            /** @description Minutes at the doctor (DOCTOR intervals), shown separately */
+            doctorMinutes: number;
+            /**
+             * Format: date-time
+             * @description Start of the running work interval when clocked in today
+             */
+            runningSince?: string | null;
+            /** @description More than 6 h worked and no break recorded */
+            breakMissing: boolean;
+        };
         ClockResponseDto: {
             timezone: string;
             state: components["schemas"]["AttendanceState"];
             lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
             todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
+            summary: components["schemas"]["AttendanceDaySummaryDto"];
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];
@@ -15414,7 +15447,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK";
+            role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         LeaveRequestResponseDto: {
             /** Format: uuid */
@@ -17348,7 +17381,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -17365,7 +17398,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -29729,6 +29762,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_attendanceSummary: {
+        parameters: {
+            query: {
+                day: string;
+                employeeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDaySummaryDto"];
                 };
             };
         };

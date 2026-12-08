@@ -206,7 +206,9 @@
         "voidFailed": "Gutschrift-Entwurf konnte nicht ungültig gestellt werden",
         "pdfSuccess": "Gutschrift-PDF wurde heruntergeladen",
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
-      }
+      },
+      "customer": "Kunde",
+      "lineNet": "Netto-Betrag"
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -228,7 +230,9 @@
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
         "createFailed": "Gutschrift konnte nicht angelegt werden"
-      }
+      },
+      "lineGross": "Brutto",
+      "previewGross": "Gutschrift ca. {{amount}} brutto"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",

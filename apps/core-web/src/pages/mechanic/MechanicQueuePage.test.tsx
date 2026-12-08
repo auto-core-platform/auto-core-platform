@@ -289,6 +289,7 @@ describe('MechanicQueuePage', () => {
           timezone: 'Europe/Vienna',
           lastEvent: null,
           todayEvents: [],
+          summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false },
         }),
       )
 
@@ -342,6 +343,7 @@ describe('MechanicQueuePage', () => {
       timezone: 'Europe/Vienna',
       lastEvent: null,
       todayEvents: [],
+      summary: { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false },
     }
 
     it('renders punch controls when linked employee clock data is available', () => {

@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechaniker",
       "SERVICE_ADVISOR": "Serviceberater",
-      "PARTS_CLERK": "Teileverkauf"
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "languageDefault": "Standard (Zielsprache)",
     "notSet": "Nicht gesetzt",
@@ -217,6 +223,15 @@
         "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
+    },
+    "summary": {
+      "title": "Tagessummen",
+      "work": "Arbeitszeit",
+      "pause": "Pause",
+      "doctor": "Arzt",
+      "running": "Läuft seit {{time}} ({{duration}})",
+      "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "unavailable": "Tagessummen nicht verfügbar."
     }
   },
   "punchBar": {
@@ -252,6 +267,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },
@@ -351,6 +367,7 @@
     "startAria": "{{day}} Beginn",
     "endAria": "{{day}} Ende",
     "breakAria": "{{day}} Pausenminuten",
+    "breakHint": "Über 6 h ohne 30 Min. Pause: {{days}}",
     "toast": {
       "updated": "Arbeitszeitmodell aktualisiert",
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",
