@@ -78,6 +78,23 @@ export class MechanicLatestFindingDto {
   text!: string;
 }
 
+export class MechanicRunningTaskDto {
+  @ApiProperty()
+  taskId!: string;
+
+  @ApiProperty()
+  taskTitle!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  plate?: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  startedAt!: Date;
+}
+
 export class MechanicTaskDetailDto {
   @ApiProperty()
   taskId!: string;
@@ -93,6 +110,15 @@ export class MechanicTaskDetailDto {
       'Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task.',
   })
   hasOpenLaborEntry!: boolean;
+
+  @ApiProperty({
+    type: () => MechanicRunningTaskDto,
+    required: false,
+    nullable: true,
+    description:
+      'Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.',
+  })
+  runningTask?: MechanicRunningTaskDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   mechanicNotes?: string | null;
