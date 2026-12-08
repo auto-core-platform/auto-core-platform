@@ -33,7 +33,7 @@ import {
     InventoryStatusCell,
 } from './inventory-list-cells'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
-import { useInventoryScannerOpen } from './useScannerEnterOpen'
+import { InventoryScannerScope } from './InventoryScannerScope'
 
 export default function InventoryList() {
     const { t } = useTranslation('inventory')
@@ -124,8 +124,6 @@ export default function InventoryList() {
         },
     ]
 
-    const onKeyDownCapture = useInventoryScannerOpen(list, columnFilters, queryParams.search ?? searchFromNameFilter, openLedger)
-
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
     const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)
 
@@ -175,7 +173,7 @@ export default function InventoryList() {
                 </Select>
             </div>
 
-            <div onKeyDownCapture={onKeyDownCapture}>
+            <InventoryScannerScope list={list} columnFilters={columnFilters} queryParams={queryParams} onOpen={openLedger}>
             <DataTable
                 columns={columns}
                 data={pending.rows}
@@ -200,7 +198,7 @@ export default function InventoryList() {
                 }}
                 {...tableState}
             />
-            </div>
+            </InventoryScannerScope>
         </>
     )
 }

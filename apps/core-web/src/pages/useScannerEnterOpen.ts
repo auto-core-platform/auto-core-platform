@@ -1,6 +1,4 @@
 import * as React from 'react'
-import type { ColumnFiltersState } from '@tanstack/react-table'
-import type { InventoryItem } from '@/api/types'
 
 const MIN_SCAN_LENGTH = 4
 
@@ -46,27 +44,4 @@ export function useScannerEnterOpen<TRow>({ typed, applied, rows, isBusy, onOpen
         },
         [term],
     )
-}
-
-/** The text typed into the parts search box (the `name` column filter). */
-export function nameFilterValue(filters: ColumnFiltersState): string | undefined {
-    return filters.find((filter) => filter.id === 'name')?.value as string | undefined
-}
-
-/** Wires the scanner shortcut to the parts list: typed text, loaded rows and the ledger target. */
-export function useInventoryScannerOpen(
-    list: { rows: readonly InventoryItem[]; tableProps: object },
-    columnFilters: ColumnFiltersState,
-    applied: string | undefined,
-    openLedger: (item: InventoryItem) => void,
-) {
-    const props = list.tableProps as { isLoading?: boolean; isFetching?: boolean; isPlaceholderData?: boolean }
-    const onKeyDownCapture = useScannerEnterOpen({
-        typed: nameFilterValue(columnFilters),
-        applied,
-        rows: list.rows,
-        isBusy: Boolean(props.isLoading || props.isFetching || props.isPlaceholderData),
-        onOpen: openLedger,
-    })
-    return onKeyDownCapture
 }

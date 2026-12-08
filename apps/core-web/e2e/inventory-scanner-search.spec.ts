@@ -97,16 +97,20 @@ for (const viewport of [
       expect(errors).toEqual([])
     })
 
-    test('AUT-1448: WHEN a scanner sends Enter right after the digits while the search is slow THEN the matching article opens', async ({ page }) => {
+    test('AUT-1448: WHEN a scanner sends Enter right after the digits while the search is slow THEN the matching article opens', async ({ page }, testInfo) => {
       const errors = watchForErrors(page)
       const search = await openParts(page, [FILTER, PADS], 600)
       await search.fill('4009026100261')
       await search.press('Enter')
       await expect(page).toHaveURL(/\/inventory\/item-pads\/ledger\?sku=BP-1026-HEL/)
+      await testInfo.attach(`inventory-search-ean-scan-slow-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       expect(errors).toEqual([])
     })
 
-    test('AUT-1448: WHEN the previous search had one hit and the next scan is sent with Enter at once THEN the new article opens, not the old one', async ({ page }) => {
+    test('AUT-1448: WHEN the previous search had one hit and the next scan is sent with Enter at once THEN the new article opens, not the old one', async ({ page }, testInfo) => {
       // The superseded search for the first scan is cancelled by the app: expected, not an error.
       const errors = watchForErrors(page, [/requestfailed: .*search=4009026100261$/])
       const search = await openParts(page, [FILTER, PADS], 600)
@@ -115,6 +119,10 @@ for (const viewport of [
       await search.fill('04E115561')
       await search.press('Enter')
       await expect(page).toHaveURL(/\/inventory\/item-filter\/ledger\?sku=OF-1007-MAH/)
+      await testInfo.attach(`inventory-search-ean-scan-after-hit-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       expect(errors).toEqual([])
     })
 
