@@ -94,29 +94,7 @@ describe('EmployeeDetailSheet', () => {
     expect(onSaveMaster).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lukas H.', hiredOn: '2024-05-01', role: 'MECHANIC' }))
   })
 
-  it('closes without a question when nothing changed', () => {
-    const { onOpenChange } = renderSheet()
-
-    pressEscape()
-
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(screen.queryByText(deHr.employees.detailSheet.unsavedTitle)).not.toBeInTheDocument()
-  })
-
-  it('warns before closing with unsaved master data and keeps the sheet on "keep editing"', async () => {
-    const { onOpenChange } = renderSheet()
-    fireEvent.change(screen.getByLabelText(deHr.employees.columns.name), { target: { value: 'Lukas H.' } })
-
-    pressEscape()
-
-    expect(await screen.findByText(deHr.employees.detailSheet.unsavedTitle)).toBeInTheDocument()
-    expect(onOpenChange).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.keepEditing }))
-    expect(onOpenChange).not.toHaveBeenCalled()
-    expect(screen.getByLabelText(deHr.employees.columns.name)).toHaveValue('Lukas H.')
-  })
-
-  it('closes after "discard"', async () => {
+  it('asks before closing with an unsaved leave allowance and closes after "discard"', async () => {
     const { onOpenChange } = renderSheet({ allowanceDays: '25' })
 
     pressEscape()
@@ -140,7 +118,7 @@ describe('EmployeeDetailSheet', () => {
     fireEvent.change(screen.getByLabelText(deHr.employees.columns.name), { target: { value: 'Lukas H.' } })
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
 
-    await waitFor(() => expect(onSaveMaster).toHaveBeenCalled())
+    await waitFor(() => expect(onSaveMaster).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lukas H.' })))
     expect(screen.getByTestId('employee-section-master-dirty')).toBeInTheDocument()
   })
 

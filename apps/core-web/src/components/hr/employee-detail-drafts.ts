@@ -47,9 +47,9 @@ export function isMasterDraftDirty(draft: MasterDraft, employee: Employee): bool
   return Object.keys(buildMasterPatch(draft, employee)).length > 0
 }
 
-/** Leave section: a typed allowance, or a carryover that differs from the saved value. */
+/** Leave section: a typed allowance, or a carryover that differs from the saved value (blank counts as unchanged). */
 export function isLeaveDraftDirty(allowanceDays: string, carryover: string, employee: Employee): boolean {
-  return allowanceDays.trim() !== '' || carryover.trim() !== String(employee.carryoverMinutes)
+  return allowanceDays.trim() !== '' || (carryover.trim() !== '' && carryover.trim() !== String(employee.carryoverMinutes))
 }
 
 /** A patch that only links or removes the login account gets the account-specific messages. */

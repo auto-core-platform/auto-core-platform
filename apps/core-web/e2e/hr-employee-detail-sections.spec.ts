@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockEmployee } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
 
 /**
  * AUT-1402: employee detail sheet with sections (Stammdaten, Arbeitszeit, Urlaub, Nachweise),
@@ -10,11 +12,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 const EMPLOYEE_ID = '44444444-4444-4444-8444-444444444444'
 
 const baseEmployee = {
-  id: EMPLOYEE_ID,
-  name: 'Lukas Hofer',
-  role: 'MECHANIC',
-  isActive: true,
-  sortOrder: 0,
+  ...createMockEmployee({ id: EMPLOYEE_ID, name: 'Lukas Hofer', sortOrder: 0 }),
   userId: null as string | null,
   motherLanguageCode: null as string | null,
   hiredOn: '2026-01-01',
@@ -22,11 +20,9 @@ const baseEmployee = {
   carryoverMinutes: 0,
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: 12875,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-async function mockApi(page: Page, options: { patchStatus?: number } = {}) {
+async function mockApi(page: Page, options: { patchStatus?: number; schedule?: unknown } = {}) {
   let employee = { ...baseEmployee }
   const patches: Array<Record<string, unknown>> = []
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
@@ -43,7 +39,7 @@ async function mockApi(page: Page, options: { patchStatus?: number } = {}) {
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
   )
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) =>
-    route.fulfill(json({ current: null, history: [] })),
+    route.fulfill(json(options.schedule ?? { current: null, history: [] })),
   )
   await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
@@ -51,19 +47,6 @@ async function mockApi(page: Page, options: { patchStatus?: number } = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   return patches
-}
-
-function watchForErrors(page: Page) {
-  const problems: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
-  })
-  return problems
 }
 
 async function openDetail(page: Page, width: number) {
@@ -80,7 +63,7 @@ async function openDetail(page: Page, width: number) {
 
 test.describe('Employee detail sections (AUT-1402)', () => {
   test('changes the role and saves master data with one button', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
+    const problems = trackErrors(page)
     const patches = await mockApi(page)
     await openDetail(page, 1280)
     const sheet = page.getByTestId('employee-detail-sheet')
@@ -143,7 +126,7 @@ test.describe('Employee detail sections (AUT-1402)', () => {
   })
 
   test('sections: schedule and leave start collapsed, one save button each', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
+    const problems = trackErrors(page)
     await mockApi(page)
     await openDetail(page, 1280)
 
@@ -154,7 +137,44 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await expect(page.getByRole('button', { name: 'Urlaub speichern' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Anspruch speichern' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Urlaubssaldo speichern' })).toHaveCount(0)
+    await page.getByTestId('employee-section-leave').scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: 'Urlaub speichern' })).toBeInViewport()
     await testInfo.attach('sections-expanded-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems, 'console/network errors').toEqual([])
+  })
+
+  test('with an existing schedule only "Korrektur speichern" shows and "Neue Version" is closed', async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const day = (weekday: number) => ({
+      weekday,
+      isWorking: weekday <= 5,
+      startTime: weekday <= 5 ? '07:30' : null,
+      endTime: weekday <= 5 ? '17:00' : null,
+      breakMinutes: weekday <= 5 ? 30 : 0,
+    })
+    await mockApi(page, {
+      schedule: {
+        current: {
+          id: 'sched-1',
+          effectiveFrom: '2026-01-01',
+          siteId: null,
+          days: [1, 2, 3, 4, 5, 6, 7].map(day),
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        history: [],
+      },
+    })
+    await openDetail(page, 1280)
+
+    await page.getByRole('button', { name: 'Arbeitszeit' }).click()
+    const schedule = page.getByTestId('employee-section-schedule')
+    await expect(schedule.getByRole('button', { name: 'Korrektur speichern' })).toBeVisible()
+    await expect(schedule.getByRole('button', { name: 'Neue Version', exact: true })).toBeVisible()
+    await expect(page.getByTestId('new-schedule-version')).toHaveCount(0)
+    await expect(schedule.getByRole('button', { name: 'Version anlegen' })).toHaveCount(0)
+    await schedule.getByRole('button', { name: 'Korrektur speichern' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('schedule-existing-version-closed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems, 'console/network errors').toEqual([])
   })
 

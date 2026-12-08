@@ -62,6 +62,10 @@ describe('leave draft', () => {
     expect(isLeaveDraftDirty('25', '60', employee)).toBe(true)
     expect(isLeaveDraftDirty('', '90', employee)).toBe(true)
   })
+
+  it('treats an emptied carryover as unchanged', () => {
+    expect(isLeaveDraftDirty('', '  ', employee)).toBe(false)
+  })
 })
 
 describe('isAccountOnlyPatch', () => {
