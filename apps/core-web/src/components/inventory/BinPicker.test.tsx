@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
@@ -54,35 +54,6 @@ describe('groupBinsByWarehouse', () => {
 })
 
 describe('BinPicker', () => {
-  it('WHEN opened THEN bins show as Code — Name under their warehouse', () => {
-    render(<Harness />)
-    fireEvent.click(screen.getByRole('combobox', { name: 'Lagerplatz' }))
-
-    expect(screen.getByText('WH-TIRE-01 — Reifenhotel')).toBeInTheDocument()
-    expect(screen.getByText('WH-VIE-01 — Teilelager')).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'WH-TIRE-01-GEN — General Bin' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'WH-VIE-01-A01 — Regal A, Fach 01' })).toBeInTheDocument()
-  })
-
-  it('WHEN a code is typed THEN only matching bins remain and picking shows Code — Name', () => {
-    render(<Harness />)
-    fireEvent.click(screen.getByRole('combobox', { name: 'Lagerplatz' }))
-    fireEvent.change(screen.getByPlaceholderText('Code oder Name suchen…'), { target: { value: 'a02' } })
-
-    const options = screen.getAllByRole('option')
-    expect(options).toHaveLength(1)
-    fireEvent.click(within(options[0]).getByText('WH-VIE-01-A02 — Regal A, Fach 02'))
-    expect(screen.getByRole('combobox', { name: 'Lagerplatz' })).toHaveTextContent('WH-VIE-01-A02 — Regal A, Fach 02')
-  })
-
-  it('EMPTY: WHEN nothing matches THEN it says so', () => {
-    render(<Harness />)
-    fireEvent.click(screen.getByRole('combobox', { name: 'Lagerplatz' }))
-    fireEvent.change(screen.getByPlaceholderText('Code oder Name suchen…'), { target: { value: 'nope' } })
-
-    expect(screen.getByText('Kein Lagerplatz gefunden')).toBeInTheDocument()
-  })
-
   it('hides the excluded bin', () => {
     render(<Harness excludeId="b-1" />)
     fireEvent.click(screen.getByRole('combobox', { name: 'Lagerplatz' }))

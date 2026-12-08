@@ -61,7 +61,7 @@ vi.mock('@/api/inventory', () => ({
         extended_value: '22',
         createdAt: '2026-11-20T10:00:00.000Z',
         item: { sku: 'DEMO-SKU', name: 'Demo part' },
-        location: { name: 'Fach 1', code: 'F1' },
+        location: { name: 'Fach 1' },
       },
       {
         id: 'tx-adj',
@@ -139,11 +139,6 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getAllByText(/Bruch\/Beschädigung/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Heruntergefallen/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction }).length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('shows the bin code with the name in the ledger (AUT-1441)', () => {
-    renderPage()
-    expect(screen.getAllByText('F1 — Fach 1').length).toBeGreaterThanOrEqual(1)
   })
 
   it('highlights only the movement named by ?movement= (AUT-1308)', () => {

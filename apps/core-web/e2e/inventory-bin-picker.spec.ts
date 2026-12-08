@@ -60,7 +60,7 @@ for (const viewport of [
     test('WHEN a code is typed THEN the list is filtered and the pick shows Code — Name', async ({ page }, testInfo) => {
       await openLedger(page);
       await page.getByRole('combobox', { name: picker.storageBin }).click();
-      await page.getByPlaceholder('Code oder Name suchen…').fill('tire-01-gen');
+      await page.getByPlaceholder(DE_INVENTORY.shared.binPicker.search).fill('tire-01-gen');
 
       await expect(page.getByRole('option')).toHaveCount(1);
       await testInfo.attach(`bin-picker-filtered-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -71,16 +71,18 @@ for (const viewport of [
     test('EMPTY: WHEN nothing matches THEN the empty text shows', async ({ page }, testInfo) => {
       await openLedger(page);
       await page.getByRole('combobox', { name: picker.storageBin }).click();
-      await page.getByPlaceholder('Code oder Name suchen…').fill('zzz');
+      await page.getByPlaceholder(DE_INVENTORY.shared.binPicker.search).fill('zzz');
 
-      await expect(page.getByText('Kein Lagerplatz gefunden')).toBeVisible();
+      await expect(page.getByText(DE_INVENTORY.shared.binPicker.empty)).toBeVisible();
       await testInfo.attach(`bin-picker-empty-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN the ledger lists a booking THEN its bin shows with the code', async ({ page }, testInfo) => {
       await openLedger(page, { openReceive: false });
 
-      await expect(page.getByText('WH-VIE-01-A01 — Regal A, Fach 01').locator('visible=true').first()).toBeVisible();
+      const entry = page.getByText('WH-VIE-01-A01 — Regal A, Fach 01').locator('visible=true').first();
+      await expect(entry).toBeVisible();
+      await entry.scrollIntoViewIfNeeded();
       await testInfo.attach(`ledger-location-code-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   });
