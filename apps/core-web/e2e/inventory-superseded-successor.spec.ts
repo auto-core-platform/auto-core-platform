@@ -38,6 +38,7 @@ async function mockDetail(page: import('@playwright/test').Page, withChain = tru
   for (const id of [OLD_ID, NEXT_ID]) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-by-location`), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/history`), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${id}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
   }
 }
 
@@ -84,6 +85,7 @@ for (const viewport of [
       );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
       await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/history`), (route) => route.fulfill({ json: [] }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }));
       await page.goto(`/inventory/${OLD_ID}/ledger`);
       await expect(page.getByText('4 Stk.').first()).toBeVisible();
       await expect(page.getByTestId('superseded-by-link')).toHaveCount(0);
