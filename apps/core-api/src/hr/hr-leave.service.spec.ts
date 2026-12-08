@@ -318,6 +318,7 @@ describe('HrLeaveService', () => {
         {
           id: 'l1',
           employee_id: 'emp-1',
+          employee: { id: 'emp-1', name: 'Thomas Brunner', role: 'MECHANIC' },
           start_on: new Date('2026-06-01T00:00:00.000Z'),
           end_on: new Date('2026-06-05T00:00:00.000Z'),
           status: LeaveRequestStatus.BOOKED,
@@ -335,6 +336,18 @@ describe('HrLeaveService', () => {
       expect(result.carryoverMinutes).toBe(1030);
       expect(result.remainingMinutes).toBe(11055);
       expect(result.bookings).toHaveLength(1);
+      expect(result.bookings[0].employee?.name).toBe('Thomas Brunner');
+      expect(mockPrisma.leaveRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+          }),
+          include: {
+            employee: { select: { id: true, name: true, role: true } },
+          },
+        }),
+      );
     });
   });
 

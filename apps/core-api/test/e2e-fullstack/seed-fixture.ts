@@ -27,6 +27,9 @@ import {
 } from '../invoice-branding-archive-test-utils.js';
 import { installInMemoryInvoicePdfStorage } from './in-memory-invoice-pdf-storage.js';
 import {
+  E2E_FULLSTACK_BIN_NAME,
+  E2E_FULLSTACK_BIN_PART_NAME,
+  E2E_FULLSTACK_BIN_PART_SKU,
   E2E_FULLSTACK_CATALOG_NAME,
   E2E_FULLSTACK_CATALOG_SKU,
   E2E_FULLSTACK_COMMAND_BAY_NAME,
@@ -471,6 +474,37 @@ async function seedBaseTenantData(
       site_id: siteId,
       location_id: location.id,
       quantity_on_hand: 100,
+    },
+  });
+
+  // Like the demo seed (AUT-1286): part stock sits on the warehouse's default bin, never on the warehouse.
+  const binPart = await tenantPrisma.catalogItem.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      sku: E2E_FULLSTACK_BIN_PART_SKU,
+      name: E2E_FULLSTACK_BIN_PART_NAME,
+      cost_price: 5,
+      retail_price: 12,
+      unit: 'pcs',
+    },
+  });
+  const defaultBin = await tenantPrisma.storageLocation.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      code: 'E2E-FS-WH-BIN-01',
+      name: E2E_FULLSTACK_BIN_NAME,
+      type: 'bin',
+      site_id: siteId,
+      parent_id: location.id,
+    },
+  });
+  await tenantPrisma.inventoryStock.create({
+    data: {
+      tenant_id: tenant.tenantId,
+      catalog_item_id: binPart.id,
+      site_id: siteId,
+      location_id: defaultBin.id,
+      quantity_on_hand: 7,
     },
   });
 

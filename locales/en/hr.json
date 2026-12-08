@@ -215,7 +215,6 @@
     "cancelConfirmTitle": "Cancel leave",
     "cancelConfirmDescription": "Cancel this leave booking?",
     "columns": {
-      "employee": "Employee",
       "dateRange": "Date range",
       "chargedMin": "Charged (min)",
       "status": "Status",
