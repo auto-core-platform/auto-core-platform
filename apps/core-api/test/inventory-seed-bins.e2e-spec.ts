@@ -135,6 +135,23 @@ describe('Demo seed books stock on bins (AUT-1286, e2e)', () => {
     expect(ledger.every((row) => row.location.type === 'bin')).toBe(true);
   });
 
+  it('refuses to move more than the seeded stock and moves nothing', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/api/inventory/${partCId}/move`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fromLocationId: showroomBinId,
+        toLocationId: tireBinId,
+        quantity: 26,
+      })
+      .expect(422);
+    expect(res.body.code).toBe('STOCK_MOVE_INSUFFICIENT_AVAILABLE');
+    const source = await tenantPrisma().inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: partCId, location_id: showroomBinId },
+    });
+    expect(Number(source.quantity_on_hand)).toBe(25);
+  });
+
   it('moves seeded stock to another bin with matching ledger rows', async () => {
     const before = await tenantPrisma().inventoryStock.findFirstOrThrow({
       where: { catalog_item_id: partCId, location_id: showroomBinId },
