@@ -159,6 +159,22 @@
       }
     }
   },
+  "stockByLocation": {
+    "title": "Stock by bin",
+    "columns": {
+      "location": "Bin",
+      "onHand": "Quantity",
+      "reserved": "Reserved",
+      "lastMovement": "Last movement"
+    },
+    "move": "Move",
+    "moveAria": "Move from {{location}}",
+    "empty": "No stock in any bin",
+    "loading": "Loading…",
+    "failed": "Stock by bin could not be loaded",
+    "hint": "Move shifts stock within the site. Between sites, use a transfer under Transfers.",
+    "hintLabel": "Move hint"
+  },
   "moveStock": {
     "action": "Move",
     "paletteDescription": "Move stock",

@@ -159,6 +159,22 @@
       }
     }
   },
+  "stockByLocation": {
+    "title": "Bestand je Lagerplatz",
+    "columns": {
+      "location": "Lagerplatz",
+      "onHand": "Menge",
+      "reserved": "Reserviert",
+      "lastMovement": "Letzte Bewegung"
+    },
+    "move": "Umlagern",
+    "moveAria": "Umlagern ab {{location}}",
+    "empty": "Kein Bestand auf Lagerplätzen",
+    "loading": "Lädt …",
+    "failed": "Bestand je Lagerplatz nicht ladbar",
+    "hint": "Umlagern verschiebt Bestand innerhalb des Standorts. Zwischen Standorten: Umlagerung unter Umlagerungen.",
+    "hintLabel": "Hinweis zu Umlagern"
+  },
   "moveStock": {
     "action": "Umlagern",
     "paletteDescription": "Bestand umlagern",
