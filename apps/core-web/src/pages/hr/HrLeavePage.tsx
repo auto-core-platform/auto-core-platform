@@ -33,7 +33,7 @@ import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
-import { getLeaveEmployeeName, useOwnLeaveRows } from './useOwnLeaveRows'
+import { useOwnLeaveRows } from './useOwnLeaveRows'
 
 type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 type LeaveTableRow = LeaveRequest
@@ -129,11 +129,6 @@ export default function HrLeavePage() {
 
   const tableColumns = useMemo<ColumnDef<LeaveTableRow>[]>(
     () => [
-      {
-        accessorKey: 'employee',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.employee')} />,
-        cell: ({ row }) => getLeaveEmployeeName(row.original),
-      },
       {
         accessorKey: 'startOn',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.dateRange')} />,

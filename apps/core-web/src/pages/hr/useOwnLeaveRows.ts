@@ -3,10 +3,6 @@ import type { ColumnFiltersState, PaginationState, SortingState } from '@tanstac
 
 import type { LeaveRequest } from '@/api/hr'
 
-export function getLeaveEmployeeName(row: LeaveRequest): string {
-  return row.employee?.name ?? row.employeeId
-}
-
 function matchesLeaveSearch(row: LeaveRequest, term: string): boolean {
   if (!term) return true
   const normalizedTerm = term.trim().toLowerCase()
@@ -15,7 +11,6 @@ function matchesLeaveSearch(row: LeaveRequest, term: string): boolean {
     row.endOn,
     row.status,
     row.note ?? '',
-    getLeaveEmployeeName(row),
     String(row.minutesCharged),
   ].some((value) => value.toLowerCase().includes(normalizedTerm))
 }
@@ -27,7 +22,6 @@ function sortLeaveRows(rows: LeaveRequest[], field?: string, descending = false)
   return [...rows].sort((left, right) => {
     if (field === 'minutesCharged') return direction * (left.minutesCharged - right.minutesCharged)
     if (field === 'status') return direction * left.status.localeCompare(right.status)
-    if (field === 'employee') return direction * getLeaveEmployeeName(left).localeCompare(getLeaveEmployeeName(right))
     if (field === 'note') return direction * (left.note ?? '').localeCompare(right.note ?? '')
     return direction * left.startOn.localeCompare(right.startOn)
   })
