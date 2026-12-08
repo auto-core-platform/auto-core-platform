@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { InventoryItem, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
+import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
@@ -44,6 +44,7 @@ export const inventoryKeys = {
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
     stockByLocation: (itemId: string) => [...inventoryKeys.all, 'stock-by-location', itemId] as const,
+    otherSites: (itemId: string) => [...inventoryKeys.all, 'stock-other-sites', itemId] as const,
     history: (itemId: string) => [...inventoryKeys.all, 'history', itemId] as const,
     adjustmentValuation: (itemId: string, locationId: string) => [...inventoryKeys.all, 'adjustment-valuation', itemId, locationId] as const,
     sku: (sku?: string, itemId?: string) => [...inventoryKeys.all, 'sku', sku ?? '', itemId ?? ''] as const,
@@ -186,6 +187,21 @@ export function useInventoryStockByLocation(itemId: string) {
             return response.json() as Promise<InventoryStockByLocation[]>
         },
         enabled: Boolean(itemId),
+    })
+}
+
+/** Available stock of the item at the user's other member sites (display only, never added to the active site). */
+export function useInventoryStockOtherSites(itemId: string, enabled = true) {
+    return useQuery<InventoryOtherSiteStock[]>({
+        queryKey: inventoryKeys.otherSites(itemId),
+        queryFn: async () => {
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/stock-other-sites`)
+            if (!response.ok) {
+                throw await parseApiError(response, 'Failed to fetch stock at other sites')
+            }
+            return response.json() as Promise<InventoryOtherSiteStock[]>
+        },
+        enabled: enabled && Boolean(itemId),
     })
 }
 

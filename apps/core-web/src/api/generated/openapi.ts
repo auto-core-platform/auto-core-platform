@@ -345,6 +345,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-other-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockAtOtherSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -8572,6 +8588,13 @@ export interface components {
             quantity_reserved: number;
             /** Format: date-time */
             last_movement_at: string | null;
+        };
+        InventoryOtherSiteStockDto: {
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            /** @description Available quantity at this site (staging/transit excluded) */
+            quantity_available: number;
         };
         InventoryVendorCostDto: {
             vendor_id: string;
@@ -19126,6 +19149,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryStockByLocationDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockAtOtherSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryOtherSiteStockDto"][];
                 };
             };
         };

@@ -221,3 +221,19 @@ export class InventoryStockByLocationDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   last_movement_at!: string | null;
 }
+
+export class InventoryOtherSiteStockDto {
+  @ApiProperty()
+  site_id!: string;
+
+  @ApiProperty()
+  site_code!: string;
+
+  @ApiProperty()
+  site_name!: string;
+
+  @ApiProperty({
+    description: 'Available quantity at this site (staging/transit excluded)',
+  })
+  quantity_available!: number;
+}
