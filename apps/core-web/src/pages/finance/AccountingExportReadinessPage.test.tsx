@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -313,6 +313,40 @@ describe('AccountingExportReadinessPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openSettings }))
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  it('shows one profile-country notice with a link to the export profile instead of a repeated issue list', async () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        exportProfile: { configured: true, canGenerate: false },
+        tenantWideBlockers: [
+          {
+            code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
+            message: 'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
+          },
+        ],
+      },
+    })
+
+    renderPage()
+
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.profileCountryMismatch)).toHaveLength(1)
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+    fireEvent.click(
+      within(screen.getByRole('alert')).getByRole('link', {
+        name: deFinance.accountingExportReadiness.profileCountryMismatchLink,
+      }),
+    )
+    expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  it('shows no profile-country notice when the profile fits the legal entity', () => {
+    renderPage()
+
+    expect(
+      screen.queryByText(deFinance.accountingExportReadiness.profileCountryMismatch),
+    ).not.toBeInTheDocument()
   })
 
   describe('what to do per blocker (AUT-1296)', () => {

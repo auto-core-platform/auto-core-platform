@@ -48,6 +48,16 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 
+  test('WHEN Enter is pressed on "Was tun?" in a row THEN the text opens and the page stays', async ({ page }) => {
+    await openReadinessAsAccounting(page, BLOCKED);
+
+    const row = page.getByRole('row', { name: /RE-2026-0001/ });
+    await row.getByText('Was tun?').focus();
+    await page.keyboard.press('Enter');
+    await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
+    await expect(page).toHaveURL(/\/finance\/accounting-export-readiness/);
+  });
+
   test('WHEN a reason sits on the document THEN the row link points to the document', async ({ page }, testInfo) => {
     await openReadinessAsAccounting(page, BLOCKED);
 
@@ -83,8 +93,9 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
       expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(44);
       await card.getByText('Was tun?').tap();
       await expect(card.getByText(MARGIN_TEXT)).toBeVisible();
+      await card.scrollIntoViewIfNeeded();
       await testInfo.attach('what-to-do-margin-row-de-375', {
-        body: await page.screenshot(),
+        body: await card.screenshot(),
         contentType: 'image/png',
       });
     });

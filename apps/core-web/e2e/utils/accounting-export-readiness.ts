@@ -64,8 +64,15 @@ export function makeReadiness(data: ReadinessDocument[]) {
 }
 
 /** Signs in as ACCOUNTING, mocks the readiness API with `readiness` and opens the page. */
-export async function openReadinessAsAccounting(page: Page, readiness: unknown) {
-  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+export async function openReadinessAsAccounting(
+  page: Page,
+  readiness: unknown,
+  { entity = READINESS_ENTITY, locale = 'de' }: { entity?: typeof READINESS_ENTITY; locale?: 'de' | 'en' } = {},
+) {
+  await page.addInitScript((lang) => {
+    window.localStorage.setItem('e2e-active-role', 'ACCOUNTING');
+    window.localStorage.setItem('acp:ui-language', lang);
+  }, locale);
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill({
       status: 200,
@@ -76,8 +83,8 @@ export async function openReadinessAsAccounting(page: Page, readiness: unknown) 
         tenantId: 'tenant-1',
         activeRole: 'ACCOUNTING',
         activeSiteId: 'site-1',
-        defaultLocale: 'de',
-        preferredLocale: null,
+        defaultLocale: locale,
+        preferredLocale: locale,
         customFieldsEnabled: false,
         memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
       }),
@@ -90,7 +97,7 @@ export async function openReadinessAsAccounting(page: Page, readiness: unknown) 
     );
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([READINESS_ENTITY]) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),

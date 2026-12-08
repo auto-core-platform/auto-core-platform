@@ -64,7 +64,11 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
               {row.original.blockers.map((blocker) => (
                 <li key={blocker.code} className="text-sm">
                   <span className="font-medium">{t(`accountingExportReadiness.blockers.${blocker.code}`)}</span>
-                  <div role="presentation" onClick={(event) => event.stopPropagation()}>
+                  <div
+                    role="presentation"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
                   <details className="text-xs text-muted-foreground">
                     <summary className="flex min-h-11 cursor-pointer items-center sm:min-h-0">
                       {t('accountingExportReadiness.whatToDoLabel')}

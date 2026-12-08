@@ -5,11 +5,12 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
 type BlockerTarget = 'settings' | 'document' | 'none'
 
-/** Where a blocker is fixed: configuration reasons in the export profile, document reasons at the document. */
+/** Where a blocker is fixed: configuration reasons in the export profile, document reasons at the document; the profile-country mismatch already has its link in the page notice. */
 const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   LEGACY_DOCUMENT_UNSUPPORTED: 'none',
   UNSUPPORTED_EXPORT_TAX_MODE: 'settings',
   UNSUPPORTED_EXPORT_COUNTRY: 'settings',
+  EXPORT_PROFILE_COUNTRY_MISMATCH: 'none',
   ACCOUNTING_MAPPING_INCOMPLETE: 'settings',
   MISSING_OWNERSHIP_EVIDENCE: 'document',
   CANCELLED_DOCUMENT: 'none',
@@ -24,6 +25,7 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
   return {
     LEGACY_DOCUMENT_UNSUPPORTED: t('accountingExportReadiness.whatToDo.LEGACY_DOCUMENT_UNSUPPORTED'),
     UNSUPPORTED_EXPORT_TAX_MODE: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_TAX_MODE'),
+    EXPORT_PROFILE_COUNTRY_MISMATCH: t('accountingExportReadiness.whatToDo.EXPORT_PROFILE_COUNTRY_MISMATCH'),
     UNSUPPORTED_EXPORT_COUNTRY: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY'),
     ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
     MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),

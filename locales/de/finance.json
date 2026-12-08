@@ -109,12 +109,15 @@
     "emptyState": "Keine Belege entsprechen diesen Filtern.",
     "exportProfileDisabled": "Exportprofil inaktiv.",
     "exportProfileMissing": "Exportprofil nicht konfiguriert.",
+    "profileCountryMismatch": "Exportprofil passt nicht zum Land des Rechtsträgers. DE: DATEV, AT: RZL oder BMD.",
+    "profileCountryMismatchLink": "Exportprofil öffnen",
     "tenantWideIssue_one": "Ein Problem betrifft jeden Export in diesem Zeitraum.",
     "tenantWideIssue_other": "{{count}} Probleme betreffen jeden Export in diesem Zeitraum.",
     "blockers": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Älterer Beleg (nicht exportierbar)",
       "UNSUPPORTED_EXPORT_TAX_MODE": "Nicht unterstützter Steuermodus",
       "UNSUPPORTED_EXPORT_COUNTRY": "Export außerhalb DE",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil ≠ Land",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Kontenzuordnung unvollständig",
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
@@ -132,6 +135,7 @@
     "whatToDo": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Wird nicht exportiert, keine Aktion nötig.",
       "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Exportprofil abgleichen.",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",

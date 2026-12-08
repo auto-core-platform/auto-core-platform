@@ -80,6 +80,11 @@ export class HrLeaveService {
         },
       },
       orderBy: [{ start_on: 'asc' }],
+      include: {
+        employee: {
+          select: { id: true, name: true, role: true },
+        },
+      },
     });
 
     const bookedMinutes = bookings
