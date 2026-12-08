@@ -427,6 +427,7 @@ const DEFINITIONS = [
   ],
   ['mechanic.part.receive', 'Teile erhalten', 'Receive parts'],
   ['mechanic.part.request', 'Teil anfordern', 'Request part'],
+  ['mechanic.part.suggest', 'Teilevorschläge ansehen', 'View part suggestions'],
   [
     'mechanic.queue.read',
     'Mechaniker-Warteschlange ansehen',

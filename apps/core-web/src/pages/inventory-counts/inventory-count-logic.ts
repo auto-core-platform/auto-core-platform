@@ -91,11 +91,17 @@ export const LINES_PAGE_SIZE = 50
 
 export type LineFilter = 'all' | 'differences' | 'uncounted' | 'recount'
 
+/** ASCII letters and digits only, lower-case (mirrors core-api normalizeIdentifier and the sku_search column): "AF 1006" and "af-1006" match SKU "AF-1006" (AUT-1447). */
+function normalizeIdentifier(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
 /** Lines matching the search (SKU, item name, bin) and the filter; differences need an expected quantity, so a blind count has none. */
 export function filterLines(lines: readonly InventoryCountLine[], search: string, filter: LineFilter): InventoryCountLine[] {
   const needle = search.trim().toLowerCase()
+  const skuNeedle = normalizeIdentifier(needle)
   return lines.filter((line) => {
-    if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle))) return false
+    if (needle && ![line.sku, line.itemName, line.locationCode].some((value) => value.toLowerCase().includes(needle)) && !(skuNeedle && normalizeIdentifier(line.sku).includes(skuNeedle))) return false
     if (filter === 'recount') return line.recountRequested
     if (filter === 'uncounted') return line.countedQty == null
     if (filter === 'differences') return (lineDifference(line) ?? 0) !== 0
