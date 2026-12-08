@@ -6,6 +6,7 @@ import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { densityTokens, type DataTableDensity } from '@/lib/density-tokens'
 import { getDataTableHeadClassName } from './data-table-column-meta'
+import { DataTableRowActionsHead } from './data-table-row-actions'
 import { DataTableGridBody } from './data-table-grid-body'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
 import type { DataTableEmptyState } from './data-table-states'
@@ -59,7 +60,8 @@ export function DataTableGrid<TData extends object>({
   const tableBodyRef = useRef<HTMLTableSectionElement | null>(null)
   const tableRef = useRef<HTMLTableElement | null>(null)
   const { pagination } = table.getState()
-  const visibleColumnCount = table.getVisibleLeafColumns().length
+  const hasRowActions = Boolean(rowBehaviour?.getRowContextActions)
+  const visibleColumnCount = table.getVisibleLeafColumns().length + (hasRowActions ? 1 : 0)
   const { virtual, moveFocusFrom, tabIndexForRow, onRowFocus } = useDataTableGridRows({
     table,
     rowBehaviour,
@@ -95,6 +97,7 @@ export function DataTableGrid<TData extends object>({
                   </TableHead>
                 )
               })}
+              <DataTableRowActionsHead show={hasRowActions} />
             </TableRow>
           ))}
         </TableHeader>

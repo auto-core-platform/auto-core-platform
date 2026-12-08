@@ -38807,7 +38807,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           },
           "isActive": {
@@ -51336,7 +51342,13 @@
         "enum": [
           "MECHANIC",
           "SERVICE_ADVISOR",
-          "PARTS_CLERK"
+          "PARTS_CLERK",
+          "WORKSHOP_MANAGER",
+          "SALES",
+          "ACCOUNTING",
+          "APPRENTICE",
+          "DETAILER",
+          "OTHER"
         ]
       },
       "EmployeeResponseDto": {
@@ -51907,7 +51919,13 @@
             "enum": [
               "MECHANIC",
               "SERVICE_ADVISOR",
-              "PARTS_CLERK"
+              "PARTS_CLERK",
+              "WORKSHOP_MANAGER",
+              "SALES",
+              "ACCOUNTING",
+              "APPRENTICE",
+              "DETAILER",
+              "OTHER"
             ]
           }
         },

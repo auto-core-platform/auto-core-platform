@@ -10,6 +10,8 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { PlannerBookingMenu } from './PlannerBookingMenu'
+import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
@@ -22,6 +24,29 @@ interface PlannerBookingBlockProps {
   isConflict?: boolean
   targetLabel?: string | null
   week?: { date: string; timezone: string }
+}
+
+function BookingStatus({
+  booking,
+  compact,
+  showMenu,
+}: {
+  booking: PlannerBooking
+  compact: boolean
+  showMenu: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-1">
+      <StatusBadge status={booking.status} compact={compact} className={compact ? undefined : 'px-1.5'} />
+      {showMenu && !compact && (
+        // Day cards: bottom-right corner, away from the card centre (a touch tap there must still open the order).
+        <div className="absolute right-3 bottom-3">
+          <PlannerBookingMenu booking={booking} />
+        </div>
+      )}
+      {showMenu && compact && <PlannerBookingMenu booking={booking} />}
+    </div>
+  )
 }
 
 function ConflictNote({ show }: { show: boolean }) {
@@ -152,6 +177,7 @@ function BookingDetails({
   isConflict,
   week,
   reserveTrigger,
+  showMenu,
 }: {
   booking: PlannerBooking
   isMoving: boolean
@@ -159,6 +185,7 @@ function BookingDetails({
   isConflict: boolean
   week: PlannerBookingBlockProps['week']
   reserveTrigger: boolean
+  showMenu: boolean
 }) {
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
   const header = { booking, isMoving, isConflict, reserveTrigger }
@@ -167,14 +194,14 @@ function BookingDetails({
     return (
       <>
         <BookingHeader {...header}>
-          <WeekTimeRow booking={booking} timezone={week.timezone} status={<StatusBadge status={booking.status} compact />} />
+          <WeekTimeRow booking={booking} timezone={week.timezone} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
         </BookingHeader>
         {isMechanicAway && <MechanicAwayMarker />}
         {chip}
       </>
     )
   }
-  const status = <StatusBadge status={booking.status} compact={false} className="px-1.5" />
+  const status = <BookingStatus booking={booking} compact={false} showMenu={showMenu} />
   return (
     <>
       <BookingHeader {...header}>
@@ -229,6 +256,7 @@ export function PlannerBookingBlock({
   week,
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
+  const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
@@ -260,7 +288,7 @@ export function PlannerBookingBlock({
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} />
+      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel label={isDragging ? targetLabel : null} />
     </button>
   )
