@@ -13,6 +13,7 @@ import {
 import {
   assertValidExportDateRange,
   isExportPeriodClosed,
+  resolveFiscalYearStartMonth,
 } from './accounting-export-period.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { exportProfileCanGenerate } from './accounting-export-serializer.registry.js';
@@ -45,6 +46,7 @@ export type AccountingExportReadinessResponse =
     dateTo: string;
     periodClosed: boolean;
     lockDate: string | null;
+    fiscalYearStartMonth: number;
     exportProfile: {
       configured: boolean;
       canGenerate: boolean;
@@ -88,9 +90,10 @@ export class AccountingExportReadinessService {
     const { dateFrom, dateTo } = assertValidExportDateRange(
       query.dateFrom,
       query.dateTo,
-      settings.profile?.fiscal_year_start_month ??
-        settings.fiscal_year_start_month ??
-        1,
+      resolveFiscalYearStartMonth(
+        settings.profile?.fiscal_year_start_month,
+        settings.fiscal_year_start_month,
+      ),
     );
 
     const sites = await listAccountingExportSites(
@@ -291,6 +294,10 @@ function toReadinessResponse(
     dateTo: period.dateTo.toISOString().slice(0, 10),
     periodClosed: isExportPeriodClosed(period.dateTo, lockDate),
     lockDate: lockDate ? lockDate.toISOString() : null,
+    fiscalYearStartMonth: resolveFiscalYearStartMonth(
+      profile?.fiscal_year_start_month,
+      period.settings.fiscal_year_start_month,
+    ),
     exportProfile: {
       configured: Boolean(profile),
       canGenerate: profile

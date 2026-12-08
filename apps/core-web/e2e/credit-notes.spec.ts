@@ -87,6 +87,16 @@ function watchForErrors(page: Page) {
   return problems;
 }
 
+function invoiceDay(date: string): string {
+  return date.slice(0, 10);
+}
+
+function dayBefore(date: string): string {
+  const d = new Date(`${invoiceDay(date)}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 test.describe('Credit notes UI', () => {
   test('AUT-705 opens the existing credit-note form from the current invoice', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
@@ -143,6 +153,67 @@ test.describe('Credit notes UI', () => {
 
     await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toBeVisible();
     await testInfo.attach('credit-note-draft-future-date-hint-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1337 dialog: a credit date before the invoice date shows a field hint and blocks Create', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dialog = page.getByRole('dialog');
+    const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
+    await expect(dateInput).toHaveAttribute('min', invoiceDay(finalizedInvoice.date));
+    await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Date before invoice');
+    await dateInput.fill(dayBefore(finalizedInvoice.date));
+
+    await expect(dialog.getByRole('alert')).toContainText('Datum liegt vor dem Rechnungsdatum');
+    await expect(dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeDisabled();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-before-invoice-date-hint-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1337 draft: a credit date before the invoice date shows a field hint and does not autosave', async ({
+    page,
+  }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    let patchCount = 0;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') patchCount += 1;
+      return route.fulfill({ json: draft });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const dateInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.date);
+    await expect(dateInput).toHaveAttribute('min', invoiceDay(finalizedInvoice.date));
+    await dateInput.fill(dayBefore(finalizedInvoice.date));
+
+    await expect(page.getByRole('alert').filter({ hasText: 'Datum liegt vor dem Rechnungsdatum' })).toBeVisible();
+    // Editing another field must not send the invalid date either.
+    const reasonInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
+    await reasonInput.fill('Changed reason after invalid date');
+    await expect(reasonInput).toHaveValue('Changed reason after invalid date');
+    await page.waitForTimeout(1200);
+    expect(patchCount).toBe(0);
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-draft-before-invoice-date-hint-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

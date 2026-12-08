@@ -5,6 +5,7 @@ import {
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { useLastKnownByKey } from '@/hooks/useLastKnownByKey'
 import { useReadinessUrlFilters } from './useReadinessUrlFilters'
 
 const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status', 'party', 'gross']
@@ -51,7 +52,11 @@ export function useAccountingExportReadinessState() {
       : null
   const readiness = useAccountingExportReadiness(filters)
 
+  // The readiness query has no data while a period loads or after an error, but the quick picks still need the fiscal year start.
+  const fiscalYearStartMonth = useLastKnownByKey(legalEntityId, readiness.data?.fiscalYearStartMonth)
+
   return {
+    fiscalYearStartMonth,
     legalEntities,
     legalEntitiesError: legalEntitiesQuery.error,
     isLoadingLegalEntities: legalEntitiesQuery.isLoading,
