@@ -87,6 +87,7 @@ function setupDefaultMocks(task = makeTask()) {
     }),
   )
   asMock(mechanicApi.useRequestPart).mockReturnValue(createMutationMock())
+  asMock(mechanicApi.useMechanicPartSuggestions).mockReturnValue({ data: [], isSuccess: true })
   asMock(mechanicApi.useReceivePart).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useCreateMediaUploadPolicy).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())

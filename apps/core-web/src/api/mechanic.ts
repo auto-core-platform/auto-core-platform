@@ -63,6 +63,8 @@ export const mechanicQueueKeys = {
   queue: () => [...mechanicQueueKeys.all, "queue"] as const,
   taskDetail: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId] as const,
+  partSuggestions: (taskId: string, query: string) =>
+    [...mechanicQueueKeys.all, "task", taskId, "part-suggestions", query] as const,
   taskChecklist: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId, "checklist"] as const,
 };
@@ -427,7 +429,7 @@ export function useSubmitMechanicFinding() {
 export function useMechanicPartSuggestions(taskId: string, query: string) {
   const trimmed = query.trim();
   return useQuery({
-    queryKey: [...mechanicQueueKeys.taskDetail(taskId), "part-suggestions", trimmed] as const,
+    queryKey: mechanicQueueKeys.partSuggestions(taskId, trimmed),
     queryFn: async () => {
       const response = await fetchWithAuth(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/part-suggestions?q=${encodeURIComponent(trimmed)}`,
