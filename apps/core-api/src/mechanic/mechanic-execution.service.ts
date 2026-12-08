@@ -48,7 +48,9 @@ import {
   QUEUE_ORDER_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
+  sortMechanicQueueItems,
   mapToMechanicTaskDetail,
+  type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
 import {
   closeLaborEntryAndTransitionTask,
@@ -130,6 +132,12 @@ export class MechanicExecutionService {
             part_execution_status: true,
           },
         },
+        labor_entries: {
+          where: { employee_id: mechanicId, ended_at: null },
+          select: { started_at: true },
+          orderBy: { started_at: 'desc' },
+          take: 1,
+        },
       },
       orderBy: [
         { sequence: 'asc' },
@@ -138,7 +146,7 @@ export class MechanicExecutionService {
       ],
     });
 
-    return tasks.map(mapToMechanicQueueItem);
+    return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
   }
 
   /**
@@ -191,6 +199,11 @@ export class MechanicExecutionService {
       select: { id: true },
     });
 
+    const runningElsewhere =
+      openLaborEntry === null
+        ? await this.findRunningElsewhere(tenantId, mechanicId, taskId)
+        : null;
+
     const reservations = await this.prisma.partsReservation.findMany({
       where: {
         tenant_id: tenantId,
@@ -214,7 +227,40 @@ export class MechanicExecutionService {
       task,
       openLaborEntry !== null,
       blockingLineIds,
+      runningElsewhere,
     );
+  }
+
+  /** The task the mechanic is currently clocked in on, if it is not `taskId`. */
+  private async findRunningElsewhere(
+    tenantId: string,
+    mechanicId: string,
+    taskId: string,
+  ): Promise<RunningTaskRecord | null> {
+    return this.prisma.laborEntry.findFirst({
+      where: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        ended_at: null,
+        workshop_task_id: { not: taskId },
+      },
+      orderBy: { started_at: 'desc' },
+      select: {
+        started_at: true,
+        workshop_task: {
+          select: {
+            id: true,
+            title: true,
+            workshop_order: {
+              select: {
+                order_number: true,
+                vehicle: { select: { plate: true } },
+              },
+            },
+          },
+        },
+      },
+    });
   }
 
   // ─── Execution Engine ──────────────────────────────────────────────────────

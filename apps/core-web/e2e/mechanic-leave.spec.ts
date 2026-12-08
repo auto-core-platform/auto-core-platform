@@ -1,0 +1,138 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deHr from '../../../locales/de/hr.json' with { type: 'json' }
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+
+/** AUT-1426: a mechanic sees the remaining leave and own bookings, books and cancels leave. */
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
+const YEAR = new Date().getUTCFullYear()
+const FUTURE = `${YEAR + 1}-03-02`
+
+type Booking = { id: string; employeeId: string; startOn: string; endOn: string; status: string; minutesCharged: number; note: string | null }
+
+async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?: number } = {}) {
+  const requests: string[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+    route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+    route.fulfill(
+      json({
+        employee: { id: EMPLOYEE_ID, name: 'Lukas Hofer', role: 'MECHANIC', annualLeaveMinutes: 12000 },
+        clockState: 'CLOCKED_OUT',
+        remainingLeaveMinutes: 12000,
+        timezone: 'Europe/Vienna',
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), async (route) => {
+    const request = route.request()
+    requests.push(`${request.method()} ${new URL(request.url()).pathname}`)
+    if (options.leaveStatus && options.leaveStatus >= 400) return route.fulfill(json({ message: 'boom' }, options.leaveStatus))
+    if (request.method() === 'POST') {
+      const payload = request.postDataJSON() as { startOn: string; endOn: string }
+      bookings.push({ id: 'new-1', employeeId: EMPLOYEE_ID, ...payload, status: 'BOOKED', minutesCharged: 480, note: null })
+      return route.fulfill(json(bookings.at(-1), 201))
+    }
+    // Like the backend: only the bookings that start in the requested year.
+    const year = Number(new URL(request.url()).searchParams.get('year') ?? YEAR)
+    const inYear = bookings.filter((booking) => Number(booking.startOn.slice(0, 4)) === year)
+    return route.fulfill(json({ year, allowanceMinutes: 12000, carryoverMinutes: 0, remainingMinutes: 12000, bookings: inYear }))
+  })
+  await page.route(/\/api\/hr\/leave\/[^/]+\/cancel$/, async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)
+    requests.push(`${route.request().method()} cancel ${id}`)
+    const cancelled = bookings.find((booking) => booking.id === id)
+    if (cancelled) cancelled.status = 'CANCELLED'
+    return route.fulfill(json(cancelled))
+  })
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  return requests
+}
+
+function watchErrors(page: Page) {
+  const problems: string[] = []
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`)
+  })
+  return problems
+}
+
+async function expectTouchTargets(page: Page) {
+  const small = await page.locator('main').evaluate((main) =>
+    Array.from(main.querySelectorAll<HTMLElement>('button, a[href], input:not([type=hidden]), textarea, select'))
+      .filter((element) => element.getClientRects().length > 0)
+      .filter((element) => element.getBoundingClientRect().height < 43.5)
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim() ?? element.tagName),
+  )
+  expect(small).toEqual([])
+}
+
+for (const viewport of [
+  { width: 768, height: 1024 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`Mechanic leave ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('queue links to My leave, shows balance and bookings, books and cancels', async ({ page }, testInfo) => {
+      const problems = watchErrors(page)
+      const bookings: Booking[] = [
+        { id: 'b-1', employeeId: EMPLOYEE_ID, startOn: FUTURE, endOn: FUTURE, status: 'BOOKED', minutesCharged: 480, note: 'Sommer' },
+      ]
+      const requests = await mockApis(page, bookings)
+      await new AutoCorePage(page, '').navigate('/mechanic/queue')
+      await page.getByTestId('mechanic-leave-link').click()
+
+      await expect(page.getByRole('heading', { name: deHr.leave.mechanic.title })).toBeVisible()
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR}`)).toContainText(/Rest \d{4}: ≈ 25 Tage/)
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR + 1}`)).toContainText(/Rest \d{4}: ≈ 25 Tage/)
+      await expect(page.getByTestId('mechanic-leave-booking')).toHaveCount(1)
+      await expectTouchTargets(page)
+      await testInfo.attach(`mechanic-leave-overview-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deHr.leave.mechanic.book }).click()
+      await page.getByLabel(deHr.leave.bookingSheet.start).fill(`${YEAR + 1}-04-06`)
+      await page.getByLabel(deHr.leave.bookingSheet.end).fill(`${YEAR + 1}-04-06`)
+      await page.getByRole('button', { name: deHr.leave.bookLeave }).click()
+      await expect(page.getByTestId('mechanic-leave-booking')).toHaveCount(2)
+      expect(requests).toContain('POST /api/hr/me/leave')
+      await testInfo.attach(`mechanic-leave-booked-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: deHr.leave.cancel }).first().click()
+      await page.getByRole('alertdialog').getByRole('button', { name: deHr.leave.cancel }).click()
+      await expect(page.getByText(deHr.leave.mechanic.cancelled).first()).toBeVisible()
+      expect(requests).toContain('POST cancel new-1')
+      expect(requests.filter((entry) => entry.startsWith('POST cancel'))).toHaveLength(1)
+      await expect(page.getByRole('button', { name: deHr.leave.cancel })).toHaveCount(1)
+      await testInfo.attach(`mechanic-leave-cancelled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    test('shows the empty state without bookings', async ({ page }, testInfo) => {
+      await mockApis(page, [])
+      await new AutoCorePage(page, '').navigate('/mechanic/leave')
+      await expect(page.getByText(deHr.leave.mechanic.empty)).toBeVisible()
+      await testInfo.attach(`mechanic-leave-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('shows an error with retry when leave cannot be loaded', async ({ page }, testInfo) => {
+      await mockApis(page, [], { leaveStatus: 500 })
+      await new AutoCorePage(page, '').navigate('/mechanic/leave')
+      await expect(page.getByText(deHr.leave.mechanic.loadError).first()).toBeVisible()
+      await expect(page.getByRole('button', { name: deHr.leave.mechanic.retry })).toBeVisible()
+      await testInfo.attach(`mechanic-leave-error-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}
+
+test('queue keeps the leave link next to the queue title', async ({ page }) => {
+  await mockApis(page, [])
+  await new AutoCorePage(page, '').navigate('/mechanic/queue')
+  await expect(page.getByRole('link', { name: deWorkshop.mechanic.queue.leaveLink })).toBeVisible()
+})

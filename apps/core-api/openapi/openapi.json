@@ -36479,6 +36479,48 @@
           "IGNORED"
         ]
       },
+      "BankTransactionAllocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Payment id; pass as allocationId to undo."
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "confirmed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_id",
+          "invoice_number",
+          "customer_name",
+          "amount",
+          "confirmed_by_name",
+          "confirmed_at"
+        ]
+      },
       "BankTransactionItemDto": {
         "type": "object",
         "properties": {
@@ -36562,6 +36604,12 @@
             "type": "string",
             "nullable": true
           },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankTransactionAllocationDto"
+            }
+          },
           "createdAt": {
             "type": "string"
           },
@@ -36602,6 +36650,7 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
+          "allocations",
           "createdAt",
           "ignored_reason",
           "ignored_by",
@@ -45496,6 +45545,15 @@
             "type": "string",
             "nullable": true
           },
+          "hasOpenLaborEntry": {
+            "type": "boolean",
+            "description": "True when the requesting mechanic has an open labor entry."
+          },
+          "laborStartedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "partLines": {
             "type": "array",
             "items": {
@@ -45515,6 +45573,7 @@
           "orderNumber",
           "vehicle",
           "sequence",
+          "hasOpenLaborEntry",
           "partLines",
           "updatedAt"
         ]
@@ -45531,6 +45590,34 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MechanicRunningTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "taskTitle": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "taskId",
+          "taskTitle",
+          "orderNumber",
+          "startedAt"
         ]
       },
       "MechanicTaskVehicleDto": {
@@ -45650,6 +45737,16 @@
           "hasOpenLaborEntry": {
             "type": "boolean",
             "description": "Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task."
+          },
+          "runningTask": {
+            "nullable": true,
+            "description": "Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicRunningTaskDto"
+              }
+            ]
           },
           "mechanicNotes": {
             "type": "string",
@@ -45889,11 +45986,13 @@
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number"
+            "description": "SKU / part number; trimmed, must not be blank",
+            "maxLength": 100
           },
           "description": {
             "type": "string",
-            "description": "Part description"
+            "description": "Part description; trimmed, must not be blank",
+            "maxLength": 500
           },
           "qty": {
             "type": "number",
