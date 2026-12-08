@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { OTHER_ID, REMAINING_AFTER, REMAINING_BEFORE, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { OTHER_ID, REMAINING_AFTER, REMAINING_BEFORE, json, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /**
  * AUT-1416: a booked cell of another employee in the team calendar opens the booking detail;
@@ -123,7 +123,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
   test(`AUT-1427: WHEN the team calendar pages on THEN "Mein Urlaub" and the badge keep their year; the own picker changes it (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
     const state = { cancelled: false, cancelStatus: 200, from: '' }
-    await mockHr(page, state)
+    await mockHrLeave(page, state, 'team')
     const years: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) => {
       years.push(new URL(route.request().url()).searchParams.get('year') ?? '')
@@ -163,7 +163,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
 test('AUT-1427: WHEN a role without the team calendar opens the page THEN the own year picker is still there', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
-  await mockHr(page, { cancelled: false, cancelStatus: 200, from: '' })
+  await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' }, 'team')
   await new AutoCorePage(page, '').navigate('/hr/leave')
 
   await expect(page.getByTestId('leave-year')).toBeVisible()
