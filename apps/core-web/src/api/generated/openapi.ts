@@ -10773,8 +10773,17 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankReferencedInvoiceDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @enum {string} */
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "DRAFT" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            creditNoteNumbers: string[];
+        };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
         };
         BankCandidateDto: {
             /** Format: uuid */

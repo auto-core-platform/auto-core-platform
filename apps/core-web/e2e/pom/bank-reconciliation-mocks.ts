@@ -25,11 +25,12 @@ export function bankTransaction(overrides: Record<string, unknown>) {
 type MockOptions = {
   transaction: { id: string } & Record<string, unknown>
   suggestions: unknown[]
+  referencedInvoices?: unknown[]
   onConfirm?: (url: string) => void
 }
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
-  const { transaction, suggestions, onConfirm } = options
+  const { transaction, suggestions, referencedInvoices = [], onConfirm } = options
   const json = (body: unknown) => ({
     status: 200,
     contentType: 'application/json',
@@ -40,7 +41,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
   )
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/suggestions`),
-    (route) => route.fulfill(json({ data: suggestions })),
+    (route) => route.fulfill(json({ data: suggestions, referencedInvoices })),
   )
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/confirm`),

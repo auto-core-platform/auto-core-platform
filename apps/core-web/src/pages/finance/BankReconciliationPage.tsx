@@ -109,6 +109,7 @@ export default function BankReconciliationPage() {
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
+                    referencedInvoices={review.suggestionsQuery.data?.referencedInvoices ?? []}
                     isLoadingSuggestions={
                       review.suggestionsQuery.isLoading ||
                       (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)

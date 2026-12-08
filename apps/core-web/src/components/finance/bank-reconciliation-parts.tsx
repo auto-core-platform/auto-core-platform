@@ -3,6 +3,7 @@ import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
+  type BankReferencedInvoice,
   type BankSuggestion,
   type BankTransactionItem,
   type BankTransactionStatus,
@@ -24,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import { ManualMatchSection } from './bank-manual-match'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -624,6 +626,7 @@ export function UndoBankTransactionDialog({
 type DetailPaneProps = {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
+  referencedInvoices: readonly BankReferencedInvoice[]
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -644,6 +647,7 @@ function OpenTransactionPanel({
   referenceText,
   canIgnore,
   suggestions,
+  referencedInvoices,
   isLoadingSuggestions,
   isSuggestionsError,
   onRetrySuggestions,
@@ -670,6 +674,7 @@ function OpenTransactionPanel({
         selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
         onSelect={onSelectSuggestion}
       />
+      <ReferencedInvoicesNotice invoices={referencedInvoices} />
       <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
       <DetailActionFooter
         canIgnore={canIgnore}

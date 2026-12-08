@@ -10,6 +10,7 @@ import type { components } from './generated/openapi'
 export type BankTransactionItem = components['schemas']['BankTransactionItemDto']
 export type ListBankTransactionsResponse = components['schemas']['ListBankTransactionsResponseDto']
 export type BankSuggestion = components['schemas']['BankSuggestionDto']
+export type BankReferencedInvoice = components['schemas']['BankReferencedInvoiceDto']
 export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto']
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
