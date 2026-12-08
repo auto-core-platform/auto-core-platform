@@ -2712,6 +2712,10 @@
       "public": true,
       "params": []
     },
+    "TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_INVITE_NOT_PENDING": {
       "public": true,
       "params": []

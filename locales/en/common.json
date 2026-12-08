@@ -403,6 +403,11 @@
       "requestOnLanding": "Request a new demo link on the Auto Core landing page."
     }
   },
+  "tenantInactive": {
+    "title": "Access deactivated",
+    "description": "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
+    "signOut": "Sign out"
+  },
   "shortcuts": {
     "title": "Keyboard shortcuts",
     "description": "Active keyboard shortcuts in Auto Core.",
