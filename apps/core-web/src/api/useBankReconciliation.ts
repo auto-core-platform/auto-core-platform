@@ -28,6 +28,16 @@ function filterParams(filters: BankTransactionFilters, params = new URLSearchPar
   return params
 }
 
+export type BankTransactionDirection = 'CREDIT' | 'DEBIT'
+
+/** The Ignored tab lists manually ignored credits; debits skipped on import are a separate view. */
+function listDirection(
+  status: BankTransactionStatus,
+  direction?: BankTransactionDirection,
+): BankTransactionDirection | undefined {
+  return status === 'IGNORED' ? (direction ?? 'CREDIT') : undefined
+}
+
 export function bankRemainder(tx: BankTransactionItem): number {
   return Number(tx.unallocated_amount)
 }
@@ -51,7 +61,13 @@ export const bankReconciliationKeys = {
     scopeDigest: string | undefined,
     status: BankTransactionStatus = 'UNMATCHED',
     filters: BankTransactionFilters = NO_BANK_FILTERS,
-  ) => [...bankReconciliationKeys.transactionsPrefix(scopeDigest, status), filters] as const,
+    direction?: BankTransactionDirection,
+  ) =>
+    [
+      ...bankReconciliationKeys.transactionsPrefix(scopeDigest, status),
+      listDirection(status, direction) ?? 'ALL',
+      filters,
+    ] as const,
   summaryAll: ['bank-reconciliation', 'summary'] as const,
   summary: (scopeDigest: string | undefined, filters: BankTransactionFilters = NO_BANK_FILTERS) =>
     [...bankReconciliationKeys.summaryAll, scopeDigest ?? 'default', filters] as const,
@@ -138,12 +154,13 @@ export function useBankTransactions(
   status: BankTransactionStatus = 'UNMATCHED',
   filters: BankTransactionFilters = NO_BANK_FILTERS,
   enabled = true,
+  direction?: BankTransactionDirection,
 ) {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
   const queryKey = useMemo(
-    () => bankReconciliationKeys.transactions(scopeDigest, status, filters),
-    [scopeDigest, status, filters],
+    () => bankReconciliationKeys.transactions(scopeDigest, status, filters, direction),
+    [scopeDigest, status, filters, direction],
   )
   const previousKeyRef = useRef(queryKey)
 
@@ -167,6 +184,10 @@ export function useBankTransactions(
       const params = filterParams(filters, new URLSearchParams({ status, limit: '50' }))
       if (status === 'UNMATCHED') {
         params.set('includePartial', 'true')
+      }
+      const listedDirection = listDirection(status, direction)
+      if (listedDirection) {
+        params.set('direction', listedDirection)
       }
       if (pageParam) {
         params.set('cursor', pageParam)

@@ -17,6 +17,7 @@ import {
   type BankSuggestion,
   type BankTransactionFilters,
   type BankTransactionItem,
+  type BankTransactionDirection,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
@@ -592,11 +593,25 @@ function useBankRowShortcuts(params: {
   )
 }
 
+function useIgnoredKind(onResetSelection: () => void) {
+  const [ignoredKind, setKind] = useState<BankTransactionDirection>('CREDIT')
+  const setIgnoredKind = useCallback(
+    (kind: BankTransactionDirection) => {
+      onResetSelection()
+      setKind(kind)
+    },
+    [onResetSelection],
+  )
+  return { ignoredKind, setIgnoredKind }
+}
+
 function useBankTransactionData(
   statusFilter: BankTransactionStatus,
   filters: BankTransactionFilters,
   selectedTxId: string | null,
+  onResetSelection: () => void,
 ) {
+  const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
   const [isSelectionExplicit, setIsSelectionExplicit] = useState(false)
   const selectSuggestion = useCallback((index: number) => {
@@ -604,7 +619,7 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter, filters)
+  const transactionsQuery = useBankTransactions(statusFilter, filters, true, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -638,6 +653,8 @@ function useBankTransactionData(
   )
 
   return {
+    ignoredKind,
+    setIgnoredKind,
     transactions,
     transactionsQuery,
     selectedTx,
@@ -697,7 +714,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const { filterState, summary } = useBankFilteredSummary()
-  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId)
+  const data = useBankTransactionData(statusFilter, filterState.filters, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =

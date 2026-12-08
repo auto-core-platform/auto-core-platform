@@ -811,7 +811,8 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
         return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
       }
       if (url.includes('status=IGNORED')) {
-        return jsonResponse({ data: [TX_IGNORED_CREDIT, TX_IGNORED_DEBIT], meta: { nextCursor: null, hasNextPage: false } })
+        const debits = url.includes('direction=DEBIT')
+        return jsonResponse({ data: [debits ? TX_IGNORED_DEBIT : TX_IGNORED_CREDIT], meta: { nextCursor: null, hasNextPage: false } })
       }
       return jsonResponse({ data: [] })
     })
@@ -826,7 +827,8 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('option', { name: /Debit Lieferant/i }))
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
+    fireEvent.click(await screen.findByRole('option', { name: /Debit Lieferant/i }))
     expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.undo })).not.toBeInTheDocument()
   })
 
@@ -1274,5 +1276,80 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     })
     expect(successSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undone)
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+  })
+})
+
+describe('BankReconciliationPage ignored tab (AUT-1321)', () => {
+  const IGNORED_CREDIT = {
+    ...TX_2,
+    status: 'IGNORED' as const,
+    version: 2,
+    ignored_reason: 'Private Einzahlung',
+    ignored_by: 'buchhaltung@example.com',
+    ignored_at: '2026-11-12T09:30:00.000Z',
+  }
+  const SKIPPED_DEBIT = {
+    ...TX_2,
+    id: 'tx-skipped-debit',
+    is_credit: false,
+    remitter_name: 'Stadtwerke',
+    status: 'IGNORED' as const,
+    version: 1,
+  }
+  const pageOf = (data: unknown[]) => jsonResponse({ data, meta: { nextCursor: null, hasNextPage: false } })
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+  })
+
+  it('requests credits only and shows reason, user and time in the detail', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) =>
+      pageOf(url.includes('status=IGNORED') ? [IGNORED_CREDIT] : []),
+    )
+    renderPage()
+    openTab('Ignoriert')
+    const detail = await screen.findByTestId('bank-ignored-detail')
+    expect(within(detail).getByText('Private Einzahlung')).toBeInTheDocument()
+    expect(within(detail).getByText('buchhaltung@example.com')).toBeInTheDocument()
+    expect(within(detail).getByText('12.11.2026, 10:30')).toBeInTheDocument()
+    expect(screen.getByTestId('bank-ignored-row')).toHaveTextContent('Private Einzahlung')
+    const ignoredCalls = mockFetchWithAuth.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('status=IGNORED'))
+    expect(ignoredCalls.every((url) => url.includes('direction=CREDIT'))).toBe(true)
+  })
+
+  it('shows skipped debits in their own view with a note and no undo', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      if (!url.includes('status=IGNORED')) return pageOf([])
+      return pageOf(url.includes('direction=DEBIT') ? [SKIPPED_DEBIT] : [IGNORED_CREDIT])
+    })
+    renderPage()
+    openTab('Ignoriert')
+    await screen.findByTestId('bank-ignored-detail')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }))
+    expect(await screen.findByTestId('bank-debit-note')).toHaveTextContent(deFinance.bankReconciliation.ignored.debitNote)
+    expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.undo })).not.toBeInTheDocument()
+  })
+
+  it('shows the empty state when nothing was ignored', async () => {
+    mockFetchWithAuth.mockImplementation(async () => pageOf([]))
+    renderPage()
+    openTab('Ignoriert')
+    expect(await screen.findByText(deFinance.bankReconciliation.emptyIgnoredTitle)).toBeInTheDocument()
+  })
+
+  it('shows a load error when the ignored list fails', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string) =>
+      url.includes('status=IGNORED') ? jsonResponse({ error: 'boom' }, 500) : pageOf([]),
+    )
+    renderPage()
+    openTab('Ignoriert')
+    expect(await screen.findByText(deFinance.bankReconciliation.loadFailed)).toBeInTheDocument()
   })
 })

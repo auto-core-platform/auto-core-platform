@@ -33,6 +33,7 @@ import type {
   BankTransactionSummaryDto,
   ListBankTransactionsQueryDto,
 } from './bank-reconciliation.dto.js';
+import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
 import {
   normalizeIban,
   parseCamt053,
@@ -50,6 +51,7 @@ function listFilterHashInput(
   return {
     status: query.status ?? null,
     includePartial,
+    direction: query.direction ?? null,
     legal_entity_id: query.legal_entity_id ?? null,
     q: query.q?.trim() || null,
     dateFrom: query.dateFrom ?? null,
@@ -95,6 +97,7 @@ function toTransactionDto(row: {
   status: BankTransactionStatus;
   version: number;
   createdAt: Date;
+  ignore?: BankIgnoreInfo;
   payments: {
     amount: Prisma.Decimal;
     bank_confirm_version: number | null;
@@ -137,7 +140,14 @@ function toTransactionDto(row: {
     latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
     latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
     createdAt: row.createdAt.toISOString(),
+    ignored_reason: row.ignore?.reason ?? null,
+    ignored_by: row.ignore?.by ?? null,
+    ignored_at: row.ignore?.at.toISOString() ?? null,
   };
+}
+
+function directionWhere(direction: ListBankTransactionsQueryDto['direction']) {
+  return direction ? { is_credit: direction === 'CREDIT' } : {};
 }
 
 const SETTLED_BANK_PAYMENTS = {
@@ -292,11 +302,14 @@ export class BankReconciliationService {
     const includePartial =
       query.includePartial === true &&
       query.status === BankTransactionStatus.UNMATCHED;
-    const baseWhere = this.listWhere(
-      tenantId,
-      query,
-      this.statusWhere(query, includePartial),
-    );
+    const baseWhere = {
+      ...this.listWhere(
+        tenantId,
+        query,
+        this.statusWhere(query, includePartial),
+      ),
+      ...directionWhere(query.direction),
+    };
 
     return fetchKeysetListPage(
       {
@@ -317,21 +330,7 @@ export class BankReconciliationService {
       },
       {
         findMany: (where, orderBy, take) =>
-          this.prisma.bankTransaction.findMany({
-            where,
-            orderBy,
-            take,
-            include: {
-              payments: {
-                where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
-                select: {
-                  amount: true,
-                  bank_confirm_version: true,
-                  invoice: { select: { invoice_number: true } },
-                },
-              },
-            },
-          }),
+          this.findPage(tenantId, where, orderBy, take),
         mapRow: toTransactionDto,
         readSortValue: (row, prismaField) =>
           row[prismaField as keyof typeof row],
@@ -359,8 +358,10 @@ export class BankReconciliationService {
           }),
         }),
         this.prisma.bankTransaction.count({
+          // The Ignored tab lists manually ignored credits only.
           where: this.listWhere(tenantId, query, {
             status: BankTransactionStatus.IGNORED,
+            is_credit: true,
           }),
         }),
         this.prisma.bankTransaction.aggregate({
@@ -417,6 +418,34 @@ export class BankReconciliationService {
         ? { legal_entity_id: query.legal_entity_id }
         : {}),
     };
+  }
+
+  private async findPage(
+    tenantId: string,
+    where: Record<string, unknown>,
+    orderBy: Record<string, unknown>[],
+    take: number,
+  ) {
+    const rows = await this.prisma.bankTransaction.findMany({
+      where,
+      orderBy,
+      take,
+      include: {
+        payments: {
+          where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+          select: {
+            amount: true,
+            bank_confirm_version: true,
+            invoice: { select: { invoice_number: true } },
+          },
+        },
+      },
+    });
+    const ignoredIds = rows
+      .filter((row) => row.is_credit && row.status === 'IGNORED')
+      .map((row) => row.id);
+    const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
+    return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));
   }
 
   private statusWhere(

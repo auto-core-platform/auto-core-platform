@@ -26,6 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
 import { ManualMatchSection } from './bank-manual-match'
+import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -181,6 +182,7 @@ export function TransactionListPane({
                 </span>
               </div>
               <PartialSummary tx={tx} className="mt-1 text-xs" />
+              <IgnoredRowSummary tx={tx} />
               <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   {tx.reference_text ? (
@@ -864,6 +866,7 @@ export function TransactionDetailPane({ transaction, ...pane }: DetailPaneProps)
     <Card>
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
+        <IgnoredDetailInfo tx={transaction} />
         {isOpenBankTransaction(transaction) ? (
           <OpenTransactionPanel
             {...pane}
