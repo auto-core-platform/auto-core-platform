@@ -19,6 +19,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
+import { useTabletColumns } from './inventory-tablet-columns'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -73,7 +74,7 @@ export default function InventoryList() {
         })
     }
 
-    const columns: ColumnDef<InventoryItem>[] = [
+    const columns: ColumnDef<InventoryItem>[] = useTabletColumns<InventoryItem>([
         {
             accessorKey: 'status',
             enableSorting: false,
@@ -121,7 +122,7 @@ export default function InventoryList() {
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.price')} />,
             cell: ({ row }) => <InventoryPriceCell item={row.original} />,
         },
-    ]
+    ])
 
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
     const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)
