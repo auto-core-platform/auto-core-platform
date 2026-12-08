@@ -58,6 +58,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
@@ -172,6 +173,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
+  'EMPLOYEE_NOT_FOUND',
+  'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+  'EMPLOYEE_HAS_WORK_RECORDS',
+  'EMPLOYEE_HAS_HR_RECORDS',
+  'EMPLOYEE_HAS_LINKED_RECORDS',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
   'TENANT_MEMBER_SELF_CHANGE_FORBIDDEN',
   'TENANT_MEMBER_OWNER_ONLY',
@@ -231,6 +237,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
   'LEAVE_NO_WORKDAYS',
+  'LEAVE_BEFORE_HIRE_DATE',
   'LEAVE_OVERLAP',
   'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
@@ -722,6 +729,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Employee delete conflicts (AUT-1399): name and number of blocking records.
+  // isActive lets the client offer "deactivate instead" from the server's current state.
+  EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
+  EMPLOYEE_HAS_WORK_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_HAS_HR_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
+  // Stale punch (AUT-1380): names the person and the state that is actually current.
+  HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
@@ -780,6 +795,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],

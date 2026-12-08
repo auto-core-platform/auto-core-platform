@@ -162,7 +162,8 @@
     "list": {
       "title": "Gutschriften",
       "subtitle": "Kaufmännische Korrekturen und Storno-Belege für abgeschlossene Rechnungen",
-      "openSalesInvoices": "Verkaufsrechnungen öffnen"
+      "openSalesInvoices": "Verkaufsrechnungen öffnen",
+      "create": "Gutschrift anlegen"
     },
     "detail": {
       "loading": "Gutschrift wird geladen…",
@@ -205,7 +206,9 @@
         "voidFailed": "Gutschrift-Entwurf konnte nicht ungültig gestellt werden",
         "pdfSuccess": "Gutschrift-PDF wurde heruntergeladen",
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
-      }
+      },
+      "customer": "Kunde",
+      "lineNet": "Netto-Betrag"
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -227,13 +230,24 @@
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
         "createFailed": "Gutschrift konnte nicht angelegt werden"
-      }
+      },
+      "lineGross": "Brutto",
+      "previewGross": "Gutschrift ca. {{amount}} brutto"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
       "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
     },
-    "quantityInputAria": "Gutschriftenmenge für {{description}}"
+    "quantityInputAria": "Gutschriftenmenge für {{description}}",
+    "picker": {
+      "title": "Rechnung wählen",
+      "searchPlaceholder": "Nummer oder Kunde suchen",
+      "searchLabel": "Rechnungen suchen",
+      "empty": "Keine passende Rechnung gefunden",
+      "error": "Rechnungen konnten nicht geladen werden",
+      "fullyCredited": "Vollständig gutgeschrieben",
+      "loadFailed": "Rechnung konnte nicht geladen werden"
+    }
   },
   "settlement": {
     "title": "Abrechnung",
@@ -400,7 +414,11 @@
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
-      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "quickCost": {
+        "freight": "Fracht",
+        "packaging": "Verpackung",
+        "deposit": "Pfand"
+      },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
@@ -661,7 +679,6 @@
       "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
-    "ignoreDefaultReason": "Manuell ignoriert",
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
@@ -686,6 +703,39 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "ignoreDialog": {
+      "title": "Grund für Ignorieren",
+      "quickLabel": "Schnellgründe",
+      "customLabel": "Eigener Grund",
+      "customPlaceholder": "Eigener Grund …",
+      "confirm": "Ignorieren",
+      "reasons": {
+        "noInvoice": "Keine Rechnung in ACP",
+        "insuranceLeasing": "Versicherung/Leasing",
+        "privateShareholder": "Privat/Gesellschafter",
+        "refundNeeded": "Rückerstattung nötig"
+      }
+    },
+    "imports": {
+      "title": "Kontoauszüge",
+      "empty": "Noch kein Auszug hochgeladen.",
+      "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "last": "Letzter Auszug",
+      "bookedUntil": "Buchungen bis {{date}}",
+      "uploadedBy": "von {{user}} am {{date}}",
+      "noEntries": "Keine neuen Buchungen",
+      "history": "Verlauf",
+      "historyTitle": "Importverlauf",
+      "historyEmpty": "Keine Importe vorhanden.",
+      "entries": "{{imported}} neu, {{duplicates}} Duplikate",
+      "gap": "Lücke: {{from}} – {{to}}",
+      "gapSingle": "Lücke: {{date}}",
+      "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
+      "loadMore": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "account": "Konto {{iban}}"
     }
   },
   "legacyOpenItems": {

@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechaniker",
       "SERVICE_ADVISOR": "Serviceberater",
-      "PARTS_CLERK": "Teileverkauf"
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "languageDefault": "Standard (Zielsprache)",
     "notSet": "Nicht gesetzt",
@@ -135,6 +141,8 @@
     "attendanceUnavailable": "Anwesenheit nicht verfügbar",
     "searchPlaceholder": "Anwesenheit suchen…",
     "columns": {
+      "employee": "Mitarbeiter",
+      "day": "Datum",
       "time": "Zeit",
       "event": "Ereignis",
       "source": "Quelle",
@@ -151,7 +159,9 @@
       "loadAttendanceFailed": "Anwesenheit konnte nicht geladen werden",
       "loadTimeClockFailed": "Zeiterfassung konnte nicht geladen werden",
       "punchFailed": "Stempelung fehlgeschlagen",
-      "punchEmployeeFailed": "Mitarbeiter-Stempelung fehlgeschlagen"
+      "punchEmployeeFailed": "Mitarbeiter-Stempelung fehlgeschlagen",
+      "staleState": "{{name}}: bereits {{state}}",
+      "staleStateSince": "{{name}}: bereits {{state}} (seit {{time}})"
     },
     "entry": {
       "type": "Art",
@@ -213,6 +223,15 @@
         "ON_LEAVE": "Urlaub",
         "NOT_PUNCHED": "Nicht gestempelt"
       }
+    },
+    "summary": {
+      "title": "Tagessummen",
+      "work": "Arbeitszeit",
+      "pause": "Pause",
+      "doctor": "Arzt",
+      "running": "Läuft seit {{time}} ({{duration}})",
+      "breakMissing": "Keine Pause nach 6 h erfasst.",
+      "unavailable": "Tagessummen nicht verfügbar."
     }
   },
   "punchBar": {
@@ -248,6 +267,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },
@@ -275,6 +295,8 @@
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
+      "yearSplit": "Wird auf {{years}} aufgeteilt.",
+      "yearSplitAnd": "und",
       "holidaysSetup": "Feiertage einrichten"
     },
     "grid": {
@@ -342,6 +364,7 @@
     "startAria": "{{day}} Beginn",
     "endAria": "{{day}} Ende",
     "breakAria": "{{day}} Pausenminuten",
+    "breakHint": "Über 6 h ohne 30 Min. Pause: {{days}}",
     "toast": {
       "updated": "Arbeitszeitmodell aktualisiert",
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",

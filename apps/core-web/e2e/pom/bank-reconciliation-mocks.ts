@@ -56,6 +56,9 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     contentType: 'application/json',
     body: JSON.stringify(body),
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
     const status = new URL(route.request().url()).searchParams.get('status') ?? 'UNMATCHED'
     const data = options.transactionsFor?.(status) ?? [transaction]

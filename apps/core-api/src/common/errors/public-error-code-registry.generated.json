@@ -612,6 +612,38 @@
       "public": true,
       "params": []
     },
+    "EMPLOYEE_HAS_HR_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
+    },
+    "EMPLOYEE_HAS_LINKED_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
+    "EMPLOYEE_HAS_WORKSHOP_ORDERS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count",
+        "isActive"
+      ]
+    },
+    "EMPLOYEE_HAS_WORK_RECORDS": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
+    },
+    "EMPLOYEE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "EMPLOYEE_USER_ALREADY_LINKED": {
       "public": true,
       "params": []
@@ -899,6 +931,14 @@
     "GUARDED_REQUEST_INVALID": {
       "public": true,
       "params": []
+    },
+    "HR_ATTENDANCE_INVALID_TRANSITION": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "currentState",
+        "since"
+      ]
     },
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,
@@ -1636,6 +1676,12 @@
     "LEASE_EXPIRED": {
       "public": false,
       "params": []
+    },
+    "LEAVE_BEFORE_HIRE_DATE": {
+      "public": true,
+      "params": [
+        "hiredOn"
+      ]
     },
     "LEAVE_END_BEFORE_START": {
       "public": true,

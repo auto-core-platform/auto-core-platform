@@ -2,6 +2,7 @@ import { expectNoCriticalA11yViolations } from "./utils/a11y";
 import { test, expect, type Page } from '@playwright/test';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { mockCursorList } from './utils/cursor-list-mock';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
 import { DE_FINANCE } from './helpers/de-finance';
@@ -29,6 +30,7 @@ const finalizedInvoice = {
   total_tax: '20.00',
   total_gross: '120.00',
   tax_mode: 'STANDARD',
+  customer_id: 'customer-1',
   workshop_order_id: null,
   customer: {
     id: 'customer-1',
@@ -296,6 +298,92 @@ test.describe('Credit notes UI', () => {
     await expect(main).not.toContainText('0.75');
     expect(problems).toEqual([]);
     await testInfo.attach('invoice-detail-rest-quantity-de-AT', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await page.getByRole('combobox').click();
+    await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial }).click();
+    await page.locator('table input').fill('0,25');
+
+    // 0,25 of 2 remaining at 120,00 gross -> 15,00
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('15,00');
+    await expect(page.getByRole('dialog').getByRole('columnheader', { name: DE_FINANCE.columns.unitPrice })).toBeVisible();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-preview-gross-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1347 detail: lines show unit price, VAT and line amount and the customer links', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    const draft = createMockCreditNote({
+      id: CREDIT_NOTE_ID,
+      originalInvoiceId: INVOICE_ID,
+      status: 'FINALIZED',
+      items: [
+        {
+          id: 'credit-item-1',
+          originalInvoiceItemId: INVOICE_ITEM_ID,
+          quantity: '0.25',
+          snapshot: { unit_price: '890.00', tax_rate: '20.00', net: '222.50' },
+        },
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const row = page.getByRole('row', { name: /Oil Filter/ });
+    await expect(row).toContainText('890,00');
+    await expect(row).toContainText(/20\s%/);
+    await expect(row).toContainText('222,50');
+    await expect(page.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/customer-1');
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-detail-lines-amounts-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    // The six-column table scrolls inside its wrapper at 375px: capture the credited line scrolled to both ends.
+    await row.scrollIntoViewIfNeeded();
+    const scrollWrapper = (end: boolean) =>
+      row.evaluate((el, toEnd) => {
+        for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
+          if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== 'visible') {
+            node.scrollLeft = toEnd ? node.scrollWidth : 0;
+            return;
+          }
+        }
+      }, end);
+    await scrollWrapper(false);
+    await testInfo.attach('credit-note-detail-lines-table-start-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await scrollWrapper(true);
+    await expect(row.getByText('222,50')).toBeInViewport();
+    await testInfo.attach('credit-note-detail-lines-table-amount-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -1389,5 +1477,148 @@ test.describe('Credit notes UI', () => {
       expect(errors).toEqual([]);
       await testInfo.attach('credit-notes-phone-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' });
     });
+  });
+});
+
+const FULLY_CREDITED_ID = 'invoice-cn-full';
+
+/** Lists for the AUT-1344 flow: one open and one fully credited invoice, no credit notes yet. */
+async function mockCreateFromListApis(page: Page, rows: unknown[] = [finalizedInvoice, { ...finalizedInvoice, id: FULLY_CREDITED_ID, invoice_number: 'RE-2026-0043', credited_amount: '120.00' }]) {
+  await mockShellApis(page);
+  await mockCursorList(page, { path: '/api/credit-notes', rows: [] });
+  await mockCursorList(page, {
+    path: '/api/sales/invoices',
+    rows: rows as typeof finalizedInvoice[],
+    unpaged: 'array',
+    filterRows: (all, params) => {
+      const needle = params.get('search')?.toLowerCase();
+      return needle ? all.filter((row) => JSON.stringify(row).toLowerCase().includes(needle)) : all;
+    },
+  });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+    route.fulfill({ json: finalizedInvoice }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+    route.fulfill({ json: createMockInvoiceCreditContext() }),
+  );
+}
+
+test.describe('Create credit note from the list (AUT-1344)', () => {
+  test('WHEN OWNER picks an invoice in the list dialog THEN the draft is created in at most 5 clicks without page change', async ({ page }, testInfo) => {
+    await mockCreateFromListApis(page);
+    const problems = watchForErrors(page);
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, json: draft })
+        : route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.goto('/finance/credit-notes');
+
+    let clicks = 0;
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create }).click();
+    clicks += 1;
+    await expect(page.getByRole('dialog', { name: DE_FINANCE.creditNotes.picker.title })).toBeVisible();
+    await expect(page).toHaveURL(/\/finance\/credit-notes/);
+    await testInfo.attach('credit-note-list-picker-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: /RE-2026-0042/ }).click();
+    clicks += 1;
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Wrong quantity billed');
+    await dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
+    clicks += 1;
+
+    await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    expect(clicks).toBeLessThanOrEqual(5);
+    await expect(page.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toBeVisible();
+    await expect(page.getByRole('main').getByLabel(DE_FINANCE.columns.reason)).toHaveValue(draft.reason);
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-list-created-draft-de', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  for (const [term, expectedNumber, hiddenNumber] of [
+    ['0042', 'RE-2026-0042', 'RE-2026-0043'],
+    ['Doe', 'RE-2026-0042', null],
+  ] as const) {
+    test(`WHEN "${term}" is typed THEN the search reaches the API with the creditable statuses and narrows the rows`, async ({ page }, testInfo) => {
+      await mockCreateFromListApis(page);
+      const requests: URL[] = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname === '/api/sales/invoices') requests.push(url);
+      });
+      await page.goto('/finance/credit-notes');
+      await page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create }).click();
+      await page.getByLabel(DE_FINANCE.creditNotes.picker.searchLabel).fill(term);
+
+      await expect.poll(() => requests.some((url) => url.searchParams.get('search') === term)).toBe(true);
+      const searched = requests.find((url) => url.searchParams.get('search') === term);
+      expect(searched?.searchParams.get('status')).toBe('FINALIZED,ISSUED,PAID');
+      expect(searched?.searchParams.get('limit')).toBe('8');
+      await expect(page.getByRole('button', { name: new RegExp(expectedNumber) })).toBeVisible();
+      if (hiddenNumber) await expect(page.getByRole('button', { name: new RegExp(hiddenNumber) })).toHaveCount(0);
+      await testInfo.attach(`credit-note-list-picker-search-${term}-de`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+
+  test('WHEN an invoice is fully credited THEN the picker marks it and cannot pick it', async ({ page }, testInfo) => {
+    await mockCreateFromListApis(page);
+    await page.goto('/finance/credit-notes');
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create }).click();
+
+    const fullRow = page.getByRole('button', { name: /RE-2026-0043/ });
+    await expect(fullRow).toBeDisabled();
+    await expect(fullRow.getByText(DE_FINANCE.creditNotes.picker.fullyCredited)).toBeVisible();
+    await testInfo.attach('credit-note-list-picker-fully-credited-de', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN no invoice exists THEN the picker shows the empty state at 375px', async ({ page }, testInfo) => {
+    await mockCreateFromListApis(page, []);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/finance/credit-notes');
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create }).click();
+
+    await expect(page.getByText(DE_FINANCE.creditNotes.picker.empty)).toBeVisible();
+    await testInfo.attach('credit-note-list-picker-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the invoice list fails THEN the picker shows the error state', async ({ page }, testInfo) => {
+    await mockCreateFromListApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), (route) =>
+      route.fulfill({ status: 500, json: { message: 'boom' } }),
+    );
+    await page.goto('/finance/credit-notes');
+    await page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create }).click();
+
+    await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(DE_FINANCE.creditNotes.picker.error);
+    await testInfo.attach('credit-note-list-picker-error-de', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN Cmd+K runs the create action THEN the picker opens on the list', async ({ page }, testInfo) => {
+    await mockCreateFromListApis(page);
+    await page.goto('/finance/credit-notes');
+    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create })).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByRole('option').and(page.locator('[data-action-id="creditNote.create"]')).click();
+
+    await expect(page.getByRole('dialog', { name: DE_FINANCE.creditNotes.picker.title })).toBeVisible();
+    await testInfo.attach('credit-note-list-picker-from-palette-de', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN a SALES user opens the list THEN there is no create button (role matrix)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-active-role', 'SALES');
+    });
+    await mockCreateFromListApis(page);
+    await page.goto('/finance/credit-notes');
+
+    await expect(page.getByRole('heading', { name: DE_FINANCE.creditNotes.list.title })).toBeVisible();
+    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create })).toHaveCount(0);
+    await testInfo.attach('credit-note-list-no-create-sales-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
