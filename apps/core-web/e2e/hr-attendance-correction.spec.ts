@@ -243,7 +243,7 @@ for (const viewport of [
         ], meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
       )
       await page.route(new RegExp(`/api/hr/attendance/${lukasId}/clock`), (route) =>
-        route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_IN', lastEvent: null, todayEvents: [] })),
+        route.fulfill(json({ timezone: ZONE, state: punchBody ? 'PAUSED' : 'CLOCKED_IN', lastEvent: null, todayEvents: [] })),
       )
       await openClock(page)
       await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
@@ -257,6 +257,7 @@ for (const viewport of [
       await expect.poll(() => punchBody).toMatchObject({ employeeId: lukasId })
       await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
       await expect(page.getByText('Pause Lukas')).toBeVisible()
+      await page.getByText('Pause Lukas').scrollIntoViewIfNeeded()
       await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
       await attach(page, testInfo, `attendance-selected-employee-after-punch-de-${w}`)
       expect(problems).toEqual([])
