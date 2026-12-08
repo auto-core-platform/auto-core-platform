@@ -666,7 +666,6 @@
       "history": "History",
       "historyTitle": "Import history",
       "historyEmpty": "No imports yet.",
-      "period": "Period",
       "entries": "{{imported}} new, {{duplicates}} duplicates",
       "gap": "Gap: {{from}} – {{to}}",
       "gapSingle": "Gap: {{date}}",

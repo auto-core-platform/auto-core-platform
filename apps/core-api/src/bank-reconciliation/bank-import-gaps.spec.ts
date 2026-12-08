@@ -42,4 +42,33 @@ describe('findBookingGaps', () => {
   it('returns nothing without periods', () => {
     expect(findBookingGaps([])).toEqual([]);
   });
+
+  it('ignores weekday bank holidays between complete daily statements', () => {
+    // Fri 25.12.2026 and Fri 01.01.2027 are TARGET holidays, Sat/Sun follow.
+    expect(
+      findBookingGaps([
+        { from: '2026-12-23', to: '2026-12-24' },
+        { from: '2026-12-28', to: '2026-12-31' },
+        { from: '2027-01-04', to: '2027-01-05' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('ignores Good Friday and Easter Monday', () => {
+    expect(
+      findBookingGaps([
+        { from: '2026-04-01', to: '2026-04-02' },
+        { from: '2026-04-07', to: '2026-04-08' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('still reports a missing banking day next to a holiday', () => {
+    expect(
+      findBookingGaps([
+        { from: '2026-12-22', to: '2026-12-22' },
+        { from: '2026-12-28', to: '2026-12-29' },
+      ]),
+    ).toEqual([{ from: '2026-12-23', to: '2026-12-27' }]);
+  });
 });

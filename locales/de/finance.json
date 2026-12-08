@@ -666,7 +666,6 @@
       "history": "Verlauf",
       "historyTitle": "Importverlauf",
       "historyEmpty": "Keine Importe vorhanden.",
-      "period": "Zeitraum",
       "entries": "{{imported}} neu, {{duplicates}} Duplikate",
       "gap": "Lücke: {{from}} – {{to}}",
       "gapSingle": "Lücke: {{date}}",

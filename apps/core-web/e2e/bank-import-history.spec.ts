@@ -19,6 +19,27 @@ const lastImport = (id: string, from: string, to: string) => ({
   createdAt: "2026-12-07T09:30:00.000Z",
 });
 
+// Only bank API failures, uncaught page errors and app console errors count: the UI smoke has no backend,
+// so unmocked app-shell endpoints answer 502.
+function watchErrors(page: Page) {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && !msg.text().startsWith("Failed to load resource")) {
+      problems.push(`console: ${msg.text()}`);
+    }
+  });
+  page.on("requestfailed", (req) => {
+    if (req.url().includes("/api/bank-reconciliation")) problems.push(`failed: ${req.url()}`);
+  });
+  page.on("response", (res) => {
+    if (res.url().includes("/api/bank-reconciliation") && res.status() >= 400) {
+      problems.push(`${res.status()}: ${res.url()}`);
+    }
+  });
+  return problems;
+}
+
 async function mockApis(page: Page, state: { uploaded: boolean; fail?: boolean }) {
   await page.addInitScript(() => {
     window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
@@ -45,7 +66,7 @@ async function mockApis(page: Page, state: { uploaded: boolean; fail?: boolean }
               receiving_iban: IBAN,
               last_import: lastImport("imp-2", "2026-12-01", "2026-12-05"),
               booked_until: "2026-12-05",
-              gaps: [{ from: "2026-11-05", to: "2026-11-11" }],
+              gaps: [{ from: "2026-11-05", to: "2026-11-30" }],
             },
           ]
         : [];
@@ -87,6 +108,7 @@ test.describe("Bank import history (AUT-1326)", () => {
     page,
   }, testInfo) => {
     const state = { uploaded: false };
+    const problems = watchErrors(page);
     await mockApis(page, state);
     await page.goto("/finance/bank-reconciliation");
     await expect(page.getByText(deFinance.bankReconciliation.imports.empty)).toBeVisible();
@@ -118,6 +140,7 @@ test.describe("Bank import history (AUT-1326)", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+    expect(problems).toEqual([]);
   });
 
   test("375px: header and drawer are usable with 44px targets", async ({ page }, testInfo) => {

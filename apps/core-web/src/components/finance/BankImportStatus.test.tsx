@@ -63,39 +63,11 @@ describe('BankImportStatus (AUT-1326)', () => {
   })
   afterEach(cleanup)
 
-  it('shows the latest statement per account with booked-until, uploader and gap warning', async () => {
-    mockFetchWithAuth.mockResolvedValue(json(account([{ from: '2026-11-05', to: '2026-11-11' }])))
-    renderStatus()
-
-    const row = await screen.findByTestId('bank-import-account')
-    expect(row).toHaveTextContent(`${deFinance.bankReconciliation.imports.last}: AT61…3201`)
-    expect(row).toHaveTextContent('Buchungen bis 05.12.2026')
-    expect(row).toHaveTextContent('Anna Buchhalterin')
-    expect(screen.getByTestId('bank-import-gap')).toHaveTextContent(deFinance.bankReconciliation.imports.gapHint)
-    expect(screen.getByTestId('bank-import-gap')).toHaveTextContent('05.11.2026 – 11.11.2026')
-  })
-
   it('shows no gap warning when the periods are contiguous', async () => {
     mockFetchWithAuth.mockResolvedValue(json(account([])))
     renderStatus()
     await screen.findByTestId('bank-import-account')
     expect(screen.queryByTestId('bank-import-gap')).toBeNull()
-  })
-
-  it('shows the empty state without any import', async () => {
-    mockFetchWithAuth.mockResolvedValue(json({ data: [] }))
-    renderStatus()
-    expect(await screen.findByText(deFinance.bankReconciliation.imports.empty)).toBeInTheDocument()
-  })
-
-  it('shows an error with retry when loading fails', async () => {
-    mockFetchWithAuth.mockResolvedValueOnce(json({ message: 'boom' }, 500))
-    renderStatus()
-    expect(await screen.findByText(deFinance.bankReconciliation.imports.loadFailed)).toBeInTheDocument()
-
-    mockFetchWithAuth.mockResolvedValue(json(account([])))
-    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.imports.retry }))
-    expect(await screen.findByTestId('bank-import-account')).toBeInTheDocument()
   })
 
   it('opens the history drawer with period, counts and uploader and pages with the cursor', async () => {

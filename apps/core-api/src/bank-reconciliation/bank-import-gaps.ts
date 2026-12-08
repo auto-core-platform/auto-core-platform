@@ -10,18 +10,51 @@ function toIso(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-function hasWeekday(fromMs: number, toMsInclusive: number): boolean {
+/** Easter Sunday (Gregorian computus) as UTC ms. */
+function easterSundayMs(year: number): number {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return Date.UTC(year, month - 1, day);
+}
+
+/** TARGET2 closing days: New Year, Good Friday, Easter Monday, 1 May, 25 and 26 December. */
+function isTargetHoliday(ms: number): boolean {
+  const date = new Date(ms);
+  const year = date.getUTCFullYear();
+  const md = `${date.getUTCMonth() + 1}-${date.getUTCDate()}`;
+  if (['1-1', '5-1', '12-25', '12-26'].includes(md)) return true;
+  const easter = easterSundayMs(year);
+  return ms === easter - 2 * DAY_MS || ms === easter + DAY_MS;
+}
+
+function isBankingDay(ms: number): boolean {
+  const dow = new Date(ms).getUTCDay();
+  return dow !== 0 && dow !== 6 && !isTargetHoliday(ms);
+}
+
+function hasBankingDay(fromMs: number, toMsInclusive: number): boolean {
   for (let ms = fromMs; ms <= toMsInclusive; ms += DAY_MS) {
-    const dow = new Date(ms).getUTCDay();
-    if (dow !== 0 && dow !== 6) return true;
+    if (isBankingDay(ms)) return true;
   }
   return false;
 }
 
 /**
- * Booking-day ranges (ISO dates, inclusive) that no import covers between the
- * earliest and the latest period. Ranges made only of weekend days are ignored
- * because banks book on business days.
+ * Day ranges (ISO dates, inclusive) that no statement period covers between the
+ * earliest and the latest period. Ranges without a banking day (weekends and
+ * TARGET holidays) are ignored.
  */
 export function findBookingGaps(periods: BookingPeriod[]): BookingPeriod[] {
   const sorted = periods
@@ -33,7 +66,7 @@ export function findBookingGaps(periods: BookingPeriod[]): BookingPeriod[] {
     if (coveredTo !== null && period.from > coveredTo + DAY_MS) {
       const gapFrom = coveredTo + DAY_MS;
       const gapTo = period.from - DAY_MS;
-      if (hasWeekday(gapFrom, gapTo)) {
+      if (hasBankingDay(gapFrom, gapTo)) {
         gaps.push({ from: toIso(gapFrom), to: toIso(gapTo) });
       }
     }

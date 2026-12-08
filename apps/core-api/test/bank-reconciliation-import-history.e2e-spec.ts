@@ -14,7 +14,12 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
-function camt053(iban: string, stmtId: string, days: string[]): Buffer {
+function camt053(
+  iban: string,
+  stmtId: string,
+  days: string[],
+  period?: { from: string; to: string },
+): Buffer {
   const entries = days
     .map(
       (day, i) => `<Ntry><Amt Ccy="EUR">10.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>
@@ -25,7 +30,7 @@ function camt053(iban: string, stmtId: string, days: string[]): Buffer {
   return Buffer.from(
     `<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><Stmt>
-<Id>${stmtId}</Id><Acct><Id><IBAN>${iban}</IBAN></Id></Acct>${entries}
+<Id>${stmtId}</Id>${period ? `<FrToDt><FrDtTm>${period.from}T00:00:00</FrDtTm><ToDtTm>${period.to}T23:59:59</ToDtTm></FrToDt>` : ''}<Acct><Id><IBAN>${iban}</IBAN></Id></Acct>${entries}
 </Stmt></BkToCstmrStmt></Document>`,
     'utf8',
   );
@@ -59,6 +64,19 @@ describe('Bank statement import history (e2e)', () => {
       .set('Authorization', header)
       .attach('file', file, 'statement.xml')
       .expect(200);
+
+  let seeded: Promise<void> | null = null;
+  const seedImports = (): Promise<void> => {
+    seeded ??= (async () => {
+      await importFile(
+        ownerHeaderA,
+        camt053(ibanA, 'H-1', [day(0), day(2)], { from: day(0), to: day(4) }),
+      );
+      await importFile(ownerHeaderA, camt053(ibanA, 'H-2', [day(10), day(11)]));
+      await importFile(ownerHeaderB, camt053(ibanB, 'H-B', [day(28)]));
+    })();
+    return seeded;
+  };
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -138,9 +156,7 @@ describe('Bank statement import history (e2e)', () => {
       .expect(200);
     expect(empty.body.data).toEqual([]);
 
-    await importFile(ownerHeaderA, camt053(ibanA, 'H-1', [day(0), day(2)]));
-    await importFile(ownerHeaderA, camt053(ibanA, 'H-2', [day(10), day(11)]));
-    await importFile(ownerHeaderB, camt053(ibanB, 'H-B', [day(28)]));
+    await seedImports();
 
     const accounts = await request(app.getHttpServer())
       .get('/api/bank-reconciliation/imports/accounts')
@@ -157,10 +173,12 @@ describe('Bank statement import history (e2e)', () => {
       imported_count: 2,
     });
     expect(account.last_import.uploaded_by).toEqual(expect.any(String));
-    expect(account.gaps).toEqual([{ from: day(3), to: day(9) }]);
+    // H-1 covers day 0-4 by its FrToDt although it only booked days 0 and 2.
+    expect(account.gaps).toEqual([{ from: day(5), to: day(9) }]);
   });
 
   it('pages the import history newest first and filters by account', async () => {
+    await seedImports();
     const page1 = await request(app.getHttpServer())
       .get('/api/bank-reconciliation/imports')
       .query({ limit: 1, receiving_iban: ibanA })
@@ -183,7 +201,7 @@ describe('Bank statement import history (e2e)', () => {
     expect(page2.body.data[0]).toMatchObject({
       statement_id: 'H-1',
       booking_from: day(0),
-      booking_to: day(2),
+      booking_to: day(4),
     });
 
     const tenantB = await request(app.getHttpServer())

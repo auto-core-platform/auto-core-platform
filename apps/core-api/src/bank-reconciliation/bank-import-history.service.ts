@@ -18,6 +18,8 @@ import type {
 } from './bank-reconciliation.dto.js';
 
 const DEFAULT_LIST_LIMIT = 50;
+/** Newest imports per account that the header looks at for booked-until and gaps. */
+const GAP_WINDOW_IMPORTS = 12;
 
 type ImportRow = {
   id: string;
@@ -29,14 +31,14 @@ type ImportRow = {
   duplicate_count: number;
   total_entries: number;
   createdAt: Date;
+  booking_from: Date | null;
+  booking_to: Date | null;
   uploaded_by_user: {
     firstName: string | null;
     lastName: string | null;
     email: string;
   } | null;
 };
-
-type Period = { from: Date; to: Date };
 
 const IMPORT_SELECT = {
   id: true,
@@ -48,6 +50,8 @@ const IMPORT_SELECT = {
   duplicate_count: true,
   total_entries: true,
   createdAt: true,
+  booking_from: true,
+  booking_to: true,
   uploaded_by_user: {
     select: { firstName: true, lastName: true, email: true },
   },
@@ -64,10 +68,7 @@ function uploaderName(row: ImportRow): string | null {
   return name || user.email;
 }
 
-function toImportDto(
-  row: ImportRow,
-  period: Period | undefined,
-): BankStatementImportItemDto {
+function toImportDto(row: ImportRow): BankStatementImportItemDto {
   return {
     id: row.id,
     legal_entity_id: row.legal_entity_id,
@@ -78,8 +79,8 @@ function toImportDto(
     imported_count: row.imported_count,
     duplicate_count: row.duplicate_count,
     total_entries: row.total_entries,
-    booking_from: period ? isoDate(period.from) : null,
-    booking_to: period ? isoDate(period.to) : null,
+    booking_from: row.booking_from ? isoDate(row.booking_from) : null,
+    booking_to: row.booking_to ? isoDate(row.booking_to) : null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -92,63 +93,44 @@ export class BankImportHistoryService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  private async loadPeriods(
-    tenantId: string,
-    importIds?: string[],
-  ): Promise<Map<string, Period>> {
-    const groups = await this.prisma.bankTransaction.groupBy({
-      by: ['import_id'],
-      where: {
-        tenant_id: tenantId,
-        ...(importIds ? { import_id: { in: importIds } } : {}),
-      },
-      _min: { booking_date: true },
-      _max: { booking_date: true },
-    });
-    const periods = new Map<string, Period>();
-    for (const group of groups) {
-      const from = group._min.booking_date;
-      const to = group._max.booking_date;
-      if (from && to) periods.set(group.import_id, { from, to });
-    }
-    return periods;
-  }
-
   async listAccounts(): Promise<BankImportAccountsResponseDto> {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const imports = await this.prisma.bankStatementImport.findMany({
+    const accounts = await this.prisma.bankStatementImport.groupBy({
+      by: ['receiving_iban'],
       where: { tenant_id: tenantId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: IMPORT_SELECT,
     });
-    const periods = await this.loadPeriods(tenantId);
-
-    const byIban = new Map<string, ImportRow[]>();
-    for (const row of imports) {
-      const list = byIban.get(row.receiving_iban) ?? [];
-      list.push(row);
-      byIban.set(row.receiving_iban, list);
-    }
-
-    const data: BankImportAccountDto[] = [];
-    for (const [iban, rows] of byIban) {
-      const covered: BookingPeriod[] = [];
-      let bookedUntil: Date | null = null;
-      for (const row of rows) {
-        const period = periods.get(row.id);
-        if (!period) continue;
-        covered.push({ from: isoDate(period.from), to: isoDate(period.to) });
-        if (!bookedUntil || period.to > bookedUntil) bookedUntil = period.to;
-      }
-      data.push({
-        legal_entity_id: rows[0].legal_entity_id,
-        receiving_iban: iban,
-        last_import: toImportDto(rows[0], periods.get(rows[0].id)),
-        booked_until: bookedUntil ? isoDate(bookedUntil) : null,
-        gaps: findBookingGaps(covered),
-      });
-    }
+    const data = await Promise.all(
+      accounts.map(
+        async ({ receiving_iban }): Promise<BankImportAccountDto> => {
+          const recent = await this.prisma.bankStatementImport.findMany({
+            where: { tenant_id: tenantId, receiving_iban },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: GAP_WINDOW_IMPORTS,
+            select: IMPORT_SELECT,
+          });
+          const covered: BookingPeriod[] = [];
+          let bookedUntil: Date | null = null;
+          for (const row of recent) {
+            if (!row.booking_from || !row.booking_to) continue;
+            covered.push({
+              from: isoDate(row.booking_from),
+              to: isoDate(row.booking_to),
+            });
+            if (!bookedUntil || row.booking_to > bookedUntil) {
+              bookedUntil = row.booking_to;
+            }
+          }
+          return {
+            legal_entity_id: recent[0].legal_entity_id,
+            receiving_iban,
+            last_import: toImportDto(recent[0]),
+            booked_until: bookedUntil ? isoDate(bookedUntil) : null,
+            gaps: findBookingGaps(covered),
+          };
+        },
+      ),
+    );
     data.sort((a, b) => a.receiving_iban.localeCompare(b.receiving_iban));
     return { data };
   }
@@ -163,8 +145,6 @@ export class BankImportHistoryService {
       Math.max(query.limit ?? DEFAULT_LIST_LIMIT, 1),
       GLOBAL_LIST_LIMIT_MAX,
     );
-    const periodsByImport = new Map<string, Period>();
-
     return fetchKeysetListPage(
       {
         endpoint: LIST_CURSOR_ENDPOINT.bankStatementImports,
@@ -188,21 +168,14 @@ export class BankImportHistoryService {
         },
       },
       {
-        findMany: async (where, orderBy, take) => {
-          const rows = await this.prisma.bankStatementImport.findMany({
+        findMany: (where, orderBy, take) =>
+          this.prisma.bankStatementImport.findMany({
             where,
             orderBy,
             take,
             select: IMPORT_SELECT,
-          });
-          const periods = await this.loadPeriods(
-            tenantId,
-            rows.map((r) => r.id),
-          );
-          for (const [id, period] of periods) periodsByImport.set(id, period);
-          return rows;
-        },
-        mapRow: (row) => toImportDto(row, periodsByImport.get(row.id)),
+          }),
+        mapRow: toImportDto,
         readSortValue: (row, prismaField) =>
           row[prismaField as keyof typeof row],
       },
