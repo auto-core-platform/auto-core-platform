@@ -115,6 +115,9 @@ function watchErrors(page: Page) {
       errors.push(`${response.status()} ${response.url()}`)
     }
   })
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/finance/legacy-open-items')) errors.push(`failed: ${request.url()}`)
+  })
   return errors
 }
 
@@ -178,20 +181,7 @@ test.describe('Legacy open items (AUT-630)', () => {
       overdue_instalment_count: 1,
       overdue_amount: '300.00',
     }
-    const problems: string[] = []
-    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-    page.on('console', (message) => {
-      // Resource-load noise from the unmocked shell APIs is covered by the endpoint checks below.
-      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`)
-    })
-    page.on('response', (response) => {
-      if (response.url().includes('/api/finance/legacy-open-items') && response.status() >= 400) {
-        problems.push(`http ${response.status()}: ${response.url()}`)
-      }
-    })
-    page.on('requestfailed', (request) => {
-      if (request.url().includes('/api/finance/legacy-open-items')) problems.push(`failed: ${request.url()}`)
-    })
+    const problems = watchErrors(page)
     await mockOpenItems(page, [split, ITEMS[2]])
     await page.goto('/finance/legacy-open-items')
     await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()

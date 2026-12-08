@@ -118,6 +118,28 @@ describe('legacy open item view', () => {
     expect(view.overdue_instalment_count).toBe(0);
   });
 
+  it('ignores a negative instalment of a receivable, like the SQL column does', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        remaining_amount: new Prisma.Decimal('600.00'),
+        payload_json: {
+          instalments: [
+            { due_date: '2026-11-15', remaining_amount: '-100.00' },
+            { due_date: '2026-12-20', remaining_amount: '700.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(false);
+    expect(view.overdue_instalment_count).toBe(0);
+    expect(view.next_due_date).toBe('2026-12-20');
+    expect(view.instalments.map((entry) => entry.overdue)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
   it('falls back to the due date without instalments', () => {
     const view = toLegacyOpenItemView(row(), TODAY);
     expect(view.instalments).toEqual([]);
