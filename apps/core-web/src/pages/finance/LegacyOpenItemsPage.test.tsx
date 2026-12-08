@@ -55,6 +55,11 @@ function LocationProbe() {
   return <output data-testid='location'>{location.search}</output>
 }
 
+function OpenFromSearch() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate('/finance/legacy-open-items?search=OLD-001')}>open-hit</button>
+}
+
 function GoToPage3() {
   const navigate = useNavigate()
   return <button onClick={() => navigate('/finance/legacy-open-items?page=3')}>go-page-3</button>
@@ -70,6 +75,7 @@ function renderPage(entry = '/finance/legacy-open-items') {
         <LegacyOpenItemsPage />
         <LocationProbe />
         <GoToPage3 />
+        <OpenFromSearch />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -222,6 +228,25 @@ describe('LegacyOpenItemsPage', () => {
     renderPage('/finance/legacy-open-items?page=9')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?page=2'))
     expect(await screen.findByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2')
+  })
+
+  it('prefills the search box and filters on the search of the URL', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage('/finance/legacy-open-items?search=OLD-001')
+    await screen.findAllByTestId('legacy-open-item-row')
+    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001')
+    expect(screen.getByRole('searchbox')).toHaveValue('OLD-001')
+  })
+
+  it('resets page and filters when a search hit opens the list that is already open', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(listPage(2)))))
+    renderPage(`/finance/legacy-open-items?customerId=${C1}&overdue=true&page=2`)
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('button', { name: 'open-hit' }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001'),
+    )
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\?search=OLD-001$/)
   })
 
   it('hides the pager when everything fits on one page', async () => {

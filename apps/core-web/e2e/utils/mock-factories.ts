@@ -9,6 +9,7 @@
  * the relevant factory here so that mock data never drifts from the real API shape.
  */
 
+import type { components } from '../../src/api/generated/openapi';
 import type { InventoryCount, InventoryCountLine } from '../../src/api/inventory-counts';
 import type { StockTransfer } from '../../src/api/stock-transfers';
 
@@ -560,7 +561,7 @@ export const createMockRevenueGroup = (
 type MockEmployee = {
   id: string;
   name: string;
-  role: 'MECHANIC' | 'SERVICE_ADVISOR' | 'PARTS_CLERK';
+  role: components['schemas']['EmployeeRole'];
   isActive: boolean;
   sortOrder: number;
   createdAt: string;
