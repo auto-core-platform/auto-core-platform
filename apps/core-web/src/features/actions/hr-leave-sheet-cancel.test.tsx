@@ -54,13 +54,6 @@ describe('sheet cancel and edit for the open booking', () => {
       canCancel,
       canEdit: selected.status === 'BOOKED',
     })
-  })
-})
-
-describe('sheet edit for the open booking', () => {
-  it('is the registry edit action, enabled for a booked leave only', () => {
-    expect(sheetCancelFor(booking({}), true).sheetCancel?.edit?.action.id).toBe('hrLeave.edit')
-    expect(sheetCancelFor(booking({}), true).sheetCancel?.edit?.record.canEdit).toBe(true)
-    expect(sheetCancelFor(booking({ status: 'CANCELLED' }), true).sheetCancel?.edit?.record.canEdit).toBe(false)
+    expect(sheetCancelFor(selected, isManager).sheetCancel?.edit?.action.id).toBe('hrLeave.edit')
   })
 })

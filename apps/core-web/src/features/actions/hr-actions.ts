@@ -237,7 +237,7 @@ function useLeaveCancelActions({
     })),
     [bookings, employeeId, isManager, isMissingEmployee, selectedBooking, selectedId, today],
   )
-  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
+  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.bookingSheet.viewTitle'))
   const leaveCancelActions = useCallback((row: { id: string }) => {
     const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false, canEdit: false }
     return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({

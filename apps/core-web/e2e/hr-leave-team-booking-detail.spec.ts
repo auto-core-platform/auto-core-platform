@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { OTHER_ID, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { ME_ID, OTHER_ID, REMAINING_AFTER, REMAINING_AFTER_EDIT, REMAINING_BEFORE, isoDaysFromNow, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /**
  * AUT-1416: a booked cell of another employee in the team calendar opens the booking detail;
@@ -156,6 +156,11 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByTitle(`Rest: ${REMAINING_AFTER_EDIT} Min.`)).toBeVisible()
     await expect(ownRow(page, newEnd)).toBeVisible()
     if (width >= 640) await expect(page.getByText('Verlängert').first()).toBeVisible()
+    // The team calendar shows the extended day as booked (the month is navigated when the new end falls into the next one).
+    if (newEnd.slice(0, 7) !== state.from.slice(0, 7)) await page.locator('[data-action-id="hrLeave.nextMonth"]').click()
+    const endCell = page.getByTestId(`leave-cell-${ME_ID}-${newEnd}`)
+    await endCell.scrollIntoViewIfNeeded()
+    await expect(endCell).toContainText('Gebucht')
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-edit-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -202,6 +207,8 @@ test('AUT-1417: WHEN the own booking is open THEN Cmd+K offers Bearbeiten and op
   const palette = page.getByRole('dialog').filter({ has: paletteInput })
   const editItem = palette.locator('[data-action-id="hrLeave.edit"]')
   await expect(editItem).toBeVisible()
+  await expect(editItem).toContainText('Urlaubsbuchung')
+  await expect(editItem).not.toContainText('Stornieren')
   await testInfo.attach('hr-leave-edit-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
   await editItem.click()
