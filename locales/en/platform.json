@@ -18,6 +18,12 @@
       "submit": "Create tenant",
       "adminEmail": "First admin (email, optional)"
     },
+    "similar": {
+      "title": "Similar tenant exists",
+      "item": "{{name}} ({{slug}}, created {{date}})",
+      "confirm": "Create anyway",
+      "cancel": "Cancel"
+    },
     "editSheet": {
       "title": "Tenant details",
       "description": "Update platform metadata and activation state for this tenant.",

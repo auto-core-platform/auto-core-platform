@@ -18,6 +18,12 @@
       "submit": "Mandant anlegen",
       "adminEmail": "Erster Admin (E-Mail, optional)"
     },
+    "similar": {
+      "title": "Ähnlicher Mandant vorhanden",
+      "item": "{{name}} ({{slug}}, angelegt am {{date}})",
+      "confirm": "Trotzdem anlegen",
+      "cancel": "Abbrechen"
+    },
     "editSheet": {
       "title": "Mandantendetails",
       "description": "Plattform-Metadaten und Aktivierungsstatus für diesen Mandanten bearbeiten.",

@@ -43,6 +43,8 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantSimilarWarning } from './PlatformTenantSimilarWarning'
+import { findSimilarTenants } from './similar-tenants'
 
 type TenantFormState = {
   name: string
@@ -235,6 +237,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [similarTenants, setSimilarTenants] = React.useState<PlatformTenant[]>([])
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -290,7 +293,18 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (similarTenants.length === 0) {
+      const similar = findSimilarTenants(tenants, createFormState.name)
+      if (similar.length > 0) {
+        setSimilarTenants(similar)
+        return
+      }
+    }
+    await createTenant()
+  }
 
+  const createTenant = async () => {
+    setSimilarTenants([])
     try {
       const created = await createMutation.mutateAsync({
         name: createFormState.name.trim(),
@@ -309,6 +323,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     } catch (createError: unknown) {
       toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
     }
+  }
+
+  const openSimilarTenant = (tenant: PlatformTenant) => {
+    setSimilarTenants([])
+    setCreateOpen(false)
+    setSelectedTenant(tenant)
+    setEditFormState(toEditFormState(tenant))
+    setSheetOpen(true)
   }
 
   const saveTenant = async (
@@ -390,10 +412,10 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               <Input
                 id='tenant-name'
                 value={createFormState.name}
-                onChange={(event) => setCreateFormState((previous) => ({
-                  ...previous,
-                  name: event.target.value,
-                }))}
+                onChange={(event) => {
+                  setSimilarTenants([])
+                  setCreateFormState((previous) => ({ ...previous, name: event.target.value }))
+                }}
                 required
               />
             </div>
@@ -425,11 +447,21 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               />
             </div>
 
-            <DialogFooter>
-              <Button type='submit' disabled={createMutation.isPending}>
-                {t('tenants.createDialog.submit')}
-              </Button>
-            </DialogFooter>
+            {similarTenants.length > 0 ? (
+              <PlatformTenantSimilarWarning
+                similar={similarTenants}
+                isPending={createMutation.isPending}
+                onOpenTenant={openSimilarTenant}
+                onConfirm={() => void createTenant()}
+                onCancel={() => setSimilarTenants([])}
+              />
+            ) : (
+              <DialogFooter>
+                <Button type='submit' disabled={createMutation.isPending}>
+                  {t('tenants.createDialog.submit')}
+                </Button>
+              </DialogFooter>
+            )}
           </form>
         </DialogContent>
       </Dialog>
