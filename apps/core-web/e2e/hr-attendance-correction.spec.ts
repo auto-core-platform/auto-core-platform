@@ -66,6 +66,7 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
+  await page.route(/\/api\/hr\/leave(\?.*)?$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, async (route) => {
     const request = route.request()
     if (request.method() === 'POST') {
@@ -159,7 +160,7 @@ for (const viewport of [
       await dialog.getByRole('button', { name: 'Stornieren' }).click()
 
       await expect(page.getByTestId('attendance-voided')).toContainText('Falsche Person gestempelt')
-      await expect(page.getByText('05:00')).toBeVisible()
+      await expect(page.getByText('05:00').first()).toBeVisible()
       await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
       await attach(page, testInfo, `attendance-cancelled-original-visible-de-${w}`)
       expect(problems).toEqual([])

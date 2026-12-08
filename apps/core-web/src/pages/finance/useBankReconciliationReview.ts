@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
@@ -16,6 +16,7 @@ import {
   useUndoBankTransaction,
   type BankSuggestion,
   type BankTransactionItem,
+  type BankTransactionDirection,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
@@ -35,6 +36,7 @@ import {
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
@@ -413,6 +415,7 @@ function useBankReconciliationMutations(params: {
 }) {
   const { t } = useTranslation('finance')
   const { transactions, selectedTx, confirmTarget, setSelectedTxId, recordUndoAndNotify } = params
+  const navigate = useNavigate()
   const importMutation = useImportBankStatement()
   const confirmMutation = useConfirmBankTransaction()
   const ignoreMutation = useIgnoreBankTransaction()
@@ -476,10 +479,20 @@ function useBankReconciliationMutations(params: {
           }),
         )
       } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t('bankReconciliation.uploadFailed')))
+        const message = getErrorMessage(error, t('bankReconciliation.uploadFailed'))
+        if (getErrorCode(error) === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
+          toast.error(message, {
+            action: {
+              label: t('bankReconciliation.openLegalEntitySettings'),
+              onClick: () => navigate(APP_ROUTE_PATHS.settingsSection.replace(':section', 'legal-entities')),
+            },
+          })
+        } else {
+          toast.error(message)
+        }
       }
     },
-    [importMutation, t],
+    [importMutation, navigate, t],
   )
 
   return {
@@ -590,10 +603,24 @@ function useBankRowShortcuts(params: {
   )
 }
 
+function useIgnoredKind(onResetSelection: () => void) {
+  const [ignoredKind, setKind] = useState<BankTransactionDirection>('CREDIT')
+  const setIgnoredKind = useCallback(
+    (kind: BankTransactionDirection) => {
+      onResetSelection()
+      setKind(kind)
+    },
+    [onResetSelection],
+  )
+  return { ignoredKind, setIgnoredKind }
+}
+
 function useBankTransactionData(
   statusFilter: BankTransactionStatus,
   selectedTxId: string | null,
+  onResetSelection: () => void,
 ) {
+  const { ignoredKind, setIgnoredKind } = useIgnoredKind(onResetSelection)
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
   const [isSelectionExplicit, setIsSelectionExplicit] = useState(false)
   const selectSuggestion = useCallback((index: number) => {
@@ -601,7 +628,7 @@ function useBankTransactionData(
     setIsSelectionExplicit(true)
   }, [])
 
-  const transactionsQuery = useBankTransactions(statusFilter)
+  const transactionsQuery = useBankTransactions(statusFilter, true, ignoredKind)
   const transactions = useMemo(
     () =>
       transactionsQuery.isPlaceholderData
@@ -635,6 +662,8 @@ function useBankTransactionData(
   )
 
   return {
+    ignoredKind,
+    setIgnoredKind,
     transactions,
     transactionsQuery,
     selectedTx,
@@ -685,7 +714,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const access = useAccess()
   const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
-  const data = useBankTransactionData(statusFilter, selectedTxId)
+  const data = useBankTransactionData(statusFilter, selectedTxId, resetSelection)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId)
   const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =

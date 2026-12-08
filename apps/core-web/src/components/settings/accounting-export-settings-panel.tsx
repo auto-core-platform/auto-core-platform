@@ -13,6 +13,9 @@ import {
 import { useTranslation } from 'react-i18next'
 import { SafeTrans } from '@/lib/i18n'
 import { useSearchParams } from 'react-router-dom'
+import { AutoPreview } from './auto-preview'
+import { ExportBackToReadinessLink } from './export-back-to-readiness-link'
+import { readAccountingExportScope } from '@/pages/finance/accounting-export-links'
 import { toast } from 'sonner'
 
 import {
@@ -174,27 +177,23 @@ function ExportPeriodQuickSelect({
   )
 }
 
-/** Legal entity preselected by the readiness page's "edit profile" link. */
-function deepLinkedLegalEntityId(params: URLSearchParams): string {
-  return params.get('legalEntityId') ?? ''
-}
-
 export function AccountingExportSettingsPanel({
   canManageExports,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
   const [searchParams, setSearchParams] = useSearchParams()
+  const initialScope = readAccountingExportScope(searchParams)
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const { data: tenantMembersResponse } = useTenantMembers({
     includeInactive: true,
     limit: 100,
   })
 
-  const [legalEntityId, setLegalEntityId] = React.useState(deepLinkedLegalEntityId(searchParams))
+  const [legalEntityId, setLegalEntityId] = React.useState(initialScope.legalEntityId)
   const { data: accountingProfile } = useAccountingProfile(legalEntityId)
   const exportSystem = exportSystemLabel(accountingProfile, t)
-  const [dateFrom, setDateFrom] = React.useState('')
-  const [dateTo, setDateTo] = React.useState('')
+  const [dateFrom, setDateFrom] = React.useState(initialScope.dateFrom)
+  const [dateTo, setDateTo] = React.useState(initialScope.dateTo)
   const [preview, setPreview] = React.useState<AccountingExportPreviewResponseDto | null>(
     null,
   )
@@ -538,6 +537,8 @@ export function AccountingExportSettingsPanel({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <AutoPreview allowed={canManageExports} periodReady={periodReady} start={handlePreview} />
+          <ExportBackToReadinessLink scope={{ legalEntityId, dateFrom, dateTo }} />
           <SettingsIconActionButton
             variant="outline"
             pending={previewMutation.isPending}

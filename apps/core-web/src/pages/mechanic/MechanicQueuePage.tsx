@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { mechanicTaskDetailQueryOptions, useMechanicQueue } from '@/api/mechanic'
 import { useHrMeClock, usePunchClock } from '@/api/hr'
 import type { PunchClockPayload } from '@/api/hr'
+import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { getErrorMessage } from '@/lib/error-utils'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MechanicNotificationsSheet } from './MechanicNotificationsSheet'
@@ -28,12 +29,15 @@ export default function MechanicQueuePage() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const scanEnabled = useTyreQrScanEnabled()
 
+  const confirmPunch = usePunchConfirmation(clockResponse?.timezone)
+
   useClockErrorToast(clockError)
 
   const handlePunch = (type: PunchClockPayload['type']) => {
     punchClock(
       { type },
       {
+        onSuccess: (response) => confirmPunch(response),
         onError: (error) => {
           toast.error(getErrorMessage(error, t('mechanic.queue.punchError')))
         },

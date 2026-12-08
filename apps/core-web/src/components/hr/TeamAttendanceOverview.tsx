@@ -1,0 +1,192 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+
+import type { AttendanceEvent } from '@/api/hr'
+import { useTeamLeave } from '@/api/hr'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
+import { formatTimeInZone } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+import {
+  buildTeamAttendanceRows,
+  formatMinutes,
+  matchesFilter,
+  type TeamAttendanceFilter,
+  type TeamAttendanceRow,
+} from './team-attendance'
+
+const FILTERS: readonly TeamAttendanceFilter[] = ['all', 'present', 'absent']
+
+type TeamAttendanceOverviewProps = {
+  day: string
+  today: string
+  timezone: string
+  employeeNames: ReadonlyMap<string, string>
+  events: readonly AttendanceEvent[]
+  isLoading: boolean
+  hasError: boolean
+  selectedEmployeeId: string
+  onSelectEmployee: (employeeId: string) => void
+}
+
+function timeOrDash(timestamp: string | null, timezone: string): string {
+  return (timestamp && formatTimeInZone(timestamp, timezone)) || '—'
+}
+
+function RowFacts({ row, timezone, t, id }: { row: TeamAttendanceRow; timezone: string; t: TFunction<'hr'>; id: string }) {
+  const facts: [string, string][] = [
+    [t('clock.team.in'), timeOrDash(row.firstIn, timezone)],
+    [t('clock.team.out'), timeOrDash(row.lastOut, timezone)],
+    [t('clock.team.pause'), formatMinutes(row.pauseMinutes)],
+    [t('clock.team.total'), formatMinutes(row.workedMinutes)],
+  ]
+
+  return (
+    <dl id={id} className='flex flex-wrap gap-x-4 gap-y-1 text-sm'>
+      {facts.map(([label, value]) => (
+        <div key={label} className='flex gap-1'>
+          <dt className='text-muted-foreground'>{label}</dt>
+          <dd className='font-mono'>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function TeamRow({ row, timezone, selected, onSelect, t }: {
+  row: TeamAttendanceRow
+  timezone: string
+  selected: boolean
+  onSelect: (employeeId: string) => void
+  t: TFunction<'hr'>
+}) {
+  const showLeaveHint = row.onLeave && row.status !== 'ON_LEAVE'
+  const statusId = `team-row-status-${row.employeeId}`
+  const factsId = `team-row-facts-${row.employeeId}`
+
+  return (
+    <li>
+      <button
+        type='button'
+        aria-pressed={selected}
+        aria-label={row.name}
+        aria-describedby={`${statusId} ${factsId}`}
+        data-testid={`team-attendance-row-${row.employeeId}`}
+        onClick={() => onSelect(row.employeeId)}
+        className={cn(
+          'flex min-h-11 w-full flex-col gap-2 rounded-md border bg-card px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          selected && 'border-primary bg-muted/40',
+        )}
+      >
+        <span className='flex flex-wrap items-center gap-2'>
+          <span className='font-medium'>{row.name}</span>
+          <span id={statusId} className='flex flex-wrap items-center gap-2'>
+            <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
+            {showLeaveHint ? <StatusBadge status='ON_LEAVE' label={t('clock.team.status.ON_LEAVE')} /> : null}
+            {row.autoClosed ? (
+              <span className='text-sm font-medium text-foreground'>{t('clock.autoClosedReview')}</span>
+            ) : null}
+          </span>
+        </span>
+        <RowFacts row={row} timezone={timezone} t={t} id={factsId} />
+      </button>
+    </li>
+  )
+}
+
+function FilterBar({ value, onChange, t }: {
+  value: TeamAttendanceFilter
+  onChange: (filter: TeamAttendanceFilter) => void
+  t: TFunction<'hr'>
+}) {
+  return (
+    <div role='group' aria-label={t('clock.team.filterLabel')} className='flex flex-wrap gap-2'>
+      {FILTERS.map((filter) => (
+        <Button
+          key={filter}
+          type='button'
+          size='sm'
+          variant={value === filter ? 'default' : 'outline'}
+          aria-pressed={value === filter}
+          className='min-h-11 pointer-coarse:min-h-11'
+          onClick={() => onChange(filter)}
+        >
+          {t(`clock.team.filter.${filter}`)}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+const CLOCK_TICK_MS = 60_000
+
+/** Current time, refreshed every minute so open segments of today keep counting. */
+function useMinuteClock(): number {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), CLOCK_TICK_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+  return nowMs
+}
+
+/** One row per active employee for the chosen day; a click selects the employee for punching and details. */
+export function TeamAttendanceOverview({
+  day,
+  today,
+  timezone,
+  employeeNames,
+  events,
+  isLoading,
+  hasError,
+  selectedEmployeeId,
+  onSelectEmployee,
+}: TeamAttendanceOverviewProps) {
+  const { t } = useTranslation('hr')
+  const [filter, setFilter] = useState<TeamAttendanceFilter>('all')
+  const { data: leave = [] } = useTeamLeave(day, day)
+  const nowMs = useMinuteClock()
+
+  const employees = useMemo(
+    () => Array.from(employeeNames, ([id, name]) => ({ id, name })),
+    [employeeNames],
+  )
+  const rows = useMemo(
+    () => buildTeamAttendanceRows(employees, events, leave, day, day === today ? nowMs : null),
+    [day, employees, events, leave, nowMs, today],
+  )
+  const visibleRows = rows.filter((row) => matchesFilter(row, filter))
+
+  // The alert above explains the failure; rows built from no data would invent "not clocked in".
+  if (hasError) return null
+
+  return (
+    <section className='space-y-3' aria-label={t('clock.team.overview')} data-testid='team-attendance-overview'>
+      <FilterBar value={filter} onChange={setFilter} t={t} />
+      {isLoading ? (
+        <Skeleton className='h-24 w-full' />
+      ) : visibleRows.length === 0 ? (
+        <Empty className='p-4 md:p-4'>
+          <EmptyDescription>{t('clock.team.empty')}</EmptyDescription>
+        </Empty>
+      ) : (
+        <ul className='space-y-2'>
+          {visibleRows.map((row) => (
+            <TeamRow
+              key={row.employeeId}
+              row={row}
+              timezone={timezone}
+              selected={row.employeeId === selectedEmployeeId}
+              onSelect={onSelectEmployee}
+              t={t}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
