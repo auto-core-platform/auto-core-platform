@@ -43,7 +43,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
-import { isValidTenantSlug, slugifyTenantName } from './tenant-slug'
+import { TenantSlugField, useTenantSlugSuggestion } from './TenantSlugField'
 
 type TenantFormState = {
   name: string
@@ -236,8 +236,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const [slugTouched, setSlugTouched] = React.useState(false)
-  const createSlugInvalid = createFormState.slug.trim() !== '' && !isValidTenantSlug(createFormState.slug.trim())
+  const createSlug = useTenantSlugSuggestion(createFormState.slug)
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -293,7 +292,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (createSlugInvalid) return
+    if (createSlug.invalid) return
 
     try {
       const created = await createMutation.mutateAsync({
@@ -303,7 +302,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(t('tenants.toast.created'))
       const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
-      setSlugTouched(false)
+      createSlug.reset()
       setCreateOpen(false)
       setSelectedTenant(created)
       setEditFormState(toEditFormState(created))
@@ -398,38 +397,20 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 onChange={(event) => setCreateFormState((previous) => ({
                   ...previous,
                   name: event.target.value,
-                  slug: slugTouched ? previous.slug : slugifyTenantName(event.target.value),
+                  slug: createSlug.slugForName(event.target.value, previous.slug),
                 }))}
                 required
               />
             </div>
 
-            <div className='space-y-2'>
-              <div className='flex items-center gap-1'>
-                <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
-                <InfoHint label={t('tenants.form.slugHintLabel')}>{t('tenants.form.slugHint')}</InfoHint>
-              </div>
-              <Input
-                id='tenant-slug'
-                value={createFormState.slug}
-                onChange={(event) => {
-                  setSlugTouched(true)
-                  setCreateFormState((previous) => ({
-                    ...previous,
-                    slug: event.target.value,
-                  }))
-                }}
-                placeholder={t('tenants.createDialog.slugPlaceholder')}
-                aria-invalid={createSlugInvalid}
-                aria-describedby={createSlugInvalid ? 'tenant-slug-error' : undefined}
-                required
-              />
-              {createSlugInvalid ? (
-                <p id='tenant-slug-error' role='alert' className='text-sm text-destructive'>
-                  {t('tenants.form.slugInvalid')}
-                </p>
-              ) : null}
-            </div>
+            <TenantSlugField
+              value={createFormState.slug}
+              invalid={createSlug.invalid}
+              onChange={(slug) => {
+                createSlug.markEdited()
+                setCreateFormState((previous) => ({ ...previous, slug }))
+              }}
+            />
 
             <div className='space-y-2'>
               <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
