@@ -18,6 +18,7 @@ export type UpdateEmployeePayload = Omit<
   userId?: string | null
   motherLanguageCode?: string | null
 }
+export type EmployeeOpenOrders = components['schemas']['EmployeeOpenOrdersResponseDto']
 export type DeleteEmployeeResponse = components['schemas']['EmployeeDeleteResponseDto']
 
 export type ListEmployeesOptions = {
@@ -33,6 +34,7 @@ export const employeeKeys = {
   all: ['employees'] as const,
   list: (options?: ListEmployeesOptions) => [...employeeKeys.all, 'list', options] as const,
   detail: (id: string) => [...employeeKeys.all, 'detail', id] as const,
+  openOrders: (id: string) => [...employeeKeys.all, 'open-orders', id] as const,
 }
 
 export function useEmployees(options?: ListEmployeesOptions) {
@@ -65,6 +67,19 @@ function fetchEmployeePage(options: ListEmployeesOptions | undefined, page: numb
     query ? `/api/employees?${query}` : "/api/employees",
     "Failed to fetch employees",
   )
+}
+
+export function useEmployeeOpenOrders(id: string | null) {
+  return useQuery<EmployeeOpenOrders>({
+    queryKey: employeeKeys.openOrders(id ?? ''),
+    enabled: id !== null,
+    gcTime: 0,
+    queryFn: () =>
+      fetchJsonWithAuth<EmployeeOpenOrders>(
+        `/api/employees/${id}/open-orders`,
+        'Failed to fetch open orders',
+      ),
+  })
 }
 
 export function useCreateEmployee() {

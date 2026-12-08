@@ -17,7 +17,7 @@ import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
-import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
@@ -56,6 +56,8 @@ import {
 } from '@/components/ui/sheet'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
+import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import {
   defaultFormState,
@@ -129,7 +131,7 @@ function matchesEmployeeSearch(
     employee.hiredOn ?? t('employees.notSet'),
     String(employee.annualLeaveMinutes),
     String(employee.remainingLeaveMinutes),
-    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
+    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -161,7 +163,11 @@ function sortEmployees(
       return direction * (left.sortOrder - right.sortOrder)
     }
 
-    if (sortField === 'motherLanguageCode' || sortField === 'userId' || sortField === 'hiredOn') {
+    if (sortField === 'userId') {
+      return direction * (left.userEmail ?? '').localeCompare(right.userEmail ?? '')
+    }
+
+    if (sortField === 'motherLanguageCode' || sortField === 'hiredOn') {
       const leftValue = left[sortField] ?? ''
       const rightValue = right[sortField] ?? ''
       return direction * leftValue.localeCompare(rightValue)
@@ -415,6 +421,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
@@ -615,27 +622,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       {
         accessorKey: 'isActive',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} />,
-        cell: ({ row }) =>
-          !canUpdateEmployee ? (
-            <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
-          ) : (
-          // eslint-disable-next-line jsx-a11y/control-has-associated-label -- accessible name is the StatusBadge text
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={(event) => {
-              event.stopPropagation()
-              void runUpdate(
-                row.original.id,
-                { isActive: !row.original.isActive },
-                row.original.isActive ? t('employees.toast.deactivated') : t('employees.toast.activated'),
-                t('employees.toast.updateStatusFailed'),
-              )
-            }}
-          >
-            <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
-          </Button>
-        ),
+        cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        meta: { mobile: 'status' },
       },
       {
         accessorKey: 'sortOrder',
@@ -741,33 +729,36 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: openDetails,
-          getRowContextActions: (row) => [
-            { label: t('employees.details'), onClick: () => openDetails(row) },
-            ...(row.isActive && canUpdateEmployee
-              ? [
-                  {
-                    label: t('employees.deactivate'),
-                    onClick: () => {
-                      void handleDeactivate(row.id)
-                    },
-                  },
-                ]
-              : []),
-            ...(!row.isActive && canDeleteEmployee
-              ? [
-                  {
-                    label: t('employees.deletePermanently'),
-                    destructive: true,
-                    onClick: () => {
-                      setDeleteTarget(row)
-                      setDeleteOpen(true)
-                    },
-                  },
-                ]
-              : []),
-          ],
+          getRowContextActions: (row) =>
+            getEmployeeRowActions(row, t, {
+              canUpdate: canUpdateEmployee,
+              canDelete: canDeleteEmployee,
+              openDetails,
+              deactivate: setDeactivateTarget,
+              activate: (employee) => {
+                void runUpdate(
+                  employee.id,
+                  { isActive: true },
+                  t('employees.toast.activated'),
+                  t('employees.toast.updateStatusFailed'),
+                ).catch(() => undefined)
+              },
+              remove: (employee) => {
+                setDeleteTarget(employee)
+                setDeleteOpen(true)
+              },
+            }),
         }}
         {...tableState}
+      />
+
+      <EmployeeDeactivateDialog
+        employee={deactivateTarget}
+        onCancel={() => setDeactivateTarget(null)}
+        onConfirm={(id, reassignTo) => {
+          void handleDeactivate(id, reassignTo)
+          setDeactivateTarget(null)
+        }}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
