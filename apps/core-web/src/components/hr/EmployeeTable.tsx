@@ -229,7 +229,7 @@ function EmployeeNameCell({
           event.stopPropagation()
           onOpen()
         }}
-        className='min-h-11 min-w-11 rounded-md px-2 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        className='min-h-11 min-w-11 rounded-md px-1 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       >
         {name}
       </button>
@@ -378,7 +378,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, isLoading } = useEmployees({
+  const { data: responseData, isLoading, isError, refetch } = useEmployees({
     includeInactive: true,
     limit: 100,
   })
@@ -475,7 +475,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     () => [
       {
         accessorKey: 'name',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.name')} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.name')} compact />,
         cell: ({ row }) => (
           <EmployeeNameCell
             name={row.original.name}
@@ -500,7 +500,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'role',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} compact />,
         cell: ({ row }) => (
           <div
             role='presentation'
@@ -518,7 +518,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 )
               }}
             >
-              <SelectTrigger className='h-8 w-[140px]'>
+              <SelectTrigger className='h-8 w-[100px]'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -573,7 +573,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'isActive',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
         cell: ({ row }) => (
           // eslint-disable-next-line jsx-a11y/control-has-associated-label -- accessible name is the StatusBadge text
           <Button
@@ -663,7 +663,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'remainingLeaveMinutes',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingMin')} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingMin')} compact />,
         cell: ({ row }) => <span>{t('employees.minSuffix', { count: row.original.remainingLeaveMinutes })}</span>,
       },
       {
@@ -687,6 +687,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         data={pagedEmployees}
         pageCount={pageCount}
         isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+        fetchErrorMessage={t('employees.loadFailed')}
         searchPlaceholder={t('employees.searchPlaceholder')}
         setPagination={setPagination}
         rowBehaviour={{

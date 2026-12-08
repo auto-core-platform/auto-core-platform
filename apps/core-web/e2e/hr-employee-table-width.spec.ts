@@ -55,21 +55,21 @@ async function headerCutOff(page: Page, name: RegExp) {
 
 for (const width of [1440, 768]) {
   test(`core columns are visible at ${width}px`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 })
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 })
     await mockEmployees(page, [employee(1, 'Markus Huber'), employee(2, 'Eva Berger')])
     await new AutoCorePage(page, '').navigate('/hr/employees')
 
     const table = page.getByRole('table').first()
     await expect(table).toBeVisible()
-    for (const header of ['Name', 'Rolle', 'Aktiv', 'Rest \\(Min\\.\\)']) {
+    for (const header of ['Name', 'Rolle', 'Aktiv', 'Rest']) {
       await expect(table.getByRole('columnheader', { name: new RegExp(header) })).toBeVisible()
     }
     await expect(table.getByRole('columnheader', { name: /Muttersprache|Reihenfolge im Planer/ })).toHaveCount(0)
     if (width >= 1440) {
       expect(await tableOverflow(page)).toBeLessThanOrEqual(0)
     } else {
-      // 768 px: the sidebar leaves ~460 px; Name, Rolle and Aktiv stay in view, Rest is one short scroll away.
-      for (const header of [/^Name/, /^Rolle/, /^Aktiv/]) {
+      // 768 px: the sidebar leaves ~460 px; the four core columns stay in view (Anmeldung may scroll).
+      for (const header of [/^Name/, /^Rolle/, /^Aktiv/, /^Rest/]) {
         expect(await headerCutOff(page, header)).toBeLessThanOrEqual(1)
       }
     }
@@ -84,14 +84,17 @@ test('empty list shows no overflow at 1440px', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockEmployees(page, [])
   await new AutoCorePage(page, '').navigate('/hr/employees')
-  await expect(page.getByTestId('employee-table')).toBeVisible()
+  await expect(page.getByText('Keine Ergebnisse.')).toBeVisible()
+  expect(await tableOverflow(page)).toBeLessThanOrEqual(0)
   await testInfo.attach('employee-table-empty-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('error state renders without overflow at 1440px', async ({ page }, testInfo) => {
+test('error state shows message and retry at 1440px', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockEmployees(page, [], 500)
   await new AutoCorePage(page, '').navigate('/hr/employees')
-  await expect(page.getByTestId('employee-table')).toBeVisible()
+  await expect(page.getByRole('alert').getByRole('button', { name: /Erneut/ })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Mitarbeiter konnten nicht geladen werden')).toBeVisible()
+  expect(await tableOverflow(page)).toBeLessThanOrEqual(0)
   await testInfo.attach('employee-table-error-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })

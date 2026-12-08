@@ -24,6 +24,7 @@
     "yes": "Yes",
     "no": "No",
     "minSuffix": "{{count}} min",
+    "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
     "deletePermanently": "Delete permanently",
@@ -42,7 +43,7 @@
       "sortOrder": "Planner order",
       "hireDate": "Hire date",
       "leaveMin": "Leave (min)",
-      "remainingMin": "Remaining (min)",
+      "remainingMin": "Left",
       "login": "Login"
     },
     "createDialog": {
@@ -51,7 +52,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
@@ -76,7 +77,7 @@
     },
     "validation": {
       "nameRequired": "Employee name is required",
-      "sortOrderNonNegative": "Sort order must be a non-negative integer",
+      "sortOrderNonNegative": "Planner order must be a non-negative integer",
       "leaveMinutesNonNegative": "Leave minutes must be a non-negative integer",
       "leaveDaysNonNegative": "Leave days must be a non-negative number",
       "carryoverNonNegative": "Carryover minutes must be a non-negative integer"
@@ -99,7 +100,7 @@
       "updateRoleFailed": "Failed to update employee role",
       "updateLanguageFailed": "Failed to update employee language",
       "updateStatusFailed": "Failed to update employee status",
-      "updateSortOrderFailed": "Failed to update employee sort order",
+      "updateSortOrderFailed": "Failed to update planner order",
       "updateHireDateFailed": "Failed to update employee hire date",
       "updateLeaveAllowanceFailed": "Failed to update employee leave allowance",
       "deleteFailed": "Failed to delete employee",

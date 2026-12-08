@@ -197,7 +197,13 @@ afterEach(() => {
 })
 
 describe('EmployeeTable', () => {
-  it('shows only the core columns by default and renames the sort order column', () => {
+  it('names the sort order column "Reihenfolge im Planer" when shown', () => {
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Reihenfolge im Planer')).toBeInTheDocument()
+  })
+
+  it('shows only the core columns by default', () => {
     renderEmployeeTable('OWNER', '')
 
     expect(screen.getByText(deHr.employees.columns.name)).toBeInTheDocument()
@@ -209,7 +215,6 @@ describe('EmployeeTable', () => {
     expect(screen.queryByText(deHr.employees.columns.sortOrder)).not.toBeInTheDocument()
     expect(screen.queryByText(deHr.employees.columns.hireDate)).not.toBeInTheDocument()
     expect(screen.queryByText(deHr.employees.columns.leaveMin)).not.toBeInTheDocument()
-    expect(deHr.employees.columns.sortOrder).toBe('Reihenfolge im Planer')
   })
 
   it('renders the extended employee roster columns and values', () => {

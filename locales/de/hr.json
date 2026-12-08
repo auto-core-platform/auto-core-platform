@@ -24,6 +24,7 @@
     "yes": "Ja",
     "no": "Nein",
     "minSuffix": "{{count}} Min.",
+    "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
     "deletePermanently": "Endgültig löschen",
@@ -42,7 +43,7 @@
       "sortOrder": "Reihenfolge im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveMin": "Urlaub (Min.)",
-      "remainingMin": "Rest (Min.)",
+      "remainingMin": "Rest",
       "login": "Anmeldung"
     },
     "createDialog": {
@@ -51,7 +52,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
@@ -76,7 +77,7 @@
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
-      "sortOrderNonNegative": "Sortierreihenfolge muss eine nicht negative Ganzzahl sein",
+      "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
       "leaveMinutesNonNegative": "Urlaubsminuten müssen eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
       "carryoverNonNegative": "Übertragsminuten müssen eine nicht negative Ganzzahl sein"
@@ -88,7 +89,7 @@
       "activated": "Mitarbeiter aktiviert",
       "undo": "Rückgängig",
       "deactivated": "Mitarbeiter deaktiviert",
-      "sortOrderUpdated": "Sortierreihenfolge aktualisiert",
+      "sortOrderUpdated": "Reihenfolge im Planer aktualisiert",
       "hireDateUpdated": "Eintrittsdatum aktualisiert",
       "leaveAllowanceUpdated": "Urlaubsanspruch aktualisiert",
       "created": "Mitarbeiter angelegt",
@@ -99,7 +100,7 @@
       "updateRoleFailed": "Rolle konnte nicht aktualisiert werden",
       "updateLanguageFailed": "Sprache konnte nicht aktualisiert werden",
       "updateStatusFailed": "Status konnte nicht aktualisiert werden",
-      "updateSortOrderFailed": "Sortierreihenfolge konnte nicht aktualisiert werden",
+      "updateSortOrderFailed": "Reihenfolge im Planer konnte nicht aktualisiert werden",
       "updateHireDateFailed": "Eintrittsdatum konnte nicht aktualisiert werden",
       "updateLeaveAllowanceFailed": "Urlaubsanspruch konnte nicht aktualisiert werden",
       "deleteFailed": "Mitarbeiter konnte nicht gelöscht werden",
