@@ -1158,24 +1158,7 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
     cleanup()
   })
 
-  it('I, 2, Enter ignores with the chosen quick reason, not the default text', async () => {
-    mockIgnoreApi()
-    renderPage()
-    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
-
-    fireEvent.keyDown(document, { key: 'i' })
-    const dialog = await screen.findByRole('dialog')
-    expect(ignoreCalls()).toHaveLength(0)
-    fireEvent.keyDown(within(dialog).getByRole('group'), { key: '2' })
-    fireEvent.keyDown(within(dialog).getByRole('group'), { key: 'Enter' })
-
-    await waitFor(() => expect(ignoreCalls()).toHaveLength(1))
-    const body = JSON.parse(String((ignoreCalls()[0][1] as RequestInit).body))
-    expect(body.reason).toBe(deFinance.bankReconciliation.ignoreDialog.reasons.insuranceLeasing)
-    expect(body.reason).not.toBe('Manuell ignoriert')
-  })
-
-  it('saves a free-text reason with Enter and prefills the last reason next time', async () => {
+  it('prefills the last saved reason in the next dialog', async () => {
     mockIgnoreApi(500)
     renderPage()
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
@@ -1184,14 +1167,43 @@ describe('BankReconciliationPage ignore reason (AUT-1320)', () => {
     const input = await screen.findByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
     fireEvent.change(input, { target: { value: 'Schadenfall 4711-2026 Kulanz' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-
     await waitFor(() => expect(ignoreCalls()).toHaveLength(1))
-    expect(JSON.parse(String((ignoreCalls()[0][1] as RequestInit).body)).reason).toBe('Schadenfall 4711-2026 Kulanz')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
     const again = await screen.findByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
     expect(again).toHaveValue('Schadenfall 4711-2026 Kulanz')
+  })
+
+  it('Enter on Abbrechen closes the dialog and sends no ignore request', async () => {
+    mockIgnoreApi()
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.keyDown(within(dialog).getByRole('group'), { key: '1' })
+    const cancel = within(dialog).getByRole('button', { name: 'Abbrechen' })
+    cancel.focus()
+    fireEvent.keyDown(cancel, { key: 'Enter' })
+    fireEvent.click(cancel)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(ignoreCalls()).toHaveLength(0)
+  })
+
+  it('shows the ignoreFailed toast when the ignore request fails', async () => {
+    const errorSpy = vi.spyOn(toast, 'error')
+    mockIgnoreApi(500)
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    await ignoreViaDialog()
+
+    await waitFor(() => expect(ignoreCalls()).toHaveLength(1))
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(deFinance.bankReconciliation.toast.ignoreFailed)
+    })
   })
 
   it('does not ignore without a reason and cancel sends no request', async () => {

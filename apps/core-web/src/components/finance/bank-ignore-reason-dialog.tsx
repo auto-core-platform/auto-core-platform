@@ -28,9 +28,16 @@ function presetOfTarget(target: EventTarget): string | null {
   return target.closest<HTMLElement>('[data-quick-reason]')?.dataset.quickReason ?? null
 }
 
+/** Enter on Cancel/Save keeps the button's own click; only the input, a quick reason or the wrapper submit. */
+function resolveEnter(target: EventTarget): IgnoreKeyAction | null {
+  const preset = presetOfTarget(target)
+  if (preset === null && target instanceof HTMLButtonElement) return null
+  return { type: 'submit', preset }
+}
+
 function resolveIgnoreKeyAction(event: KeyboardEvent<HTMLDivElement>, quickCount: number): IgnoreKeyAction | null {
   if (!isPlainKey(event)) return null
-  if (event.key === 'Enter') return { type: 'submit', preset: presetOfTarget(event.target) }
+  if (event.key === 'Enter') return resolveEnter(event.target)
   const index = Number(event.key) - 1
   const inRange = index >= 0 && index < quickCount
   return inRange && !(event.target instanceof HTMLInputElement) ? { type: 'pick', index } : null

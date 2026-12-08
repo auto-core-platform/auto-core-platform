@@ -52,3 +52,18 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     },
   )
 }
+
+/** Console/page errors and failing bank API responses ("Failed to load resource" is noise from unmocked endpoints). */
+export function trackBankErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+  })
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/bank-reconciliation/') && response.status() >= 400) {
+      errors.push(`${response.status()} ${response.url()}`)
+    }
+  })
+  return errors
+}

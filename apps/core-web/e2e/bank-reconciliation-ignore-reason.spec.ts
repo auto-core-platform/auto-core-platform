@@ -3,17 +3,18 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
+import { bankTransaction, mockBankReconciliationApis, trackBankErrors } from './pom/bank-reconciliation-mocks'
 
 const TX = bankTransaction({
   id: 'tx-ignore-1',
   amount: '99.99',
-  remitter_name: 'Wiener Staedtische Versicherung AG',
+  remitter_name: 'Muster Versicherung AG',
   reference_text: 'Schadenfall 4711-2026 Kulanz',
   bank_ref: 'REF-IGN-1',
 })
 
 async function openPage(page: import('@playwright/test').Page, bodies: Array<{ reason?: string }>) {
+  const errors = trackBankErrors(page)
   await page.addInitScript(() => {
     window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
   })
@@ -27,13 +28,14 @@ async function openPage(page: import('@playwright/test').Page, bodies: Array<{ r
     })
   })
   await page.goto('/finance/bank-reconciliation')
-  await expect(page.getByText('Wiener Staedtische Versicherung AG').first()).toBeVisible()
+  await expect(page.getByText('Muster Versicherung AG').first()).toBeVisible()
+  return errors
 }
 
 test.describe('Bank reconciliation ignore reason (AUT-1320)', () => {
   test('I, 2, Enter ignores with the chosen quick reason (de, 1280)', async ({ page }, testInfo) => {
     const bodies: Array<{ reason?: string }> = []
-    await openPage(page, bodies)
+    const errors = await openPage(page, bodies)
 
     await page.keyboard.press('i')
     await expect(page.getByRole('dialog', { name: deFinance.bankReconciliation.ignoreDialog.title })).toBeVisible()
@@ -47,17 +49,20 @@ test.describe('Bank reconciliation ignore reason (AUT-1320)', () => {
 
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0].reason).toBe(deFinance.bankReconciliation.ignoreDialog.reasons.insuranceLeasing)
-    await expect(page.getByText(deFinance.bankReconciliation.toast.ignored)).toBeVisible()
+    const toast = page.getByText(deFinance.bankReconciliation.toast.ignored)
+    await expect(toast).toBeVisible()
+    await page.waitForTimeout(600)
     await testInfo.attach('ignore-reason-saved-toast-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
   })
 
   test('dialog is usable at 375px and a free-text reason is sent (de)', async ({ page }, testInfo) => {
     const bodies: Array<{ reason?: string }> = []
     await page.setViewportSize({ width: 375, height: 812 })
-    await openPage(page, bodies)
+    const errors = await openPage(page, bodies)
 
     await page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }).click()
     const input = page.getByRole('textbox', { name: deFinance.bankReconciliation.ignoreDialog.customLabel })
@@ -73,11 +78,12 @@ test.describe('Bank reconciliation ignore reason (AUT-1320)', () => {
 
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0].reason).toBe('Schadenfall 4711-2026 Kulanz')
+    expect(errors).toEqual([])
   })
 
   test('English labels and no request on cancel (en, 1280)', async ({ page }, testInfo) => {
     const bodies: Array<{ reason?: string }> = []
-    await openPage(page, bodies)
+    const errors = await openPage(page, bodies)
     await page.getByRole('button', { name: DE_SHELL.user.accountEmail }).click()
     await page.getByTestId('language-option-en').click()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -93,5 +99,19 @@ test.describe('Bank reconciliation ignore reason (AUT-1320)', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(bodies).toHaveLength(0)
+    expect(errors).toEqual([])
+  })
+
+  test('Enter on Abbrechen cancels without an ignore request (de, 1280)', async ({ page }) => {
+    const bodies: Array<{ reason?: string }> = []
+    const errors = await openPage(page, bodies)
+
+    await page.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }).click()
+    await page.keyboard.press('1')
+    await page.getByRole('button', { name: 'Abbrechen' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(bodies).toHaveLength(0)
+    expect(errors).toEqual([])
   })
 })
