@@ -8,7 +8,6 @@
     "components/agent/agent-tab-parts.tsx::tinted-tone",
     "components/data-table/data-table-states.tsx::tinted-tone",
     "components/hr/MechanicAwayAlert.tsx::tinted-tone",
-    "components/hr/TeamLeaveMonthGrid.tsx::tinted-tone",
     "components/labor/LaborCategoriesTab.tsx::tinted-tone",
     "components/settings/ApiKeysSettingsTab.tsx::tinted-tone",
     "components/settings/AuditLogsTab.tsx::tinted-tone",

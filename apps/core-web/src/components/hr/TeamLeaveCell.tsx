@@ -35,7 +35,7 @@ export function TeamLeaveCell({
       <button
         type='button'
         data-testid={cellTestId}
-        className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r bg-success/10 px-1 transition-colors hover:bg-success/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        className='flex min-h-11 cursor-pointer items-center justify-center border-b border-r px-1 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         aria-label={t('leave.grid.cellAria', {
           name: employeeName,
           date,
