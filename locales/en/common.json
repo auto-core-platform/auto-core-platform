@@ -11,6 +11,7 @@
     "save": "Save",
     "confirm": "Confirm",
     "close": "Close",
+    "open": "Open",
     "retry": "Try again"
   },
   "peek": {
@@ -137,7 +138,17 @@
       "metricSum": "{{sourceLabel}} Sum"
     },
     "openSourceTitle": "Open source table with saved filters",
+    "editWidgetTitle": "Edit widget",
+    "editWidgetDescription": "Change the name and display of this widget.",
+    "saveWidget": "Save",
+    "widgetUpdated": "Widget updated.",
+    "widgetMenuAria": "Menu for widget {{name}}",
+    "editWidget": "Edit",
+    "moveWidgetUp": "Move up",
+    "moveWidgetDown": "Move down",
     "removeWidgetAria": "Remove widget {{name}}",
+    "widgetRemoved": "Widget removed",
+    "undoRemoveWidget": "Undo",
     "loadingWidget": "Loading widget…",
     "loadWidgetFailed": "Unable to load widget data.",
     "cardLoadFailed": "Could not be loaded",
@@ -240,6 +251,8 @@
     "importedCount_other": "{{count}} views imported"
   },
   "onboarding": {
+    "progress": "{{done}} of {{total}} done",
+    "done": "Done",
     "title": "Get your workshop set up",
     "description": "Four steps to your first board order.",
     "dismissAria": "Dismiss onboarding checklist",

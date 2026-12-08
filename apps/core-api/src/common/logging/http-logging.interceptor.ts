@@ -26,6 +26,12 @@ export type HttpRequestLog = {
   errorName?: string;
 };
 
+/** Query string and fragment can carry customer search terms, so only the path is logged. */
+function resolveLogPath(request: Request): string {
+  const url = request?.originalUrl ?? request?.url ?? '/';
+  return redactRequestPath(url.split(/[?#]/, 1)[0]);
+}
+
 @Injectable()
 export class HttpLoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger(HttpLoggingInterceptor.name);
@@ -71,7 +77,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
     const requestMeta = TenantContextStorage.getRequestMeta();
 
     const statusCode = response?.statusCode ?? 200;
-    const path = redactRequestPath(request?.originalUrl ?? request?.url ?? '/');
+    const path = resolveLogPath(request);
     const method = request?.method ?? 'GET';
     const requestId =
       requestMeta?.requestId ??
@@ -123,7 +129,7 @@ export class HttpLoggingInterceptor implements NestInterceptor {
       statusCode = 500;
     }
 
-    const path = redactRequestPath(request?.originalUrl ?? request?.url ?? '/');
+    const path = resolveLogPath(request);
     const method = request?.method ?? 'GET';
     const requestId =
       requestMeta?.requestId ??

@@ -287,8 +287,8 @@ async function stagePicks(
 }
 
 /**
- * "prisma db seed" books `quantity_reserved` on warehouse stock that has no reservation row. Reservations only
- * ever sit on bins, so reserved quantity outside bins and totes has no source and is reset to 0.
+ * Databases seeded before AUT-1286 hold `quantity_reserved` on warehouse stock that has no reservation row.
+ * Reservations only ever sit on bins, so reserved quantity outside bins and totes has no source and is reset to 0.
  */
 async function reconcileReservedOutsideBins(
   ctx: UiAuditSeedContext,

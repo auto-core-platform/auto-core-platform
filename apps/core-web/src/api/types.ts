@@ -6,6 +6,8 @@ export type InventoryItem = OpenApiSchemas['InventoryItemResponseDto'] & {
     category?: string
 }
 
+export type InventoryStockByLocation = OpenApiSchemas['InventoryStockByLocationDto']
+
 export type InventoryTransaction = OpenApiSchemas['InventoryTransactionResponseDto']
 
 /** Client-normalized inventory list. The query hook maps API `pageSize` onto `limit`. */
@@ -102,6 +104,7 @@ export type WorkshopOrder = Omit<
 
 export type WorkshopPickLineItemPayload =
     OpenApiSchemas['PickWorkshopPartsLineDto']
+export type WorkshopPartRequest = OpenApiSchemas['WorkshopPartRequestDto']
 export type WorkshopPickPartsPayload = OpenApiSchemas['PickWorkshopPartsDto']
 export type WorkshopPickPartsResponse =
     OpenApiSchemas['PickWorkshopPartsResponseDto']

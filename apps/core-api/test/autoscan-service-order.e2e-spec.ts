@@ -650,4 +650,42 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
         .status,
     ).toBe('INTAKE');
   });
+
+  it('11: the scanner takes the free tote with the lowest code and skips one another open order holds (AUT-2045)', async () => {
+    const held = await location('AA-HELD', 'staging_tote');
+    const free = await location('AB-FREE', 'staging_tote');
+    const other = await fixture(4);
+    await tp().workshopOrder.update({
+      where: { id: other.orderId },
+      data: { staging_location_id: held },
+    });
+    const f = await fixture(4);
+
+    const result = await update(clerk, f, '2');
+
+    expect(result['StatusCode']).toBe('0');
+    expect(await toteOf(f.orderId)).toBe(free);
+    expect(await stockAt(f.itemId, free)).toBe(2);
+  });
+
+  it('11b: without a free tote the scanner answers NO_TOTE (A20707) and issues nothing (AUT-2045)', async () => {
+    const f = await fixture(4);
+    const holder = await fixture(4);
+    // Every staging tote of the site is gone except one that another open order holds.
+    await tp().storageLocation.updateMany({
+      where: { type: 'staging_tote', site_id: mainSiteId },
+      data: { deletedAt: new Date() },
+    });
+    const only = await location('ZZ-ONLY', 'staging_tote');
+    await tp().workshopOrder.update({
+      where: { id: holder.orderId },
+      data: { staging_location_id: only },
+    });
+
+    const result = await update(clerk, f, '2');
+
+    expect(result['StatusCode']).toBe('A20707');
+    expect(await toteOf(f.orderId)).toBeNull();
+    expect(await staged(f.reservationId)).toBe(0);
+  });
 });

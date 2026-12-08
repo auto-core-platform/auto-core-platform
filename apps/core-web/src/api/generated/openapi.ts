@@ -329,6 +329,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-by-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockByLocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -2676,6 +2692,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/part-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open mechanic part requests without a catalog article */
+        get: operations["WorkshopController_listPartRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/part-requests/{lineItemId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link a part request to a catalog article so it can be picked */
+        post: operations["WorkshopController_assignPartRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-availability": {
         parameters: {
             query?: never;
@@ -2684,6 +2734,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["WorkshopController_getPickAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/staging-totes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getStagingTotes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8447,6 +8513,17 @@ export interface components {
             item: components["schemas"]["InventoryTransactionItemDto"];
             location: components["schemas"]["InventoryTransactionLocationDto"];
         };
+        InventoryStockByLocationDto: {
+            location_id: string;
+            location_code: string;
+            location_name: string;
+            /** @description Quantity on hand in this bin */
+            quantity_on_hand: number;
+            /** @description Quantity reserved in this bin */
+            quantity_reserved: number;
+            /** Format: date-time */
+            last_movement_at: string | null;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
@@ -10601,7 +10678,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -10610,6 +10687,16 @@ export interface components {
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
+            /**
+             * @description Signed gross sum of exportable documents (frozen snapshot).
+             * @example 1250.00
+             */
+            exportableGross: string;
+            /**
+             * @description Signed gross sum of blocked documents (frozen snapshot).
+             * @example 52340.00
+             */
+            blockedGross: string;
             documentKinds: components["schemas"]["AccountingExportReadinessDocumentKindDto"][];
             reasons: components["schemas"]["AccountingExportReadinessReasonDto"][];
         };
@@ -10620,7 +10707,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -10631,6 +10718,12 @@ export interface components {
             /** @example 2026-01-15 */
             date: string;
             site: components["schemas"]["AccountingExportReadinessSiteDto"] | null;
+            partyName: string | null;
+            /**
+             * @description Gross total from the frozen snapshot; credit notes negative.
+             * @example 18900.00
+             */
+            grossTotal: string | null;
             /** @enum {string} */
             status: "EXPORTABLE" | "BLOCKED";
             blockers: components["schemas"]["AccountingExportReadinessDocumentBlockerDto"][];
@@ -11842,6 +11935,26 @@ export interface components {
             line: components["schemas"]["WorkshopCatalogLineItemResponseDto"];
             lineItemsVersion: number;
         };
+        WorkshopPartRequestDto: {
+            lineItemId: string;
+            orderId: string;
+            orderNumber: string;
+            taskId: string;
+            taskTitle: string;
+            itemNo: string;
+            description: string;
+            qty: number;
+            mechanicName: string | null;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        WorkshopPartRequestListDto: {
+            data: components["schemas"]["WorkshopPartRequestDto"][];
+        };
+        AssignWorkshopPartRequestDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+        };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -11858,6 +11971,18 @@ export interface components {
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
+        WorkshopStagingToteDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            occupiedByOrderNumber: string | null;
+        };
+        WorkshopStagingTotesResponseDto: {
+            totes: components["schemas"]["WorkshopStagingToteDto"][];
+            /** Format: uuid */
+            suggestedLocationId: string | null;
         };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
@@ -18800,6 +18925,27 @@ export interface operations {
             };
         };
     };
+    InventoryController_getStockByLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryStockByLocationDto"][];
+                };
+            };
+        };
+    };
     InventoryController_findOne: {
         parameters: {
             query?: never;
@@ -22132,10 +22278,10 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
-                sortField?: "number" | "kind" | "date" | "site" | "status";
+                sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
             };
             header?: never;
             path?: never;
@@ -23312,12 +23458,18 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`. */
                 pagination?: "offset" | "cursor";
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Free-text search term for order number, customer, plate, or vehicle */
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23376,8 +23528,14 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Only orders scheduled before this instant (ISO 8601). */
+                scheduledBefore?: string;
+                /** @description Only orders scheduled at or after this instant (ISO 8601). */
+                scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
             };
@@ -23588,6 +23746,49 @@ export interface operations {
             };
         };
     };
+    WorkshopController_listPartRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPartRequestListDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_assignPartRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignWorkshopPartRequestDto"];
+            };
+        };
+        responses: {
+            /** @description The line is now waiting for picking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_getPickAvailability: {
         parameters: {
             query?: never;
@@ -23606,6 +23807,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getStagingTotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staging totes of the active site, occupied ones named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopStagingTotesResponseDto"];
                 };
             };
         };

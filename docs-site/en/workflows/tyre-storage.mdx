@@ -25,7 +25,7 @@ Owners, administrators, and advisors can check sets in and out. Mechanics can vi
     Select **Record tyre measurement** in the dialog. Readings are optional for check-in, check-out, and inspection; leaving this option off keeps the existing workflow. The set must be linked to a vehicle.
   </Step>
   <Step title="Measure the wheels and save">
-    Enter **Middle** for each wheel as a number from 0 to 20 mm. **Inner** and **Outer** are optional and only valid together. The lowest entered reading is the wheel's tread depth. Add **Brand**, **Model**, **Size**, **Season**, **DOT**, **Construction**, and **Winter marking**, plus the vehicle's **Weight class**. **Save measurement** saves the measurement together with the chosen action.
+    Enter **Lowest tread depth (mm)** for each wheel. **3 points** shows **Inner**, **Middle** and **Outer**; **1 value** returns to the single depth. The lowest measured tread depth on the wheel is what gets rated. Add **Brand**, **Model**, **Size**, **Season**, **DOT**, **Construction**, and **Winter marking**, plus the vehicle's **Weight class**. **Save measurement** saves the measurement together with the chosen action.
   </Step>
 </Steps>
 
@@ -65,16 +65,32 @@ An amber evaluation is always a **recommendation**, not a legal limit. Tyre-age 
 **Tyre measurement capture currently requires a connection.** Measurement drafts are not saved offline or automatically sent later. Separately, vehicle check-in photos can remain in the existing offline photo queue. Wait until the associated tyre photos have uploaded before saving the measurement.
 </Tip>
 
-Tyre photos can only be attached to the workshop order's matching vehicle check-in. An order without a vehicle check-in has no tyre photo support. Tyre photos on an order are currently unavailable in mechanic access. Tyre photos are currently unavailable for tyre storage check-in, check-out, or inspection — even with a linked workshop order.
+On the workshop order, **Take tyre photo** stores the photo for that wheel position, including without a vehicle check-in and in mechanic access. Check-in, check-out or inspection on the tyre set itself shows **Tyre photos are currently unavailable for tyre set events.**
 
 <AccordionGroup>
   <Accordion title="Older measurements and DOT codes">
     Older measurements may contain only a middle tread reading; missing inner and outer readings appear as a dash. Old three-digit DOT codes provide only a minimum age, not an exact manufacturing year. Without a DOT code, age appears as a dash. If no evaluation is available for the country, readings remain visible without applying another country's evaluation.
   </Accordion>
-  <Accordion title="Due lists">
-    Dashboard widgets and list filters highlight sets due for seasonal changeover. Pair this with [Workshop orders](/en/workflows/workshop-orders) when you book the appointment.
+  <Accordion title="List, filters and check-in">
+    The **Tyre storage** list shows **Rack / Bin**. **Filters** collapses the filters; the address remembers plate, view, season, status, location, customer and due dates. Scrolling loads more rows (up to **2,000**). Status **On Vehicle** filters sets that are not on a rack. After check-out the card shows the check-out date and hides rack, location and stored-since.
+
+    **Store tyre set** is one flow: **Set**, **Measurement**, **Storage**. The bin field there is **Bin**. **Ctrl+K** offers **Store tyre set**. On the vehicle, chips for stored sets show the bin and **Swap** with the date.
+
+    **Due for swap** groups by **Today**, **Tomorrow**, **Day after tomorrow**, **Later** and **No appointment**, with **Urgent** or **Borderline** and an **Appt.** link to the order. Planner blocks show the rack and **Urgent**.
+
+    With no rack, the picker says **No tyre rack created yet.** and **Create location**. Create type **Customer storage** under [Storage locations](/en/settings/storage-locations).
+  </Accordion>
+  <Accordion title="Label, prepare list and search">
+    With **QR scan** under [Tyre storage settings](/en/settings/tyre-storage): **Print tag** (A6, eight-character code) and **Scan tyre label** from **Ctrl+K**.
+
+    With **Prepare tomorrow**: page **Prepare tyres**, a dashboard tile, and **Ctrl+K** → **Open tyre preparation**. **Print** lists **Rack · Bin**. Mechanics who can read sets open the same list from **Tyres** in the phone navigation.
+
+    [Global search](/en/workflows/dashboard) finds **Tyre sets** by set number, label, plate, VIN and customer name.
+  </Accordion>
+  <Accordion title="Report on the estimate">
+    Sending an estimate freezes the **Tyre report** with that version and shows it on the public approval page, including **Tyre photo**. See [Estimates](/en/workflows/workshop-estimates).
   </Accordion>
   <Accordion title="Storage locations">
-    Bin codes come from [Storage locations](/en/settings/storage-locations). Create the structure before assigning precise bin positions.
+    Bin codes come from [Storage locations](/en/settings/storage-locations). Create the structure before assigning precise bin positions. Lead time and swap dates are under [Tyre storage](/en/settings/tyre-storage).
   </Accordion>
 </AccordionGroup>

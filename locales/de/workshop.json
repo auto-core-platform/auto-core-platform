@@ -511,6 +511,12 @@
     "tyre": {
       "urgent": "Dringend",
       "open": "Reifensatz {{label}} öffnen"
+    },
+    "extend": {
+      "trigger": "Ende von {{order}} ändern",
+      "plus30": "+30 Min",
+      "plus60": "+1 Std",
+      "untilClose": "Bis Betriebsschluss"
     }
   },
   "resumeWaitingTasks": {
@@ -556,6 +562,8 @@
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
+      "toteOccupied": "belegt: {{order}}",
+      "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
@@ -574,11 +582,20 @@
       "qtyInvalid": "Menge für {{itemNo}} muss eine ganze Zahl ≥ 0 sein.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
+      "useAvailable": "Auf {{available}} setzen",
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen"
+    },
+    "requests": {
+      "title": "Offene Anforderungen",
+      "assign": "Artikel zuordnen",
+      "searchPlaceholder": "Artikel suchen…",
+      "assigned": "Artikel zugeordnet.",
+      "assignFailed": "Zuordnen fehlgeschlagen.",
+      "loadFailed": "Laden fehlgeschlagen."
     }
   },
   "orders": {
@@ -599,7 +616,7 @@
         "jobCardPdf": "Werkstattkarte als PDF",
         "assignMechanic": "Mechaniker zuweisen",
         "taskState": "Aufgabenstatus",
-        "reschedule": "Termin verschieben"
+        "reschedule": "Termin ändern"
       },
       "columns": {
         "orderNo": "Auftragsnr.",
@@ -720,7 +737,12 @@
     "vin": "FIN",
     "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
-    "fuel": "Tankfüllung"
+    "fuel": "Tankfüllung",
+    "times": {
+      "edit": "Zeit ändern",
+      "invalid": "Ende muss nach dem Start liegen",
+      "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
+    }
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -1305,6 +1327,7 @@
       "returnFailed": "Rückgabe fehlgeschlagen",
       "bookingCancelled": "Buchung storniert",
       "cancelFailed": "Stornieren fehlgeschlagen",
+      "extendSuccess": "Leihe verlängert",
       "noShowRecorded": "Nicht erschienen erfasst",
       "noShowFailed": "Erfassen fehlgeschlagen",
       "rateSaved": "Tagessatz gespeichert",
@@ -1314,6 +1337,32 @@
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
       "returnOrderInvoiced": "Rückgabe gespeichert, Auftrag schon abgerechnet: Kosten nicht gebucht"
+    },
+    "availability": {
+      "title": "Verfügbarkeit",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "free": "Frei",
+      "busyBy": "Belegt: {{customer}} bis {{date}}",
+      "busy": "Belegt",
+      "maintenance": "In Wartung",
+      "book": "Buchen",
+      "bookAria": "{{name}} buchen",
+      "invalidRange": "Ende muss nach dem Beginn liegen.",
+      "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
+      "loading": "Lädt…",
+      "empty": "Keine Ersatzfahrzeuge.",
+      "quickRange": "Schnellwahl",
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+    },
+    "extend": "Verlängern",
+    "extendDialog": {
+      "title": "Leihe verlängern",
+      "newReturn": "Neues Rückgabedatum",
+      "plusOneDay": "+1 Tag",
+      "untilOrderEnd": "Bis Auftragsende",
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
     },
     "fieldError": {
       "odometerRequired": "Kilometerstand fehlt",
@@ -1930,7 +1979,8 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
-    "bookingRequestOption": "{{request}}"
+    "bookingRequestOption": "{{request}}",
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -2089,5 +2139,18 @@
   "issueConfirm": {
     "finalNote": "Die Rechnungsnummer wird endgültig vergeben.",
     "recipient": "Empfänger"
+  },
+  "dashboard": {
+    "addWidget": "Widget hinzufügen",
+    "pickSourceTitle": "Widget hinzufügen",
+    "pickSourceDescription": "Quelle wählen. Filter ändern Sie später in der Liste.",
+    "pickSourceEmpty": "Keine Quelle verfügbar.",
+    "templates": {
+      "workshopToday": "Heute geplant",
+      "workshopReady": "Fertig zur Abholung",
+      "workshopOverdue": "Überfällig",
+      "workshopByStatus": "Aufträge nach Status",
+      "purchaseBillsOpen": "Offene Eingangsrechnungen"
+    }
   }
 }

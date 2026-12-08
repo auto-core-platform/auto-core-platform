@@ -2,7 +2,6 @@ import {
   BadRequestException,
   InternalServerErrorException,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   LocationType,
@@ -16,6 +15,16 @@ import {
 } from '@prisma/client';
 import type { RecordTransactionParams } from '../inventory/ledger.service.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
+import {
+  pickInsufficientStockError,
+  pickLineNotCatalogBackedError,
+  pickQuantityExceedsReservedError,
+  pickSourceBinMissingError,
+  pickSourceLocationUnavailableError,
+  pickSourceStockUnavailableError,
+  pickStagingIncompleteError,
+  pickStockMissingError,
+} from './workshop-pick-errors.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -32,6 +41,7 @@ export type RequestedPick = {
 export type PickLine = {
   id: string;
   workshop_task_id: string;
+  item_no: string;
   catalog_item_id: string | null;
   quantity: Decimal;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
@@ -244,9 +254,12 @@ export function calculatePickAllocations(
     );
 
     if (availableQuantity.lt(requestedPick.quantity)) {
-      throw new UnprocessableEntityException(
-        `Requested quantity ${requestedPick.quantity.toString()} exceeds OPEN ON_HAND reservation quantity ${availableQuantity.toString()} for line ${line.id}`,
-      );
+      throw pickQuantityExceedsReservedError({
+        lineId: line.id,
+        itemNo: line.item_no,
+        requested: requestedPick.quantity.toString(),
+        available: availableQuantity.toString(),
+      });
     }
 
     for (const reservation of reservations) {
@@ -271,9 +284,10 @@ export function calculatePickAllocations(
     }
 
     if (remaining.gt(0)) {
-      throw new UnprocessableEntityException(
-        `Unable to stage the complete requested quantity for line ${line.id}`,
-      );
+      throw pickStagingIncompleteError({
+        lineId: line.id,
+        itemNo: line.item_no,
+      });
     }
   }
 
@@ -356,13 +370,21 @@ export async function findLatestInboundCosts(
   return costs;
 }
 
+function itemNoByCatalogItemId(
+  plans: ReadonlyArray<{ line: PickLine }>,
+  catalogItemId: string,
+): string {
+  return (
+    plans.find((plan) => plan.line.catalog_item_id === catalogItemId)?.line
+      .item_no ?? catalogItemId
+  );
+}
+
 function assertCatalogBackedPickLines(
   lines: ReadonlyArray<{ catalog_item_id: string | null }>,
 ): void {
   if (lines.some((line) => !line.catalog_item_id)) {
-    throw new UnprocessableEntityException(
-      'Only catalog-backed part lines can be picked.',
-    );
+    throw pickLineNotCatalogBackedError();
   }
 }
 
@@ -400,6 +422,7 @@ export async function loadAndLockPickContext(
     select: {
       id: true,
       workshop_task_id: true,
+      item_no: true,
       catalog_item_id: true,
       quantity: true,
       part_execution_status: true,
@@ -421,6 +444,7 @@ export async function loadAndLockPickContext(
     select: {
       id: true,
       workshop_task_id: true,
+      item_no: true,
       catalog_item_id: true,
       quantity: true,
       part_execution_status: true,
@@ -534,20 +558,15 @@ export async function loadSourceStocksAndLocations(
     (locationId) => !sourceLocationById.has(locationId),
   );
   if (missingLocationId) {
-    throw new UnprocessableEntityException(
-      `Source location ${missingLocationId} is not available in the active site`,
-    );
+    throw pickSourceLocationUnavailableError(missingLocationId);
   }
-  if (
-    preliminaryPlans.some(
-      (plan) =>
-        plan.reservation.location_id === null ||
-        !sourceLocationById.has(plan.reservation.location_id),
-    )
-  ) {
-    throw new UnprocessableEntityException(
-      'Every OPEN ON_HAND reservation must have an authorized source bin.',
-    );
+  const planWithoutBin = preliminaryPlans.find(
+    (plan) =>
+      plan.reservation.location_id === null ||
+      !sourceLocationById.has(plan.reservation.location_id),
+  );
+  if (planWithoutBin) {
+    throw pickSourceBinMissingError(planWithoutBin.line.item_no);
   }
 
   const sourceStockPairs = [
@@ -601,9 +620,14 @@ export async function loadSourceStocksAndLocations(
     (pair) => !stockByKey.has(`${pair.catalog_item_id}:${pair.location_id}`),
   );
   if (missingStockPair) {
-    throw new UnprocessableEntityException(
-      `No inventory stock exists for item ${missingStockPair.catalog_item_id} at source location ${missingStockPair.location_id}`,
-    );
+    throw pickStockMissingError({
+      itemId: missingStockPair.catalog_item_id,
+      locationId: missingStockPair.location_id,
+      itemNo: itemNoByCatalogItemId(
+        preliminaryPlans,
+        missingStockPair.catalog_item_id,
+      ),
+    });
   }
 
   await lockRows(
@@ -669,9 +693,13 @@ export async function buildStagePlans(
       );
     }
     if (quantityOnHand.lt(quantity) || quantityReserved.lt(quantity)) {
-      throw new UnprocessableEntityException(
-        `Insufficient ATP for item ${stock.catalog_item_id} at source location ${stock.location_id}. Requested ${quantity.toString()}.`,
-      );
+      throw pickInsufficientStockError({
+        itemId: stock.catalog_item_id,
+        locationId: stock.location_id,
+        itemNo: itemNoByCatalogItemId(preliminaryPlans, stock.catalog_item_id),
+        requested: quantity.toString(),
+        available: Decimal.min(quantityOnHand, quantityReserved).toString(),
+      });
     }
   }
 
@@ -686,9 +714,7 @@ export async function buildStagePlans(
       `${plan.line.catalog_item_id}:${plan.reservation.location_id}`,
     );
     if (!sourceStock) {
-      throw new UnprocessableEntityException(
-        'Source stock is not available for this reservation.',
-      );
+      throw pickSourceStockUnavailableError();
     }
     const costBasis = plan.reservation.quantity_received.eq(0)
       ? (inboundCosts.get(

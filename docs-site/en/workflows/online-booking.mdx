@@ -1,0 +1,78 @@
+---
+title: "Online booking"
+description: "Publish a booking link, then accept or reject appointment requests."
+---
+
+**Online booking** lets customers request an appointment from a public link. The workshop confirms or rejects the request. The feature is off by default.
+
+Only roles that can open **Online booking** see the settings. **Booking requests** appear in the sidebar under **Workshop** once online booking is on for the tenant.
+
+## Turn it on
+
+<Steps>
+  <Step title="Open online booking">
+    Gear → **Online booking**.
+  </Step>
+  <Step title="Switch it on">
+    **Online booking on**. Hint: *Customers book via the public link. Off by default.* While the switch is off, only this switch is shown.
+  </Step>
+  <Step title="Share the link">
+    **Booking link** shows `/book/` plus the **Slug**. **Copy link** (toast **Link copied**). Change the **Slug** and **Save** (toast **Link saved**). Hint: *Share this link with customers.*
+  </Step>
+  <Step title="Maintain types">
+    Under **Appointment types**, choose **Type**. Dialog **New appointment type**: **Name**, **Duration (min)** and **Bookable online**. **Save** (toast **Appointment type saved**). The list shows badge **Online** or **Inactive**, **Activate** / **Deactivate**, and **Edit type**. Empty: **No appointment types**.
+  </Step>
+</Steps>
+
+<Warning>
+If you see **Email sending off – customers get no code**, online booking cannot work: without email there is no confirmation code. The public page then shows **Online booking unavailable** and *Confirmation codes cannot be sent right now. Please call us.*
+</Warning>
+
+## Public page
+
+Customers open `/book/` and the slug. Page title **Book appointment**.
+
+<Steps>
+  <Step title="Type and time">
+    **1. Appointment type**, then **2. Time** with **Earlier** and **Later**. With no free times: **No free times in this period.**
+  </Step>
+  <Step title="Details and code">
+    **3. Your details**: **Name**, **Email**, **Licence plate**, optional **Phone (optional)**, **Vehicle (optional)** and **Message (optional)**. **Privacy** explains how the details are used. **Continue** sends the code (label **Checking …**).
+  </Step>
+  <Step title="Reserve">
+    **Confirm email**: **Code from the email**, text **Code sent to …**. **Reserve appointment**. Then **Appointment reserved**, the chosen slot and **Held until** with the date. *The workshop confirms by email.*
+  </Step>
+</Steps>
+
+The email subject is **Your confirmation code for …** and includes the code and how many minutes it stays valid. If the slot is gone: **This time is no longer free. Please choose again:** and **Next free times**. A failed security check shows **The security check failed. Please try again.** A request that cannot be completed online ends with **This request is not possible online. Please call the workshop.**
+
+**Vehicle (optional)** is free text. Make, model and year stay empty until someone fills them on the vehicle. Accepting a request does not fill those fields in.
+
+## Requests in the workshop
+
+Sidebar → **Booking requests**. Hint: *Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.* Each card shows **Type**, **Slot** and **Held until**. Empty: **No open requests**.
+
+<Steps>
+  <Step title="Accept">
+    **Accept** opens **Accept request?** With no match, confirm **Accept** (toast **Request accepted**). When customers already match, **Select customer** appears (*Same phone number, or same name and plate*) and **Continue**. A blocked match is marked **Blocked**.
+  </Step>
+  <Step title="Reject">
+    **Reject** opens **Reject request?** with **Reason**: **No capacity**, **Service not offered**, **Please call us** or **Other**. Toast **Request rejected**.
+  </Step>
+</Steps>
+
+A different email does not silently create a second customer. When the phone matches, or the name and plate match, pick the customer in the dialog.
+
+<Warning>
+If the plate already belongs to another customer, **Accept** stops: **This plate belongs to another customer. Check the holder in the vehicle record.** The request is not treated as a duplicate of that other customer.
+</Warning>
+
+After **Accept**, the customer receives **Appointment confirmation …** with time, type, address and phone, including *This confirms an appointment, not a repair order.* A rejection is **Your appointment request at …** with the reason.
+
+When the hold expires, the customer receives **The reservation has expired.** The job that releases expired requests is listed under [Scheduled core API jobs](/en/operations/core-api-scheduled-jobs).
+
+## Turn it off
+
+Switch **Online booking on** off while requests are open: dialog **Turn off online booking?** The text states how many open requests will be cancelled and that the bay is freed. **Turn off and cancel**. The customer email includes **Online booking is currently unavailable.**
+
+Related: [Workshop planner](/en/workflows/workshop-planner), [Workshop intake](/en/workflows/workshop-intake).

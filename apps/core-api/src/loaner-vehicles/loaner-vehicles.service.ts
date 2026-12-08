@@ -497,6 +497,11 @@ export class LoanerVehiclesService {
     ]);
 
     const existing = await this.findBookingOrThrow(tenantId, siteId, id);
+    const extendingHandedOver =
+      existing.status === LoanerBookingStatus.HANDED_OVER;
+    if (extendingHandedOver) {
+      this.assertOnlyPlannedToChange(dto);
+    }
 
     const plannedFrom = dto.plannedFrom
       ? this.parseDate(dto.plannedFrom, 'plannedFrom')
@@ -505,6 +510,14 @@ export class LoanerVehiclesService {
       ? this.parseDate(dto.plannedTo, 'plannedTo')
       : existing.planned_to;
     this.assertPlannedRange(plannedFrom, plannedTo);
+    if (extendingHandedOver) {
+      await this.assertNoFollowUpConflict(
+        tenantId,
+        siteId,
+        existing,
+        plannedTo,
+      );
+    }
 
     if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
       await this.assertNotOverdueOnLoan(
@@ -532,7 +545,9 @@ export class LoanerVehiclesService {
           where: {
             tenant_id: tenantId,
             id,
-            status: LoanerBookingStatus.RESERVED,
+            status: extendingHandedOver
+              ? LoanerBookingStatus.HANDED_OVER
+              : LoanerBookingStatus.RESERVED,
             loaner_vehicle: { site_id: siteId },
           },
           data: {
@@ -1318,6 +1333,52 @@ export class LoanerVehiclesService {
       throw new NotFoundException(`Loaner vehicle ${id} not found`);
     }
     return row;
+  }
+
+  /** A handed-over booking may only get a new return date. */
+  private assertOnlyPlannedToChange(dto: UpdateLoanerBookingDto): void {
+    if (
+      dto.plannedFrom !== undefined ||
+      dto.customerId !== undefined ||
+      dto.workshopOrderId !== undefined ||
+      dto.notes !== undefined
+    ) {
+      throw loanerInvalidHandoverStateException(
+        'Only the planned return date of a handed-over booking can be changed.',
+      );
+    }
+  }
+
+  /** Reports the next active booking of the vehicle that the new end would overlap. */
+  private async assertNoFollowUpConflict(
+    tenantId: string,
+    siteId: string,
+    existing: {
+      id: string;
+      loaner_vehicle_id: string;
+      planned_from: Date;
+    },
+    plannedTo: Date,
+  ): Promise<void> {
+    const next = await this.prisma.loanerBooking.findFirst({
+      where: {
+        tenant_id: tenantId,
+        id: { not: existing.id },
+        loaner_vehicle_id: existing.loaner_vehicle_id,
+        loaner_vehicle: { site_id: siteId },
+        status: { in: [...ACTIVE_LOANER_BOOKING_STATUSES] },
+        planned_from: { lt: plannedTo },
+        planned_to: { gt: existing.planned_from },
+      },
+      include: LOANER_BOOKING_INCLUDE,
+      orderBy: [{ planned_from: 'asc' }],
+    });
+    if (next) {
+      throw loanerOverlapException(
+        { from: next.planned_from, to: next.planned_to },
+        next.customer,
+      );
+    }
   }
 
   private async findBookingOrThrow(

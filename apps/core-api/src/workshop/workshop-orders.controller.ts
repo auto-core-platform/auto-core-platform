@@ -101,6 +101,9 @@ export class WorkshopOrdersController {
       sortDirection: query.sortDirection,
       customerId: query.customerId,
       vehicleId: query.vehicleId,
+      statuses: query.statuses,
+      scheduledFrom: query.scheduledFrom,
+      scheduledBefore: query.scheduledBefore,
     });
   }
 

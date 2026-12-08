@@ -27,7 +27,9 @@ describe('assertCustomerNamePresent', () => {
 
   it('treats a missing type as private', () => {
     expect(
-      codeOf(() => assertCustomerNamePresent({ first_name: '', last_name: '' })),
+      codeOf(() =>
+        assertCustomerNamePresent({ first_name: '', last_name: '' }),
+      ),
     ).toMatchObject({ code: 'CUSTOMER_NAME_REQUIRED' });
   });
 
