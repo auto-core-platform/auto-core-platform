@@ -263,15 +263,17 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     it('TECH receives 403 on GET /api/hr/attendance/summary', async () => {
       await request(app.getHttpServer())
         .get(
-          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=2026-12-05`,
+          `/api/hr/attendance/summary?employeeId=${otherEmployeeId}&day=${utcDateOnly(-30)}`,
         )
         .set('Authorization', `Bearer ${techAuthToken}`)
         .expect(403);
     });
 
-    it('OWNER gets work 9:10 h and break 0:30 h for 05.12. from the database', async () => {
-      // 05.12. Vienna (UTC+1): 07:20-12:00 and 12:30-17:00. Historical fixture, never compared with today.
-      const at = (hhmm: string) => new Date(`2026-12-05T${hhmm}:00Z`);
+    it('OWNER gets work 9:10 h and break 0:30 h for a past day from the database', async () => {
+      // 07:20-12:00 and 12:30-17:00 (Vienna winter time) on a past day derived from today; the offsets
+      // keep every event inside that Vienna day in summer and winter.
+      const summaryDay = utcDateOnly(-30);
+      const at = (hhmm: string) => new Date(`${summaryDay}T${hhmm}:00Z`);
       const summaryEmployeeId = await runWithTenantContext(tenantId, async () => {
         const employee = await seedTestEmployee(basePrisma, {
           tenantId,
@@ -297,7 +299,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
 
       const res = await request(app.getHttpServer())
         .get(
-          `/api/hr/attendance/summary?employeeId=${summaryEmployeeId}&day=2026-12-05`,
+          `/api/hr/attendance/summary?employeeId=${summaryEmployeeId}&day=${summaryDay}`,
         )
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .expect(200);
