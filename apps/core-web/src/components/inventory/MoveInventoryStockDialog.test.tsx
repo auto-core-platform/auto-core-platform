@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
 import deInventory from '../../../../../locales/de/inventory.json'
-import { MoveInventoryStockDialog, isMoveFormValid, presetTargetBin } from './MoveInventoryStockDialog'
+import { MoveInventoryStockDialog, isMoveFormValid } from './MoveInventoryStockDialog'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 
@@ -15,11 +15,11 @@ function jsonResponse(body: unknown, status = 200) {
   return { ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) } as Response
 }
 
-function renderDialog(onDone = vi.fn(), dialogItem: Parameters<typeof MoveInventoryStockDialog>[0]['item'] = item, initialFromId?: string) {
+function renderDialog(onDone = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MoveInventoryStockDialog item={dialogItem} open={true} onOpenChange={vi.fn()} onDone={onDone} initialFromId={initialFromId} />
+      <MoveInventoryStockDialog item={item} open={true} onOpenChange={vi.fn()} onDone={onDone} />
     </QueryClientProvider>,
   )
   return onDone
@@ -71,47 +71,7 @@ describe('isMoveFormValid', () => {
   })
 })
 
-describe('presetTargetBin', () => {
-  const bins = [{ id: 'bin-a' }, { id: 'bin-b' }]
-  it.each([
-    ['bin-b', 'bin-a', 'bin-b'],
-    ['bin-a', 'bin-a', ''],
-    ['gone', 'bin-a', ''],
-    [null, 'bin-a', ''],
-    [undefined, '', ''],
-  ])('default %s from %s gives %s', (defaultId, fromId, expected) => {
-    expect(presetTargetBin(defaultId, fromId, bins)).toBe(expected)
-  })
-})
-
 describe('MoveInventoryStockDialog', () => {
-  it('WHEN the article has a default bin THEN "Nach" is prefilled and marked, and the move posts it', async () => {
-    const onDone = renderDialog(vi.fn(), { ...item, default_location_id: 'bin-b' }, 'bin-a')
-
-    await waitFor(() => expect(screen.getByRole('combobox', { name: move.to })).toHaveTextContent('Fach B'))
-    expect(screen.getByText(move.defaultBin)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: move.submit }))
-
-    await waitFor(() => expect(onDone).toHaveBeenCalled())
-    expect(postBodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 2, setAsDefault: false }])
-  })
-
-  it('WHEN the default bin is the source bin THEN "Nach" stays empty', async () => {
-    renderDialog(vi.fn(), { ...item, default_location_id: 'bin-a' }, 'bin-a')
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-
-    expect(await screen.findByRole('combobox', { name: move.to })).toHaveTextContent(move.selectBin)
-    expect(screen.queryByText(move.defaultBin)).not.toBeInTheDocument()
-  })
-
-  it('WHEN the article has no default bin THEN "Nach" stays empty', async () => {
-    renderDialog()
-
-    expect(await screen.findByRole('combobox', { name: move.to })).toHaveTextContent(move.selectBin)
-    expect(screen.queryByText(move.defaultBin)).not.toBeInTheDocument()
-  })
-
   it('WHEN two bins and a quantity are chosen THEN it posts the move with the default flag and reports done', async () => {
     const onDone = renderDialog()
 

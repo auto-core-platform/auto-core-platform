@@ -12,7 +12,7 @@ const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
 
 const items = [
-  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_location_id: 'bin-b' },
+  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_locations: [{ warehouse_root_id: null, location_id: 'bin-b' }] },
   createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
 ];
 

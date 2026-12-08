@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
@@ -49,9 +50,8 @@ export function ReceiveInventoryStockDialog({
     [locations],
   )
   const { data: item } = useInventoryItem(open ? itemId : '')
-  const defaultId = item?.default_location_id ?? ''
   const [pickedId, setPickedId] = React.useState<string | null>(null)
-  const presetId = binLocations.some((bin) => bin.id === defaultId) ? defaultId : ''
+  const presetId = presetReceiveBin(item?.default_locations, binLocations)
   const locationId = pickedId ?? presetId
 
   React.useEffect(() => {
@@ -100,7 +100,7 @@ export function ReceiveInventoryStockDialog({
                   ))}
                 </SelectContent>
               </Select>
-              {locationId && locationId === defaultId ? (
+              {isDefaultBin(item?.default_locations, locationId) ? (
                 <p className="text-xs text-muted-foreground">{t('dialogs.receiveStock.defaultBin')}</p>
               ) : null}
             </div>

@@ -58,36 +58,40 @@ describe('transformInventoryListItem purchase cost', () => {
   });
 });
 
-describe('transformInventoryListItem default bin', () => {
+describe('transformInventoryListItem default bins', () => {
   const siteDefault = {
     warehouse_root_id: null,
-    location: { id: 'bin-site', name: 'Regal A, Fach 02' },
+    location_id: 'bin-site',
+    location: { name: 'Regal A, Fach 02' },
   };
-  const warehouseDefault = {
+  const warehouseOne = {
     warehouse_root_id: 'wh-1',
-    location: { id: 'bin-wh', name: 'Regal B, Fach 01' },
+    location_id: 'bin-wh1',
+    location: { name: 'Regal B, Fach 01' },
+  };
+  const warehouseTwo = {
+    warehouse_root_id: 'wh-2',
+    location_id: 'bin-wh2',
+    location: { name: 'Regal C, Fach 03' },
   };
 
-  it('exposes id and name of the site default, preferred over a warehouse default', () => {
+  it('exposes every default per warehouse root so the client can apply the backend rule', () => {
     const out = transformInventoryListItem(
-      row({ defaultLocations: [warehouseDefault, siteDefault] }),
+      row({ defaultLocations: [warehouseOne, warehouseTwo, siteDefault] }),
       atp,
       's1',
     );
+    expect(out.default_locations).toEqual([
+      { warehouse_root_id: 'wh-1', location_id: 'bin-wh1' },
+      { warehouse_root_id: 'wh-2', location_id: 'bin-wh2' },
+      { warehouse_root_id: null, location_id: 'bin-site' },
+    ]);
     expect(out.default_location).toBe('Regal A, Fach 02');
-    expect(out.default_location_id).toBe('bin-site');
   });
 
-  it('falls back to the first warehouse default and to null without any', () => {
+  it('returns an empty list without defaults', () => {
     expect(
-      transformInventoryListItem(
-        row({ defaultLocations: [warehouseDefault] }),
-        atp,
-        's1',
-      ).default_location_id,
-    ).toBe('bin-wh');
-    expect(
-      transformInventoryListItem(row(), atp, 's1').default_location_id,
-    ).toBeNull();
+      transformInventoryListItem(row(), atp, 's1').default_locations,
+    ).toEqual([]);
   });
 });

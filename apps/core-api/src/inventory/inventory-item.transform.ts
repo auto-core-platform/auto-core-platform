@@ -13,7 +13,8 @@ type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
     defaultLocations: {
       select: {
         warehouse_root_id: true;
-        location: { select: { id: true; name: true } };
+        location_id: true;
+        location: { select: { name: true } };
       };
     };
   };
@@ -42,13 +43,23 @@ export function filterAtpStocks(
   );
 }
 
-/** "Standardplatz": the site-wide default, else the first warehouse default. */
-function pickListDefaultLocation(
+/** List column "Standardplatz": the site-wide default, else the first warehouse default (rows are ordered). */
+function pickListDefaultLocationName(
   defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
-) {
+): string | null {
   const preferred =
     defaults.find((entry) => entry.warehouse_root_id === null) ?? defaults[0];
-  return preferred?.location ?? null;
+  return preferred?.location.name ?? null;
+}
+
+/** All default bins of the article in this site; the client picks per warehouse root (backend rule). */
+function toDefaultLocations(
+  defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
+): { warehouse_root_id: string | null; location_id: string }[] {
+  return defaults.map((entry) => ({
+    warehouse_root_id: entry.warehouse_root_id,
+    location_id: entry.location_id,
+  }));
 }
 
 /** Newest supplier price per vendor (purchase-side price source, before `cost_price`). */
@@ -80,7 +91,6 @@ export function transformInventoryListItem(
     operation: 'inventory_list',
     tenantId: item.tenant_id,
   });
-  const defaultLocation = pickListDefaultLocation(item.defaultLocations);
   const available = totals.quantityAvailable.toNumber();
 
   let status: 'IN_STOCK' | 'OUT_OF_STOCK' | 'SUPERSEDED';
@@ -104,8 +114,8 @@ export function transformInventoryListItem(
     status,
     quantity_available: available,
     warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',
-    default_location: defaultLocation?.name ?? null,
-    default_location_id: defaultLocation?.id ?? null,
+    default_location: pickListDefaultLocationName(item.defaultLocations),
+    default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
   };
 }

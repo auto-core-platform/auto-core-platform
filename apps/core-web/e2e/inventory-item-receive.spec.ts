@@ -3,6 +3,8 @@ import { DE_INVENTORY_TRANSACTION } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { pageOverflow } from './utils/phone-layout'
+import { mockInventoryPageChrome } from './utils/inventory-chrome-mock'
+import { trackErrors } from './utils/track-errors'
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories'
 
 const ITEM_ID = 'catalog-demo-1'
@@ -121,7 +123,7 @@ test.describe('Einbuchen default bin (AUT-1443, mocked)', () => {
     const item = {
       ...createMockInventoryItem({ id: ITEM_ID, sku: 'FILTER-DEMO-01', name: 'Demo oil filter', quantity_available: 0, status: 'OUT_OF_STOCK' }),
       cost_price: 4.5,
-      default_location_id: defaultLocationId,
+      default_locations: defaultLocationId ? [{ warehouse_root_id: null, location_id: defaultLocationId }] : [],
     }
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill({
@@ -130,6 +132,10 @@ test.describe('Einbuchen default bin (AUT-1443, mocked)', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: item }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([item]) }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
+    await mockInventoryPageChrome(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({
         json: [
@@ -144,11 +150,13 @@ test.describe('Einbuchen default bin (AUT-1443, mocked)', () => {
   }
 
   test('WHEN Einbuchen opens for an article with a default bin THEN "Lagerplatz" is prefilled and marked Standardplatz', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const dialog = await openLedger(page, 'bin-demo-2')
 
     await expect(dialog.getByRole('combobox')).toContainText('Demo bin B2')
     await expect(dialog.getByText(DE_INVENTORY.dialogs.receiveStock.defaultBin, { exact: true })).toBeVisible()
     expect(await pageOverflow(page)).toBe(0)
+    expect(errors).toEqual([])
     await testInfo.attach('einbuchen-bin-prefilled-default-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

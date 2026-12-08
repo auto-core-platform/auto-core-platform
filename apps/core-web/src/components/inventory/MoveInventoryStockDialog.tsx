@@ -22,10 +22,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { isDefaultBin, presetTargetBin } from './default-bin'
 import { getErrorMessage } from '@/lib/error-utils'
 
 type MoveInventoryStockDialogProps = {
-  item: Pick<InventoryItem, 'id' | 'sku' | 'name'> & Partial<Pick<InventoryItem, 'default_location_id'>>
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name'> & Partial<Pick<InventoryItem, 'default_locations'>>
   open: boolean
   onOpenChange: (open: boolean) => void
   onDone: () => void
@@ -36,11 +37,6 @@ type MoveInventoryStockDialogProps = {
 /** The move form is valid with two different bins and a positive quantity. */
 export function isMoveFormValid(fromId: string, toId: string, quantity: number): boolean {
   return Boolean(fromId) && Boolean(toId) && fromId !== toId && Number.isFinite(quantity) && quantity > 0
-}
-
-/** "Nach" starts on the article's default bin unless that is the source bin or no longer a bin of the site. */
-export function presetTargetBin(defaultId: string | null | undefined, fromId: string, bins: Array<{ id: string }>): string {
-  return defaultId && defaultId !== fromId && bins.some((bin) => bin.id === defaultId) ? defaultId : ''
 }
 
 function BinSelect({
@@ -91,7 +87,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   )
   const [fromId, setFromId] = React.useState(initialFromId)
   const [pickedToId, setPickedToId] = React.useState<string | null>(null)
-  const presetToId = presetTargetBin(item.default_location_id, fromId, bins)
+  const presetToId = presetTargetBin(item.default_locations, fromId, locations ?? [])
   const toId = pickedToId ?? presetToId
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)
@@ -141,7 +137,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               value={toId}
               onChange={setPickedToId}
               bins={bins.filter((bin) => bin.id !== fromId)}
-              hint={toId && toId === item.default_location_id ? t('moveStock.defaultBin') : null}
+              hint={isDefaultBin(item.default_locations, toId) ? t('moveStock.defaultBin') : null}
             />
             <div className="grid gap-2">
               <Label htmlFor="move-quantity">{t('moveStock.quantity')}</Label>
