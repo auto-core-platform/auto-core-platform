@@ -1133,7 +1133,7 @@ describe('invoice and part providers', () => {
     ).search(ctx('OF 1007'));
     expect(findMany).toHaveBeenCalled();
     for (const [args] of findMany.mock.calls) {
-      expect(args.where.tenant_id).toBeDefined();
+      expect(args.where.tenant_id).toBe('tenant-a');
       expect(JSON.stringify(args.where.OR)).toContain('"sku_search":{');
       expect(JSON.stringify(args.where.OR)).toContain('OF1007');
     }

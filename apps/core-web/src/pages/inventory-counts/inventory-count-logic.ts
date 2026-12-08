@@ -91,9 +91,9 @@ export const LINES_PAGE_SIZE = 50
 
 export type LineFilter = 'all' | 'differences' | 'uncounted' | 'recount'
 
-/** Letters and digits only, lower-case: "AF 1006" and "af-1006" match SKU "AF-1006" (AUT-1447). */
+/** ASCII letters and digits only, lower-case (mirrors core-api normalizeIdentifier and the sku_search column): "AF 1006" and "af-1006" match SKU "AF-1006" (AUT-1447). */
 function normalizeIdentifier(value: string): string {
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
 /** Lines matching the search (SKU, item name, bin) and the filter; differences need an expected quantity, so a blind count has none. */

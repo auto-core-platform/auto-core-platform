@@ -6,7 +6,7 @@ describe('normalizeIdentifier', () => {
     ['OF 1007', 'OF1007'],
     ['06J-115-561-B', '06J115561B'],
     ['  of/1007.mah ', 'of1007mah'],
-    ['Ölfilter 12', 'Ölfilter12'],
+    ['Ölfilter 12', 'lfilter12'],
     ['--', ''],
   ])('%s -> %s', (input, expected) => {
     expect(normalizeIdentifier(input)).toBe(expected);
