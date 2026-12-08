@@ -30,6 +30,7 @@ const finalizedInvoice = {
   total_tax: '20.00',
   total_gross: '120.00',
   tax_mode: 'STANDARD',
+  customer_id: 'customer-1',
   workshop_order_id: null,
   customer: {
     id: 'customer-1',
@@ -297,6 +298,92 @@ test.describe('Credit notes UI', () => {
     await expect(main).not.toContainText('0.75');
     expect(problems).toEqual([]);
     await testInfo.attach('invoice-detail-rest-quantity-de-AT', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1347 dialog: a partial quantity shows the expected gross credit before creating', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await page.getByRole('combobox').click();
+    await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial }).click();
+    await page.locator('table input').fill('0,25');
+
+    // 0,25 of 2 remaining at 120,00 gross -> 15,00
+    await expect(page.getByTestId('credit-note-preview-gross')).toContainText('15,00');
+    await expect(page.getByRole('dialog').getByRole('columnheader', { name: DE_FINANCE.columns.unitPrice })).toBeVisible();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-preview-gross-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1347 detail: lines show unit price, VAT and line amount and the customer links', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    const draft = createMockCreditNote({
+      id: CREDIT_NOTE_ID,
+      originalInvoiceId: INVOICE_ID,
+      status: 'FINALIZED',
+      items: [
+        {
+          id: 'credit-item-1',
+          originalInvoiceItemId: INVOICE_ITEM_ID,
+          quantity: '0.25',
+          snapshot: { unit_price: '890.00', tax_rate: '20.00', net: '222.50' },
+        },
+      ],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const row = page.getByRole('row', { name: /Oil Filter/ });
+    await expect(row).toContainText('890,00');
+    await expect(row).toContainText(/20\s%/);
+    await expect(row).toContainText('222,50');
+    await expect(page.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/customer-1');
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-detail-lines-amounts-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    // The six-column table scrolls inside its wrapper at 375px: capture the credited line scrolled to both ends.
+    await row.scrollIntoViewIfNeeded();
+    const scrollWrapper = (end: boolean) =>
+      row.evaluate((el, toEnd) => {
+        for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
+          if (node.scrollWidth > node.clientWidth && getComputedStyle(node).overflowX !== 'visible') {
+            node.scrollLeft = toEnd ? node.scrollWidth : 0;
+            return;
+          }
+        }
+      }, end);
+    await scrollWrapper(false);
+    await testInfo.attach('credit-note-detail-lines-table-start-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await scrollWrapper(true);
+    await expect(row.getByText('222,50')).toBeInViewport();
+    await testInfo.attach('credit-note-detail-lines-table-amount-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

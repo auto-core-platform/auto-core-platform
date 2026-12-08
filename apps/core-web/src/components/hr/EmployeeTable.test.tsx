@@ -67,10 +67,21 @@ const employeeWithoutCarryover: Employee = {
   leaveBalanceYear: 2024,
 }
 
-const updateEmployee = vi.fn().mockResolvedValue(employeeFixture)
+// Simulates the server: mutations change this row, the (mocked) list query returns it on re-render.
+let serverEmployee: Employee = employeeFixture
+const usedLeaveMinutes = (employee: Employee) =>
+  employee.annualLeaveMinutes + employee.carryoverMinutes - employee.remainingLeaveMinutes
+
+const updateEmployee = vi.fn()
 const patchLeaveBalance = vi.fn().mockImplementation(
-  ({ data }: { data: { year: number; carryoverMinutes: number } }) =>
-    Promise.resolve({
+  ({ data }: { data: { year: number; carryoverMinutes: number } }) => {
+    serverEmployee = {
+      ...serverEmployee,
+      carryoverMinutes: data.carryoverMinutes,
+      remainingLeaveMinutes:
+        serverEmployee.annualLeaveMinutes + data.carryoverMinutes - usedLeaveMinutes(serverEmployee),
+    }
+    return Promise.resolve({
       id: 'balance-1',
       employeeId: employeeFixture.id,
       year: data.year,
@@ -78,7 +89,8 @@ const patchLeaveBalance = vi.fn().mockImplementation(
       carryoverMinutes: data.carryoverMinutes,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
-    }),
+    })
+  },
 )
 
 vi.mock('@/api/employees', () => ({
@@ -150,13 +162,23 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   } as unknown as ReturnType<typeof useTenantMembers>)
-  vi.mocked(useEmployees).mockReturnValue({
-    data: {
-      data: [employeeFixture],
-      meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
-    },
-    isLoading: false,
-  } as ReturnType<typeof useEmployees>)
+  serverEmployee = employeeFixture
+  updateEmployee.mockImplementation(({ data }: { data: { annualLeaveMinutes?: number } }) => {
+    const annualLeaveMinutes = data.annualLeaveMinutes ?? serverEmployee.annualLeaveMinutes
+    serverEmployee = {
+      ...serverEmployee,
+      annualLeaveMinutes,
+      remainingLeaveMinutes: annualLeaveMinutes + serverEmployee.carryoverMinutes - usedLeaveMinutes(serverEmployee),
+    }
+    return Promise.resolve(serverEmployee)
+  })
+  vi.mocked(useEmployees).mockImplementation(
+    () =>
+      ({
+        data: { data: [serverEmployee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } },
+        isLoading: false,
+      }) as ReturnType<typeof useEmployees>,
+  )
   vi.mocked(useCreateEmployee).mockReturnValue({
     mutateAsync: vi.fn(),
     isPending: false,
@@ -359,6 +381,27 @@ describe('EmployeeTable', () => {
         data: { annualLeaveMinutes: HR_TEST_ALLOWANCE_30_MINUTES },
       })
     })
+  })
+
+  it('shows the server remaining leave in the detail after saving the allowance days', async () => {
+    renderEmployeeTable('ADMIN')
+
+    fireEvent.click(screen.getByText(remainingChip))
+    const allowanceInput = await screen.findByLabelText(deHr.employees.detailSheet.allowanceDays)
+    const detailSheet = screen.getByTestId('employee-detail-sheet')
+    expect(detailSheet.textContent).toContain(String(HR_TEST_REMAINING_22_MINUTES))
+
+    fireEvent.change(allowanceInput, { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveAllowance }))
+
+    const expectedRemaining = HR_TEST_REMAINING_22_MINUTES + HR_TEST_ALLOWANCE_30_MINUTES - HR_TEST_ANNUAL_LEAVE_MINUTES
+    await waitFor(() => {
+      expect(updateEmployee).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(String(expectedRemaining))
+    })
+    expect(screen.getByTestId('employee-detail-sheet').textContent).not.toContain(
+      String(HR_TEST_REMAINING_22_MINUTES),
+    )
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s can save current-year carryover from the employee sheet', async (role) => {
