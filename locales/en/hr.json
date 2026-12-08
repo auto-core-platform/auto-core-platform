@@ -267,11 +267,13 @@
   "leave": {
     "pageTitle": "Leave",
     "pageDescription": "Book and review team leave.",
-    "remaining_one": "Remaining: ≈ {{days}} day",
-    "remaining_other": "Remaining: ≈ {{days}} days",
-    "remainingMinutes": "Remaining: {{minutes}} min",
+    "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
+    "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
+    "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
     "bookLeave": "+ Leave",
-    "myLeave": "My leave",
+    "myLeave": "My leave {{year}}",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
     "myLeaveHint": "Your leave bookings for the selected year.",
     "teamLeave": "Team leave",
     "teamLeaveHint": "Tenant-local month view of booked leave.",
@@ -315,7 +317,15 @@
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
       "yearSplit": "Split across {{years}}.",
       "yearSplitAnd": "and",
-      "holidaysSetup": "Set up holidays"
+      "holidaysSetup": "Set up holidays",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} planned order in this period",
+        "title_other": "{{name}}: {{count}} planned orders in this period",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Reschedule in planner",
+        "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
+        "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
+      }
     },
     "grid": {
       "employee": "Employee",

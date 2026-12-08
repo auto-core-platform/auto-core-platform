@@ -15299,6 +15299,10 @@ export interface components {
              * @description The linked User.id for this employee, or null if not linked.
              */
             userId?: Record<string, never> | null;
+            /** @description E-mail of the linked login (same tenant only), or null. */
+            userEmail?: string | null;
+            /** @description Display name of the linked login, or null when it has none. */
+            userDisplayName?: string | null;
             /**
              * @description Preferred source language for this employee voice notes (BCP-47).
              * @example pl-PL
@@ -22515,7 +22519,10 @@ export interface operations {
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Export language (de or en); defaults to the user preference */
+                "Accept-Language"?: string;
+            };
             path?: never;
             cookie?: never;
         };

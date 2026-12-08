@@ -346,6 +346,20 @@ describe('useEmployeeTableActions hook', () => {
     )
   }
 
+  it('drops the old account e-mail and name when switching to another account', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const setSelectedEmployee = vi.fn()
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleAccountChange('user-b')
+    })
+
+    const updater = setSelectedEmployee.mock.calls[0][0] as (current: Employee | null) => Employee | null
+    const next = updater({ ...dummyEmployee, userId: 'user-a', userEmail: 'a@example.com', userDisplayName: 'A' })
+    expect(next).toMatchObject({ userId: 'user-b', userEmail: null, userDisplayName: null })
+  })
+
   it('links the account and reports success', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({})
     const setSelectedEmployee = vi.fn()

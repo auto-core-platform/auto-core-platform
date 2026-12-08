@@ -361,7 +361,11 @@ export function useEmployeeTableActions({
           hrT(userId ? 'employees.toast.accountLinked' : 'employees.toast.accountUnlinked'),
           hrT('employees.toast.accountUpdateFailed'),
         )
-        setSelectedEmployee((current) => (current?.id === selectedEmployee.id ? { ...current, userId } : current))
+        setSelectedEmployee((current) =>
+          current?.id === selectedEmployee.id
+            ? { ...current, userId, userEmail: null, userDisplayName: null }
+              : current,
+        )
       } catch (error: unknown) {
         // runUpdate already toasted; the message also stays inline, a toast is easy to miss in a side sheet.
         setAccountError(getErrorMessage(error, hrT('employees.toast.accountUpdateFailed')))
