@@ -277,9 +277,16 @@ describe('CustomFieldsService', () => {
         where: { tenant_id: tenantId, entity: CustomFieldEntity.CUSTOMER },
         select: { id: true },
       });
-      expect(prisma.customFieldDefinition.update.mock.calls).toEqual(
+      expect(prisma.customFieldDefinition.updateMany.mock.calls).toEqual(
         reversed.map((id, index) => [
-          { where: { id }, data: { sort_order: index } },
+          {
+            where: {
+              id,
+              tenant_id: tenantId,
+              entity: CustomFieldEntity.CUSTOMER,
+            },
+            data: { sort_order: index },
+          },
         ]),
       );
       expect(auditService.recordTenantMutation).toHaveBeenCalledTimes(1);
@@ -303,12 +310,12 @@ describe('CustomFieldsService', () => {
       ).rejects.toMatchObject({
         response: { code: 'CUSTOM_FIELD_REORDER_INVALID' },
       });
-      expect(prisma.customFieldDefinition.update).not.toHaveBeenCalled();
+      expect(prisma.customFieldDefinition.updateMany).not.toHaveBeenCalled();
       expect(auditService.recordTenantMutation).not.toHaveBeenCalled();
     });
 
-    it('rejects non-OWNER/ADMIN roles', async () => {
-      const { service } = makeMocks('SALES');
+    it.each(['SALES', 'TECH'])('rejects role %s with 403', async (role) => {
+      const { service } = makeMocks(role);
       await expect(
         service.reorderDefinitions({
           entity: CustomFieldEntity.CUSTOMER,

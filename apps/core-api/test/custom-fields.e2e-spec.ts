@@ -785,6 +785,35 @@ describe('Custom fields (AUT-1043 e2e)', () => {
         },
       });
 
+    let tenantBId: string;
+    let tenantBDefId: string;
+    beforeAll(async () => {
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+      const tenantB = await createTestTenant(basePrisma, 'aut1477b');
+      tenantBId = tenantB.tenantId;
+      const def = await createTenantAwarePrisma(
+        basePrisma,
+        tenantBId,
+      ).customFieldDefinition.create({
+        data: {
+          tenant_id: tenantBId,
+          entity: 'VEHICLE',
+          key: 'other_tenant_1477',
+          label: 'Other tenant 1477',
+          type: 'TEXT',
+          purpose: 'Reorder test',
+          sort_order: 7,
+        },
+      });
+      tenantBDefId = def.id;
+    });
+    afterAll(async () => {
+      await cleanupTestTenantGraph(basePrisma, tenantBId);
+    });
+
     it('WHEN the complete list is sent THEN sort_order is gapless and one audit entry is written; invalid input is rejected without changes', async () => {
       await basePrisma.tenant.update({
         where: { id: tenantAId },
@@ -817,12 +846,22 @@ describe('Custom fields (AUT-1043 e2e)', () => {
         [...full, unknown],
         [...full.slice(0, -1), unknown],
         [...full.slice(0, -1), customerDef],
+        [...full.slice(0, -1), tenantBDefId],
+        [...full, tenantBDefId],
       ]) {
         const res = await reorder(adminToken, 'VEHICLE', ids).expect(422);
         expect(res.body.code).toBe('CUSTOM_FIELD_REORDER_INVALID');
       }
       expect((await sortOrders('VEHICLE')).map((d) => d.id)).toEqual(full);
       expect(await reorderAuditCount()).toBe(auditBefore + 1);
+      const otherTenantDef = await createTenantAwarePrisma(
+        basePrisma,
+        tenantBId,
+      ).customFieldDefinition.findFirst({
+        where: { id: tenantBDefId, tenant_id: tenantBId },
+        select: { sort_order: true },
+      });
+      expect(otherTenantDef?.sort_order).toBe(7);
 
       await reorder(adminToken, 'VEHICLE', [...full, a]).expect(400);
       await reorder(adminToken, 'VEHICLE', []).expect(400);

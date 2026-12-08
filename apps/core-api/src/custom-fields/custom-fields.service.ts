@@ -282,8 +282,8 @@ export class CustomFieldsService {
       }
 
       for (const [index, id] of dto.orderedIds.entries()) {
-        await tx.customFieldDefinition.update({
-          where: { id },
+        await tx.customFieldDefinition.updateMany({
+          where: { id, tenant_id: tenantId, entity: dto.entity },
           data: { sort_order: index },
         });
       }
