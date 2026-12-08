@@ -60,7 +60,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('active employee: menu offers Deaktivieren (no Löschen) and toast has Rückgängig', async ({ page }, testInfo) => {
       const calls: string[] = []
       await mockEmployees(page, calls)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
       await openRowMenu(page, 'Anna Aktiv')
       await expect(menuItem(page, 'Löschen')).toHaveCount(0)
@@ -79,7 +79,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('inactive employee: Endgültig löschen needs confirmation naming the employee', async ({ page }, testInfo) => {
       const calls: string[] = []
       await mockEmployees(page, calls)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
       await openRowMenu(page, 'Ivo Inaktiv')
       await menuItem(page, 'Endgültig löschen').click()
@@ -103,7 +103,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('inactive employee: failed delete shows an error toast', async ({ page }, testInfo) => {
       const calls: string[] = []
       await mockEmployees(page, calls, true)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
       await openRowMenu(page, 'Ivo Inaktiv')
       await menuItem(page, 'Endgültig löschen').click()
@@ -129,7 +129,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
           count: '4',
           isActive: state === 'active' ? 'true' : 'false',
         })
-        await new AutoCorePage(page, '').navigate('/hr/employees')
+        await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=all')
 
         await openRowMenu(page, 'Ivo Inaktiv')
         await menuItem(page, 'Endgültig löschen').click()
