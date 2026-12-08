@@ -6,6 +6,9 @@ import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
 import { DE_FINANCE } from './helpers/de-finance';
 import { deErrorCode } from './helpers/de-errors';
+import { DE_STATUS } from './helpers/de-enums';
+import { trackErrors } from './utils/track-errors';
+import { pageOverflow } from './utils/phone-layout';
 import {
   createMockCreditNote,
   createMockInvoiceCreditContext,
@@ -216,6 +219,88 @@ test.describe('Credit notes UI', () => {
     });
   });
 
+  for (const status of ['DRAFT', 'FINALIZED'] as const) {
+    test(`AUT-1338 ${status} credit note shows quantities as 0,25 / 0,75`, async ({ page }, testInfo) => {
+      await mockShellApis(page);
+      const problems = watchForErrors(page);
+      const note = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status,
+        creditNumber: status === 'FINALIZED' ? 'CN-2026-0002' : null,
+        items: [
+          { id: 'credit-item-1', originalInvoiceItemId: INVOICE_ITEM_ID, quantity: '0.250', snapshot: null },
+        ],
+        remainingLines: [
+          {
+            originalItemId: INVOICE_ITEM_ID,
+            remainingQuantity: '0.750',
+            remainingNet: '1.00',
+            remainingTax: '0.20',
+            remainingGross: '1.20',
+          },
+        ],
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({ json: note }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+      const main = page.getByRole('main');
+      const row = main.getByRole('row').filter({ hasText: '0,75' });
+      await expect(row).toBeVisible();
+      if (status === 'DRAFT') {
+        await expect(main.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue('0,25');
+      } else {
+        await expect(row).toContainText('0,25');
+      }
+      await expect(main).not.toContainText('0.250');
+      await expect(main).not.toContainText('0.750');
+      expect(problems).toEqual([]);
+      await testInfo.attach(`credit-note-${status.toLowerCase()}-quantities-de-AT`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('AUT-1338 invoice detail: Rest column shows 0,75', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({
+        json: createMockInvoiceCreditContext({
+          coverageStatus: 'PARTIALLY_CREDITED',
+          remainingLines: [
+            {
+              originalItemId: INVOICE_ITEM_ID,
+              remainingQuantity: '0.750',
+              remainingNet: '1.00',
+              remainingTax: '0.20',
+              remainingGross: '1.20',
+            },
+          ],
+        }),
+      }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+
+    const main = page.getByRole('main');
+    await expect(main.getByRole('cell', { name: '0,75', exact: true })).toBeVisible();
+    await expect(main).not.toContainText('0.75');
+    expect(problems).toEqual([]);
+    await testInfo.attach('invoice-detail-rest-quantity-de-AT', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-705 opens the shared void confirmation from the current credit note', async ({ page }, testInfo) => {
     const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
@@ -318,6 +403,50 @@ test.describe('Credit notes UI', () => {
     await reason.fill('Updated correction reason');
     await autoSavePromise;
     expect(problems).toEqual([]);
+  });
+
+  test('AUT-1338 dialog: remaining quantity and over-credit error show de-AT numbers', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
+      (route) => route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`),
+      (route) =>
+        route.fulfill({
+          json: createMockInvoiceCreditContext({
+            remainingLines: [
+              {
+                originalItemId: INVOICE_ITEM_ID,
+                remainingQuantity: '0.750',
+                remainingNet: '1.00',
+                remainingTax: '0.20',
+                remainingGross: '1.20',
+              },
+            ],
+          }),
+        }),
+    );
+
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await page.getByRole('combobox').click();
+    await page
+      .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('cell', { name: '0,75', exact: true })).toBeVisible();
+    await expect(dialog).not.toContainText('0.750');
+    await page.locator('table input').fill('1');
+    await expect(dialog).toContainText('(0,75)');
+    await expect(dialog).not.toContainText('0.750');
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-remaining-quantity-de-AT', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   for (const [typed, sent] of [
@@ -597,7 +726,7 @@ test.describe('Credit notes UI', () => {
       await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
       await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
       await expect(page.getByRole('dialog')).toBeHidden();
-      await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent);
+      await expect(page.getByRole('main').locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toHaveValue(sent.replace('.', ','));
       expect(problems).toEqual([]);
       await testInfo.attach(`credit-note-partial-create-${typed.replace(/[,.]/g, (c) => (c === ',' ? 'comma' : 'dot'))}`, {
         body: await page.screenshot(),
@@ -1131,5 +1260,59 @@ test.describe('Credit notes UI', () => {
     ).toBeVisible();
     await corePage.openRowDetails('CN-2026-0001');
     await expect(page).toHaveURL(`/finance/credit-notes/${creditNote.id}`);
+  });
+
+  test.describe('phone cards (AUT-1345)', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    async function mockList(page: Page, notes: ReturnType<typeof createMockCreditNote>[]) {
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/capped-count'), (route) =>
+        route.fulfill({ json: { count: notes.length, isCapped: false } }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) =>
+        route.fulfill({
+          json: {
+            ...createMockListResponse(notes),
+            meta: { nextCursor: null, hasNextPage: false },
+          },
+        }),
+      );
+    }
+
+    test('WHEN /finance/credit-notes is opened at 390px THEN each card shows number, status, amount and reason without overflow', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockList(page, [
+        createMockCreditNote({ id: 'cn-final', status: 'FINALIZED', creditNumber: 'CN-2026-0002', totalGross: '60.00', reason: 'Falsche Menge verrechnet' }),
+        createMockCreditNote({ id: 'cn-draft', status: 'DRAFT', creditNumber: null, totalGross: '120.00', reason: 'Kulanz' }),
+      ]);
+      await page.goto('/finance/credit-notes');
+
+      const finalized = page.locator('[data-table-row="true"]').filter({ hasText: 'CN-2026-0002' });
+      await expect(finalized).toBeVisible();
+      await expect(finalized).toContainText('Falsche Menge verrechnet');
+      await expect(finalized).toContainText('60,00');
+      await expect(finalized.getByText(DE_STATUS.FINALIZED, { exact: true })).toBeVisible();
+
+      const draft = page.locator('[data-table-row="true"]').filter({ hasText: 'Kulanz' });
+      await expect(draft).toContainText('120,00');
+      await expect(draft.getByText(DE_STATUS.DRAFT, { exact: true })).toBeVisible();
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach('credit-notes-phone-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN there are no credit notes THEN the phone shows the empty state without errors', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockList(page, []);
+      await page.goto('/finance/credit-notes');
+
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible();
+      await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach('credit-notes-phone-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+    });
   });
 });
