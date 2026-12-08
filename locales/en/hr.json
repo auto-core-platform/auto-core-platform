@@ -128,8 +128,9 @@
     "todayTimeline": "Today's timeline",
     "todayTimelineHint": "Events are shown in the tenant's local time.",
     "noEventsToday": "No attendance events recorded today.",
+    "attendanceOf": "Timeline – {{name}}",
     "teamAttendance": "Team attendance",
-    "teamAttendanceHint": "Review attendance for the selected employee.",
+    "teamAttendanceHint": "Who is in? Select a row to punch and see details.",
     "attendanceDay": "Attendance day",
     "attendanceUnavailable": "Attendance unavailable",
     "searchPlaceholder": "Search attendance...",
@@ -191,6 +192,29 @@
       "title": "Auto-closed shifts ({{count}})",
       "open": "Review",
       "none": "No auto-closed shifts to review."
+    },
+    "team": {
+      "overview": "Team overview",
+      "in": "In",
+      "out": "Out",
+      "pause": "Breaks",
+      "total": "Total",
+      "filterLabel": "Filter attendance",
+      "filter": {
+        "all": "All",
+        "present": "Present",
+        "absent": "Absent"
+      },
+      "empty": "No employees in this view.",
+      "detailTitle": "Single events",
+      "status": {
+        "CLOCKED_IN": "Clocked in",
+        "PAUSED": "On break",
+        "AT_DOCTOR": "At doctor",
+        "CLOCKED_OUT": "Left",
+        "ON_LEAVE": "On leave",
+        "NOT_PUNCHED": "Not clocked in"
+      }
     }
   },
   "punchBar": {

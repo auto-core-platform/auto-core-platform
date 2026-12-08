@@ -4,8 +4,10 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
+  IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -20,6 +22,19 @@ export class LegacyOpenItemQueryDto {
   @IsOptional()
   @IsUUID()
   customerId?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description:
+      'Document number (prefix) or customer name (first name, last name or company)',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {
