@@ -7,6 +7,7 @@ import {
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
 import {
+  accountingExportDocumentHref,
   buildAccountingExportReadiness,
   type AccountingExportReadinessView,
 } from './accounting-export-readiness.js';
@@ -28,14 +29,7 @@ import {
   listAccountingExportSites,
 } from './accounting-export-scope.js';
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
-import type { AccountingExportDocumentKind } from './accounting-export.types.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
-
-const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
-  INVOICE: '/sales/invoices/:id',
-  CREDIT_NOTE: '/finance/credit-notes/:id',
-  STOCK_ADJUSTMENT: '/inventory',
-};
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -154,7 +148,7 @@ export class AccountingExportReadinessService {
       sortDirection: query.sortDirection,
       page: query.page ?? 1,
       limit: query.limit ?? DEFAULT_PAGE_SIZE,
-      hrefFor: (kind, id) => DOCUMENT_PAGE_PATH[kind].replace(':id', id),
+      hrefFor: accountingExportDocumentHref,
     });
 
     return toReadinessResponse(view, {

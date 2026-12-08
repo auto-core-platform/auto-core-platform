@@ -84,6 +84,7 @@ export function ReadinessFilters({
   fiscalYearStartMonth,
   reason,
   documentKind,
+  periodReversed,
   onEntityChange,
   onPeriodChange,
   onReasonChange,
@@ -95,6 +96,7 @@ export function ReadinessFilters({
   fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
+  periodReversed: boolean
   onEntityChange: (id: string) => void
   onPeriodChange: (patch: Partial<Period>) => void
   onReasonChange: (reason: AccountingExportBlockerCode | '') => void
@@ -105,7 +107,7 @@ export function ReadinessFilters({
   return (
     <>
       <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
-      <div className="grid gap-4 md:grid-cols-5 mb-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-6">
         <div className="space-y-1.5">
           <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
@@ -127,7 +129,17 @@ export function ReadinessFilters({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
-          <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
+          <DateField
+            id="readiness-to"
+            value={period.dateTo}
+            minDate={period.dateFrom || undefined}
+            onChange={(next) => onPeriodChange({ dateTo: next })}
+          />
+          {periodReversed ? (
+            <p id="readiness-to-error" role="alert" className="text-sm text-destructive">
+              {t('accountingExportReadiness.toBeforeFrom')}
+            </p>
+          ) : null}
         </div>
         <AllOptionSelect
           id="readiness-reason"
@@ -172,7 +184,7 @@ function SummaryCard({
       <CardContent>
         <p
           className={cn(
-            'text-2xl font-semibold tabular-nums',
+            'text-lg font-semibold tabular-nums md:text-2xl',
             tone === 'positive' && 'text-success',
             tone === 'negative' && 'text-destructive',
           )}
@@ -198,7 +210,7 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
     amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
 
   return (
-    <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid gap-4 md:grid-cols-4 mb-6">
+    <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4 mb-6">
       <SummaryCard label={t('accountingExportReadiness.documents')} value={summary?.documentCount} />
       <SummaryCard
         label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount}

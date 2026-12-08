@@ -32,6 +32,11 @@
     "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Code oder Name suchen…",
+      "empty": "Kein Lagerplatz gefunden",
+      "noWarehouse": "Ohne Lager"
+    },
     "emDash": "—"
   },
   "ledger": {
@@ -60,7 +65,8 @@
     "reverseConfirmTitle": "Korrektur gegenbuchen?",
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
-    "reverseFailed": "Gegenbuchung konnte nicht gebucht werden"
+    "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
@@ -730,6 +736,26 @@
       "lastMeasurement": "Letzte Messung: {{date}}",
       "noMeasurement": "Noch keine Messung",
       "required": "Pflichtfeld"
+    },
+    "receipt": {
+      "title": "Einlagerungsschein",
+      "sign": "Unterschreiben",
+      "print": "Drucken / PDF",
+      "retry": "Erneut erzeugen",
+      "generating": "Wird erzeugt…",
+      "failed": "Erzeugen fehlgeschlagen",
+      "signed": "Unterschrieben",
+      "frozenToast": "Schein bereits erstellt",
+      "legalMissingLabel": "Hinweis zum Einlagerungsschein",
+      "legalMissing": "Rechtstexte nicht eingerichtet. Bitte Support kontaktieren.",
+      "sheetTitle": "Einlagerungsschein unterschreiben",
+      "save": "Speichern",
+      "signSaved": "Unterschrift gespeichert",
+      "signFailed": "Unterschrift nicht gespeichert",
+      "nameRequired": "Name eingeben",
+      "inkRequired": "Bitte unterschreiben",
+      "cmdPrint": "Einlagerungsschein drucken",
+      "cmdSign": "Einlagerungsschein unterschreiben"
     }
   }
 }

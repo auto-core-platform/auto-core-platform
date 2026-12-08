@@ -58,6 +58,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
@@ -74,6 +75,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_DESTINATION_NOT_TOTE',
   'WORKSHOP_PICK_TOTE_MISMATCH',
   'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
+  'CREDIT_DATE_BEFORE_INVOICE',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
   // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
@@ -171,6 +173,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
+  'EMPLOYEE_NOT_FOUND',
+  'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+  'EMPLOYEE_HAS_WORK_RECORDS',
+  'EMPLOYEE_HAS_HR_RECORDS',
+  'EMPLOYEE_HAS_LINKED_RECORDS',
   'EMPLOYEE_USER_NOT_TENANT_MEMBER',
   'TENANT_MEMBER_SELF_CHANGE_FORBIDDEN',
   'TENANT_MEMBER_OWNER_ONLY',
@@ -230,6 +237,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
   'LEAVE_NO_WORKDAYS',
+  'LEAVE_START_IN_PAST',
+  'LEAVE_BEFORE_HIRE_DATE',
   'LEAVE_OVERLAP',
   'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
@@ -315,6 +324,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
   'BANK_RECONCILIATION_CONFLICT',
+  'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+  'BANK_STATEMENT_ACCOUNT_MISSING',
+  'BANK_STATEMENT_EMPTY',
+  'BANK_STATEMENT_INVALID_ENTRY',
+  'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
@@ -328,6 +343,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_PREVIEW_STALE',
   'EXPORT_PROFILE_DISABLED',
   'EXPORT_PROFILE_NOT_READY',
+  'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+  'EXPORT_RANGE_REVERSED',
   'EXPORT_RANGE_TOO_LARGE',
   'EXPORT_SCOPE_INCOMPLETE',
   'EXPORT_SERIALIZER_UNSUPPORTED',
@@ -715,6 +732,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Employee delete conflicts (AUT-1399): name and number of blocking records.
+  // isActive lets the client offer "deactivate instead" from the server's current state.
+  EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
+  EMPLOYEE_HAS_WORK_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_HAS_HR_RECORDS: ['employeeName', 'count'],
+  EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],
+  // Stale punch (AUT-1380): names the person and the state that is actually current.
+  HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
@@ -733,6 +758,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
+  EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
     'lineId',
     'itemNo',
@@ -773,6 +800,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
@@ -789,6 +817,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.

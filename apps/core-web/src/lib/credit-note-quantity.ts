@@ -1,5 +1,6 @@
 import { can, type Access } from '@/access/access'
 import { parseDecimalInput } from '@/lib/decimal-input'
+import { formatQuantity } from '@/lib/format'
 
 export type CreditQuantityValidation =
   | { key: 'creditNotes.validation.invalidQuantity' }
@@ -26,7 +27,7 @@ export function validateCreditQuantity(
     if (Number.isFinite(remaining) && parsed > remaining) {
       return {
         key: 'creditNotes.validation.exceedsRemaining',
-        params: { remaining: remainingQuantity },
+        params: { remaining: formatQuantity(remaining) },
       }
     }
   }

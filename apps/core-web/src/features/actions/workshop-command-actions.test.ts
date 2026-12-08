@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS } from './entity-action'
-import { createTyrePrepareActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
+import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 
 describe('workshop-command-actions', () => {
   const t = ((key: string) => key) as TFunction<'workshop'>
@@ -125,5 +125,40 @@ describe('tyre prepare actions (AUT-1140)', () => {
       expect(mark.isAllowed(accessForRole(role))).toBe(false)
       expect(unmark.isAllowed(accessForRole(role))).toBe(false)
     }
+  })
+})
+
+describe('createTyreReceiptActions (Cmd+K Einlagerungsschein)', () => {
+  const t = ((key: string) => key) as TFunction<'inventory'>
+  const [print, sign] = createTyreReceiptActions(t)
+  const record = { id: 'set-1', eventId: 'ev-1', frozen: false }
+
+  it('registers print and sign under their own ids', () => {
+    expect(print.id).toBe(ENTITY_ACTION_IDS.workshopTyreReceiptPrint)
+    expect(sign.id).toBe(ENTITY_ACTION_IDS.workshopTyreReceiptSign)
+  })
+
+  it('runs print and sign for the CHECK_IN event of the set', () => {
+    const context = { print: vi.fn(), sign: vi.fn() }
+    print.run(record, context)
+    sign.run(record, context)
+    expect(context.print).toHaveBeenCalledWith('ev-1')
+    expect(context.sign).toHaveBeenCalledWith('ev-1')
+  })
+
+  it('gates generate and sign on tyre.set.check_in and reprint on tyre.set.detail.read', () => {
+    expect(sign.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(sign.isAllowed(accessForRole('TECH'))).toBe(false)
+    expect(sign.isAllowed(accessForRole(null))).toBe(false)
+    expect(print.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(print.isAllowed(accessForRole('TECH'))).toBe(true)
+    expect(print.isAllowed(accessForRole(null))).toBe(false)
+  })
+
+  it('disables both without a CHECK_IN event and sign once the receipt is frozen', () => {
+    expect(print.isEnabled({ ...record, eventId: null })).toBe(false)
+    expect(sign.isEnabled({ ...record, eventId: null })).toBe(false)
+    expect(sign.isEnabled({ ...record, frozen: true })).toBe(false)
+    expect(print.isEnabled({ ...record, frozen: true })).toBe(true)
   })
 })

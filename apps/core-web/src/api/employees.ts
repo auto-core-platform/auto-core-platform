@@ -18,6 +18,7 @@ export type UpdateEmployeePayload = Omit<
   userId?: string | null
   motherLanguageCode?: string | null
 }
+export type EmployeeOpenOrders = components['schemas']['EmployeeOpenOrdersResponseDto']
 export type DeleteEmployeeResponse = components['schemas']['EmployeeDeleteResponseDto']
 
 export type ListEmployeesOptions = {
@@ -31,6 +32,7 @@ export const employeeKeys = {
   all: ['employees'] as const,
   list: (options?: ListEmployeesOptions) => [...employeeKeys.all, 'list', options] as const,
   detail: (id: string) => [...employeeKeys.all, 'detail', id] as const,
+  openOrders: (id: string) => [...employeeKeys.all, 'open-orders', id] as const,
 }
 
 export function useEmployees(options?: ListEmployeesOptions) {
@@ -65,6 +67,19 @@ export function useEmployees(options?: ListEmployeesOptions) {
       );
     },
   });
+}
+
+export function useEmployeeOpenOrders(id: string | null) {
+  return useQuery<EmployeeOpenOrders>({
+    queryKey: employeeKeys.openOrders(id ?? ''),
+    enabled: id !== null,
+    gcTime: 0,
+    queryFn: () =>
+      fetchJsonWithAuth<EmployeeOpenOrders>(
+        `/api/employees/${id}/open-orders`,
+        'Failed to fetch open orders',
+      ),
+  })
 }
 
 export function useCreateEmployee() {
@@ -109,9 +124,12 @@ export function useUpdateEmployee() {
         },
       );
     },
-    onSuccess: (employee) => {
-      queryClient.invalidateQueries({ queryKey: employeeKeys.all })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employee.id) })
+    // Returned so mutateAsync resolves only after the refetch (detail views read the fresh list).
+    onSuccess: async (employee) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: employeeKeys.all }),
+        queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employee.id) }),
+      ])
     },
   });
 }

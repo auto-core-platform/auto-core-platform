@@ -9,6 +9,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { AccountingExportCreateAction } from './AccountingExportCreateAction'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
   ReadinessFilters,
@@ -32,6 +33,12 @@ export default function AccountingExportReadinessPage() {
   const response = readiness.data
   const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
 
+  const exportScope = {
+    legalEntityId: state.legalEntityId,
+    dateFrom: state.period.dateFrom,
+    dateTo: state.period.dateTo,
+  }
+
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
@@ -40,11 +47,14 @@ export default function AccountingExportReadinessPage() {
             {t('accountingExportReadiness.title')}
           </h1>
         </div>
-        <Button variant="outline" asChild>
-          <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
-            {t('actions.openSettings')}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />
+          <Button variant="outline" asChild className="min-h-11">
+            <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
+              {t('actions.openSettings')}
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {state.legalEntitiesError ? (
@@ -61,12 +71,13 @@ export default function AccountingExportReadinessPage() {
             fiscalYearStartMonth={state.fiscalYearStartMonth}
             reason={state.reason}
             documentKind={state.documentKind}
+            periodReversed={state.periodReversed}
             onEntityChange={(id) => {
               state.setSelectedEntityId(id)
               resetToFirstPage()
             }}
             onPeriodChange={(patch) => {
-              state.setPeriod((current) => ({ ...current, ...patch }))
+              state.changePeriod(patch)
               resetToFirstPage()
             }}
             onReasonChange={(next) => {

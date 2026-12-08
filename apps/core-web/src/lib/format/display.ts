@@ -1,9 +1,10 @@
 import { i18n } from '@/lib/i18n/init-i18n'
-import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { DEFAULT_TIME_ZONE, FORMAT_LOCALE } from '@/lib/i18n/constants'
 import {
   formatToPartsInZone,
   formatWithIntlCurrency,
   formatWithIntlDateTime,
+  formatWithIntlDateTimeInLocale,
   formatWithIntlDateTimeInZone,
   formatWithIntlNumber,
 } from './intl-private'
@@ -28,6 +29,16 @@ export function formatNumber(
     return missingPlaceholder()
   }
   return formatWithIntlNumber(parsed, options)
+}
+
+/** API decimal strings ("1.000", "0.250") as de-AT quantity: "1", "0,25". */
+export function formatQuantity(value: number | string | null | undefined): string {
+  return formatNumber(value, { maximumFractionDigits: 3 })
+}
+
+/** Editable quantity input value: de-AT decimal comma, no thousand grouping ("1.000" -> "1", never "1.000" for 1000). */
+export function formatQuantityInput(value: number | string | null | undefined): string {
+  return formatNumber(value, { maximumFractionDigits: 3, useGrouping: false })
 }
 
 export function formatCurrency(
@@ -178,6 +189,16 @@ export function formatDateLabel(isoDate: string, timeZone: string): string {
     month: 'short',
     year: 'numeric',
   })
+}
+
+/** Long weekday date of a calendar ISO date in the UI language, e.g. "Montag, 14. Dezember 2026". */
+export function formatIsoDateLong(isoDate: string, language: string = 'de'): string {
+  const { year, month, day } = parseIsoDateOnly(isoDate)
+  return formatWithIntlDateTimeInLocale(
+    new Date(Date.UTC(year, month - 1, day, 12, 0, 0)),
+    language === 'en' ? 'en-GB' : FORMAT_LOCALE,
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' },
+  )
 }
 
 export function formatMonthYear(date: Date, timeZone: string): string {

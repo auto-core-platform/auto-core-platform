@@ -7,5 +7,7 @@ export type DataTableRowBehaviour<TData extends object> = {
   onRowPrefetch?: (row: TData) => void
   getRowHref?: (row: TData) => string | undefined
   getRowAccessibleName?: (row: TData) => string
+  /** The table renders its own visible actions column; skip the generic trailing "..." menu (right-click stays). */
+  hasOwnActionsColumn?: boolean
   getRowContextActions?: (row: TData) => DataTableRowContextAction<TData>[]
 }

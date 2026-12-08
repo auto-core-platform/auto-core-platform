@@ -1,4 +1,8 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import {
+  seedUiAuditAccountingExport,
+  seedUiAuditAccountingProfile,
+} from './ui-audit-accounting-export.js';
 import { seedUiAuditAdminEmployee } from './ui-audit-admin-employee.js';
 import { seedUiAuditAgent } from './ui-audit-agent.js';
 import { seedUiAuditBank } from './ui-audit-bank.js';
@@ -30,6 +34,8 @@ export async function runUiAuditSeed(
   const ctx = await loadUiAuditSeedContext(app, log);
   // Steps run as the seed admin at site MAIN; steps for GRZ switch the site themselves.
   await runAs(ctx, ctx.sites.main, async () => {
+    // AUT-1312: before any invoice is issued, so frozen allocations come from the RZL profile.
+    await seedUiAuditAccountingProfile(ctx);
     const master = await seedUiAuditMasterData(ctx);
     // Before the workshop step: the backdated KPI invoices take the lowest invoice numbers.
     await seedUiAuditLabor(ctx, master);
@@ -45,6 +51,7 @@ export async function runUiAuditSeed(
     await seedUiAuditAdminEmployee(ctx);
     await seedUiAuditAgent(ctx, master, workshop.orderIds);
     await seedUiAuditVehicles(ctx, master);
+    await seedUiAuditAccountingExport(ctx, master);
     await checkUiAuditMechanicQueue(ctx, master.mechanicEmployeeId);
   });
 }

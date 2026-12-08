@@ -1,3 +1,4 @@
+import { sumCustomerCredit } from './customer-credit.js';
 import {
   Injectable,
   NotFoundException,
@@ -334,6 +335,16 @@ export class ReceivablesService {
       invoiceCount: buckets.reduce((acc, b) => acc + b.invoiceCount, 0),
       nonEurInvoiceCount: nonEur,
       buckets,
+      ...(context.filter.customerId
+        ? {
+            customerCredit: await sumCustomerCredit(
+              this.prisma,
+              context.tenantId,
+              context.filter.customerId,
+              context.filter.siteId ? [context.filter.siteId] : context.siteIds,
+            ),
+          }
+        : {}),
     };
   }
 

@@ -210,10 +210,56 @@ describe('AccountingExportReadinessPage', () => {
     expect(to).toHaveAttribute('type', 'text')
     expect((from as HTMLInputElement).value).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
 
+    fireEvent.change(from, { target: { value: '01.03.2026' } })
     fireEvent.change(to, { target: { value: '31.03.2026' } })
 
     expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
       expect.objectContaining({ dateTo: '2026-03-31' }),
+    )
+  })
+
+  const augustPath = `${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-08-01&dateTo=2026-08-31`
+
+  it('flags a Bis before Von and keeps querying the last valid period', () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(augustPath)
+    const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
+    const createLabel = deFinance.actions.createExport
+    expect(screen.getByRole('link', { name: createLabel })).toBeInTheDocument()
+
+    fireEvent.change(to, { target: { value: '31.07.2026' } })
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
+    expect(to).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('link', { name: createLabel })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: createLabel })).toBeDisabled()
+    expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
+    )
+    expect(screen.getByText('RE-2026-0002')).toBeInTheDocument()
+  })
+
+  it('keeps the last complete period when Bis is cleared and then typed before Von', () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(augustPath)
+    const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
+
+    fireEvent.change(to, { target: { value: '' } })
+    fireEvent.change(to, { target: { value: '31.07.2026' } })
+
+    expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
+    )
+    expect(screen.getByText('RE-2026-0002')).toBeInTheDocument()
+  })
+
+  it('opens a reversed period from the URL with Von up to its month end instead of an empty list', () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-08-01&dateTo=2026-07-31`)
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
+    expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
     )
   })
 
@@ -416,6 +462,21 @@ describe('AccountingExportReadinessPage', () => {
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
 
+  it('AUT-1298: Export erstellen carries entity and period to the export panel', async () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31`,
+    )
+
+    fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.createExport }))
+
+    expect(
+      await screen.findByText(
+        '/settings/finance?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&subtab=accounting-export&preview=1',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
     mockReadiness({
       data: {
@@ -445,6 +506,15 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       await screen.findByText('/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['nothing is exportable', { summary: { ...readinessResponse.summary, exportableCount: 0 } }],
+    ['the profile cannot generate', { exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] } }],
+  ])('AUT-1298: Export erstellen is disabled when %s', (_label, override) => {
+    mockReadiness({ data: { ...readinessResponse, ...override } })
+    renderPage()
+    expect(screen.getByRole('button', { name: deFinance.actions.createExport })).toBeDisabled()
   })
 
   it.each([

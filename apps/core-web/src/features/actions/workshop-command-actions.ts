@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Mic,
   Pencil,
+  PenLine,
   Printer,
   RotateCcw,
   ScanLine,
@@ -15,6 +16,8 @@ import {
 
 import {
   canApplyWorkshopCommand,
+  canGenerateTyreReceipt,
+  canReadTyreReceipt,
   canOpenTyrePrepareList,
   canOpenWorkshopOrder,
   canPrepareTyreSet,
@@ -217,4 +220,49 @@ export function createWorkshopScanLabelAction(
       context.openScanner()
     },
   }
+}
+
+export type TyreReceiptActionRecord = {
+  id: string
+  /** The CHECK_IN event the receipt belongs to; null when the set has none. */
+  eventId: string | null
+  /** The PDF exists: signing is closed. */
+  frozen: boolean
+  /** Generating right now, or the legal texts are missing: same as the disabled page buttons. */
+  blocked?: boolean
+}
+
+export type TyreReceiptActionContext = {
+  print: (eventId: string) => void | Promise<void>
+  sign: (eventId: string) => void
+}
+
+/** Cmd+K on the set detail: the same flows as the receipt buttons (only registered while `tyreStorageReceiptEnabled`). */
+export function createTyreReceiptActions(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreReceiptActionRecord, TyreReceiptActionContext>[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.workshopTyreReceiptPrint,
+      kind: 'run',
+      label: t('tyreStorage.receipt.cmdPrint'),
+      icon: Printer,
+      isAllowed: canReadTyreReceipt,
+      isEnabled: (record) => record.eventId !== null && !record.blocked,
+      run: (record, context) => {
+        if (record.eventId) void context.print(record.eventId)
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workshopTyreReceiptSign,
+      kind: 'dialog',
+      label: t('tyreStorage.receipt.cmdSign'),
+      icon: PenLine,
+      isAllowed: canGenerateTyreReceipt,
+      isEnabled: (record) => record.eventId !== null && !record.frozen && !record.blocked,
+      run: (record, context) => {
+        if (record.eventId) context.sign(record.eventId)
+      },
+    },
+  ]
 }

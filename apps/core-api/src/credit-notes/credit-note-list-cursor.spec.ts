@@ -60,6 +60,19 @@ describe('credit note list cursor helpers', () => {
     });
     expect(
       creditNoteListFilterContext({ search: ' gut ', originalInvoiceId: 'x' }),
-    ).toEqual({ search: 'gut', originalInvoiceId: 'x' });
+    ).toEqual({ search: 'gut', originalInvoiceId: 'x', status: '' });
+  });
+
+  it('WHEN a status is set THEN the where and the cursor hash are bound to it, tenant and site stay', () => {
+    expect(buildCreditNoteListWhere('t1', 's1', { status: 'DRAFT' })).toEqual({
+      tenant_id: 't1',
+      site_id: 's1',
+      status: 'DRAFT',
+    });
+    expect(creditNoteListFilterContext({ status: 'VOID' })).toEqual({
+      search: '',
+      originalInvoiceId: '',
+      status: 'VOID',
+    });
   });
 });

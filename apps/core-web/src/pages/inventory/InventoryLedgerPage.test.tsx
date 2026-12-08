@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -91,20 +91,37 @@ vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: [] }),
 }))
 
-function renderPage() {
+function LocationSearch() {
+  return <span data-testid="location-search">{useLocation().search}</span>
+}
+
+function renderPage(search = '?sku=DEMO-SKU') {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/inventory/item-1/ledger?sku=DEMO-SKU']}>
+      <MemoryRouter initialEntries={[`/inventory/item-1/ledger${search}`]}>
         <Routes>
           <Route path="/inventory/:itemId/ledger" element={<InventoryLedgerPage />} />
         </Routes>
+        <LocationSearch />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
 describe('InventoryLedgerPage', () => {
+  it('opens the receive dialog with the quantity prefilled from a credit-note link', () => {
+    renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+    expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?sku=DEMO-SKU$/)
+  })
+
+  it('keeps the receive dialog closed without the receive parameter', () => {
+    renderPage()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('shows Receive, Adjust, and Edit for admins', () => {
     renderPage()
     expect(screen.getByRole('button', { name: deInventory.actions.receive })).toBeVisible()
@@ -122,5 +139,38 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getAllByText(/Bruch\/Beschädigung/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Heruntergefallen/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction }).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('highlights only the movement named by ?movement= (AUT-1308)', () => {
+    renderPage('?movement=tx-adj')
+    const marked = document.querySelectorAll('[data-highlighted="true"]')
+    // one node per layout: desktop table row and mobile list item
+    expect(marked).toHaveLength(2)
+    marked.forEach((node) => expect(node).toHaveTextContent(/manual-adjustment|Heruntergefallen/))
+  })
+
+  it.each([['?sku=DEMO-SKU', false], ['?movement=unknown', true]])(
+    'highlights nothing for %s and hints only for an unknown movement (AUT-1308)',
+    (search, hint) => {
+      renderPage(search)
+      expect(document.querySelector('[data-highlighted="true"]')).toBeNull()
+      expect(screen.queryByText(deInventory.ledger.movementNotFound) !== null).toBe(hint)
+    },
+  )
+
+  it('scrolls to the highlighted movement once, not on every re-render (AUT-1308)', () => {
+    const scrollIntoView = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scrollIntoView
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original
+    })
+    renderPage('?movement=tx-adj')
+    const callsAfterMount = scrollIntoView.mock.calls.length
+    expect(callsAfterMount).toBeGreaterThanOrEqual(1)
+
+    // Opening the reverse dialog re-renders the ledger card.
+    fireEvent.click(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction })[0])
+    expect(scrollIntoView).toHaveBeenCalledTimes(callsAfterMount)
   })
 })

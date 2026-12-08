@@ -247,7 +247,71 @@ describe('useEmployeeTableActions hook', () => {
       await result.current.handleDelete('emp-2')
     })
 
-    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.toast.deleteBlocked)
+    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.toast.deleteBlocked, undefined)
+  })
+
+  function renderDeleteHook(deleteMutateAsync: ReturnType<typeof vi.fn>, updateMutateAsync = vi.fn()) {
+    return renderHook(() =>
+      useEmployeeTableActions({
+        createMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useCreateEmployee>,
+        updateMutation: { mutateAsync: updateMutateAsync, isPending: false } as unknown as ReturnType<
+          typeof useUpdateEmployee
+        >,
+        deleteMutation: { mutateAsync: deleteMutateAsync, isPending: false } as unknown as ReturnType<
+          typeof useDeleteEmployee
+        >,
+        patchLeaveBalanceMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<
+          typeof usePatchLeaveBalance
+        >,
+        hasHrEditAccess: true,
+        selectedEmployee: null,
+        setSelectedEmployee: vi.fn(),
+        formState: { name: '', role: 'MECHANIC', sortOrder: '0', motherLanguageCode: '', hiredOn: '', annualLeaveDays: '' },
+        setFormState: vi.fn(),
+        onCreateOpenChange: vi.fn(),
+        sheetAllowanceDays: '',
+        sheetAvgMinutes: 480,
+        carryoverMinutes: '0',
+        setCarryoverMinutes: vi.fn(),
+      }),
+    )
+  }
+
+  const workshopOrdersConflict = (isActive: 'true' | 'false') =>
+    Object.assign(new Error('Conflict'), {
+      status: 409,
+      data: { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', employeeName: 'Lukas Hofer', count: '4', isActive },
+    })
+
+  it('names the employee and the count when delete is blocked by workshop orders', async () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict('false')))
+
+    await act(async () => {
+      await result.current.handleDelete('emp-1')
+    })
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Lukas Hofer hat Werkstattaufträge (4) und kann nicht gelöscht werden.',
+      undefined,
+    )
+  })
+
+  it('offers Deaktivieren on the blocked-delete toast while the employee is still active', async () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const updateMutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict('true')), updateMutateAsync)
+
+    await act(async () => {
+      await result.current.handleDelete('emp-1')
+    })
+
+    const options = errorSpy.mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } }
+    expect(options.action.label).toBe(deHr.employees.deactivate)
+    await act(async () => {
+      options.action.onClick()
+    })
+    expect(updateMutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { isActive: false } })
   })
 
   function renderAccountHook(updateMutateAsync: ReturnType<typeof vi.fn>, setSelectedEmployee = vi.fn()) {
@@ -281,6 +345,20 @@ describe('useEmployeeTableActions hook', () => {
       }),
     )
   }
+
+  it('drops the old account e-mail and name when switching to another account', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const setSelectedEmployee = vi.fn()
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleAccountChange('user-b')
+    })
+
+    const updater = setSelectedEmployee.mock.calls[0][0] as (current: Employee | null) => Employee | null
+    const next = updater({ ...dummyEmployee, userId: 'user-a', userEmail: 'a@example.com', userDisplayName: 'A' })
+    expect(next).toMatchObject({ userId: 'user-b', userEmail: null, userDisplayName: null })
+  })
 
   it('links the account and reports success', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({})
@@ -382,6 +460,20 @@ describe('useEmployeeTableActions handleDeactivate', () => {
       options.action.onClick()
     })
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
+  })
+
+  it.each([
+    ['hands open orders to a mechanic', 'emp-2', { isActive: false, reassignOpenOrdersTo: 'emp-2' }],
+    ['clears the assignment', null, { isActive: false, reassignOpenOrdersTo: null }],
+  ])('%s when deactivating', async (_label, reassignTo, data) => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', reassignTo)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data })
   })
 
   it('shows an error toast and no undo when deactivating fails', async () => {

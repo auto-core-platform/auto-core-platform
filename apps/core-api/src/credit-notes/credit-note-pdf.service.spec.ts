@@ -478,3 +478,60 @@ describe('CreditNotePdfService.requestGeneration', () => {
     );
   });
 });
+
+describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
+  const tenantId = 'tenant-1';
+  const creditNoteId = 'credit-note-1';
+
+  function build(role: string) {
+    const prisma = {
+      client: {
+        creditNote: {
+          findFirst: jest.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+      },
+    };
+    const service = new CreditNotePdfService(
+      prisma as unknown as PrismaService,
+      {} as InvoicePdfRenderer,
+      asFake<PdfStorage>({ getPdfStream: jest.fn() }),
+      asFake<CloudTasksService>({ isEnabled: jest.fn().mockReturnValue(false) }),
+      {
+        getTenantId: jest.fn().mockResolvedValue(tenantId),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      } as unknown as TenantContextService,
+    );
+    return { service, prisma };
+  }
+
+  it('generates the PDF right after finalize without the admin gate', async () => {
+    const { service } = build('SALES');
+    const generate = jest.spyOn(service, 'generateNow').mockResolvedValue({
+      creditNoteId,
+      bucket: 'bucket',
+      key: 'credit-notes/credit-note-1.pdf',
+      generatedAt: new Date(),
+    });
+
+    await service.requestGenerationAfterFinalize(creditNoteId);
+
+    expect(generate).toHaveBeenCalledWith(creditNoteId);
+  });
+
+  it('stores the error and does not throw when generation fails', async () => {
+    const { service, prisma } = build('OWNER');
+    jest.spyOn(service, 'generateNow').mockRejectedValue(new Error('render boom'));
+
+    await expect(
+      service.requestGenerationAfterFinalize(creditNoteId),
+    ).resolves.toBeUndefined();
+
+    expect(prisma.client.creditNote.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: creditNoteId, tenant_id: tenantId }),
+        data: expect.objectContaining({ pdf_generation_error: 'render boom' }),
+      }),
+    );
+  });
+});

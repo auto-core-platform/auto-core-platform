@@ -10,6 +10,7 @@ export const SEARCH_RESULT_TYPES = [
   'vehicle_sale',
   'invoice',
   'credit_note',
+  'legacy_open_item',
   'part',
   'labor_operation',
   'vendor',

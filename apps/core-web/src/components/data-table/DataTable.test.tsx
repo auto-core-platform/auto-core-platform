@@ -501,6 +501,35 @@ describe('DataTable Characterization', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
 
+  it('renders a "..." row actions menu in the table that runs the action without opening the row', async () => {
+    const onClick = vi.fn()
+    const onRowClick = vi.fn()
+    render(
+      <DataTable
+        {...defaultProps}
+        rowBehaviour={{ onRowClick, getRowContextActions: () => [{ id: 'row.delete', label: 'Delete', onClick, destructive: true }] }}
+      />,
+    )
+
+    const trigger = screen.getByRole('button', { name: /row actions|Zeilenaktionen/i })
+    expect(trigger).toHaveClass('size-11')
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
+    fireEvent.click(trigger)
+    const item = await screen.findByRole('menuitem', { name: 'Delete' })
+    fireEvent.click(item)
+
+    expect(onClick).toHaveBeenCalledWith({ name: 'Test Item' })
+    expect(onRowClick).not.toHaveBeenCalled()
+  })
+
+  it('renders no row actions column when getRowContextActions is omitted or the row has no actions', () => {
+    const { rerender } = render(<DataTable {...defaultProps} />)
+    expect(screen.queryByRole('button', { name: /row actions|Zeilenaktionen/i })).not.toBeInTheDocument()
+
+    rerender(<DataTable {...defaultProps} rowBehaviour={{ getRowContextActions: () => [] }} />)
+    expect(screen.queryByRole('button', { name: /row actions|Zeilenaktionen/i })).not.toBeInTheDocument()
+  })
+
   it('does not open a context menu when getRowContextActions returns no actions', () => {
     render(
       <DataTable
@@ -875,6 +904,24 @@ describe('DataTable Export CSV', () => {
     expect((await downloadedCsv()).split('\r\n')).toEqual([
       'SKU;Customer;Notes',
       ...Array.from({ length: 10 }, (_, index) => `PART-${index + 1};Customer ${index + 1};Fast mover`),
+    ])
+  })
+
+  it('keeps a hidden column marked alwaysExport in the file but not on screen', async () => {
+    const columns = partColumns.map((column) =>
+      'accessorKey' in column && column.accessorKey === 'warehouse_location'
+        ? { ...column, meta: { label: 'Warehouse location', defaultHidden: true, alwaysExport: true } }
+        : column,
+    )
+    render(<PagedPartHarness rowCount={2} columns={columns} />)
+    expect(screen.queryByText('Bin 1')).not.toBeInTheDocument()
+
+    clickExportCsv()
+
+    expect((await downloadedCsv()).split('\r\n')).toEqual([
+      'SKU;Warehouse location;Customer;Notes',
+      'PART-1;Bin 1;Customer 1;Fast mover',
+      'PART-2;Bin 2;Customer 2;Fast mover',
     ])
   })
 

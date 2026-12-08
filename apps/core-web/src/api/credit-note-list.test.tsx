@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetScopeContextClientForTests, seedValidatedScopeContextForTests } from '@/auth/scope-context-client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { fetchWithAuth } from './client'
-import { isCreditNoteCursorEligible, useCreditNoteListState } from './credit-note-list'
+import { creditNoteStatusFilter } from './credit-note-status-filter'
+import { isCreditNoteCursorEligible, useCreditNoteDraftCount, useCreditNoteListState } from './credit-note-list'
 import { resetCursorRecoveryForTests } from './cursor-recovery'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
@@ -86,5 +87,29 @@ describe('credit note list state (AUT-960)', () => {
     const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
     expect(urls.every((url) => !url.searchParams.has('pagination') && !url.pathname.endsWith('capped-count'))).toBe(true)
     expect(Object.fromEntries(urls[0].searchParams)).toEqual({ page: '1', limit: '10' })
+  })
+
+  it('WHEN filter_status is DRAFT THEN list and capped count both carry the status; unknown values are ignored', async () => {
+    const draft = query({ filters: [{ field: 'status', value: 'DRAFT' }] })
+    expect(creditNoteStatusFilter(draft)).toBe('DRAFT')
+    expect(creditNoteStatusFilter(query({ filters: [{ field: 'status', value: 'BOGUS' }] }))).toBeUndefined()
+
+    const { result } = renderHook(() => useCreditNoteListState(draft), { wrapper: wrapper() })
+
+    await waitFor(() => expect(result.current.notes).toEqual([{ id: 'cn-1' }]))
+    await waitFor(() =>
+      expect(vi.mocked(fetchWithAuth).mock.calls.map(urlOf).some((url) => url.pathname.endsWith('capped-count'))).toBe(true),
+    )
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
+    expect(urls.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true)
+  })
+
+  it('WHEN the draft count is read THEN it asks the scoped capped count for drafts and returns the number', async () => {
+    const { result } = renderHook(() => useCreditNoteDraftCount(), { wrapper: wrapper() })
+
+    await waitFor(() => expect(result.current).toBe(1))
+    const url = urlOf(vi.mocked(fetchWithAuth).mock.calls[0])
+    expect(url.pathname).toBe('/api/credit-notes/capped-count')
+    expect(url.searchParams.get('status')).toBe('DRAFT')
   })
 })

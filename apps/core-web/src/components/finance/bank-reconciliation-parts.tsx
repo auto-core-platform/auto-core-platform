@@ -3,6 +3,7 @@ import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
+  type BankReferencedInvoice,
   type BankSuggestion,
   type BankTransactionAllocation,
   type BankTransactionItem,
@@ -25,9 +26,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
 import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
+import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -170,6 +173,7 @@ export function TransactionListPane({
                 </span>
               </div>
               <PartialSummary tx={tx} className="mt-1 text-xs" />
+              <IgnoredRowSummary tx={tx} />
               <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   {tx.reference_text ? (
@@ -399,7 +403,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
   return (
     <CardHeader className="pb-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <span>{transaction.remitter_name ?? t('bankReconciliation.unknownRemitter')}</span>
@@ -416,7 +420,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           </div>
           <PartialSummary tx={transaction} className="text-sm" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isPartiallyAllocated(transaction) ? (
             <Badge variant="secondary">{t('bankReconciliation.partialBadge')}</Badge>
           ) : transaction.status !== 'UNMATCHED' ? (
@@ -428,9 +432,9 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
         </div>
       </div>
       {transaction.reference_text || transaction.bank_ref ? (
-        <div className="mt-2 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
+        <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
           {transaction.reference_text ? (
-            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground sm:flex-1">
+            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
               <span className="mr-1.5 text-xs text-muted-foreground">
                 {t('bankReconciliation.referenceLabel')}:
               </span>
@@ -584,7 +588,7 @@ function DetailActionFooter({
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 max-sm:scroll-mb-24">
       <ShortcutHints canIgnore={canIgnore} />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {canIgnore ? (
           <IgnoreButton isIgnoring={isIgnoring} disabled={isIgnoring || isConfirming} onIgnore={onIgnore} />
         ) : null}
@@ -778,6 +782,7 @@ export function UndoBankTransactionDialog({
 type DetailPaneProps = {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
+  referencedInvoices: readonly BankReferencedInvoice[]
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -818,7 +823,12 @@ function OpenTransactionPanel({
   isIgnoring,
 }: Omit<
   DetailPaneProps,
-  'transaction' | 'onRequestUndo' | 'onRequestAllocationUndo' | 'canUndoTransaction' | 'isUndoing'
+  | 'transaction'
+  | 'referencedInvoices'
+  | 'onRequestUndo'
+  | 'onRequestAllocationUndo'
+  | 'canUndoTransaction'
+  | 'isUndoing'
 > & {
   referenceText: string | null | undefined
   canIgnore: boolean
@@ -850,8 +860,14 @@ function OpenTransactionPanel({
   )
 }
 
-export function TransactionDetailPane({ transaction, onRequestAllocationUndo, ...pane }: DetailPaneProps) {
+export function TransactionDetailPane({
+  transaction,
+  referencedInvoices,
+  onRequestAllocationUndo,
+  ...pane
+}: DetailPaneProps) {
   if (!transaction) return null
+  const isOpen = isOpenBankTransaction(transaction)
 
   return (
     <Card>
@@ -863,7 +879,9 @@ export function TransactionDetailPane({ transaction, onRequestAllocationUndo, ..
           isUndoing={pane.isUndoing}
           onRequestUndo={onRequestAllocationUndo}
         />
-        {isOpenBankTransaction(transaction) ? (
+        <IgnoredDetailInfo tx={transaction} />
+        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
+        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}

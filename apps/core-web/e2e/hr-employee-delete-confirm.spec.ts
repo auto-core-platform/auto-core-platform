@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockJson } from './helpers/quick-register'
+import { trackFlowErrors } from './helpers/flow-errors'
 
 /**
  * AUT-1397: Mitarbeiter context menu — "Deaktivieren" (with undo) for active employees,
@@ -22,23 +24,38 @@ const employee = (id: string, name: string, isActive: boolean) => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
 
-async function mockEmployees(page: Page, calls: string[], failDelete = false) {
-  const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false)]
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: rows, meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
+async function mockEmployees(
+  page: Page,
+  calls: string[],
+  failDelete = false,
+  conflictBody: unknown = { message: 'Conflict' },
+  openOrders: unknown[] = [],
+) {
+  const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false), employee('e3', 'Mia Mechanikerin', true)]
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })),
   )
-  await page.route(/\/api\/employees\/e[12]$/, async (route) => {
+  await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
+    route.fulfill(json({ count: openOrders.length, orders: openOrders })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+    route.fulfill(json({ data: rows, meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
+  )
+  await page.route(/\/api\/employees\/e[123]$/, async (route) => {
     const request = route.request()
     calls.push(`${request.method()} ${new URL(request.url()).pathname} ${request.postData() ?? ''}`.trim())
     if (request.method() === 'DELETE' && failDelete) {
-      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'Conflict' }) })
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(conflictBody) })
     }
     if (request.method() === 'DELETE') return route.fulfill(json({ id: 'e2', deleted: true }))
     return route.fulfill(json(rows[0]))
   })
 }
 
-// Desktop: right-click a plain cell; the table's own context menu renders its items as buttons.
+// Desktop: right-click the row's last cell (the "..." cell; the click bubbles to the row); the table's own context menu renders its items as buttons.
 // Phone list: the row actions dropdown, whose items are menuitems.
 async function openRowMenu(page: Page, name: string) {
   const row = page.getByRole('row').filter({ hasText: name })
@@ -47,6 +64,26 @@ async function openRowMenu(page: Page, name: string) {
     return
   }
   await page.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: /Zeilenaktionen/ }).click()
+}
+
+// Sonner fades the toast in; wait until it is fully opaque so the screenshot is readable.
+async function settledDeactivatedToast(page: Page) {
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Mitarbeiter deaktiviert' })
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveCSS('opacity', '1')
+  await expect(toast.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
+}
+
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
+  return errors
 }
 
 const menuItem = (page: Page, name: string) =>
@@ -64,9 +101,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await openRowMenu(page, 'Anna Aktiv')
       await expect(menuItem(page, 'Löschen')).toHaveCount(0)
       await menuItem(page, 'Deaktivieren').click()
+      await expect(page.getByTestId('employee-deactivate-dialog')).toContainText('Keine offenen Aufträge.')
+      await testInfo.attach(`employee-deactivate-dialog-empty-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Deaktivieren' }).click()
 
-      await expect(page.getByText('Mitarbeiter deaktiviert')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
+      await settledDeactivatedToast(page)
       expect(calls[0]).toContain('PATCH /api/employees/e1')
       expect(calls[0]).toContain('"isActive":false')
       await testInfo.attach(`employee-deactivated-undo-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -111,5 +150,156 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByText('Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert').first()).toBeVisible()
       await testInfo.attach(`employee-delete-failed-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+
+    for (const [state, text] of [
+      ['inactive', 'Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.'],
+      ['active', 'Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.'],
+    ] as const) {
+      test(`${state} per server, workshop orders (AUT-1399): toast names the person and the count${state === 'active' ? ' and offers Deaktivieren' : ''}`, async ({ page }, testInfo) => {
+        const calls: string[] = []
+        const flowErrors = trackFlowErrors(page)
+        const pageErrors: string[] = []
+        page.on('pageerror', (error) => pageErrors.push(error.message))
+        await mockEmployees(page, calls, true, {
+          code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+          message: 'Cannot delete employee with 4 linked workshop orders',
+          employeeName: 'Ivo Inaktiv',
+          count: '4',
+          isActive: state === 'active' ? 'true' : 'false',
+        })
+        await new AutoCorePage(page, '').navigate('/hr/employees')
+
+        await openRowMenu(page, 'Ivo Inaktiv')
+        await menuItem(page, 'Endgültig löschen').click()
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click()
+
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+        await expect(toast).toBeVisible()
+        await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+        const deactivate = toast.getByRole('button', { name: 'Deaktivieren' })
+        if (state === 'active') {
+          await expect(deactivate).toBeVisible()
+        } else {
+          await expect(deactivate).toHaveCount(0)
+        }
+        await testInfo.attach(`employee-delete-blocked-orders-${state}-${label}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        if (state === 'active') {
+          await deactivate.click()
+          await expect.poll(() => calls.some((c) => c.includes('PATCH /api/employees/e2') && c.includes('"isActive":false'))).toBe(true)
+        }
+        expect(flowErrors.consoleErrors).toEqual([])
+        expect(pageErrors).toEqual([])
+      })
+    }
+  })
+
+  test.describe(`Employee deactivate with open orders ${label}`, () => {
+    test.use({ viewport: { width, height: 812 } })
+    const orders = [
+      { id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' },
+      { id: 'o2', orderNumber: 'A-2', status: 'INTAKE' },
+      { id: 'o3', orderNumber: 'A-3', status: 'INTAKE' },
+      { id: 'o4', orderNumber: 'A-4', status: 'IN_PROGRESS' },
+    ]
+
+    test('dialog lists open orders and hands them to another mechanic', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
+      const calls: string[] = []
+      await mockEmployees(page, calls, false, undefined, orders)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Deaktivieren').click()
+      const dialog = page.getByTestId('employee-deactivate-dialog')
+      await expect(dialog).toContainText('4 offene Aufträge')
+      await expect(dialog).toContainText('In Arbeit')
+      expect(calls).toHaveLength(0)
+      await testInfo.attach(`employee-deactivate-dialog-orders-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'Mia Mechanikerin' }).click()
+      await dialog.getByRole('button', { name: 'Deaktivieren' }).click()
+
+      await settledDeactivatedToast(page)
+      expect(calls[0]).toContain('PATCH /api/employees/e1')
+      expect(calls[0]).toContain('"reassignOpenOrdersTo":"e3"')
+      expect(errors).toEqual([])
+      await testInfo.attach(`employee-deactivated-reassigned-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('cancel leaves the employee active; status badge is not a button', async ({ page }, testInfo) => {
+      const calls: string[] = []
+      await mockEmployees(page, calls, false, undefined, orders)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      await openRowMenu(page, 'Anna Aktiv')
+      await menuItem(page, 'Deaktivieren').click()
+      await page.getByTestId('employee-deactivate-dialog').getByRole('button', { name: 'Abbrechen' }).click()
+      await expect(page.getByTestId('employee-deactivate-dialog')).toHaveCount(0)
+      expect(calls).toHaveLength(0)
+
+      // The status is shown as a badge, not as a switch: no button role, a click sends no PATCH.
+      const rowOrCard = page.getByRole('row').filter({ hasText: 'Anna Aktiv' }).or(
+        page.getByRole('listitem').filter({ hasText: 'Anna Aktiv' }),
+      )
+      const badge = rowOrCard.getByText('Aktiv', { exact: true }).first()
+      await badge.scrollIntoViewIfNeeded()
+      await expect(badge).toBeVisible()
+      await expect(rowOrCard.getByRole('button', { name: 'Aktiv', exact: true })).toHaveCount(0)
+      await testInfo.attach(`employee-deactivate-cancelled-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await badge.click()
+      await expect(page.getByText('Mitarbeiterdetails')).toBeVisible()
+      expect(calls).toHaveLength(0)
+    })
   })
 }
+
+/** AUT-1398: on a touch tablet the table has a visible "..." row menu; right-click stays as a shortcut. */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
+test.describe('Employee row actions de-768-touch', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('tap on "..." opens the menu (44px target) and right-click still works, without browser errors', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await mockEmployees(page, [])
+    // The smoke run has no backend: side requests of the page shell must answer, or they show up as errors.
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+    await mockJson(page, '/api/tenant-members', { data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    const row = page.getByRole('row').filter({ hasText: 'Ivo Inaktiv' })
+    const trigger = row.getByRole('button', { name: /Zeilenaktionen/ })
+    await expect(trigger).toBeVisible()
+    const box = await trigger.boundingBox()
+    expect(box!.width).toBeGreaterThanOrEqual(44)
+    expect(box!.height).toBeGreaterThanOrEqual(44)
+
+    await trigger.tap()
+    await expect(page.getByRole('menuitem', { name: 'Endgültig löschen' })).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('employee-row-actions-menu-de-768-touch', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.keyboard.press('Escape')
+    await row.getByRole('cell').first().click({ button: 'right' })
+    await expect(page.getByRole('button', { name: 'Endgültig löschen', exact: true })).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('employee-row-context-menu-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

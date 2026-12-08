@@ -1,8 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { formatCurrency, formatDate, formatInvoiceNumber, formatIsoDateOnly, formatNumber, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { zonedWallClockToUtc } from '@/lib/format/timezone'
 
 describe('lib/format (de-AT)', () => {
+  it.each([
+    ['1000.000', '1000'],
+    ['0.250', '0,25'],
+  ] as const)('AUT-1338: formatQuantityInput(%j) has no grouping -> %s', (input, expected) => {
+    expect(formatQuantityInput(input)).toBe(expected)
+  })
+
+  it.each([
+    ['1.000', '1'],
+    ['0.250', '0,25'],
+    ['0.750', '0,75'],
+    ['530.5100000000', '530,51'],
+    ['17.5', '17,5'],
+    [null, '—'],
+  ] as const)('AUT-1338: formatQuantity(%j) -> %s', (input, expected) => {
+    expect(formatQuantity(input)).toBe(expected)
+  })
+
   it.each([
     [{ invoice_number: null, draft_number: 'RE-D-1042' }, 'RE-D-1042'],
     [{ invoice_number: 'RE-2026-0001', draft_number: 'RE-D-1042' }, 'RE-2026-0001'],

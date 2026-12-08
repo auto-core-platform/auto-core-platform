@@ -68,6 +68,8 @@ export type AccountingExportCandidate = {
   number: string | null;
   date: string;
   siteId: string;
+  // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
+  inventoryItemId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];

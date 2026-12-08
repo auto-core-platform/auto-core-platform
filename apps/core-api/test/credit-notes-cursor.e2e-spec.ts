@@ -122,6 +122,7 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
       date?: Date;
       reason?: string;
       site_id?: string;
+      status?: 'DRAFT' | 'VOID';
     }>,
   ) {
     await prisma.creditNote.createMany({
@@ -132,6 +133,7 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
         original_invoice_id: invoiceId,
         date: row.date ?? new Date(Date.UTC(2026, 0, 1)),
         reason: row.reason ?? `Reason ${++noteSeq}`,
+        ...(row.status ? { status: row.status } : {}),
         ...(row.createdAt ? { createdAt: row.createdAt } : {}),
       })),
     });
@@ -340,6 +342,28 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
     ).toEqual(['Match here']);
     const counted = await count({ search: 'Match' }).expect(200);
     expect(counted.body).toMatchObject({ count: 1, isCapped: false });
+  });
+
+  it('filters list and count by status, in this site only, and binds the cursor to it', async () => {
+    await seedNotes([
+      { reason: 'S draft 1', status: 'DRAFT' },
+      { reason: 'S draft 2', status: 'DRAFT' },
+      { reason: 'S void', status: 'VOID' },
+      { reason: 'S draft elsewhere', status: 'DRAFT', site_id: otherSiteId },
+    ]);
+    const drafts = await list({ status: 'DRAFT', search: 'S ' }).expect(200);
+    expect(
+      (drafts.body.data as { reason: string }[]).map((row) => row.reason).sort(),
+    ).toEqual(['S draft 1', 'S draft 2']);
+    const counted = await count({ status: 'DRAFT', search: 'S ' }).expect(200);
+    expect(counted.body).toMatchObject({ count: 2, isCapped: false });
+    const voided = await count({ status: 'VOID', search: 'S ' }).expect(200);
+    expect(voided.body).toMatchObject({ count: 1 });
+    await list({ status: 'BOGUS' }).expect(400);
+    const first = await list({ limit: '1', status: 'DRAFT' }).expect(200);
+    const cursor = first.body.meta.nextCursor as string;
+    const otherStatus = await list({ limit: '1', status: 'VOID', cursor }).expect(400);
+    expect(otherStatus.body.code).toBe('LIST_CURSOR_INVALID');
   });
 
   // Regression: a cursor from another filter or sort chain accepted, or offset params mixed into a chain.
