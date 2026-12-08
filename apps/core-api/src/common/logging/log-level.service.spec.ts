@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { LogLevelService, type AppLogLevel } from './log-level.service.js';
 
 describe('LogLevelService', () => {
@@ -113,6 +114,110 @@ describe('LogLevelService', () => {
       const status = service.getStatus();
       expect(status.currentLevel).toBe('log');
       expect(status.override).toBeUndefined();
+    });
+
+    describe('automatic expiry timer', () => {
+      const defaultLevels = ['error', 'warn', 'log', 'fatal'];
+
+      it('reverts the logger at expiresAt without any service call', () => {
+        jest.useFakeTimers();
+        const overrideSpy = jest
+          .spyOn(Logger, 'overrideLogger')
+          .mockImplementation(() => undefined);
+        const logSpy = jest
+          .spyOn(Logger.prototype, 'log')
+          .mockImplementation(() => undefined);
+
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        jest.advanceTimersByTime(10 * 60 * 1000);
+
+        expect(overrideSpy).toHaveBeenLastCalledWith(defaultLevels);
+        expect(logSpy).toHaveBeenCalledWith(
+          expect.stringContaining('log_level_override_expired'),
+        );
+      });
+
+      it('does not revert before expiresAt', () => {
+        jest.useFakeTimers();
+        const overrideSpy = jest
+          .spyOn(Logger, 'overrideLogger')
+          .mockImplementation(() => undefined);
+
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        jest.advanceTimersByTime(10 * 60 * 1000 - 1);
+
+        expect(overrideSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('a new setLogLevel replaces the old timer', () => {
+        jest.useFakeTimers();
+        const overrideSpy = jest
+          .spyOn(Logger, 'overrideLogger')
+          .mockImplementation(() => undefined);
+
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        jest.advanceTimersByTime(5 * 60 * 1000);
+        service.setLogLevel({ level: 'verbose', durationMinutes: 30 });
+        expect(jest.getTimerCount()).toBe(1);
+
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        expect(service.getEffectiveLevel()).toBe('verbose');
+        expect(overrideSpy).toHaveBeenLastCalledWith(
+          LogLevelService.getNestLogLevels('verbose'),
+        );
+      });
+
+      it('resetLogLevel clears the timer', () => {
+        jest.useFakeTimers();
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        service.resetLogLevel();
+        expect(jest.getTimerCount()).toBe(0);
+      });
+
+      it('an old timer does not reset a newer override without duration', () => {
+        jest.useFakeTimers();
+        const overrideSpy = jest
+          .spyOn(Logger, 'overrideLogger')
+          .mockImplementation(() => undefined);
+
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        service.setLogLevel({ level: 'warn' });
+        jest.advanceTimersByTime(60 * 60 * 1000);
+
+        expect(service.getEffectiveLevel()).toBe('warn');
+        expect(overrideSpy).toHaveBeenLastCalledWith(
+          LogLevelService.getNestLogLevels('warn'),
+        );
+      });
+
+      it('starts no timer for an override without duration', () => {
+        jest.useFakeTimers();
+        service.setLogLevel({ level: 'warn' });
+        expect(jest.getTimerCount()).toBe(0);
+      });
+
+      it('unrefs the timer', () => {
+        jest.useFakeTimers();
+        const unref = jest.fn();
+        const realSetTimeout = global.setTimeout;
+        jest
+          .spyOn(global, 'setTimeout')
+          .mockImplementation(((fn: () => void, ms?: number) => {
+            const timer = realSetTimeout(fn, ms);
+            timer.unref = unref as never;
+            return timer;
+          }));
+
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        expect(unref).toHaveBeenCalledTimes(1);
+      });
+
+      it('onModuleDestroy clears the timer', () => {
+        jest.useFakeTimers();
+        service.setLogLevel({ level: 'debug', durationMinutes: 10 });
+        service.onModuleDestroy();
+        expect(jest.getTimerCount()).toBe(0);
+      });
     });
 
     it('resets log level override manually', () => {

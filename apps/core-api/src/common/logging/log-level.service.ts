@@ -1,4 +1,9 @@
-import { Injectable, Logger, type LogLevel } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type LogLevel,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 
 export type AppLogLevel = 'error' | 'warn' | 'log' | 'debug' | 'verbose';
 
@@ -35,10 +40,11 @@ export interface LogLevelStatus {
 }
 
 @Injectable()
-export class LogLevelService {
+export class LogLevelService implements OnModuleDestroy {
   private readonly logger = new Logger(LogLevelService.name);
   private readonly defaultLevel: AppLogLevel;
   private activeOverride: LogLevelOverride | null = null;
+  private expiryTimer: NodeJS.Timeout | null = null;
 
   constructor() {
     this.defaultLevel = LogLevelService.parseLogLevel(process.env.LOG_LEVEL);
@@ -119,6 +125,7 @@ export class LogLevelService {
     updatedAt: string;
   } {
     const previousLevel = this.getEffectiveLevel();
+    this.clearExpiryTimer();
     const now = new Date();
 
     let duration = options.durationMinutes;
@@ -141,6 +148,14 @@ export class LogLevelService {
       updatedBy: options.actorId,
       updatedAt: now,
     };
+
+    if (expiresAt) {
+      this.expiryTimer = setTimeout(
+        () => this.cleanupExpiredOverride(),
+        expiresAt.getTime() - now.getTime(),
+      );
+      this.expiryTimer.unref();
+    }
 
     // Apply to NestJS logger
     Logger.overrideLogger(LogLevelService.getNestLogLevels(options.level));
@@ -166,6 +181,7 @@ export class LogLevelService {
 
   resetLogLevel(actorId?: string): void {
     const previousLevel = this.getEffectiveLevel();
+    this.clearExpiryTimer();
     this.activeOverride = null;
 
     Logger.overrideLogger(LogLevelService.getNestLogLevels(this.defaultLevel));
@@ -187,9 +203,10 @@ export class LogLevelService {
 
     if (
       this.activeOverride.expiresAt &&
-      Date.now() > this.activeOverride.expiresAt.getTime()
+      Date.now() >= this.activeOverride.expiresAt.getTime()
     ) {
       const expiredLevel = this.activeOverride.level;
+      this.clearExpiryTimer();
       this.activeOverride = null;
 
       Logger.overrideLogger(
@@ -203,6 +220,17 @@ export class LogLevelService {
           revertedToDefaultLevel: this.defaultLevel,
         }),
       );
+    }
+  }
+
+  onModuleDestroy(): void {
+    this.clearExpiryTimer();
+  }
+
+  private clearExpiryTimer(): void {
+    if (this.expiryTimer) {
+      clearTimeout(this.expiryTimer);
+      this.expiryTimer = null;
     }
   }
 }
