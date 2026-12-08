@@ -60,6 +60,9 @@ async function mockHr(page: Page, events: Row[], handlers: { onPunch?: (body: Re
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
     route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] })),
   )
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) =>
+    route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })),
+  )
   await page.route(new RegExp(`/api/hr/attendance/${EMPLOYEE_ID}/clock`), (route) =>
     route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_IN', lastEvent: null, todayEvents: [] })),
   )
