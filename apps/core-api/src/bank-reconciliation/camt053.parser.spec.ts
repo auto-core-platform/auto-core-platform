@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseCamt053 } from './camt053.parser.js';
+import {
+  Camt053ContentError,
+  Camt053EmptyError,
+  parseCamt053,
+} from './camt053.parser.js';
 
 const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
@@ -61,6 +65,21 @@ const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
 </Document>`;
 
 describe('parseCamt053', () => {
+  it('reads the statement period from FrToDt and leaves it null when absent', () => {
+    const withPeriod = VALID_CAMT053.replace(
+      '<Id>STMT-2026-001</Id>',
+      '<Id>STMT-2026-001</Id><FrToDt><FrDtTm>2026-11-01T00:00:00</FrDtTm><ToDtTm>2026-11-12T23:59:59</ToDtTm></FrToDt>',
+    );
+    expect(parseCamt053(withPeriod).statements[0]).toMatchObject({
+      periodFrom: '2026-11-01',
+      periodTo: '2026-11-12',
+    });
+    expect(parseCamt053(VALID_CAMT053).statements[0]).toMatchObject({
+      periodFrom: null,
+      periodTo: null,
+    });
+  });
+
   it('parses booked credits and debits, normalizes IBANs, and flags non-EUR credits', () => {
     const result = parseCamt053(VALID_CAMT053);
     expect(result.statements).toHaveLength(1);
@@ -106,6 +125,25 @@ describe('parseCamt053', () => {
         <Ntry><Amt Ccy="EUR">50.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-10</Dt></BookgDt></Ntry>
       </Stmt></BkToCstmrStmt></Document>`;
     expect(() => parseCamt053(missingRefXml)).toThrow(BadRequestException);
+    expect(() => parseCamt053(missingRefXml)).toThrow(Camt053ContentError);
+  });
+
+  it('flags a statement without account IBAN as content error with no entry number', () => {
+    const noIbanXml = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+      <BkToCstmrStmt><Stmt><Id>S1</Id></Stmt></BkToCstmrStmt></Document>`;
+    expect(() => parseCamt053(noIbanXml)).toThrow(Camt053ContentError);
+    try {
+      parseCamt053(noIbanXml);
+    } catch (error) {
+      expect((error as Camt053ContentError).entry).toBeNull();
+    }
+  });
+
+  it('reports whitespace/comment-only files as empty, not as a wrong format', () => {
+    expect(() => parseCamt053('  <!-- nothing -->  ')).toThrow(
+      Camt053EmptyError,
+    );
+    expect(() => parseCamt053('<foo/>')).not.toThrow(Camt053EmptyError);
   });
 
   it('rejects XML with DOCTYPE/ENTITY declarations and non-camt.053 namespaces', () => {

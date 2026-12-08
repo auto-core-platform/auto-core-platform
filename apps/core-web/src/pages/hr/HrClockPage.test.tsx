@@ -24,6 +24,7 @@ const apiMocks = vi.hoisted(() => ({
   usePunchClock: vi.fn(),
   usePunchEmployeeClock: vi.fn(),
   useHrAttendance: vi.fn(),
+  useTeamLeave: vi.fn(),
   useHrEmployeeClock: vi.fn(),
   useEmployees: vi.fn(),
 }))
@@ -36,6 +37,7 @@ vi.mock('@/api/hr', () => ({
   usePunchClock: apiMocks.usePunchClock,
   usePunchEmployeeClock: apiMocks.usePunchEmployeeClock,
   useHrAttendance: apiMocks.useHrAttendance,
+  useTeamLeave: apiMocks.useTeamLeave,
   useHrEmployeeClock: apiMocks.useHrEmployeeClock,
 }))
 
@@ -44,7 +46,7 @@ vi.mock('@/api/employees', () => ({
 }))
 
 vi.mock('sonner', () => ({
-  toast: { error: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock('@/components/data-table/DataTable', () => ({
@@ -148,6 +150,7 @@ function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   apiMocks.usePunchClock.mockReturnValue({ mutate: punchClock, isPending: false })
   apiMocks.usePunchEmployeeClock.mockReturnValue({ mutate: punchEmployeeClock, isPending: false })
   apiMocks.useHrAttendance.mockReturnValue(createQueryResult(todayEvents))
+  apiMocks.useTeamLeave.mockReturnValue(createQueryResult([]))
   apiMocks.useHrEmployeeClock.mockReturnValue(
     createQueryResult({ state: 'CLOCKED_OUT', lastEvent: null, todayEvents: [] }),
   )
@@ -212,11 +215,11 @@ describe('HrClockPage', () => {
     renderPage()
 
     expect(screen.getAllByText('08:05')).toHaveLength(2)
+    expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
     expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-24')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith(
       '2026-08-24',
       '2026-08-24',
-      linkedEmployee.id,
     )
   })
 
@@ -364,7 +367,7 @@ describe('HrClockPage', () => {
 
     renderPage()
 
-    expect(screen.getByText('23:05')).toBeInTheDocument()
+    expect(within(screen.getByTestId('attendance-table')).getByText('23:05')).toBeInTheDocument()
   })
 
   it('uses the self clock mutation with only the event type', () => {
@@ -564,6 +567,65 @@ describe('HrClockPage page states and side effects', () => {
     },
   )
 
+  it.each(['self', 'employee'] as const)(
+    'toasts person and current state for a stale %s punch (AUT-1380)',
+    (kind) => {
+      const conflict = Object.assign(new Error('conflict'), {
+        status: 409,
+        data: {
+          code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+          employeeName: 'Sabine Kern',
+          currentState: 'CLOCKED_IN',
+          since: '2026-12-08T06:12:00.000Z',
+        },
+      })
+      const mocks = setupMocks(kind === 'self' ? 'SALES' : 'ADMIN')
+      const mutate = kind === 'self' ? mocks.punchClock : mocks.punchEmployeeClock
+      mutate.mockImplementation((_payload, options) => options.onError(conflict))
+      renderPage()
+      if (kind === 'employee') {
+        fireEvent.change(screen.getByLabelText(deHr.clock.employee), {
+          target: { value: secondEmployee.id },
+        })
+      }
+
+      fireEvent.click(
+        screen.getByRole('button', { name: kind === 'self' ? punch.pause : punch.clockIn }),
+      )
+
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(/^Sabine Kern: bereits Eingestempelt \(seit \d{2}:\d{2}\)$/),
+      )
+    },
+  )
+
+  it('confirms a self punch with the time (AUT-1381)', () => {
+    const { punchClock } = setupMocks('SALES')
+    punchClock.mockImplementation((_payload, options) =>
+      options.onSuccess({ state: 'PAUSED', event: { type: 'PAUSE', occurredAt: '2026-12-08T11:01:00.000Z' } }),
+    )
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: punch.pause }))
+
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Pause ab \d{2}:\d{2}$/))
+  })
+
+  it('confirms a punch for another employee with their name (AUT-1381)', () => {
+    const { punchEmployeeClock } = setupMocks('ADMIN')
+    punchEmployeeClock.mockImplementation((_payload, options) =>
+      options.onSuccess({ state: 'CLOCKED_IN', event: { type: 'CLOCK_IN', occurredAt: '2026-12-08T11:01:00.000Z' } }),
+    )
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
+    fireEvent.click(screen.getByRole('button', { name: punch.clockIn }))
+
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`^${secondEmployee.name}: Eingestempelt um \\d{2}:\\d{2}$`)),
+    )
+  })
+
   it('toasts the employee punch failure with the employee punch fallback', () => {
     const { punchEmployeeClock } = setupMocks('ADMIN')
     punchEmployeeClock.mockImplementation((_payload, options) => options.onError(serverError))
@@ -607,6 +669,17 @@ describe('HrClockPage page states and side effects', () => {
     renderPage()
     fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
     expect(screen.getByRole('button', { name: punch.clockIn })).toBeDisabled()
+  })
+
+  it('WHEN a manager selects another employee THEN the heading names them and the own timeline is hidden', () => {
+    setupMocks('OWNER')
+    renderPage()
+    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
+
+    expect(screen.getByTestId('attendance-employee-heading')).toHaveTextContent(
+      deHr.clock.attendanceOf.replace('{{name}}', secondEmployee.name),
+    )
+    expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
   })
 
   it('lists active employees only and puts the linked employee first when missing from the list', () => {
@@ -718,15 +791,13 @@ describe('HrClockPage page states and side effects', () => {
     }
   })
 
-  it('reloads attendance for the selected day and employee', () => {
+  it('reloads team attendance and leave for the selected day', () => {
     setupMocks('ADMIN')
     renderPage()
 
     fireEvent.change(screen.getByLabelText(deHr.clock.attendanceDay), { target: { value: '2026-08-20' } })
-    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', linkedEmployee.id)
-
-    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
-    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20', secondEmployee.id)
+    expect(apiMocks.useHrAttendance).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
+    expect(apiMocks.useTeamLeave).toHaveBeenCalledWith('2026-08-20', '2026-08-20')
   })
 
   it('shows only events of the selected employee in the attendance table', () => {
@@ -740,8 +811,9 @@ describe('HrClockPage page states and side effects', () => {
 
     renderPage()
 
-    expect(screen.getByText('10:15')).toBeInTheDocument()
-    expect(screen.queryByText('09:30')).not.toBeInTheDocument()
+    const table = within(screen.getByTestId('attendance-table'))
+    expect(table.getByText('10:15')).toBeInTheDocument()
+    expect(table.queryByText('09:30')).not.toBeInTheDocument()
   })
 
   it('shows an alert and a toast when attendance fails to load', () => {

@@ -38,6 +38,7 @@ export function bankSuggestion(invoiceId: string, invoiceNumber: string, amount:
 type MockOptions = {
   transaction: { id: string } & Record<string, unknown>
   suggestions: unknown[]
+  referencedInvoices?: unknown[]
   onConfirm?: (url: string, body: unknown) => void
   /** Status code for the confirm call; defaults to a fully allocating 200. */
   confirmStatus?: number
@@ -49,12 +50,15 @@ type MockOptions = {
 }
 
 export async function mockBankReconciliationApis(page: Page, options: MockOptions) {
-  const { transaction, suggestions, onConfirm, onUndo } = options
+  const { transaction, suggestions, referencedInvoices = [], onConfirm, onUndo } = options
   const json = (body: unknown, status = 200) => ({
     status,
     contentType: 'application/json',
     body: JSON.stringify(body),
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
     const status = new URL(route.request().url()).searchParams.get('status') ?? 'UNMATCHED'
     const data = options.transactionsFor?.(status) ?? [transaction]
@@ -62,7 +66,7 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
   })
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/suggestions`),
-    (route) => route.fulfill(json({ data: suggestions })),
+    (route) => route.fulfill(json({ data: suggestions, referencedInvoices })),
   )
   await page.route(
     AutoCorePage.apiRouteMatcher(`/api/bank-reconciliation/transactions/${transaction.id}/confirm`),

@@ -1,4 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
+
+/** The XML is well-formed camt.053 but the file contains no statement text at all. */
+export class Camt053EmptyError extends BadRequestException {}
+
+/** A valid camt.053 file whose entry (1-based) or statement lacks required content. */
+export class Camt053ContentError extends BadRequestException {
+  constructor(
+    message: string,
+    readonly entry: number | null,
+  ) {
+    super(message);
+  }
+}
 import { Prisma } from '@prisma/client';
 
 export type ParsedCamt053Entry = {
@@ -17,6 +30,9 @@ export type ParsedCamt053Entry = {
 export type ParsedCamt053Statement = {
   statementId: string | null;
   receivingIban: string;
+  /** Period the statement covers (`FrToDt`), ISO dates; null when the file omits it. */
+  periodFrom: string | null;
+  periodTo: string | null;
   entries: ParsedCamt053Entry[];
 };
 
@@ -191,7 +207,7 @@ function parseXmlDocument(xml: string): XmlNode {
     'processing instruction',
   ).trim();
   if (!cleaned) {
-    throw new BadRequestException('Bank statement XML is empty.');
+    throw new Camt053EmptyError('Bank statement XML is empty.');
   }
 
   const root: XmlNode = { name: '__root__', attrs: {}, children: [], text: '' };
@@ -259,8 +275,9 @@ function parseIsoDateOnly(
     Number.isNaN(parsed.getTime()) ||
     parsed.toISOString().slice(0, 10) !== match[1]
   ) {
-    throw new BadRequestException(
+    throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has an invalid ${field} "${dt}".`,
+      entryIndex + 1,
     );
   }
   return match[1];
@@ -289,8 +306,9 @@ function extractBankRef(
     textOf(child(entry, 'NtryRef'));
   if (ref) return ref;
   if (isCredit) {
-    throw new BadRequestException(
+    throw new Camt053ContentError(
       `Credit entry #${entryIndex + 1} (${bookingDate}, ${amount} ${currency}) is missing a stable bank transaction reference (AcctSvcrRef, TxId, or NtryRef).`,
+      entryIndex + 1,
     );
   }
   return `DBIT-${bookingDate}-${amount}-${currency}-${entryIndex}`;
@@ -336,8 +354,9 @@ function parseEntry(
 
   const cdtDbt = textOf(child(entry, 'CdtDbtInd'))?.toUpperCase();
   if (cdtDbt !== 'CRDT' && cdtDbt !== 'DBIT') {
-    throw new BadRequestException(
+    throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has invalid or missing CdtDbtInd.`,
+      entryIndex + 1,
     );
   }
   const isCredit = cdtDbt === 'CRDT';
@@ -346,8 +365,9 @@ function parseEntry(
   const rawAmt = textOf(amtNode);
   const currency = amtNode?.attrs.Ccy?.trim().toUpperCase();
   if (!rawAmt || !/^\d{1,10}(?:\.\d{1,2})?$/.test(rawAmt) || !currency) {
-    throw new BadRequestException(
+    throw new Camt053ContentError(
       `Entry #${entryIndex + 1} has invalid or missing Amt/Ccy.`,
+      entryIndex + 1,
     );
   }
   const amount = new Prisma.Decimal(rawAmt).toFixed(2);
@@ -358,8 +378,9 @@ function parseEntry(
     'BookgDt',
   );
   if (!bookingDate) {
-    throw new BadRequestException(
+    throw new Camt053ContentError(
       `Entry #${entryIndex + 1} is missing BookgDt.`,
+      entryIndex + 1,
     );
   }
   const valueDate = parseIsoDateOnly(
@@ -393,6 +414,11 @@ function parseEntry(
   };
 }
 
+function isoDatePart(value: string | null): string | null {
+  const date = value?.trim().slice(0, 10) ?? '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+}
+
 export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
   const xml =
     typeof xmlInput === 'string' ? xmlInput : xmlInput.toString('utf8');
@@ -424,8 +450,9 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
   const statements: ParsedCamt053Statement[] = stmtNodes.map((stmt, idx) => {
     const rawIban = pathText(stmt, 'Acct', 'Id', 'IBAN');
     if (!rawIban) {
-      throw new BadRequestException(
+      throw new Camt053ContentError(
         `Statement #${idx + 1} is missing <Acct><Id><IBAN>.`,
+        null,
       );
     }
     const entries = children(stmt, 'Ntry')
@@ -435,6 +462,8 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
     return {
       statementId: textOf(child(stmt, 'Id')),
       receivingIban: normalizeIban(rawIban),
+      periodFrom: isoDatePart(pathText(stmt, 'FrToDt', 'FrDtTm')),
+      periodTo: isoDatePart(pathText(stmt, 'FrToDt', 'ToDtTm')),
       entries,
     };
   });

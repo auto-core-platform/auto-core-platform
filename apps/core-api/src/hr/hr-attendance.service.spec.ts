@@ -257,15 +257,22 @@ describe('HrAttendanceService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('second CLOCK_IN while CLOCKED_IN returns 409 Conflict', async () => {
+    it('second CLOCK_IN while CLOCKED_IN returns 409 with HR_ATTENDANCE_INVALID_TRANSITION and the current state (AUT-1380)', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_IN,
         occurred_at: new Date('2026-08-22T08:00:00Z'),
       });
 
-      await expect(
-        service.punchMe(AttendanceEventType.CLOCK_IN),
-      ).rejects.toBeInstanceOf(ConflictException);
+      const attempt = service.punchMe(AttendanceEventType.CLOCK_IN);
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: {
+          code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+          currentState: 'CLOCKED_IN',
+          since: '2026-08-22T08:00:00.000Z',
+          employeeName: expect.any(String),
+        },
+      });
     });
 
     it('PAUSE from CLOCKED_IN succeeds and returns PAUSED', async () => {
@@ -439,6 +446,31 @@ describe('HrAttendanceService', () => {
           note: 'Forgot to clock out',
         }),
       ).resolves.toMatchObject({ event: { id: 'evt-mgr-1' } });
+    });
+
+    it('answers a stale manager punch without a time with HR_ATTENDANCE_INVALID_TRANSITION (AUT-1380)', async () => {
+      prisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        name: 'Sabine Kern',
+        is_active: true,
+      });
+      windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+
+      await expect(
+        service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+          employeeName: 'Sabine Kern',
+          currentState: 'CLOCKED_IN',
+          since: '2026-08-22T08:00:00.000Z',
+        },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
     });
 
     it('rejects an entry that breaks the sequence with ATTENDANCE_SEQUENCE_INVALID', async () => {

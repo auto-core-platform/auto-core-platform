@@ -6,6 +6,9 @@ import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
 import { DE_FINANCE } from './helpers/de-finance';
 import { deErrorCode } from './helpers/de-errors';
+import { DE_STATUS } from './helpers/de-enums';
+import { trackErrors } from './utils/track-errors';
+import { pageOverflow } from './utils/phone-layout';
 import {
   createMockCreditNote,
   createMockInvoiceCreditContext,
@@ -1321,5 +1324,134 @@ test.describe('Credit notes UI', () => {
     ).toBeVisible();
     await corePage.openRowDetails('CN-2026-0001');
     await expect(page).toHaveURL(`/finance/credit-notes/${creditNote.id}`);
+  });
+
+  const stockInvoice = (catalogItemId: string | null) => ({
+    ...finalizedInvoice,
+    items: finalizedInvoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })),
+  });
+
+  async function openFinalizedCreditNote(page: Page, catalogItemId: string | null) {
+    const problems = watchForErrors(page);
+    await mockShellApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({
+        json: createMockCreditNote({
+          id: CREDIT_NOTE_ID,
+          originalInvoiceId: INVOICE_ID,
+          status: 'FINALIZED',
+          creditNumber: 'CN-2026-0001',
+          pdfGeneratedAt: '2026-09-22T00:00:00.000Z',
+          version: 3,
+        }),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: stockInvoice(catalogItemId) }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
+    return problems;
+  }
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
+    test(`AUT-1350 WHEN a finalized credit note credits a stock item THEN a link to the prefilled stock booking is shown (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+
+      const hint = page.getByTestId('credit-note-stock-return-hint');
+      await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.title);
+      const link = hint.getByRole('link', { name: DE_FINANCE.creditNotes.detail.stockReturn.action });
+      await expect(link).toHaveAttribute('href', '/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await testInfo.attach(`credit-note-stock-return-hint-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test('AUT-1350 WHEN the credited lines are labour or goodwill THEN no stock hint is shown', async ({ page }, testInfo) => {
+    const problems = await openFinalizedCreditNote(page, null);
+
+    await expect(page.getByText('Oil Filter')).toBeVisible();
+    await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
+    await testInfo.attach('credit-note-no-stock-hint-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-1350 WHEN a sales user opens a finalized stock credit note THEN no stock hint is shown', async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-active-role', 'SALES');
+    });
+    await openFinalizedCreditNote(page, 'catalog-item-1');
+
+    await expect(page.getByText('Oil Filter')).toBeVisible();
+    await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
+    await testInfo.attach('credit-note-no-stock-hint-sales-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test.describe('phone cards (AUT-1345)', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    async function mockList(page: Page, notes: ReturnType<typeof createMockCreditNote>[]) {
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/capped-count'), (route) =>
+        route.fulfill({ json: { count: notes.length, isCapped: false } }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) =>
+        route.fulfill({
+          json: {
+            ...createMockListResponse(notes),
+            meta: { nextCursor: null, hasNextPage: false },
+          },
+        }),
+      );
+    }
+
+    test('WHEN /finance/credit-notes is opened at 390px THEN each card shows number, status, amount and reason without overflow', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockList(page, [
+        createMockCreditNote({ id: 'cn-final', status: 'FINALIZED', creditNumber: 'CN-2026-0002', totalGross: '60.00', reason: 'Falsche Menge verrechnet' }),
+        createMockCreditNote({ id: 'cn-draft', status: 'DRAFT', creditNumber: null, totalGross: '120.00', reason: 'Kulanz' }),
+      ]);
+      await page.goto('/finance/credit-notes');
+
+      const finalized = page.locator('[data-table-row="true"]').filter({ hasText: 'CN-2026-0002' });
+      await expect(finalized).toBeVisible();
+      await expect(finalized).toContainText('Falsche Menge verrechnet');
+      await expect(finalized).toContainText('60,00');
+      await expect(finalized.getByText(DE_STATUS.FINALIZED, { exact: true })).toBeVisible();
+
+      const draft = page.locator('[data-table-row="true"]').filter({ hasText: 'Kulanz' });
+      await expect(draft).toContainText('120,00');
+      await expect(draft.getByText(DE_STATUS.DRAFT, { exact: true })).toBeVisible();
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach('credit-notes-phone-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN there are no credit notes THEN the phone shows the empty state without errors', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockList(page, []);
+      await page.goto('/finance/credit-notes');
+
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible();
+      await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach('credit-notes-phone-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+    });
   });
 });

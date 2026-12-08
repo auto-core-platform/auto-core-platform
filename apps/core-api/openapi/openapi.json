@@ -7021,6 +7021,16 @@
               "default": 50,
               "type": "number"
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7060,6 +7070,16 @@
             "description": "Only items past their due date",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -7330,6 +7350,54 @@
         "tags": [
           "bank-reconciliation"
         ]
+      },
+      "get": {
+        "operationId": "BankReconciliationController_listImports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "receiving_iban",
+            "required": false,
+            "in": "query",
+            "description": "Normalized receiving IBAN.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBankStatementImportsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
       }
     },
     "/api/bank-reconciliation/transactions": {
@@ -7342,6 +7410,19 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "description": "Only credits (incoming) or only debits (outgoing, skipped on import).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
             }
           },
           {
@@ -7402,6 +7483,27 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListBankTransactionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/imports/accounts": {
+      "get": {
+        "operationId": "BankReconciliationController_listImportAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankImportAccountsResponseDto"
                 }
               }
             }
@@ -15119,6 +15221,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "default": 25,
               "type": "number"
             }
@@ -31663,6 +31766,11 @@
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
           },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
           "rounding_amount": {
             "type": "string",
             "example": "0.01",
@@ -31896,6 +32004,11 @@
             "type": "string",
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
           },
           "rounding_amount": {
             "type": "string",
@@ -34932,6 +35045,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
             }
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites."
           }
         },
         "required": [
@@ -35904,6 +36022,41 @@
           "reasons"
         ]
       },
+      "BankReferencedInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CREDITED",
+              "CANCELLED",
+              "OTHER_ENTITY",
+              "FOREIGN_CURRENCY",
+              "PAYMENT_PENDING"
+            ]
+          },
+          "creditNoteNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason",
+          "creditNoteNumbers"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -35912,10 +36065,17 @@
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
+          },
+          "referencedInvoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReferencedInvoiceDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "referencedInvoices"
         ]
       },
       "BankCandidateDto": {
@@ -36252,6 +36412,21 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "ignored_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a credit was manually ignored."
+          },
+          "ignored_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Email of the user who ignored the credit."
+          },
+          "ignored_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the credit was ignored (ISO timestamp)."
           }
         },
         "required": [
@@ -36275,7 +36450,10 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
-          "createdAt"
+          "createdAt",
+          "ignored_reason",
+          "ignored_by",
+          "ignored_at"
         ]
       },
       "ListBankTransactionsResponseDto": {
@@ -36294,6 +36472,153 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "BankStatementImportItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "statement_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "uploaded_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "imported_count": {
+            "type": "number"
+          },
+          "duplicate_count": {
+            "type": "number"
+          },
+          "total_entries": {
+            "type": "number"
+          },
+          "booking_from": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-01",
+            "description": "Earliest booking date of the import; null without entries."
+          },
+          "booking_to": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_entity_id",
+          "receiving_iban",
+          "file_name",
+          "statement_id",
+          "uploaded_by",
+          "imported_count",
+          "duplicate_count",
+          "total_entries",
+          "booking_from",
+          "booking_to",
+          "createdAt"
+        ]
+      },
+      "ListBankStatementImportsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankStatementImportItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "BookingPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-05"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "BankImportAccountDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiving_iban": {
+            "type": "string"
+          },
+          "last_import": {
+            "$ref": "#/components/schemas/BankStatementImportItemDto"
+          },
+          "booked_until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-05",
+            "description": "Latest booking date across all imports of the account."
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingPeriodDto"
+            }
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "receiving_iban",
+          "last_import",
+          "booked_until",
+          "gaps"
+        ]
+      },
+      "BankImportAccountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankImportAccountDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "DunningBlockReason": {

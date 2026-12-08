@@ -130,9 +130,35 @@ class BankSuggestionDto {
   reasons!: BankMatchReasonDto[];
 }
 
+export const REFERENCED_INVOICE_REASONS = [
+  'PAID',
+  'CREDITED',
+  'CANCELLED',
+  'OTHER_ENTITY',
+  'FOREIGN_CURRENCY',
+  'PAYMENT_PENDING',
+] as const;
+
+export class BankReferencedInvoiceDto {
+  @ApiProperty({ format: 'uuid' })
+  invoiceId!: string;
+
+  @ApiProperty()
+  invoiceNumber!: string;
+
+  @ApiProperty({ enum: REFERENCED_INVOICE_REASONS })
+  reason!: (typeof REFERENCED_INVOICE_REASONS)[number];
+
+  @ApiProperty({ type: [String] })
+  creditNoteNumbers!: string[];
+}
+
 export class BankSuggestionsDto {
   @ApiProperty({ type: [BankSuggestionDto] })
   data!: BankSuggestionDto[];
+
+  @ApiProperty({ type: [BankReferencedInvoiceDto] })
+  referencedInvoices!: BankReferencedInvoiceDto[];
 }
 
 class BankAllocationDto {
