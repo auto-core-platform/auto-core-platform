@@ -580,6 +580,7 @@
       "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
       "confirm": "Undo",
+      "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
       "allocationUndoLabel": "Undo {{invoiceNumber}}"
     },

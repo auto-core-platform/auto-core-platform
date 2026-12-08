@@ -256,6 +256,9 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
       dismissUndoToast()
       if (entry.allocations && entry.allocations.length > 1) {
         splitAllocationsRef.current.set(entry.transactionId, entry.allocations)
+      } else {
+        // A newer confirmation replaces any earlier split list, so it can never go stale.
+        splitAllocationsRef.current.delete(entry.transactionId)
       }
       lastUndoMetaRef.current = {
         remitterName: entry.remitterName,

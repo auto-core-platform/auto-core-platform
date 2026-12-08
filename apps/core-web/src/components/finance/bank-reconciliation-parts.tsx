@@ -701,6 +701,9 @@ export function UndoBankTransactionDialog({
   const isIgnored = target?.status === 'IGNORED'
   const remitter = target?.remitterName ?? t('finance:bankReconciliation.unknownRemitter')
   const amount = target ? formatCurrency(Number(target.amount)) : ''
+  const splitTotal = target?.allocations
+    ? formatCurrency(target.allocations.reduce((sum, a) => sum + Number(a.amount), 0))
+    : ''
 
   return (
     <AlertDialog open={Boolean(target)} onOpenChange={onOpenChange}>
@@ -714,7 +717,9 @@ export function UndoBankTransactionDialog({
           <AlertDialogDescription>
             {isIgnored
               ? t('finance:bankReconciliation.undoDialog.ignoreMessage', { remitter, amount })
-              : target?.invoiceNumber
+              : target?.allocations
+                ? t('finance:bankReconciliation.undoDialog.splitMessage', { remitter, amount: splitTotal })
+                : target?.invoiceNumber
                 ? t('finance:bankReconciliation.undoDialog.allocationMessage', {
                     remitter,
                     amount,

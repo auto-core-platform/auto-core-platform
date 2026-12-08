@@ -139,7 +139,16 @@ test.describe('Bank reconciliation split across invoices (AUT-1315)', () => {
   })
 
   test('one allocation of the split is undone, the other stays booked', async ({ page }, testInfo) => {
-    const matchedTx = { ...TX, status: 'MATCHED', version: 2, allocated_amount: '251.40', unallocated_amount: '0.00' }
+    const matchedTx = {
+      ...TX,
+      status: 'MATCHED',
+      version: 2,
+      allocated_amount: '251.40',
+      unallocated_amount: '0.00',
+      // The API reports one payment of the newest confirmation here.
+      latest_allocation_amount: '204.00',
+      latest_allocation_invoice_number: 'RE-2026-0006',
+    }
     const partialTx = { ...TX, status: 'MATCHED', version: 3, allocated_amount: '204.00', unallocated_amount: '47.40' }
     const stage = { value: 'open' as 'open' | 'split' | 'partial' }
     const undoBodies: unknown[] = []
@@ -171,12 +180,16 @@ test.describe('Bank reconciliation split across invoices (AUT-1315)', () => {
 
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.locator('[data-undo-allocations] li')).toHaveCount(2)
+    await expect(dialog).toContainText(/zusammen\s+\D*251,40/)
+    await expect(dialog).not.toContainText('Die Zuordnung RE-2026-0006')
     await attach(page, testInfo, 'bank-split-undo-dialog-de-1280')
     await dialog.getByRole('button', { name: 'RE-2026-0008 rückgängig machen' }).click()
 
     await expect(page.getByText(deFinance.bankReconciliation.toast.undone)).toBeVisible()
     expect(undoBodies).toEqual([{ expectedVersion: 2, allocationId: 'pay-8' }])
-    await page.getByRole('tab', { name: deFinance.bankReconciliation.filters.unmatched }).click()
+    const openTab = page.getByRole('tab', { name: deFinance.bankReconciliation.filters.unmatched })
+    await openTab.click()
+    await expect(openTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('[data-partial-summary]').first()).toHaveText(
       /^Zugeordnet\s+\D*204,00\D*· Rest\s+\D*47,40\D*$/,
     )

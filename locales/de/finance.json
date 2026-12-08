@@ -580,6 +580,7 @@
       "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
       "confirm": "Rückgängig machen",
+      "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
       "confirmAll": "Alle rückgängig machen",
       "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
     },
