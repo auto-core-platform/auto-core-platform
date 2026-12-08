@@ -45819,12 +45819,29 @@
           "actionType": {
             "type": "string",
             "example": "workshop_order.mechanic_finding"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "EXPIRED",
+              "EXECUTED",
+              "FAILED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
           "proposalId",
           "traceId",
-          "actionType"
+          "actionType",
+          "status",
+          "createdAt"
         ]
       },
       "RequestPartDto": {

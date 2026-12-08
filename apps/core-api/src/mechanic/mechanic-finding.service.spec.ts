@@ -184,6 +184,7 @@ describe('MechanicFindingService', () => {
         command_id: '51500000-0000-4000-8000-000000000538',
       },
       preview_json: {},
+      createdAt: new Date('2026-12-08T08:41:00.000Z'),
       tenant_id: TENANT_ID,
     });
 
@@ -193,6 +194,35 @@ describe('MechanicFindingService', () => {
 
     expect(result.proposalId).toBe('proposal-existing');
     expect(mockAgentProposals.persistPendingAction).not.toHaveBeenCalled();
+  });
+
+  it('returns the open proposal for the same task and text instead of creating another', async () => {
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
+    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+      id: 'proposal-open',
+      trace_id: '51500000-0000-4000-8000-000000000999',
+      action_type: MECHANIC_FINDING_ACTION_TYPE,
+      status: AgentProposalStatus.PENDING,
+      createdAt: new Date('2026-12-08T08:41:00.000Z'),
+    });
+
+    const result = await service.submitFinding(MECHANIC_ID, TASK_ID, {});
+
+    expect(result).toMatchObject({
+      proposalId: 'proposal-open',
+      status: AgentProposalStatus.PENDING,
+      createdAt: '2026-12-08T08:41:00.000Z',
+    });
+    expect(mockAgentProposals.persistPendingAction).not.toHaveBeenCalled();
+    expect(mockPrisma.agentProposal.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          status: AgentProposalStatus.PENDING,
+        }),
+      }),
+    );
   });
 
   it('rejects duplicate command_id when the stored fingerprint differs', async () => {

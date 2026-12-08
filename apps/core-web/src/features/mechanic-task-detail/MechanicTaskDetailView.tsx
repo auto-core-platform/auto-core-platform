@@ -67,6 +67,7 @@ export function MechanicTaskDetailView({
     taskId: task.taskId,
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
+    notesValue: diagnostics.notesValue,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
@@ -132,6 +133,7 @@ export function MechanicTaskDetailView({
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
         canSubmitFinding={submitFinding.canSubmitFinding}
         submitFindingPending={submitFinding.submitFindingPending}
+        sentFinding={submitFinding.sentFinding}
         onSubmitFinding={() => void submitFinding.submitFinding()}
       />
 

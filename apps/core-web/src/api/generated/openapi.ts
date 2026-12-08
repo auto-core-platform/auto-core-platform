@@ -13670,6 +13670,10 @@ export interface components {
             traceId: string;
             /** @example workshop_order.mechanic_finding */
             actionType: string;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
+            /** Format: date-time */
+            createdAt: string;
         };
         RequestPartDto: {
             /** @description SKU / part number */

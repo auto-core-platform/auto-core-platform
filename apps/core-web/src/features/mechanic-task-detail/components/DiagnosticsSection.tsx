@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { Button } from '@/components/ui/button'
 import type { SaveState, VoiceNoteState } from '../types'
 import { SaveStateIndicator } from './SaveStateIndicator'
@@ -20,6 +22,7 @@ type DiagnosticsSectionProps = {
   onDiscardVoiceDraft: () => void
   canSubmitFinding?: boolean
   submitFindingPending?: boolean
+  sentFinding?: { sentAt: string; status: string; isAddition: boolean } | null
   onSubmitFinding?: () => void
 }
 
@@ -38,6 +41,7 @@ export function DiagnosticsSection({
   onDiscardVoiceDraft,
   canSubmitFinding = false,
   submitFindingPending = false,
+  sentFinding = null,
   onSubmitFinding,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
@@ -71,7 +75,17 @@ export function DiagnosticsSection({
           disabled={disabled}
         />
         {onSubmitFinding && (
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+            {sentFinding && (
+              <p className="text-sm text-muted-foreground" role="status">
+                {t('mechanic.taskDetail.finding.sentAt', {
+                  time: formatTimeInZone(sentFinding.sentAt, DEFAULT_TIME_ZONE) ?? '',
+                })}{' – '}
+                {t(`mechanic.taskDetail.finding.status.${sentFinding.status}`, {
+                  defaultValue: t('mechanic.taskDetail.finding.status.PENDING'),
+                })}
+              </p>
+            )}
             <Button
               type="button"
               className="min-h-11"
@@ -80,7 +94,9 @@ export function DiagnosticsSection({
             >
               {submitFindingPending
                 ? t('mechanic.taskDetail.diagnostics.sending')
-                : t('mechanic.taskDetail.diagnostics.sendFinding')}
+                : sentFinding
+                  ? t('mechanic.taskDetail.diagnostics.sendAddition')
+                  : t('mechanic.taskDetail.diagnostics.sendFinding')}
             </Button>
           </div>
         )}

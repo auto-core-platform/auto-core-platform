@@ -395,6 +395,8 @@ describe('MechanicTaskDetailPage', () => {
         proposalId: 'proposal-538',
         traceId: 'trace-538',
         actionType: 'workshop_order.mechanic_finding',
+        status: 'PENDING',
+        createdAt: '2026-12-08T07:41:00.000Z',
       })
       setupDefaultMocks(
         makeTask({
@@ -423,7 +425,11 @@ describe('MechanicTaskDetailPage', () => {
         taskId: TASK_ID,
         payload: { command_id: expect.any(String) },
       })
-      expect(toast.success).toHaveBeenCalledWith('Finding sent to the service advisor')
+      expect(toast.success).toHaveBeenCalledWith('Finding sent to advisor')
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Finding sent at 08:41 – waiting for advisor',
+      )
+      expect(screen.getByRole('button', { name: /send addition/i })).toBeDisabled()
     })
 
     it('keeps submit disabled when diagnostic notes are empty', () => {

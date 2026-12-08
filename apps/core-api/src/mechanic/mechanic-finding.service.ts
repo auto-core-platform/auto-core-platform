@@ -28,6 +28,24 @@ type FindingMediaRef = {
   caption: string | null;
 };
 
+type ProposalRow = {
+  id: string;
+  trace_id: string;
+  action_type: string;
+  status: AgentProposalStatus;
+  createdAt: Date;
+};
+
+function toResponse(row: ProposalRow): SubmitMechanicFindingResponseDto {
+  return {
+    proposalId: row.id,
+    traceId: row.trace_id,
+    actionType: row.action_type,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
 function isUniqueConstraintError(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -145,15 +163,15 @@ export class MechanicFindingService {
       ? fingerprintMcpWriteArgs(MECHANIC_FINDING_ACTION_TYPE, payload)
       : null;
 
-    if (dto.command_id) {
-      const replay = await this.findIdempotentProposal(
-        tenantId,
-        dto.command_id,
-        argsFingerprint,
-      );
-      if (replay) {
-        return replay;
-      }
+    const existing = await this.findExistingFinding(
+      tenantId,
+      taskId,
+      payload.finding.text_sha256,
+      dto.command_id,
+      argsFingerprint,
+    );
+    if (existing) {
+      return existing;
     }
 
     const preview = {
@@ -186,11 +204,13 @@ export class MechanicFindingService {
         created_by_agent: 'mechanic_tablet',
       });
 
-      return {
-        proposalId: created.id,
-        traceId: created.trace_id,
-        actionType: MECHANIC_FINDING_ACTION_TYPE,
-      };
+      return toResponse({
+        id: created.id,
+        trace_id: created.trace_id,
+        action_type: MECHANIC_FINDING_ACTION_TYPE,
+        status: created.status,
+        createdAt: new Date(),
+      });
     } catch (error) {
       if (dto.command_id && isUniqueConstraintError(error)) {
         const replay = await this.findIdempotentProposal(
@@ -250,11 +270,49 @@ export class MechanicFindingService {
       );
     }
 
-    return {
-      proposalId: existing.id,
-      traceId: existing.trace_id,
-      actionType: existing.action_type,
-    };
+    return toResponse(existing);
+  }
+
+  private async findExistingFinding(
+    tenantId: string,
+    taskId: string,
+    textSha256: string,
+    commandId: string | undefined,
+    argsFingerprint: string | null,
+  ): Promise<SubmitMechanicFindingResponseDto | null> {
+    const replay = commandId
+      ? await this.findIdempotentProposal(tenantId, commandId, argsFingerprint)
+      : null;
+    if (replay) {
+      return replay;
+    }
+    const open = await this.findOpenDuplicate(tenantId, taskId, textSha256);
+    return open ? toResponse(open) : null;
+  }
+
+  /** Same finding text for the same task while a proposal is still open: reuse it. */
+  private async findOpenDuplicate(
+    tenantId: string,
+    taskId: string,
+    textSha256: string,
+  ): Promise<ProposalRow | null> {
+    return this.prisma.agentProposal.findFirst({
+      where: {
+        tenant_id: tenantId,
+        action_type: MECHANIC_FINDING_ACTION_TYPE,
+        status: AgentProposalStatus.PENDING,
+        AND: [
+          { payload_json: { path: ['workshop_task_id'], equals: taskId } },
+          {
+            payload_json: {
+              path: ['finding', 'text_sha256'],
+              equals: textSha256,
+            },
+          },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   private async resolveFindingText(

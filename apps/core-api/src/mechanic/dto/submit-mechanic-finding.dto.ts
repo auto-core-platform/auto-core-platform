@@ -1,3 +1,4 @@
+import { AgentProposalStatus } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -59,4 +60,10 @@ export class SubmitMechanicFindingResponseDto {
 
   @ApiProperty({ example: 'workshop_order.mechanic_finding' })
   actionType!: string;
+
+  @ApiProperty({ enum: AgentProposalStatus })
+  status!: AgentProposalStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
 }

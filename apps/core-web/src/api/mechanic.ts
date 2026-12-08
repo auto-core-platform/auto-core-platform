@@ -395,6 +395,8 @@ export type SubmitMechanicFindingResponse = {
   proposalId: string;
   traceId: string;
   actionType: string;
+  status: string;
+  createdAt: string;
 };
 
 export function useSubmitMechanicFinding() {
