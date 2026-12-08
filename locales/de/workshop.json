@@ -248,6 +248,7 @@
       "bay": "Hebebühne: {{name}}",
       "scheduled": "Geplant: {{date}}",
       "scanLabel": "Etikett scannen",
+      "leaveLink": "Mein Urlaub",
       "parts": {
         "none": "Keine Teile",
         "ready": "Teile bereit",

@@ -248,6 +248,7 @@
       "bay": "Bay: {{name}}",
       "scheduled": "Scheduled: {{date}}",
       "scanLabel": "Scan label",
+      "leaveLink": "My leave",
       "parts": {
         "none": "No parts",
         "ready": "Parts ready",
