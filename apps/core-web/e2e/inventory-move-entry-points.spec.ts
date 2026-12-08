@@ -23,8 +23,9 @@ async function mockBackend(page: Page, role: string, moveBodies: unknown[], coun
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
     route.fulfill({
       json: [
-        { id: 'bin-a', name: 'Fach 01', code: 'A01', type: 'bin' },
-        { id: 'bin-b', name: 'Fach 02', code: 'A02', type: 'bin' },
+        { id: 'wh-1', name: 'Hauptlager', code: 'W1', type: 'warehouse', parent_id: null },
+        { id: 'bin-a', name: 'Fach 01', code: 'A01', type: 'bin', parent_id: 'wh-1' },
+        { id: 'bin-b', name: 'Fach 02', code: 'A02', type: 'bin', parent_id: 'wh-1' },
       ],
     }),
   );
@@ -44,7 +45,11 @@ async function mockBackend(page: Page, role: string, moveBodies: unknown[], coun
         : [],
     });
   });
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) =>
+    route.fulfill({
+      json: [{ location_id: 'bin-a', location_code: 'A01', location_name: 'Fach 01', quantity_on_hand: 5, quantity_reserved: 0, last_movement_at: null }],
+    }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/move`), async (route) => {
     moveBodies.push(route.request().postDataJSON());
     await route.fulfill({ status: 201, json: { movementGroupId: 'g1', quantity: '1' } });
@@ -55,9 +60,9 @@ async function fillAndSubmit(page: Page) {
   const dialog = page.getByRole('dialog', { name: move.title });
   await expect(dialog).toBeVisible();
   await page.getByRole('combobox', { name: move.from }).click();
-  await page.getByRole('option', { name: 'Fach 01' }).click();
+  await page.getByRole('option', { name: /A01 — Fach 01/ }).click();
   await page.getByRole('combobox', { name: move.to }).click();
-  await page.getByRole('option', { name: 'Fach 02' }).click();
+  await page.getByRole('option', { name: /A02 — Fach 02/ }).click();
   await dialog.getByLabel(move.quantity).fill('1');
   await dialog.getByRole('button', { name: move.submit }).click();
   await expect(page.getByText(move.success)).toBeVisible();
