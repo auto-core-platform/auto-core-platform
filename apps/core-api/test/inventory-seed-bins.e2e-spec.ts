@@ -28,6 +28,7 @@ describe('Demo seed books stock on bins (AUT-1286, e2e)', () => {
   let showroomBinId: string;
   let tireBinId: string;
   let partCId: string;
+  let seed: () => Promise<unknown>;
 
   const tenantPrisma = () => createTenantAwarePrisma(prisma, tenant.tenantId);
 
@@ -85,7 +86,7 @@ describe('Demo seed books stock on bins (AUT-1286, e2e)', () => {
       },
     });
     brands[0].id = brand.id;
-    const seed = () =>
+    seed = () =>
       seedInventory(
         tenantPrisma(),
         foundation,
@@ -150,6 +151,55 @@ describe('Demo seed books stock on bins (AUT-1286, e2e)', () => {
       where: { catalog_item_id: partCId, location_id: showroomBinId },
     });
     expect(Number(source.quantity_on_hand)).toBe(25);
+  });
+
+  it('moves stock a pre-AUT-1286 seed left on a warehouse to its default bin on a re-run', async () => {
+    const warehouseId = await locationId('WH-VIE-01');
+    const item = await tenantPrisma().catalogItem.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, sku: 'BP-1008-BOS' },
+    });
+    const binStock = await tenantPrisma().inventoryStock.findFirst({
+      where: { catalog_item_id: item.id, location_id: showroomBinId },
+    });
+    expect(binStock).toBeNull();
+    await tenantPrisma().inventoryStock.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        catalog_item_id: item.id,
+        location_id: warehouseId,
+        quantity_on_hand: 3,
+        quantity_reserved: 2,
+      },
+    });
+    await tenantPrisma().inventoryTransaction.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        item_id: item.id,
+        location_id: warehouseId,
+        quantity: 3,
+        type: 'INITIAL_BALANCE',
+        reference_id: 'SEED_SCRIPT',
+      },
+    });
+
+    await seed();
+
+    const onWarehouse = await tenantPrisma().inventoryStock.count({
+      where: { location_id: warehouseId },
+    });
+    expect(onWarehouse).toBe(0);
+    const moved = await tenantPrisma().inventoryStock.findFirstOrThrow({
+      where: { catalog_item_id: item.id, location_id: showroomBinId },
+    });
+    expect(Number(moved.quantity_on_hand)).toBe(3);
+    expect(Number(moved.quantity_reserved)).toBe(0);
+    const net = await tenantPrisma().inventoryTransaction.aggregate({
+      where: { item_id: item.id, location_id: warehouseId },
+      _sum: { quantity: true },
+    });
+    expect(Number(net._sum.quantity)).toBe(0);
   });
 
   it('moves seeded stock to another bin with matching ledger rows', async () => {

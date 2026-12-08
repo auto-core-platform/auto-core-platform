@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { LocationType, TransactionType } from '@prisma/client';
 import { seedFixedStagingTotes } from '../seed-staging-totes.js';
 import type {
@@ -295,8 +296,9 @@ export async function seedInventory(
 }
 
 /**
- * Older seeds booked part stock directly on the warehouses. Moves those seed ledger rows and part stock rows
- * onto the warehouse's default bin so a re-run neither duplicates nor leaves stock on a warehouse.
+ * Older seeds booked part stock directly on the warehouses. The ledger is immutable, so each such stock row is
+ * moved to the warehouse's default bin with a TRANSFER_OUT/TRANSFER_IN pair and its stock row is re-pointed
+ * (reserved reset to 0: the old seed reserved quantity without a reservation row). A re-run finds nothing left.
  */
 async function moveLegacyWarehouseStockToBins(
   prisma: SeedPrismaClient,
@@ -305,21 +307,43 @@ async function moveLegacyWarehouseStockToBins(
   pairs: Array<{ warehouseId: string; binId: string }>,
 ): Promise<void> {
   for (const { warehouseId, binId } of pairs) {
-    await prisma.inventoryTransaction.updateMany({
-      where: {
-        tenant_id: tenantId,
-        reference_id: 'SEED_SCRIPT',
-        location_id: warehouseId,
-      },
-      data: { location_id: binId },
-    });
-    await prisma.inventoryStock.updateMany({
+    const rows = await prisma.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,
         location_id: warehouseId,
         catalog_item_id: { in: itemIds },
       },
-      data: { location_id: binId, quantity_reserved: 0 },
     });
+    for (const row of rows) {
+      const quantity = Number(row.quantity_on_hand);
+      const movementGroupId = randomUUID();
+      const base = {
+        tenant_id: tenantId,
+        site_id: row.site_id,
+        item_id: row.catalog_item_id,
+        reference_id: 'SEED_SCRIPT_REBIN',
+        movement_group_id: movementGroupId,
+      };
+      await prisma.inventoryTransaction.createMany({
+        data: [
+          {
+            ...base,
+            location_id: warehouseId,
+            quantity: -quantity,
+            type: TransactionType.TRANSFER_OUT,
+          },
+          {
+            ...base,
+            location_id: binId,
+            quantity,
+            type: TransactionType.TRANSFER_IN,
+          },
+        ],
+      });
+      await prisma.inventoryStock.update({
+        where: { id: row.id },
+        data: { location_id: binId, quantity_reserved: 0 },
+      });
+    }
   }
 }

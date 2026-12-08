@@ -23,6 +23,8 @@ describe('seedInventory', () => {
     },
     inventoryStock: {
       createMany: jest.fn().mockResolvedValue({ count: 10 }),
+      findMany: jest.fn().mockResolvedValue([]),
+      update: jest.fn().mockResolvedValue({}),
     },
   });
 
@@ -137,37 +139,44 @@ describe('seedInventory', () => {
     expect(run1Stock).toEqual(run2Stock);
   });
 
-  it('on a re-run books nothing new and moves legacy warehouse stock to the default bins', async () => {
+  it('on a re-run books nothing new and re-bins legacy warehouse stock with a ledger transfer', async () => {
     const mockPrisma: any = createMockPrisma();
-    mockPrisma.inventoryTransaction.updateMany = jest
-      .fn()
-      .mockResolvedValue({});
-    mockPrisma.inventoryStock.updateMany = jest.fn().mockResolvedValue({});
     mockPrisma.inventoryTransaction.findFirst.mockResolvedValueOnce({
       id: 'existing-tx',
     });
+    mockPrisma.inventoryStock.findMany.mockImplementation(
+      async ({ where }: any) =>
+        where.location_id === 'loc-WH-VIE-01'
+          ? [
+              {
+                id: 'stock-1',
+                site_id: 'site-main',
+                catalog_item_id: 'part-x',
+                quantity_on_hand: 3,
+              },
+            ]
+          : [],
+    );
 
     await seedInventory(mockPrisma, foundation, finance, brands as any);
 
-    expect(mockPrisma.inventoryTransaction.createMany).not.toHaveBeenCalled();
     expect(mockPrisma.inventoryStock.createMany).not.toHaveBeenCalled();
-    const moves = mockPrisma.inventoryStock.updateMany.mock.calls.map(
-      (call: any) => [call[0].where.location_id, call[0].data.location_id],
-    );
-    expect(moves).toEqual([
-      ['loc-WH-VIE-01', 'loc-WH-VIE-01-BIN-01'],
-      ['loc-WH-TIRE-01', 'loc-WH-TIRE-01-BIN-01'],
-      ['loc-WH-GRZ-01', 'loc-WH-GRZ-01-BIN-01'],
-    ]);
+    const ledgerCalls = mockPrisma.inventoryTransaction.createMany.mock.calls;
+    expect(ledgerCalls).toHaveLength(1);
     expect(
-      mockPrisma.inventoryTransaction.updateMany.mock.calls.map(
-        (call: any) => call[0].data.location_id,
-      ),
+      ledgerCalls[0][0].data.map((r: any) => [
+        r.location_id,
+        r.quantity,
+        r.type,
+      ]),
     ).toEqual([
-      'loc-WH-VIE-01-BIN-01',
-      'loc-WH-TIRE-01-BIN-01',
-      'loc-WH-GRZ-01-BIN-01',
+      ['loc-WH-VIE-01', -3, 'TRANSFER_OUT'],
+      ['loc-WH-VIE-01-BIN-01', 3, 'TRANSFER_IN'],
     ]);
+    expect(mockPrisma.inventoryStock.update).toHaveBeenCalledWith({
+      where: { id: 'stock-1' },
+      data: { location_id: 'loc-WH-VIE-01-BIN-01', quantity_reserved: 0 },
+    });
   });
 
   it('seeds no reserved quantity without a reservation row behind it', async () => {
