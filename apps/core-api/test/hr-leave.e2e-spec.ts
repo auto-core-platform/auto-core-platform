@@ -39,6 +39,11 @@ function firstMondayOfYear(year: number): string {
   return addDays(jan1, (8 - weekday) % 7);
 }
 
+/** Day offset before the seeded hire date (1 Jan of the fixture year). */
+function dayBeforeHire(offsetDays: number): string {
+  return new Date(Date.UTC(2026, 0, 1 - offsetDays)).toISOString().slice(0, 10);
+}
+
 describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
   // Bookings start on the first Monday of next year: the self-cancel guard rejects leave whose start
   // is already past, and that date is always ahead of today. Every window below stays inside that
@@ -470,13 +475,13 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .set('Authorization', `Bearer ${ownerAuthToken}`)
         .send({
           employeeId: deskEmployeeId,
-          startOn: '2025-12-29',
-          endOn: '2025-12-30',
+          startOn: dayBeforeHire(3),
+          endOn: dayBeforeHire(2),
         })
         .expect(400);
 
       expect(res.body.code).toBe('LEAVE_BEFORE_HIRE_DATE');
-      expect(res.body.params).toEqual({ hiredOn: '2026-01-01' });
+      expect(res.body.hiredOn).toBe(dayBeforeHire(0));
     });
 
     it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {
