@@ -2,13 +2,19 @@ import { useTranslation } from 'react-i18next'
 
 import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatNumber } from '@/lib/format'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
-  return <StatusBadge status={item.status} />
+  return (
+    <div className="flex flex-col items-start">
+      <StatusBadge status={item.status} />
+      <SupersededByLink item={item} />
+    </div>
+  )
 }
 
 /** Pending rows show the entered name and a pending icon, never the article number. */
@@ -33,14 +39,23 @@ export function InventoryPartCell({ item }: { item: InventoryItem }) {
 export function InventoryDescriptionCell({
   item,
   onDismiss,
+  onEdit,
 }: {
   item: InventoryItem
   onDismiss: (localId: string) => void
+  onEdit: (localId: string) => void
 }) {
+  const { t } = useTranslation('inventory')
   if (!isDataTablePendingRow(item)) return <span className="text-foreground">{item.name}</span>
   const failure = (item as PendingCreateRow<InventoryItem>).pendingFailure
   if (!failure) return null
-  return <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(item.id)} />
+  return (
+    <InteractionErrorMarker
+      message={failure}
+      action={{ label: t('addItemDialog.editAgain'), onClick: () => onEdit(item.id) }}
+      onDismiss={() => onDismiss(item.id)}
+    />
+  )
 }
 
 export function InventoryLocationCell({ item }: { item: InventoryItem }) {

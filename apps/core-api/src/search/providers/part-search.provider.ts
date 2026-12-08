@@ -1,4 +1,5 @@
 import { LocationType, type Prisma } from '@prisma/client';
+import { normalizeIdentifier } from '../../common/utils/identifier-search.util.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
@@ -38,8 +39,13 @@ function matchWhere(
 ): Prisma.CatalogItemWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
   if (!NAME_OR_SKU_KINDS.has(query.kind)) return null;
+  const normalized = normalizeIdentifier(query.text);
   return {
-    OR: [{ sku: tierFilter(tier, query.text) }, nameWhere(query, tier)],
+    OR: [
+      { sku: tierFilter(tier, query.text) },
+      ...(normalized ? [{ sku_search: tierFilter(tier, normalized) }] : []),
+      nameWhere(query, tier),
+    ],
   };
 }
 

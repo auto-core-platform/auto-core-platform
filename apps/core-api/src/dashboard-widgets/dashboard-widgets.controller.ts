@@ -1,0 +1,79 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
+import {
+  CreateDashboardWidgetDto,
+  DashboardWidgetDto,
+  DashboardWidgetsListResponseDto,
+  ImportDashboardWidgetsDto,
+  ImportDashboardWidgetsResponseDto,
+  SwapDashboardWidgetsDto,
+  UpdateDashboardWidgetDto,
+} from './dto/dashboard-widgets.dto.js';
+import { DashboardWidgetsService } from './dashboard-widgets.service.js';
+
+@ApiTags('dashboard-widgets')
+@Controller('dashboard-widgets')
+@MechanicAccessible()
+export class DashboardWidgetsController {
+  constructor(private readonly widgetsService: DashboardWidgetsService) {}
+
+  @Get()
+  @ApiOkResponse({ type: DashboardWidgetsListResponseDto })
+  list(): Promise<DashboardWidgetsListResponseDto> {
+    return this.widgetsService.list();
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImportDashboardWidgetsResponseDto })
+  importWidgets(
+    @Body() dto: ImportDashboardWidgetsDto,
+  ): Promise<ImportDashboardWidgetsResponseDto> {
+    return this.widgetsService.importWidgets(dto);
+  }
+
+  @Post()
+  @ApiCreatedResponse({ type: DashboardWidgetDto })
+  create(@Body() dto: CreateDashboardWidgetDto): Promise<DashboardWidgetDto> {
+    return this.widgetsService.create(dto);
+  }
+
+  @Post('swap')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  swap(@Body() dto: SwapDashboardWidgetsDto): Promise<void> {
+    return this.widgetsService.swap(dto);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: DashboardWidgetDto })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateDashboardWidgetDto,
+  ): Promise<DashboardWidgetDto> {
+    return this.widgetsService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    return this.widgetsService.remove(id);
+  }
+}
