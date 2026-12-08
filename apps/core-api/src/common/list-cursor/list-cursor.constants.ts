@@ -19,6 +19,7 @@ export const LIST_CURSOR_ENDPOINT = {
   customers: 'customers',
   vehicles: 'vehicles',
   bankTransactions: 'bank-transactions',
+  bankStatementImports: 'bank-statement-imports',
   receivables: 'receivables',
   receivableCustomers: 'receivable-customers',
 } as const;

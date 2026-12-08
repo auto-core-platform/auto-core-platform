@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useReceiveInventoryStock } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { BinPicker } from './BinPicker'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -14,13 +15,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
@@ -28,12 +22,14 @@ type ReceiveInventoryStockDialogProps = {
   itemId: string
   open: boolean
   onOpenChange: (open: boolean) => void
+  defaultQuantity?: string
 }
 
 export function ReceiveInventoryStockDialog({
   itemId,
   open,
   onOpenChange,
+  defaultQuantity,
 }: ReceiveInventoryStockDialogProps) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -42,10 +38,6 @@ export function ReceiveInventoryStockDialog({
 
   const receiveMutation = useReceiveInventoryStock(itemId)
   const { data: locations } = useLocations({ enabled: open })
-  const binLocations = React.useMemo(
-    () => (locations ?? []).filter((location) => location.type === 'bin'),
-    [locations],
-  )
   const [locationId, setLocationId] = React.useState('')
 
   React.useEffect(() => {
@@ -82,24 +74,20 @@ export function ReceiveInventoryStockDialog({
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>{t('dialogs.receiveStock.storageBin')}</Label>
-              <Select value={locationId} onValueChange={setLocationId}>
-                <SelectTrigger className="max-sm:min-h-11">
-                  <SelectValue placeholder={t('dialogs.receiveStock.selectBin')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {binLocations.map((location) => (
-                    <SelectItem key={location.id} value={location.id}>
-                      {location.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <BinPicker
+                ariaLabel={t('dialogs.receiveStock.storageBin')}
+                placeholder={t('dialogs.receiveStock.selectBin')}
+                value={locationId}
+                onChange={setLocationId}
+                locations={locations ?? []}
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="receive-quantity">{t('dialogs.receiveStock.quantity')}</Label>
               <Input
                 id="receive-quantity"
                 name="quantity"
+                defaultValue={defaultQuantity}
                 type="number"
                 min="0.001"
                 step="0.001"

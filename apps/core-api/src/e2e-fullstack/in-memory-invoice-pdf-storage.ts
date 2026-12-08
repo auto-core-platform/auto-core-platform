@@ -12,7 +12,9 @@ import { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import type {
   ImmutablePdfArchive,
+  ImmutablePdfObject,
   PdfArchiveIdentityMetadata,
+  PdfArchiveObjectMetadata,
 } from '../common/pdf/pdf-storage.js';
 
 /** Must match `TEST_LOGO_BYTES` in invoice-branding archive test utils (seed fixture logo). */
@@ -77,6 +79,11 @@ export function installInMemoryInvoicePdfStorage(
   const testInvoicePdfBucket =
     process.env.INVOICE_PDF_BUCKET?.trim() || 'test-invoice-pdf';
   process.env.INVOICE_PDF_BUCKET = testInvoicePdfBucket;
+  /** Plain and immutable objects of the other PDF kinds (credit note, estimate, job card, ...). */
+  const objects = new Map<
+    string,
+    ImmutablePdfObject & { body: Buffer; contentType: string }
+  >();
   let generationCounter = 1;
 
   if (options.mockRenderer) {
@@ -145,8 +152,85 @@ export function installInMemoryInvoicePdfStorage(
     return Promise.resolve(archive);
   };
 
+  const storeObject = (input: {
+    key: string;
+    body: Buffer;
+    contentType: string;
+    customMetadata?: PdfArchiveObjectMetadata;
+  }) => {
+    const sha256 = hashBytes(input.body);
+    const object = {
+      bucket: testInvoicePdfBucket,
+      key: input.key,
+      generation: String(generationCounter++),
+      sha256,
+      customMetadata: { ...input.customMetadata, pdf_sha256: sha256 },
+      body: Buffer.from(input.body),
+      contentType: input.contentType,
+    };
+    objects.set(`${testInvoicePdfBucket}:${input.key}`, object);
+    return object;
+  };
+
+  storage.uploadPdf = (input) => {
+    storeObject(input);
+    return Promise.resolve({
+      bucket: testInvoicePdfBucket,
+      key: input.key,
+      etag: null,
+    });
+  };
+
+  storage.publishImmutableObject = (input) => {
+    if (objects.has(`${testInvoicePdfBucket}:${input.key}`)) {
+      throw Object.assign(new Error('immutable archive already exists'), {
+        code: 412,
+      });
+    }
+    return Promise.resolve(storeObject(input));
+  };
+
+  storage.readImmutableObjectByKey = (input) => {
+    const object = objects.get(`${input.bucket}:${input.key}`);
+    if (!object) {
+      throw new NotFoundException('PDF archive object not found');
+    }
+    if (!input.validateMetadata(object.customMetadata)) {
+      throw new InternalServerErrorException(
+        'Immutable PDF archive identity could not be verified',
+      );
+    }
+    return Promise.resolve(object);
+  };
+
+  storage.readImmutableObjectGeneration = (input) => {
+    const object = objects.get(`${input.bucket}:${input.key}`);
+    if (!object || object.generation !== input.generation) {
+      throw new NotFoundException('PDF archive generation not found');
+    }
+    if (
+      object.sha256 !== input.expectedSha256 ||
+      !input.validateMetadata(object.customMetadata)
+    ) {
+      throw new InternalServerErrorException(
+        'Immutable PDF archive checksum could not be verified',
+      );
+    }
+    return Promise.resolve(object);
+  };
+
   storage.getPdfStream = (input) => {
     const objectIdentity = `${input.bucket ?? process.env.INVOICE_PDF_BUCKET}:${input.key}`;
+    const object = objects.get(objectIdentity);
+    if (object) {
+      return Promise.resolve({
+        bucket: object.bucket,
+        key: object.key,
+        stream: Readable.from([object.body]),
+        contentType: object.contentType,
+        contentLength: object.body.length,
+      });
+    }
     const archive = archives.get(objectIdentity);
     if (!archive) {
       throw new NotFoundException('PDF not found in storage');

@@ -83,11 +83,13 @@ export function AttendancePunchBar({
 
   return (
     <div className={cn('flex items-center gap-2 max-lg:flex-wrap', isCompact && 'gap-1')}>
-      <StatusBadge
-        status={state}
-        label={statusLabel}
-        className={cn(isCompact && 'px-2 py-0.5 text-xs')}
-      />
+      <span role="status" aria-live="polite" aria-atomic="true">
+        <StatusBadge
+          status={state}
+          label={statusLabel}
+          className={cn(isCompact && 'px-2 py-0.5 text-xs')}
+        />
+      </span>
       {attendanceActions.map((action) => {
         const { type, labelKey, Icon } = action
         const label = t(labelKey)

@@ -770,6 +770,9 @@ model BankStatementImport {
   debit_entries       Int               @default(0)
   imported_count      Int               @default(0)
   duplicate_count     Int               @default(0)
+  /// AUT-1326 booking days the statement covers (FrToDt or min/max entry date); null for entry-less legacy rows.
+  booking_from        DateTime?         @db.Date
+  booking_to          DateTime?         @db.Date
   transactions        BankTransaction[]
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -777,6 +780,8 @@ model BankStatementImport {
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, file_sha256])
   @@index([tenant_id, createdAt])
+  @@index([tenant_id, receiving_iban, createdAt])
+  @@index([tenant_id, receiving_iban, booking_to])
   @@map("bank_statement_imports")
 }
 
@@ -4502,6 +4507,12 @@ enum EmployeeRole {
   MECHANIC
   SERVICE_ADVISOR
   PARTS_CLERK
+  WORKSHOP_MANAGER
+  SALES
+  ACCOUNTING
+  APPRENTICE
+  DETAILER
+  OTHER
 }
 
 model Employee {

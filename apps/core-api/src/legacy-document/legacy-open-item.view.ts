@@ -3,7 +3,6 @@ import {
   formatMoneyFromCents,
   parseMoneyToCents,
 } from '../import/migration-money.util.js';
-import { csvEscape } from '../common/utils/csv-export.util.js';
 
 export type LegacyOpenItemRow = {
   id: string;
@@ -175,41 +174,4 @@ export function toLegacyOpenItemView(
 /** Decimal sum from the database as a two-decimal string; no rows sum to zero. */
 export function sumToMoney(value: Prisma.Decimal | null): string {
   return value ? value.toFixed(2) : '0.00';
-}
-
-const CSV_HEADER = [
-  'customer',
-  'doc_type',
-  'doc_no',
-  'doc_date',
-  'due_date',
-  'currency',
-  'original_amount',
-  'remaining_amount',
-  'overdue',
-  'next_due_date',
-  'overdue_instalments',
-  'overdue_amount',
-];
-
-export const LEGACY_OPEN_ITEMS_CSV_HEADER = CSV_HEADER.join(',') + '\n';
-
-/** Text cells are escaped against formula injection; amounts are written as generated. */
-export function legacyOpenItemCsvLine(item: LegacyOpenItemView): string {
-  return (
-    [
-      csvEscape(item.customer_name),
-      item.doc_type,
-      csvEscape(item.doc_no),
-      item.doc_date,
-      item.due_date ?? '',
-      item.currency,
-      item.original_amount,
-      item.remaining_amount,
-      item.overdue ? 'true' : 'false',
-      item.next_due_date ?? '',
-      `${item.overdue_instalment_count}/${item.instalments.length}`,
-      item.overdue_amount,
-    ].join(',') + '\n'
-  );
 }

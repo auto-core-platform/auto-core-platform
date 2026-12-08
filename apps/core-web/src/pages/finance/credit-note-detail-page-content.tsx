@@ -21,6 +21,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
 import {
   CreditedLinesCard,
   CreditNoteDialogs,
@@ -30,6 +31,9 @@ import {
 } from './credit-note-detail-sections'
 import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
 import { useCreditNoteDraft } from './useCreditNoteDraft'
+import { CreditNoteStockReturnHint } from './CreditNoteStockReturnHint'
+import { getStockReturnLines } from '@/lib/credit-note-stock-return'
+import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 
 /**
  * Print action for a finalized credit note, rendered through the shared registry
@@ -170,6 +174,14 @@ export default function CreditNoteDetailPage() {
   })
   const actions = useCreditNoteActions(creditNote, draft)
 
+  const stockReturnLines = React.useMemo(
+    () =>
+      creditNote?.status === 'FINALIZED' && canManageInventoryItems(access)
+        ? getStockReturnLines(creditNote, originalInvoice)
+        : [],
+    [creditNote, originalInvoice, access],
+  )
+
   if (isLoading) {
     return <DetailSkeleton label={t('creditNotes.detail.loading')} />
   }
@@ -200,6 +212,8 @@ export default function CreditNoteDetailPage() {
         }
       />
 
+      <CustomerCreditNotice amount={originalInvoice?.customer_credit_amount} className='mt-6' />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">
           <CreditNoteInfoCard
@@ -212,6 +226,7 @@ export default function CreditNoteDetailPage() {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
+          <CreditNoteStockReturnHint lines={stockReturnLines} />
           <CreditedLinesCard
             creditNote={creditNote}
             originalInvoice={originalInvoice}

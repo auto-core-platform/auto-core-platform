@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Printer, Trash2 } from 'lucide-react'
+import { Plus, Printer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -139,4 +139,17 @@ export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
     run: (_note, { onVoid }) => onVoid(),
   }
   return { finalize, voidDraft }
+}
+
+export function createCreditNoteListActions(t: TFunction<'finance'>) {
+  const create: EntityActionDefinition<Record<string, never>, { onOpenCreate: () => void }> = {
+    id: ENTITY_ACTION_IDS.creditNoteCreate,
+    kind: 'dialog',
+    label: t('creditNotes.list.create'),
+    icon: Plus,
+    isAllowed: (access) => can(access, 'credit_note.create'),
+    isEnabled: () => true,
+    run: (_record, { onOpenCreate }) => onOpenCreate(),
+  }
+  return { create }
 }

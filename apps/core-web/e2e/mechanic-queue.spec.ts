@@ -1,6 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
+/** Shell background calls that have no backend in the mocked e2e run. */
+async function mockShellCalls(page: Page) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+}
+
+/** Waits until the toast is fully faded in, so the screenshot shows a readable receipt. */
+async function expectToastSettled(toast: Locator) {
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveAttribute('data-visible', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+}
 
 const TASK_ID = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
 
@@ -88,6 +118,8 @@ test.describe('Mechanic queue card navigation', () => {
   })
 
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
     let punched = false
     const item = (status: string) => ({
       taskId: TASK_ID,
@@ -111,7 +143,7 @@ test.describe('Mechanic queue card navigation', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
       if (route.request().method() === 'POST') {
         punched = true
-        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT' } }))
+        await route.fulfill(json({ state: 'CLOCKED_OUT', event: { id: 'evt-1', type: 'CLOCK_OUT', occurredAt: '2026-08-27T10:02:00.000Z' } }))
         return
       }
       await route.fulfill(
@@ -132,9 +164,46 @@ test.describe('Mechanic queue card navigation', () => {
 
     await expect(page.getByText('Batterie testen')).toBeVisible()
     await expect(page.getByText('In Bearbeitung')).toHaveCount(0)
+    // AUT-1381: receipt with the punch time (12:02 Vienna) and a polite live region for the badge.
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Ausgestempelt um 12:02' })
+    await expectToastSettled(toast)
+    await expect(page.getByRole('status').filter({ hasText: 'Ausgestempelt' })).toHaveCount(1)
+    await testInfo.attach('mechanic-queue-punch-confirmation-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await testInfo.attach('mechanic-queue-after-gehen-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(problems).toEqual([])
+  })
+
+  test('Phone punch sheet confirms the punch with the time at 375px (AUT-1381)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill(
+          json({ state: 'CLOCKED_IN', event: { id: 'evt-2', type: 'CLOCK_IN', occurredAt: '2026-08-27T05:12:00.000Z' } }),
+        )
+        return
+      }
+      await route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }))
+    })
+
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+    await page.getByRole('navigation').getByRole('button', { name: 'Stempeln' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Kommen' }).click()
+
+    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Eingestempelt um 07:12' }))
+    await testInfo.attach('phone-punch-sheet-confirmation-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
   })
 })

@@ -1,10 +1,11 @@
-import type { Dispatch, SetStateAction } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import {
   useAccountingExportReadiness,
   type AccountingExportReadinessParams,
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { applyPeriodPatch, fallbackQueryPeriod, isReversedPeriod, type ExportPeriod } from './accounting-export-period'
 import { useLastKnownByKey } from '@/hooks/useLastKnownByKey'
 import { useReadinessUrlFilters } from './useReadinessUrlFilters'
 
@@ -22,6 +23,18 @@ export function useAccountingExportReadinessState() {
   const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, legalEntitiesQuery, ...urlFilters } =
     useReadinessUrlFilters()
   const { legalEntities, legalEntityId, period, reason, documentKind } = urlFilters
+  const periodReversed = isReversedPeriod(period)
+  // A reversed period is never sent: the query keeps the last valid one, so the list stays visible.
+  // A reversed period from the URL (reload, back, shared link) starts from Von up to its month end.
+  const [lastValidPeriod, setLastValidPeriod] = useState<ExportPeriod>(() => fallbackQueryPeriod(period))
+  const queryPeriod = periodReversed ? lastValidPeriod : period
+  const changePeriod = (patch: Partial<ExportPeriod>) => {
+    const next = applyPeriodPatch(period, patch)
+    setPeriod(next)
+    // A cleared field keeps its last date in the URL, so only the effective, complete period counts as valid.
+    const effective = { dateFrom: next.dateFrom || period.dateFrom, dateTo: next.dateTo || period.dateTo }
+    if (!isReversedPeriod(effective)) setLastValidPeriod(effective)
+  }
 
   const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
@@ -39,8 +52,8 @@ export function useAccountingExportReadinessState() {
   const filters: AccountingExportReadinessParams | null = legalEntityId
       ? {
           legalEntityId,
-          dateFrom: period.dateFrom,
-          dateTo: period.dateTo,
+          dateFrom: queryPeriod.dateFrom,
+          dateTo: queryPeriod.dateTo,
           reason: reason || undefined,
           documentKind: documentKind || undefined,
           search: (queryParams.search ?? '').slice(0, MAX_SEARCH_LENGTH) || undefined,
@@ -64,7 +77,8 @@ export function useAccountingExportReadinessState() {
     legalEntityId,
     setSelectedEntityId,
     period,
-    setPeriod,
+    changePeriod,
+    periodReversed,
     reason,
     setReason,
     documentKind,
