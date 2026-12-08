@@ -211,7 +211,7 @@ describe('HrClockPage', () => {
 
     renderPage()
 
-    expect(screen.getAllByText('08:05')).toHaveLength(2)
+    expect(screen.getAllByText('08:05')).toHaveLength(1)
     expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-24')
     expect(apiMocks.useHrAttendance).toHaveBeenCalledWith(
       '2026-08-24',
@@ -607,6 +607,25 @@ describe('HrClockPage page states and side effects', () => {
     renderPage()
     fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
     expect(screen.getByRole('button', { name: punch.clockIn })).toBeDisabled()
+  })
+
+  it('WHEN a manager selects another employee THEN the heading names them and the own timeline is hidden', () => {
+    setupMocks('OWNER')
+    renderPage()
+    fireEvent.change(screen.getByLabelText(deHr.clock.employee), { target: { value: secondEmployee.id } })
+
+    expect(screen.getByTestId('attendance-employee-heading')).toHaveTextContent(
+      deHr.clock.attendanceOf.replace('{{name}}', secondEmployee.name),
+    )
+    expect(screen.queryByText(deHr.clock.todayTimeline)).not.toBeInTheDocument()
+  })
+
+  it('WHEN a manager has own events THEN each event shows once, not in timeline and table', () => {
+    setupMocks('OWNER')
+    renderPage()
+
+    expect(screen.getAllByText('08:05')).toHaveLength(1)
+    expect(screen.getByTestId('attendance-employee-heading')).toHaveTextContent(linkedEmployee.name)
   })
 
   it('lists active employees only and puts the linked employee first when missing from the list', () => {

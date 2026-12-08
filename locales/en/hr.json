@@ -128,6 +128,7 @@
     "todayTimeline": "Today's timeline",
     "todayTimelineHint": "Events are shown in the tenant's local time.",
     "noEventsToday": "No attendance events recorded today.",
+    "attendanceOf": "Timeline – {{name}}",
     "teamAttendance": "Team attendance",
     "teamAttendanceHint": "Review attendance for the selected employee.",
     "attendanceDay": "Attendance day",

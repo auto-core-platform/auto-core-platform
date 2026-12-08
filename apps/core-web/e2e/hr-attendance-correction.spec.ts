@@ -223,6 +223,29 @@ for (const viewport of [
       await attach(page, testInfo, `attendance-invalid-sequence-de-${w}`)
     })
 
+    test('AUT-1379 WHEN another employee is selected THEN one history names them and the own timeline is gone', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const lukasId = '22222222-2222-4222-8222-222222222222'
+      await mockHr(page, [row({ id: 'lukas-in', employeeId: lukasId, type: 'CLOCK_IN', occurredAt: atVienna(isoOffset(0), '06:00') })])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+        route.fulfill(json({ data: [
+          { id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true },
+          { id: lukasId, name: 'Lukas Hofer', role: 'MECHANIC', isActive: true },
+        ], meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
+      )
+      await page.route(new RegExp(`/api/hr/attendance/${lukasId}/clock`), (route) =>
+        route.fulfill(json({ timezone: ZONE, state: 'CLOCKED_IN', lastEvent: null, todayEvents: [] })),
+      )
+      await openClock(page)
+      await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
+
+      await page.getByLabel('Mitarbeiter').selectOption(lukasId)
+      await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
+      await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
+      await attach(page, testInfo, `attendance-selected-employee-heading-de-${w}`)
+      expect(problems).toEqual([])
+    })
+
     test('WHEN a day has no entries THEN the table is empty and no shift is flagged', async ({ page }, testInfo) => {
       await mockHr(page, [])
       await openClock(page)
