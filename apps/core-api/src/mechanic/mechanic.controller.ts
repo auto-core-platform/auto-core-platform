@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -20,6 +21,7 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -34,6 +36,7 @@ import {
   SaveDiagnosticsResponseDto,
 } from './dto/save-diagnostics.dto.js';
 import {
+  MechanicPartSuggestionListDto,
   RequestPartDto,
   RequestPartResponseDto,
 } from './dto/request-part.dto.js';
@@ -53,6 +56,7 @@ import { MechanicPartHandoverService } from './mechanic-part-handover.service.js
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
+import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
 import {
   SubmitMechanicFindingDto,
   SubmitMechanicFindingResponseDto,
@@ -73,6 +77,7 @@ export class MechanicController {
     private readonly inspections: WorkshopInspectionService,
     private readonly findings: MechanicFindingService,
     private readonly partHandover: MechanicPartHandoverService,
+    private readonly partSuggestions: MechanicPartSuggestionService,
   ) {}
 
   /**
@@ -247,6 +252,22 @@ export class MechanicController {
   ): Promise<SubmitMechanicFindingResponseDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.findings.submitFinding(mechanicId, taskId, dto);
+  }
+
+  @Get('tasks/:taskId/part-suggestions')
+  @ApiOperation({
+    summary:
+      'Catalog suggestions for a part request (tenant and site scoped, no prices)',
+  })
+  @ApiQuery({ name: 'q', required: true })
+  @ApiOkResponse({ type: MechanicPartSuggestionListDto })
+  async suggestParts(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Query('q') q: string | undefined,
+  ): Promise<MechanicPartSuggestionListDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    const data = await this.partSuggestions.search(mechanicId, taskId, q ?? '');
+    return { data };
   }
 
   @Post('tasks/:taskId/parts')

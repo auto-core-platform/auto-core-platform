@@ -4258,6 +4258,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog suggestions for a part request (tenant and site scoped, no prices) */
+        get: operations["MechanicController_suggestParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/parts": {
         parameters: {
             query?: never;
@@ -13671,9 +13688,20 @@ export interface components {
             /** @example workshop_order.mechanic_finding */
             actionType: string;
         };
+        MechanicPartSuggestionDto: {
+            /** @description SKU / part number of the catalog article */
+            sku: string;
+            name: string;
+            ean: string | null;
+            /** @description True when the active site has available stock (no prices or quantities exposed) */
+            inStock: boolean;
+        };
+        MechanicPartSuggestionListDto: {
+            data: components["schemas"]["MechanicPartSuggestionDto"][];
+        };
         RequestPartDto: {
-            /** @description SKU / part number */
-            itemNo: string;
+            /** @description SKU / part number. Optional: parts staff resolve the part number when the mechanic does not know it. */
+            itemNo?: string;
             /** @description Part description */
             description: string;
             /** @description Quantity requested */
@@ -26864,6 +26892,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmitMechanicFindingResponseDto"];
+                };
+            };
+        };
+    };
+    MechanicController_suggestParts: {
+        parameters: {
+            query: {
+                q: unknown;
+            };
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicPartSuggestionListDto"];
                 };
             };
         };

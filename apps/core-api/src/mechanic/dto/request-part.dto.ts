@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopPartLineExecutionStatus } from '@prisma/client';
-import { IsNumber, IsString, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 /**
  * Payload for the parts requisition endpoint.
@@ -13,9 +13,14 @@ import { IsNumber, IsString, Min } from 'class-validator';
  * Stock is NOT deducted (ADR-0014 §6.1).
  */
 export class RequestPartDto {
-  @ApiProperty({ description: 'SKU / part number' })
+  @ApiProperty({
+    required: false,
+    description:
+      'SKU / part number. Optional: parts staff resolve the part number when the mechanic does not know it.',
+  })
+  @IsOptional()
   @IsString()
-  itemNo!: string;
+  itemNo?: string;
 
   @ApiProperty({ description: 'Part description' })
   @IsString()
@@ -42,4 +47,26 @@ export class RequestPartResponseDto {
 
   @ApiProperty({ enum: WorkshopPartLineExecutionStatus, nullable: true })
   partExecutionStatus!: WorkshopPartLineExecutionStatus | null;
+}
+
+export class MechanicPartSuggestionDto {
+  @ApiProperty({ description: 'SKU / part number of the catalog article' })
+  sku!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  ean!: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the active site has available stock (no prices or quantities exposed)',
+  })
+  inStock!: boolean;
+}
+
+export class MechanicPartSuggestionListDto {
+  @ApiProperty({ type: [MechanicPartSuggestionDto] })
+  data!: MechanicPartSuggestionDto[];
 }

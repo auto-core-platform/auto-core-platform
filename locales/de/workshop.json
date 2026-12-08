@@ -324,10 +324,16 @@
       },
       "requestPart": {
         "title": "Teil anfordern",
-        "itemNo": "Teilenummer / SKU",
-        "itemNoPlaceholder": "z. B. OIL-FILTER-01",
-        "description": "Beschreibung",
-        "descriptionPlaceholder": "z. B. Ölfilter — 2.0 TDI",
+        "search": "Teil oder Beschreibung",
+        "searchPlaceholder": "z. B. Ölfilter Continental",
+        "freeTextHint": "Nichts passt? Freitext senden, der Teiledienst klärt die Nummer.",
+        "noMatch": "Kein Treffer. Freitext senden.",
+        "partNo": "Teilenummer: {{itemNo}}",
+        "inStock": "lagernd",
+        "outOfStock": "nicht lagernd",
+        "quantityDecrease": "Menge verringern",
+        "quantityIncrease": "Menge erhöhen",
+        "requiredLegend": "Pflichtfeld",
         "quantity": "Menge",
         "submit": "Anfrage senden"
       },
@@ -390,8 +396,7 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Teilenummer ist erforderlich.",
-          "descriptionRequired": "Beschreibung ist erforderlich.",
+          "descriptionRequired": "Teil oder Beschreibung angeben.",
           "quantityMin": "Menge muss mindestens 0,01 sein."
         },
         "toast": {

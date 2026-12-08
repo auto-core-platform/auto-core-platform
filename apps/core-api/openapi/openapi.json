@@ -14257,6 +14257,43 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+      "get": {
+        "operationId": "MechanicController_suggestParts",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicPartSuggestionListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Catalog suggestions for a part request (tenant and site scoped, no prices)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/parts": {
       "post": {
         "operationId": "MechanicController_requestPart",
@@ -45827,12 +45864,52 @@
           "actionType"
         ]
       },
+      "MechanicPartSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "description": "SKU / part number of the catalog article"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "inStock": {
+            "type": "boolean",
+            "description": "True when the active site has available stock (no prices or quantities exposed)"
+          }
+        },
+        "required": [
+          "sku",
+          "name",
+          "ean",
+          "inStock"
+        ]
+      },
+      "MechanicPartSuggestionListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPartSuggestionDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "RequestPartDto": {
         "type": "object",
         "properties": {
           "itemNo": {
             "type": "string",
-            "description": "SKU / part number"
+            "description": "SKU / part number. Optional: parts staff resolve the part number when the mechanic does not know it."
           },
           "description": {
             "type": "string",
@@ -45845,7 +45922,6 @@
           }
         },
         "required": [
-          "itemNo",
           "description",
           "qty"
         ]
