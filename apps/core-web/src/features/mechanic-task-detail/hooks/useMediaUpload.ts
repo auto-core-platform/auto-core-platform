@@ -8,20 +8,23 @@ import {
 import type { RequestMediaUploadPayload } from '@/api/mechanic'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ALLOWED_MEDIA_TYPES, MEDIA_UPLOAD_DONE_RESET_MS } from '../constants'
-import type { UploadState } from '../types'
+import type { MediaAttachment, UploadState } from '../types'
 
 export function useMediaUpload(taskId: string) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
   const saveMediaMeta = useSaveMediaMetadata()
   const [uploadState, setUploadState] = useState<UploadState>('idle')
-  const [uploadedMediaIds, setUploadedMediaIds] = useState<string[]>([])
+  const [attachments, setAttachments] = useState<MediaAttachment[]>([])
+  const previewUrlsRef = useRef<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const uploadDoneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
+    const previewUrls = previewUrlsRef.current
     return () => {
+      for (const url of previewUrls) URL.revokeObjectURL(url)
       if (uploadDoneTimerRef.current !== null) {
         clearTimeout(uploadDoneTimerRef.current)
       }
@@ -67,8 +70,12 @@ export function useMediaUpload(taskId: string) {
           sizeBytes: file.size,
         },
       })
-      setUploadedMediaIds((previous) =>
-        previous.includes(saved.id) ? previous : [...previous, saved.id],
+      const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null
+      if (previewUrl) previewUrlsRef.current.push(previewUrl)
+      setAttachments((previous) =>
+        previous.some((item) => item.id === saved.id)
+          ? previous
+          : [...previous, { id: saved.id, name: file.name, previewUrl }],
       )
 
       setUploadState('done')
@@ -92,6 +99,7 @@ export function useMediaUpload(taskId: string) {
     fileInputRef,
     photoInputRef,
     handleFileSelected,
-    uploadedMediaIds,
+    attachments,
+    attachedMediaIds: attachments.map((item) => item.id),
   }
 }

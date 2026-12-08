@@ -60,4 +60,19 @@ describe('MediaSection photo finding', () => {
     expect(screen.getByRole('button', { name: /Uploading/ })).toBeDisabled()
     expect(findSmallTouchTargets(container)).toEqual([])
   })
+
+  it('previews attached photos and shows how many are sent with the finding', () => {
+    renderSection({
+      attachments: [{ id: 'm1', name: 'brake-disc.jpg', previewUrl: 'blob:preview' }],
+    })
+
+    expect(screen.getByRole('img', { name: 'brake-disc.jpg' })).toHaveAttribute('src', 'blob:preview')
+    expect(screen.getByText('1 file is sent with the finding')).toBeInTheDocument()
+  })
+
+  it('shows no attachment preview when nothing was uploaded', () => {
+    renderSection()
+
+    expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
+  })
 })

@@ -9,6 +9,7 @@ type UseSubmitMechanicFindingOptions = {
   taskId: string
   disabled: boolean
   hasNotes: boolean
+  mediaIds?: string[]
   flushAndSaveNotes: () => Promise<void>
 }
 
@@ -16,6 +17,7 @@ export function useSubmitMechanicFinding({
   taskId,
   disabled,
   hasNotes,
+  mediaIds = [],
   flushAndSaveNotes,
 }: UseSubmitMechanicFindingOptions) {
   const { t } = useTranslation('workshop')
@@ -44,6 +46,8 @@ export function useSubmitMechanicFinding({
         taskId,
         payload: {
           command_id: commandId,
+          // Empty list: the server attaches all authorized task media.
+          ...(mediaIds.length > 0 ? { media_ids: mediaIds } : {}),
         },
       })
       commandIdRef.current = null

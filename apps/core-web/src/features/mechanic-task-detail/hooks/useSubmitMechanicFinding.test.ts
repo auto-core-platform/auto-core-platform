@@ -32,6 +32,27 @@ describe('useSubmitMechanicFinding', () => {
     })
   })
 
+  it('sends the attached photos as media_ids', async () => {
+    const { result } = renderHook(() =>
+      useSubmitMechanicFinding({
+        taskId: 'task-1',
+        disabled: false,
+        hasNotes: true,
+        mediaIds: ['m1', 'm2'],
+        flushAndSaveNotes,
+      }),
+    )
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      taskId: 'task-1',
+      payload: { command_id: expect.any(String), media_ids: ['m1', 'm2'] },
+    })
+  })
+
   it('omits media_ids so the server attaches all authorized task media', async () => {
     const { result } = renderHook(() =>
       useSubmitMechanicFinding({

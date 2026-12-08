@@ -67,6 +67,7 @@ export function MechanicTaskDetailView({
     taskId: task.taskId,
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
+    mediaIds: mediaUpload.attachedMediaIds,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
@@ -118,6 +119,25 @@ export function MechanicTaskDetailView({
       )}
 
       <DiagnosticsSection
+        mediaSlot={
+          capabilities.isDone ? null : (
+            <MediaSection
+          attachments={mediaUpload.attachments}
+          uploadState={mediaUpload.uploadState}
+          fileInputRef={mediaUpload.fileInputRef}
+          photoInputRef={mediaUpload.photoInputRef}
+          onPickFile={() => {
+            mediaUpload.setUploadState("idle");
+            mediaUpload.fileInputRef.current?.click();
+          }}
+          onPickPhoto={() => {
+            mediaUpload.setUploadState("idle");
+            mediaUpload.photoInputRef.current?.click();
+          }}
+          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
+        />
+          )
+        }
         notesValue={diagnostics.notesValue}
         saveState={diagnostics.saveState}
         disabled={capabilities.isDone}
@@ -145,23 +165,6 @@ export function MechanicTaskDetailView({
         onReceivePart={(lineItemId) => void partReceive.handleReceive(lineItemId)}
         receivingLineId={partReceive.receivingLineId}
       />
-
-      {!capabilities.isDone && (
-        <MediaSection
-          uploadState={mediaUpload.uploadState}
-          fileInputRef={mediaUpload.fileInputRef}
-          photoInputRef={mediaUpload.photoInputRef}
-          onPickFile={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.fileInputRef.current?.click();
-          }}
-          onPickPhoto={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.photoInputRef.current?.click();
-          }}
-          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
-        />
-      )}
 
       <div className="flex justify-center">
         <Button
