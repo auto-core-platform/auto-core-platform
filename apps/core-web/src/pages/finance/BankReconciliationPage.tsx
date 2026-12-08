@@ -88,8 +88,8 @@ export default function BankReconciliationPage() {
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
             {review.statusFilter === status ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-                <div className="md:col-span-5">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-5">
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
@@ -108,7 +108,7 @@ export default function BankReconciliationPage() {
                   />
                 </div>
 
-                <div className="md:col-span-7">
+                <div className="min-w-0 lg:col-span-7">
                   <TransactionDetailPane
                     transaction={review.selectedTx}
                     suggestions={review.suggestions}
