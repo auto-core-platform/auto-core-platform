@@ -322,7 +322,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
   return (
     <CardHeader className="pb-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <span>{transaction.remitter_name ?? t('bankReconciliation.unknownRemitter')}</span>
@@ -339,7 +339,7 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           </div>
           <PartialSummary tx={transaction} className="text-sm" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isPartiallyAllocated(transaction) ? (
             <Badge variant="secondary">{t('bankReconciliation.partialBadge')}</Badge>
           ) : transaction.status !== 'UNMATCHED' ? (
@@ -351,9 +351,9 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
         </div>
       </div>
       {transaction.reference_text || transaction.bank_ref ? (
-        <div className="mt-2 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
+        <div className="mt-2 flex flex-col gap-2 text-sm xl:flex-row xl:flex-wrap">
           {transaction.reference_text ? (
-            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground sm:flex-1">
+            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground xl:flex-1">
               <span className="mr-1.5 text-xs text-muted-foreground">
                 {t('bankReconciliation.referenceLabel')}:
               </span>
@@ -496,7 +496,7 @@ function DetailActionFooter({
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 max-sm:scroll-mb-24">
       <ShortcutHints canIgnore={canIgnore} />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {canIgnore ? (
           <IgnoreButton isIgnoring={isIgnoring} disabled={isIgnoring || isConfirming} onIgnore={onIgnore} />
         ) : null}
