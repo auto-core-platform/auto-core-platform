@@ -802,7 +802,6 @@ function OpenTransactionPanel({
   referenceText,
   canIgnore,
   suggestions,
-  referencedInvoices,
   isLoadingSuggestions,
   isSuggestionsError,
   onRetrySuggestions,
@@ -817,7 +816,10 @@ function OpenTransactionPanel({
   onIgnore,
   isConfirming,
   isIgnoring,
-}: Omit<DetailPaneProps, 'transaction' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'> & {
+}: Omit<
+  DetailPaneProps,
+  'transaction' | 'referencedInvoices' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'
+> & {
   referenceText: string | null | undefined
   canIgnore: boolean
 }) {
@@ -835,7 +837,6 @@ function OpenTransactionPanel({
         availableAmount={availableAmount}
         onToggle={onToggleSuggestion}
       />
-      <ReferencedInvoicesNotice invoices={referencedInvoices} />
       <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
       <DetailActionFooter
         canIgnore={canIgnore}
@@ -849,14 +850,16 @@ function OpenTransactionPanel({
   )
 }
 
-export function TransactionDetailPane({ transaction, ...pane }: DetailPaneProps) {
+export function TransactionDetailPane({ transaction, referencedInvoices, ...pane }: DetailPaneProps) {
   if (!transaction) return null
+  const isOpen = isOpenBankTransaction(transaction)
 
   return (
     <Card>
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
-        {isOpenBankTransaction(transaction) ? (
+        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
+        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}
