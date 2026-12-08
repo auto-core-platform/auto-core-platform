@@ -486,55 +486,78 @@ test.describe('AUT-1380: stale clock state after a conflicting punch', () => {
     occurredAt: '2026-12-08T06:12:00.000Z',
     note: null,
   }
-  const staleConflict = {
+  const clockedIn = { timezone: 'Europe/Vienna', state: 'CLOCKED_IN', lastEvent, todayEvents: [lastEvent] }
+  const conflictFor = (employeeName: string) => ({
     error: 'Conflict',
     statusCode: 409,
     code: 'HR_ATTENDANCE_INVALID_TRANSITION',
-    employeeName: 'Max Mechaniker',
+    employeeName,
     currentState: 'CLOCKED_IN',
     since: lastEvent.occurredAt,
-  }
+  })
 
-  for (const width of [375, 1280]) {
-    test(`WHEN the state is stale and Kommen is clicked THEN the bar shows Eingestempelt and the toast names person and state (${width}px)`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 812 })
-      const problems: string[] = []
-      page.on('pageerror', (error) => problems.push(error.message))
-      page.on('console', (message) => {
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
-      })
-      page.on('response', (response) => {
-        const expected = response.request().method() === 'POST' && response.status() === 409
-        if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
-          problems.push(`${response.status()} ${response.url()}`)
-        }
-      })
-      await mockHr(page)
-      let punched = false
-      // The employee was clocked in elsewhere: the first GET is stale, GETs after the 409 are fresh.
-      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => {
-        if (route.request().method() === 'POST') {
+  for (const kind of ['self', 'employee'] as const) {
+    for (const width of [375, 1280]) {
+      test(`WHEN the state is stale and ${kind} Kommen is clicked THEN the bar shows Eingestempelt and the toast names person and state (${width}px)`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 })
+        const personName = kind === 'self' ? 'Max Mechaniker' : 'Sabine Kern'
+        const problems: string[] = []
+        page.on('pageerror', (error) => problems.push(error.message))
+        page.on('console', (message) => {
+          if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
+        })
+        page.on('response', (response) => {
+          const expected = response.request().method() === 'POST' && response.status() === 409
+          if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
+            problems.push(`${response.status()} ${response.url()}`)
+          }
+        })
+        await mockHr(page)
+        let punched = false
+        // Clocked in elsewhere: GETs before the 409 are stale, GETs after it are fresh.
+        const stateJson = () => json(punched ? clockedIn : clock)
+        const conflict = (route: import('@playwright/test').Route) => {
           punched = true
-          return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(staleConflict) })
+          return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(conflictFor(personName)) })
         }
-        return route.fulfill(
-          json(punched ? { timezone: 'Europe/Vienna', state: 'CLOCKED_IN', lastEvent, todayEvents: [lastEvent] } : clock),
+        await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+          route.request().method() === 'POST' ? conflict(route) : route.fulfill(stateJson()),
         )
-      })
-      await new AutoCorePage(page, '').navigate('/hr/clock')
+        await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) =>
+          route.request().method() === 'POST' ? conflict(route) : route.fulfill(json([])),
+        )
+        await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+          route.fulfill(
+            json({
+              data: [
+                { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
+                { id: OTHER_EMPLOYEE_ID, name: 'Sabine Kern', role: 'MECHANIC', isActive: true },
+              ],
+              meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+            }),
+          ),
+        )
+        await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) => route.fulfill(stateJson()))
+        await page.route(new RegExp(`/api/hr/employees/${OTHER_EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
+        await new AutoCorePage(page, '').navigate('/hr/clock')
+        if (kind === 'employee') {
+          await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
+          await expect(page.getByRole('button', { name: 'Kommen' })).toBeEnabled()
+        }
 
-      await page.getByRole('button', { name: 'Kommen' }).click()
+        await page.getByRole('button', { name: 'Kommen' }).click()
 
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: /Max Mechaniker: bereits Eingestempelt \(seit \d{2}:\d{2}\)/ })
-      await expect(toast).toBeVisible()
-      await expect(toast).toHaveCSS('opacity', '1')
-      await expect(page.getByTestId('hr-clock-header').getByText('Eingestempelt')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Kommen' })).toBeDisabled()
-      await testInfo.attach(`hr-clock-stale-state-reloaded-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: new RegExp(`${personName}: bereits Eingestempelt \\(seit \\d{2}:\\d{2}\\)`) })
+        await expect(toast).toBeVisible()
+        await expect(toast).toHaveCSS('opacity', '1')
+        await expect(page.getByTestId('hr-clock-header').getByText('Eingestempelt')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Kommen' })).toBeDisabled()
+        await testInfo.attach(`hr-clock-stale-state-reloaded-${kind}-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(problems, 'unexpected console/network errors').toEqual([])
       })
-      expect(problems, 'unexpected console/network errors').toEqual([])
-    })
+    }
   }
 })
