@@ -67,18 +67,25 @@ function getToday(timezone: string): string {
   return formatLocalDateInZone(new Date(), timezone)
 }
 
+/** Self-booking starts today at the earliest (tenant timezone); managers may back-date. */
+function getMinStartOn(isManager: boolean, timezone: string): string | undefined {
+  return isManager ? undefined : getToday(timezone)
+}
+
 function getInitialFormState(
   employee: LeaveEmployee,
   initialEmployeeId?: string,
   initialStartOn?: string,
   initialEndOn?: string,
   timezone = DEFAULT_TIMEZONE,
+  minStartOn?: string,
 ): LeaveFormState {
-  const startOn = initialStartOn ?? getToday(timezone)
+  const requestedStartOn = initialStartOn ?? getToday(timezone)
+  const startOn = minStartOn && requestedStartOn < minStartOn ? minStartOn : requestedStartOn
   return {
     employeeId: initialEmployeeId ?? employee.id,
     startOn,
-    endOn: initialEndOn ?? startOn,
+    endOn: initialEndOn && initialEndOn >= startOn ? initialEndOn : startOn,
     note: '',
   }
 }
@@ -177,6 +184,7 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
 
 function LeaveDateRangeFields({
   startOn,
+  minStartOn,
   endOn,
   invalid,
   onStartChange,
@@ -184,6 +192,7 @@ function LeaveDateRangeFields({
   t,
 }: {
   startOn: string
+  minStartOn?: string
   endOn: string
   invalid: boolean
   onStartChange: (value: string) => void
@@ -194,7 +203,7 @@ function LeaveDateRangeFields({
     <div className='grid gap-4 sm:grid-cols-2'>
       <div className='space-y-2'>
         <Label htmlFor='leave-start'>{t('leave.bookingSheet.start')}</Label>
-        <Input id='leave-start' type='date' value={startOn} onChange={(event) => onStartChange(event.target.value)} required />
+        <Input id='leave-start' type='date' min={minStartOn} value={startOn} onChange={(event) => onStartChange(event.target.value)} required />
       </div>
       <div className='space-y-2'>
         <Label htmlFor='leave-end'>{t('leave.bookingSheet.end')}</Label>
@@ -237,16 +246,17 @@ export function LeaveBookingSheet({
   const isManager = can(access, 'hr.leave.create')
   const createLeave = useCreateLeave()
   const createEmployeeLeave = useCreateEmployeeLeave()
+  const minStartOn = getMinStartOn(isManager, timezone)
   const [formState, setFormState] = useState(() =>
-    getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone),
+    getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone, minStartOn),
   )
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
-    setFormState(getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone))
+    setFormState(getInitialFormState(employee, initialEmployeeId, initialStartOn, initialEndOn, timezone, minStartOn))
     setErrorMessage(null)
-  }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone])
+  }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone, minStartOn])
 
   const endBeforeStart = isEndBeforeStart(formState)
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
@@ -320,6 +330,7 @@ export function LeaveBookingSheet({
 
             <LeaveDateRangeFields
               startOn={formState.startOn}
+              minStartOn={minStartOn}
               endOn={formState.endOn}
               invalid={endBeforeStart}
               onStartChange={(value) => setFormState((current) => withStartOn(current, value))}

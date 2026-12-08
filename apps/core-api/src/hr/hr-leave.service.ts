@@ -134,6 +134,7 @@ export class HrLeaveService {
     const me = await this.identityService.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
     const createdByUserId = await this.resolvePostgresUserId();
+    await this.assertSelfBookingNotInPast(tenantId, dto.startOn);
 
     return this.createLeaveBooking({
       tenantId,
@@ -145,6 +146,22 @@ export class HrLeaveService {
       note: dto.note,
       createdByUserId,
     });
+  }
+
+  /** Self-booking is allowed from today on (tenant timezone); OWNER/ADMIN may back-date. */
+  private async assertSelfBookingNotInPast(
+    tenantId: string,
+    startOnStr: string,
+  ): Promise<void> {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    if (role === 'OWNER' || role === 'ADMIN') return;
+    const calendar = await this.workdayService.loadTenantCalendar(tenantId);
+    if (startOnStr < formatLocalDate(new Date(), calendar.timezone)) {
+      throw new BadRequestException({
+        code: LEAVE_ERROR_CODES.START_IN_PAST,
+        message: 'Leave cannot start in the past',
+      });
+    }
   }
 
   async createEmployeeLeave(

@@ -94,6 +94,8 @@ afterEach(() => {
 
 describe('LeaveBookingSheet', () => {
   beforeEach(() => {
+    // Fixed "today" so literal booking dates below stay valid for the self-booking min date.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T08:00:00.000Z') })
     holidayMocks.useWorkshopHolidays.mockReturnValue(holidaysResult([{ id: 'h-1' }]))
   })
 
@@ -143,6 +145,29 @@ describe('LeaveBookingSheet', () => {
     expect(submit).toBeDisabled()
     fireEvent.click(submit)
     expect(createLeave).not.toHaveBeenCalled()
+  })
+
+  it('sets today as the minimum start for self-booking and clamps a past initial range', () => {
+    setupMutations()
+
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-05-20', initialEndOn: '2026-05-21', timezone: 'Europe/Vienna' })
+
+    const start = screen.getByLabelText(deHr.leave.bookingSheet.start)
+    expect(start).toHaveAttribute('min', '2026-06-01')
+    expect(start).toHaveValue('2026-06-01')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-06-01')
+  })
+
+  it('lets managers back-date: no minimum and the past range is kept', () => {
+    setupMutations()
+
+    session.role = 'ADMIN'
+    renderSheet({ initialStartOn: '2026-05-20', initialEndOn: '2026-05-21', timezone: 'Europe/Vienna' })
+
+    const start = screen.getByLabelText(deHr.leave.bookingSheet.start)
+    expect(start).not.toHaveAttribute('min')
+    expect(start).toHaveValue('2026-05-20')
   })
 
   it('announces the split per calendar year only for a range over New Year', () => {
@@ -310,6 +335,7 @@ describe('LeaveBookingSheet', () => {
     [400, 'LEAVE_SPANS_TWO_YEARS', {}, 'Zeitraum über Jahreswechsel – bitte aufteilen.'],
     [400, 'LEAVE_END_BEFORE_START', {}, 'Ende liegt vor Beginn.'],
     [400, 'LEAVE_NO_WORKDAYS', {}, 'Keine Arbeitstage im Zeitraum.'],
+    [400, 'LEAVE_START_IN_PAST', {}, 'Beginn frühestens heute.'],
     [400, 'LEAVE_BEFORE_HIRE_DATE', { hiredOn: '2027-01-04' }, 'Urlaub kann nicht vor dem Eintrittsdatum (2027-01-04) beginnen.'],
   ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
     const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })
