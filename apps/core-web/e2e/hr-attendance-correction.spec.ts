@@ -226,7 +226,16 @@ for (const viewport of [
     test('AUT-1379 WHEN another employee is selected THEN one history names them and the own timeline is gone', async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       const lukasId = '22222222-2222-4222-8222-222222222222'
-      await mockHr(page, [row({ id: 'lukas-in', employeeId: lukasId, type: 'CLOCK_IN', occurredAt: atVienna(isoOffset(0), '06:00') })])
+      const events = [row({ id: 'lukas-in', employeeId: lukasId, type: 'CLOCK_IN', occurredAt: atVienna(isoOffset(0), '06:00') })]
+      let punchBody: Record<string, unknown> | null = null
+      await mockHr(page, events, {
+        onPunch: (body) => {
+          punchBody = body
+          const created = row({ id: 'lukas-pause', employeeId: String(body.employeeId), type: String(body.type), source: 'MANAGER', occurredAt: new Date().toISOString(), note: 'Pause Lukas' })
+          events.push(created)
+          return { status: 201, body: { state: 'PAUSED', event: created } }
+        },
+      })
       await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
         route.fulfill(json({ data: [
           { id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true },
@@ -243,6 +252,13 @@ for (const viewport of [
       await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
       await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
       await attach(page, testInfo, `attendance-selected-employee-heading-de-${w}`)
+
+      await page.getByRole('button', { name: 'Pause', exact: true }).click()
+      await expect.poll(() => punchBody).toMatchObject({ employeeId: lukasId })
+      await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
+      await expect(page.getByText('Pause Lukas')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
+      await attach(page, testInfo, `attendance-selected-employee-after-punch-de-${w}`)
       expect(problems).toEqual([])
     })
 
