@@ -182,6 +182,17 @@ describe('CreditNoteDetailPage', () => {
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('AUT-1337: WHEN a date before the invoice date is typed into the draft THEN min and a field hint show', () => {
+    renderPage()
+
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    expect(dateInput).toHaveAttribute('min', '2026-02-01')
+    fireEvent.change(dateInput, { target: { value: '2026-01-31' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Datum liegt vor dem Rechnungsdatum')
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
   // Regression: the loading state was a bare text block instead of a skeleton.
   it('WHEN the credit note is loading THEN a Skeleton is shown instead of the loading text', async () => {
     const { container } = renderPage(undefined, { data: undefined, isLoading: true, isError: false, error: null })
