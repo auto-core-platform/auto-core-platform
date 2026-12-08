@@ -441,9 +441,59 @@ describe('Accounting export readiness (e2e)', () => {
     expect(response.body).toMatchObject({
       periodClosed: false,
       lockDate: null,
-      fiscalYearStartMonth: expect.any(Number),
       exportProfile: { configured: true, canGenerate: true },
     });
+  });
+
+  it('RD-01b: reports the fiscal year start from the profile, else the finance settings', async () => {
+    const where = { tenant_id: tenantA.tenantId, legal_entity_id: deEntityId };
+    const before = await prisma.legalEntityAccountingProfile.findFirstOrThrow({
+      where,
+    });
+    const settingsBefore = await prisma.financeSettings.findUnique({
+      where: { tenant_id: tenantA.tenantId },
+    });
+    await prisma.financeSettings.upsert({
+      where: { tenant_id: tenantA.tenantId },
+      update: { fiscal_year_start_month: 7 },
+      create: {
+        tenant_id: tenantA.tenantId,
+        fiscal_year_start_month: 7,
+        workshop_order_prefix: 'WA-',
+      },
+    });
+    try {
+      await prisma.legalEntityAccountingProfile.updateMany({
+        where,
+        data: { fiscal_year_start_month: 4 },
+      });
+      const fromProfile = await readinessRequest().expect(200);
+      expect(fromProfile.body.fiscalYearStartMonth).toBe(4);
+
+      await prisma.legalEntityAccountingProfile.updateMany({
+        where,
+        data: { fiscal_year_start_month: null },
+      });
+      const fromSettings = await readinessRequest().expect(200);
+      expect(fromSettings.body.fiscalYearStartMonth).toBe(7);
+    } finally {
+      await prisma.legalEntityAccountingProfile.updateMany({
+        where,
+        data: { fiscal_year_start_month: before.fiscal_year_start_month },
+      });
+      if (settingsBefore) {
+        await prisma.financeSettings.update({
+          where: { tenant_id: tenantA.tenantId },
+          data: {
+            fiscal_year_start_month: settingsBefore.fiscal_year_start_month,
+          },
+        });
+      } else {
+        await prisma.financeSettings.delete({
+          where: { tenant_id: tenantA.tenantId },
+        });
+      }
+    }
   });
 
   it('RD-02: filters by reason and by document type, with a remediable link per document', async () => {

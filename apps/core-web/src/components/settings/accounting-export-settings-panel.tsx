@@ -25,7 +25,7 @@ import {
   usePreviewAccountingExport,
 } from '@/api/useAccountingExports'
 import type { components } from '@/api/generated/openapi'
-import { useAccountingProfile, useLegalEntities, type AccountingProfileRecord } from '@/api/site-admin'
+import { useAccountingProfile, useLegalEntities } from '@/api/site-admin'
 import { useTenantMembers } from '@/api/tenant-members'
 import { SettingsSectionHeading, SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import {
@@ -48,6 +48,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
+import { useFinanceSettings } from '@/api/useFinance'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Label } from '@/components/ui/label'
 import {
@@ -150,21 +151,24 @@ type AccountingExportSettingsTabProps = {
   canManageExports: boolean
 }
 
+/** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
 function ExportPeriodQuickSelect({
-  profile,
+  legalEntityId,
   dateFrom,
   dateTo,
   onChange,
 }: {
-  profile: AccountingProfileRecord | undefined
+  legalEntityId: string
   dateFrom: string
   dateTo: string
   onChange: (period: { dateFrom: string; dateTo: string }) => void
 }) {
+  const { data: profile } = useAccountingProfile(legalEntityId)
+  const { data: financeSettings } = useFinanceSettings()
   return (
     <PeriodQuickSelect
       period={{ dateFrom, dateTo }}
-      fiscalYearStartMonth={profile?.fiscal_year_start_month}
+      fiscalYearStartMonth={profile?.fiscal_year_start_month ?? financeSettings?.fiscal_year_start_month}
       onChange={onChange}
     />
   )
@@ -563,7 +567,7 @@ export function AccountingExportSettingsPanel({
       <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
         <div className="md:col-span-3">
           <ExportPeriodQuickSelect
-            profile={accountingProfile}
+            legalEntityId={legalEntityId}
             dateFrom={dateFrom}
             dateTo={dateTo}
             onChange={(next) => {
