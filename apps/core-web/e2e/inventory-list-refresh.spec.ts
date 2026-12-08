@@ -86,7 +86,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
 
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click();
     await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: BIN_NAME }).click();
+    await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
     await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click();
     await expect(page.getByText(DE_INVENTORY.dialogs.receiveStock.success)).toBeVisible();
@@ -106,7 +106,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
     );
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click();
     await page.getByRole('combobox').click();
-    await page.getByRole('option', { name: BIN_NAME }).click();
+    await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
     await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2');
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -120,7 +120,7 @@ test.describe('Teileliste nach Lagerbuchung at 1280px (AUT-1438)', () => {
   async function adjustStock(page: Page) {
     await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click();
     await page.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: BIN_NAME }).click();
+    await page.getByRole('option', { name: `A01 — ${BIN_NAME}` }).click();
     await page.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-2');
     await page.getByRole('combobox').nth(1).click();
     await page.getByRole('option', { name: 'Bruch/Beschädigung' }).click();
