@@ -414,7 +414,11 @@
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
-      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "quickCost": {
+        "freight": "Fracht",
+        "packaging": "Verpackung",
+        "deposit": "Pfand"
+      },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
@@ -675,7 +679,6 @@
       "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
-    "ignoreDefaultReason": "Manuell ignoriert",
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
@@ -700,6 +703,19 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "ignoreDialog": {
+      "title": "Grund für Ignorieren",
+      "quickLabel": "Schnellgründe",
+      "customLabel": "Eigener Grund",
+      "customPlaceholder": "Eigener Grund …",
+      "confirm": "Ignorieren",
+      "reasons": {
+        "noInvoice": "Keine Rechnung in ACP",
+        "insuranceLeasing": "Versicherung/Leasing",
+        "privateShareholder": "Privat/Gesellschafter",
+        "refundNeeded": "Rückerstattung nötig"
+      }
     },
     "imports": {
       "title": "Kontoauszüge",
