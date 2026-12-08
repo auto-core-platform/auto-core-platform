@@ -193,7 +193,7 @@ export function AppRoutes() {
               </Route>
               <Route path={APP_ROUTE_PATHS.hr} element={<Lazy.HrLayout />}>
                 <Route index element={<Navigate to="employees" replace />} />
-                <Route path="employees" element={<Lazy.HrEmployeesPage />} />
+                <Route path="employees" element={<RequirePermission anyOf={['employee.read']}><Lazy.HrEmployeesPage /></RequirePermission>} />
                 <Route path="clock" element={<Lazy.HrClockPage />} />
                 <Route path="leave" element={<Lazy.HrLeavePage />} />
               </Route>

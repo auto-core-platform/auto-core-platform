@@ -135,6 +135,8 @@
     "attendanceUnavailable": "Attendance unavailable",
     "searchPlaceholder": "Search attendance...",
     "columns": {
+      "employee": "Employee",
+      "day": "Date",
       "time": "Time",
       "event": "Event",
       "source": "Source",
@@ -151,7 +153,9 @@
       "loadAttendanceFailed": "Failed to load attendance",
       "loadTimeClockFailed": "Failed to load time clock",
       "punchFailed": "Failed to punch attendance clock",
-      "punchEmployeeFailed": "Failed to punch employee attendance"
+      "punchEmployeeFailed": "Failed to punch employee attendance",
+      "staleState": "{{name}}: already {{state}}",
+      "staleStateSince": "{{name}}: already {{state}} (since {{time}})"
     },
     "entry": {
       "type": "Type",
@@ -213,6 +217,15 @@
         "ON_LEAVE": "On leave",
         "NOT_PUNCHED": "Not clocked in"
       }
+    },
+    "summary": {
+      "title": "Daily totals",
+      "work": "Work time",
+      "pause": "Break",
+      "doctor": "Doctor",
+      "running": "Running since {{time}} ({{duration}})",
+      "breakMissing": "No break recorded after 6 h.",
+      "unavailable": "Daily totals unavailable."
     }
   },
   "punchBar": {
@@ -342,6 +355,7 @@
     "startAria": "{{day}} start",
     "endAria": "{{day}} end",
     "breakAria": "{{day}} break minutes",
+    "breakHint": "Over 6 h without 30 min break: {{days}}",
     "toast": {
       "updated": "Work schedule updated",
       "updateFailed": "Failed to update work schedule",

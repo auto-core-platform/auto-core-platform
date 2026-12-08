@@ -16,6 +16,9 @@ export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto'
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
+export type BankImportAccount = components['schemas']['BankImportAccountDto']
+export type BankStatementImportItem = components['schemas']['BankStatementImportItemDto']
+export type ListBankStatementImportsResponse = components['schemas']['ListBankStatementImportsResponseDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
 export type BankTransactionDirection = 'CREDIT' | 'DEBIT'
 
@@ -55,6 +58,12 @@ export const bankReconciliationKeys = {
       scopeDigest ?? 'default',
       listDirection(status, direction) ?? 'ALL',
     ] as const,
+  importAccountsAll: () => [...bankReconciliationKeys.all, 'import-accounts'] as const,
+  importHistoryAll: () => [...bankReconciliationKeys.all, 'import-history'] as const,
+  importAccounts: (scopeDigest: string | undefined) =>
+    [...bankReconciliationKeys.all, 'import-accounts', scopeDigest ?? 'default'] as const,
+  importHistory: (scopeDigest: string | undefined, iban: string | null) =>
+    [...bankReconciliationKeys.all, 'import-history', iban ?? 'none', scopeDigest ?? 'default'] as const,
   suggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
     [...bankReconciliationKeys.all, 'suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
   candidates: (scopeDigest: string | undefined, transactionId: string | null, query: string) =>
@@ -156,6 +165,41 @@ export function useBankTransactions(
   })
 }
 
+export function useBankImportAccounts() {
+  const scopeDigest = useScopeContextDigest()
+
+  return useQuery({
+    queryKey: bankReconciliationKeys.importAccounts(scopeDigest),
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth('/api/bank-reconciliation/imports/accounts', { signal })
+      return parseJsonOrThrow<components['schemas']['BankImportAccountsResponseDto']>(
+        response,
+        i18n.t('finance:bankReconciliation.imports.loadFailed'),
+      )
+    },
+  })
+}
+
+export function useBankImportHistory(iban: string | null) {
+  const scopeDigest = useScopeContextDigest()
+
+  return useInfiniteQuery({
+    queryKey: bankReconciliationKeys.importHistory(scopeDigest, iban),
+    enabled: Boolean(iban),
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ limit: '20', receiving_iban: iban ?? '' })
+      if (pageParam) params.set('cursor', pageParam)
+      const response = await fetchWithAuth(`/api/bank-reconciliation/imports?${params.toString()}`, { signal })
+      return parseJsonOrThrow<ListBankStatementImportsResponse>(
+        response,
+        i18n.t('finance:bankReconciliation.imports.loadFailed'),
+      )
+    },
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
+  })
+}
+
 export function useBankTransactionSuggestions(transactionId: string | null) {
   const scopeDigest = useScopeContextDigest()
 
@@ -214,7 +258,11 @@ export function useImportBankStatement() {
       return parseJsonOrThrow<BankStatementImportResponse>(response, failedMessage)
     },
     onSuccess: async () => {
-      await refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED'))
+      await Promise.all([
+        refreshInfiniteList(queryClient, bankReconciliationKeys.transactions(scopeDigest, 'UNMATCHED')),
+        queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importAccountsAll() }),
+        queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.importHistoryAll() }),
+      ])
     },
   })
 }
