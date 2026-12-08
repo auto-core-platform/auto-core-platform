@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { LocationType, Prisma } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -118,9 +119,20 @@ function buildLegacyInventoryWhere(
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
   if (params.search) {
+    const normalized = normalizeIdentifier(params.search);
     where.OR = [
       { name: { contains: params.search, mode: 'insensitive' } },
       { sku: { contains: params.search, mode: 'insensitive' } },
+      ...(normalized
+        ? [
+            {
+              sku_search: {
+                contains: normalized,
+                mode: 'insensitive' as const,
+              },
+            },
+          ]
+        : []),
       { brand: { name: { contains: params.search, mode: 'insensitive' } } },
     ];
   }

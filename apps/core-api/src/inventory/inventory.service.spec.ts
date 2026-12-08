@@ -329,11 +329,40 @@ describe('InventoryService', () => {
             OR: [
               { name: { contains: search, mode: 'insensitive' } },
               { sku: { contains: search, mode: 'insensitive' } },
+              { sku_search: { contains: search, mode: 'insensitive' } },
               { brand: { name: { contains: search, mode: 'insensitive' } } },
             ],
           },
         }),
       );
+    });
+
+    it.each([
+      ['of1007', 'of1007'],
+      ['OF 1007', 'OF1007'],
+      ['06J-115 561/B', '06J115561B'],
+    ])(
+      'should search %s on the separator-free sku column',
+      async (search, normalized) => {
+        await service.findAll({ page: 1, limit: 10, search });
+
+        const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+          -1,
+        )[0].where;
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.OR).toContainEqual({
+          sku_search: { contains: normalized, mode: 'insensitive' },
+        });
+      },
+    );
+
+    it('should skip the normalized sku clause when the search has no letters or digits', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '--' });
+
+      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+        -1,
+      )[0].where;
+      expect(JSON.stringify(where.OR)).not.toContain('sku_search');
     });
 
     it('should order the list by the requested sortable catalog column', async () => {

@@ -151,6 +151,14 @@ describe('filterLines and pageOfLines', () => {
     expect(filterLines(lines, '', 'uncounted').map((l) => l.id)).toEqual(['c'])
   })
 
+  it('AUT-1447: SKU search ignores separators and case', () => {
+    const dashed = [line({ id: 'x', sku: 'AF-1006' }), line({ id: 'y', sku: 'OIL-1' })]
+    for (const term of ['af1006', 'AF 1006', 'af-1006', 'Af/1006']) {
+      expect(filterLines(dashed, term, 'all').map((l) => l.id)).toEqual(['x'])
+    }
+    expect(filterLines(dashed, '--', 'all')).toEqual([])
+  })
+
   it('AUT-2115: the recount filter shows only requested lines and counters default to it while counting', () => {
     const flagged = [...lines, line({ id: 'd', recountRequested: true })]
     expect(filterLines(flagged, '', 'recount').map((l) => l.id)).toEqual(['d'])
