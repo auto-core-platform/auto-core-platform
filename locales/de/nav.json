@@ -145,6 +145,7 @@
       "vehicleSale": "Fahrzeugverkäufe",
       "invoice": "Rechnungen",
       "creditNote": "Gutschriften",
+      "legacyOpenItem": "Offene Posten Vorsystem",
       "part": "Teile",
       "laborOperation": "Arbeitswerte",
       "vendor": "Lieferanten",

@@ -9,6 +9,7 @@ import { CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/com
 import { Spinner } from '@/components/ui/spinner'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
+import { formatCurrency } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
@@ -16,8 +17,20 @@ import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
 
 const TYRE_SET_STATUSES = new Set(['NEW', 'IN_STORAGE', 'ON_VEHICLE', 'RETURNED', 'DISPOSED'])
 
+const MONEY_PART = /^(-?\d+\.\d{2}) ([A-Z]{3})$/
+
 function formatResultSubtitle(item: RecentSearchItem): string | null {
   if (!item.subtitle) return null
+  if (item.type === 'legacy_open_item') {
+    // The API sends the remaining amount as `120.50 EUR`; show it in the user's number format.
+    return item.subtitle
+      .split(' · ')
+      .map((part) => {
+        const money = MONEY_PART.exec(part)
+        return money ? formatCurrency(money[1], money[2]) : part
+      })
+      .join(' · ')
+  }
   if (item.type !== 'tyre_set') return item.subtitle
   return item.subtitle
     .split(' · ')

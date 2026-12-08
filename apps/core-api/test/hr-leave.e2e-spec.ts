@@ -362,9 +362,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(201);
 
-      expect(response.body.annualLeaveMinutes).toBe(
-        HR_TEST_ANNUAL_LEAVE_MINUTES,
-      );
+      // Standard full-time model: 38.5 h/week = 462 min per workday, 25 days.
+      expect(response.body.annualLeaveMinutes).toBe(25 * 462);
 
       const schedule = await runWithTenantContext(
         tenantId,
