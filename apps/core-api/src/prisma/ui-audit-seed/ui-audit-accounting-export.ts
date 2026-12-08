@@ -224,6 +224,7 @@ async function seedStockAdjustments(ctx: UiAuditSeedContext): Promise<number> {
   const existing = await ctx.prisma.inventoryTransaction.count({
     where: {
       tenant_id: ctx.tenantId,
+      site_id: ctx.sites.main,
       type: TransactionType.ADJUSTMENT,
       note: { startsWith: ADJUSTMENT_MARKER },
     },
@@ -268,6 +269,7 @@ async function seedStockAdjustments(ctx: UiAuditSeedContext): Promise<number> {
   await ctx.prisma.inventoryTransaction.updateMany({
     where: {
       tenant_id: ctx.tenantId,
+      site_id: ctx.sites.main,
       type: TransactionType.ADJUSTMENT,
       note: `${ADJUSTMENT_MARKER} (last month)`,
     },
