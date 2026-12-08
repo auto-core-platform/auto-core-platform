@@ -256,6 +256,12 @@
       "validationManualValueRequired": "Bitte geben Sie einen Stückwert und eine Begründung für die Überschreibung ein.",
       "success": "Bestand korrigiert",
       "failed": "Bestand konnte nicht korrigiert werden",
+      "modeLabel": "Art der Korrektur",
+      "modeCount": "Gezählte Menge",
+      "modeDelta": "Zu- oder Abgang",
+      "countedQuantity": "Gezählte Menge",
+      "countedQuantityHint": "Ist-Menge am Lagerplatz. Die Differenz wird gebucht.",
+      "countSummary": "Aktuell: {{current}} Stk. → Gezählt: {{counted}} → Differenz {{difference}}",
       "currentStock": "Aktueller Bestand: {{onHand}}"
     },
     "receiveStock": {

@@ -442,6 +442,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  STOCK_ADJUST_COUNT_CONFLICT:
+    'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:

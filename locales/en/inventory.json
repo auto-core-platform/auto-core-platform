@@ -256,6 +256,12 @@
       "validationManualValueRequired": "Please enter a unit value and an override reason.",
       "success": "Stock adjusted",
       "failed": "Failed to adjust stock",
+      "modeLabel": "Correction type",
+      "modeCount": "Counted quantity",
+      "modeDelta": "Add or remove",
+      "countedQuantity": "Counted quantity",
+      "countedQuantityHint": "Actual quantity in the bin. The difference is booked.",
+      "countSummary": "Current: {{current}} pcs → Counted: {{counted}} → Difference {{difference}}",
       "currentStock": "Current stock: {{onHand}}"
     },
     "receiveStock": {

@@ -323,6 +323,7 @@ export type StockAdjustmentReason =
 export type StockAdjustmentValueSource = 'AVG' | 'LAST_EK' | 'MANUAL'
 
 export type AdjustmentValuation = {
+    quantityOnHand: string
     unitCost: string | null
     valueSource: StockAdjustmentValueSource
     canOverrideValue: boolean
@@ -349,7 +350,9 @@ export function useAdjustInventoryStock(itemId: string) {
         mutationKey: [...inventoryKeys.all, 'adjust-stock'],
         mutationFn: async (data: {
             locationId: string
-            quantity: number
+            quantity?: number
+            countedQuantity?: number
+            expectedQuantity?: number
             reason: StockAdjustmentReason
             note?: string
             unitCost?: number

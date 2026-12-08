@@ -192,6 +192,10 @@ export class InventoryTransactionResponseDto {
 }
 
 export class AdjustmentValuationResponseDto {
+  /** On-hand quantity of the item at the requested bin (0 when no stock row exists). */
+  @ApiProperty()
+  quantityOnHand!: string;
+
   @ApiProperty({ type: String, nullable: true })
   unitCost!: string | null;
 
