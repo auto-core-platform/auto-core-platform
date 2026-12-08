@@ -32,6 +32,11 @@
     "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Code oder Name suchen…",
+      "empty": "Kein Lagerplatz gefunden",
+      "noWarehouse": "Ohne Lager"
+    },
     "emDash": "—"
   },
   "ledger": {

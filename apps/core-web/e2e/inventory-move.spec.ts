@@ -82,8 +82,8 @@ for (const viewport of [
 
       const dialog = await selectFirstRow(page, viewport.phone);
       await expect(dialog).toBeVisible();
-      await pickBin(page, move.from, 'Fach A1');
-      await pickBin(page, move.to, 'Fach B2');
+      await pickBin(page, move.from, 'A1 — Fach A1');
+      await pickBin(page, move.to, 'B2 — Fach B2');
       await dialog.getByLabel(move.quantity).fill('3');
       await dialog.getByRole('checkbox', { name: move.setDefault }).click();
       if (viewport.phone) await expectTargets(dialog);
@@ -121,8 +121,8 @@ test.describe('Umlagern states at 375px', () => {
     await openParts(page, bodies, 422);
 
     const dialog = await selectFirstRow(page, true);
-    await pickBin(page, move.from, 'Fach A1');
-    await pickBin(page, move.to, 'Fach B2');
+    await pickBin(page, move.from, 'A1 — Fach A1');
+    await pickBin(page, move.to, 'B2 — Fach B2');
     await dialog.getByLabel(move.quantity).fill('99');
     await dialog.getByRole('button', { name: move.submit }).click();
 
@@ -155,8 +155,8 @@ test.describe('Umlagern list refresh at 1280px', () => {
     await expect(firstRow).toContainText('Fach A1');
 
     const dialog = await selectFirstRow(page, false);
-    await pickBin(page, move.from, 'Fach A1');
-    await pickBin(page, move.to, 'Fach B2');
+    await pickBin(page, move.from, 'A1 — Fach A1');
+    await pickBin(page, move.to, 'B2 — Fach B2');
     await dialog.getByLabel(move.quantity).fill('3');
     await dialog.getByRole('checkbox', { name: move.setDefault }).click();
     await dialog.getByRole('button', { name: move.submit }).click();

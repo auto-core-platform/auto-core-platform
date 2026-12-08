@@ -32,6 +32,11 @@
     "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
+    "binPicker": {
+      "search": "Search code or name…",
+      "empty": "No bin found",
+      "noWarehouse": "No warehouse"
+    },
     "emDash": "—"
   },
   "ledger": {

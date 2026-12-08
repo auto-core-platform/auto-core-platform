@@ -84,7 +84,7 @@ describe('server-confirmed stock and transfers (ADR-0036 R1)', () => {
 
     expect(screen.getByTestId('on-hand')).toHaveTextContent('4')
     fireEvent.click(screen.getAllByRole('combobox')[0])
-    fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
     fireEvent.change(screen.getByLabelText(deInventory.dialogs.adjustStock.signedQuantity), { target: { value: '9' } })
     fireEvent.click(screen.getAllByRole('combobox')[1])
     fireEvent.click(await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.INVENTORY_COUNT }))
