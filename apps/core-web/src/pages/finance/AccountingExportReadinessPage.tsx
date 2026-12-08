@@ -27,7 +27,7 @@ export default function AccountingExportReadinessPage() {
   }, [])
 
   const state = useAccountingExportReadinessState()
-  const columns = useReadinessColumns()
+  const columns = useReadinessColumns(state.legalEntityId)
   const navigate = useNavigate()
   const { readiness, resetToFirstPage, filters } = state
   const response = readiness.data

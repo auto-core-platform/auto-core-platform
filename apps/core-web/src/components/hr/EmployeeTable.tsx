@@ -16,13 +16,12 @@ import {
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
-import { EMPLOYEE_ROLE_OPTIONS, EmployeeMasterSection, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterForm'
+import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
 import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
 import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
 import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
-import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
-import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
+import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
+import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
@@ -46,23 +45,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
-import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import {
   defaultFormState,
   type EmployeeFormState,
-  MIN_LEAVE_MINUTES,
   useEmployeeTableActions,
 } from '@/components/hr/useEmployeeTableActions'
 import {
@@ -334,10 +323,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleDelete,
     handleSaveAllowanceDays,
     handleSaveCarryover,
-    handleSaveMasterOrDeactivate,
+    handleSaveMaster,
     confirmDeactivate,
     cancelDeactivate,
-    handleAccountChange,
     accountError,
   } = useEmployeeTableActions({
     createMutation,
@@ -355,6 +343,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     carryoverMinutes,
     setCarryoverMinutes,
   })
+
+  const handleSaveLeave = React.useCallback(async () => {
+    if (!(await handleSaveAllowanceDays())) return
+    setSheetAllowanceDays('')
+    await handleSaveCarryover()
+  }, [handleSaveAllowanceDays, handleSaveCarryover])
 
   const openDetails = React.useCallback(
     (employee: Employee) => {
@@ -655,120 +649,24 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         </DialogContent>
       </Dialog>
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
-          <SheetHeader className='mb-6'>
-            <SheetTitle>{t('employees.detailSheet.title')}</SheetTitle>
-            <SheetDescription>{t('employees.detailSheet.description')}</SheetDescription>
-          </SheetHeader>
-
-          {selectedEmployee ? (
-            <div className='space-y-6' data-testid='employee-detail-sheet'>
-              <div className='space-y-1'>
-                <p className='text-sm font-medium text-foreground'>{selectedEmployee.name}</p>
-                <p className='text-sm text-muted-foreground'>{formatRoleLabel(selectedEmployee.role, t)}</p>
-              </div>
-
-              <EmployeeMasterSection employee={selectedEmployee} canEdit={hasHrEditAccess && canUpdateEmployee} onSave={(patch) => handleSaveMasterOrDeactivate(patch, setDeactivateTarget)} />
-
-              <div className='grid gap-4 sm:grid-cols-2'>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.leaveAllowance')}</Label>
-                  <p className='text-sm'>
-                    <LeaveMinutesSummary
-                      minutes={selectedEmployee.annualLeaveMinutes}
-                      avgMinutesPerWorkday={sheetAvgMinutes}
-                    />
-                  </p>
-                </div>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.remaining')}</Label>
-                  <p className='text-sm'>
-                    <LeaveMinutesSummary
-                      minutes={selectedEmployee.remainingLeaveMinutes}
-                      avgMinutesPerWorkday={sheetAvgMinutes}
-                    />
-                  </p>
-                </div>
-                <EmployeeAccountField
-                  employee={selectedEmployee}
-                  members={accounts.members}
-                  membersLoading={accounts.isLoading}
-                  membersFailed={accounts.isError}
-                  accountLabels={accountLabels}
-                  canEdit={hasHrEditAccess && canUpdateEmployee}
-                  disabled={updateMutation.isPending}
-                  error={accountError}
-                  onChange={handleAccountChange}
-                />
-              </div>
-
-              <WorkScheduleEditor
-                employeeId={selectedEmployee.id}
-                canEdit={hasHrEditAccess}
-                defaultEffectiveFrom={selectedEmployee.hiredOn ?? undefined}
-              />
-
-              {hasHrEditAccess ? (
-                <InspectorEvidenceSection employeeId={selectedEmployee.id} />
-              ) : null}
-
-              {hasHrEditAccess ? (
-                <div className='space-y-2'>
-                  <Label htmlFor='employee-allowance-days'>{t('employees.detailSheet.allowanceDays')}</Label>
-                  <Input
-                    id='employee-allowance-days'
-                    type='number'
-                    min={0}
-                    step={0.5}
-                    placeholder={t('employees.detailSheet.allowanceDaysPlaceholder')}
-                    value={sheetAllowanceDays}
-                    onChange={(event) => setSheetAllowanceDays(event.target.value)}
-                  />
-                  <p className='text-xs text-muted-foreground'>
-                    {t('employees.detailSheet.allowanceHint', { minutes: sheetAvgMinutes })}
-                  </p>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    disabled={!sheetAllowanceDays.trim() || updateMutation.isPending}
-                    onClick={() => void handleSaveAllowanceDays()}
-                  >
-                    {t('employees.detailSheet.saveAllowance')}
-                  </Button>
-                </div>
-              ) : null}
-
-              <div className='space-y-2'>
-                <Label htmlFor='employee-carryover-minutes'>{t('employees.detailSheet.carryover')}</Label>
-                <Input
-                  id='employee-carryover-minutes'
-                  type='number'
-                  min={MIN_LEAVE_MINUTES}
-                  step={1}
-                  value={carryoverMinutes}
-                  aria-label={t('employees.detailSheet.carryoverAria')}
-                  disabled={!hasHrEditAccess || patchLeaveBalanceMutation.isPending}
-                  onChange={(event) => setCarryoverMinutes(event.target.value)}
-                />
-              </div>
-
-              {hasHrEditAccess ? (
-                <SheetFooter>
-                  <Button
-                    type='button'
-                    onClick={() => void handleSaveCarryover()}
-                    disabled={patchLeaveBalanceMutation.isPending}
-                  >
-                    {patchLeaveBalanceMutation.isPending ? t('employees.createDialog.saving') : t('employees.detailSheet.saveLeaveBalance')}
-                  </Button>
-                </SheetFooter>
-              ) : null}
-            </div>
-          ) : null}
-        </SheetContent>
-      </Sheet>
+      <EmployeeDetailSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        employee={selectedEmployee}
+        canEdit={hasHrEditAccess}
+        canEditMaster={hasHrEditAccess && canUpdateEmployee}
+        accounts={accounts}
+        accountError={accountError}
+        masterSaving={updateMutation.isPending}
+        leaveSaving={updateMutation.isPending || patchLeaveBalanceMutation.isPending}
+        avgMinutes={sheetAvgMinutes}
+        allowanceDays={sheetAllowanceDays}
+        onAllowanceDaysChange={setSheetAllowanceDays}
+        carryoverMinutes={carryoverMinutes}
+        onCarryoverChange={setCarryoverMinutes}
+        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget)}
+        onSaveLeave={() => void handleSaveLeave()}
+      />
     </div>
   )
 }

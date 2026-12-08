@@ -94,12 +94,12 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(calls).toEqual([])
       await testInfo.attach(`employee-detail-role-changed-unsaved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
       await expect.poll(() => calls.length).toBe(1)
       expect(calls[0]).toContain('PATCH')
       expect(calls[0]).toContain('"role":"PARTS_CLERK"')
       // THEN state: saved, form clean, header shows the new role
-      await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Stammdaten speichern' })).toBeDisabled()
       await expect(page.getByTestId('employee-detail-sheet').getByText('Teiledienst / Lager', { exact: true }).first()).toBeVisible()
       await testInfo.attach(`employee-detail-role-saved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console/network errors').toEqual([])
@@ -113,7 +113,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
       await page.getByRole('button', { name: 'Anna Berger' }).first().click({ position: { x: 4, y: 4 } })
       await page.getByRole('spinbutton', { name: 'Reihenfolge im Planer' }).fill('7')
-      await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
       await expect.poll(() => calls.length).toBe(1)
       await expect(page.getByRole('spinbutton', { name: 'Reihenfolge im Planer' })).toHaveValue('7')

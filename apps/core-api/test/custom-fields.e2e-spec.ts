@@ -896,4 +896,132 @@ describe('Custom fields (AUT-1043 e2e)', () => {
 
     expect(res.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
   });
+
+  describe('AUT-1477 reorder definitions', () => {
+    const createDef = async (entity: string, label: string) => {
+      const res = await request(app.getHttpServer())
+        .post('/api/custom-fields/definitions')
+        .set(auth(adminToken))
+        .send({ entity, label, type: 'TEXT', purpose: 'Reorder test' })
+        .expect(201);
+      return res.body.id as string;
+    };
+    const reorder = (token: string, entity: string, orderedIds: string[]) =>
+      request(app.getHttpServer())
+        .post('/api/custom-fields/definitions/reorder')
+        .set(auth(token))
+        .send({ entity, orderedIds });
+    const sortOrders = async (entity: 'VEHICLE') =>
+      (
+        await prismaA.customFieldDefinition.findMany({
+          where: { tenant_id: tenantAId, entity },
+          select: { id: true, sort_order: true },
+        })
+      ).sort((a, b) => a.sort_order - b.sort_order);
+    const reorderAuditCount = () =>
+      prismaA.auditLog.count({
+        where: {
+          tenant_id: tenantAId,
+          entity_type: 'CustomFieldDefinition',
+          entity_id: 'VEHICLE',
+        },
+      });
+
+    let tenantBId: string;
+    let tenantBDefId: string;
+    beforeAll(async () => {
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+      const tenantB = await createTestTenant(basePrisma, 'aut1477b');
+      tenantBId = tenantB.tenantId;
+      const def = await createTenantAwarePrisma(
+        basePrisma,
+        tenantBId,
+      ).customFieldDefinition.create({
+        data: {
+          tenant_id: tenantBId,
+          entity: 'VEHICLE',
+          key: 'other_tenant_1477',
+          label: 'Other tenant 1477',
+          type: 'TEXT',
+          purpose: 'Reorder test',
+          sort_order: 7,
+        },
+      });
+      tenantBDefId = def.id;
+    });
+    afterAll(async () => {
+      await cleanupTestTenantGraph(basePrisma, tenantBId);
+    });
+
+    it('WHEN the complete list is sent THEN sort_order is gapless and one audit entry is written; invalid input is rejected without changes', async () => {
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+      // Earlier scenarios already filled VEHICLE to the limit; reorder those.
+      const current = await sortOrders('VEHICLE');
+      const [a, , ...rest] = current.map((d) => d.id);
+      const c = rest[rest.length - 1];
+      const customerDef = await createDef('CUSTOMER', 'Reorder X 1477');
+      await request(app.getHttpServer())
+        .patch(`/api/custom-fields/definitions/${c}`)
+        .set(auth(adminToken))
+        .send({ archived: true })
+        .expect(200);
+      const full = [c, ...current.map((d) => d.id).filter((id) => id !== c)];
+
+      const auditBefore = await reorderAuditCount();
+      await reorder(adminToken, 'VEHICLE', full).expect(201);
+      const after = await sortOrders('VEHICLE');
+      expect(after.map((d) => d.id)).toEqual(full);
+      expect(after.map((d) => d.sort_order)).toEqual(
+        full.map((_, index) => index),
+      );
+      expect(await reorderAuditCount()).toBe(auditBefore + 1);
+
+      const unknown = '99999999-9999-4999-8999-999999999999';
+      for (const ids of [
+        full.slice(0, -1),
+        [...full, unknown],
+        [...full.slice(0, -1), unknown],
+        [...full.slice(0, -1), customerDef],
+        [...full.slice(0, -1), tenantBDefId],
+        [...full, tenantBDefId],
+      ]) {
+        const res = await reorder(adminToken, 'VEHICLE', ids).expect(422);
+        expect(res.body.code).toBe('CUSTOM_FIELD_REORDER_INVALID');
+      }
+      expect((await sortOrders('VEHICLE')).map((d) => d.id)).toEqual(full);
+      expect(await reorderAuditCount()).toBe(auditBefore + 1);
+      const otherTenantDef = await createTenantAwarePrisma(
+        basePrisma,
+        tenantBId,
+      ).customFieldDefinition.findFirst({
+        where: { id: tenantBDefId, tenant_id: tenantBId },
+        select: { sort_order: true },
+      });
+      expect(otherTenantDef?.sort_order).toBe(7);
+
+      await reorder(adminToken, 'VEHICLE', [...full, a]).expect(400);
+      await reorder(adminToken, 'VEHICLE', []).expect(400);
+      await reorder(
+        adminToken,
+        'VEHICLE',
+        Array.from(
+          { length: 501 },
+          (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        ),
+      ).expect(400);
+      expect(await reorderAuditCount()).toBe(auditBefore + 1);
+    });
+
+    it('WHEN a non-OWNER/ADMIN reorders THEN API returns 403', async () => {
+      await reorder(salesToken, 'VEHICLE', [
+        '99999999-9999-4999-8999-999999999999',
+      ]).expect(403);
+    });
+  });
 });

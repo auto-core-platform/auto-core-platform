@@ -13549,12 +13549,24 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True when the requesting mechanic has an open labor entry. */
+            hasOpenLaborEntry: boolean;
+            /** Format: date-time */
+            laborStartedAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
             /** Format: date-time */
             updatedAt: string;
         };
         MechanicQueueResponseDto: {
             data: components["schemas"]["MechanicQueueItemDto"][];
+        };
+        MechanicRunningTaskDto: {
+            taskId: string;
+            taskTitle: string;
+            orderNumber: string;
+            plate?: string | null;
+            /** Format: date-time */
+            startedAt: string;
         };
         MechanicTaskVehicleDto: {
             id: string;
@@ -13587,6 +13599,8 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task. */
             hasOpenLaborEntry: boolean;
+            /** @description Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none. */
+            runningTask?: components["schemas"]["MechanicRunningTaskDto"] | null;
             mechanicNotes?: string | null;
             orderId: string;
             orderNumber: string;
@@ -13672,9 +13686,9 @@ export interface components {
             actionType: string;
         };
         RequestPartDto: {
-            /** @description SKU / part number */
+            /** @description SKU / part number; trimmed, must not be blank */
             itemNo: string;
-            /** @description Part description */
+            /** @description Part description; trimmed, must not be blank */
             description: string;
             /** @description Quantity requested */
             qty: number;
@@ -17433,6 +17447,10 @@ export interface components {
              * @description Owning site for site-scoped types.
              */
             siteId?: string;
+            /** @description Parts only: available quantity at the active site, without staging totes and transit. */
+            availableQuantity?: number;
+            /** @description Parts only: bin with the most available stock at the active site. */
+            binLocation?: string | null;
         };
         SearchGroupDto: {
             /** @enum {string} */
