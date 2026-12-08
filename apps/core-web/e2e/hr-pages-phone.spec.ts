@@ -235,7 +235,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
             {
               id: 'leave-1',
               employeeId: EMPLOYEE_ID,
-              employee: { id: EMPLOYEE_ID, name: 'Thomas Brunner', role: 'ADMIN' },
+              employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC' },
               startOn: '2026-12-14',
               endOn: '2026-12-18',
               status: 'BOOKED',
@@ -248,6 +248,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
         }),
       ),
     )
+    const problems = watchForErrors(page)
     await new AutoCorePage(page, '').navigate('/hr/leave')
     const row = page.locator('[data-row-id="leave-1"]')
     await expect(row).toBeVisible()
@@ -266,6 +267,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(problems, 'console, page and request errors').toEqual([])
   })
 
   test('AUT-708: WHEN Cmd+K cancels a leave booking THEN the registry confirm opens at 1280px and 375px', async ({ page }, testInfo) => {
