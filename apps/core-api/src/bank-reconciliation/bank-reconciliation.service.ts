@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
+  bankStatementAccountMissing,
   bankStatementAmbiguousAccount,
   bankStatementEmpty,
   bankStatementInvalidEntry,
@@ -161,7 +162,9 @@ export class BankReconciliationService {
       this.logger.warn(`camt.053 import rejected: ${error.message}`);
       if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
       if (error instanceof Camt053ContentError) {
-        throw bankStatementInvalidEntry(error.entry);
+        throw error.entry === null
+          ? bankStatementAccountMissing()
+          : bankStatementInvalidEntry(error.entry);
       }
       throw bankStatementUnsupportedFormat();
     }

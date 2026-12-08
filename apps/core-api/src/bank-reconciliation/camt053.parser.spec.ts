@@ -113,6 +113,17 @@ describe('parseCamt053', () => {
     expect(() => parseCamt053(missingRefXml)).toThrow(Camt053ContentError);
   });
 
+  it('flags a statement without account IBAN as content error with no entry number', () => {
+    const noIbanXml = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+      <BkToCstmrStmt><Stmt><Id>S1</Id></Stmt></BkToCstmrStmt></Document>`;
+    expect(() => parseCamt053(noIbanXml)).toThrow(Camt053ContentError);
+    try {
+      parseCamt053(noIbanXml);
+    } catch (error) {
+      expect((error as Camt053ContentError).entry).toBeNull();
+    }
+  });
+
   it('reports whitespace/comment-only files as empty, not as a wrong format', () => {
     expect(() => parseCamt053('  <!-- nothing -->  ')).toThrow(
       Camt053EmptyError,

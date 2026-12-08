@@ -540,6 +540,21 @@ describe('Bank Reconciliation Import (e2e)', () => {
       expectImportCode(file, 'empty.xml', 'BANK_STATEMENT_EMPTY'),
     );
 
+    it('BANK_STATEMENT_ACCOUNT_MISSING for a statement without account IBAN', () => {
+      const xml = buildCamt053Fixture({
+        receivingIban: receivingIbanA,
+        statementId: 'STMT-NO-IBAN',
+        entries: [creditEntry],
+      })
+        .toString('utf8')
+        .replace(/<IBAN>[^<]*<\/IBAN>/, '');
+      return expectImportCode(
+        Buffer.from(xml, 'utf8'),
+        'no-iban.xml',
+        'BANK_STATEMENT_ACCOUNT_MISSING',
+      );
+    });
+
     it('BANK_STATEMENT_INVALID_ENTRY for a camt.053 credit entry without reference', async () => {
       const xml = buildCamt053Fixture({
         receivingIban: receivingIbanA,

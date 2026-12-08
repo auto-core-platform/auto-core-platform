@@ -56,16 +56,15 @@ export function bankStatementAmbiguousAccount(): BadRequestException {
   });
 }
 
-export function bankStatementInvalidEntry(
-  entry: number | null,
-): BadRequestException {
-  if (entry === null) {
-    return new BadRequestException({
-      code: 'BANK_STATEMENT_ACCOUNT_MISSING',
-      message:
-        'A statement in the file has no account IBAN. Export the statement again from online banking.',
-    });
-  }
+export function bankStatementAccountMissing(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_ACCOUNT_MISSING',
+    message:
+      'A statement in the file has no account IBAN. Export the statement again from online banking.',
+  });
+}
+
+export function bankStatementInvalidEntry(entry: number): BadRequestException {
   return new BadRequestException({
     code: 'BANK_STATEMENT_INVALID_ENTRY',
     message:
