@@ -42,4 +42,27 @@ describe('useMediaUpload attachments', () => {
     expect(result.current.attachments).toEqual([])
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
   })
+
+  it('omits the list for no media or more than 20 earlier media, and sends [] after a send', async () => {
+    const many = Array.from({ length: 21 }, (_, index) => `old-${index}`)
+    const { result: none } = renderHook(() => useMediaUpload('task-1'))
+    expect(none.current.findingMediaIds).toBeUndefined()
+
+    const { result } = renderHook(() => useMediaUpload('task-1', many))
+    expect(result.current.findingMediaIds).toBeUndefined()
+
+    act(() => result.current.markSent())
+    expect(result.current.findingMediaIds).toEqual([])
+  })
+
+  it('sends only the new photo after an earlier send', async () => {
+    const { result } = renderHook(() => useMediaUpload('task-1', ['old-1']))
+    act(() => result.current.markSent())
+
+    await act(async () => {
+      await result.current.handleFileSelected(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
+    })
+
+    expect(result.current.findingMediaIds).toEqual(['new-1'])
+  })
 })

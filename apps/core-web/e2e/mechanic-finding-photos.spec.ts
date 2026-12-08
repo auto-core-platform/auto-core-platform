@@ -152,6 +152,21 @@ test.describe('Finding photos states', () => {
     expect(bodies).toEqual([{ command_id: expect.any(String), media_ids: [OLD_MEDIA_ID, MEDIA_ID] }]);
   });
 
+  test('second finding after a send carries no photos', async ({ page }) => {
+    const bodies: unknown[] = [];
+    await mockApis(page, bodies);
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    await takePhoto(page);
+    await page.getByRole('button', { name: t.diagnostics.sendFinding }).click();
+    await expect(page.getByText(t.finding.toast.sentToAdvisor)).toBeVisible();
+    await expect(page.getByRole('list', { name: t.media.attachedList })).toHaveCount(0);
+
+    await page.getByRole('button', { name: t.diagnostics.sendFinding }).click();
+    await expect.poll(() => bodies.length).toBe(2);
+    expect(bodies[1]).toEqual({ command_id: expect.any(String), media_ids: [] });
+  });
+
   test('failed upload shows the error and attaches nothing', async ({ page }, testInfo) => {
     const bodies: unknown[] = [];
     await mockApis(page, bodies, 500);

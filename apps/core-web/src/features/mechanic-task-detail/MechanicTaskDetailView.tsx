@@ -68,7 +68,7 @@ export function MechanicTaskDetailView({
     taskId: task.taskId,
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
-    mediaIds: mediaUpload.attachedMediaIds,
+    mediaIds: mediaUpload.findingMediaIds,
     onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });

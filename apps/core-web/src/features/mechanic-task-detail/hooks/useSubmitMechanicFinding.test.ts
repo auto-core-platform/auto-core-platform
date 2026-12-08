@@ -92,6 +92,18 @@ describe('useSubmitMechanicFinding', () => {
     expect(mutateAsync.mock.calls[0]?.[0].payload).not.toHaveProperty('media_ids')
   })
 
+  it('sends an empty media_ids list when nothing new is attached after a send', async () => {
+    const { result } = renderHook(() =>
+      useSubmitMechanicFinding({ taskId: 'task-1', disabled: false, hasNotes: true, mediaIds: [], flushAndSaveNotes }),
+    )
+
+    await act(async () => {
+      await result.current.submitFinding()
+    })
+
+    expect(mutateAsync.mock.calls[0]?.[0].payload.media_ids).toEqual([])
+  })
+
   it('toasts when note flush fails and does not post', async () => {
     flushAndSaveNotes.mockRejectedValueOnce(new Error('save failed'))
     const { result } = renderHook(() =>

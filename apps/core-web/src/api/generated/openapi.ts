@@ -13665,7 +13665,7 @@ export interface components {
              * @description Idempotency key. A duplicate submit with the same command_id returns the original proposal.
              */
             command_id?: string;
-            /** @description Workshop media ids uploaded by this mechanic for the task. Foreign or closed-task media is rejected. */
+            /** @description Workshop media ids uploaded by this mechanic for the task. Omitted: all authorized task media are attached. Empty list: no media. Foreign or closed-task media is rejected. */
             media_ids?: string[];
             /**
              * Format: uuid

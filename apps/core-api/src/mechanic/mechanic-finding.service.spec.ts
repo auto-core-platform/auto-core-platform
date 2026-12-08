@@ -201,6 +201,32 @@ describe('MechanicFindingService', () => {
     );
   });
 
+  it('attaches no media for an explicit empty media_ids list', async () => {
+    (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
+    (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([
+      { id: 'media-1', mime_type: 'image/jpeg', caption: null },
+    ]);
+    mockAgentProposals.persistPendingAction.mockResolvedValue({
+      id: 'proposal-1',
+      trace_id: 'trace-1',
+      action_type: MECHANIC_FINDING_ACTION_TYPE,
+      status: AgentProposalStatus.PENDING,
+    });
+
+    await service.submitFinding(MECHANIC_ID, TASK_ID, {
+      command_id: '51500000-0000-4000-8000-000000000543',
+      media_ids: [],
+    });
+
+    expect(mockAgentProposals.persistPendingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload_json: expect.objectContaining({
+          finding: expect.objectContaining({ media: [] }),
+        }),
+      }),
+    );
+  });
+
   it('replays the same proposal for duplicate command_id', async () => {
     (mockPrisma.workshopTask.findFirst as jest.Mock).mockResolvedValue(OPEN_TASK);
     (mockPrisma.workshopMedia.findMany as jest.Mock).mockResolvedValue([]);

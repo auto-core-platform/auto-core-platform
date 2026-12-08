@@ -10,6 +10,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { ALLOWED_MEDIA_TYPES, MEDIA_UPLOAD_DONE_RESET_MS } from '../constants'
 import type { MediaAttachment, UploadState } from '../types'
 
+const MAX_FINDING_MEDIA = 20
+
 export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) {
   const { t } = useTranslation('workshop')
   const createUploadPolicy = useCreateMediaUploadPolicy()
@@ -98,6 +100,13 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) 
     (id) => !sentIds.includes(id),
   )
 
+  // Omitted media_ids make the server attach all task media: right while nothing was sent yet and the list is empty
+  // or too long for the API limit. After a send an empty list means "no media", so sent photos do not come back.
+  const findingMediaIds =
+    sentIds.length === 0 && (attachedMediaIds.length === 0 || attachedMediaIds.length > MAX_FINDING_MEDIA)
+      ? undefined
+      : attachedMediaIds.slice(-MAX_FINDING_MEDIA)
+
   /** After a finding went out: its photos are not attached to the next one. */
   const markSent = () => {
     setSentIds((previous) => [...previous, ...attachedMediaIds])
@@ -114,6 +123,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = []) 
     handleFileSelected,
     attachments,
     attachedMediaIds,
+    findingMediaIds,
     markSent,
   }
 }

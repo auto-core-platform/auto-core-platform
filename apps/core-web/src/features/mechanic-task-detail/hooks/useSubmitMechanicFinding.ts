@@ -18,7 +18,7 @@ export function useSubmitMechanicFinding({
   taskId,
   disabled,
   hasNotes,
-  mediaIds = [],
+  mediaIds,
   onSent,
   flushAndSaveNotes,
 }: UseSubmitMechanicFindingOptions) {
@@ -48,8 +48,8 @@ export function useSubmitMechanicFinding({
         taskId,
         payload: {
           command_id: commandId,
-          // Empty list: the server attaches all authorized task media.
-          ...(mediaIds.length > 0 ? { media_ids: mediaIds } : {}),
+          // Omitted: the server attaches all authorized task media; an empty list attaches none.
+          ...(mediaIds === undefined ? {} : { media_ids: mediaIds }),
         },
       })
       commandIdRef.current = null
