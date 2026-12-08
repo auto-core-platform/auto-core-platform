@@ -144,7 +144,7 @@ const filterEmployee = (id: string, name: string, role: string, isActive: boolea
 
 const FILTER_PAGE_SIZE = 100
 
-async function mockFilterEmployees(page: Page, rows: ReturnType<typeof employee>[], requests: string[], fail = false) {
+async function mockFilterEmployees(page: Page, rows: ReturnType<typeof filterEmployee>[], requests: string[], fail = false) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
@@ -192,7 +192,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`employees-status-all-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('role and status filters stay in the URL after reload', async ({ page }, testInfo) => {
+    test('role filter stays in the URL after reload', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await mockFilterEmployees(page, filterRows, [])
       await new AutoCorePage(page, '').navigate('/hr/employees')
