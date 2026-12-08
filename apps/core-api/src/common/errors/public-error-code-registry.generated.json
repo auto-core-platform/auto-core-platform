@@ -93,6 +93,32 @@
       "public": true,
       "params": []
     },
+    "BANK_STATEMENT_ACCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_INVALID_ENTRY": {
+      "public": true,
+      "params": [
+        "entry"
+      ]
+    },
+    "BANK_STATEMENT_UNKNOWN_ACCOUNT": {
+      "public": true,
+      "params": []
+    },
+    "BANK_STATEMENT_UNSUPPORTED_FORMAT": {
+      "public": true,
+      "params": []
+    },
     "BLOCKED_SELLER_INCOMPLETE": {
       "public": false,
       "params": []
@@ -873,6 +899,14 @@
     "GUARDED_REQUEST_INVALID": {
       "public": true,
       "params": []
+    },
+    "HR_ATTENDANCE_INVALID_TRANSITION": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "currentState",
+        "since"
+      ]
     },
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,

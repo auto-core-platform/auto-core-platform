@@ -49,6 +49,9 @@ test.describe('Bank reconciliation ignored tab (AUT-1321)', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
     })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
       const debit = new URL(route.request().url()).searchParams.get('direction') === 'DEBIT'
       return route.fulfill({

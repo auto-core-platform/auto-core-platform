@@ -58,6 +58,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
@@ -316,6 +317,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
   'BANK_RECONCILIATION_CONFLICT',
+  'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+  'BANK_STATEMENT_ACCOUNT_MISSING',
+  'BANK_STATEMENT_EMPTY',
+  'BANK_STATEMENT_INVALID_ENTRY',
+  'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
@@ -716,6 +723,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Stale punch (AUT-1380): names the person and the state that is actually current.
+  HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
@@ -790,6 +799,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.

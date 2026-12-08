@@ -162,7 +162,8 @@
     "list": {
       "title": "Gutschriften",
       "subtitle": "Kaufmännische Korrekturen und Storno-Belege für abgeschlossene Rechnungen",
-      "openSalesInvoices": "Verkaufsrechnungen öffnen"
+      "openSalesInvoices": "Verkaufsrechnungen öffnen",
+      "create": "Gutschrift anlegen"
     },
     "detail": {
       "loading": "Gutschrift wird geladen…",
@@ -176,6 +177,10 @@
       "creditedLines": "Gutgeschriebene Positionen",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
+      "stockReturn": {
+        "title": "Artikel zurück ins Lager buchen?",
+        "action": "Ins Lager buchen"
+      },
       "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
       "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
       "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",
@@ -229,7 +234,16 @@
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
       "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
     },
-    "quantityInputAria": "Gutschriftenmenge für {{description}}"
+    "quantityInputAria": "Gutschriftenmenge für {{description}}",
+    "picker": {
+      "title": "Rechnung wählen",
+      "searchPlaceholder": "Nummer oder Kunde suchen",
+      "searchLabel": "Rechnungen suchen",
+      "empty": "Keine passende Rechnung gefunden",
+      "error": "Rechnungen konnten nicht geladen werden",
+      "fullyCredited": "Vollständig gutgeschrieben",
+      "loadFailed": "Rechnung konnte nicht geladen werden"
+    }
   },
   "settlement": {
     "title": "Abrechnung",
@@ -552,6 +566,7 @@
     "uploadStatement": "Kontoauszug hochladen",
     "uploading": "Wird hochgeladen…",
     "uploadSuccess": "{{imported}} Umsätze importiert ({{duplicates}} Duplikate übersprungen).",
+    "openLegalEntitySettings": "Zu den Einstellungen",
     "uploadFailed": "Kontoauszug konnte nicht hochgeladen werden.",
     "loadFailed": "Bankumsätze konnten nicht geladen werden.",
     "suggestionsLoadFailed": "Vorschläge konnten nicht geladen werden.",
@@ -681,6 +696,26 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "imports": {
+      "title": "Kontoauszüge",
+      "empty": "Noch kein Auszug hochgeladen.",
+      "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "last": "Letzter Auszug",
+      "bookedUntil": "Buchungen bis {{date}}",
+      "uploadedBy": "von {{user}} am {{date}}",
+      "noEntries": "Keine neuen Buchungen",
+      "history": "Verlauf",
+      "historyTitle": "Importverlauf",
+      "historyEmpty": "Keine Importe vorhanden.",
+      "entries": "{{imported}} neu, {{duplicates}} Duplikate",
+      "gap": "Lücke: {{from}} – {{to}}",
+      "gapSingle": "Lücke: {{date}}",
+      "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
+      "loadMore": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "account": "Konto {{iban}}"
     }
   },
   "legacyOpenItems": {
@@ -691,8 +726,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
-    "docNoFilter": "Beleg {{docNo}}",
-    "clearDocNo": "Belegfilter entfernen",
+    "search": "Suchen",
+    "searchPlaceholder": "Beleg oder Kunde suchen",
+    "customerSearchPlaceholder": "Kunde suchen…",
+    "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "loading": "Wird geladen…",
@@ -781,5 +818,10 @@
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
+  },
+  "customerCredit": {
+    "label": "Guthaben Kunde",
+    "noteLabel": "Hinweis zum Guthaben",
+    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   }
 }

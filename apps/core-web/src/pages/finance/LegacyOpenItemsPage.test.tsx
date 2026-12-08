@@ -7,6 +7,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import deFinance from '../../../../../locales/de/finance.json'
 import LegacyOpenItemsPage from './LegacyOpenItemsPage'
+import { LegacyOpenItemCustomerCombobox } from '@/components/finance/legacy-open-items-inputs'
 
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 
@@ -56,7 +57,7 @@ function LocationProbe() {
 
 function OpenFromSearch() {
   const navigate = useNavigate()
-  return <button onClick={() => navigate('/finance/legacy-open-items?docNo=OLD-001')}>open-hit</button>
+  return <button onClick={() => navigate('/finance/legacy-open-items?search=OLD-001')}>open-hit</button>
 }
 
 function GoToPage3() {
@@ -105,6 +106,72 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'),
     )
+  })
+
+  it('sends the trimmed search once typing pauses and returns to page 1', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
+    )
+    renderPage()
+    await screen.findByTestId('legacy-open-items-page')
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }))
+    await waitFor(() => expect(screen.getByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2'))
+    fireEvent.change(screen.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }), {
+      target: { value: ' RE-A-1001 ' },
+    })
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=RE-A-1001'),
+    )
+  })
+
+  it('narrows the customer filter by typing a name part and filters by the pick', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'eta' },
+    })
+    expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: 'Beta GmbH' }))
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenLastCalledWith(`/api/finance/legacy-open-items?page=1&pageSize=50&customerId=${C2}`),
+    )
+  })
+
+  it('ignores UUID-shaped customer ids while typing in the customer filter', () => {
+    render(
+      <LegacyOpenItemCustomerCombobox
+        value='all'
+        onChange={vi.fn()}
+        customers={[
+          { customer_id: 'beefcafe-dead-4bee-abcd-0123456789ab', customer_name: 'Franz Huber' },
+          { customer_id: 'face0fed-bead-4cab-bede-fedcba987654', customer_name: 'Muster GmbH' },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'Hub' },
+    })
+    expect(screen.getByRole('option', { name: 'Franz Huber' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'dead' },
+    })
+    expect(screen.queryByRole('option', { name: 'Franz Huber' })).not.toBeInTheDocument()
+    expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
+  })
+
+  it('shows the empty customer hint when no customer matches', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
+    renderPage()
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'zzz' },
+    })
+    expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
   })
 
   it('reads customer, overdue and page from the URL and writes changes back', async () => {
@@ -163,18 +230,12 @@ describe('LegacyOpenItemsPage', () => {
     expect(await screen.findByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2')
   })
 
-  it('filters on the document number of the URL and clears it again', async () => {
+  it('prefills the search box and filters on the search of the URL', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1, 1))))
-    renderPage('/finance/legacy-open-items?docNo=OLD-001')
+    renderPage('/finance/legacy-open-items?search=OLD-001')
     await screen.findAllByTestId('legacy-open-item-row')
-    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&docNo=OLD-001')
-    expect(screen.getByRole('button', { name: deFinance.legacyOpenItems.clearDocNo })).toHaveTextContent('Beleg OLD-001')
-
-    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.clearDocNo }))
-    await waitFor(() =>
-      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50'),
-    )
-    expect(screen.queryByRole('button', { name: deFinance.legacyOpenItems.clearDocNo })).not.toBeInTheDocument()
+    expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001')
+    expect(screen.getByRole('searchbox')).toHaveValue('OLD-001')
   })
 
   it('resets page and filters when a search hit opens the list that is already open', async () => {
@@ -183,9 +244,9 @@ describe('LegacyOpenItemsPage', () => {
     await screen.findAllByTestId('legacy-open-item-row')
     fireEvent.click(screen.getByRole('button', { name: 'open-hit' }))
     await waitFor(() =>
-      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&docNo=OLD-001'),
+      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&search=OLD-001'),
     )
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\?docNo=OLD-001$/)
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\?search=OLD-001$/)
   })
 
   it('hides the pager when everything fits on one page', async () => {
@@ -200,5 +261,15 @@ describe('LegacyOpenItemsPage', () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(listPage(1))))
     renderPage()
     expect(screen.getByText(deFinance.legacyOpenItems.forbidden)).toBeInTheDocument()
+  })
+
+  it('shows the name of a row without customer_id as plain text', async () => {
+    const orphan = { ...ITEM, id: 'oi-2', customer_id: null, customer_name: 'Ohne Kunde' }
+    vi.mocked(fetchWithAuth).mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ ...listPage(1), items: [orphan] }))),
+    )
+    renderPage()
+    expect(await screen.findAllByText('Ohne Kunde')).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: 'Ohne Kunde' })).toBeNull()
   })
 })

@@ -1,6 +1,5 @@
 import type { Access } from '@/access/access'
 import { useEffect, useState } from 'react'
-import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,13 +10,17 @@ import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-ope
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  ALL_CUSTOMERS,
+  LegacyOpenItemCustomerCombobox,
+  LegacyOpenItemSearchInput,
+} from '@/components/finance/legacy-open-items-inputs'
 import { LegacyOpenItemsCards, LegacyOpenItemsTable } from '@/components/finance/legacy-open-items-parts'
 import type { LegacyOpenItemList } from '@/api/useLegacyOpenItems'
 import { triggerBlobDownload } from '@/lib/download'
 import { formatCurrency } from '@/lib/utils'
 
-export const ALL_CUSTOMERS = 'all'
+const SEARCH_DEBOUNCE_MS = 300
 
 // The API validates customerId as UUID and answers 400 otherwise, so anything else counts as "all customers".
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,8 +37,6 @@ export function useLegacyOpenItemFilter() {
   const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
   const overdueOnly = searchParams.get('overdue') === 'true'
   const page = readPage(searchParams.get('page'))
-  // The global search opens the list with `?docNo=<doc_no>`: a fresh query, so page and filters start clean.
-  const docNo = searchParams.get('docNo') ?? undefined
   const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
     const next = new URLSearchParams(searchParams)
     for (const [key, value] of Object.entries(changes)) {
@@ -44,20 +45,48 @@ export function useLegacyOpenItemFilter() {
     }
     setSearchParams(next, options)
   }
+  // A Cmd+K hit opens the list with `?search=<doc no>`; the box shows it and the list is filtered at once.
+  const urlSearch = (searchParams.get('search') ?? '').trim()
+  const [searchInput, setSearchInput] = useState(urlSearch)
+  const [search, setSearch] = useState(urlSearch)
+  const [seenUrlSearch, setSeenUrlSearch] = useState(urlSearch)
+  if (urlSearch !== seenUrlSearch) {
+    setSeenUrlSearch(urlSearch)
+    if (urlSearch) {
+      setSearchInput(urlSearch)
+      setSearch(urlSearch)
+    }
+  }
+  useEffect(() => {
+    if (searchInput.trim() === search) return
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim())
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          next.delete('page')
+          next.delete('search')
+          return next
+        },
+        { replace: true },
+      )
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [searchInput, search, setSearchParams])
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
-    docNo,
+    search: search || undefined,
   }
   return {
-    docNo,
-    clearDocNo: () => update({ docNo: null, page: null }, { replace: true }),
     filter,
     page,
     setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
     overdueOnly,
     setOverdueOnly: (toggle: (value: boolean) => boolean) =>
       update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
+    searchInput,
+    setSearchInput,
     customerId,
     setCustomerId: (value: string) =>
       update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
@@ -171,30 +200,8 @@ export function LegacyOpenItemFilters({
       >
         {t('legacyOpenItems.overdueOnly')}
       </Button>
-      <Select value={state.customerId} onValueChange={state.setCustomerId}>
-        <SelectTrigger className='min-h-11 w-full sm:w-64' aria-label={t('legacyOpenItems.customerFilter')}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_CUSTOMERS}>{t('legacyOpenItems.allCustomers')}</SelectItem>
-          {customers.map((customer) => (
-            <SelectItem key={customer.customer_id} value={customer.customer_id}>
-              {customer.customer_name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {state.docNo ? (
-        <Button
-          variant='secondary'
-          className='min-h-11 max-w-full'
-          aria-label={t('legacyOpenItems.clearDocNo')}
-          onClick={state.clearDocNo}
-        >
-          <span className='truncate'>{t('legacyOpenItems.docNoFilter', { docNo: state.docNo })}</span>
-          <X className='ml-2 h-4 w-4 shrink-0' aria-hidden />
-        </Button>
-      ) : null}
+      <LegacyOpenItemSearchInput value={state.searchInput} onChange={state.setSearchInput} />
+      <LegacyOpenItemCustomerCombobox value={state.customerId} onChange={state.setCustomerId} customers={customers} />
     </div>
   )
 }

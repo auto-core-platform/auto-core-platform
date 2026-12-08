@@ -1413,7 +1413,7 @@ describe('legacy open item provider', () => {
         id: 'lo1',
         title: 'RE-A-1001',
         subtitle: 'Max Mustermann · 120.50 EUR',
-        href: '/finance/legacy-open-items?docNo=RE-A-1001',
+        href: '/finance/legacy-open-items?search=RE-A-1001',
         score: 1,
       },
     ]);

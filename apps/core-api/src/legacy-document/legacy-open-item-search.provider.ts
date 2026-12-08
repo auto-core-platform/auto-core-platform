@@ -57,7 +57,7 @@ function toResult({ row, score }: ScoredRow<LegacyOpenItemRow>): SearchResult {
         ? `${row.remaining_amount.toFixed(2)} ${row.currency}`
         : null,
     ]),
-    href: `/finance/legacy-open-items?docNo=${encodeURIComponent(row.doc_no)}`,
+    href: `/finance/legacy-open-items?search=${encodeURIComponent(row.doc_no)}`,
     score,
   };
 }

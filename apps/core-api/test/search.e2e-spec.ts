@@ -851,7 +851,7 @@ describe('Global search (e2e)', () => {
         'legacy_open_item',
         `OP-SRCH-${SUFFIX}`,
         'legacy_open_item',
-        `/finance/legacy-open-items?docNo=`,
+        `/finance/legacy-open-items?search=`,
       ],
       ['part', `SRCH-PAD-${SUFFIX}`, 'part', `/inventory/`],
       [

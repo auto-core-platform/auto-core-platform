@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
@@ -81,6 +81,91 @@ function watchForErrors(page: Page) {
   })
   return problems
 }
+
+/** Waits until the toast is fully faded in, so the screenshot shows a readable receipt. */
+async function expectToastSettled(toast: Locator) {
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveAttribute('data-visible', 'true')
+  await expect(toast).toHaveCSS('opacity', '1')
+}
+
+const punchEvent = (type: string, employeeId: string, occurredAt: string) => ({
+  id: 'evt-1',
+  employeeId,
+  type,
+  source: 'SELF',
+  occurredAt,
+  createdAt: occurredAt,
+  voided: false,
+  needsReview: false,
+})
+
+test.describe('Clock confirmation on /hr/clock (AUT-1381)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('Kommen shows a receipt toast with the time', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill(
+          json({ state: 'CLOCKED_IN', event: punchEvent('CLOCK_IN', EMPLOYEE_ID, '2026-08-27T05:12:00.000Z') }),
+        )
+        return
+      }
+      await route.fulfill(json(clock))
+    })
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await page.getByRole('button', { name: 'Kommen' }).click()
+
+    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Eingestempelt um 07:12' }))
+    await testInfo.attach('hr-clock-punch-confirmation-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('Punch for another employee names the person in the receipt', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+      route.fulfill(
+        json({
+          data: [
+            { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
+            { id: OTHER_EMPLOYEE_ID, name: 'Lukas Hofer', role: 'SERVICE_ADVISOR', isActive: true },
+          ],
+          meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+        }),
+      ),
+    )
+    await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) =>
+      route.fulfill(json({ ...clock, state: 'CLOCKED_IN' })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill(
+          json({ state: 'PAUSED', event: punchEvent('PAUSE', OTHER_EMPLOYEE_ID, '2026-08-27T10:01:00.000Z') }),
+        )
+        return
+      }
+      await route.fulfill(json([]))
+    })
+    await new AutoCorePage(page, '').navigate('/hr/clock')
+
+    await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
+    await page.getByRole('button', { name: 'Pause' }).click()
+
+    await expectToastSettled(page.locator('[data-sonner-toast]').filter({ hasText: 'Lukas Hofer: Pause ab 12:01' }))
+    await testInfo.attach('hr-clock-punch-other-employee-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+})
 
 test.describe('Personal pages on a phone (AUT-769)', () => {
   for (const width of PHONE_WIDTHS) {
@@ -475,5 +560,89 @@ test.describe('AUT-1375: later attendance event', () => {
       })
       expect(problems, 'unexpected console/network errors').toEqual([])
     })
+  }
+})
+
+test.describe('AUT-1380: stale clock state after a conflicting punch', () => {
+  const lastEvent = {
+    id: 'evt-1',
+    type: 'CLOCK_IN',
+    source: 'SELF',
+    occurredAt: '2026-12-08T06:12:00.000Z',
+    note: null,
+  }
+  const clockedIn = { timezone: 'Europe/Vienna', state: 'CLOCKED_IN', lastEvent, todayEvents: [lastEvent] }
+  const conflictFor = (employeeName: string) => ({
+    error: 'Conflict',
+    statusCode: 409,
+    code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+    employeeName,
+    currentState: 'CLOCKED_IN',
+    since: lastEvent.occurredAt,
+  })
+
+  for (const kind of ['self', 'employee'] as const) {
+    for (const width of [375, 1280]) {
+      test(`WHEN the state is stale and ${kind} Kommen is clicked THEN the bar shows Eingestempelt and the toast names person and state (${width}px)`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 })
+        const personName = kind === 'self' ? 'Max Mechaniker' : 'Sabine Kern'
+        const problems: string[] = []
+        page.on('pageerror', (error) => problems.push(error.message))
+        page.on('console', (message) => {
+          if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
+        })
+        page.on('response', (response) => {
+          const expected = response.request().method() === 'POST' && response.status() === 409
+          if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
+            problems.push(`${response.status()} ${response.url()}`)
+          }
+        })
+        await mockHr(page)
+        let punched = false
+        // Clocked in elsewhere: GETs before the 409 are stale, GETs after it are fresh.
+        const stateJson = () => json(punched ? clockedIn : clock)
+        const conflict = (route: import('@playwright/test').Route) => {
+          punched = true
+          return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(conflictFor(personName)) })
+        }
+        await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+          route.request().method() === 'POST' ? conflict(route) : route.fulfill(stateJson()),
+        )
+        await page.route(AutoCorePage.apiRouteMatcher('/api/hr/attendance'), (route) =>
+          route.request().method() === 'POST' ? conflict(route) : route.fulfill(json([])),
+        )
+        await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+          route.fulfill(
+            json({
+              data: [
+                { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true },
+                { id: OTHER_EMPLOYEE_ID, name: 'Sabine Kern', role: 'MECHANIC', isActive: true },
+              ],
+              meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+            }),
+          ),
+        )
+        await page.route(new RegExp(`/api/hr/attendance/${OTHER_EMPLOYEE_ID}/clock`), (route) => route.fulfill(stateJson()))
+        await page.route(new RegExp(`/api/hr/employees/${OTHER_EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
+        await new AutoCorePage(page, '').navigate('/hr/clock')
+        if (kind === 'employee') {
+          await page.getByLabel('Mitarbeiter', { exact: true }).selectOption(OTHER_EMPLOYEE_ID)
+          await expect(page.getByRole('button', { name: 'Kommen' })).toBeEnabled()
+        }
+
+        await page.getByRole('button', { name: 'Kommen' }).click()
+
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: new RegExp(`${personName}: bereits Eingestempelt \\(seit \\d{2}:\\d{2}\\)`) })
+        await expect(toast).toBeVisible()
+        await expect(toast).toHaveCSS('opacity', '1')
+        await expect(page.getByTestId('hr-clock-header').getByText('Eingestempelt')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Kommen' })).toBeDisabled()
+        await testInfo.attach(`hr-clock-stale-state-reloaded-${kind}-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(problems, 'unexpected console/network errors').toEqual([])
+      })
+    }
   }
 })
