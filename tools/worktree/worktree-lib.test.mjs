@@ -12,6 +12,7 @@ import {
   isProtectedPrimaryBranch,
   parseEnvContent,
   redactEnvPreview,
+  resolveLocalBootSecrets,
   rewriteEnvContent,
   sanitizeWorktreeDirectoryName,
   WORKTREES_POSTGRES_CONTAINER,
@@ -97,6 +98,37 @@ DATABASE_URL=postgresql://old
     assert.equal(preview.DATABASE_URL, '(set, redacted)')
     assert.ok(!JSON.stringify(preview).includes('super-secret'))
     assert.ok(!JSON.stringify(preview).includes('postgres:postgres'))
+  })
+})
+
+describe('worktree-lib local boot secrets', () => {
+  const gen = { SECRET_ENCRYPTION_KEY: () => 'gen-a', CATALOG_HIT_HMAC_SECRET: () => 'gen-b' }
+
+  it('keeps values already set in the worktree .env on a second run', () => {
+    const existing = 'SECRET_ENCRYPTION_KEY=manual-a\nCATALOG_HIT_HMAC_SECRET=manual-b\n'
+    const template = 'SECRET_ENCRYPTION_KEY=\nCATALOG_HIT_HMAC_SECRET=\n'
+    const first = resolveLocalBootSecrets(existing, template, gen)
+    assert.deepEqual(first.overrides, {
+      SECRET_ENCRYPTION_KEY: 'manual-a',
+      CATALOG_HIT_HMAC_SECRET: 'manual-b',
+    })
+    assert.deepEqual(first.generatedKeys, [])
+    const out = rewriteEnvContent(template, first.overrides)
+    assert.match(out, /SECRET_ENCRYPTION_KEY=manual-a/)
+    assert.match(out, /CATALOG_HIT_HMAC_SECRET=manual-b/)
+  })
+
+  it('falls back to template values, then generates and reports missing ones', () => {
+    const fromTemplate = resolveLocalBootSecrets(null, 'SECRET_ENCRYPTION_KEY=tpl\nCATALOG_HIT_HMAC_SECRET=\n', gen)
+    assert.equal(fromTemplate.overrides.SECRET_ENCRYPTION_KEY, 'tpl')
+    assert.equal(fromTemplate.overrides.CATALOG_HIT_HMAC_SECRET, 'gen-b')
+    assert.deepEqual(fromTemplate.generatedKeys, ['CATALOG_HIT_HMAC_SECRET'])
+  })
+
+  it('default generator yields a base64 32-byte encryption key', () => {
+    const { overrides } = resolveLocalBootSecrets(null, '')
+    assert.equal(Buffer.from(overrides.SECRET_ENCRYPTION_KEY, 'base64').length, 32)
+    assert.ok(overrides.CATALOG_HIT_HMAC_SECRET.length >= 32)
   })
 })
 
