@@ -7,6 +7,7 @@
     "backToBills": "Back to bills",
     "backToVendors": "Back to vendors",
     "openSettings": "Open settings",
+    "createExport": "Create export",
     "print": "Print",
     "finalize": "Finalize",
     "void": "Void",
@@ -177,7 +178,9 @@
       "creditedLines": "Credited lines",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
-      "pdfNotGeneratedHint": "PDF not generated yet – contact accounting.",
+      "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
+      "pdfFailedHint": "PDF generation failed – try again.",
+      "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
       "finalizeDialog": {
         "title": "Finalize credit note?",
         "description": "This assigns a permanent CN number and freezes the correction snapshot. No stock will be returned and no refund will be issued. The original invoice remains unchanged.",
@@ -560,6 +563,16 @@
     "emptyMatchedDescription": "Confirmed allocations appear here and can be undone if needed.",
     "emptyIgnoredTitle": "No ignored bank transactions",
     "emptyIgnoredDescription": "Ignored transactions appear here.",
+    "ignored": {
+      "filterLabel": "Type",
+      "credits": "Credits",
+      "debits": "Debits",
+      "reason": "Reason",
+      "by": "By",
+      "at": "On",
+      "debitNote": "Debit – not reconciled",
+      "noReason": "No reason recorded"
+    },
     "filters": {
       "unmatched": "Open",
       "matched": "Matched",

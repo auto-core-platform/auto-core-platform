@@ -193,7 +193,7 @@ export class CreditNoteListQueryDto {
   @Min(1)
   page?: number;
 
-  @ApiPropertyOptional({ default: 25 })
+  @ApiPropertyOptional({ default: 25, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
