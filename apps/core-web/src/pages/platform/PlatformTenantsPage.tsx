@@ -42,6 +42,7 @@ import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
 
 type TenantFormState = {
@@ -312,7 +313,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }
 
   const saveTenant = async (
-    data: { name?: string; slug?: string; isActive?: boolean },
+    data: { name?: string; slug?: string; isActive?: boolean; customFieldsEnabled?: boolean; publicApiWriteEnabled?: boolean },
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
@@ -343,6 +344,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       { isActive: nextIsActive },
       nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
     )
+
+  const handleFeatureChange = (feature: TenantFeatureKey, enabled: boolean) =>
+    saveTenant({ [feature]: enabled }, t('tenants.toast.featuresUpdated'))
 
   return (
     <div className='space-y-6'>
@@ -489,6 +493,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               isPending={updateMutation.isPending}
               activeTenantId={activeTenantId}
               onConfirm={handleStatusChange}
+            />
+          ) : null}
+          {detailTenant ? (
+            <TenantFeaturesSection
+              tenant={detailTenant}
+              isPending={updateMutation.isPending}
+              onConfirm={handleFeatureChange}
             />
           ) : null}
           {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
