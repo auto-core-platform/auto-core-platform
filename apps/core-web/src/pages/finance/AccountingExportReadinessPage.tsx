@@ -1,15 +1,21 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { DataTable } from '@/components/data-table/DataTable'
+import { fetchAllAccountingExportReadinessRows } from '@/api/useAccountingExportReadiness'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
-import { ReadinessFilters } from './accounting-export-readiness-parts'
-import { ReadinessResults } from './accounting-export-readiness-results'
+import {
+  ReadinessFilters,
+  ReadinessNotices,
+  ReadinessSummary,
+  ReasonChips,
+} from './accounting-export-readiness-parts'
 import { LegalEntitiesLoadError, NoLegalEntities } from '@/components/finance/accounting-export-readiness-states'
 import { useAccountingExportReadinessState } from './useAccountingExportReadinessState'
 
@@ -21,7 +27,10 @@ export default function AccountingExportReadinessPage() {
 
   const state = useAccountingExportReadinessState()
   const columns = useReadinessColumns()
-  const { readiness, resetToFirstPage } = state
+  const navigate = useNavigate()
+  const { readiness, resetToFirstPage, filters } = state
+  const response = readiness.data
+  const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
 
   return (
     <>
@@ -70,7 +79,7 @@ export default function AccountingExportReadinessPage() {
           />
 
           {!state.legalEntityId ? (
-            state.isLoadingLegalEntities ? null : <NoLegalEntities />
+            <NoLegalEntities loading={state.isLoadingLegalEntities} />
           ) : readiness.error ? (
             <Alert variant="destructive" className="mb-6">
               <AlertDescription>
@@ -78,7 +87,32 @@ export default function AccountingExportReadinessPage() {
               </AlertDescription>
             </Alert>
           ) : (
-            <ReadinessResults state={state} columns={columns} />
+            <>
+              <ReadinessSummary response={response} />
+              <ReasonChips
+                reasons={response?.summary.reasons ?? []}
+                selectedReason={state.reason}
+                onToggle={(next) => {
+                  state.setReason(next)
+                  resetToFirstPage()
+                }}
+              />
+              <ReadinessNotices response={response} />
+
+              <DataTable
+                columns={columns}
+                data={response?.data ?? []}
+                pageCount={response?.meta.pageCount ?? 1}
+                isLoading={readiness.isLoading}
+                exportAllRows={exportAllRows}
+                searchPlaceholder={t('accountingExportReadiness.searchPlaceholder')}
+                emptyStateMessage={t('accountingExportReadiness.emptyState')}
+                rowBehaviour={{ onRowClick: (row) => navigate(row.href) }}
+                {...state.tableState}
+                setPagination={state.setPagination}
+                setGlobalFilter={state.changeSearch}
+              />
+            </>
           )}
         </>
       )}

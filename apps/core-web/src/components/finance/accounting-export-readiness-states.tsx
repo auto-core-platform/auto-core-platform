@@ -38,8 +38,9 @@ export function LegalEntitiesLoadError({ error, onRetry }: LegalEntitiesStatePro
   )
 }
 
-export function NoLegalEntities() {
+export function NoLegalEntities({ loading }: { loading: boolean }) {
   const { t } = useTranslation('finance')
+  if (loading) return null
   return (
     <Empty>
       <EmptyDescription>{t('accountingExportReadiness.noLegalEntities')}</EmptyDescription>
