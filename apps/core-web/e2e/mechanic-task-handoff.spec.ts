@@ -133,17 +133,17 @@ for (const viewport of [
       expect(problems, 'console, page and request errors').toEqual([])
     })
 
-    test('last task of the order: order done hint and way back to the queue', async ({ page }, testInfo) => {
+    test('last own task of the order: no-more-tasks hint and way back to the queue', async ({ page }, testInfo) => {
       const problems = collectProblems(page)
       await mockApis(page, [queueItem(TASK_ID, 'Bremsen prüfen', 'IN_PROGRESS', 1)])
       await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
       await completeTask(page)
 
-      await expect(page.getByText(text.handoff.orderDone, { exact: true })).toBeVisible()
+      await expect(page.getByText(text.handoff.noMoreTasks, { exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: text.handoff.startNext })).toHaveCount(0)
       await expect(page.getByRole('button', { name: text.handoff.toQueue, exact: true })).toBeVisible()
       expect(problems, 'console, page and request errors').toEqual([])
-      await testInfo.attach(`mechanic-handoff-order-done-de-${viewport.name}`, {
+      await testInfo.attach(`mechanic-handoff-no-more-tasks-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

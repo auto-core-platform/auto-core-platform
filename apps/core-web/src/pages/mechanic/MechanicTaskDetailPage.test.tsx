@@ -187,7 +187,7 @@ describe('MechanicTaskDetailPage', () => {
     await changeUiLanguage('en')
     vi.clearAllMocks()
     asMock(mechanicApi.useUploadVoiceNote).mockReturnValue(createMutationMock())
-    asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: [] } })
+    asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: [] }, isSuccess: true })
   })
 
   afterEach(() => {
@@ -213,7 +213,7 @@ describe('MechanicTaskDetailPage', () => {
 
     function setupInProgress(queue: unknown[], startMutateAsync = vi.fn().mockResolvedValue({})) {
       setupDefaultMocks(makeTask({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }))
-      asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: queue } })
+      asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: { data: queue }, isSuccess: true })
       asMock(mechanicApi.useStartTask).mockReturnValue(createMutationMock({ mutateAsync: startMutateAsync }))
     }
 
@@ -254,12 +254,12 @@ describe('MechanicTaskDetailPage', () => {
       await waitFor(() => expect(startMutateAsync).toHaveBeenCalledWith({ taskId: 's1' }))
     })
 
-    it('says the order is done when it was the last task, and returns to the queue on request', async () => {
+    it('says there are no more own tasks when it was the last one, and returns to the queue on request', async () => {
       setupInProgress([])
       renderDetailPage()
       await completeTask()
 
-      expect(await screen.findByText('Order done – service advisor informed')).toBeInTheDocument()
+      expect(await screen.findByText('No more tasks for you on this vehicle')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Start now' })).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'To queue' }))
       expect(await screen.findByText('Queue Page')).toBeInTheDocument()
@@ -270,8 +270,36 @@ describe('MechanicTaskDetailPage', () => {
       renderDetailPage()
       await completeTask()
       fireEvent.click(await screen.findByRole('button', { name: 'Start now' }))
-      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to start task'))
+      expect(screen.getByText('Next task on this vehicle: Inspection §57a')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Start now' })).toBeInTheDocument()
       expect(screen.queryByText('Queue Page')).not.toBeInTheDocument()
+    })
+
+    it('does not decide before the queue has loaded', async () => {
+      setupInProgress([])
+      asMock(mechanicApi.useMechanicQueue).mockReturnValue({ data: undefined, isSuccess: false })
+      renderDetailPage()
+      await completeTask()
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Complete$/i })).toBeInTheDocument())
+      expect(screen.queryByText('No more tasks for you on this vehicle')).not.toBeInTheDocument()
+    })
+
+    it('drops the handoff card once the next task is opened, even when its detail is cached', async () => {
+      const NEXT = 'next-task-id'
+      const nextDetail = makeTask({ taskId: NEXT, taskTitle: 'Inspection §57a', taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true })
+      setupInProgress([queueItem(NEXT, 'Inspection §57a')])
+      asMock(mechanicApi.useMechanicTaskDetail).mockImplementation((id: string) => ({
+        data: id === NEXT ? nextDetail : makeTask({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }),
+        isLoading: false,
+        refetch: vi.fn(),
+      }))
+      renderDetailPage()
+      await completeTask()
+      fireEvent.click(await screen.findByRole('button', { name: 'Start now' }))
+      await waitFor(() => expect(screen.getByRole('heading', { name: /Inspection §57a/ })).toBeInTheDocument())
+      expect(screen.queryByText(/Next task on this vehicle/)).not.toBeInTheDocument()
+      expect(screen.queryByText('No more tasks for you on this vehicle')).not.toBeInTheDocument()
     })
   })
 

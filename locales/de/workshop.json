@@ -278,7 +278,7 @@
         "next": "Nächste Aufgabe am Fahrzeug: {{title}}",
         "startNext": "Jetzt starten",
         "toQueue": "Zur Warteschlange",
-        "orderDone": "Auftrag fertig – Serviceberater informiert"
+        "noMoreTasks": "Keine weiteren Aufgaben für dich an diesem Fahrzeug"
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",

@@ -278,7 +278,7 @@
         "next": "Next task on this vehicle: {{title}}",
         "startNext": "Start now",
         "toQueue": "To queue",
-        "orderDone": "Order done – service advisor informed"
+        "noMoreTasks": "No more tasks for you on this vehicle"
       },
       "header": {
         "backAria": "Back to queue",

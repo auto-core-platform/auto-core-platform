@@ -9,7 +9,8 @@ export function selectOpenSiblingTasks(items: MechanicQueueItem[], { taskId, ord
     .sort((a, b) => a.sequence - b.sequence)
 }
 
-export function useSiblingTasks(scope: SiblingScope): MechanicQueueItem[] {
-  const { data } = useMechanicQueue()
-  return selectOpenSiblingTasks(data?.data ?? [], scope)
+/** `ready` is false until the queue has loaded: an empty list must not be read as "no more tasks" before that. */
+export function useSiblingTasks(scope: SiblingScope): { siblings: MechanicQueueItem[]; ready: boolean } {
+  const { data, isSuccess } = useMechanicQueue()
+  return { siblings: selectOpenSiblingTasks(data?.data ?? [], scope), ready: isSuccess }
 }

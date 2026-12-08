@@ -20,7 +20,7 @@ export function TaskHandoffCard({ nextTask, pending, onStartNext, onToQueue }: T
         <p className="text-sm font-medium">
           {nextTask
             ? t('mechanic.taskDetail.handoff.next', { title: nextTask.taskTitle })
-            : t('mechanic.taskDetail.handoff.orderDone')}
+            : t('mechanic.taskDetail.handoff.noMoreTasks')}
         </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           {nextTask && (

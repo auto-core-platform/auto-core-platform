@@ -13,12 +13,12 @@ type TaskFollowUpProps = {
 /** Other open tasks of the same order, plus the one-tap handoff right after "Abschließen". */
 export function TaskFollowUp({ taskId, orderId, justCompleted }: TaskFollowUpProps) {
   const navigate = useNavigate()
-  const siblings = useSiblingTasks({ taskId, orderId })
+  const { siblings, ready } = useSiblingTasks({ taskId, orderId })
   const startNextTask = useStartNextTask()
 
   return (
     <>
-      {justCompleted && (
+      {justCompleted && ready && (
         <TaskHandoffCard
           nextTask={siblings[0]}
           pending={startNextTask.pending}
@@ -26,7 +26,7 @@ export function TaskFollowUp({ taskId, orderId, justCompleted }: TaskFollowUpPro
           onToQueue={() => navigate('/mechanic/queue')}
         />
       )}
-      <SiblingTasksCard siblings={siblings} />
+      <SiblingTasksCard siblings={justCompleted ? siblings.slice(1) : siblings} />
     </>
   )
 }
