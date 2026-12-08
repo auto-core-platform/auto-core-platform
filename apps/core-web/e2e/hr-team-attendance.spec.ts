@@ -60,8 +60,9 @@ async function open(page: Page) {
   await expect(page.getByTestId('team-attendance-overview')).toBeVisible()
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
 
 for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
   const w = viewport.width
