@@ -167,7 +167,9 @@ describe('TeamLeaveMonthGrid', () => {
       renderWeek('2026-12-21', { onBookedCellClick, onEmptyCellClick })
 
       fireEvent.click(screen.getByTestId('leave-cell-employee-1-2026-12-21'))
-      expect(onBookedCellClick).toHaveBeenCalled()
+      expect(onBookedCellClick).toHaveBeenCalledWith(
+        expect.objectContaining({ id: bookedLeave.id, startOn: '2026-12-21' }),
+      )
       fireEvent.click(screen.getByTestId('leave-cell-employee-2-2026-12-23'))
       expect(onEmptyCellClick).toHaveBeenCalledWith('employee-2', '2026-12-23')
     })

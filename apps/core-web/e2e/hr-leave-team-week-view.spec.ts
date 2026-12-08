@@ -49,9 +49,11 @@ async function mockHr(page: Page, options: { bookings: boolean; leaveStatus?: nu
         body: JSON.stringify({ statusCode: options.leaveStatus, code: 'HTTP_500', message: 'Fehler' }),
       })
     }
-    // Booked for the whole requested month, so the visible week always shows an absence.
+    // Booked for the whole requested month (through its real last day), so the visible week always shows an absence.
     const from = new URL(route.request().url()).searchParams.get('from') ?? ''
     const month = from.slice(0, 7)
+    const [year, monthNumber] = month.split('-').map(Number)
+    const lastDay = String(new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()).padStart(2, '0')
     return route.fulfill(
       json(
         options.bookings
@@ -60,7 +62,7 @@ async function mockHr(page: Page, options: { bookings: boolean; leaveStatus?: nu
                 id: '33333333-3333-4333-8333-333333333333',
                 employeeId: OTHER_ID,
                 startOn: `${month}-01`,
-                endOn: `${month}-28`,
+                endOn: `${month}-${lastDay}`,
                 status: 'BOOKED',
                 minutesCharged: 1030,
                 note: null,
