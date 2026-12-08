@@ -237,6 +237,38 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(deHr.employees.account.linked)).toBeInTheDocument()
   })
 
+  it('shows the account e-mail from the API for roles without account list access', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, userEmail: 'tablet-mechanic@auto.core.at', userDisplayName: null }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+    renderEmployeeTable('SALES')
+
+    expect(screen.getByText('tablet-mechanic@auto.core.at')).toBeInTheDocument()
+    expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
+  })
+
+  it('finds an employee by account e-mail but not by the UUID', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, userEmail: 'tablet-mechanic@auto.core.at', userDisplayName: 'Lukas Hofer' }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+    renderEmployeeTable('SALES')
+    const search = screen.getByPlaceholderText(deHr.employees.searchPlaceholder)
+
+    fireEvent.change(search, { target: { value: 'tablet-mechanic' } })
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'user-uuid' } })
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
+  })
+
   it('tapping the employee name opens the detail sheet', async () => {
     renderEmployeeTable('OWNER')
 

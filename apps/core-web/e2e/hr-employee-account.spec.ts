@@ -40,10 +40,10 @@ const baseEmployee = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-type Options = { members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
+type Options = { employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }; members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
 
 async function mockEmployees(page: Page, options: Options = {}) {
-  let employee = { ...baseEmployee }
+  let employee = { ...baseEmployee, ...options.employee }
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
   )
@@ -179,6 +179,32 @@ test.describe('Employee login account (AUT-1391)', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Konten konnten nicht geladen werden' })).toBeVisible()
     await testInfo.attach('account-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1392 list shows the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
+      await mockEmployees(page, {
+        membersStatus: 403,
+        employee: { userId: USER_ID, userEmail: 'tablet-mechanic@auto.core.at' },
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+
+      // The 375px card list has no login column; the e-mail is only checked where the column exists.
+      if (width >= 1024) await expect(page.getByText('tablet-mechanic@auto.core.at').first()).toBeVisible()
+      await expect(page.getByText('Markus Huber').first()).toBeVisible()
+      await expect(page.locator('body')).not.toContainText(USER_ID)
+      await testInfo.attach(`account-email-in-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      const search = page.getByPlaceholder(/such/i).first()
+      await search.fill('tablet-mechanic')
+      await expect(page.getByText('Markus Huber').first()).toBeVisible()
+      await testInfo.attach(`account-email-search-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await search.fill('22222222')
+      await expect(page.getByText('Markus Huber')).toHaveCount(0)
+      await testInfo.attach(`account-uuid-search-no-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   for (const width of [375]) {
     test(`picker is usable at ${width}px (44px targets, no page scroll)`, async ({ page }, testInfo) => {
