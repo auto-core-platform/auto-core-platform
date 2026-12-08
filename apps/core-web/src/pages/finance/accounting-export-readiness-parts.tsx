@@ -1,4 +1,5 @@
 import { getErrorMessage } from '@/lib/error-utils'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type {
   AccountingExportBlockerCode,
@@ -6,6 +7,8 @@ import type {
   AccountingExportReadinessResponse,
 } from '@/api/useAccountingExportReadiness'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
@@ -228,21 +231,70 @@ export function ReasonChips({
   )
 }
 
+type ProfileGap = AccountingExportReadinessResponse['exportProfile']['gaps'][number]
+
+type ProfileGapField =
+  | 'advisor_number'
+  | 'client_number'
+  | 'account_length'
+  | 'default_debtor_account'
+  | 'firm_number'
+  | 'steuercode_vat20'
+  | 'steuercode_vat13'
+  | 'steuercode_vat10'
+  | 'format_version'
+  | 'chart'
+
+function ReadinessProfileNotice({ response }: { response: AccountingExportReadinessResponse }) {
+  const { t } = useTranslation('finance')
+  const { configured, canGenerate, gaps } = response.exportProfile
+  if (canGenerate && gaps.length === 0) return null
+
+  const gapLabel = (gap: ProfileGap) =>
+    gap.code === 'MISSING_FIELD'
+      ? t(`accountingExportReadiness.profileGaps.fields.${gap.field as ProfileGapField}`, {
+          defaultValue: gap.field ?? '',
+        })
+      : t(`accountingExportReadiness.profileGaps.${gap.code}`, { count: gap.count })
+
+  return (
+    <Alert className="mb-6">
+      <AlertDescription>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-medium">
+              {configured
+                ? t('accountingExportReadiness.exportProfileDisabled')
+                : t('accountingExportReadiness.exportProfileMissing')}
+            </p>
+            {gaps.length > 0 ? (
+              <ul className="mt-2 list-disc pl-5" data-testid="export-profile-gaps">
+                {gaps.map((gap) => (
+                  <li key={`${gap.code}-${gap.field ?? ''}`}>{gapLabel(gap)}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <Button variant="outline" className="min-h-11 shrink-0" asChild>
+            <Link
+              to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${response.legalEntityId}`}
+            >
+              {t('accountingExportReadiness.profileGaps.editProfile')}
+            </Link>
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function ReadinessNotices({ response }: { response: AccountingExportReadinessResponse | undefined }) {
   const { t } = useTranslation('finance')
   const blockers = response?.tenantWideBlockers ?? []
 
   return (
     <>
-      {response && !response.exportProfile.canGenerate ? (
-        <Alert className="mb-6">
-          <AlertDescription>
-            {response.exportProfile.configured
-              ? t('accountingExportReadiness.exportProfileDisabled')
-              : t('accountingExportReadiness.exportProfileMissing')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {response ? <ReadinessProfileNotice response={response} /> : null}
 
       {blockers.length > 0 ? (
         <Alert className="mb-6">

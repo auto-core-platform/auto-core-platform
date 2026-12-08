@@ -10636,11 +10636,21 @@ export interface components {
             documentManifest: Record<string, never>;
             siteIds: string[];
         };
+        AccountingExportReadinessProfileGapDto: {
+            /** @enum {string} */
+            code: "PROFILE_MISSING" | "INACTIVE" | "SERIALIZER_NOT_RELEASED" | "MISSING_FIELD" | "MISSING_SOURCE_MAPPINGS";
+            /** @description Profile field key for MISSING_FIELD, e.g. chart. */
+            field?: string;
+            /** @description Source categories without revenue account (MISSING_SOURCE_MAPPINGS). */
+            count?: number;
+        };
         AccountingExportReadinessProfileDto: {
             /** @description Whether the legal entity has an accounting export profile. */
             configured: boolean;
             /** @description Whether export preview and generation accept the profile (configured, enabled and supported). */
             canGenerate: boolean;
+            /** @description Every reason the profile cannot produce an export; the same gaps the settings panel shows. */
+            gaps: components["schemas"]["AccountingExportReadinessProfileGapDto"][];
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */

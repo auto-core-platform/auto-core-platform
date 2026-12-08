@@ -11,7 +11,7 @@ const READINESS = {
   dateTo: '2026-12-31',
   periodClosed: true,
   lockDate: '2026-12-31',
-  exportProfile: { configured: true, canGenerate: true },
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
   summary: { documentCount: 2, exportableCount: 1, blockedCount: 1, documentKinds: [], reasons: [] },
   tenantWideBlockers: [],
   data: [

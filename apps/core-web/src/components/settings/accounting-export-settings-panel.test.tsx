@@ -1,23 +1,30 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.unmock('@/components/settings/accounting-export-settings-panel')
+vi.unmock("@/components/settings/accounting-export-settings-panel");
 
-import deErrors from '../../../../../locales/de/errors.json'
-import deSettings from '../../../../../locales/de/settings.json'
-import { AccountingExportSettingsPanel } from './accounting-export-settings-panel'
+import deErrors from "../../../../../locales/de/errors.json";
+import deSettings from "../../../../../locales/de/settings.json";
+import { AccountingExportSettingsPanel } from "./accounting-export-settings-panel";
 
 afterEach(() => {
-  cleanup()
-  profileState.code = 'ACP-DATEV-DE-EUR-1'
-})
+  cleanup();
+  profileState.code = "ACP-DATEV-DE-EUR-1";
+});
 
 const mockEntity = {
-  id: 'legal-entity-1',
-  tenant_id: 'tenant-1',
-  name: 'Example GmbH',
-  country_iso: 'DE' as const,
+  id: "legal-entity-1",
+  tenant_id: "tenant-1",
+  name: "Example GmbH",
+  country_iso: "DE" as const,
   is_active: true,
   address_street: null,
   address_line2: null,
@@ -36,72 +43,89 @@ const mockEntity = {
   payment_terms_days: 14,
   payment_terms_text: null,
   seller_readiness: { is_ready: true, missing_fields: [] },
-}
+};
 
 const previewResult = {
-  legalEntityId: 'legal-entity-1',
-  dateFrom: '2026-01-01',
-  dateTo: '2026-01-31',
+  legalEntityId: "legal-entity-1",
+  dateFrom: "2026-01-01",
+  dateTo: "2026-01-31",
   profileVersion: 2,
-  previewHash: 'preview-hash',
+  previewHash: "preview-hash",
   documentCount: 1,
   rowCount: 1,
-  totals: [{ account: '8400', taxRate: '19.00', net: '100.00', tax: '19.00', gross: '119.00' }],
+  totals: [
+    {
+      account: "8400",
+      taxRate: "19.00",
+      net: "100.00",
+      tax: "19.00",
+      gross: "119.00",
+    },
+  ],
   blockers: [],
   overlaps: [],
   canGenerate: true,
-}
+};
 
 const historyRun = {
-  id: 'export-run-1',
-  legalEntityId: 'legal-entity-1',
-  dateFrom: '2026-01-01',
-  dateTo: '2026-01-31',
-  filename: 'export.csv',
-  sha256: 'abc',
+  id: "export-run-1",
+  legalEntityId: "legal-entity-1",
+  dateFrom: "2026-01-01",
+  dateTo: "2026-01-31",
+  filename: "export.csv",
+  sha256: "abc",
   documentCount: 1,
   rowCount: 1,
   byteLength: 10,
-  createdAt: '2026-09-21T12:00:00.000Z',
-  createdByUserId: 'user-admin-1',
-}
+  createdAt: "2026-09-21T12:00:00.000Z",
+  createdByUserId: "user-admin-1",
+};
 
-const previewMutateAsync = vi.fn()
-const generateMutateAsync = vi.fn()
+const secondEntity = {
+  ...mockEntity,
+  id: "legal-entity-2",
+  name: "Zweite GmbH",
+};
 
-const profileState = vi.hoisted(() => ({ code: 'ACP-DATEV-DE-EUR-1' }))
+const previewMutateAsync = vi.fn();
+const generateMutateAsync = vi.fn();
 
-vi.mock('@/api/site-admin', () => ({
-  useLegalEntities: () => ({ data: [mockEntity], isLoading: false }),
+const profileState = vi.hoisted(() => ({ code: "ACP-DATEV-DE-EUR-1" }));
+
+vi.mock("@/api/site-admin", () => ({
+  useLegalEntities: () => ({
+    data: [mockEntity, secondEntity],
+    isLoading: false,
+  }),
   useAccountingProfile: () => ({
     data: { profile_code: profileState.code },
     isLoading: false,
   }),
-}))
+}));
 
-vi.mock('@/api/tenant-members', () => ({
+vi.mock("@/api/tenant-members", () => ({
   useTenantMembers: () => ({
     data: {
       data: [
         {
-          id: 'member-1',
-          tenantId: 'tenant-1',
-          userId: 'user-admin-1',
-          email: 'admin@example.com',
-          firstName: 'Ada',
-          lastName: 'Admin',
-          role: 'ADMIN',
+          id: "member-1",
+          tenantId: "tenant-1",
+          userId: "user-admin-1",
+          email: "admin@example.com",
+          firstName: "Ada",
+          lastName: "Admin",
+          role: "ADMIN",
           isActive: true,
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
         },
       ],
       meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
     },
   }),
-}))
+}));
 
-vi.mock('@/api/useAccountingExports', () => ({
+vi.mock("@/api/useAccountingExports", () => ({
   usePreviewAccountingExport: () => ({
     mutateAsync: previewMutateAsync,
     isPending: false,
@@ -111,147 +135,219 @@ vi.mock('@/api/useAccountingExports', () => ({
     isPending: false,
   }),
   useAccountingExports: () => ({
-    data: { data: [historyRun], meta: { pageCount: 1, total: 1, page: 1, limit: 10 } },
+    data: {
+      data: [historyRun],
+      meta: { pageCount: 1, total: 1, page: 1, limit: 10 },
+    },
     isLoading: false,
   }),
   useAccountingExportDetail: () => ({ data: null, isLoading: false }),
   downloadAccountingExportCsv: vi.fn(),
-}))
+}));
 
-vi.mock('@/components/settings/LegalEntitiesSettingsTab', () => ({
+vi.mock("@/components/settings/LegalEntitiesSettingsTab", () => ({
   LegalEntityAccountingProfileForm: ({
     onSaveStatusChange,
   }: {
-    onSaveStatusChange?: (status: 'idle' | 'saving' | 'saved' | 'error') => void
+    onSaveStatusChange?: (
+      status: "idle" | "saving" | "saved" | "error",
+    ) => void;
   }) => (
     <button
       type="button"
       onClick={() => {
-        onSaveStatusChange?.('saving')
-        onSaveStatusChange?.('saved')
+        onSaveStatusChange?.("saving");
+        onSaveStatusChange?.("saved");
       }}
     >
       Simulate profile save
     </button>
   ),
-}))
+}));
 
-describe('AccountingExportSettingsPanel', () => {
-  it('shows access message for non-admin users', () => {
+describe("AccountingExportSettingsPanel", () => {
+  it("shows access message for non-admin users", () => {
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports={false} />
       </MemoryRouter>,
-    )
+    );
 
-    expect(screen.getByText(deSettings.accountingExport.noAccess.description)).toBeInTheDocument()
-  })
+    expect(
+      screen.getByText(deSettings.accountingExport.noAccess.description),
+    ).toBeInTheDocument();
+  });
 
-  it('renders generated-by actor label in run history', async () => {
+  it("renders generated-by actor label in run history", async () => {
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports={true} />
       </MemoryRouter>,
-    )
+    );
 
-    expect(await screen.findByRole('cell', { name: 'Ada Admin' })).toBeInTheDocument()
-  })
+    expect(
+      await screen.findByRole("cell", { name: "Ada Admin" }),
+    ).toBeInTheDocument();
+  });
 
-  it('keeps the export history info trigger out of the heading name', async () => {
+  it("preselects the legal entity from the legalEntityId deep link (AUT-1295)", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          "/settings/finance?subtab=accounting-export&legalEntityId=legal-entity-2",
+        ]}
+      >
+        <AccountingExportSettingsPanel canManageExports={true} />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("combobox", {
+        name: deSettings.accountingExport.filters.legalEntity,
+      }),
+    ).toHaveTextContent("Zweite GmbH");
+  });
+
+  it("keeps the export history info trigger out of the heading name", async () => {
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports={true} />
       </MemoryRouter>,
-    )
+    );
 
-    const heading = await screen.findByRole('heading', {
+    const heading = await screen.findByRole("heading", {
       level: 3,
       name: deSettings.accountingExport.history.title,
-    })
-    expect(within(heading).queryByRole('button')).not.toBeInTheDocument()
-  })
+    });
+    expect(within(heading).queryByRole("button")).not.toBeInTheDocument();
+  });
 
-  it('localizes a blocked export preview using its blocker code', async () => {
+  it("localizes a blocked export preview using its blocker code", async () => {
     previewMutateAsync.mockResolvedValue({
       ...previewResult,
       canGenerate: false,
-      blockers: [{ code: 'CANCELLED_DOCUMENT', message: 'Cancelled invoices cannot be exported.' }],
-    })
+      blockers: [
+        {
+          code: "CANCELLED_DOCUMENT",
+          message: "Cancelled invoices cannot be exported.",
+        },
+      ],
+    });
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports />
       </MemoryRouter>,
-    )
+    );
 
-    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
-    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
-    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+    fireEvent.change(
+      screen.getByLabelText(deSettings.accountingExport.filters.dateFrom),
+      { target: { value: "01.01.2026" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(deSettings.accountingExport.filters.dateTo),
+      { target: { value: "31.01.2026" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deSettings.accountingExport.actions.preview,
+      }),
+    );
 
-    expect(await screen.findByText(deErrors.codes.CANCELLED_DOCUMENT)).toBeInTheDocument()
-  })
+    expect(
+      await screen.findByText(deErrors.codes.CANCELLED_DOCUMENT),
+    ).toBeInTheDocument();
+  });
 
-  it('clears preview after profile autosave so Generate stays disabled', async () => {
-    previewMutateAsync.mockResolvedValue(previewResult)
+  it("clears preview after profile autosave so Generate stays disabled", async () => {
+    previewMutateAsync.mockResolvedValue(previewResult);
 
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports={true} />
       </MemoryRouter>,
-    )
+    );
 
-    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
-    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
-    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+    fireEvent.change(
+      screen.getByLabelText(deSettings.accountingExport.filters.dateFrom),
+      { target: { value: "01.01.2026" } },
+    );
+    fireEvent.change(
+      screen.getByLabelText(deSettings.accountingExport.filters.dateTo),
+      { target: { value: "31.01.2026" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deSettings.accountingExport.actions.preview,
+      }),
+    );
 
     await waitFor(() => {
-      expect(screen.getByText(deSettings.accountingExport.preview.title)).toBeInTheDocument()
-    })
+      expect(
+        screen.getByText(deSettings.accountingExport.preview.title),
+      ).toBeInTheDocument();
+    });
 
-    const generateButton = screen.getByRole('button', { name: deSettings.accountingExport.actions.generate })
-    expect(generateButton).toBeEnabled()
+    const generateButton = screen.getByRole("button", {
+      name: deSettings.accountingExport.actions.generate,
+    });
+    expect(generateButton).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Simulate profile save' }))
+    fireEvent.click(
+      screen.getByRole("button", { name: "Simulate profile save" }),
+    );
 
     await waitFor(() => {
-      expect(screen.queryByText(deSettings.accountingExport.preview.title)).not.toBeInTheDocument()
-      expect(generateButton).toBeDisabled()
-    })
-  })
+      expect(
+        screen.queryByText(deSettings.accountingExport.preview.title),
+      ).not.toBeInTheDocument();
+      expect(generateButton).toBeDisabled();
+    });
+  });
 
-  it('AUT-1102 scenario 5: RZL overlap warning names Bestandsveränderung and not only DATEV', async () => {
-    profileState.code = 'ACP-RZL-AT-EUR-1'
+  it("AUT-1102 scenario 5: RZL overlap warning names Bestandsveränderung and not only DATEV", async () => {
+    profileState.code = "ACP-RZL-AT-EUR-1";
     previewMutateAsync.mockResolvedValue({
       ...previewResult,
       overlaps: [
         {
-          id: 'prior-run',
-          dateFrom: '2026-01-01',
-          dateTo: '2026-01-31',
-          createdAt: '2026-02-01T10:00:00.000Z',
-          fileSha256: 'abc',
+          id: "prior-run",
+          dateFrom: "2026-01-01",
+          dateTo: "2026-01-31",
+          createdAt: "2026-02-01T10:00:00.000Z",
+          fileSha256: "abc",
           documentCount: 2,
         },
       ],
-    })
+    });
 
     render(
       <MemoryRouter>
         <AccountingExportSettingsPanel canManageExports={true} />
       </MemoryRouter>,
-    )
+    );
 
-    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), {
-      target: { value: '01.01.2026' },
-    })
-    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), {
-      target: { value: '31.01.2026' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+    fireEvent.change(
+      screen.getByLabelText(deSettings.accountingExport.filters.dateFrom),
+      {
+        target: { value: "01.01.2026" },
+      },
+    );
+    fireEvent.change(
+      screen.getByLabelText(deSettings.accountingExport.filters.dateTo),
+      {
+        target: { value: "31.01.2026" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: deSettings.accountingExport.actions.preview,
+      }),
+    );
 
     const warning = await screen.findByText(
-      'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.',
-    )
-    expect(warning).toBeInTheDocument()
-    expect(warning.textContent).not.toContain('DATEV')
-  })
-})
+      "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.",
+    );
+    expect(warning).toBeInTheDocument();
+    expect(warning.textContent).not.toContain("DATEV");
+  });
+});

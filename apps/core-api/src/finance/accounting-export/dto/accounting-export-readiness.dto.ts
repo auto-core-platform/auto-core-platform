@@ -12,6 +12,10 @@ import {
   Min,
 } from 'class-validator';
 import {
+  ACCOUNTING_PROFILE_GAP_CODES,
+  type AccountingProfileGapCode,
+} from '../../accounting-profile/accounting-profile-gaps.js';
+import {
   ACCOUNTING_EXPORT_BLOCKER_CODES,
   ACCOUNTING_EXPORT_DOCUMENT_KINDS,
 } from '../accounting-export-codes.js';
@@ -188,6 +192,22 @@ export class AccountingExportReadinessMetaDto {
   pageCount!: number;
 }
 
+export class AccountingExportReadinessProfileGapDto {
+  @ApiProperty({ enum: ACCOUNTING_PROFILE_GAP_CODES })
+  code!: AccountingProfileGapCode;
+
+  @ApiPropertyOptional({
+    description: 'Profile field key for MISSING_FIELD, e.g. chart.',
+  })
+  field?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Source categories without revenue account (MISSING_SOURCE_MAPPINGS).',
+  })
+  count?: number;
+}
+
 export class AccountingExportReadinessProfileDto {
   @ApiProperty({
     description: 'Whether the legal entity has an accounting export profile.',
@@ -199,6 +219,13 @@ export class AccountingExportReadinessProfileDto {
       'Whether export preview and generation accept the profile (configured, enabled and supported).',
   })
   canGenerate!: boolean;
+
+  @ApiProperty({
+    type: [AccountingExportReadinessProfileGapDto],
+    description:
+      'Every reason the profile cannot produce an export; the same gaps the settings panel shows.',
+  })
+  gaps!: AccountingExportReadinessProfileGapDto[];
 }
 
 export class AccountingExportReadinessResponseDto {

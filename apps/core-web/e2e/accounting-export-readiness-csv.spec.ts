@@ -39,7 +39,7 @@ async function mockReadiness(page: Page, requestedLimits: number[], total = TOTA
         dateTo: url.searchParams.get('dateTo'),
         periodClosed: true,
         lockDate: null,
-        exportProfile: { configured: true, canGenerate: true },
+        exportProfile: { configured: true, canGenerate: true, gaps: [] },
         summary: { documentCount: total, exportableCount: total, blockedCount: 0, documentKinds: [], reasons: [] },
         tenantWideBlockers: [],
         data: all.slice((current - 1) * limit, current * limit),

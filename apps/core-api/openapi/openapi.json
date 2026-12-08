@@ -35193,6 +35193,32 @@
           "siteIds"
         ]
       },
+      "AccountingExportReadinessProfileGapDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "PROFILE_MISSING",
+              "INACTIVE",
+              "SERIALIZER_NOT_RELEASED",
+              "MISSING_FIELD",
+              "MISSING_SOURCE_MAPPINGS"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Profile field key for MISSING_FIELD, e.g. chart."
+          },
+          "count": {
+            "type": "number",
+            "description": "Source categories without revenue account (MISSING_SOURCE_MAPPINGS)."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "AccountingExportReadinessProfileDto": {
         "type": "object",
         "properties": {
@@ -35203,11 +35229,19 @@
           "canGenerate": {
             "type": "boolean",
             "description": "Whether export preview and generation accept the profile (configured, enabled and supported)."
+          },
+          "gaps": {
+            "description": "Every reason the profile cannot produce an export; the same gaps the settings panel shows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
+            }
           }
         },
         "required": [
           "configured",
-          "canGenerate"
+          "canGenerate",
+          "gaps"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {

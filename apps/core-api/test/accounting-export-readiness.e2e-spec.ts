@@ -649,6 +649,7 @@ describe('Accounting export readiness (e2e)', () => {
     expect(own.body.exportProfile).toEqual({
       configured: false,
       canGenerate: false,
+      gaps: [{ code: 'PROFILE_MISSING' }],
     });
   });
 

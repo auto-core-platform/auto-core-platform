@@ -124,6 +124,26 @@
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
       "STOCK_ADJUSTMENT": "Bestandsveränderung"
+    },
+    "profileGaps": {
+      "editProfile": "Profil bearbeiten",
+      "PROFILE_MISSING": "Kein Buchhaltungsprofil angelegt",
+      "INACTIVE": "Profil ist nicht aktiviert",
+      "SERIALIZER_NOT_RELEASED": "Exportformat ist nicht freigegeben",
+      "MISSING_SOURCE_MAPPINGS_one": "{{count}} Quellkategorie ohne Erlöskonto",
+      "MISSING_SOURCE_MAPPINGS_other": "{{count}} Quellkategorien ohne Erlöskonto",
+      "fields": {
+        "advisor_number": "Beraternummer fehlt",
+        "client_number": "Mandantennummer fehlt",
+        "account_length": "Kontenlänge fehlt",
+        "default_debtor_account": "Standard-Debitorenkonto fehlt",
+        "firm_number": "Firmennummer fehlt",
+        "steuercode_vat20": "Steuercode 20 % fehlt",
+        "steuercode_vat13": "Steuercode 13 % fehlt",
+        "steuercode_vat10": "Steuercode 10 % fehlt",
+        "format_version": "Formatversion nicht fixiert",
+        "chart": "Kontenplan fehlt"
+      }
     }
   },
   "creditNotes": {
@@ -360,7 +380,11 @@
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
-      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "quickCost": {
+        "freight": "Fracht",
+        "packaging": "Verpackung",
+        "deposit": "Pfand"
+      },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",

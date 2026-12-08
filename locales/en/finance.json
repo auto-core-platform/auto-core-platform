@@ -124,6 +124,26 @@
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment"
+    },
+    "profileGaps": {
+      "editProfile": "Edit profile",
+      "PROFILE_MISSING": "No accounting profile created",
+      "INACTIVE": "Profile is not activated",
+      "SERIALIZER_NOT_RELEASED": "Export format is not released",
+      "MISSING_SOURCE_MAPPINGS_one": "{{count}} source category without revenue account",
+      "MISSING_SOURCE_MAPPINGS_other": "{{count}} source categories without revenue account",
+      "fields": {
+        "advisor_number": "Advisor number missing",
+        "client_number": "Client number missing",
+        "account_length": "Account length missing",
+        "default_debtor_account": "Default debtor account missing",
+        "firm_number": "Firm number missing",
+        "steuercode_vat20": "Tax code 20% missing",
+        "steuercode_vat13": "Tax code 13% missing",
+        "steuercode_vat10": "Tax code 10% missing",
+        "format_version": "Format version not pinned",
+        "chart": "Chart of accounts missing"
+      }
     }
   },
   "creditNotes": {
@@ -360,7 +380,11 @@
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
-      "quickCost": {"freight": "Freight", "packaging": "Packaging", "deposit": "Deposit"},
+      "quickCost": {
+        "freight": "Freight",
+        "packaging": "Packaging",
+        "deposit": "Deposit"
+      },
       "suggestionCost": "Cost {{amount}}",
       "suggestionCostUnknown": "Cost unknown",
       "unitCostRequired": "Enter the purchase cost for manually added lines",
