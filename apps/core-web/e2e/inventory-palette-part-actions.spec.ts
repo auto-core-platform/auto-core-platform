@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
-import { createMockInventoryItem } from './utils/mock-factories';
+import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { trackErrors } from './utils/track-errors';
 
@@ -17,7 +17,7 @@ const item = createMockInventoryItem({ id: ITEM_ID, sku: SKU, name: 'Oil Filter 
 async function mockInventory(page: Page) {
   await mockInventoryPageChrome(page);
   await mockCursorList(page, { path: '/api/inventory', rows: [item] });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
     route.fulfill({
