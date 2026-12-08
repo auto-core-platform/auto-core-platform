@@ -111,7 +111,7 @@ describe('Inventory item mutations (e2e)', () => {
 
     const history = await readLedger();
 
-    expect(history.body[0]).toMatchObject({
+    expect(history.body.data[0]).toMatchObject({
       type: 'PURCHASE_RECEIPT',
       quantity: '3',
       reference_id: 'manual-receipt',
@@ -204,10 +204,10 @@ describe('Inventory item mutations (e2e)', () => {
 
       const history = await readLedger();
 
-      const minusRow = history.body.find(
+      const minusRow = history.body.data.find(
         (tx: { quantity: string }) => tx.quantity === '-2',
       );
-      const plusRow = history.body.find(
+      const plusRow = history.body.data.find(
         (tx: { quantity: string }) => tx.quantity === '3',
       );
 
@@ -259,7 +259,7 @@ describe('Inventory item mutations (e2e)', () => {
 
       const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '7.25',
         value_source: 'LAST_EK',
@@ -285,7 +285,7 @@ describe('Inventory item mutations (e2e)', () => {
 
       const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '4.5',
         value_source: 'LAST_EK',
@@ -315,7 +315,7 @@ describe('Inventory item mutations (e2e)', () => {
 
       const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '6.75',
         value_source: 'LAST_EK',
@@ -350,7 +350,7 @@ describe('Inventory item mutations (e2e)', () => {
 
       const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '11.25',
         extended_value: '22.5',
@@ -405,7 +405,7 @@ describe('Inventory item mutations (e2e)', () => {
       await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, note: 'Found on shelf B' });
 
       const historyBefore = await readLedger();
-      const originalTx = historyBefore.body.find(
+      const originalTx = historyBefore.body.data.find(
         (tx: { type: string }) => tx.type === 'ADJUSTMENT',
       );
 
@@ -476,7 +476,7 @@ describe('Inventory item mutations (e2e)', () => {
       expect(Number(valuationAfterOverride.average_unit_cost)).toBe(6.5);
 
       const historyWithOverride = await readLedger();
-      const overrideTx = historyWithOverride.body.find(
+      const overrideTx = historyWithOverride.body.data.find(
         (tx: { type: string; value_source: string | null }) =>
           tx.type === 'ADJUSTMENT' && tx.value_source === 'MANUAL',
       );

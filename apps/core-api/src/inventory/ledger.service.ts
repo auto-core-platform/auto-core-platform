@@ -52,6 +52,13 @@ type HistoryRow = Prisma.InventoryTransactionGetPayload<{
   select: typeof HISTORY_SELECT;
 }>;
 
+function extendedValueOf(row: HistoryRow): string | null {
+  if (row.cost_basis === null || row.cost_basis === undefined) return null;
+  return computeExtendedValue(row.quantity, row.cost_basis).toString();
+}
+
+const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
+
 function mapHistoryRow(row: HistoryRow) {
   return {
     id: row.id,
@@ -59,17 +66,14 @@ function mapHistoryRow(row: HistoryRow) {
     type: row.type,
     reference_id: row.reference_id,
     cost_basis: row.cost_basis,
-    extended_value:
-      row.cost_basis !== null && row.cost_basis !== undefined
-        ? computeExtendedValue(row.quantity, row.cost_basis).toString()
-        : null,
-    reason: row.reason ?? null,
-    note: row.note ?? null,
-    value_source: row.value_source ?? null,
-    override_reason: row.override_reason ?? null,
-    created_by_user_id: row.created_by_user_id ?? null,
-    reversal_of_transaction_id: row.reversal_of_transaction_id ?? null,
-    reversed_by_transaction_id: row.reversed_by?.[0]?.id ?? null,
+    extended_value: extendedValueOf(row),
+    reason: orNull(row.reason),
+    note: orNull(row.note),
+    value_source: orNull(row.value_source),
+    override_reason: orNull(row.override_reason),
+    created_by_user_id: orNull(row.created_by_user_id),
+    reversal_of_transaction_id: orNull(row.reversal_of_transaction_id),
+    reversed_by_transaction_id: orNull(row.reversed_by?.[0]?.id),
     createdAt: row.createdAt,
     item: row.item,
     location: row.location,
