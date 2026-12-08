@@ -3,6 +3,7 @@ import type { LegacyReactTable as Table } from '@tanstack/react-table/legacy'
 import { serializeCsv } from '@/lib/csv'
 import { INFINITE_LIST_ROW_CAP } from '@/lib/infinite-list-query'
 import { getDataTableColumnLabel } from './data-table-column-label'
+import { getDataTableColumnMeta } from './data-table-column-meta'
 import type { DataTableInfiniteView } from './use-data-table-infinite'
 
 // Text-like form fields show their value as a property rather than as text, and that value is what a reader sees.
@@ -107,8 +108,14 @@ export async function fetchRemainingInfinitePages(
  */
 export function getDataTableExportColumns<TData extends object>(table: Table<TData>) {
   return table
-    .getVisibleLeafColumns()
+    .getAllLeafColumns()
+    .filter((column) => column.getIsVisible() || getDataTableColumnMeta(column.columnDef).alwaysExport === true)
     .filter((column) => typeof column.accessorFn !== 'undefined' || (column.id !== 'actions' && column.getCanHide()))
+}
+
+/** True when an export column is not on screen, so the rendered table rows lack its cells. */
+export function hasHiddenExportColumns<TData extends object>(table: Table<TData>): boolean {
+  return getDataTableExportColumns(table).some((column) => !column.getIsVisible())
 }
 
 /** An explicit file name wins; otherwise the saved-view title is the base name, e.g. "Invoices" becomes invoices.csv. */

@@ -55,7 +55,7 @@ import { createStockTransferCreateAction, createStockTransferDetailActions } fro
 import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
-import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
+import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
@@ -194,6 +194,7 @@ describe('entity action registry helpers', () => {
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createCreditNoteListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
       invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
