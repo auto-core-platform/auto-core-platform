@@ -10758,6 +10758,8 @@ export interface components {
             /** @description Whether the lock date covers the period end. Exports require a closed period. */
             periodClosed: boolean;
             lockDate: string | null;
+            /** @description First month (1-12) of the legal entity fiscal year; drives period quick picks. */
+            fiscalYearStartMonth: number;
             exportProfile: components["schemas"]["AccountingExportReadinessProfileDto"];
             summary: components["schemas"]["AccountingExportReadinessSummaryDto"];
             /** @description Blockers that apply to every export in the period but do not belong to a listed document, such as documents without a legal entity or site. */
