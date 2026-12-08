@@ -779,6 +779,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['employee_identity', 'task_assignment'],
   ),
+  'MechanicController.suggestParts': op(
+    'mechanic.part.suggest',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
   'MechanicController.requestPart': op(
     'mechanic.part.request',
     TECH_ONLY,

@@ -132,6 +132,8 @@ function createQueue(taskStatus: MechanicQueueResponse['data'][number]['taskStat
         bay: null,
         sequence: 1,
         scheduledDate: null,
+        hasOpenLaborEntry: false,
+        laborStartedAt: null,
         partLines: [],
         updatedAt: '2026-05-01T10:00:00.000Z',
       },
