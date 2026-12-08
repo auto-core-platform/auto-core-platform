@@ -1,5 +1,5 @@
 import { todayInputValue } from '@/lib/date-utils'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -12,6 +12,7 @@ import type { Invoice } from '@/api/types'
 import * as creditNotesApi from '@/api/useCreditNotes'
 import * as salesApi from '@/api/sales'
 import { triggerBlobDownload } from '@/lib/download'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
@@ -113,6 +114,7 @@ function makeInvoice(): Invoice {
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
   query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
+  invoice: Invoice = makeInvoice(),
 ) {
   asMock(creditNotesApi.useCreditNote).mockReturnValue(query)
   asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({
@@ -128,7 +130,7 @@ function renderPage(
     isPending: false,
   })
   asMock(salesApi.useInvoice).mockReturnValue({
-    data: makeInvoice(),
+    data: invoice,
     isLoading: false,
     isError: false,
     error: null,
@@ -162,6 +164,21 @@ describe('CreditNoteDetailPage', () => {
       deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription),
     )
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
+  })
+
+  it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
+    renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
+
+    expect(screen.getByText(lineDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.creditNotes.detail.customer)).toBeNull()
+  })
+
+  it('AUT-1347: WHEN a line has no snapshot THEN placeholders are shown instead of amounts', () => {
+    renderPage()
+
+    const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
+    expect(row).not.toHaveTextContent('%')
+    expect(within(row).getAllByText(deCommon.placeholders.missing).length).toBeGreaterThanOrEqual(3)
   })
 
   it('AUT-1338: WHEN a draft has decimal quantities THEN the Menge input shows 0,25, not 0.250', () => {
@@ -396,5 +413,40 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(
       screen.queryByText(deFinance.creditNotes.detail.draftEditHint),
     ).not.toBeInTheDocument()
+  })
+
+  describe('stock return hint', () => {
+    beforeEach(() => {
+      mockActiveRole = 'OWNER'
+    })
+    const stockInvoice = (catalogItemId: string | null): Invoice => {
+      const invoice = makeInvoice()
+      return { ...invoice, items: invoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })) }
+    }
+    const finalized = () =>
+      makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', pdfGeneratedAt: '2026-03-02T00:00:00.000Z' })
+
+    it('WHEN a credited quantity is fractional THEN the hint shows it in de-AT format and the link keeps the dot format', () => {
+      renderPage(
+        { ...finalized(), items: [{ id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.500', snapshot: null }] },
+        undefined,
+        stockInvoice('cat-1'),
+      )
+
+      expect(screen.getByTestId('credit-note-stock-return-hint')).toHaveTextContent(`0,5 × ${lineDescription}`)
+      expect(screen.getByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).toHaveAttribute(
+        'href',
+        '/inventory/cat-1/ledger?receive=1&quantity=0.5',
+      )
+    })
+
+    it.each([
+      ['the note is still a draft', 'OWNER', () => makeCreditNote({ status: 'DRAFT' })],
+      ['the role cannot manage stock', 'SALES', finalized],
+    ] as const)('WHEN %s THEN no hint is shown', (_name, role, makeNote) => {
+      mockActiveRole = role
+      renderPage(makeNote(), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
   })
 })

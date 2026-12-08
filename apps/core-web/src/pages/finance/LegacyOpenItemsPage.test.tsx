@@ -237,4 +237,14 @@ describe('LegacyOpenItemsPage', () => {
     renderPage()
     expect(screen.getByText(deFinance.legacyOpenItems.forbidden)).toBeInTheDocument()
   })
+
+  it('shows the name of a row without customer_id as plain text', async () => {
+    const orphan = { ...ITEM, id: 'oi-2', customer_id: null, customer_name: 'Ohne Kunde' }
+    vi.mocked(fetchWithAuth).mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ ...listPage(1), items: [orphan] }))),
+    )
+    renderPage()
+    expect(await screen.findAllByText('Ohne Kunde')).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: 'Ohne Kunde' })).toBeNull()
+  })
 })

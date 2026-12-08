@@ -2139,7 +2139,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["BankReconciliationController_listImports"];
         put?: never;
         post: operations["BankReconciliationController_importStatement"];
         delete?: never;
@@ -2156,6 +2156,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["BankReconciliationController_listTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/imports/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_listImportAccounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5657,6 +5673,23 @@ export interface paths {
         put?: never;
         /** Punch attendance or create correction for employee (OWNER/ADMIN only) */
         post: operations["HrController_punchEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/attendance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get work, break and doctor totals of one employee day (OWNER/ADMIN only) */
+        get: operations["HrController_attendanceSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9703,6 +9736,16 @@ export interface components {
              */
             outstanding_amount?: string;
             /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
+            /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
              */
@@ -9775,6 +9818,16 @@ export interface components {
              * @example 70.00
              */
             outstanding_amount?: string;
+            /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
+             * @description Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices).
+             * @example 161.40
+             */
+            customer_credit_amount?: string;
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
@@ -10570,6 +10623,11 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableSummaryBucketDto"][];
+            /**
+             * @description Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.
+             * @example 161.40
+             */
+            customerCredit?: string;
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -10958,6 +11016,52 @@ export interface components {
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        BankStatementImportItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            legal_entity_id: string;
+            receiving_iban: string;
+            file_name: string;
+            statement_id: string | null;
+            uploaded_by: string | null;
+            imported_count: number;
+            duplicate_count: number;
+            total_entries: number;
+            /**
+             * @description Earliest booking date of the import; null without entries.
+             * @example 2026-12-01
+             */
+            booking_from: string | null;
+            /** @example 2026-12-05 */
+            booking_to: string | null;
+            createdAt: string;
+        };
+        ListBankStatementImportsResponseDto: {
+            data: components["schemas"]["BankStatementImportItemDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        BookingPeriodDto: {
+            /** @example 2026-12-01 */
+            from: string;
+            /** @example 2026-12-05 */
+            to: string;
+        };
+        BankImportAccountDto: {
+            /** Format: uuid */
+            legal_entity_id: string;
+            receiving_iban: string;
+            last_import: components["schemas"]["BankStatementImportItemDto"];
+            /**
+             * @description Latest booking date across all imports of the account.
+             * @example 2026-12-05
+             */
+            booked_until: string | null;
+            gaps: components["schemas"]["BookingPeriodDto"][];
+        };
+        BankImportAccountsResponseDto: {
+            data: components["schemas"]["BankImportAccountDto"][];
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
@@ -15292,11 +15396,27 @@ export interface components {
             voidedAt?: string | null;
             needsReview: boolean;
         };
+        AttendanceDaySummaryDto: {
+            /** @description Minutes worked (CLOCK_IN intervals) */
+            workMinutes: number;
+            /** @description Minutes on break (PAUSE intervals) */
+            pauseMinutes: number;
+            /** @description Minutes at the doctor (DOCTOR intervals), shown separately */
+            doctorMinutes: number;
+            /**
+             * Format: date-time
+             * @description Start of the running work interval when clocked in today
+             */
+            runningSince?: string | null;
+            /** @description More than 6 h worked and no break recorded */
+            breakMissing: boolean;
+        };
         ClockResponseDto: {
             timezone: string;
             state: components["schemas"]["AttendanceState"];
             lastEvent?: components["schemas"]["AttendanceEventResponseDto"] | null;
             todayEvents: components["schemas"]["AttendanceEventResponseDto"][];
+            summary: components["schemas"]["AttendanceDaySummaryDto"];
         };
         PunchClockDto: {
             type: components["schemas"]["AttendanceEventType"];
@@ -22518,6 +22638,30 @@ export interface operations {
             };
         };
     };
+    BankReconciliationController_listImports: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                /** @description Normalized receiving IBAN. */
+                receiving_iban?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListBankStatementImportsResponseDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_importStatement: {
         parameters: {
             query?: never;
@@ -22569,6 +22713,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListBankTransactionsResponseDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_listImportAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankImportAccountsResponseDto"];
                 };
             };
         };
@@ -29599,6 +29762,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PunchResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_attendanceSummary: {
+        parameters: {
+            query: {
+                day: string;
+                employeeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDaySummaryDto"];
                 };
             };
         };

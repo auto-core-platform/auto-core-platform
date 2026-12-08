@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -29,6 +30,19 @@ function useItemLabels() {
   }
 }
 
+function CustomerName({ item }: { item: LegacyOpenItem }) {
+  if (!item.customer_id) return <>{item.customer_name}</>
+  return (
+    <Link
+      to={`/customers/${item.customer_id}`}
+      data-testid='legacy-open-item-customer-link'
+      className='inline-flex min-h-11 items-center text-primary hover:underline md:min-h-0'
+    >
+      {item.customer_name}
+    </Link>
+  )
+}
+
 function OverdueBadge({ item }: { item: LegacyOpenItem }) {
   const { t } = useTranslation('finance')
   return item.overdue ? <Badge variant='destructive'>{t('legacyOpenItems.overdue')}</Badge> : null
@@ -54,7 +68,9 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
         <TableBody>
           {items.map((item) => (
             <TableRow key={item.id} data-testid='legacy-open-item-row'>
-              <TableCell>{item.customer_name}</TableCell>
+              <TableCell>
+                <CustomerName item={item} />
+              </TableCell>
               <TableCell>{labels.docType(item)}</TableCell>
               <TableCell className='whitespace-nowrap'>{item.doc_no}</TableCell>
               <TableCell className='hidden xl:table-cell'>{formatDateShort(item.doc_date)}</TableCell>
@@ -84,7 +100,9 @@ export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
           <Card>
             <CardContent className='space-y-1 p-4'>
               <div className='flex items-start justify-between gap-2'>
-                <span className='font-medium'>{item.customer_name}</span>
+                <span className='font-medium'>
+                  <CustomerName item={item} />
+                </span>
                 <span className='font-semibold'>{formatCurrency(item.remaining_amount, item.currency)}</span>
               </div>
               <p className='text-sm text-muted-foreground'>
