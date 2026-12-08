@@ -162,7 +162,8 @@
     "list": {
       "title": "Credit notes",
       "subtitle": "Commercial corrections and storno documents for finalized invoices",
-      "openSalesInvoices": "Open sales invoices"
+      "openSalesInvoices": "Open sales invoices",
+      "create": "Create credit note"
     },
     "detail": {
       "loading": "Loading credit note…",
@@ -205,7 +206,9 @@
         "voidFailed": "Failed to void credit note",
         "pdfSuccess": "Credit note PDF downloaded successfully",
         "pdfFailed": "Failed to generate credit note PDF"
-      }
+      },
+      "customer": "Customer",
+      "lineNet": "Net amount"
     },
     "createDialog": {
       "title": "Credit note",
@@ -227,13 +230,24 @@
         "fixQuantities": "Fix invalid credited quantities before creating the draft.",
         "created": "Credit note draft created",
         "createFailed": "Failed to create credit note"
-      }
+      },
+      "lineGross": "Gross",
+      "previewGross": "Credit note approx. {{amount}} gross"
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
       "exceedsRemaining": "Cannot exceed remaining quantity ({{remaining}})."
     },
-    "quantityInputAria": "Credited quantity for {{description}}"
+    "quantityInputAria": "Credited quantity for {{description}}",
+    "picker": {
+      "title": "Choose invoice",
+      "searchPlaceholder": "Search number or customer",
+      "searchLabel": "Search invoices",
+      "empty": "No matching invoice found",
+      "error": "Invoices could not be loaded",
+      "fullyCredited": "Fully credited",
+      "loadFailed": "Invoice could not be loaded"
+    }
   },
   "settlement": {
     "title": "Settlement",
@@ -686,6 +700,26 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "imports": {
+      "title": "Statements",
+      "empty": "No statement uploaded yet.",
+      "loadFailed": "Could not load import history.",
+      "retry": "Try again",
+      "last": "Latest statement",
+      "bookedUntil": "Bookings until {{date}}",
+      "uploadedBy": "by {{user}} on {{date}}",
+      "noEntries": "No new bookings",
+      "history": "History",
+      "historyTitle": "Import history",
+      "historyEmpty": "No imports yet.",
+      "entries": "{{imported}} new, {{duplicates}} duplicates",
+      "gap": "Gap: {{from}} – {{to}}",
+      "gapSingle": "Gap: {{date}}",
+      "gapHint": "Booking days are missing between statements.",
+      "loadMore": "Load more",
+      "unknownUser": "Unknown",
+      "account": "Account {{iban}}"
     }
   },
   "legacyOpenItems": {
