@@ -14068,6 +14068,8 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+            customerName?: string | null;
+            originalInvoiceNumber?: string | null;
         };
         CreditNoteCursorPageResponseDto: {
             data: components["schemas"]["CreditNoteResponseDto"][];
@@ -17435,6 +17437,10 @@ export interface components {
              * @description Owning site for site-scoped types.
              */
             siteId?: string;
+            /** @description Parts only: available quantity at the active site, without staging totes and transit. */
+            availableQuantity?: number;
+            /** @description Parts only: bin with the most available stock at the active site. */
+            binLocation?: string | null;
         };
         SearchGroupDto: {
             /** @enum {string} */

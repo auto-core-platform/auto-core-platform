@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card } from '@/components/ui/card'
 import type { MechanicQueueItem } from '@/api/mechanic'
+import { getMechanicQueuePartsReadiness } from './mechanic-queue-view'
 
 interface MechanicQueueCardProps {
   item: MechanicQueueItem
@@ -39,6 +40,22 @@ function MechanicQueueRunBadge({ item, timeZone }: { item: MechanicQueueItem; ti
       {t('mechanic.queue.interrupted')}
     </span>
   )
+}
+
+function PartsIndicator({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  const readiness = getMechanicQueuePartsReadiness(item)
+  if (readiness.kind === 'ready') {
+    return <span className="text-sm font-medium text-success">{t('mechanic.queue.parts.ready')}</span>
+  }
+  if (readiness.kind === 'open') {
+    return (
+      <span className="text-sm font-medium text-warning">
+        {t('mechanic.queue.parts.open', { count: readiness.count })}
+      </span>
+    )
+  }
+  return <span className="text-sm text-muted-foreground">{t('mechanic.queue.parts.none')}</span>
 }
 
 export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueCardProps) {
@@ -101,6 +118,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
               <span>{item.orderNumber}</span>
               <span>{item.vehicle.plate ?? t('mechanic.queue.noPlate')}</span>
               <span>{formatVehicle(item)}</span>
+              <PartsIndicator item={item} />
             </div>
           </div>
 
