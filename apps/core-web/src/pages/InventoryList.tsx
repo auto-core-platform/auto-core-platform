@@ -122,7 +122,7 @@ export default function InventoryList() {
         },
     ]
 
-    const { onKeyDownCapture, openLedger } = useInventoryScannerOpen(list, columnFilters, searchFromNameFilter)
+    const { onKeyDownCapture, openLedger } = useInventoryScannerOpen(list, columnFilters, queryParams.search ?? searchFromNameFilter)
 
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
     const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)

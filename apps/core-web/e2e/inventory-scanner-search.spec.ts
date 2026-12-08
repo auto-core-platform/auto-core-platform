@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem } from './utils/mock-factories'
+import { watchForErrors } from './helpers/quick-register'
 
 /**
  * AUT-1448: the parts search also finds an article by EAN (barcode scanner) and OEM number. The API match is covered by
@@ -16,7 +17,7 @@ const CODES: Record<string, string[]> = {
 }
 const norm = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-async function openParts(page: Page, rows = [FILTER, PADS]) {
+async function openParts(page: Page, rows = [FILTER, PADS], searchDelayMs = 0) {
   await mockCursorList(page, {
     path: '/api/inventory',
     rows,
@@ -29,6 +30,30 @@ async function openParts(page: Page, rows = [FILTER, PADS]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+    route.fulfill({ json: { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } } }),
+  )
+  for (const item of rows) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/stock-by-location`), (route) =>
+      route.fulfill({ json: [] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(item) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/history`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+  }
+  if (searchDelayMs > 0) {
+    // Registered last, so it runs first: a search request waits like a slow network, then reaches the list mock.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (new URL(route.request().url()).searchParams.get('search')) await new Promise((r) => setTimeout(r, searchDelayMs))
+      await route.fallback()
+    })
+  }
   await new AutoCorePage(page, 'Artikel').navigate('/inventory')
   await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible()
   return page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder)
@@ -42,6 +67,7 @@ for (const viewport of [
     test.use({ viewport })
 
     test('AUT-1448: WHEN an OEM number with separators is typed THEN the article is found', async ({ page }, testInfo) => {
+      const errors = watchForErrors(page)
       const search = await openParts(page, [FILTER, { ...PADS, id: 'item-other' }])
       await search.fill('5q0-698 151a')
       await expect(page.getByText('Bremsbeläge vorne')).toHaveCount(0)
@@ -52,22 +78,48 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
     })
 
     test('AUT-1448: WHEN a scanned EAN has exactly one match and Enter is sent THEN the article detail opens', async ({ page }, testInfo) => {
+      const errors = watchForErrors(page)
       const search = await openParts(page)
       await search.fill('4009026100261')
       await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
       await expect(page.getByText('Ölfilter Mahle')).toHaveCount(0)
+      await search.press('Enter')
+      await expect(page).toHaveURL(/\/inventory\/item-pads\/ledger\?sku=BP-1026-HEL/)
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
       await testInfo.attach(`inventory-search-ean-single-hit-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-1448: WHEN a scanner sends Enter right after the digits while the search is slow THEN the matching article opens', async ({ page }) => {
+      const errors = watchForErrors(page)
+      const search = await openParts(page, [FILTER, PADS], 600)
+      await search.fill('4009026100261')
       await search.press('Enter')
       await expect(page).toHaveURL(/\/inventory\/item-pads\/ledger\?sku=BP-1026-HEL/)
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-1448: WHEN the previous search had one hit and the next scan is sent with Enter at once THEN the new article opens, not the old one', async ({ page }) => {
+      // The superseded search for the first scan is cancelled by the app: expected, not an error.
+      const errors = watchForErrors(page, [/requestfailed: .*search=4009026100261$/])
+      const search = await openParts(page, [FILTER, PADS], 600)
+      await search.fill('4009026100261')
+      await expect(page.getByText('Bremsbeläge vorne').first()).toBeVisible()
+      await search.fill('04E115561')
+      await search.press('Enter')
+      await expect(page).toHaveURL(/\/inventory\/item-filter\/ledger\?sku=OF-1007-MAH/)
+      expect(errors).toEqual([])
     })
 
     test('AUT-1448: WHEN an EAN matches several articles and Enter is sent THEN the list stays', async ({ page }, testInfo) => {
+      const errors = watchForErrors(page)
       const search = await openParts(page)
       await search.fill('4009026100071')
       await expect(page.getByText('Ölfilter Mahle').first()).toBeVisible()
@@ -78,9 +130,11 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
     })
 
     test('AUT-1448: WHEN an unknown EAN is scanned THEN nothing opens and the empty state shows', async ({ page }, testInfo) => {
+      const errors = watchForErrors(page)
       const search = await openParts(page)
       await search.fill('9999999999999')
       await expect(page.getByText('Ölfilter Mahle')).toHaveCount(0)
@@ -90,6 +144,7 @@ for (const viewport of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
     })
   })
 }
