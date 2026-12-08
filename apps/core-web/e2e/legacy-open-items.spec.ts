@@ -439,17 +439,9 @@ test.describe('Legacy open items (AUT-630)', () => {
   })
 
   test('exports the CSV in the UI language without console or network errors', async ({ page }, testInfo) => {
-    const problems: string[] = []
-    const isOpenItems = (url: string) => url.includes('/api/finance/legacy-open-items')
-    page.on('console', (message) => {
-      if (message.type() === 'error' && (!message.location().url || isOpenItems(message.location().url)))
-        problems.push(`console: ${message.text()}`)
-    })
+    const problems = watchErrors(page)
     page.on('requestfailed', (request) => {
-      if (isOpenItems(request.url())) problems.push(`failed: ${request.url()}`)
-    })
-    page.on('response', (response) => {
-      if (isOpenItems(response.url()) && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+      if (request.url().includes('/api/finance/legacy-open-items')) problems.push(`failed ${request.url()}`)
     })
     await mockOpenItems(page)
     let acceptLanguage: string | undefined
