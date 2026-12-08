@@ -3,6 +3,8 @@ import { CustomFieldEntity, CustomFieldType } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -18,6 +20,7 @@ import {
   MAX_CUSTOM_FIELD_KEY_LENGTH,
   MAX_CUSTOM_FIELD_LABEL_LENGTH,
   MAX_CUSTOM_FIELD_PURPOSE_LENGTH,
+  MAX_CUSTOM_FIELD_REORDER_IDS,
   MAX_CUSTOM_FIELD_SELECT_OPTIONS,
 } from '../custom-fields.constants.js';
 
@@ -168,6 +171,9 @@ export class ReorderCustomFieldDefinitionsDto {
 
   @ApiProperty({ type: [String] })
   @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @ArrayMaxSize(MAX_CUSTOM_FIELD_REORDER_IDS)
   @IsUUID('4', { each: true })
   orderedIds!: string[];
 }
