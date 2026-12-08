@@ -12,6 +12,7 @@ import type { usePatchLeaveBalance } from '@/api/hr'
 import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
+import type { EmployeeMasterPatch } from '@/components/hr/employee-master-form'
 
 export const MIN_LEAVE_MINUTES = 0
 
@@ -214,7 +215,7 @@ export function useEmployeeTableActions({
         })
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
-        return
+        return false
       }
       toast.success(hrT('employees.toast.deactivated'), {
         action: {
@@ -229,6 +230,7 @@ export function useEmployeeTableActions({
           },
         },
       })
+      return true
     },
     [runUpdate, updateMutation],
   )
@@ -344,6 +346,50 @@ export function useEmployeeTableActions({
     setSelectedEmployee,
   ])
 
+  const handleSaveMaster = React.useCallback(
+    async (patch: EmployeeMasterPatch) => {
+      if (!selectedEmployee || !hasHrEditAccess) return
+      const id = selectedEmployee.id
+      await runUpdate(id, patch, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+      setSelectedEmployee((current) => (current?.id === id ? { ...current, ...patch } : current))
+    },
+    [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
+  )
+
+  // Deactivating from the form must go through the open-orders dialog; the other fields are saved on confirm.
+  const [pendingMasterPatch, setPendingMasterPatch] = React.useState<EmployeeMasterPatch | null>(null)
+
+  const handleSaveMasterOrDeactivate = React.useCallback(
+    async (patch: EmployeeMasterPatch, requestDeactivate: (employee: Employee) => void) => {
+      if (patch.isActive !== false || !selectedEmployee) return handleSaveMaster(patch)
+      const rest = { ...patch }
+      delete rest.isActive
+      setPendingMasterPatch(rest)
+      requestDeactivate(selectedEmployee)
+    },
+    [handleSaveMaster, selectedEmployee],
+  )
+
+  const confirmDeactivate = React.useCallback(
+    async (id: string, reassignOpenOrdersTo?: string | null) => {
+      const rest = pendingMasterPatch
+      setPendingMasterPatch(null)
+      if (rest && Object.keys(rest).length > 0) {
+        try {
+          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+        } catch {
+          return
+        }
+        setSelectedEmployee((current) => (current?.id === id ? { ...current, ...rest } : current))
+      }
+      const done = await handleDeactivate(id, reassignOpenOrdersTo)
+      if (done) setSelectedEmployee((current) => (current?.id === id ? { ...current, isActive: false } : current))
+    },
+    [handleDeactivate, pendingMasterPatch, runUpdate, setSelectedEmployee],
+  )
+
+  const cancelDeactivate = React.useCallback(() => setPendingMasterPatch(null), [])
+
   const [accountError, setAccountError] = React.useState<string | null>(null)
   const selectedId = selectedEmployee?.id
   React.useEffect(() => {
@@ -383,5 +429,8 @@ export function useEmployeeTableActions({
     handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    handleSaveMasterOrDeactivate,
+    confirmDeactivate,
+    cancelDeactivate,
   }
 }

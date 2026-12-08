@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useReverseInventoryTransaction } from '@/api/inventory'
@@ -53,6 +54,15 @@ function formatUnitCost(costBasis: string | null | undefined, emDash: string): s
 function formatExtendedValue(extendedValue: string | null | undefined, emDash: string): string {
   if (extendedValue === null || extendedValue === undefined) return emDash
   return formatCurrency(extendedValue)
+}
+
+function formatLedgerLocation(
+  location: { code?: string; name: string } | null | undefined,
+  t: TFunction<'inventory'>,
+  emDash: string,
+): string {
+  if (!location) return emDash
+  return location.code ? t('shared.locationCodeName', { code: location.code, name: location.name }) : location.name
 }
 
 function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
@@ -183,7 +193,7 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
-                <span className="text-foreground">{transaction.location?.name ?? emDash}</span>
+                <span className="text-foreground">{formatLedgerLocation(transaction.location, t, emDash)}</span>
               </span>
             </div>
             {reversible ? (
@@ -257,20 +267,22 @@ function InventoryLedgerTable({
               const reversible = canReverseTransaction(transaction, canManage, itemId)
               return (
                 <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
-                  <TableCell className="max-w-28 whitespace-normal break-words">
+                  <TableCell className="max-w-24 whitespace-normal break-words">
                     <div>{formatDateTime(transaction.createdAt)}</div>
                     <div className="text-xs text-muted-foreground" data-testid="ledger-author">
                       {t('ledger.columns.by')}: {transaction.created_by_name ?? t('ledger.systemUser')}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="max-w-28 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span>{formatInventoryTransactionType(transaction.type)}</span>
                       <TransactionBadges transaction={transaction} />
                     </div>
                   </TableCell>
                   <TableCell className="max-w-32 whitespace-normal break-words">{transaction.reference_id ?? emDash}</TableCell>
-                  <TableCell className="max-w-32 whitespace-normal break-words">{transaction.location?.name ?? emDash}</TableCell>
+                  <TableCell className="max-w-32 whitespace-normal break-words">
+                    {formatLedgerLocation(transaction.location, t, emDash)}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {quantity > 0 ? '+' : ''}
                     {quantity}
