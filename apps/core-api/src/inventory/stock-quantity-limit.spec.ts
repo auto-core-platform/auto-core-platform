@@ -26,7 +26,7 @@ describe('assertStockQuantityWithinLimit', () => {
     expect(thrown).toBeInstanceOf(BadRequestException);
     expect((thrown as BadRequestException).getResponse()).toMatchObject({
       code: 'STOCK_QUANTITY_TOO_LARGE',
-      max: MAX_STOCK_QUANTITY_PER_BOOKING,
+      max: String(MAX_STOCK_QUANTITY_PER_BOOKING),
     });
   });
 });

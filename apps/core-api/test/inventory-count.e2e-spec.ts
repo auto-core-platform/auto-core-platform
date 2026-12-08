@@ -176,7 +176,7 @@ describe('Inventory count (e2e)', () => {
   }
 
   beforeEach(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
     prisma = app.get(PrismaService);
     testTenant = await createTestTenant(prisma, 'inventory-count');
     tenantId = testTenant.tenantId;
@@ -675,7 +675,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
     expect(res.body).toMatchObject({
       code: 'STOCK_QUANTITY_TOO_LARGE',
-      max: 100_000,
+      max: '100000',
     });
   });
 

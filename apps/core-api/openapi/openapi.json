@@ -28171,6 +28171,10 @@
       "ReceiveInventoryStockDto": {
         "type": "object",
         "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "quantity": {
             "type": "number",
             "minimum": 0.001,
@@ -28178,6 +28182,7 @@
           }
         },
         "required": [
+          "locationId",
           "quantity"
         ]
       },

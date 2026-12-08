@@ -32,7 +32,7 @@ describe('Inventory item mutations (e2e)', () => {
   let adminUserId: string;
 
   beforeEach(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     prisma = app.get(PrismaService);
     testTenant = await createTestTenant(prisma, 'inventory-mutations');
@@ -131,7 +131,7 @@ describe('Inventory item mutations (e2e)', () => {
         .expect((res) => {
           expect(res.body).toMatchObject({
             code: 'STOCK_QUANTITY_TOO_LARGE',
-            max: 100_000,
+            max: '100000',
           });
         });
     },

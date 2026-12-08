@@ -57,7 +57,7 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     Number((await stockOf(locationId))?.quantity_on_hand ?? 0);
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
     prisma = app.get(PrismaService);
     ledger = app.get(LedgerService);
     tenant = await createTestTenant(prisma, 'aut1187');
@@ -252,7 +252,7 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
       }).expect(400);
       expect(res.body).toMatchObject({
         code: 'STOCK_QUANTITY_TOO_LARGE',
-        max: 100_000,
+        max: '100000',
       });
     },
   );

@@ -3,6 +3,7 @@ import { IsNumber, IsUUID, Min } from 'class-validator';
 import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 
 export class ReceiveInventoryStockDto {
+  @ApiProperty({ format: 'uuid' })
   @IsUUID()
   locationId!: string;
 

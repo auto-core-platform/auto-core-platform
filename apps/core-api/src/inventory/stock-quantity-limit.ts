@@ -13,7 +13,7 @@ export function assertStockQuantityWithinLimit(quantity: number): void {
     throw new BadRequestException({
       code: 'STOCK_QUANTITY_TOO_LARGE',
       message: `Quantity must not exceed ${MAX_STOCK_QUANTITY_PER_BOOKING} per booking.`,
-      max: MAX_STOCK_QUANTITY_PER_BOOKING,
+      max: String(MAX_STOCK_QUANTITY_PER_BOOKING),
     });
   }
 }

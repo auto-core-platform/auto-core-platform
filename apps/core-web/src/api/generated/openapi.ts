@@ -8597,6 +8597,8 @@ export interface components {
             revision: number;
         };
         ReceiveInventoryStockDto: {
+            /** Format: uuid */
+            locationId: string;
             quantity: number;
         };
         AdjustmentValuationResponseDto: {
