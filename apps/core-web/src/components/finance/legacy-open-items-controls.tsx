@@ -28,12 +28,13 @@ export function useLegacyOpenItemFilter() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   useEffect(() => {
+    if (searchInput.trim() === search) return
     const timer = setTimeout(() => {
       setSearch(searchInput.trim())
       setPage(1)
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [searchInput])
+  }, [searchInput, search])
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,

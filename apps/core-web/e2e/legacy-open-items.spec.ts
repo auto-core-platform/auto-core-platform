@@ -88,6 +88,24 @@ async function attach(page: Page, testInfo: import('@playwright/test').TestInfo,
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+// Records page errors, console errors and failed or >= 400 legacy-open-items requests of the tested flow.
+// Unmocked shell endpoints answer 502 in this harness, so only this module's own requests count.
+function watchErrors(page: Page) {
+  const problems: string[] = []
+  const isOwn = (url: string) => url.includes('/api/finance/legacy-open-items')
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) problems.push(`console: ${msg.text()}`)
+  })
+  page.on('requestfailed', (req) => {
+    if (isOwn(req.url())) problems.push(`failed: ${req.url()}`)
+  })
+  page.on('response', (res) => {
+    if (isOwn(res.url()) && res.status() >= 400) problems.push(`${res.status()}: ${res.url()}`)
+  })
+  return problems
+}
+
 test.describe('Legacy open items (AUT-630)', () => {
   test('lists the items, filters overdue and keeps the sum signed', async ({ page }, testInfo) => {
     await mockOpenItems(page)
@@ -129,6 +147,7 @@ test.describe('Legacy open items (AUT-630)', () => {
   })
 
   test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
@@ -146,9 +165,11 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByRole('option', { name: 'Muster GmbH' })).toBeVisible()
     await page.getByRole('option', { name: deFinance.legacyOpenItems.allCustomers }).click()
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    expect(problems).toEqual([])
   })
 
   test('finds an item by document number or customer name with one input, totals follow', async ({ page }, testInfo) => {
+    const problems = watchErrors(page)
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
@@ -166,6 +187,7 @@ test.describe('Legacy open items (AUT-630)', () => {
     await search.fill('nothing-matches')
     await expect(page.getByText(deFinance.legacyOpenItems.empty)).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-search-empty-de-1280')
+    expect(problems).toEqual([])
   })
 
   test('the CSV export carries the search', async ({ page }) => {

@@ -17,6 +17,13 @@ import { cn } from '@/lib/utils'
 
 export const ALL_CUSTOMERS = 'all'
 
+/** Matches the typed text against the keywords only; the item value is an id and must not take part. */
+export function matchesCustomerKeywords(_itemValue: string, search: string, keywords: string[] = []) {
+  const needle = search.trim().toLowerCase()
+  if (!needle) return 1
+  return keywords.some((keyword) => keyword.toLowerCase().includes(needle)) ? 1 : 0
+}
+
 export function LegacyOpenItemSearchInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useTranslation('finance')
   return (
@@ -64,7 +71,7 @@ export function LegacyOpenItemCustomerCombobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent className='w-[--radix-popover-trigger-width] min-w-64 p-0' align='start'>
-        <Command>
+        <Command filter={matchesCustomerKeywords}>
           <CommandInput placeholder={t('legacyOpenItems.customerSearchPlaceholder')} />
           <CommandList>
             <CommandEmpty>{t('legacyOpenItems.customerEmpty')}</CommandEmpty>

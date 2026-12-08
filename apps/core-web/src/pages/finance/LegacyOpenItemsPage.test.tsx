@@ -7,6 +7,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import deFinance from '../../../../../locales/de/finance.json'
 import LegacyOpenItemsPage from './LegacyOpenItemsPage'
+import { LegacyOpenItemCustomerCombobox } from '@/components/finance/legacy-open-items-inputs'
 
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 
@@ -115,6 +116,30 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() =>
       expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&customerId=c2'),
     )
+  })
+
+  it('ignores UUID-shaped customer ids while typing in the customer filter', () => {
+    render(
+      <LegacyOpenItemCustomerCombobox
+        value='all'
+        onChange={vi.fn()}
+        customers={[
+          { customer_id: 'beefcafe-dead-4bee-abcd-0123456789ab', customer_name: 'Franz Huber' },
+          { customer_id: 'face0fed-bead-4cab-bede-fedcba987654', customer_name: 'Muster GmbH' },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter }))
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'Hub' },
+    })
+    expect(screen.getByRole('option', { name: 'Franz Huber' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(deFinance.legacyOpenItems.customerSearchPlaceholder), {
+      target: { value: 'dead' },
+    })
+    expect(screen.queryByRole('option', { name: 'Franz Huber' })).not.toBeInTheDocument()
+    expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
   })
 
   it('shows the empty customer hint when no customer matches', async () => {
