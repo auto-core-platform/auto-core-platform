@@ -1248,7 +1248,10 @@ describe('Legal invoicing credit notes (e2e)', () => {
         totalTax: row.total_tax.toFixed(2),
         totalGross: row.total_gross.toFixed(2),
         items: row.items
-          .map((item) => `${item.original_invoice_item_id}:${item.quantity}`)
+          .map(
+            (item) =>
+              `${item.original_invoice_item_id}:${item.quantity.toFixed(3)}`,
+          )
           .sort(),
       };
     }
