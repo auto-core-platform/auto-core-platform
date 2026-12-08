@@ -7365,6 +7365,19 @@
             }
           },
           {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "description": "Only credits (incoming) or only debits (outgoing, skipped on import).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CREDIT",
+                "DEBIT"
+              ]
+            }
+          },
+          {
             "name": "includePartial",
             "required": false,
             "in": "query",
@@ -15139,6 +15152,7 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "default": 25,
               "type": "number"
             }
@@ -35924,6 +35938,41 @@
           "reasons"
         ]
       },
+      "BankReferencedInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CREDITED",
+              "CANCELLED",
+              "OTHER_ENTITY",
+              "FOREIGN_CURRENCY",
+              "PAYMENT_PENDING"
+            ]
+          },
+          "creditNoteNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason",
+          "creditNoteNumbers"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -35932,10 +35981,17 @@
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
+          },
+          "referencedInvoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReferencedInvoiceDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "referencedInvoices"
         ]
       },
       "BankCandidateDto": {
@@ -36272,6 +36328,21 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "ignored_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a credit was manually ignored."
+          },
+          "ignored_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Email of the user who ignored the credit."
+          },
+          "ignored_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the credit was ignored (ISO timestamp)."
           }
         },
         "required": [
@@ -36295,7 +36366,10 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
-          "createdAt"
+          "createdAt",
+          "ignored_reason",
+          "ignored_by",
+          "ignored_at"
         ]
       },
       "ListBankTransactionsResponseDto": {

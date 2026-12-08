@@ -334,6 +334,15 @@ function resolveViteBin() {
 }
 
 /**
+ * Local storage for PDFs (in-memory, NODE_ENV=test only) and import uploads (temp dir), so
+ * Drucken/PDF and the import wizard work without a GCS bucket (AUT-1354).
+ */
+const LOCAL_STORAGE_ENV = {
+  E2E_FULLSTACK_IN_MEMORY_PDF: 'true',
+  IMPORT_UPLOAD_STORAGE: 'local',
+}
+
+/**
  * Production backend switches for core-api. A value already set in the caller's environment
  * wins (e.g. `INVOICE_BRANDING_WRITER_ENABLED=false npm run ui-audit:up`).
  */
@@ -431,7 +440,7 @@ async function main() {
   const tokenFile = path.join(stateDir, 'token.jwt')
   fs.writeFileSync(tokenFile, `${token}\n`, { encoding: 'utf8', mode: 0o600 })
 
-  const servers = await startServers(args, { ...dbEnv, TEST_JWT_SECRET }, token)
+  const servers = await startServers(args, { ...LOCAL_STORAGE_ENV, ...dbEnv, TEST_JWT_SECRET }, token)
   printSummary({ args, email, startedAt, tokenFile, servers, seedState })
 }
 
