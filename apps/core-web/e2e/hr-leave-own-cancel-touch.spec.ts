@@ -37,7 +37,7 @@ test('AUT-1418: WHEN the row "…" menu is tapped THEN "Stornieren" is reachable
   const errors = trackErrors(page)
   await new AutoCorePage(page, '').navigate('/hr/leave')
 
-  const trigger = myLeaveSection(page).locator('tbody tr').first().getByRole('button', { name: 'Aktionen' })
+  const trigger = myLeaveSection(page).locator('tbody tr').first().getByRole('button', { name: 'Aktionen', exact: true })
   expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await trigger.tap()
   await expect(page.getByRole('menuitem', { name: 'Stornieren' })).toBeVisible()
@@ -47,7 +47,7 @@ test('AUT-1418: WHEN the row "…" menu is tapped THEN "Stornieren" is reachable
   await expect(page.getByRole('alertdialog')).toContainText('Diese Urlaubsbuchung wirklich stornieren?')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).tap()
   await expect(myLeaveSection(page)).toContainText('Storniert')
-  await expect(myLeaveSection(page).locator('tbody tr').first().getByRole('button', { name: 'Aktionen' })).toHaveCount(0)
+  await expect(myLeaveSection(page).locator('tbody tr').first().getByRole('button', { name: 'Aktionen', exact: true })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -57,7 +57,7 @@ test('AUT-1418: WHEN the cancel request fails THEN an error toast shows and the 
   const errors = trackErrors(page)
   await new AutoCorePage(page, '').navigate('/hr/leave')
 
-  await myLeaveSection(page).locator('tbody tr').first().getByRole('button', { name: 'Aktionen' }).tap()
+  await myLeaveSection(page).locator('tbody tr').first().getByRole('button', { name: 'Aktionen', exact: true }).tap()
   await page.getByRole('menuitem', { name: 'Stornieren' }).tap()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).tap()
   const toast = page.locator('[data-sonner-toast]')
@@ -75,7 +75,7 @@ test('AUT-1418: WHEN there is no booking THEN the empty table shows no row menu'
   await new AutoCorePage(page, '').navigate('/hr/leave')
 
   await expect(myLeaveSection(page).locator('tbody tr')).toHaveCount(1)
-  await expect(myLeaveSection(page).getByRole('button', { name: 'Aktionen' })).toHaveCount(0)
+  await expect(myLeaveSection(page).getByRole('button', { name: 'Aktionen', exact: true })).toHaveCount(0)
   expect(errors).toEqual([])
   await testInfo.attach('hr-leave-own-empty-de-768', { body: await page.screenshot(), contentType: 'image/png' })
 })
