@@ -6,6 +6,9 @@ import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
 import { DE_FINANCE } from './helpers/de-finance';
 import { deErrorCode } from './helpers/de-errors';
+import { DE_STATUS } from './helpers/de-enums';
+import { trackErrors } from './utils/track-errors';
+import { pageOverflow } from './utils/phone-layout';
 import {
   createMockCreditNote,
   createMockInvoiceCreditContext,
@@ -1257,5 +1260,59 @@ test.describe('Credit notes UI', () => {
     ).toBeVisible();
     await corePage.openRowDetails('CN-2026-0001');
     await expect(page).toHaveURL(`/finance/credit-notes/${creditNote.id}`);
+  });
+
+  test.describe('phone cards (AUT-1345)', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    async function mockList(page: Page, notes: ReturnType<typeof createMockCreditNote>[]) {
+      await mockShellApis(page);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes/capped-count'), (route) =>
+        route.fulfill({ json: { count: notes.length, isCapped: false } }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) =>
+        route.fulfill({
+          json: {
+            ...createMockListResponse(notes),
+            meta: { nextCursor: null, hasNextPage: false },
+          },
+        }),
+      );
+    }
+
+    test('WHEN /finance/credit-notes is opened at 390px THEN each card shows number, status, amount and reason without overflow', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockList(page, [
+        createMockCreditNote({ id: 'cn-final', status: 'FINALIZED', creditNumber: 'CN-2026-0002', totalGross: '60.00', reason: 'Falsche Menge verrechnet' }),
+        createMockCreditNote({ id: 'cn-draft', status: 'DRAFT', creditNumber: null, totalGross: '120.00', reason: 'Kulanz' }),
+      ]);
+      await page.goto('/finance/credit-notes');
+
+      const finalized = page.locator('[data-table-row="true"]').filter({ hasText: 'CN-2026-0002' });
+      await expect(finalized).toBeVisible();
+      await expect(finalized).toContainText('Falsche Menge verrechnet');
+      await expect(finalized).toContainText('60,00');
+      await expect(finalized.getByText(DE_STATUS.FINALIZED, { exact: true })).toBeVisible();
+
+      const draft = page.locator('[data-table-row="true"]').filter({ hasText: 'Kulanz' });
+      await expect(draft).toContainText('120,00');
+      await expect(draft.getByText(DE_STATUS.DRAFT, { exact: true })).toBeVisible();
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach('credit-notes-phone-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN there are no credit notes THEN the phone shows the empty state without errors', async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await mockList(page, []);
+      await page.goto('/finance/credit-notes');
+
+      await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible();
+      await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+      await testInfo.attach('credit-notes-phone-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+    });
   });
 });

@@ -14,6 +14,7 @@ import {
   type Invoice,
 } from '@prisma/client';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
+import { GLOBAL_LIST_LIMIT_MAX } from '../common/list-cursor/index.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   bindStatusUpdateMany,
@@ -255,7 +256,7 @@ export class CreditNotesService {
       siteId,
     );
     const page = query.page ?? 1;
-    const limit = query.limit ?? 25;
+    const limit = Math.min(query.limit ?? 25, GLOBAL_LIST_LIMIT_MAX);
     const where = buildCreditNoteListWhere(tenantId, siteId, query);
 
     const [rows, total] = await this.prisma.$transaction([

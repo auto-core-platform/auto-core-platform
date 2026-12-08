@@ -1,0 +1,55 @@
+import { CreditNotesService } from './credit-notes.service.js';
+
+function build() {
+  const findMany = jest.fn().mockResolvedValue([]);
+  const count = jest.fn().mockResolvedValue(250);
+  const prisma = {
+    creditNote: { findMany, count },
+    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
+  };
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: () => ({ role: 'OWNER' }),
+  };
+  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const service = new CreditNotesService(
+    prisma as never,
+    tenantContext as never,
+    siteContext as never,
+    {} as never,
+  );
+  jest
+    .spyOn(service, 'serializeListRows')
+    .mockResolvedValue([] as never);
+  return { service, findMany };
+}
+
+describe('CreditNotesService.list limit cap (AUT-1372)', () => {
+  it('caps limit above 100 to take 100 and meta.pageSize 100', async () => {
+    const { service, findMany } = build();
+    const result = await service.list({ limit: 1000000, page: 2 });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 100, skip: 100 }),
+    );
+    expect(result.meta).toEqual({
+      total: 250,
+      page: 2,
+      pageSize: 100,
+      pageCount: 3,
+    });
+  });
+
+  it('keeps limit <= 100 and the default 25 unchanged', async () => {
+    const { service, findMany } = build();
+    await service.list({ limit: 100 });
+    expect(findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 100 }),
+    );
+    const result = await service.list({});
+    expect(findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 25 }),
+    );
+    expect(result.meta.pageSize).toBe(25);
+    expect(result.meta.pageCount).toBe(10);
+  });
+});
