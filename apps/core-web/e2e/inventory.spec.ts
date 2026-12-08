@@ -7,6 +7,7 @@ import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
+import { trackErrors } from './utils/track-errors';
 import { expectNoPageScroll, pageOverflow } from './utils/phone-layout';
 import { REALTIME_RESYNC_MIN_INTERVAL_MS } from '../src/features/realtime/resync-interval';
 import type { InventoryPriceOperationDto } from '../src/api/inventory-price-operations';
@@ -979,16 +980,24 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     },
   ];
 
-  async function mockLedger(page: Page) {
+  async function mockLedger(page: Page, rows: unknown[] = transactions) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}`), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transactions) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/stock-by-location`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
   }
 
   test('AUT-966: WHEN an admin opens a bare item URL THEN its ledger is usable on desktop and phones', async ({ page }, testInfo) => {
@@ -1027,6 +1036,30 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(back).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL('/inventory');
+  });
+
+  test('AUT-1456: WHEN the ledger is opened on a 768px tablet THEN quantity is visible without horizontal scroll', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const uuid = '3f2a9c1e-7b4d-4e86-9a15-c0d2e8b6f471';
+    await mockLedger(page, [{ ...transactions[0], reference_id: uuid }]);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
+
+    const list = page.getByTestId('inventory-ledger-mobile-list');
+    await expect(list).toBeVisible();
+    await expect(page.getByTestId('inventory-ledger-table')).toBeHidden();
+    const qty = list.getByText('+12', { exact: true });
+    await expect(qty).toBeVisible();
+    const box = (await qty.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(listBox.x + listBox.width);
+    await expect(list.getByText(uuid)).toBeVisible();
+    await expectNoPageScroll(page);
+    expect(errors).toEqual([]);
+    await testInfo.attach('aut-1456-ledger-tablet-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('AUT-966: WHEN a bare item URL has query parameters THEN the ledger preserves them', async ({ page }) => {
