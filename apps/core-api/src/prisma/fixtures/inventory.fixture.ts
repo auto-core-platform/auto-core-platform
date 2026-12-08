@@ -67,11 +67,11 @@ export async function seedInventory(
           code: `${warehouse.code}-BIN-01`,
         },
       },
-      update: { name: 'Default bin', parent_id: warehouse.id },
+      update: { name: 'Standardplatz', parent_id: warehouse.id },
       create: {
         tenant_id: tenantId,
         site_id: warehouse.site_id,
-        name: 'Default bin',
+        name: 'Standardplatz',
         code: `${warehouse.code}-BIN-01`,
         type: LocationType.bin,
         parent_id: warehouse.id,
@@ -200,7 +200,16 @@ export async function seedInventory(
 
   if (seedLedgerExists) {
     console.log(
-      '  → seed inventory ledger already present, skipping duplicate ledger rows',
+      '  → seed inventory ledger already present, moving legacy warehouse stock to default bins',
+    );
+    await moveLegacyWarehouseStockToBins(
+      prisma,
+      tenantId,
+      [partC.id, ...otherParts.map((part) => part.id)],
+      locations.map((warehouse, i) => ({
+        warehouseId: warehouse.id,
+        binId: stockBins[i].id,
+      })),
     );
   } else {
     console.log('Seeding stock using batched ledger-based transactions...');
@@ -211,7 +220,6 @@ export async function seedInventory(
     siteId: string;
     quantity: number;
     costBasis: number;
-    reserved: number;
   }> = [];
 
   // Part C initial stock (Vienna showroom)
@@ -221,14 +229,12 @@ export async function seedInventory(
     siteId: mainSiteId,
     quantity: 25,
     costBasis: Number(partC.cost_price),
-    reserved: 2,
   });
 
   // Deterministic stock for other parts (70% of parts receive stock)
   otherParts.forEach((part, index) => {
     if (index % 10 < 7) {
       const quantity = (index % 50) + 1;
-      const reserved = index % 5;
       const location = stockBins[index % stockBins.length];
 
       initialStockEntries.push({
@@ -237,7 +243,6 @@ export async function seedInventory(
         siteId: location.site_id,
         quantity,
         costBasis: Number(part.cost_price),
-        reserved,
       });
     }
   });
@@ -267,10 +272,10 @@ export async function seedInventory(
     catalog_item_id: entry.itemId,
     location_id: entry.locationId,
     quantity_on_hand: entry.quantity,
-    quantity_reserved: entry.reserved,
+    quantity_reserved: 0,
   }));
 
-  if (stocksData.length > 0) {
+  if (!seedLedgerExists && stocksData.length > 0) {
     await prisma.inventoryStock.createMany({
       data: stocksData,
       skipDuplicates: true,
@@ -287,4 +292,34 @@ export async function seedInventory(
     partC,
     otherParts,
   };
+}
+
+/**
+ * Older seeds booked part stock directly on the warehouses. Moves those seed ledger rows and part stock rows
+ * onto the warehouse's default bin so a re-run neither duplicates nor leaves stock on a warehouse.
+ */
+async function moveLegacyWarehouseStockToBins(
+  prisma: SeedPrismaClient,
+  tenantId: string,
+  itemIds: string[],
+  pairs: Array<{ warehouseId: string; binId: string }>,
+): Promise<void> {
+  for (const { warehouseId, binId } of pairs) {
+    await prisma.inventoryTransaction.updateMany({
+      where: {
+        tenant_id: tenantId,
+        reference_id: 'SEED_SCRIPT',
+        location_id: warehouseId,
+      },
+      data: { location_id: binId },
+    });
+    await prisma.inventoryStock.updateMany({
+      where: {
+        tenant_id: tenantId,
+        location_id: warehouseId,
+        catalog_item_id: { in: itemIds },
+      },
+      data: { location_id: binId, quantity_reserved: 0 },
+    });
+  }
 }

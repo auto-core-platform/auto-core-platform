@@ -3,22 +3,18 @@ import { seedInventory } from './inventory.fixture.js';
 describe('seedInventory', () => {
   const createMockPrisma = () => ({
     storageLocation: {
-      upsert: jest
-        .fn()
-        .mockImplementation(async ({ create }) => ({
-          id: `loc-${create.code}`,
-          site_id: create.site_id,
-          ...create,
-        })),
+      upsert: jest.fn().mockImplementation(async ({ create }) => ({
+        id: `loc-${create.code}`,
+        site_id: create.site_id,
+        ...create,
+      })),
       findMany: jest.fn().mockResolvedValue([]),
     },
     catalogItem: {
-      upsert: jest
-        .fn()
-        .mockImplementation(async ({ create }) => ({
-          id: `part-${create.sku}`,
-          ...create,
-        })),
+      upsert: jest.fn().mockImplementation(async ({ create }) => ({
+        id: `part-${create.sku}`,
+        ...create,
+      })),
       update: jest.fn().mockResolvedValue({}),
     },
     inventoryTransaction: {
@@ -103,8 +99,7 @@ describe('seedInventory', () => {
     );
     expect(binIds.size).toBe(3);
 
-    const stock =
-      mockPrisma.inventoryStock.createMany.mock.calls[0][0].data;
+    const stock = mockPrisma.inventoryStock.createMany.mock.calls[0][0].data;
     const ledger =
       mockPrisma.inventoryTransaction.createMany.mock.calls[0][0].data;
     expect(stock.length).toBeGreaterThan(0);
@@ -142,8 +137,12 @@ describe('seedInventory', () => {
     expect(run1Stock).toEqual(run2Stock);
   });
 
-  it('skips duplicate ledger rows but still ensures cached stock rows exist', async () => {
+  it('on a re-run books nothing new and moves legacy warehouse stock to the default bins', async () => {
     const mockPrisma: any = createMockPrisma();
+    mockPrisma.inventoryTransaction.updateMany = jest
+      .fn()
+      .mockResolvedValue({});
+    mockPrisma.inventoryStock.updateMany = jest.fn().mockResolvedValue({});
     mockPrisma.inventoryTransaction.findFirst.mockResolvedValueOnce({
       id: 'existing-tx',
     });
@@ -151,10 +150,31 @@ describe('seedInventory', () => {
     await seedInventory(mockPrisma, foundation, finance, brands as any);
 
     expect(mockPrisma.inventoryTransaction.createMany).not.toHaveBeenCalled();
-    expect(mockPrisma.inventoryStock.createMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.inventoryStock.createMany).not.toHaveBeenCalled();
+    const moves = mockPrisma.inventoryStock.updateMany.mock.calls.map(
+      (call: any) => [call[0].where.location_id, call[0].data.location_id],
+    );
+    expect(moves).toEqual([
+      ['loc-WH-VIE-01', 'loc-WH-VIE-01-BIN-01'],
+      ['loc-WH-TIRE-01', 'loc-WH-TIRE-01-BIN-01'],
+      ['loc-WH-GRZ-01', 'loc-WH-GRZ-01-BIN-01'],
+    ]);
     expect(
-      mockPrisma.inventoryStock.createMany.mock.calls[0][0].skipDuplicates,
-    ).toBe(true);
+      mockPrisma.inventoryTransaction.updateMany.mock.calls.map(
+        (call: any) => call[0].data.location_id,
+      ),
+    ).toEqual([
+      'loc-WH-VIE-01-BIN-01',
+      'loc-WH-TIRE-01-BIN-01',
+      'loc-WH-GRZ-01-BIN-01',
+    ]);
+  });
+
+  it('seeds no reserved quantity without a reservation row behind it', async () => {
+    const mockPrisma: any = createMockPrisma();
+    await seedInventory(mockPrisma, foundation, finance, brands as any);
+    const stock = mockPrisma.inventoryStock.createMany.mock.calls[0][0].data;
+    expect(stock.every((row: any) => row.quantity_reserved === 0)).toBe(true);
   });
 
   it('throws an error if no part manufacturer brands are provided', async () => {
