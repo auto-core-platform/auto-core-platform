@@ -174,18 +174,23 @@ function ExportPeriodQuickSelect({
   )
 }
 
+/** Legal entity preselected by the readiness page's "edit profile" link. */
+function deepLinkedLegalEntityId(params: URLSearchParams): string {
+  return params.get('legalEntityId') ?? ''
+}
+
 export function AccountingExportSettingsPanel({
   canManageExports,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
-  const [, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const { data: tenantMembersResponse } = useTenantMembers({
     includeInactive: true,
     limit: 100,
   })
 
-  const [legalEntityId, setLegalEntityId] = React.useState('')
+  const [legalEntityId, setLegalEntityId] = React.useState(deepLinkedLegalEntityId(searchParams))
   const { data: accountingProfile } = useAccountingProfile(legalEntityId)
   const exportSystem = exportSystemLabel(accountingProfile, t)
   const [dateFrom, setDateFrom] = React.useState('')

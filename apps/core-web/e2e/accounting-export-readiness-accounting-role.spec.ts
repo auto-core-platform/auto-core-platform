@@ -12,7 +12,7 @@ const READINESS = {
   dateTo: '2026-12-31',
   periodClosed: true,
   lockDate: '2026-12-31',
-  exportProfile: { configured: true, canGenerate: true },
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
   summary: { documentCount: 2, exportableCount: 1, blockedCount: 1, documentKinds: [], reasons: [] },
   tenantWideBlockers: [],
   data: [
@@ -410,7 +410,7 @@ const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstat
 const PROFILE_MISMATCH_READINESS = {
   ...READINESS,
   legalEntityId: AT_ENTITY.id,
-  exportProfile: { configured: true, canGenerate: false },
+  exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
   summary: {
     documentCount: 1,
     exportableCount: 0,
