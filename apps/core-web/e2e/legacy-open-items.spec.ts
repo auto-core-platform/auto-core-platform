@@ -159,6 +159,41 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-list-de-375')
   })
 
+  test('keeps remaining visible and doc numbers on one line at 768px with the sidebar open', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await mockOpenItems(page, ITEMS.map((item) => ({ ...item, doc_no: 'RE-A-3002', customer_name: 'Autohaus Mustermann GmbH' })))
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    const cards = page.getByTestId('legacy-open-item-card')
+    const visible = (await rows.count()) > 0 ? rows : cards
+    await expect(visible.first()).toBeVisible()
+    const overflow = await page.evaluate(() => {
+      const table = document.querySelector('table')
+      const el = table?.parentElement ?? document.body
+      return el.scrollWidth - el.clientWidth
+    })
+    expect(overflow).toBe(0)
+    await expect(visible.first().getByText('70,00')).toBeVisible()
+    const docNo = visible.first().getByText('RE-A-3002')
+    const height = (await docNo.boundingBox())?.height ?? 0
+    expect(height).toBeLessThan(30)
+    await attach(page, testInfo, 'legacy-open-items-list-de-768')
+  })
+
+  test('shows the table without overflow at 1024px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const overflow = await page.evaluate(() => {
+      const el = document.querySelector('table')?.parentElement
+      return el ? el.scrollWidth - el.clientWidth : -1
+    })
+    expect(overflow).toBe(0)
+    await expect(page.getByTestId('legacy-open-item-row').first().getByText('70,00')).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-list-de-1024')
+  })
+
   test('shows the empty and the error state', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOpenItems(page, [])
