@@ -61,7 +61,20 @@
     "reverseConfirmDescription": "This creates an immutable counter-booking with opposite quantity and opposite value.",
     "reverseSuccess": "Counter-booking posted",
     "reverseFailed": "Failed to post counter-booking",
-    "movementNotFound": "Movement not in the list (other site?)."
+    "movementNotFound": "Movement not in the list (other site?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manual receipt",
+      "MANUAL_ADJUSTMENT": "Manual adjustment",
+      "MANUAL_REVERSAL": "Reversal",
+      "REVALUATION": "Revaluation",
+      "OPENING_STOCK": "Opening stock",
+      "TRANSFER": "Bin transfer",
+      "STOCK_TRANSFER": "Transfer {{number}}",
+      "PURCHASE_ORDER": "Purchase order {{number}}",
+      "INVENTORY_COUNT": "Count {{number}}",
+      "WORK_ORDER": "Work order {{number}}",
+      "OTHER": "Other posting"
+    }
   },
   "itemInfoCard": {
     "title": "Item Info",

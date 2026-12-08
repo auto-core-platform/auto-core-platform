@@ -61,7 +61,20 @@
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
     "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
-    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manuell eingebucht",
+      "MANUAL_ADJUSTMENT": "Manuelle Korrektur",
+      "MANUAL_REVERSAL": "Gegenbuchung",
+      "REVALUATION": "Nachbewertung",
+      "OPENING_STOCK": "Anfangsbestand",
+      "TRANSFER": "Umlagerung",
+      "STOCK_TRANSFER": "Umlagerung {{number}}",
+      "PURCHASE_ORDER": "Bestellung {{number}}",
+      "INVENTORY_COUNT": "Inventur {{number}}",
+      "WORK_ORDER": "Auftrag {{number}}",
+      "OTHER": "Sonstige Buchung"
+    }
   },
   "itemInfoCard": {
     "title": "Artikelinfo",

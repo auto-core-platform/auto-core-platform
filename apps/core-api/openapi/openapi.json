@@ -27925,6 +27925,47 @@
           "WORKSHOP_CONSUMPTION"
         ]
       },
+      "LedgerReferenceKind": {
+        "type": "string",
+        "enum": [
+          "MANUAL_RECEIPT",
+          "MANUAL_ADJUSTMENT",
+          "MANUAL_REVERSAL",
+          "REVALUATION",
+          "OPENING_STOCK",
+          "TRANSFER",
+          "STOCK_TRANSFER",
+          "PURCHASE_ORDER",
+          "INVENTORY_COUNT",
+          "WORK_ORDER",
+          "OTHER"
+        ]
+      },
+      "InventoryTransactionReferenceDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LedgerReferenceKind"
+              }
+            ]
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_id": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "document_id"
+        ]
+      },
       "StockAdjustmentReason": {
         "type": "string",
         "enum": [
@@ -27981,6 +28022,9 @@
           "reference_id": {
             "type": "string",
             "nullable": true
+          },
+          "reference": {
+            "$ref": "#/components/schemas/InventoryTransactionReferenceDto"
           },
           "cost_basis": {
             "type": "string",

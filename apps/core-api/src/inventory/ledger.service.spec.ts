@@ -36,6 +36,8 @@ describe('LedgerService', () => {
       storageLocation: {
         findMany: jest.fn(),
       },
+      purchaseOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         createMany: jest.fn(),
         createManyAndReturn: jest.fn((_, ..._rest) => Promise.resolve([])),
@@ -725,7 +727,10 @@ describe('LedgerService', () => {
           id: 'tx-1',
           quantity: new Prisma.Decimal('10'),
           type: TransactionType.PURCHASE_RECEIPT,
-          reference_id: 'ref-1',
+          reference_id: 'PO-2026-0003',
+          movement_group_id: null,
+          stock_transfer: null,
+          parts_reservation: null,
           cost_basis: new Prisma.Decimal('12.5'),
           createdAt: new Date(),
           item: { sku: 'SKU-1', name: 'Item 1' },
@@ -733,6 +738,9 @@ describe('LedgerService', () => {
         },
       ];
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue(mockRecords);
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([
+        { id: 'po-1', order_number: 'PO-2026-0003' },
+      ]);
 
       const result = await service.getTransactionHistory(ITEM_ID, LOCATION_ID);
 
@@ -760,7 +768,12 @@ describe('LedgerService', () => {
           id: 'tx-1',
           quantity: mockRecords[0].quantity,
           type: TransactionType.PURCHASE_RECEIPT,
-          reference_id: 'ref-1',
+          reference_id: 'PO-2026-0003',
+          reference: {
+            kind: 'PURCHASE_ORDER',
+            number: 'PO-2026-0003',
+            document_id: 'po-1',
+          },
           cost_basis: mockRecords[0].cost_basis,
           extended_value: '125',
         }),

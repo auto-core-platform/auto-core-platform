@@ -1,3 +1,4 @@
+import { classifyLedgerReference } from './ledger-reference.js';
 import { Injectable, BadRequestException, Inject } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -448,6 +449,23 @@ export class LedgerService {
         override_reason: true,
         created_by_user_id: true,
         reversal_of_transaction_id: true,
+        movement_group_id: true,
+        stock_transfer: { select: { id: true, transfer_number: true } },
+        parts_reservation: {
+          select: {
+            workshop_task_line_item: {
+              select: {
+                workshop_task: {
+                  select: {
+                    workshop_order: {
+                      select: { id: true, order_number: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         reversed_by: {
           select: { id: true },
         },
@@ -467,11 +485,51 @@ export class LedgerService {
       orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
     });
 
+    const refs = [
+      ...new Set(
+        rows
+          .filter((row) => row.reference_id && !row.stock_transfer)
+          .map((row) => row.reference_id as string),
+      ),
+    ];
+    const [purchaseOrders, inventoryCounts] = refs.length
+      ? await Promise.all([
+          this.prisma.purchaseOrder.findMany({
+            where: { tenant_id: tenantId, order_number: { in: refs } },
+            select: { id: true, order_number: true },
+          }),
+          this.prisma.inventoryCount.findMany({
+            where: { tenant_id: tenantId, count_number: { in: refs } },
+            select: { id: true, count_number: true },
+          }),
+        ])
+      : [[], []];
+    const lookups = {
+      purchaseOrders: new Map(
+        purchaseOrders.map((po) => [po.order_number, po.id]),
+      ),
+      inventoryCounts: new Map(
+        inventoryCounts.map((c) => [c.count_number, c.id]),
+      ),
+    };
+
     return rows.map((row) => ({
       id: row.id,
       quantity: row.quantity,
       type: row.type,
       reference_id: row.reference_id,
+      reference: classifyLedgerReference(
+        {
+          type: row.type,
+          reference_id: row.reference_id,
+          movement_group_id: row.movement_group_id,
+          stock_transfer: row.stock_transfer,
+          workOrder:
+            row.parts_reservation?.workshop_task_line_item.workshop_task
+              .workshop_order ?? null,
+        },
+        lookups,
+      ),
       cost_basis: row.cost_basis,
       extended_value:
         row.cost_basis !== null && row.cost_basis !== undefined
