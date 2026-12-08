@@ -449,6 +449,23 @@ describe('AgentProposalReadService', () => {
       expect(h.mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
     });
 
+    it('treats the approved filter as approved or executed', async () => {
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({ status: AgentProposalStatus.APPROVED });
+
+      expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: tenantId,
+            status: {
+              in: [AgentProposalStatus.APPROVED, AgentProposalStatus.EXECUTED],
+            },
+          },
+        }),
+      );
+    });
+
     it('returns the rejection reason for rejected proposals', async () => {
       h.mockPrisma.agentProposal.findMany.mockResolvedValue([
         createMockProposal({

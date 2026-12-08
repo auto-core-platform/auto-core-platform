@@ -133,7 +133,8 @@
       "reset": "Zurücksetzen",
       "noResults": "Keine Treffer",
       "noResultsDesc": "Suche oder Filter anpassen.",
-      "rejectionReason": "Ablehnungsgrund"
+      "rejectionReason": "Ablehnungsgrund",
+      "statusFailed": "Fehlgeschlagen"
     }
   },
   "rejectDialog": {

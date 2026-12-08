@@ -133,7 +133,8 @@
       "reset": "Reset",
       "noResults": "No matches",
       "noResultsDesc": "Adjust search or filters.",
-      "rejectionReason": "Rejection reason"
+      "rejectionReason": "Rejection reason",
+      "statusFailed": "Failed"
     }
   },
   "rejectDialog": {

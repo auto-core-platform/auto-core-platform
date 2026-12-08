@@ -153,6 +153,7 @@ export class AgentProposalReadService {
         OR: buildOrderSearchWhere(q),
       },
       select: { id: true },
+      orderBy: { createdAt: 'desc' },
       take: MAX_SEARCH_ORDER_MATCHES,
     });
     return orders.map((order) => order.id);

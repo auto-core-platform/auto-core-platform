@@ -79,6 +79,7 @@ export function ApprovalsHistoryFilters({ history }: { history: History }) {
     APPROVED: t('approvals.history.statusApproved'),
     REJECTED: t('approvals.history.statusRejected'),
     EXPIRED: t('approvals.history.statusExpired'),
+    FAILED: t('approvals.history.statusFailed'),
   }
   const periodLabels: Record<HistoryPeriod, string> = {
     today: t('approvals.history.periodToday'),
@@ -90,7 +91,8 @@ export function ApprovalsHistoryFilters({ history }: { history: History }) {
   useEffect(() => setDraft(state.q), [state.q])
 
   useEffect(() => {
-    if (draft === state.q) return
+    // Whitespace-only input maps to "no search": nothing to write.
+    if (draft === state.q || (!draft.trim() && !state.q)) return
     const timer = window.setTimeout(() => onQueryChange(draft), SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [draft, state.q, onQueryChange])

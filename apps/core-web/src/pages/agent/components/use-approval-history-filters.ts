@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AgentProposalFilters } from '@/api/agent-proposals'
 
-export const HISTORY_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] as const
+export const HISTORY_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'FAILED'] as const
 export const HISTORY_PERIODS = ['today', '7d', '30d'] as const
 
 export type HistoryStatus = (typeof HISTORY_STATUSES)[number]
@@ -77,6 +77,18 @@ export function useApprovalHistoryFilters() {
     [setParams],
   )
 
+  const setShowAll = useCallback(
+    (value: boolean) =>
+      update(value ? { view: 'all' } : { view: null, q: null, status: null, period: null }),
+    [update],
+  )
+  const setQuery = useCallback(
+    (value: string) => update({ q: value.trim() ? value : null }),
+    [update],
+  )
+  const setStatus = useCallback((value: HistoryStatus | null) => update({ status: value }), [update])
+  const setPeriod = useCallback((value: HistoryPeriod | null) => update({ period: value }), [update])
+
   const filters = useMemo(
     () => toProposalFilters({ showAll, q, status, period }),
     [showAll, q, status, period],
@@ -87,10 +99,9 @@ export function useApprovalHistoryFilters() {
     filters,
     /** All-status view with a search or filter that may hide every row. */
     isFiltering: showAll && hasActiveHistoryFilters(state),
-    setShowAll: (value: boolean) =>
-      update(value ? { view: 'all' } : { view: null, q: null, status: null, period: null }),
-    setQuery: (value: string) => update({ q: value.trim() ? value : null }),
-    setStatus: (value: HistoryStatus | null) => update({ status: value }),
-    setPeriod: (value: HistoryPeriod | null) => update({ period: value }),
+    setShowAll,
+    setQuery,
+    setStatus,
+    setPeriod,
   }
 }

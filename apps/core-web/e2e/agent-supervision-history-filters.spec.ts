@@ -41,7 +41,7 @@ const proposal = (id: string, status: string, orderId: string, orderNumber: stri
 })
 
 const ALL = [
-  proposal('hist-approved', 'APPROVED', ORDER_ID, 'WO-2026-0001'),
+  proposal('hist-approved', 'EXECUTED', ORDER_ID, 'WO-2026-0001'),
   proposal('hist-rejected', 'REJECTED', OTHER_ORDER_ID, 'WO-2026-0002', 'Kunde lehnt ab'),
   proposal('hist-expired', 'EXPIRED', OTHER_ORDER_ID, 'WO-2026-0002'),
 ]
@@ -74,7 +74,7 @@ async function open(page: Page, url: string, header: string, requests: string[] 
     const status = requestUrl.searchParams.get('status')
     const data = ALL.filter(
       (item) =>
-        (!status || item.status === status) &&
+        (!status || item.status === status || (status === 'APPROVED' && item.status === 'EXECUTED')) &&
         (!q || [item.workshop_order_summary.order_number, item.workshop_order_summary.customer_name, item.reason ?? ''].join(' ').toLowerCase().includes(q)),
     )
     return route.fulfill(json({ data }))
@@ -98,7 +98,7 @@ for (const [label, width] of [['375', 375], ['1280', 1280]] as const) {
     await expect(page.getByTestId('proposal-card-hist-expired')).toHaveCount(0)
     await expect(page).toHaveURL(/q=WO-2026-0001/)
     expect(requests.some((search) => search.includes('q=WO-2026-0001'))).toBe(true)
-    await testInfo.attach(`history-search-order-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach(`history-search-order-de-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     if (width === 375) {
       await expectNoPageScroll(page)
       expect(await controlsShorterThan44(page.getByTestId('approvals-history-filters'))).toEqual([])
@@ -117,10 +117,24 @@ for (const [label, width] of [['375', 375], ['1280', 1280]] as const) {
     await expect(page.getByTestId('proposal-card-hist-approved')).toHaveCount(0)
     await expect(page.getByTestId('rejection-reason-hist-rejected')).toContainText('Kunde lehnt ab')
     await expect(page).toHaveURL(/status=REJECTED/)
-    await testInfo.attach(`history-status-rejected-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await expect(page.getByTestId('history-status-REJECTED')).toHaveAttribute('data-state', 'on')
+    await expect(page.getByTestId('history-status-all')).toHaveAttribute('data-state', 'off')
+    await testInfo.attach(`history-status-rejected-de-${label}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 }
+
+test('approved chip also finds executed proposals (de, 1280)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await open(page, '/agent/supervision?view=all', DE_AGENT.header.title)
+
+  await page.getByTestId('history-status-APPROVED').click()
+
+  await expect(page.getByTestId('history-status-APPROVED')).toHaveAttribute('data-state', 'on')
+  await expect(page.getByTestId('proposal-card-hist-approved')).toBeVisible()
+  await expect(page.getByTestId('proposal-card-hist-rejected')).toHaveCount(0)
+  await testInfo.attach('history-status-approved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
 
 test('filters survive a reload because they live in the URL (de)', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
@@ -140,7 +154,7 @@ test('no match shows the empty state and reset restores the list (de, 375)', asy
   await page.setViewportSize({ width: 375, height: 812 })
   await open(page, '/agent/supervision?view=all&q=gibtesnicht', DE_AGENT.header.title)
   await expect(page.getByTestId('approvals-empty-state')).toContainText(DE_AGENT.approvals.history.noResults)
-  await testInfo.attach('history-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('history-empty-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
   await page.getByTestId('history-reset-btn').click()
 
@@ -152,7 +166,7 @@ test('a failing history query shows the error state (de, 375)', async ({ page },
   await page.setViewportSize({ width: 375, height: 812 })
   await open(page, '/agent/supervision?view=all&q=x', DE_AGENT.header.title, [], true)
   await expect(page.getByTestId('approvals-error-state')).toBeVisible()
-  await testInfo.attach('history-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('history-error-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
 test('English labels render without raw keys (en, 375)', async ({ page }, testInfo) => {

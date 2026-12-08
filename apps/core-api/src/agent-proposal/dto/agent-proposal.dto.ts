@@ -21,7 +21,8 @@ import { AgentPolicyTier, AgentProposalStatus } from '@prisma/client';
 export class QueryAgentProposalsDto {
   @ApiPropertyOptional({
     enum: AgentProposalStatus,
-    description: 'Filter by proposal status',
+    description:
+      'Filter by proposal status (APPROVED also returns EXECUTED proposals)',
   })
   @IsOptional()
   @IsEnum(AgentProposalStatus)
