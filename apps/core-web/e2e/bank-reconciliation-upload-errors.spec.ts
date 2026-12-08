@@ -32,7 +32,7 @@ const CASES = [
   },
 ] as const;
 
-/** Console/page errors and failing responses other than the expected 400 on the import endpoint. */
+/** Console/page errors and failing responses from the bank API other than the expected 400 on the import endpoint. */
 function trackUnexpectedErrors(page: Page) {
   const errors: string[] = [];
   page.on("console", (message) => {
