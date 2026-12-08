@@ -403,6 +403,8 @@ describe('Accounting export readiness (e2e)', () => {
       documentCount: 6,
       exportableCount: 3,
       blockedCount: 3,
+      exportableGross: expect.stringMatching(/^-?\d+\.\d{2}$/),
+      blockedGross: expect.stringMatching(/^-?\d+\.\d{2}$/),
       documentKinds: [
         {
           kind: 'INVOICE',

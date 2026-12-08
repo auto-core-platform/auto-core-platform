@@ -10,7 +10,7 @@ import { useLegalEntities } from '@/api/site-admin'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { applyPeriodPatch, isReversedPeriod, type ExportPeriod } from './accounting-export-period'
 
-const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status']
+const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status', 'party', 'gross']
 
 const toSortField = (value: string | undefined) => SORT_FIELDS.find((field) => field === value)
 
