@@ -636,5 +636,18 @@
     "10": "Oktober",
     "11": "November",
     "12": "Dezember"
+  },
+  "period": {
+    "quickSelect": "Zeitraum-Schnellwahl",
+    "previousMonthShift": "Einen Monat zurück",
+    "nextMonthShift": "Einen Monat vor",
+    "custom": "Benutzerdefiniert",
+    "presets": {
+      "previousMonth": "Vormonat",
+      "currentMonth": "Aktueller Monat",
+      "lastQuarter": "Letztes Quartal",
+      "currentQuarter": "Aktuelles Quartal",
+      "fiscalYearToDate": "Geschäftsjahr bis heute"
+    }
   }
 }

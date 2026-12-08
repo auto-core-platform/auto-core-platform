@@ -4,7 +4,23 @@ import {
   buildExportDocumentDateFilter,
   exclusiveUtcEndOfDateOnly,
   isExportPeriodClosed,
+  resolveFiscalYearStartMonth,
 } from './accounting-export-period.js';
+
+describe('resolveFiscalYearStartMonth', () => {
+  it.each([
+    { profile: 4, settings: 7, expected: 4 },
+    { profile: null, settings: 7, expected: 7 },
+    { profile: undefined, settings: 7, expected: 7 },
+    { profile: null, settings: null, expected: 1 },
+    { profile: undefined, settings: undefined, expected: 1 },
+  ])(
+    'profile $profile, settings $settings -> $expected',
+    ({ profile, settings, expected }) => {
+      expect(resolveFiscalYearStartMonth(profile, settings)).toBe(expected);
+    },
+  );
+});
 
 describe('accounting-export-period', () => {
   it('rejects reversed and cross-year ranges', () => {

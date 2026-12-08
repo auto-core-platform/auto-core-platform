@@ -25,6 +25,14 @@ export function buildExportDocumentDateFilter(
   };
 }
 
+/** Fiscal year start month: accounting profile, else tenant finance settings, else January. */
+export function resolveFiscalYearStartMonth(
+  profileMonth: number | null | undefined,
+  settingsMonth: number | null | undefined,
+): number {
+  return profileMonth ?? settingsMonth ?? 1;
+}
+
 function fiscalYearForDate(date: Date, fiscalYearStartMonth: number): number {
   const month = date.getUTCMonth() + 1;
   const year = date.getUTCFullYear();

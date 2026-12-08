@@ -35264,6 +35264,32 @@
           "siteIds"
         ]
       },
+      "AccountingExportReadinessProfileGapDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "profileMissing",
+              "inactive",
+              "serializerNotReleased",
+              "missingField",
+              "missingSourceMappings"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Profile field key for missingField, e.g. chart."
+          },
+          "count": {
+            "type": "number",
+            "description": "Source categories without revenue account (missingSourceMappings)."
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
       "AccountingExportReadinessProfileDto": {
         "type": "object",
         "properties": {
@@ -35274,11 +35300,19 @@
           "canGenerate": {
             "type": "boolean",
             "description": "Whether export preview and generation accept the profile (configured, enabled and supported)."
+          },
+          "gaps": {
+            "description": "Every reason the profile cannot produce an export; the same gaps the settings panel shows.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportReadinessProfileGapDto"
+            }
           }
         },
         "required": [
           "configured",
-          "canGenerate"
+          "canGenerate",
+          "gaps"
         ]
       },
       "AccountingExportReadinessDocumentKindDto": {
@@ -35543,6 +35577,12 @@
             "type": "string",
             "nullable": true
           },
+          "fiscalYearStartMonth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "First month (1-12) of the legal entity fiscal year; drives period quick picks."
+          },
           "exportProfile": {
             "$ref": "#/components/schemas/AccountingExportReadinessProfileDto"
           },
@@ -35572,6 +35612,7 @@
           "dateTo",
           "periodClosed",
           "lockDate",
+          "fiscalYearStartMonth",
           "exportProfile",
           "summary",
           "tenantWideBlockers",

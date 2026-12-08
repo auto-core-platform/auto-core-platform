@@ -81,7 +81,7 @@ const readinessResponse = {
       href: '/finance/credit-notes/cn-de',
     },
   ],
-  exportProfile: { configured: true, canGenerate: true },
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
   meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
 }
 
@@ -437,7 +437,7 @@ describe('AccountingExportReadinessPage', () => {
 
   it('warns when the legal entity has no export profile that can generate', () => {
     mockReadiness({
-      data: { ...readinessResponse, exportProfile: { configured: false, canGenerate: false } },
+      data: { ...readinessResponse, exportProfile: { configured: false, canGenerate: false, gaps: [{ code: 'profileMissing' }] } },
     })
 
     renderPage()
@@ -458,11 +458,67 @@ describe('AccountingExportReadinessPage', () => {
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
 
+  it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        exportProfile: {
+          configured: true,
+          canGenerate: false,
+          gaps: [
+            { code: 'inactive' },
+            { code: 'missingField', field: 'chart' },
+            { code: 'missingSourceMappings', count: 3 },
+          ],
+        },
+      },
+    })
+
+    renderPage()
+
+    const gaps = deFinance.accountingExportReadiness.profileGaps
+    expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileDisabled)).toBeInTheDocument()
+    expect(screen.getByText(gaps.inactive)).toBeInTheDocument()
+    expect(screen.getByText(gaps.fields.chart)).toBeInTheDocument()
+    expect(screen.getByText('3 Quellkategorien ohne Erlöskonto')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: gaps.editProfile }))
+
+    expect(
+      await screen.findByText('/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['an enabled profile with unmapped categories', true, [{ code: 'missingSourceMappings', count: 1 }]],
+    ['an enabled profile that only lacks a field', false, [{ code: 'missingField', field: 'chart' }]],
+  ])('does not call %s inactive (AUT-1295)', (_label, canGenerate, gaps) => {
+    mockReadiness({
+      data: { ...readinessResponse, exportProfile: { configured: true, canGenerate, gaps } },
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileIncomplete)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+  })
+
+  it('shows no profile notice when the profile can generate', () => {
+    mockReadiness({ data: readinessResponse })
+
+    renderPage()
+
+    expect(screen.queryByTestId('export-profile-gaps')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: deFinance.accountingExportReadiness.profileGaps.editProfile }),
+    ).not.toBeInTheDocument()
+  })
+
   it('shows one profile-country notice with a link to the export profile instead of a repeated issue list', async () => {
     mockReadiness({
       data: {
         ...readinessResponse,
-        exportProfile: { configured: true, canGenerate: false },
+        exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
         tenantWideBlockers: [
           {
             code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
