@@ -20,6 +20,9 @@ const apiMocks = vi.hoisted(() => ({
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
+const plannerMocks = vi.hoisted(() => ({ useWorkshopPlannerBookings: vi.fn(), toastWarning: vi.fn() }))
+
+vi.mock('sonner', () => ({ toast: { warning: plannerMocks.toastWarning, success: vi.fn(), error: vi.fn() } }))
 
 const session = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
@@ -34,6 +37,7 @@ vi.mock('@/api/hr', () => ({
 
 vi.mock('@/api/workshop', () => ({
   useWorkshopHolidays: holidayMocks.useWorkshopHolidays,
+  useWorkshopPlannerBookings: plannerMocks.useWorkshopPlannerBookings,
 }))
 
 function holidaysResult(data: Array<{ id: string }>) {
@@ -95,6 +99,7 @@ afterEach(() => {
 describe('LeaveBookingSheet', () => {
   beforeEach(() => {
     holidayMocks.useWorkshopHolidays.mockReturnValue(holidaysResult([{ id: 'h-1' }]))
+    plannerMocks.useWorkshopPlannerBookings.mockReturnValue(null)
   })
 
   it('defaults the date range to the tenant-local date', () => {
@@ -223,7 +228,11 @@ describe('LeaveBookingSheet', () => {
   it('shows the booking detail without actions when no cancel action is given', () => {
     setupMutations()
     session.role = 'SALES'
-    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
+    render(
+      <MemoryRouter>
+        <LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />
+      </MemoryRouter>,
+    )
 
     expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
@@ -235,7 +244,7 @@ describe('LeaveBookingSheet', () => {
     const onCancel = vi.fn()
     const action = createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>)
     render(
-      <>
+      <MemoryRouter>
         <LeaveBookingSheet
           open
           onOpenChange={vi.fn()}
@@ -245,7 +254,7 @@ describe('LeaveBookingSheet', () => {
           cancel={{ action, record: { id: foreignBooking.id, canCancel: true }, context: { onCancel } }}
         />
         <EntityActionConfirmHost />
-      </>,
+      </MemoryRouter>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
@@ -274,5 +283,72 @@ describe('LeaveBookingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+  })
+
+  describe('planned orders warning', () => {
+    const lukasOrder = {
+      orderId: 'o-1',
+      orderNumber: 'WO-2026-0001',
+      status: 'SCHEDULED',
+      occupancyKind: 'BOOKING',
+      bayId: 'bay-1',
+      mechanicId: 'employee-2',
+      mechanicName: 'Grace Hopper',
+      scheduledStartAt: '2026-12-07T06:00:00.000Z',
+      scheduledEndAt: '2026-12-07T08:00:00.000Z',
+      customer: null,
+      vehicle: {},
+    }
+
+    it('warns with order number and planner link, and still books with a toast link', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([lukasOrder])
+
+      session.role = 'ADMIN'
+      renderSheet({
+        initialEmployeeId: 'employee-2',
+        initialStartOn: '2026-12-07',
+        initialEndOn: '2026-12-07',
+        timezone: 'Europe/Vienna',
+      })
+
+      const hint = screen.getByTestId('leave-planned-orders')
+      expect(hint).toHaveTextContent('Grace Hopper: 1 geplanter Auftrag im Zeitraum')
+      expect(within(hint).getByRole('link')).toHaveAttribute('href', '/workshop/planner?date=2026-12-07')
+      expect(within(hint).getByRole('link')).toHaveTextContent('WO-2026-0001')
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalled())
+      await waitFor(() => expect(plannerMocks.toastWarning).toHaveBeenCalledTimes(1))
+      const [message, options] = plannerMocks.toastWarning.mock.calls[0] as [string, { action: { label: string } }]
+      expect(message).toContain('WO-2026-0001')
+      expect(options.action.label).toBe(deHr.leave.bookingSheet.plannedOrders.replan)
+    })
+
+    it('shows no warning and no toast without planned orders', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([])
+
+      session.role = 'ADMIN'
+      renderSheet()
+      expect(screen.queryByTestId('leave-planned-orders')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalled())
+      expect(plannerMocks.toastWarning).not.toHaveBeenCalled()
+    })
+
+    it('sends no planner request for roles without planner read access (403 matrix)', () => {
+      setupMutations()
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([lukasOrder])
+
+      session.role = 'TECH'
+      renderSheet()
+
+      for (const call of plannerMocks.useWorkshopPlannerBookings.mock.calls) {
+        expect(call[1]).toBe(false)
+      }
+    })
   })
 })
