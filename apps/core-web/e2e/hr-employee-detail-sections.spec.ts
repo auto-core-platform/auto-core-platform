@@ -78,9 +78,6 @@ async function openDetail(page: Page, width: number) {
   await expect(page.getByTestId('employee-detail-sheet')).toBeVisible()
 }
 
-const attach = async (page: Page, testInfo: import('@playwright/test').TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 test.describe('Employee detail sections (AUT-1402)', () => {
   test('changes the role and saves master data with one button', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
@@ -92,14 +89,14 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await sheet.getByLabel('Rolle').click()
     await page.getByRole('option', { name: 'Serviceberater' }).click()
     await expect(page.getByTestId('employee-section-master-dirty')).toBeVisible()
-    await attach(page, testInfo, 'master-role-changed-unsaved-de-1280')
+    await testInfo.attach('master-role-changed-unsaved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await sheet.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Mitarbeiter aktualisiert')).toBeVisible()
     await expect(page.getByTestId('employee-section-master-dirty')).toHaveCount(0)
     expect(patches).toEqual([{ role: 'SERVICE_ADVISOR' }])
-    await attach(page, testInfo, 'master-role-saved-de-1280')
+    await testInfo.attach('master-role-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems, 'console/network errors').toEqual([])
   })
 
@@ -112,7 +109,7 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await page.keyboard.press('Escape')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Änderungen verwerfen?')
-    await attach(page, testInfo, 'unsaved-warning-de-1280')
+    await testInfo.attach('unsaved-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Weiter bearbeiten' }).click()
     await expect(sheet.getByLabel('Name')).toHaveValue('Lukas H.')
@@ -120,7 +117,7 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await page.keyboard.press('Escape')
     await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click()
     await expect(page.getByTestId('employee-detail-sheet')).toHaveCount(0)
-    await attach(page, testInfo, 'unsaved-discarded-de-1280')
+    await testInfo.attach('unsaved-discarded-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('closes without a warning when nothing changed', async ({ page }) => {
@@ -142,7 +139,7 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
     await expect(sheet.getByLabel('Name')).toHaveValue('Lukas H.')
     await expect(page.getByTestId('employee-section-master-dirty')).toBeVisible()
-    await attach(page, testInfo, 'master-save-failed-de-1280')
+    await testInfo.attach('master-save-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('sections: schedule and leave start collapsed, one save button each', async ({ page }, testInfo) => {
@@ -157,7 +154,7 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await expect(page.getByRole('button', { name: 'Urlaub speichern' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Anspruch speichern' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Urlaubssaldo speichern' })).toHaveCount(0)
-    await attach(page, testInfo, 'sections-expanded-de-1280')
+    await testInfo.attach('sections-expanded-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems, 'console/network errors').toEqual([])
   })
 
@@ -172,6 +169,6 @@ test.describe('Employee detail sections (AUT-1402)', () => {
       expect(box.x + box.width, 'right edge').toBeLessThanOrEqual(375)
     }
     await expectNoPageScroll(page)
-    await attach(page, testInfo, 'master-de-375')
+    await testInfo.attach('master-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
