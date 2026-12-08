@@ -95,14 +95,52 @@ function CancelDialog({
   )
 }
 
-function MechanicLeaveContent() {
-  const { t } = useTranslation('hr')
+function LoadErrorAlert({ error, onRetry, t }: { error: unknown; onRetry: () => void; t: TFunction<'hr'> }) {
+  const forbidden = getErrorStatus(error) === 403
+  return (
+    <Alert variant='destructive'>
+      <AlertTitle>{forbidden ? t('leave.missingEmployee.title') : t('leave.mechanic.loadError')}</AlertTitle>
+      <AlertDescription className='flex flex-col items-start gap-2'>
+        <span>
+          {forbidden ? t('leave.missingEmployee.description') : getErrorMessage(error, t('leave.toast.loadProfileFailed'))}
+        </span>
+        <Button variant='outline' className='min-h-11' onClick={onRetry}>
+          {t('leave.mechanic.retry')}
+        </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function BookingList({
+  bookings,
+  today,
+  onCancel,
+  t,
+}: {
+  bookings: LeaveRequest[]
+  today: string
+  onCancel: (booking: LeaveRequest) => void
+  t: TFunction<'hr'>
+}) {
+  if (bookings.length === 0) {
+    return <p className='rounded-lg border border-dashed p-6 text-center text-muted-foreground'>{t('leave.mechanic.empty')}</p>
+  }
+  return (
+    <ul className='space-y-3' aria-label={t('leave.mechanic.bookingsAria')}>
+      {bookings.map((booking) => (
+        <BookingCard key={booking.id} booking={booking} today={today} onCancel={onCancel} t={t} />
+      ))}
+    </ul>
+  )
+}
+
+function useMechanicLeave(t: TFunction<'hr'>) {
   const hrMe = useHrMe()
   const timezone = hrMe.data?.timezone ?? 'UTC'
   const today = formatLocalDateInZone(new Date(), timezone)
   const myLeave = useMyLeave(Number(today.slice(0, 4)))
   const cancelLeave = useCancelLeave()
-  const [sheetOpen, setSheetOpen] = useState(false)
   const [toCancel, setToCancel] = useState<LeaveRequest | null>(null)
 
   const confirmCancel = (booking: LeaveRequest) =>
@@ -116,10 +154,32 @@ function MechanicLeaveContent() {
         toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
       },
     })
+  const retry = () => {
+    void hrMe.refetch()
+    void myLeave.refetch()
+  }
 
-  const loadError = hrMe.error ?? myLeave.error
-  const bookings = sortLeaveNewestFirst(myLeave.data?.bookings ?? [])
-  const isLoading = hrMe.isLoading || myLeave.isLoading
+  return {
+    hrMe,
+    myLeave,
+    timezone,
+    today,
+    toCancel,
+    setToCancel,
+    confirmCancel,
+    retry,
+    isCancelling: cancelLeave.isPending,
+    loadError: hrMe.error ?? myLeave.error,
+    isLoading: hrMe.isLoading || myLeave.isLoading,
+    bookings: sortLeaveNewestFirst(myLeave.data?.bookings ?? []),
+  }
+}
+
+function MechanicLeaveContent() {
+  const { t } = useTranslation('hr')
+  const leave = useMechanicLeave(t)
+  const { hrMe, myLeave } = leave
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   return (
     <div className='mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6'>
@@ -143,39 +203,12 @@ function MechanicLeaveContent() {
         </div>
       </div>
 
-      {isLoading ? (
+      {leave.isLoading ? (
         <PageLoader />
-      ) : loadError ? (
-        <Alert variant='destructive'>
-          <AlertTitle>
-            {getErrorStatus(loadError) === 403 ? t('leave.missingEmployee.title') : t('leave.mechanic.loadError')}
-          </AlertTitle>
-          <AlertDescription className='flex flex-col items-start gap-2'>
-            <span>
-              {getErrorStatus(loadError) === 403
-                ? t('leave.missingEmployee.description')
-                : getErrorMessage(loadError, t('leave.toast.loadProfileFailed'))}
-            </span>
-            <Button
-              variant='outline'
-              className='min-h-11'
-              onClick={() => {
-                void hrMe.refetch()
-                void myLeave.refetch()
-              }}
-            >
-              {t('leave.mechanic.retry')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : bookings.length === 0 ? (
-        <p className='rounded-lg border border-dashed p-6 text-center text-muted-foreground'>{t('leave.mechanic.empty')}</p>
+      ) : leave.loadError ? (
+        <LoadErrorAlert error={leave.loadError} onRetry={leave.retry} t={t} />
       ) : (
-        <ul className='space-y-3' aria-label={t('leave.mechanic.bookingsAria')}>
-          {bookings.map((booking) => (
-            <BookingCard key={booking.id} booking={booking} today={today} onCancel={setToCancel} t={t} />
-          ))}
-        </ul>
+        <BookingList bookings={leave.bookings} today={leave.today} onCancel={leave.setToCancel} t={t} />
       )}
 
       {hrMe.data ? (
@@ -184,14 +217,14 @@ function MechanicLeaveContent() {
           onOpenChange={setSheetOpen}
           employee={hrMe.data.employee}
           employees={[]}
-          timezone={timezone}
+          timezone={leave.timezone}
         />
       ) : null}
       <CancelDialog
-        booking={toCancel}
-        isPending={cancelLeave.isPending}
-        onClose={() => setToCancel(null)}
-        onConfirm={confirmCancel}
+        booking={leave.toCancel}
+        isPending={leave.isCancelling}
+        onClose={() => leave.setToCancel(null)}
+        onConfirm={leave.confirmCancel}
         t={t}
       />
     </div>

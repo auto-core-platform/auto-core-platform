@@ -27,7 +27,7 @@ async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?
       }),
     ),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave**'), async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), async (route) => {
     const request = route.request()
     requests.push(`${request.method()} ${new URL(request.url()).pathname}`)
     if (options.leaveStatus && options.leaveStatus >= 400) return route.fulfill(json({ message: 'boom' }, options.leaveStatus))
@@ -38,7 +38,7 @@ async function mockApis(page: Page, bookings: Booking[], options: { leaveStatus?
     }
     return route.fulfill(json({ year: YEAR, allowanceMinutes: 12000, carryoverMinutes: 0, remainingMinutes: 12000, bookings }))
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/*/cancel'), async (route) => {
+  await page.route(/\/api\/hr\/leave\/[^/]+\/cancel$/, async (route) => {
     requests.push(`${route.request().method()} cancel`)
     bookings.forEach((booking) => { booking.status = 'CANCELLED' })
     return route.fulfill(json(bookings[0]))
