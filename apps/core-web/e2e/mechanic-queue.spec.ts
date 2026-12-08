@@ -250,16 +250,27 @@ test.describe('Mechanic queue card navigation', () => {
     const search = page.getByRole('searchbox', { name: DE_WORKSHOP.mechanic.queue.searchAria })
     await expect(search).toBeVisible()
 
-    for (const [query, name] of [
-      ['W 7741 UA', 'mechanic-queue-search-spaces-de-390'],
-      ['w7741ua', 'mechanic-queue-search-lowercase-de-390'],
-      ['W-7741-UA', 'mechanic-queue-search-hyphens-de-390'],
-    ] as const) {
+    const expectAudiOnly = async (query: string) => {
       await search.fill(query)
       await expect(page.getByText('Bremse Audi')).toBeVisible()
       await expect(page.getByText('Bremse Skoda')).toHaveCount(0)
-      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
     }
+
+    await expectAudiOnly('W 7741 UA')
+    await testInfo.attach('mechanic-queue-search-spaces-de-390', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await expectAudiOnly('w7741ua')
+    await testInfo.attach('mechanic-queue-search-lowercase-de-390', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await expectAudiOnly('W-7741-UA')
+    await testInfo.attach('mechanic-queue-search-hyphens-de-390', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     await search.fill('W 9999 XX')
     await expect(page.getByText('Bremse Audi')).toHaveCount(0)
