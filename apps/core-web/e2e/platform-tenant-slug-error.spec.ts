@@ -21,6 +21,22 @@ const tenant = {
   updatedAt: "2026-04-23T10:00:00.000Z",
 };
 
+/** Collects console/page errors, failed requests and 4xx/5xx responses, except the intended slug 400. */
+function watchForErrors(page: Page) {
+  const problems: string[] = [];
+  const expected = (url: string) => /\/api\/platform\/tenants(\/tenant-1)?$/.test(url);
+  page.on("console", (message) => {
+    if (message.type() === "error" && !/status of 400/.test(message.text())) problems.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  page.on("requestfailed", (request) => problems.push(`requestfailed: ${request.url()}`));
+  page.on("response", (response) => {
+    const slugRejection = response.status() === 400 && expected(response.url());
+    if (response.status() >= 400 && !slugRejection) problems.push(`${response.status()}: ${response.url()}`);
+  });
+  return problems;
+}
+
 async function openPlatformTenants(page: Page) {
   await page.addInitScript(() => window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN"));
   await page.route(AutoCorePage.apiRouteMatcher("/api/platform/tenants"), async (route) => {
@@ -35,8 +51,17 @@ async function openPlatformTenants(page: Page) {
     });
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/platform/tenants/${tenant.id}`), async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.fallback();
+      return;
+    }
     await route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(SLUG_INVALID) });
   });
+  for (const path of ["/api/me/sites", "/api/saved-views"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+  }
   const corePage = new AutoCorePage(page, dePlatform.tenants.pageTitle);
   await corePage.navigate("/platform/tenants");
 }
@@ -47,6 +72,7 @@ test.describe("AUT-1507: invalid slug is shown at the field", () => {
     { name: "375", width: 375, height: 812 },
   ]) {
     test(`create: slug "Autohaus Gruber" shows field error (${viewport.name})`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openPlatformTenants(page);
 
@@ -59,6 +85,7 @@ test.describe("AUT-1507: invalid slug is shown at the field", () => {
       await expect(error).toHaveText(deErrors.codes.PLATFORM_TENANT_SLUG_INVALID);
       await expect(page.locator("#tenant-slug")).toHaveValue("Autohaus Gruber");
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+      expect(problems).toEqual([]);
       await testInfo.attach(`platform-tenant-create-slug-error-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -67,6 +94,7 @@ test.describe("AUT-1507: invalid slug is shown at the field", () => {
   }
 
   test("edit: slug \"Default Workshop\" shows field error", async ({ page }, testInfo) => {
+    const problems = watchForErrors(page);
     await openPlatformTenants(page);
 
     await page.getByText("Default Workshop").click();
@@ -75,6 +103,8 @@ test.describe("AUT-1507: invalid slug is shown at the field", () => {
 
     await expect(page.locator("#tenant-edit-slug-error")).toHaveText(deErrors.codes.PLATFORM_TENANT_SLUG_INVALID);
     await expect(page.locator("#tenant-edit-slug")).toHaveValue("Default Workshop");
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    expect(problems).toEqual([]);
     await testInfo.attach("platform-tenant-edit-slug-error-de", {
       body: await page.screenshot(),
       contentType: "image/png",

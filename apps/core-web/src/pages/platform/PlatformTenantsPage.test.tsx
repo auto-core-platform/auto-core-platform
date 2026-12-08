@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
 import { usePlatformTenants } from '@/api/platform-tenants'
 import deErrors from '../../../../../locales/de/errors.json'
@@ -41,6 +41,10 @@ vi.mock('@/api/platform-tenants', () => ({
   useUpdatePlatformTenant: vi.fn(() => ({ mutateAsync: updateMutateAsync, isPending: false })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
 }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
 
 const slugInvalidError = {
   response: { status: 400, data: { code: 'PLATFORM_TENANT_SLUG_INVALID', message: 'x' } },
