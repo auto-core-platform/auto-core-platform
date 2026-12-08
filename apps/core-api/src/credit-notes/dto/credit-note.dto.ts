@@ -5,6 +5,7 @@ import {
   ArrayUnique,
   IsArray,
   IsDateString,
+  IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -209,6 +210,11 @@ export class CreditNoteListQueryDto {
   @IsUUID()
   originalInvoiceId?: string;
 
+  @ApiPropertyOptional({ enum: CreditNoteStatus })
+  @IsOptional()
+  @IsEnum(CreditNoteStatus)
+  status?: CreditNoteStatus;
+
   @ApiPropertyOptional({
     enum: ['offset', 'cursor'],
     description:
@@ -250,6 +256,11 @@ export class CreditNoteCappedCountQueryDto {
   @IsOptional()
   @IsUUID()
   originalInvoiceId?: string;
+
+  @ApiPropertyOptional({ enum: CreditNoteStatus })
+  @IsOptional()
+  @IsEnum(CreditNoteStatus)
+  status?: CreditNoteStatus;
 }
 
 export class CreditNoteCursorPageResponseDto {
