@@ -373,6 +373,77 @@ describe('useTaskLifecycle', () => {
       expect(result.current.switchDialogOpen).toBe(false)
     })
 
+    it('opens the clock-in sheet instead of the retry-as-start toast when the switch is refused for attendance (AUT-1492)', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired)
+      const { result } = setupHook(runningTask)
+
+      act(() => {
+        result.current.setSwitchDialogOpen(true)
+      })
+      await act(async () => {
+        await result.current.handleSwitchConfirm()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(result.current.switchDialogOpen).toBe(false)
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('re-sends the switch with clockIn from the sheet and reloads attendance (AUT-1492)', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockResolvedValueOnce({})
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = setupHook(runningTask)
+
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
+      await act(async () => {
+        await result.current.handleSwitchConfirm()
+      })
+      await act(async () => {
+        await result.current.handleClockInStart()
+      })
+
+      expect(mockSwitchMutateAsync).toHaveBeenLastCalledWith({
+        taskId: TASK_ID,
+        payload: { previousPauseReason: 'WAITING_PARTS', clockIn: true },
+      })
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
+      expect(result.current.clockInStartOpen).toBe(false)
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
+    })
+
+    it('opens the clock-in sheet when the retry-as-start is refused for attendance (AUT-1492)', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(
+        Object.assign(new Error('x'), { response: { status: 409, data: {} } }),
+      )
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleSwitchConfirm()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('keeps the clock-in sheet open when clock-in and start fails (AUT-1492)', async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(new Error('Network error'))
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+      await act(async () => {
+        await result.current.handleClockInStart()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
+    })
+
     it('displays error toast when switch fails with non-409 error', async () => {
       mockSwitchMutateAsync.mockRejectedValueOnce(new Error('Server unavailable'))
       const { result } = setupHook()

@@ -971,6 +971,19 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
 
     it('clocks in and starts in one request with clockIn: true', async () => {
+      await clock('CLOCK_OUT', 1_500);
+      const clockIns = () =>
+        runWithTenantContext(tenantId, () =>
+          basePrisma.attendanceEvent.count({
+            where: {
+              tenant_id: tenantId,
+              employee_id: mechanicId,
+              type: 'CLOCK_IN',
+            },
+          }),
+        );
+      const before = await clockIns();
+
       const res = await request(app.getHttpServer())
         .post(`/api/mechanic/tasks/${taskCId}/start`)
         .set('Authorization', `Bearer ${authToken}`)
@@ -980,6 +993,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
       expect(res.body.taskStatus).toBe('IN_PROGRESS');
       expect(res.body.hasOpenLaborEntry).toBe(true);
       expect((await lastAttendance())?.type).toBe('CLOCK_IN');
+      expect(await clockIns()).toBe(before + 1);
     });
 
     it('also refuses the start after a PAUSE punch', async () => {
@@ -998,6 +1012,34 @@ describe('Mechanic Execution Engine (e2e)', () => {
       expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
     });
   });
+
+  it.each(['start', 'switch'])(
+    'POST /tasks/:taskId/%s with clockIn rejects non-TECH token with 403 and writes nothing (AUT-1492)',
+    async (action) => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      const count = () =>
+        runWithTenantContext(tenantId, async () => ({
+          attendance: await basePrisma.attendanceEvent.count({
+            where: { tenant_id: tenantId },
+          }),
+          labor: await basePrisma.laborEntry.count({
+            where: { tenant_id: tenantId },
+          }),
+        }));
+      const before = await count();
+
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/${action}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ clockIn: true, previousPauseReason: 'WAITING_PARTS' })
+        .expect(403);
+
+      expect(await count()).toEqual(before);
+    },
+  );
 
   // ─── Tenant isolation ─────────────────────────────────────────────────────
 

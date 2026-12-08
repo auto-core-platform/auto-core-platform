@@ -144,6 +144,9 @@ interface RetrySwitchAsStartParams {
   refetch: () => Promise<unknown>
   setSwitchRetrying: (retrying: boolean) => void
   onSuccess: () => void
+  /** Also book "Kommen" with the start (AUT-1492). */
+  clockIn?: boolean
+  onAttendanceRequired?: () => void
 }
 
 async function retrySwitchAsStart({
@@ -152,14 +155,20 @@ async function retrySwitchAsStart({
   refetch,
   setSwitchRetrying,
   onSuccess,
+  clockIn,
+  onAttendanceRequired,
 }: RetrySwitchAsStartParams): Promise<void> {
   setSwitchRetrying(true)
   try {
     await refetch()
-    await startTask.mutateAsync({ taskId })
+    await startTask.mutateAsync({ taskId, clockIn })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }))
     onSuccess()
   } catch (startError: unknown) {
+    if (onAttendanceRequired && getErrorCode(startError) === MECHANIC_ATTENDANCE_REQUIRED) {
+      onAttendanceRequired()
+      return
+    }
     if (getErrorStatus(startError) === 409) {
       toast.error(
         i18n.t('mechanic.taskDetail.lifecycle.toast.taskAlreadyInProgress', { ns: 'workshop' }),
@@ -186,6 +195,10 @@ export interface ExecuteTaskSwitchParams {
   cancelPendingSave: () => void
   setSwitchRetrying: (retrying: boolean) => void
   onSuccess: () => void
+  /** Also book "Kommen" with the switch (AUT-1492). */
+  clockIn?: boolean
+  /** Runs instead of the error toast when the server refused because the mechanic is not clocked in. */
+  onAttendanceRequired?: () => void
 }
 
 export async function executeTaskSwitch({
@@ -197,6 +210,8 @@ export async function executeTaskSwitch({
   cancelPendingSave,
   setSwitchRetrying,
   onSuccess,
+  clockIn,
+  onAttendanceRequired,
 }: ExecuteTaskSwitchParams): Promise<void> {
   cancelPendingSave()
   setSwitchRetrying(false)
@@ -204,11 +219,16 @@ export async function executeTaskSwitch({
   try {
     await switchTask.mutateAsync({
       taskId,
-      payload: { previousPauseReason: reason },
+      payload: { previousPauseReason: reason, clockIn },
     })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskSwitched', { ns: 'workshop' }))
     onSuccess()
   } catch (error: unknown) {
+    // Attendance is also a 409: check its code first so it is not read as "another task runs".
+    if (onAttendanceRequired && getErrorCode(error) === MECHANIC_ATTENDANCE_REQUIRED) {
+      onAttendanceRequired()
+      return
+    }
     if (getErrorStatus(error) === 409) {
       await retrySwitchAsStart({
         taskId,
@@ -216,6 +236,8 @@ export async function executeTaskSwitch({
         refetch,
         setSwitchRetrying,
         onSuccess,
+        clockIn,
+        onAttendanceRequired,
       })
       return
     }
@@ -250,6 +272,8 @@ export function useTaskLifecycle({
   const [switchRetrying, setSwitchRetrying] = useState(false)
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
   const [clockInStartOpen, setClockInStartOpen] = useState(false)
+  // What the "Kommen und starten" sheet confirms: a plain start or a switch from the running task.
+  const [clockInForSwitch, setClockInForSwitch] = useState(false)
   const queryClient = useQueryClient()
 
   const openSwitchDialog = () => {
@@ -267,20 +291,52 @@ export function useTaskLifecycle({
       startTask,
       refetch,
       onOtherTaskRunning: openSwitchDialog,
-      onAttendanceRequired: () => setClockInStartOpen(true),
+      onAttendanceRequired: () => askClockIn(false),
     })
   }
 
-  // AUT-1492: one tap books "Kommen" and starts the task; attendance queries reload afterwards.
+  // Literal key (= hrKeys.all): importing @/api/hr would pull it into the startup bundle.
+  const reloadAttendance = () => void queryClient.invalidateQueries({ queryKey: ['hr'] })
+
+  const askClockIn = (forSwitch: boolean) => {
+    setClockInForSwitch(forSwitch)
+    setClockInStartOpen(true)
+  }
+
+  // AUT-1492: one tap books "Kommen" and starts (or switches to) the task; the sheet stays open on failure.
   const handleClockInStart = async () => {
+    if (clockInForSwitch) {
+      await executeTaskSwitch({
+        taskId,
+        reason: selectedSwitchReason,
+        switchTask,
+        startTask,
+        refetch,
+        cancelPendingSave,
+        setSwitchRetrying,
+        clockIn: true,
+        onSuccess: () => {
+          reloadAttendance()
+          setClockInStartOpen(false)
+          setSwitchDialogOpen(false)
+        },
+      })
+      return
+    }
     await executeTaskStart({
       taskId,
       startTask,
+      refetch,
       clockIn: true,
-      // Literal key (= hrKeys.all): importing @/api/hr would pull it into the startup bundle.
-      onStarted: () => void queryClient.invalidateQueries({ queryKey: ['hr'] }),
+      onStarted: () => {
+        reloadAttendance()
+        setClockInStartOpen(false)
+      },
+      onOtherTaskRunning: () => {
+        setClockInStartOpen(false)
+        openSwitchDialog()
+      },
     })
-    setClockInStartOpen(false)
   }
 
   const handleSwitchConfirm = async () => {
@@ -293,6 +349,10 @@ export function useTaskLifecycle({
       cancelPendingSave,
       setSwitchRetrying,
       onSuccess: () => setSwitchDialogOpen(false),
+      onAttendanceRequired: () => {
+        setSwitchDialogOpen(false)
+        askClockIn(true)
+      },
     })
   }
 
