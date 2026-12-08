@@ -147,6 +147,20 @@ test.describe('Legacy open items (AUT-630)', () => {
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          referenceDate: '2026-12-05',
+          totalOutstanding: '0.00',
+          totalOverdue: '0.00',
+          invoiceCount: 0,
+          nonEurInvoiceCount: 0,
+          buckets: [],
+        }),
+      }),
+    )
     for (const path of ['/api/me/sites', '/api/saved-views']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
