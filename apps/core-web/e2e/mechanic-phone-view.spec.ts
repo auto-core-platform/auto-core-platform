@@ -207,6 +207,32 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await testInfo.attach('mechanic-part-request-submitted-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
+  test('request a part: oversized quantity shows the error at the Menge field, sends nothing (AUT-1486)', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    let posted = false;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
+      posted = true;
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'PART_REQUEST_QTY_TOO_LARGE', message: 'Quantity must not exceed 999.', max: 999 }),
+      });
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.itemNo).fill('HANDSCHUH');
+    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.description).fill('Handschuhe');
+    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.quantity).fill('100000000');
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.requestPart.submit }).click();
+
+    const fieldError = page.locator('#part-qty-error');
+    await expect(fieldError).toHaveText(deWorkshop.mechanic.taskDetail.partRequest.validation.quantityMax);
+    await expect(page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.quantity)).toHaveAttribute('aria-invalid', 'true');
+    expect(posted).toBe(false);
+    await testInfo.attach('mechanic-part-request-qty-too-large-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   for (const viewport of [PHONE, { width: 768, height: 1024 }]) {
     test(`task detail ${viewport.width}px: Complete asks first, is 16px apart from Pause, sends nothing on cancel, no errors`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);

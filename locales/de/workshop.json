@@ -392,7 +392,9 @@
         "validation": {
           "itemNoRequired": "Teilenummer ist erforderlich.",
           "descriptionRequired": "Beschreibung ist erforderlich.",
-          "quantityMin": "Menge muss mindestens 0,01 sein."
+          "quantityMin": "Menge muss mindestens 0,01 sein.",
+          "quantityMax": "Menge zu groß (max. 999).",
+          "quantityDecimals": "Menge: max. 3 Nachkommastellen."
         },
         "toast": {
           "submitted": "Teileanfrage gesendet",

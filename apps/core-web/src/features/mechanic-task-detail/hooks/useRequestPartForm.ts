@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useRequestPart } from '@/api/mechanic'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { EMPTY_PART_REQUEST_FORM } from '../constants'
 import { validatePartRequest } from '../part-request'
 import type { PartRequestForm } from '../types'
@@ -13,10 +13,12 @@ export function useRequestPartForm(taskId: string) {
   const [requestPartOpen, setRequestPartOpen] = useState(false)
   const [partForm, setPartForm] = useState<PartRequestForm>(EMPTY_PART_REQUEST_FORM)
   const [partFormError, setPartFormError] = useState('')
+  const [partFormErrorField, setPartFormErrorField] = useState<'qty' | null>(null)
 
   const openRequestPart = () => {
     setPartForm(EMPTY_PART_REQUEST_FORM)
     setPartFormError('')
+    setPartFormErrorField(null)
     setRequestPartOpen(true)
   }
 
@@ -26,9 +28,11 @@ export function useRequestPartForm(taskId: string) {
       setPartFormError(
         t(`mechanic.taskDetail.partRequest.validation.${validationError}`),
       )
+      setPartFormErrorField(validationError.startsWith('quantity') ? 'qty' : null)
       return
     }
     setPartFormError('')
+    setPartFormErrorField(null)
     try {
       await requestPart.mutateAsync({
         taskId,
@@ -42,6 +46,11 @@ export function useRequestPartForm(taskId: string) {
       setPartForm(EMPTY_PART_REQUEST_FORM)
       setRequestPartOpen(false)
     } catch (error: unknown) {
+      if (getErrorCode(error) === 'PART_REQUEST_QTY_TOO_LARGE') {
+        setPartFormError(getErrorMessage(error, t('mechanic.taskDetail.partRequest.validation.quantityMax')))
+        setPartFormErrorField('qty')
+        return
+      }
       toast.error(
         getErrorMessage(error, t('mechanic.taskDetail.partRequest.toast.failed')),
       )
@@ -55,6 +64,7 @@ export function useRequestPartForm(taskId: string) {
     partForm,
     setPartForm,
     partFormError,
+    partFormErrorField,
     openRequestPart,
     handleRequestPartSubmit,
   }

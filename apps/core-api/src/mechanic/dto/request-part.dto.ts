@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopPartLineExecutionStatus } from '@prisma/client';
 import { IsNumber, IsString, Min } from 'class-validator';
+import { MAX_PART_REQUEST_QTY } from '../part-request-quantity.js';
 
 /**
  * Payload for the parts requisition endpoint.
@@ -21,8 +22,12 @@ export class RequestPartDto {
   @IsString()
   description!: string;
 
-  @ApiProperty({ description: 'Quantity requested', minimum: 0.01 })
-  @IsNumber()
+  @ApiProperty({
+    description: 'Quantity requested (max 3 decimal places)',
+    minimum: 0.01,
+    maximum: MAX_PART_REQUEST_QTY,
+  })
+  @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0.01)
   qty!: number;
 }

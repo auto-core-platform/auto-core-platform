@@ -499,6 +499,25 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body).not.toHaveProperty('lineTotal');
   });
 
+  it('POST /tasks/:taskId/parts rejects a huge quantity with 400 PART_REQUEST_QTY_TOO_LARGE, not 500', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: 'x', description: 'y', qty: 100000000 })
+      .expect(400);
+
+    expect(res.body.code).toBe('PART_REQUEST_QTY_TOO_LARGE');
+    expect(res.body.max).toBe(999);
+  });
+
+  it('POST /tasks/:taskId/parts rejects more than 3 decimal places with 400', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: 'x', description: 'y', qty: 1.2345 })
+      .expect(400);
+  });
+
   it('GET /queue lists a free-text part line with REQUESTED status', async () => {
     const createRes = await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)

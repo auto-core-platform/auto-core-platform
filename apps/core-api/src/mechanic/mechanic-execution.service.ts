@@ -1,3 +1,4 @@
+import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { lockReservationRows } from '../workshop/workshop-task.helpers.js';
 import { reserveNewPartLines } from '../workshop/workshop-line-reservation.helpers.js';
@@ -748,6 +749,7 @@ export class MechanicExecutionService {
     taskId: string,
     dto: RequestPartDto,
   ): Promise<RequestPartResponseDto> {
+    assertPartRequestQtyWithinLimit(dto.qty);
     const tenantId = await this.tenantContext.getTenantId();
 
     const task = await this.prisma.workshopTask.findFirst({

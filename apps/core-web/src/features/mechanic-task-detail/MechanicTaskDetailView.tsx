@@ -206,6 +206,7 @@ export function MechanicTaskDetailView({
         open={partRequest.requestPartOpen}
         partForm={partRequest.partForm}
         partFormError={partRequest.partFormError}
+        partFormErrorField={partRequest.partFormErrorField}
         pending={partRequest.requestPart.isPending}
         onOpenChange={partRequest.setRequestPartOpen}
         onFormChange={(updates) =>

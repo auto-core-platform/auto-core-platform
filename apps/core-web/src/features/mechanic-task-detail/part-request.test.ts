@@ -30,4 +30,17 @@ describe('validatePartRequest', () => {
   it('accepts a valid request and returns null', () => {
     expect(validatePartRequest({ itemNo: 'OIL-01', description: 'Oil filter', qty: '2' })).toBeNull()
   })
+
+  it('rejects a quantity above the cap', () => {
+    expect(validatePartRequest({ itemNo: 'OIL-01', description: 'Oil filter', qty: '100000000' })).toBe(
+      'quantityMax',
+    )
+    expect(validatePartRequest({ itemNo: 'OIL-01', description: 'Oil filter', qty: '999' })).toBeNull()
+  })
+
+  it('rejects more than three decimal places', () => {
+    expect(validatePartRequest({ itemNo: 'OIL-01', description: 'Oil filter', qty: '1.2345' })).toBe(
+      'quantityDecimals',
+    )
+  })
 })
