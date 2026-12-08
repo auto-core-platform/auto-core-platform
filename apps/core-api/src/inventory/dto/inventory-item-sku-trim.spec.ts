@@ -6,19 +6,11 @@ import { UpdateInventoryItemDto } from './update-inventory-item.dto.js';
 const body = { name: 'n', cost_price: 1, retail_price: 2 };
 
 describe('inventory item DTO SKU trimming (AUT-1461)', () => {
-  it('trims the SKU on create', () => {
-    const dto = plainToInstance(CreateInventoryItemDto, {
-      ...body,
-      sku: '  UIA-WS-01 ',
-    });
-    expect(dto.sku).toBe('UIA-WS-01');
-  });
-
-  it('trims the SKU on update', () => {
-    const dto = plainToInstance(UpdateInventoryItemDto, {
-      ...body,
-      sku: ' UIA-WS-01  ',
-    });
+  it.each([
+    ['create', CreateInventoryItemDto],
+    ['update', UpdateInventoryItemDto],
+  ] as const)('trims the SKU on %s', (_name, cls) => {
+    const dto = plainToInstance(cls, { ...body, sku: '  UIA-WS-01 ' });
     expect(dto.sku).toBe('UIA-WS-01');
   });
 

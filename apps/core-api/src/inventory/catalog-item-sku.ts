@@ -20,21 +20,34 @@ export function skuTakenError(sku: string): ConflictException {
   });
 }
 
-/** Tenant-scoped, case-insensitive lookup of another item with the same part number. */
+/** Prisma binds the value into ILIKE as is, so `%` and `_` would act as wildcards. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
+ * Tenant-scoped lookup of another item with the same part number. The ILIKE `contains` filter is
+ * only a candidate prefilter (wildcards escaped); the decision uses `skuKey`, the same normalisation
+ * as the unique index `upper(btrim(sku))`, so stored values with edge whitespace are caught too.
+ */
 export async function findSkuConflict(
   db: Pick<Prisma.TransactionClient, 'catalogItem'>,
   tenantId: string,
   sku: string,
   excludeItemId?: string,
 ): Promise<{ id: string } | null> {
-  return await db.catalogItem.findFirst({
+  const key = skuKey(sku);
+  const candidates = await db.catalogItem.findMany({
     where: {
       tenant_id: tenantId,
-      sku: { equals: sku, mode: 'insensitive' },
+      sku: { contains: escapeLike(key), mode: 'insensitive' },
       ...(excludeItemId ? { id: { not: excludeItemId } } : {}),
     },
-    select: { id: true },
+    select: { id: true, sku: true },
+    take: 100,
   });
+  const match = candidates.find((item) => skuKey(item.sku) === key);
+  return match ? { id: match.id } : null;
 }
 
 export function isUniqueViolation(error: unknown): boolean {
