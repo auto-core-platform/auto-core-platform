@@ -12,6 +12,7 @@ import type { usePatchLeaveBalance } from '@/api/hr'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
+import type { EmployeeMasterPatch } from '@/components/hr/employee-master-form'
 
 export const MIN_LEAVE_MINUTES = 0
 
@@ -320,6 +321,16 @@ export function useEmployeeTableActions({
     setSelectedEmployee,
   ])
 
+  const handleSaveMaster = React.useCallback(
+    async (patch: EmployeeMasterPatch) => {
+      if (!selectedEmployee || !hasHrEditAccess) return
+      const id = selectedEmployee.id
+      await runUpdate(id, patch, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+      setSelectedEmployee((current) => (current?.id === id ? { ...current, ...patch } : current))
+    },
+    [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
+  )
+
   const [accountError, setAccountError] = React.useState<string | null>(null)
   const selectedId = selectedEmployee?.id
   React.useEffect(() => {
@@ -355,5 +366,6 @@ export function useEmployeeTableActions({
     handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    handleSaveMaster,
   }
 }
