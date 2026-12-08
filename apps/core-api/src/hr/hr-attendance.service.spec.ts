@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -641,7 +642,6 @@ describe('HrAttendanceService', () => {
         day: '2026-12-05',
       });
 
-      expect(identity.assertOwnerAdmin).toHaveBeenCalled();
       expect(prisma.attendanceEvent.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -656,6 +656,22 @@ describe('HrAttendanceService', () => {
       );
       expect(result.workMinutes).toBe(550);
       expect(result.pauseMinutes).toBe(30);
+    });
+  });
+
+  describe('getAttendanceSummary access', () => {
+    it('rejects non-managers before querying any events', async () => {
+      identity.assertOwnerAdmin.mockImplementation(() => {
+        throw new ForbiddenException('managers only');
+      });
+
+      await expect(
+        service.getAttendanceSummary({
+          employeeId: 'emp-1',
+          day: '2026-12-05',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
     });
   });
 

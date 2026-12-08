@@ -25,9 +25,9 @@ function useNow(active: boolean): number {
 
 function SummaryTile({ label, minutes, testId }: { label: string; minutes: number; testId: string }) {
   return (
-    <div className='rounded-md border bg-background px-3 py-2' data-testid={testId}>
+    <div className='rounded-md border bg-background px-2 py-2 sm:px-3' data-testid={testId}>
       <dt className='text-xs text-muted-foreground'>{label}</dt>
-      <dd className='font-mono text-lg font-semibold tabular-nums'>{formatDayMinutes(minutes)}</dd>
+      <dd className='font-mono text-base font-semibold tabular-nums sm:text-lg'>{formatDayMinutes(minutes)}</dd>
     </div>
   )
 }
@@ -50,7 +50,7 @@ export function AttendanceDaySummary({ summary, timezone, t }: AttendanceDaySumm
 
   return (
     <div className='space-y-2' data-testid='attendance-day-summary' role='group' aria-label={t('clock.summary.title')}>
-      <dl className='grid grid-cols-1 gap-2 min-[400px]:grid-cols-3'>
+      <dl className='grid grid-cols-3 gap-2'>
         <SummaryTile label={t('clock.summary.work')} minutes={summary.workMinutes} testId='summary-work' />
         <SummaryTile label={t('clock.summary.pause')} minutes={summary.pauseMinutes} testId='summary-pause' />
         <SummaryTile label={t('clock.summary.doctor')} minutes={summary.doctorMinutes} testId='summary-doctor' />

@@ -10,6 +10,12 @@ import { workshopKeys } from './workshop'
 
 const HR_API = '/api/hr'
 
+/** While an employee is clocked in the server totals keep growing, so the day summary is refetched. */
+const RUNNING_REFETCH_MS = 30_000
+function refetchWhileRunning(query: { state: { data?: { summary?: { runningSince?: string | null } } } }) {
+  return query.state.data?.summary?.runningSince ? RUNNING_REFETCH_MS : false
+}
+
 export type HrMeResponse = components['schemas']['HrMeResponseDto']
 export type HrClockResponse = components['schemas']['ClockResponseDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
@@ -126,6 +132,7 @@ export function useHrMeClock() {
       const response = await fetchWithAuth(`${HR_API}/me/clock`)
       return parseHrResponse<HrClockResponse>(response)
     },
+    refetchInterval: refetchWhileRunning,
   })
 }
 
@@ -141,6 +148,7 @@ export function useHrEmployeeClock(employeeId: string | null) {
       return parseHrResponse<HrClockResponse>(response)
     },
     enabled: Boolean(employeeId),
+    refetchInterval: refetchWhileRunning,
   })
 }
 
@@ -167,6 +175,7 @@ export function useHrAttendanceSummary(day: string, employeeId: string) {
       return parseHrResponse<AttendanceDaySummary>(response)
     },
     enabled: Boolean(day && employeeId),
+    refetchInterval: (query) => (query.state.data?.runningSince ? RUNNING_REFETCH_MS : false),
   })
 }
 
