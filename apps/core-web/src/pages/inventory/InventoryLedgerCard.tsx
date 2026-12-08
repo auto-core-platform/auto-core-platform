@@ -241,14 +241,13 @@ function InventoryLedgerTable({
             <TableHead className="text-right">{t('ledger.columns.value')}</TableHead>
             <TableHead className="max-w-20 whitespace-normal text-right">{t('ledger.columns.balanceAfter')}</TableHead>
             <TableHead>{t('ledger.columns.reason')}</TableHead>
-            <TableHead>{t('ledger.columns.by')}</TableHead>
             {showActions ? <TableHead className="text-right">{t('ledger.columns.actions')}</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
           {emptyOrStatusMessage ? (
             <TableRow>
-              <TableCell colSpan={showActions ? 11 : 10} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={showActions ? 10 : 9} className="py-6 text-center text-muted-foreground">
                 {emptyOrStatusMessage}
               </TableCell>
             </TableRow>
@@ -258,7 +257,12 @@ function InventoryLedgerTable({
               const reversible = canReverseTransaction(transaction, canManage, itemId)
               return (
                 <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
-                  <TableCell>{formatDateTime(transaction.createdAt)}</TableCell>
+                  <TableCell className="max-w-28 whitespace-normal break-words">
+                    <div>{formatDateTime(transaction.createdAt)}</div>
+                    <div className="text-xs text-muted-foreground" data-testid="ledger-author">
+                      {t('ledger.columns.by')}: {transaction.created_by_name ?? t('ledger.systemUser')}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span>{formatInventoryTransactionType(transaction.type)}</span>
@@ -279,9 +283,6 @@ function InventoryLedgerTable({
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatBalanceAfter(transaction, emDash)}</TableCell>
                   <TableCell className="max-w-40 whitespace-normal break-words">{formatReasonCell(transaction, emDash)}</TableCell>
-                  <TableCell className="max-w-28 whitespace-normal break-words">
-                    {transaction.created_by_name ?? t('ledger.systemUser')}
-                  </TableCell>
                   {showActions ? (
                     <TableCell className="text-right">
                       {reversible ? (
