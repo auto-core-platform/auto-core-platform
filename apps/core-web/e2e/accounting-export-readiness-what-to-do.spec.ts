@@ -9,7 +9,7 @@ import {
 const MARGIN_TEXT =
   'Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).';
 const HINT_NAME = /^Was tun\? Hinweis zum Grund Nicht unterstützter Steuermodus/;
-const SETTINGS_HREF = '/settings/finance?subtab=accounting-export';
+const SETTINGS_HREF = '/settings/finance?subtab=accounting-export&legalEntityId=legal-entity-de';
 
 const BLOCKED = makeReadiness([
   makeReadinessDocument('inv-margin', 'RE-2026-0001', ['UNSUPPORTED_EXPORT_TAX_MODE']),
@@ -43,7 +43,7 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
 
     await page.keyboard.press('Escape');
     await row.getByRole('link', { name: 'Exportprofil öffnen' }).click();
-    await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export/);
+    await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export&legalEntityId=legal-entity-de/);
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
   });

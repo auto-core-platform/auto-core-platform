@@ -10,7 +10,7 @@ import { BlockerActionLink, useWhatToDoTexts } from './accounting-export-readine
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
 /** Columns of the readiness table: document, type, date, site, status and the blocker reasons. */
-export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocument>[] {
+export function useReadinessColumns(legalEntityId: string): ColumnDef<AccountingExportReadinessDocument>[] {
   const { t } = useTranslation('finance')
   const missing = t('placeholders.missing', { ns: 'common' })
   const whatToDo = useWhatToDoTexts()
@@ -100,13 +100,13 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
                     <p className="whitespace-normal">{whatToDo[blocker.code]}</p>
                   </details>
                   </div>
-                  <BlockerActionLink code={blocker.code} documentHref={row.original.href} />
+                  <BlockerActionLink code={blocker.code} documentHref={row.original.href} legalEntityId={legalEntityId} />
                 </li>
               ))}
             </ul>
           ),
       },
     ],
-    [t, missing, whatToDo],
+    [t, missing, whatToDo, legalEntityId],
   )
 }

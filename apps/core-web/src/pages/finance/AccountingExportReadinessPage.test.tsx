@@ -523,8 +523,8 @@ describe('AccountingExportReadinessPage', () => {
     }
 
     it.each([
-      ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export'],
-      ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export'],
+      ['UNSUPPORTED_EXPORT_TAX_MODE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
+      ['ACCOUNTING_MAPPING_INCOMPLETE', 'actionSettings', '/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'],
       ['MISSING_OWNERSHIP_EVIDENCE', 'actionDocument', 'Invoice detail page'],
       ['CANCELLED_DOCUMENT', null, null],
     ] as const)('WHEN %s is blocked THEN the row says what to do and links as expected', async (code, action, landing) => {
@@ -540,6 +540,24 @@ describe('AccountingExportReadinessPage', () => {
       }
       fireEvent.click(screen.getByRole('link', { name: deFinance.accountingExportReadiness[action] }))
       expect(await screen.findByText(landing)).toBeInTheDocument()
+    })
+
+    it('WHEN a second legal entity is selected THEN the profile link opens that entity', async () => {
+      asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+        data: [berlin, { ...berlin, id: 'le-second', name: 'Zweite GmbH' }],
+        isLoading: false,
+      })
+      mockReadiness({
+        data: { ...readinessResponse, data: [blockedDoc('tax', 'UNSUPPORTED_EXPORT_TAX_MODE')] },
+      })
+      renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-second`)
+
+      fireEvent.click(
+        screen.getByRole('link', { name: deFinance.accountingExportReadiness.actionSettings }),
+      )
+      expect(
+        await screen.findByText('/settings/finance?subtab=accounting-export&legalEntityId=le-second'),
+      ).toBeInTheDocument()
     })
 
     it('WHEN the hint next to a chip is activated THEN its text opens', () => {

@@ -17,7 +17,8 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   INACTIVE_SITE_BLOCKED: 'document',
 }
 
-const SETTINGS_HREF = `${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`
+const settingsHref = (legalEntityId: string) =>
+  `${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(legalEntityId)}`
 
 /** "What to do?" text per blocker code (literal keys, so the i18n check sees every one). */
 export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> {
@@ -38,16 +39,18 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
 export function BlockerActionLink({
   code,
   documentHref,
+  legalEntityId,
 }: {
   code: AccountingExportBlockerCode
   documentHref: string
+  legalEntityId: string
 }) {
   const { t } = useTranslation('finance')
   const target = BLOCKER_TARGETS[code]
   if (target === 'none') return null
   return (
     <Link
-      to={target === 'settings' ? SETTINGS_HREF : documentHref}
+      to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}
       onClick={(event) => event.stopPropagation()}
       className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0"
     >
