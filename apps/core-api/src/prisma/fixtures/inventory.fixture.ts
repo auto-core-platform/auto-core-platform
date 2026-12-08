@@ -56,6 +56,32 @@ export async function seedInventory(
 
   const locations = [showroom, tireHotel, storage];
 
+  // Only bins and staging totes may hold stock, so each warehouse gets one default bin
+  // and all demo stock is booked there (AUT-1286).
+  const upsertDefaultBin = (warehouse: (typeof locations)[number]) =>
+    prisma.storageLocation.upsert({
+      where: {
+        tenant_id_site_id_code: {
+          tenant_id: tenantId,
+          site_id: warehouse.site_id,
+          code: `${warehouse.code}-BIN-01`,
+        },
+      },
+      update: { name: 'Default bin', parent_id: warehouse.id },
+      create: {
+        tenant_id: tenantId,
+        site_id: warehouse.site_id,
+        name: 'Default bin',
+        code: `${warehouse.code}-BIN-01`,
+        type: LocationType.bin,
+        parent_id: warehouse.id,
+      },
+    });
+  const [showroomBin, tireHotelBin, storageBin] = await Promise.all(
+    locations.map(upsertDefaultBin),
+  );
+  const stockBins = [showroomBin, tireHotelBin, storageBin];
+
   console.log('Seeding fixed staging totes...');
   const stagingToteSummary = await seedFixedStagingTotes(prisma, {
     parentLocationId: storage.id,
@@ -191,7 +217,7 @@ export async function seedInventory(
   // Part C initial stock (Vienna showroom)
   initialStockEntries.push({
     itemId: partC.id,
-    locationId: showroom.id,
+    locationId: showroomBin.id,
     siteId: mainSiteId,
     quantity: 25,
     costBasis: Number(partC.cost_price),
@@ -203,7 +229,7 @@ export async function seedInventory(
     if (index % 10 < 7) {
       const quantity = (index % 50) + 1;
       const reserved = index % 5;
-      const location = locations[index % locations.length];
+      const location = stockBins[index % stockBins.length];
 
       initialStockEntries.push({
         itemId: part.id,

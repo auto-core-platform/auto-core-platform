@@ -84,6 +84,36 @@ describe('seedInventory', () => {
     expect(mockPrisma.inventoryStock.createMany).toHaveBeenCalledTimes(1);
   });
 
+  it('books all demo stock on bins, never on warehouses', async () => {
+    const mockPrisma: any = createMockPrisma();
+
+    const result = await seedInventory(
+      mockPrisma,
+      foundation,
+      finance,
+      brands as any,
+    );
+
+    const warehouseIds = new Set(result.locations.map((l) => l.id));
+    const binIds = new Set(
+      mockPrisma.storageLocation.upsert.mock.calls
+        .map((call: any) => call[0].create)
+        .filter((create: any) => create.type === 'bin')
+        .map((create: any) => `loc-${create.code}`),
+    );
+    expect(binIds.size).toBe(3);
+
+    const stock =
+      mockPrisma.inventoryStock.createMany.mock.calls[0][0].data;
+    const ledger =
+      mockPrisma.inventoryTransaction.createMany.mock.calls[0][0].data;
+    expect(stock.length).toBeGreaterThan(0);
+    for (const row of [...stock, ...ledger]) {
+      expect(warehouseIds.has(row.location_id)).toBe(false);
+      expect(binIds.has(row.location_id)).toBe(true);
+    }
+  });
+
   it('produces completely deterministic catalog items and stock across multiple seed runs', async () => {
     const run1Prisma: any = createMockPrisma();
     const run2Prisma: any = createMockPrisma();
