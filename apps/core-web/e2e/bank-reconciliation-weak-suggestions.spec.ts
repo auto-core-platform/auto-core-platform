@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
-import { bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
+import { bankTransaction, mockBankReconciliationApis, watchErrors } from './pom/bank-reconciliation-mocks'
 
 const TX = bankTransaction({
   id: 'tx-weak-1',
@@ -19,27 +19,6 @@ const WEAK_SUGGESTION = {
   unallocatedTransferAmount: '0.00',
   score: 5,
   reasons: [{ code: 'NAME_SIMILAR', value: 'Andrea Steiner' }],
-}
-
-// UI smoke runs without a backend, so unmocked app-shell endpoints answer 502. Only the
-// bank reconciliation API, uncaught page errors and app console errors count here.
-function watchErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
-      errors.push(message.text())
-    }
-  })
-  page.on('requestfailed', (request) => {
-    if (request.url().includes('/api/bank-reconciliation')) errors.push(`failed ${request.url()}`)
-  })
-  page.on('response', (response) => {
-    if (response.url().includes('/api/bank-reconciliation') && response.status() >= 400) {
-      errors.push(`${response.status()} ${response.url()}`)
-    }
-  })
-  return errors
 }
 
 test.describe('Bank reconciliation weak suggestions (AUT-1316)', () => {
