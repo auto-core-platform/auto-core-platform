@@ -156,9 +156,9 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       .get('/api/custom-fields/definitions?entity=CUSTOMER')
       .set(auth(salesToken))
       .expect(200);
-    expect(listRes.body.some((d: { key: string }) => d.key === 'flottennummer')).toBe(
-      true,
-    );
+    expect(
+      listRes.body.some((d: { key: string }) => d.key === 'flottennummer'),
+    ).toBe(true);
 
     const audit = await prismaA.auditLog.findFirst({
       where: {
@@ -415,9 +415,8 @@ describe('Custom fields (AUT-1043 e2e)', () => {
       data: { custom_fields_enabled: true },
     });
     const mcpRead = app.get(McpOrderHistoryReadService);
-    const { TenantContextStorage } = await import(
-      '../src/common/services/tenant-context.storage.js'
-    );
+    const { TenantContextStorage } =
+      await import('../src/common/services/tenant-context.storage.js');
     const mcpCustomer = await TenantContextStorage.run(async () => {
       TenantContextStorage.setUser({
         userId: `e2e-user-${tenantAId}`,
@@ -482,9 +481,8 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     expect(JSON.stringify(detailRes.body)).not.toContain('RESERVED-SECRET');
 
     const mcpRead = app.get(McpOrderHistoryReadService);
-    const { TenantContextStorage } = await import(
-      '../src/common/services/tenant-context.storage.js'
-    );
+    const { TenantContextStorage } =
+      await import('../src/common/services/tenant-context.storage.js');
     const mcpCustomer = await TenantContextStorage.run(async () => {
       TenantContextStorage.setUser({
         userId: `e2e-user-${tenantAId}`,
@@ -501,6 +499,150 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     await prismaA.vehicle.updateMany({
       where: { id: vehicleId, tenant_id: tenantAId },
       data: { reserved_for_customer_id: null },
+    });
+  });
+
+  describe('AUT-1476: custom_fields updates are serialised per row', () => {
+    // Inserted directly: Scenario 7 already filled the per-entity limit.
+    const addDefinition = (
+      entity: 'CUSTOMER' | 'VEHICLE',
+      key: string,
+      label: string,
+    ) =>
+      prismaA.customFieldDefinition.create({
+        data: {
+          tenant_id: tenantAId,
+          entity,
+          key,
+          label,
+          type: 'TEXT',
+          purpose: 'Werkstattsteuerung',
+          sort_order: 500,
+        },
+      });
+
+    beforeAll(async () => {
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+      await addDefinition('CUSTOMER', 'kostenstelle', 'Kostenstelle');
+      await addDefinition('CUSTOMER', 'ansprechzeit', 'Ansprechzeit');
+      await addDefinition('VEHICLE', 'tankkarte', 'Tankkarte');
+    });
+
+    it('WHEN two PATCH requests set different custom fields on one customer THEN both values are kept', async () => {
+      const customer = await prismaA.customer.create({
+        data: {
+          tenant_id: tenantAId,
+          first_name: 'Parallel',
+          last_name: 'Kunde',
+          type: 'PRIVATE',
+        },
+      });
+      const patch = (custom_fields: Record<string, string>) =>
+        request(app.getHttpServer())
+          .patch(`/api/customers/${customer.id}`)
+          .set(auth(salesToken))
+          .send({ custom_fields });
+
+      const [a, b] = await Promise.all([
+        patch({ kostenstelle: 'K-1' }),
+        patch({ ansprechzeit: 'morgens' }),
+      ]);
+
+      expect([a.status, b.status]).toEqual([200, 200]);
+      const stored = await prismaA.customer.findFirstOrThrow({
+        where: { id: customer.id },
+        select: { custom_fields: true },
+      });
+      expect(stored.custom_fields).toEqual({
+        kostenstelle: 'K-1',
+        ansprechzeit: 'morgens',
+      });
+    });
+
+    it('WHEN two PATCH requests set different custom fields on one vehicle THEN both values are kept', async () => {
+      const vehicle = await prismaA.vehicle.create({
+        data: {
+          tenant_id: tenantAId,
+          make: 'VW',
+          model: 'Polo',
+          year: 2021,
+          plate: 'W-1476PV',
+        },
+      });
+      const patch = (custom_fields: Record<string, string>) =>
+        request(app.getHttpServer())
+          .patch(`/api/vehicles/${vehicle.id}`)
+          .set(auth(salesToken))
+          .send({ custom_fields });
+
+      const [a, b] = await Promise.all([
+        patch({ stellplatz: 'C7' }),
+        patch({ tankkarte: 'TK-9' }),
+      ]);
+
+      expect([a.status, b.status]).toEqual([200, 200]);
+      const stored = await prismaA.vehicle.findFirstOrThrow({
+        where: { id: vehicle.id },
+        select: { custom_fields: true },
+      });
+      expect(stored.custom_fields).toEqual({
+        stellplatz: 'C7',
+        tankkarte: 'TK-9',
+      });
+    });
+
+    it('WHEN a custom_fields PATCH runs parallel to erase THEN no value stored before the erasure survives', async () => {
+      const customer = await prismaA.customer.create({
+        data: {
+          tenant_id: tenantAId,
+          first_name: 'Erase',
+          last_name: 'Race',
+          type: 'PRIVATE',
+          custom_fields: { kostenstelle: 'ALT' },
+        },
+      });
+      const vehicle = await prismaA.vehicle.create({
+        data: {
+          tenant_id: tenantAId,
+          customer_id: customer.id,
+          make: 'VW',
+          model: 'Up',
+          year: 2020,
+          plate: 'W-1476ER',
+          custom_fields: { tankkarte: 'ALT' },
+        },
+      });
+
+      const [patchCustomer, patchVehicle, erase] = await Promise.all([
+        request(app.getHttpServer())
+          .patch(`/api/customers/${customer.id}`)
+          .set(auth(salesToken))
+          .send({ custom_fields: { ansprechzeit: 'neu' } }),
+        request(app.getHttpServer())
+          .patch(`/api/vehicles/${vehicle.id}`)
+          .set(auth(salesToken))
+          .send({ custom_fields: { stellplatz: 'neu' } }),
+        request(app.getHttpServer())
+          .post(`/api/customers/${customer.id}/erase`)
+          .set(auth(adminToken)),
+      ]);
+
+      expect(patchCustomer.status).toBe(200);
+      expect(patchVehicle.status).toBe(200);
+      expect(erase.status).toBeLessThan(300);
+      const customerAfter = await prismaA.customer.findFirstOrThrow({
+        where: { id: customer.id },
+        select: { custom_fields: true },
+      });
+      const vehicleAfter = await prismaA.vehicle.findFirstOrThrow({
+        where: { id: vehicle.id },
+        select: { custom_fields: true },
+      });
+      expect(customerAfter.custom_fields).not.toHaveProperty('kostenstelle');
+      expect(vehicleAfter.custom_fields).not.toHaveProperty('tankkarte');
     });
   });
 
