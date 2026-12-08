@@ -179,6 +179,7 @@
   "EXPORT_EMPTY_PERIOD": "Für den gewählten Zeitraum liegen keine Buchungszeilen vor.",
   "EXPORT_IDEMPOTENCY_CONFLICT": "Dieser Export wurde bereits mit anderen Daten angefordert. Bitte laden Sie die Seite neu.",
   "EXPORT_INVALID_RANGE": "Ungültiger Export-Datumsbereich.",
+  "EXPORT_PROFILE_COUNTRY_MISMATCH": "Das Exportprofil passt nicht zum Land des Rechtsträgers.",
   "EXPORT_OVERLAP_NOT_ACKNOWLEDGED": "Überlappende Exportläufe erfordern eine Bestätigung.",
   "EXPORT_PERIOD_NOT_CLOSED": "Der Exportzeitraum ist nicht abgeschlossen.",
   "EXPORT_PREVIEW_STALE": "Die Buchhaltungsprofilversion hat sich während der Erstellung geändert.",

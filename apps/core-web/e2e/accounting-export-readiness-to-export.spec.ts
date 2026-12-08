@@ -34,6 +34,10 @@ async function json(page: Page, path: string | RegExp, body: unknown, status = 2
 
 async function installMocks(page: Page, options: { exportableCount: number; canGenerate: boolean; previewStatus?: number }) {
   const errors: string[] = [];
+  const previewRequests = { count: 0 };
+  page.on('request', (request) => {
+    if (request.url().includes('/api/finance/accounting-exports/preview')) previewRequests.count += 1;
+  });
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
@@ -64,14 +68,14 @@ async function installMocks(page: Page, options: { exportableCount: number; canG
       : createMockAccountingExportPreview({ legalEntityId: ENTITY.id, dateFrom: DATE_FROM, dateTo: DATE_TO }),
     options.previewStatus ?? 200,
   );
-  return errors;
+  return { errors, previewRequests };
 }
 
 const READINESS_URL = `/finance/accounting-export-readiness?legalEntityId=${ENTITY.id}&dateFrom=${DATE_FROM}&dateTo=${DATE_TO}`;
 
 test.describe('Readiness to export and back (AUT-1298)', () => {
   test('Export erstellen opens the export with entity, period and preview, and a link leads back', async ({ page }, testInfo) => {
-    const errors = await installMocks(page, { exportableCount: 1, canGenerate: true });
+    const { errors, previewRequests } = await installMocks(page, { exportableCount: 1, canGenerate: true });
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(READINESS_URL);
 
@@ -80,13 +84,25 @@ test.describe('Readiness to export and back (AUT-1298)', () => {
     await expect(page.locator('#export-date-from')).toHaveValue('01.12.2026');
     await expect(page.locator('#export-date-to')).toHaveValue('31.12.2026');
     await expect(page.getByText('8400')).toBeVisible();
+    expect(previewRequests.count, 'preview requested').toBeGreaterThanOrEqual(1);
     await testInfo.attach('readiness-to-export-prefilled-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
 
     await page.getByRole('link', { name: 'Exportbereitschaft für diesen Zeitraum' }).click();
-    await expect(page).toHaveURL(new RegExp(`dateFrom=${DATE_FROM}.*dateTo=${DATE_TO}|dateTo=${DATE_TO}.*dateFrom=${DATE_FROM}`));
+    await expect(page).toHaveURL(/accounting-export-readiness/);
+    const backUrl = new URL(page.url());
+    expect(backUrl.searchParams.get('legalEntityId')).toBe(ENTITY.id);
+    expect(backUrl.searchParams.get('dateFrom')).toBe(DATE_FROM);
+    expect(backUrl.searchParams.get('dateTo')).toBe(DATE_TO);
+    await expect(page.getByRole('combobox', { name: 'Rechtsträger' })).toContainText('Werkstatt GmbH');
+    await expect(page.getByLabel('Von')).toHaveValue('01.12.2026');
+    await expect(page.getByLabel('Bis')).toHaveValue('31.12.2026');
+    await testInfo.attach('readiness-back-from-export-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     expect(errors, 'console errors').toEqual([]);
   });
 
@@ -105,11 +121,13 @@ test.describe('Readiness to export and back (AUT-1298)', () => {
   });
 
   test('a forbidden preview shows the scope message instead of totals', async ({ page }, testInfo) => {
-    await installMocks(page, { exportableCount: 1, canGenerate: true, previewStatus: 403 });
+    const { previewRequests } = await installMocks(page, { exportableCount: 1, canGenerate: true, previewStatus: 403 });
     await page.goto(READINESS_URL);
 
     await page.getByRole('link', { name: 'Export erstellen' }).click();
 
+    await expect(page.getByText('Der Exportumfang ist für Ihr Konto unvollständig', { exact: false }).first()).toBeVisible();
+    expect(previewRequests.count, 'preview requested').toBeGreaterThanOrEqual(1);
     await expect(page.getByText('8400')).toHaveCount(0);
     await expect(page.locator('#export-date-from')).toHaveValue('01.12.2026');
     await testInfo.attach('readiness-to-export-forbidden-de', {

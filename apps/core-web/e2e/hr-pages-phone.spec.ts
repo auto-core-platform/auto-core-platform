@@ -221,6 +221,55 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     })
   })
 
+  test('AUT-1280: WHEN own leave is listed THEN "Mein Urlaub" shows no employee id at 1280px and 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
+      route.fulfill(
+        json({
+          year: 2026,
+          allowanceMinutes: 12875,
+          carryoverMinutes: 0,
+          remainingMinutes: 12875,
+          bookings: [
+            {
+              id: 'leave-1',
+              employeeId: EMPLOYEE_ID,
+              employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC' },
+              startOn: '2026-12-14',
+              endOn: '2026-12-18',
+              status: 'BOOKED',
+              minutesCharged: 2550,
+              note: null,
+              createdAt: '2026-08-01T00:00:00.000Z',
+              updatedAt: '2026-08-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    )
+    const problems = watchForErrors(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+    const row = page.locator('[data-row-id="leave-1"]')
+    await expect(row).toBeVisible()
+    await expect(page.getByText(EMPLOYEE_ID)).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: /Mitarbeiter/ })).toHaveCount(0)
+    await testInfo.attach('hr-leave-own-no-employee-id-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(row).toBeVisible()
+    await expect(page.getByText(EMPLOYEE_ID)).toHaveCount(0)
+    await expect(row).toContainText('2026')
+    await testInfo.attach('hr-leave-own-no-employee-id-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems, 'console, page and request errors').toEqual([])
+  })
+
   test('AUT-708: WHEN Cmd+K cancels a leave booking THEN the registry confirm opens at 1280px and 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockHr(page)

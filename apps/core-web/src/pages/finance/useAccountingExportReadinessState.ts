@@ -37,7 +37,10 @@ const initialPeriod = (scope: AccountingExportScope) =>
 const pickLegalEntityId = (
   selectedId: string,
   entities: readonly { id: string; is_active: boolean }[],
-) => selectedId || entities.find((entity) => entity.is_active)?.id || entities[0]?.id || ''
+) => {
+  if (entities.some((entity) => entity.id === selectedId)) return selectedId
+  return entities.find((entity) => entity.is_active)?.id || entities[0]?.id || ''
+}
 
 const toSortDirection = (value: string | undefined) => (value === 'desc' || value === 'asc' ? value : undefined)
 
