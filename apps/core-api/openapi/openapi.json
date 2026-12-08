@@ -7021,6 +7021,16 @@
               "default": 50,
               "type": "number"
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7060,6 +7070,16 @@
             "description": "Only items past their due date",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Document number (prefix) or customer name (first name, last name or company)",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
             }
           }
         ],
@@ -31746,6 +31766,11 @@
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
           },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
+          },
           "rounding_amount": {
             "type": "string",
             "example": "0.01",
@@ -31979,6 +32004,11 @@
             "type": "string",
             "example": "70.00",
             "description": "Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices)."
+          },
+          "customer_credit_amount": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Customer credit: amount paid beyond gross minus finalized credit notes, to be refunded or offset outside ACP (omitted on drafts and cancelled invoices)."
           },
           "rounding_amount": {
             "type": "string",
@@ -35015,6 +35045,11 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
             }
+          },
+          "customerCredit": {
+            "type": "string",
+            "example": "161.40",
+            "description": "Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites."
           }
         },
         "required": [
@@ -35987,6 +36022,41 @@
           "reasons"
         ]
       },
+      "BankReferencedInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CREDITED",
+              "CANCELLED",
+              "OTHER_ENTITY",
+              "FOREIGN_CURRENCY",
+              "PAYMENT_PENDING"
+            ]
+          },
+          "creditNoteNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "reason",
+          "creditNoteNumbers"
+        ]
+      },
       "BankSuggestionsDto": {
         "type": "object",
         "properties": {
@@ -35995,10 +36065,17 @@
             "items": {
               "$ref": "#/components/schemas/BankSuggestionDto"
             }
+          },
+          "referencedInvoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankReferencedInvoiceDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "referencedInvoices"
         ]
       },
       "BankCandidateDto": {

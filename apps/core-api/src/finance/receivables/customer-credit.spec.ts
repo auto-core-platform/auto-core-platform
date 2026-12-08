@@ -1,0 +1,92 @@
+import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import { sumCustomerCredit } from './customer-credit.js';
+
+const dec = (value: string) => new Prisma.Decimal(value);
+
+function prismaWith(opts: {
+  paid?: { invoice_id: string; _sum: { amount: Prisma.Decimal } }[];
+  credited?: {
+    original_invoice_id: string;
+    _sum: { total_gross: Prisma.Decimal };
+  }[];
+  invoices?: { id: string; total_gross: Prisma.Decimal }[];
+}) {
+  const mocks = {
+    paymentGroupBy: jest.fn().mockResolvedValue(opts.paid ?? []),
+    creditGroupBy: jest.fn().mockResolvedValue(opts.credited ?? []),
+    invoiceFindMany: jest.fn().mockResolvedValue(opts.invoices ?? []),
+  };
+  const prisma = {
+    payment: { groupBy: mocks.paymentGroupBy },
+    creditNote: { groupBy: mocks.creditGroupBy },
+    invoice: { findMany: mocks.invoiceFindMany },
+  } as unknown as PrismaService;
+  return { prisma, ...mocks };
+}
+
+describe('sumCustomerCredit', () => {
+  it('sums overpayment after credit notes and ignores underpaid invoices', async () => {
+    const { prisma } = prismaWith({
+      paid: [
+        { invoice_id: 'a', _sum: { amount: dec('161.40') } },
+        { invoice_id: 'b', _sum: { amount: dec('40.00') } },
+      ],
+      credited: [
+        { original_invoice_id: 'a', _sum: { total_gross: dec('161.40') } },
+      ],
+      invoices: [
+        { id: 'a', total_gross: dec('161.40') },
+        { id: 'b', total_gross: dec('100.00') },
+      ],
+    });
+    await expect(sumCustomerCredit(prisma, 't1', 'c1', ['s1'])).resolves.toBe(
+      '161.40',
+    );
+  });
+
+  it('returns 0.00 without sites or payments and credit notes, without reading invoices', async () => {
+    const { prisma, invoiceFindMany, paymentGroupBy } = prismaWith({});
+    await expect(sumCustomerCredit(prisma, 't1', 'c1', [])).resolves.toBe(
+      '0.00',
+    );
+    expect(paymentGroupBy).not.toHaveBeenCalled();
+    await expect(sumCustomerCredit(prisma, 't1', 'c1', ['s1'])).resolves.toBe(
+      '0.00',
+    );
+    expect(invoiceFindMany).not.toHaveBeenCalled();
+  });
+
+  it('scopes every read to tenant, customer and the given sites', async () => {
+    const { prisma, paymentGroupBy, creditGroupBy, invoiceFindMany } =
+      prismaWith({
+        paid: [{ invoice_id: 'a', _sum: { amount: dec('1.00') } }],
+        invoices: [{ id: 'a', total_gross: dec('1.00') }],
+      });
+    await sumCustomerCredit(prisma, 'tenant-x', 'cust-y', ['site-a']);
+    const scope = expect.objectContaining({
+      tenant_id: 'tenant-x',
+      customer_id: 'cust-y',
+      site_id: { in: ['site-a'] },
+    });
+    expect(paymentGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-x',
+          invoice: scope,
+        }),
+      }),
+    );
+    expect(creditGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-x',
+          original_invoice: scope,
+        }),
+      }),
+    );
+    expect(invoiceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: scope }),
+    );
+  });
+});

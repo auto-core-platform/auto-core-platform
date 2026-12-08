@@ -811,6 +811,114 @@ describe('Bank reconciliation matching (e2e)', () => {
     await confirm(transfer.id, foreign.id).expect(404);
   });
 
+  describe('referenced invoices that cannot be allocated (AUT-1317)', () => {
+    it('names a credited invoice with its credit note', async () => {
+      const credited = await fixture.invoice('RE-2026-7001', 100);
+      await prisma.creditNote.create({
+        data: {
+          ...fixture.ownership,
+          site_id: fixture.site.id,
+          original_invoice_id: credited.id,
+          status: 'FINALIZED',
+          credit_number: 'CN-2026-7001',
+          date: fixture.date,
+          reason: 'Fixture',
+          total_net: 100,
+          total_tax: '0.00',
+          total_gross: 100,
+        },
+      });
+      const open = await fixture.invoice('RE-2026-7002', 50);
+      const transfer = await fixture.transfer(
+        'RE-2026-7001 RE-2026-7002 RE-2026-7003',
+        400,
+      );
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([
+        {
+          invoiceId: credited.id,
+          invoiceNumber: 'RE-2026-7001',
+          reason: 'CREDITED',
+          creditNoteNumbers: ['CN-2026-7001'],
+        },
+      ]);
+      expect(candidateIds(body)).toContain(open.id);
+    });
+
+    it('names a cancelled invoice and a paid invoice', async () => {
+      const cancelled = await fixture.invoice('RE-2026-7011', 80);
+      await prisma.invoice.update({
+        where: { id: cancelled.id },
+        data: { status: 'CANCELLED' },
+      });
+      const paid = await fixture.invoice('RE-2026-7012', 80);
+      await prisma.invoice.update({
+        where: { id: paid.id },
+        data: { status: 'PAID' },
+      });
+      const transfer = await fixture.transfer('RE-2026-7011 / RE-2026-7012');
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(
+        body.referencedInvoices.map(
+          (row: { invoiceNumber: string; reason: string }) =>
+            `${row.invoiceNumber}:${row.reason}`,
+        ),
+      ).toEqual(['RE-2026-7011:CANCELLED', 'RE-2026-7012:PAID']);
+    });
+
+    it('does not reveal an invoice of a site the admin cannot access', async () => {
+      const hidden = await fixture.invoice('RE-2026-7021', 80);
+      const { tenant_id } = fixture.ownership;
+      const site = await prisma.site.create({
+        data: {
+          tenant_id,
+          legal_entity_id: fixture.ownership.legal_entity_id,
+          name: 'No access',
+          code: 'NOACC',
+        },
+      });
+      await prisma.invoice.update({
+        where: { id: hidden.id },
+        data: { site_id: site.id, status: 'PAID' },
+      });
+      const transfer = await fixture.transfer('RE-2026-7021');
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([]);
+    });
+
+    it('finds a custom number format and ignores the same number in another tenant', async () => {
+      const own = await fixture.invoice('AT-2026/7031', 80);
+      await prisma.invoice.update({
+        where: { id: own.id },
+        data: { status: 'PAID' },
+      });
+      const other = await createTestTenant(base, 'bank-referenced-other');
+      const otherFixture = await bankFixture(
+        createTenantAwarePrisma(base, other.tenantId),
+        other.tenantId,
+      );
+      const foreign = await otherFixture.invoice('AT-2026/7032', 80);
+      const transfer = await fixture.transfer(
+        'Zahlung AT-2026/7031 AT-2026/7032',
+      );
+      const { body } = await listSuggestions(transfer.id).expect(200);
+      expect(body.referencedInvoices).toEqual([
+        {
+          invoiceId: own.id,
+          invoiceNumber: 'AT-2026/7031',
+          reason: 'PAID',
+          creditNoteNumbers: [],
+        },
+      ]);
+      expect(JSON.stringify(body)).not.toContain(foreign.id);
+    });
+
+    it('rejects a non-admin member', async () => {
+      const transfer = await fixture.transfer('RE-2026-7001');
+      await listSuggestions(transfer.id, sales).expect(403);
+    });
+  });
+
   describe('manual candidate search (AUT-1314)', () => {
     const confirmManual = (id: string, invoiceId: string) =>
       request(app.getHttpServer())
