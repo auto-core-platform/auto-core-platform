@@ -23,6 +23,8 @@ type EmployeeDetailSheetProps = {
   onOpenChange: (open: boolean) => void
   employee: Employee | null
   canEdit: boolean
+  /** Master data needs `employee.update` on top of HR edit access. */
+  canEditMaster: boolean
   accounts: ReturnType<typeof useEmployeeAccounts>
   accountError: string | null
   masterSaving: boolean
@@ -51,11 +53,22 @@ function useDirtySections(leaveDirty: boolean) {
   return { dirty, anyDirty: dirty.master || dirty.schedule || dirty.leave, reportMaster, reportSchedule, reset }
 }
 
+function EmployeeEvidenceSection({ employeeId, visible }: { employeeId: string; visible: boolean }) {
+  const { t } = useTranslation('hr')
+  if (!visible) return null
+  return (
+    <EmployeeDetailSection id='evidence' title={t('employees.detailSheet.sections.evidence')} dirty={false}>
+      <InspectorEvidenceSection employeeId={employeeId} />
+    </EmployeeDetailSection>
+  )
+}
+
 type SectionProps = Omit<EmployeeDetailSheetProps, 'open' | 'onOpenChange' | 'employee'>
 
 function EmployeeDetailSections({
   employee,
   canEdit,
+  canEditMaster,
   accounts,
   accountError,
   masterSaving,
@@ -88,7 +101,7 @@ function EmployeeDetailSections({
         <EmployeeMasterDataSection
           key={employee.id}
           employee={employee}
-          canEdit={canEdit}
+          canEdit={canEditMaster}
           saving={masterSaving}
           accounts={accounts}
           accountError={accountError}
@@ -126,11 +139,7 @@ function EmployeeDetailSections({
         />
       </EmployeeDetailSection>
 
-      {canEdit ? (
-        <EmployeeDetailSection id='evidence' title={t('employees.detailSheet.sections.evidence')} dirty={false}>
-          <InspectorEvidenceSection employeeId={employee.id} />
-        </EmployeeDetailSection>
-      ) : null}
+      <EmployeeEvidenceSection employeeId={employee.id} visible={canEdit} />
     </div>
   )
 }

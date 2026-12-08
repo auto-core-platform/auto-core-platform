@@ -45,6 +45,7 @@ function renderSheet(overrides: Partial<Parameters<typeof EmployeeDetailSheet>[0
     onOpenChange: vi.fn(),
     employee,
     canEdit: true,
+    canEditMaster: true,
     accounts,
     accountError: null,
     masterSaving: false,
@@ -122,8 +123,16 @@ describe('EmployeeDetailSheet', () => {
     expect(screen.getByTestId('employee-section-master-dirty')).toBeInTheDocument()
   })
 
+  it('keeps master data read-only without employee.update but leave stays editable', () => {
+    renderSheet({ canEditMaster: false })
+
+    expect(screen.getByLabelText(deHr.employees.columns.name)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deHr.employees.detailSheet.sections.evidence })).toBeInTheDocument()
+  })
+
   it('shows master data read-only without edit access', () => {
-    renderSheet({ canEdit: false })
+    renderSheet({ canEdit: false, canEditMaster: false })
 
     expect(screen.getByLabelText(deHr.employees.columns.name)).toBeDisabled()
     expect(screen.queryByRole('button', { name: deHr.employees.detailSheet.saveMaster })).not.toBeInTheDocument()
