@@ -232,6 +232,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByRole('heading', { name: `Mein Urlaub ${year}` })).toBeVisible()
     await expect(page.getByTitle(new RegExp(`^Rest ${year}: `))).toBeVisible()
     expect(new Set(years)).toEqual(new Set([String(year)]))
+    await page.getByRole('heading', { name: `Mein Urlaub ${year}` }).scrollIntoViewIfNeeded()
     await testInfo.attach(`hr-leave-own-year-kept-after-team-paging-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
     const nextYear = page.getByRole('button', { name: 'Nächstes Jahr' })
@@ -241,6 +242,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await expect(page.getByRole('heading', { name: `Mein Urlaub ${year + 1}` })).toBeVisible()
     await expect(page.getByTitle(new RegExp(`^Rest ${year + 1}: `))).toBeVisible()
     expect(errors).toEqual([])
+    await page.getByRole('heading', { name: `Mein Urlaub ${year + 1}` }).scrollIntoViewIfNeeded()
     await testInfo.attach(`hr-leave-own-year-picker-next-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }

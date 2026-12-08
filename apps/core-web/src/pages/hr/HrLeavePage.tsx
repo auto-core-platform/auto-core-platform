@@ -172,7 +172,10 @@ export default function HrLeavePage() {
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
-  const shiftYearBy = useCallback((offset: number) => setLeaveYear((current) => (current ?? year) + offset), [year])
+  const shiftYearBy = useCallback((offset: number) => {
+    setLeaveYear((current) => (current ?? year) + offset)
+    setPagination((current) => ({ ...current, pageIndex: 0 }))
+  }, [setPagination, year])
   const { leaveActions, leaveRunContext, leaveCancelActions, sheetCancel } = useHrLeaveRegistryActions({
     t,
     isMissingEmployee,

@@ -343,23 +343,6 @@ describe('HrLeavePage', () => {
     expect(toast.error).toHaveBeenCalledWith(deHr.leave.toast.cancelFailed)
   })
 
-  it('keeps "Mein Urlaub" and the badge on their own year when the team calendar pages to January', () => {
-    setupPage('OWNER')
-    render(
-      <MemoryRouter>
-        <HrLeavePage />
-      </MemoryRouter>,
-    )
-    expect(apiMocks.useMyLeave).toHaveBeenLastCalledWith(2026)
-    expect(screen.getByRole('heading', { name: deHr.leave.myLeave.replace('{{year}}', '2026') })).toBeInTheDocument()
-
-    // Aug 2026 -> Jan 2027 in the team calendar
-    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByRole('button', { name: deHr.leave.next }))
-    expect(apiMocks.useMyLeave).not.toHaveBeenCalledWith(2027)
-    expect(screen.getByTestId('leave-year')).toHaveTextContent('2026')
-    expect(screen.getByRole('heading', { name: deHr.leave.myLeave.replace('{{year}}', '2026') })).toBeInTheDocument()
-  })
-
   it('switches "Mein Urlaub" with its own year picker, also without the team calendar right', () => {
     setupPage('SALES')
     apiMocks.useAccess.mockReturnValue(accessForRole('TECH'))
