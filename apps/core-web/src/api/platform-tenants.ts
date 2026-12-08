@@ -9,6 +9,9 @@ export type CreatePlatformTenantPayload = components['schemas']['CreatePlatformT
 export type InvitePlatformTenantAdminPayload = components['schemas']['InvitePlatformTenantAdminDto']
 export type UpdatePlatformTenantPayload = components['schemas']['UpdatePlatformTenantDto']
 
+export type PlatformTenantHistoryEntry = components['schemas']['PlatformTenantHistoryEntryDto']
+export type PlatformTenantHistoryResponse = components['schemas']['PlatformTenantHistoryResponseDto']
+
 export type PlatformSession = components['schemas']['PlatformSessionResponseDto']
 
 export type ListPlatformTenantsOptions = {
@@ -23,31 +26,41 @@ export const platformTenantKeys = {
   list: (options?: ListPlatformTenantsOptions) => [...platformTenantKeys.all, 'list', options] as const,
   session: () => [...platformTenantKeys.all, 'session'] as const,
   detail: (id: string) => [...platformTenantKeys.all, 'detail', id] as const,
+  history: (id: string) => [...platformTenantKeys.all, 'history', id] as const,
+}
+
+/** Platform history of one tenant: who changed what and when (AUT-1511). */
+export function usePlatformTenantHistory(id: string) {
+  return useQuery<PlatformTenantHistoryResponse>({
+    queryKey: platformTenantKeys.history(id),
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<PlatformTenantHistoryResponse>(
+        `/api/platform/tenants/${id}/history`,
+        'Failed to fetch tenant history',
+        { signal },
+      ),
+  })
+}
+
+function buildListQuery(options?: ListPlatformTenantsOptions) {
+  const params = new URLSearchParams()
+  const entries: [string, string | number | boolean | undefined][] = [
+    ['search', options?.search || undefined],
+    ['includeInactive', options?.includeInactive],
+    ['page', options?.page],
+    ['limit', options?.limit],
+  ]
+  for (const [key, value] of entries) {
+    if (value !== undefined) params.append(key, String(value))
+  }
+  return params.toString()
 }
 
 export function usePlatformTenants(options?: ListPlatformTenantsOptions) {
   return useQuery<PlatformTenantsListResponse>({
     queryKey: platformTenantKeys.list(options),
     queryFn: async () => {
-      const params = new URLSearchParams()
-
-      if (options?.search) {
-        params.append('search', options.search)
-      }
-
-      if (options?.includeInactive !== undefined) {
-        params.append('includeInactive', String(options.includeInactive))
-      }
-
-      if (options?.page !== undefined) {
-        params.append('page', String(options.page))
-      }
-
-      if (options?.limit !== undefined) {
-        params.append('limit', String(options.limit))
-      }
-
-      const query = params.toString()
+      const query = buildListQuery(options)
       return fetchJsonWithAuth(
         query ? `/api/platform/tenants?${query}` : "/api/platform/tenants",
         "Failed to fetch tenants",

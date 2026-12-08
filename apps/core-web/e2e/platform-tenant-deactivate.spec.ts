@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
+import { mockPlatformTenantHistory } from "./utils/platform-tenant-history-mock";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 
 /** AUT-1503: a tenant is only deactivated through its own confirmation dialog, never through "save". */
@@ -27,6 +28,7 @@ async function mockTenants(page: Page, tenant: MockTenant) {
   const patches: Record<string, unknown>[] = [];
 
   await ensureDefaultScopeContextHandshake(page);
+  await mockPlatformTenantHistory(page);
   await page.addInitScript(() => window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN"));
   await page.route(/\/api\/platform\/tenants\/[^/?]+$/, async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;

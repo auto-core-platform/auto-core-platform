@@ -12,12 +12,34 @@ import type { TenantMemberService } from '../tenant-member/tenant-member.service
 const mockSystemPrisma = {
   tenant: {
     findFirst: jest.fn(),
+    findUnique: jest.fn(),
     findMany: jest.fn(),
     count: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
   },
+  auditLog: { create: jest.fn(), findMany: jest.fn() },
   $transaction: jest.fn(),
+};
+
+const superAdmin = {
+  userId: 'root-user',
+  email: 'root@example.com',
+  platformRole: 'SUPER_ADMIN',
+  tenantId: 'tenant-root',
+  role: 'ADMIN',
+} as AuthenticatedUser;
+
+const tenantRow = {
+  id: 'tenant-2',
+  name: 'North Branch',
+  slug: 'north-branch',
+  is_active: true,
+  custom_fields_enabled: false,
+  public_api_write_enabled: false,
+  created_at: new Date('2026-04-23T12:00:00.000Z'),
+  updated_at: new Date('2026-04-23T13:00:00.000Z'),
+  _count: { memberships: 2 },
 };
 
 const mockTenantMembers = {
@@ -78,7 +100,9 @@ describe('PlatformAdminService', () => {
         id: 'member-1',
       });
 
-      await expect(service.inviteAdmin('tenant-2', dto, caller)).resolves.toEqual({
+      await expect(
+        service.inviteAdmin('tenant-2', dto, caller),
+      ).resolves.toEqual({
         id: 'member-1',
       });
       expect(
@@ -89,7 +113,9 @@ describe('PlatformAdminService', () => {
     it('rejects an unknown tenant with PLATFORM_TENANT_NOT_FOUND', async () => {
       mockSystemPrisma.tenant.findFirst.mockResolvedValue(null);
 
-      await expect(service.inviteAdmin('missing', dto, caller)).rejects.toMatchObject({
+      await expect(
+        service.inviteAdmin('missing', dto, caller),
+      ).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_NOT_FOUND' },
       });
       expect(
@@ -103,7 +129,9 @@ describe('PlatformAdminService', () => {
         is_active: false,
       });
 
-      await expect(service.inviteAdmin('tenant-2', dto, caller)).rejects.toMatchObject({
+      await expect(
+        service.inviteAdmin('tenant-2', dto, caller),
+      ).rejects.toMatchObject({
         response: { code: 'PLATFORM_TENANT_INACTIVE' },
       });
     });
@@ -184,6 +212,7 @@ describe('PlatformAdminService', () => {
     const inspectionTemplateUpsert = jest.fn().mockResolvedValue({
       id: 'template-2',
     });
+    const auditCreate = jest.fn().mockResolvedValue(undefined);
     const inspectionTemplateItemUpsert = jest.fn().mockResolvedValue(undefined);
     const vehicleEquipmentOptionUpsert = jest.fn().mockResolvedValue(undefined);
 
@@ -192,6 +221,7 @@ describe('PlatformAdminService', () => {
         $executeRaw: jest.fn(),
         tenantRole: { findMany: tenantRoleFindMany, create: tenantRoleCreate },
         tenant: { create: tenantCreate },
+        auditLog: { create: auditCreate },
         financeSettings: { create: financeSettingsCreate },
         inspectionTemplate: { upsert: inspectionTemplateUpsert },
         inspectionTemplateItem: { upsert: inspectionTemplateItemUpsert },
@@ -199,9 +229,24 @@ describe('PlatformAdminService', () => {
       }),
     );
 
-    const result = await service.create({
-      name: 'North Branch',
-      slug: 'north-branch',
+    const result = await service.create(
+      { name: 'North Branch', slug: 'north-branch' },
+      superAdmin,
+    );
+
+    expect(auditCreate).toHaveBeenCalledTimes(1);
+    expect(auditCreate.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 'tenant-2',
+      entity_type: 'Tenant',
+      entity_id: 'tenant-2',
+      action: 'CREATE',
+      actor_user_id: 'root-user',
+      actor_email: 'root@example.com',
+      after: expect.objectContaining({
+        name: 'North Branch',
+        slug: 'north-branch',
+        isActive: true,
+      }),
     });
 
     expect(tenantCreate).toHaveBeenCalledWith({
@@ -259,10 +304,12 @@ describe('PlatformAdminService', () => {
       _count: { memberships: 2 },
     });
 
-    const result = await service.update('tenant-2', {
-      name: 'North Branch Updated',
-      isActive: false,
-    });
+    mockSystemPrisma.tenant.findUnique.mockResolvedValue(tenantRow);
+    const result = await service.update(
+      'tenant-2',
+      { name: 'North Branch Updated', isActive: false },
+      superAdmin,
+    );
 
     expect(mockSystemPrisma.tenant.update).toHaveBeenCalledWith({
       where: { id: 'tenant-2' },
@@ -286,7 +333,14 @@ describe('PlatformAdminService', () => {
 
   it('rejects deactivating the tenant the caller is signed in to', async () => {
     await expect(
-      service.update('tenant-1', { isActive: false }, 'tenant-1'),
+      service.update(
+        'tenant-1',
+        { isActive: false },
+        {
+          ...superAdmin,
+          tenantId: 'tenant-1',
+        },
+      ),
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN' },
@@ -306,14 +360,118 @@ describe('PlatformAdminService', () => {
       updated_at: new Date('2026-04-23T11:00:00.000Z'),
       _count: { memberships: 3 },
     });
+    mockSystemPrisma.tenant.findUnique.mockResolvedValue(tenantRow);
     const other = await service.update(
       'tenant-1',
       { isActive: false },
-      'tenant-2',
+      { ...superAdmin, tenantId: 'tenant-2' },
     );
-    const own = await service.update('tenant-1', { isActive: true }, 'tenant-1');
+    const own = await service.update(
+      'tenant-1',
+      { isActive: true },
+      { ...superAdmin, tenantId: 'tenant-1' },
+    );
     expect(other.id).toBe('tenant-1');
     expect(own.id).toBe('tenant-1');
     expect(mockSystemPrisma.tenant.update).toHaveBeenCalledTimes(2);
+  });
+  describe('platform history (AUT-1511)', () => {
+    const updatedRow = { ...tenantRow, is_active: false };
+
+    it('records who changed what on the target tenant when deactivating and reactivating', async () => {
+      mockSystemPrisma.tenant.findUnique
+        .mockResolvedValueOnce(tenantRow)
+        .mockResolvedValueOnce(updatedRow);
+      mockSystemPrisma.tenant.update
+        .mockResolvedValueOnce(updatedRow)
+        .mockResolvedValueOnce(tenantRow);
+
+      await service.update('tenant-2', { isActive: false }, superAdmin);
+      await service.update('tenant-2', { isActive: true }, superAdmin);
+
+      expect(mockSystemPrisma.auditLog.create).toHaveBeenCalledTimes(2);
+      const [first, second] = mockSystemPrisma.auditLog.create.mock.calls.map(
+        ([arg]) => arg.data,
+      );
+      expect(first).toMatchObject({
+        tenant_id: 'tenant-2',
+        entity_type: 'Tenant',
+        entity_id: 'tenant-2',
+        action: 'UPDATE',
+        actor_user_id: 'root-user',
+        changed_fields: ['isActive'],
+        before: { isActive: true },
+        after: { isActive: false },
+      });
+      expect(second).toMatchObject({
+        changed_fields: ['isActive'],
+        before: { isActive: false },
+        after: { isActive: true },
+      });
+    });
+
+    it('records no row when the update changes nothing', async () => {
+      mockSystemPrisma.tenant.findUnique.mockResolvedValue(tenantRow);
+      mockSystemPrisma.tenant.update.mockResolvedValue(tenantRow);
+
+      await service.update('tenant-2', { name: 'North Branch' }, superAdmin);
+
+      expect(mockSystemPrisma.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('lists the history of the target tenant newest first with field changes', async () => {
+      mockSystemPrisma.auditLog.findMany.mockResolvedValue([
+        {
+          id: 'log-1',
+          action: 'UPDATE',
+          actor_user_id: 'root-user',
+          actor_email: 'root@example.com',
+          occurred_at: new Date('2026-12-08T08:00:00.000Z'),
+          before: { isActive: true },
+          after: { isActive: false },
+          changed_fields: ['isActive'],
+        },
+        {
+          id: 'log-0',
+          action: 'CREATE',
+          actor_user_id: 'root-user',
+          actor_email: 'root@example.com',
+          occurred_at: new Date('2026-12-01T08:00:00.000Z'),
+          before: null,
+          after: { name: 'North Branch', isActive: true },
+          changed_fields: [],
+        },
+      ]);
+
+      const result = await service.findHistory('tenant-2');
+
+      expect(mockSystemPrisma.auditLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-2',
+            entity_type: 'Tenant',
+            entity_id: 'tenant-2',
+          },
+          orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+        }),
+      );
+      expect(result.data[0]).toMatchObject({
+        id: 'log-1',
+        actorEmail: 'root@example.com',
+        changes: [{ field: 'isActive', before: 'true', after: 'false' }],
+      });
+      expect(result.data[1].changes).toEqual([
+        { field: 'name', before: null, after: '"North Branch"' },
+        { field: 'isActive', before: null, after: 'true' },
+      ]);
+    });
+
+    it('returns an empty history for a tenant without entries', async () => {
+      mockSystemPrisma.auditLog.findMany.mockResolvedValue([]);
+
+      await expect(service.findHistory('tenant-2')).resolves.toEqual({
+        data: [],
+      });
+    });
   });
 });

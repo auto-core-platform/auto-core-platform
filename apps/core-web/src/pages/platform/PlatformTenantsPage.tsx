@@ -42,6 +42,8 @@ import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { formatDateTime } from '@/lib/format'
+import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
 
 type TenantFormState = {
@@ -93,6 +95,10 @@ function sortTenants(
 
     if (sortField === 'memberCount') {
       return direction * (left.memberCount - right.memberCount)
+    }
+
+    if (sortField === 'updatedAt') {
+      return direction * (new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime())
     }
 
     if (sortField === 'isActive') {
@@ -266,6 +272,12 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         cell: ({ row }) => (
           <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
         ),
+      },
+      {
+        accessorKey: 'updatedAt',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.updatedAt')} />,
+        cell: ({ row }) => formatDateTime(row.original.updatedAt),
+        meta: { mobile: 'details' },
       },
     ],
     [t],
@@ -491,7 +503,12 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
-          {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
+          {detailTenant ? (
+            <>
+              <PlatformTenantInviteSection tenant={detailTenant} />
+              <PlatformTenantHistorySection tenantId={detailTenant.id} />
+            </>
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>

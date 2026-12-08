@@ -6375,6 +6375,22 @@ export interface paths {
         patch: operations["PlatformAdminController_update"];
         trace?: never;
     };
+    "/api/platform/tenants/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlatformAdminController_findHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/session": {
         parameters: {
             query?: never;
@@ -16089,6 +16105,28 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+        };
+        PlatformTenantHistoryChangeDto: {
+            /** @description Changed tenant field (name, slug, isActive, ...) */
+            field: string;
+            /** @description JSON-encoded value before the change */
+            before: string | null;
+            /** @description JSON-encoded value after the change */
+            after: string | null;
+        };
+        PlatformTenantHistoryEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "CREATE" | "UPDATE" | "DELETE";
+            actorUserId: string | null;
+            actorEmail: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            changes: components["schemas"]["PlatformTenantHistoryChangeDto"][];
+        };
+        PlatformTenantHistoryResponseDto: {
+            data: components["schemas"]["PlatformTenantHistoryEntryDto"][];
         };
         PlatformSessionResponseDto: {
             userId: string;
@@ -31014,6 +31052,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_findHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantHistoryResponseDto"];
                 };
             };
         };

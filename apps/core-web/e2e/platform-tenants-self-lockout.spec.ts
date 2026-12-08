@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockPlatformTenantHistory } from "./utils/platform-tenant-history-mock";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 import deErrors from "../../../locales/de/errors.json" with { type: "json" };
 
@@ -30,6 +31,7 @@ const tenants = [
 ];
 
 async function openPlatformTenants(page: Page) {
+  await mockPlatformTenantHistory(page);
   await page.addInitScript(() => window.localStorage.setItem("e2e-platform-role", "SUPER_ADMIN"));
   await page.route(AutoCorePage.apiRouteMatcher("/api/platform/tenants"), async (route) => {
     await route.fulfill({
@@ -105,6 +107,7 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     await page.addInitScript(() => window.localStorage.setItem("e2e-no-membership", "true"));
     const inactiveOwn = { ...tenants[0], isActive: false };
     let patchBody: unknown = null;
+    await mockPlatformTenantHistory(page);
     await page.route(AutoCorePage.apiRouteMatcher("/api/platform/tenants"), async (route) => {
       await route.fulfill({
         status: 200,

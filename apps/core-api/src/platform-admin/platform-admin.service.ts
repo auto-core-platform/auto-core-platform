@@ -23,6 +23,13 @@ import { seedAnnahmeCheckInspectionTemplate } from '../prisma/fixtures/annahme-c
 import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-equipment-options.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
+import {
+  mapPlatformTenantHistoryEntry,
+  PLATFORM_TENANT_AUDIT_ENTITY,
+  recordPlatformTenantAudit,
+} from './platform-tenant.audit.js';
+
+const PLATFORM_TENANT_HISTORY_LIMIT = 100;
 
 type PlatformTenantRecord = PrismaTypes.TenantGetPayload<{
   include: {
@@ -71,7 +78,7 @@ export class PlatformAdminService {
     };
   }
 
-  async create(dto: CreatePlatformTenantDto) {
+  async create(dto: CreatePlatformTenantDto, actor: AuthenticatedUser) {
     try {
       const tenant = await this.systemPrisma.$transaction(async (tx) => {
         const createdTenant = await tx.tenant.create({
@@ -93,6 +100,13 @@ export class PlatformAdminService {
         await seedAnnahmeCheckInspectionTemplate(tx, createdTenant.id);
         await seedVehicleEquipmentOptions(tx, createdTenant.id);
         await ensureSystemRoles(tx, createdTenant.id);
+        await recordPlatformTenantAudit(tx.auditLog, {
+          actor,
+          tenantId: createdTenant.id,
+          action: 'CREATE',
+          before: null,
+          after: createdTenant,
+        });
 
         return createdTenant;
       });
@@ -134,15 +148,16 @@ export class PlatformAdminService {
   async update(
     id: string,
     dto: UpdatePlatformTenantDto,
-    actorTenantId?: string,
+    actor: AuthenticatedUser,
   ) {
-    if (dto.isActive === false && actorTenantId === id) {
+    if (dto.isActive === false && actor.tenantId === id) {
       throw new ConflictException({
         code: 'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
       });
     }
     try {
       const updatedTenant = await this.systemPrisma.$transaction(async (tx) => {
+        const previous = await tx.tenant.findUnique({ where: { id } });
         const row = await tx.tenant.update({
           where: { id },
           data: {
@@ -170,6 +185,15 @@ export class PlatformAdminService {
             tenantId: id,
           });
         }
+        if (previous) {
+          await recordPlatformTenantAudit(tx.auditLog, {
+            actor,
+            tenantId: id,
+            action: 'UPDATE',
+            before: previous,
+            after: row,
+          });
+        }
         return row;
       });
 
@@ -177,6 +201,22 @@ export class PlatformAdminService {
     } catch (error) {
       throw this.mapPersistenceError(error);
     }
+  }
+
+  /** Platform history of one tenant, newest first (AUT-1511). */
+  async findHistory(id: string) {
+    const rows = await this.systemPrisma.$transaction((tx) =>
+      tx.auditLog.findMany({
+        where: {
+          tenant_id: id,
+          entity_type: PLATFORM_TENANT_AUDIT_ENTITY,
+          entity_id: id,
+        },
+        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+        take: PLATFORM_TENANT_HISTORY_LIMIT,
+      }),
+    );
+    return { data: rows.map((row) => mapPlatformTenantHistoryEntry(row)) };
   }
 
   private buildTenantWhere(
