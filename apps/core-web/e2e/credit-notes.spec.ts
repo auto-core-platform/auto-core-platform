@@ -637,6 +637,48 @@ test.describe('Credit notes UI', () => {
     ).toHaveCount(0);
   });
 
+  for (const scenario of [
+    { name: 'ready', pdfGeneratedAt: '2026-09-21T10:00:00.000Z', pdfGenerationError: null },
+    { name: 'failed', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+  ]) {
+    test(`AUT-1351 SALES opens a finalized credit note with PDF ${scenario.name}`, async ({ page }, testInfo) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('e2e-active-role', 'SALES');
+      });
+      const finalizedCredit = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0002',
+        version: 3,
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({
+          json: {
+            ...finalizedCredit,
+            pdfGeneratedAt: scenario.pdfGeneratedAt,
+            pdfGenerationError: scenario.pdfGenerationError,
+          },
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      if (scenario.pdfGeneratedAt) {
+        await expect(page.getByRole('button', { name: DE_FINANCE.actions.print })).toBeVisible();
+      } else {
+        await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedHint)).toBeVisible();
+        await expect(page.getByRole('button', { name: DE_FINANCE.actions.print })).toHaveCount(0);
+      }
+      await testInfo.attach(`credit-note-sales-pdf-${scenario.name}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('print polls after enqueued PDF generation', async ({ page }) => {
     const finalizedCredit = createMockCreditNote({
       id: CREDIT_NOTE_ID,

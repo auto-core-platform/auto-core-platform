@@ -1,35 +1,41 @@
-import type { Access } from '@/access/access'
-import * as React from 'react'
-import { useParams } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
-import { useInvoice } from '@/api/sales'
-import { useCreditNote, type CreditNoteResponseDto } from '@/api/useCreditNotes'
-import { usePdfDownload } from '@/hooks/usePdfDownload'
-import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
-import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import type { Access } from "@/access/access";
+import * as React from "react";
+import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useInvoice } from "@/api/sales";
+import {
+  useCreditNote,
+  type CreditNoteResponseDto,
+} from "@/api/useCreditNotes";
+import { usePdfDownload } from "@/hooks/usePdfDownload";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
+import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions";
+import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
 import {
   createCreditNotePrintAction,
   createCreditNoteDraftActions,
   creditNoteToActionRecord,
   type CreditNoteRowActionContext,
-} from '@/features/actions/credit-note-row-actions'
-import { canManageCreditNotes } from '@/lib/credit-note-quantity'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getErrorMessage } from '@/lib/error-utils'
-import { DetailSkeleton } from '@/components/ui/skeleton-presets'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { PageHeader } from '@/components/layout/PageHeader'
+} from "@/features/actions/credit-note-row-actions";
+import { canManageCreditNotes } from "@/lib/credit-note-quantity";
+import { ensureNamespaceLoaded } from "@/lib/i18n";
+import { getErrorMessage } from "@/lib/error-utils";
+import { DetailSkeleton } from "@/components/ui/skeleton-presets";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
+import { PageHeader } from "@/components/layout/PageHeader";
 import {
   CreditedLinesCard,
   CreditNoteDialogs,
   CreditNoteInfoCard,
   CreditNoteTitle,
   CreditNoteTotalsCard,
-} from './credit-note-detail-sections'
-import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
-import { useCreditNoteDraft } from './useCreditNoteDraft'
+} from "./credit-note-detail-sections";
+import {
+  useCreditNoteAccess,
+  useCreditNoteActions,
+} from "./useCreditNoteActions";
+import { useCreditNoteDraft } from "./useCreditNoteDraft";
 
 /**
  * Print action for a finalized credit note, rendered through the shared registry
@@ -41,52 +47,65 @@ function CreditNotePrintButton({
   creditNote,
   access,
 }: {
-  creditNote: CreditNoteResponseDto
-  access: Access
+  creditNote: CreditNoteResponseDto;
+  access: Access;
 }) {
-  const { t } = useTranslation('finance')
-  const pdfDownload = usePdfDownload()
-  const action = React.useMemo(() => createCreditNotePrintAction(t), [t])
+  const { t } = useTranslation("finance");
+  const pdfDownload = usePdfDownload();
+  const action = React.useMemo(() => createCreditNotePrintAction(t), [t]);
   const record = React.useMemo(
     () => creditNoteToActionRecord(creditNote, access),
     [creditNote, access],
-  )
+  );
   const runContext = React.useMemo<CreditNoteRowActionContext>(
     () => ({ t, generateAndDownload: pdfDownload.download }),
     [t, pdfDownload.download],
-  )
+  );
 
+  const pdfFailed =
+    !creditNote.pdfGeneratedAt && !!creditNote.pdfGenerationError;
   if (!canManageCreditNotes(access) && !creditNote.pdfGeneratedAt) {
     return (
       <p className="text-xs text-muted-foreground">
-        {t('creditNotes.detail.pdfNotGeneratedHint')}
+        {t(
+          pdfFailed
+            ? "creditNotes.detail.pdfFailedHint"
+            : "creditNotes.detail.pdfNotGeneratedHint",
+        )}
       </p>
-    )
+    );
   }
 
   return (
-    <RegistryActionButton
-      action={action}
-      record={record}
-      runContext={runContext}
-      access={access}
-      variant="default"
-      className="min-h-11"
-      loading={pdfDownload.isLoading}
-      label={pdfDownload.isLoading ? t('shared.generating') : undefined}
-    />
-  )
+    <div className="flex flex-col items-end gap-1">
+      {pdfFailed ? (
+        <p className="text-xs text-destructive" role="alert">
+          {t("creditNotes.detail.pdfFailedHint")}
+        </p>
+      ) : null}
+      <RegistryActionButton
+        action={action}
+        record={record}
+        runContext={runContext}
+        access={access}
+        variant="default"
+        className="min-h-11"
+        loading={pdfDownload.isLoading}
+        label={pdfDownload.isLoading ? t("shared.generating") : undefined}
+      />
+    </div>
+  );
 }
 
 type HeaderActionsProps = {
-  creditNote: CreditNoteResponseDto
-  canEditDraft: boolean
-  access: Access
-  saveStatus: React.ComponentProps<typeof DocumentSaveIndicator>['status']
-  finalizeDisabled: boolean
-  onVoid: () => Promise<void>
-  setFinalizeOpen: (open: boolean) => void
-}
+  creditNote: CreditNoteResponseDto;
+  canEditDraft: boolean;
+  access: Access;
+  saveStatus: React.ComponentProps<typeof DocumentSaveIndicator>["status"];
+  finalizeDisabled: boolean;
+  onVoid: () => Promise<void>;
+  setFinalizeOpen: (open: boolean) => void;
+};
 
 /** Top-right header actions: autosave status and void/finalize for a draft, print for a finalized note. */
 function CreditNoteHeaderActions({
@@ -98,14 +117,18 @@ function CreditNoteHeaderActions({
   onVoid,
   setFinalizeOpen,
 }: HeaderActionsProps) {
-  const { t } = useTranslation('finance')
+  const { t } = useTranslation("finance");
 
-  const { finalize, voidDraft } = createCreditNoteDraftActions(t)
-  const runContext = { openFinalize: () => setFinalizeOpen(true), onVoid }
+  const { finalize, voidDraft } = createCreditNoteDraftActions(t);
+  const runContext = { openFinalize: () => setFinalizeOpen(true), onVoid };
   usePublishCurrentRecordActions(
-    'credit_note', creditNote, finalizeDisabled ? [voidDraft] : [voidDraft, finalize],
-    runContext, access, creditNote.creditNumber ?? creditNote.id,
-  )
+    "credit_note",
+    creditNote,
+    finalizeDisabled ? [voidDraft] : [voidDraft, finalize],
+    runContext,
+    access,
+    creditNote.creditNumber ?? creditNote.id,
+  );
 
   return (
     <>
@@ -131,35 +154,41 @@ function CreditNoteHeaderActions({
           />
         </>
       ) : null}
-      {creditNote.status === 'FINALIZED' ? <CreditNotePrintButton creditNote={creditNote} access={access} /> : null}
+      {creditNote.status === "FINALIZED" ? (
+        <CreditNotePrintButton creditNote={creditNote} access={access} />
+      ) : null}
     </>
-  )
+  );
 }
 
 export default function CreditNoteDetailPage() {
-  const { t } = useTranslation('finance')
+  const { t } = useTranslation("finance");
   React.useEffect(() => {
-    void ensureNamespaceLoaded('finance')
-  }, [])
+    void ensureNamespaceLoaded("finance");
+  }, []);
 
-  const { id = '' } = useParams<{ id: string }>()
-  const { data: creditNote, isLoading, isError, error } = useCreditNote(id)
-  useDocumentTitle(creditNote?.creditNumber)
-  const { data: originalInvoice } = useInvoice(creditNote?.originalInvoiceId ?? '')
-  const { access, canEditDraft } = useCreditNoteAccess(creditNote)
-  const draft = useCreditNoteDraft({ id, creditNote, canEditDraft })
-  const actions = useCreditNoteActions(creditNote, draft)
+  const { id = "" } = useParams<{ id: string }>();
+  const { data: creditNote, isLoading, isError, error } = useCreditNote(id);
+  useDocumentTitle(creditNote?.creditNumber);
+  const { data: originalInvoice } = useInvoice(
+    creditNote?.originalInvoiceId ?? "",
+  );
+  const { access, canEditDraft } = useCreditNoteAccess(creditNote);
+  const draft = useCreditNoteDraft({ id, creditNote, canEditDraft });
+  const actions = useCreditNoteActions(creditNote, draft);
 
   if (isLoading) {
-    return <DetailSkeleton label={t('creditNotes.detail.loading')} />
+    return <DetailSkeleton label={t("creditNotes.detail.loading")} />;
   }
 
   if (isError || !creditNote) {
     return (
       <Empty>
-        <EmptyDescription>{getErrorMessage(error, t('creditNotes.detail.notFound'))}</EmptyDescription>
+        <EmptyDescription>
+          {getErrorMessage(error, t("creditNotes.detail.notFound"))}
+        </EmptyDescription>
       </Empty>
-    )
+    );
   }
 
   return (
@@ -207,5 +236,5 @@ export default function CreditNoteDetailPage() {
         onFinalize={() => void actions.handleFinalize()}
       />
     </div>
-  )
+  );
 }

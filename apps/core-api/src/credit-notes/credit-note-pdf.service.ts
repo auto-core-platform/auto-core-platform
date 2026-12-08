@@ -104,12 +104,55 @@ export class CreditNotePdfService {
 
     assertCreditNotePdfGenerationAllowed(creditNote.status);
 
+    return this.dispatchGeneration(
+      creditNoteId,
+      tenantId,
+      params.targetBaseUrl,
+    );
+  }
+
+  /**
+   * Kicks off PDF generation right after a credit note was finalized, so every
+   * read role can download it without an admin clicking "print". Runs inside the
+   * finalize caller's already authorized request, so it skips the admin gate of
+   * requestGeneration. Never throws: a failure is stored on the credit note
+   * (pdf_generation_error) and an admin can retry via POST :id/pdf.
+   */
+  async requestGenerationAfterFinalize(creditNoteId: string): Promise<void> {
+    try {
+      const tenantId = await this.tenantContext.getTenantId();
+      await this.dispatchGeneration(
+        creditNoteId,
+        tenantId,
+        process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Automatic credit note PDF generation failed (creditNoteId=${creditNoteId}): ${message}`,
+      );
+      Sentry.captureException(error, {
+        tags: { creditNoteId, operation: 'pdf.generateAfterFinalize' },
+      });
+      await this.safeStoreGenerationError(
+        creditNoteId,
+        message,
+        await this.tenantContext.getTenantId(),
+      );
+    }
+  }
+
+  private async dispatchGeneration(
+    creditNoteId: string,
+    tenantId: string,
+    targetBaseUrl: string,
+  ): Promise<CreditNotePdfRequestGenerationResponse> {
     const outcome = await enqueueOrGeneratePdf({
       kind: 'credit-note',
       resourceId: creditNoteId,
       resourceName: 'credit note',
       tenantId,
-      targetBaseUrl: params.targetBaseUrl,
+      targetBaseUrl,
       cloudTasks: this.cloudTasks,
       nodeEnv: process.env.NODE_ENV,
       logger: this.logger,
