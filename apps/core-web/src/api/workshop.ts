@@ -1172,6 +1172,7 @@ export function useAssignBoard() {
     onSettled: (_response, _error, { orderId }) => {
       void queryClient.invalidateQueries({ queryKey: boardKeys.active() })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // A pending optimistic task-status patch on this detail settles it itself; a refetch now would overwrite that patch.
       const taskPatchPending = queryClient.isMutating({
         mutationKey: updateWorkshopTaskOptimistic.mutationKey,

@@ -237,6 +237,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
   'LEAVE_NO_WORKDAYS',
+  'LEAVE_BEFORE_HIRE_DATE',
   'LEAVE_OVERLAP',
   'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
@@ -794,6 +795,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],

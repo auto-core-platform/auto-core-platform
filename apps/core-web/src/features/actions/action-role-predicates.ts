@@ -200,6 +200,11 @@ export function canManageCustomerConsent(access: Access | null | undefined): boo
   return can(access, 'customer.consent.record')
 }
 
+/** Creating an employee follows `employee.create`, independent of leave management. */
+export function canCreateEmployee(access: Access | null | undefined): boolean {
+  return can(access, 'employee.create')
+}
+
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
 export function canManageHr(access: Access | null | undefined): boolean {
   return can(access, 'hr.leave.update')
