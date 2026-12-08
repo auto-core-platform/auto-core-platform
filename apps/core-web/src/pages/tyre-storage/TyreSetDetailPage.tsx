@@ -28,6 +28,10 @@ import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
+import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
+import { TyreReceiptCard } from '@/features/tyre-storage/receipt/TyreReceiptCard'
+import { isReceiptEvent } from '@/features/tyre-storage/receipt/tyre-receipt-events'
+import { useTyreReceiptPage, type TyreReceiptPage } from '@/features/tyre-storage/receipt/use-tyre-receipt-page'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
@@ -196,7 +200,7 @@ function latestEventDate(
   return latest
 }
 
-function TyreSetStorageDetails({ tyreSet }: { tyreSet: TyreSet }) {
+function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt: TyreReceiptPage }) {
   const { t } = useTranslation('inventory')
   const emDash = t('shared.emDash')
   type DetailFieldKey =
@@ -267,6 +271,17 @@ function TyreSetStorageDetails({ tyreSet }: { tyreSet: TyreSet }) {
                 </span>
               </div>
               {event.note ? <p className="mt-2">{event.note}</p> : null}
+              {receipt.enabled && isReceiptEvent(event) ? (
+                <div className="mt-2">
+                  <TyreReceiptActions
+                    tyreSetId={tyreSet.id}
+                    eventId={event.id}
+                    controller={receipt.controller}
+                    access={receipt.access}
+                    testIdPrefix={`tyre-receipt-event-${event.id}`}
+                  />
+                </div>
+              ) : null}
             </div>
           ))}
         </CardContent>
@@ -394,6 +409,7 @@ function TyreSetDetailView({
   currentSearch,
 }: TyreSetDetailViewProps) {
   const qrEnabled = useTyreQrScanEnabled()
+  const receipt = useTyreReceiptPage(tyreSet, access)
   return (
     <div className="space-y-6 tyre-set-detail">
       <TyreSetHeader
@@ -408,7 +424,8 @@ function TyreSetDetailView({
         <LazyNamespaceContentGate namespaces={['workshop']}>
           <LatestTyreReport tyreSet={tyreSet} />
         </LazyNamespaceContentGate>
-        <TyreSetStorageDetails tyreSet={tyreSet} />
+        <TyreReceiptCard receipt={receipt} tyreSetId={tyreSet.id} inStorage={tyreSet.status === 'IN_STORAGE'} />
+        <TyreSetStorageDetails tyreSet={tyreSet} receipt={receipt} />
       </div>
 
       <TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} qrEnabled={qrEnabled} />
