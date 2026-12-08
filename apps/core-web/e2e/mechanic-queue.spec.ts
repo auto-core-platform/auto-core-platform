@@ -206,4 +206,67 @@ test.describe('Mechanic queue card navigation', () => {
     })
     expect(problems).toEqual([])
   })
+
+  test('search finds the plate with spaces, hyphens and lowercase (AUT-1497)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    const corePage = new AutoCorePage(page, 'Mechanic')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] }),
+      }),
+    )
+    const item = (taskId: string, plate: string, make: string, orderNumber: string) => ({
+      taskId,
+      taskTitle: `Bremse ${make}`,
+      taskStatus: 'NOT_STARTED',
+      orderId: `order-${taskId}`,
+      orderNumber,
+      reportedComplaint: null,
+      vehicle: { id: `v-${taskId}`, make, model: 'A4', year: 2019, plate },
+      bay: null,
+      sequence: 1,
+      scheduledDate: null,
+      partLines: [],
+      updatedAt: '2026-08-27T10:00:00.000Z',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            item('11111111-1111-4111-8111-111111111111', 'W-7741UA', 'Audi', 'WO-2026-0201'),
+            item('22222222-2222-4222-8222-222222222222', 'W-1234XY', 'Skoda', 'WO-2026-0202'),
+          ],
+        }),
+      }),
+    )
+
+    await corePage.navigate('/mechanic/queue')
+    const search = page.getByRole('searchbox', { name: DE_WORKSHOP.mechanic.queue.searchAria })
+    await expect(search).toBeVisible()
+
+    for (const [query, name] of [
+      ['W 7741 UA', 'mechanic-queue-search-spaces-de-390'],
+      ['w7741ua', 'mechanic-queue-search-lowercase-de-390'],
+      ['W-7741-UA', 'mechanic-queue-search-hyphens-de-390'],
+    ] as const) {
+      await search.fill(query)
+      await expect(page.getByText('Bremse Audi')).toBeVisible()
+      await expect(page.getByText('Bremse Skoda')).toHaveCount(0)
+      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+    }
+
+    await search.fill('W 9999 XX')
+    await expect(page.getByText('Bremse Audi')).toHaveCount(0)
+    await testInfo.attach('mechanic-queue-search-no-results-de-390', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
 })
