@@ -34,12 +34,23 @@ function normalizedName(name: string): string {
     .join(' ');
 }
 
-function hasInvoiceReference(reference: string, number: string): boolean {
-  const escaped = number.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+function hasExactReference(reference: string, number: string): boolean {
   return new RegExp(
-    `(?:^|[^\\p{L}\\p{N}/-])${escaped}(?:$|[^\\p{L}\\p{N}/-])`,
+    `(?:^|[^\\p{L}\\p{N}/-])${escapeRegex(number)}(?:$|[^\\p{L}\\p{N}/-])`,
     'iu',
   ).test(reference);
+}
+
+// Document prefix, separators and case are ignored; the digit groups
+// (e.g. year + running number) must match exactly, without extra digits.
+function hasInvoiceReference(reference: string, number: string): boolean {
+  const groups = number.match(/\d+/gu) ?? [];
+  if (groups.length < 2) return hasExactReference(reference, number);
+  const pattern = groups.map(escapeRegex).join('[\\s.\\-/]*');
+  return new RegExp(`(?<!\\d)${pattern}(?!\\d)`, 'u').test(reference);
 }
 
 export function scoreBankMatch(
