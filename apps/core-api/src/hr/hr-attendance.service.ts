@@ -41,6 +41,8 @@ import {
   sequenceInvalid,
 } from './hr-attendance-sequence.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
+import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
 
 const STOPS_LABOR_TIME: AttendanceEventType[] = [
   AttendanceEventType.CLOCK_OUT,
@@ -267,7 +269,7 @@ export class HrAttendanceService {
       formatLocalDate(new Date(), timezone).slice(0, 4),
     );
 
-    const [lastEvent, balance, leaveSum] = await Promise.all([
+    const [lastEvent, balance, leaveSum, schedule] = await Promise.all([
       this.prisma.attendanceEvent.findFirst({
         where: {
           tenant_id: tenantId,
@@ -295,6 +297,26 @@ export class HrAttendanceService {
         },
         _sum: { minutes_charged: true },
       }),
+      this.prisma.employeeWorkSchedule.findFirst({
+        where: {
+          tenant_id: tenantId,
+          employee_id: me.id,
+          effective_from: {
+            lte: toScheduleDateOnly(formatLocalDate(new Date(), timezone)),
+          },
+        },
+        orderBy: { effective_from: 'desc' },
+        select: {
+          days: {
+            select: {
+              is_working: true,
+              start_time: true,
+              end_time: true,
+              break_minutes: true,
+            },
+          },
+        },
+      }),
     ]);
 
     const clockState = deriveAttendanceState(lastEvent?.type);
@@ -313,6 +335,9 @@ export class HrAttendanceService {
       },
       clockState,
       remainingLeaveMinutes,
+      averageWorkdayMinutes: averageExpectedMinutesPerWorkday(
+        schedule?.days ?? [],
+      ),
       timezone,
     };
   }

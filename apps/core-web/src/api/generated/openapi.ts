@@ -15286,6 +15286,11 @@ export interface components {
             employee: components["schemas"]["HrMeEmployeeDto"];
             clockState: components["schemas"]["AttendanceState"];
             remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
             timezone: string;
         };
         /** @enum {string} */

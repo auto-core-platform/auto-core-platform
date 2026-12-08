@@ -113,12 +113,18 @@ function matchesEmployeeSearch(
     employee.motherLanguageCode ?? '',
     getLanguageLabel(employee.motherLanguageCode, t),
     employee.hiredOn ?? t('employees.notSet'),
-    leaveDaysInputValue(employee.annualLeaveMinutes, employee.averageWorkdayMinutes),
-    leaveDaysInputValue(employee.remainingLeaveMinutes, employee.averageWorkdayMinutes),
+    ...[employee.annualLeaveMinutes, employee.remainingLeaveMinutes].flatMap((minutes) => {
+      const days = leaveDaysInputValue(minutes, employee.averageWorkdayMinutes)
+      return [days, days.replace('.', ',')]
+    }),
     employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
+}
+
+function leaveDaysOf(employee: Employee, field: 'annualLeaveMinutes' | 'remainingLeaveMinutes') {
+  return employee[field] / Math.max(employee.averageWorkdayMinutes, 1)
 }
 
 function sortEmployees(
@@ -154,7 +160,8 @@ function sortEmployees(
     }
 
     if (sortField === 'annualLeaveMinutes' || sortField === 'remainingLeaveMinutes') {
-      return direction * (left[sortField] - right[sortField])
+      // The columns show days, and every employee has their own workday length.
+      return direction * (leaveDaysOf(left, sortField) - leaveDaysOf(right, sortField))
     }
 
     return 0
@@ -361,7 +368,7 @@ function EditableLeaveDaysField({ ariaLabel, canEdit, initialValue, onSave }: Ed
       <Input
         type='number'
         min={0}
-        step={0.5}
+        step='any'
         value={value}
         aria-label={ariaLabel}
         onChange={(event) => setValue(event.target.value)}
@@ -951,7 +958,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                   id='employee-carryover-days'
                   type='number'
                   min={0}
-                  step={0.5}
+                  step='any'
                   value={carryoverDays}
                   aria-label={t('employees.detailSheet.carryoverAria')}
                   disabled={!hasHrEditAccess || patchLeaveBalanceMutation.isPending}

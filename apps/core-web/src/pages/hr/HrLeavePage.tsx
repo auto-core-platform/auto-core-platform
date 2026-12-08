@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
-import type { Employee } from '@/api/employees'
 import { useEmployees } from '@/api/employees'
 import {
   type LeaveRequest,
@@ -16,7 +15,7 @@ import {
   useMyLeave,
   useTeamLeave,
 } from '@/api/hr'
-import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
+import { LeaveBookingSheet, type LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -29,15 +28,14 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
-import { scheduleAverageWorkdayMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
+import { ownAverageWorkday, toLeaveEmployees, withOwnAverage } from './leave-employees'
 import { useOwnLeaveRows } from './useOwnLeaveRows'
 
-type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 type LeaveTableRow = LeaveRequest
 
 const DEFAULT_TIMEZONE = 'UTC'
@@ -90,7 +88,6 @@ export default function HrLeavePage() {
 
   const hrMeQuery = useHrMe()
   const meScheduleQuery = useEmployeeWorkSchedule(hrMeQuery.data?.employee.id ?? null)
-  const meAverageWorkdayMinutes = scheduleAverageWorkdayMinutes(meScheduleQuery)
   const timezone = hrMeQuery.data?.timezone ?? DEFAULT_TIMEZONE
   const access = useAccess()
   const isManager = canManageHr(access)
@@ -124,9 +121,11 @@ export default function HrLeavePage() {
     defaultPageSize: 10,
   })
 
+  // Own days come from /hr/me (readable by everyone with an employee record), the others from the employee list.
+  const meAverageWorkdayMinutes = ownAverageWorkday(hrMeQuery.data)
   const leaveEmployees: LeaveEmployee[] = useMemo(
-    () => (employeesQuery.data?.data ?? []).map(({ id, name, role }) => ({ id, name, role })),
-    [employeesQuery.data?.data],
+    () => toLeaveEmployees(employeesQuery.data?.data ?? [], hrMeQuery.data),
+    [employeesQuery.data?.data, hrMeQuery.data],
   )
   const { pagedBookings, pageCount } = useOwnLeaveRows(myLeaveQuery.data?.bookings, columnFilters, sorting, pagination)
 
@@ -161,7 +160,7 @@ export default function HrLeavePage() {
 
   const selectedEmployee =
     leaveEmployees.find((employee) => employee.id === selectedEmployeeId) ??
-    hrMeQuery.data?.employee ??
+    withOwnAverage(hrMeQuery.data) ??
     leaveEmployees[0]
   const openCreateSheet = useCallback((employeeId?: string, startOn?: string, endOn?: string) => {
     openBookingDetail(null)

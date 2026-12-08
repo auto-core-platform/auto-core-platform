@@ -9,7 +9,6 @@ import {
   type LeaveRequest,
   useCreateEmployeeLeave,
   useCreateLeave,
-  useEmployeeWorkSchedule,
 } from '@/api/hr'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -30,7 +29,6 @@ import {
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
-import { scheduleAverageWorkdayMinutes } from '@/lib/hr-leave-minutes'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -40,7 +38,8 @@ function hrT(key: string): string {
   return t(key)
 }
 
-type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
+/** `averageWorkdayMinutes` turns charged minutes into days; unknown (missing) keeps minutes. */
+export type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'> & { averageWorkdayMinutes?: number }
 
 const DEFAULT_TIMEZONE = 'UTC'
 
@@ -94,6 +93,11 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
+function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee, employees: LeaveEmployee[]): number {
+  const owner = [employee, ...employees].find((candidate) => candidate.id === booking.employeeId)
+  return owner?.averageWorkdayMinutes ?? 0
+}
+
 function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }) {
   const scope = isView ? 'view' : 'book'
   return (
@@ -137,8 +141,17 @@ function LeaveSheetAction({
   )
 }
 
-function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveRequest; employeeName: string; t: TFunction<'hr'> }) {
-  const scheduleQuery = useEmployeeWorkSchedule(booking.employeeId)
+function LeaveBookingDetails({
+  booking,
+  employeeName,
+  avgMinutesPerWorkday,
+  t,
+}: {
+  booking: LeaveRequest
+  employeeName: string
+  avgMinutesPerWorkday: number
+  t: TFunction<'hr'>
+}) {
   return (
     <div className='space-y-5' data-testid='leave-booking-details'>
       <div className='space-y-1'>
@@ -159,7 +172,7 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
           <dd className='text-sm'>
             <LeaveMinutesSummary
               minutes={booking.minutesCharged}
-              avgMinutesPerWorkday={scheduleAverageWorkdayMinutes(scheduleQuery)}
+              avgMinutesPerWorkday={avgMinutesPerWorkday}
             />
           </dd>
         </div>
@@ -245,7 +258,12 @@ export function LeaveBookingSheet({
         </SheetHeader>
 
         {booking ? (
-          <LeaveBookingDetails booking={booking} employeeName={getBookingEmployeeName(booking, employees)} t={t} />
+          <LeaveBookingDetails
+            booking={booking}
+            employeeName={getBookingEmployeeName(booking, employees)}
+            avgMinutesPerWorkday={getBookingAverageWorkday(booking, employee, employees)}
+            t={t}
+          />
         ) : (
           <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
             <div className='space-y-2'>

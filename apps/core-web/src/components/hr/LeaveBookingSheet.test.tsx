@@ -17,7 +17,6 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
-  useEmployeeWorkSchedule: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
@@ -31,7 +30,6 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
-  useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -55,8 +53,8 @@ const foreignBooking = {
 }
 
 const employees = [
-  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const },
-  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const },
+  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const, averageWorkdayMinutes: 480 },
+  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const, averageWorkdayMinutes: 500 },
 ]
 
 function setupMutations() {
@@ -67,10 +65,6 @@ function setupMutations() {
   apiMocks.useCreateEmployeeLeave.mockReturnValue({
     mutateAsync: createEmployeeLeave,
     isPending: false,
-  })
-  apiMocks.useEmployeeWorkSchedule.mockReturnValue({
-    isSuccess: true,
-    data: { current: { days: [{ isWorking: true, startTime: '08:00', endTime: '16:20', breakMinutes: 0 }] } },
   })
 
   return { createLeave, createEmployeeLeave }
@@ -246,11 +240,11 @@ describe('LeaveBookingSheet', () => {
     expect(details).not.toHaveTextContent(/5000(?! Min)/)
   })
 
-  it('falls back to minutes while the work schedule of the booking is not loaded', () => {
+  it('shows minutes when the workday of the booking employee is unknown', () => {
     setupMutations()
-    apiMocks.useEmployeeWorkSchedule.mockReturnValue({ isSuccess: false, data: undefined })
-    session.role = 'SALES'
-    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
+    session.role = 'ACCOUNTING'
+    const unknown = employees.map(({ averageWorkdayMinutes: _ignored, ...rest }) => rest)
+    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={unknown[0]} employees={unknown} booking={foreignBooking} />)
 
     expect(within(screen.getByTestId('leave-booking-details')).getByText('5000 Min.')).toBeInTheDocument()
   })

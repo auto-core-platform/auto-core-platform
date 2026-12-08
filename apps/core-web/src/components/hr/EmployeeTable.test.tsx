@@ -428,6 +428,39 @@ describe('EmployeeTable', () => {
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toHaveValue(0)
   })
 
+  it('sorts the days columns by days, not by minutes, when workdays differ', async () => {
+    // 26 days at 400 min = 10400 min; 25 days at 515 min = 12875 min.
+    const partTime: Employee = { ...employeeFixture, id: 'employee-p', name: 'Part Timer', annualLeaveMinutes: 26 * 400, remainingLeaveMinutes: 26 * 400, averageWorkdayMinutes: 400 }
+    const fullTime: Employee = { ...employeeFixture, id: 'employee-f', name: 'Full Timer', annualLeaveMinutes: 25 * 515, remainingLeaveMinutes: 25 * 515 }
+    vi.mocked(useEmployees).mockReturnValue({
+      data: { data: [partTime, fullTime], meta: { total: 2, page: 1, limit: 100, totalPages: 1 } },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('SALES')
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.columns.remainingDays }))
+
+    await waitFor(() => {
+      const names = screen.getAllByRole('button', { name: /Timer/ }).map((button) => button.textContent)
+      expect(names).toEqual(['Full Timer', 'Part Timer'])
+    })
+  })
+
+  it('finds days by the German decimal comma shown in the table', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, remainingLeaveMinutes: 9960, averageWorkdayMinutes: 480 }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+    renderEmployeeTable('SALES')
+
+    fireEvent.change(screen.getByPlaceholderText(deHr.employees.searchPlaceholder), { target: { value: '20,8' } })
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+  })
+
   it('searches missing hire dates as Not set', () => {
     vi.mocked(useEmployees).mockReturnValue({
       data: {

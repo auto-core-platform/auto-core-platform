@@ -45,6 +45,21 @@ const schedule = {
   history: [],
 }
 
+/** Waits until a toast stopped animating, so a screenshot shows it fully and sharp. */
+async function settledToast(page: Page, text: string) {
+  const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: text })
+  await expect(toast).toBeVisible()
+  let previous = ''
+  await expect
+    .poll(async () => {
+      const box = JSON.stringify(await toast.boundingBox())
+      const stable = box === previous
+      previous = box
+      return stable
+    })
+    .toBe(true)
+}
+
 function trackProblems(page: Page): string[] {
   const problems: string[] = []
   page.on('console', (message) => {
@@ -59,8 +74,9 @@ function trackProblems(page: Page): string[] {
 
 type Calls = { employeePatches: unknown[]; balancePatches: unknown[] }
 
-async function mockEmployees(page: Page, employees: unknown[]): Promise<Calls> {
+async function mockEmployees(page: Page, initial: unknown[]): Promise<Calls> {
   const calls: Calls = { employeePatches: [], balancePatches: [] }
+  let employees = initial
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
   )
@@ -68,8 +84,12 @@ async function mockEmployees(page: Page, employees: unknown[]): Promise<Calls> {
     route.fulfill(json({ data: employees, meta: { total: employees.length, page: 1, limit: 100, totalPages: 1 } })),
   )
   await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}$`), async (route) => {
-    calls.employeePatches.push(route.request().postDataJSON())
-    await route.fulfill(json({ ...employee, ...route.request().postDataJSON() }))
+    const patch = route.request().postDataJSON() as Record<string, number>
+    calls.employeePatches.push(patch)
+    // The list refetches the saved employee, as the real API does.
+    const saved = { ...employee, ...patch, remainingLeaveMinutes: employee.remainingLeaveMinutes + (patch.annualLeaveMinutes ?? employee.annualLeaveMinutes) - employee.annualLeaveMinutes }
+    employees = [saved]
+    await route.fulfill(json(saved))
   })
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/leave-balance`), async (route) => {
     const body = route.request().postDataJSON() as { year: number; carryoverMinutes: number }
@@ -97,6 +117,7 @@ for (const width of [1280]) {
     await expect(page.getByText('20,8 Tage')).toHaveAttribute('title', '9960 Min.')
     await expect(page.getByText('Urlaub (Min.)')).toHaveCount(0)
     await expect(page.getByText(/\b9960\b|\b12000\b/)).toHaveCount(0)
+    await page.getByText('20,8 Tage').scrollIntoViewIfNeeded()
     await testInfo.attach(`hr-employees-leave-days-table-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
@@ -118,6 +139,8 @@ test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining a
   expect(csv).toContain('25')
   expect(csv).toContain('20,8 Tage')
   expect(csv).not.toMatch(/\bMin\./)
+  await page.getByText('20,8 Tage').scrollIntoViewIfNeeded()
+  await testInfo.attach('hr-employees-leave-days-csv-text', { body: csv, contentType: 'text/csv' })
   await testInfo.attach('hr-employees-leave-days-csv-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(problems).toEqual([])
 })
@@ -133,6 +156,9 @@ test('AUT-1395: WHEN the allowance is edited in days THEN the API receives minut
   await input.blur()
 
   await expect.poll(() => calls.employeePatches).toEqual([{ annualLeaveMinutes: 30 * AVG_MINUTES }])
+  await settledToast(page, 'Urlaubsanspruch aktualisiert')
+  await expect(input).toHaveValue('30')
+  await input.scrollIntoViewIfNeeded()
   await testInfo.attach('hr-employees-allowance-days-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(problems).toEqual([])
 })
@@ -166,7 +192,8 @@ for (const width of [1280, 375]) {
 }
 
 test('AUT-1395: WHEN a negative carryover is entered THEN an error shows and nothing is sent', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 812 })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const problems = trackProblems(page)
   const calls = await mockEmployees(page, [employee])
   await new AutoCorePage(page, '').navigate('/hr/employees')
   await page.getByRole('button', { name: 'Max Mechaniker' }).click()
@@ -175,8 +202,9 @@ test('AUT-1395: WHEN a negative carryover is entered THEN an error shows and not
   await sheet.getByLabel('Übertrag dieses Jahr').fill('-2')
   await sheet.getByRole('button', { name: 'Urlaubssaldo speichern' }).click()
 
-  await expect(page.getByText('Übertrag muss eine nicht negative Zahl (Tage) sein')).toBeVisible()
+  await settledToast(page, 'Übertrag muss eine nicht negative Zahl (Tage) sein')
   expect(calls.balancePatches).toEqual([])
+  expect(problems).toEqual([])
   await testInfo.attach('hr-employees-carryover-negative-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
@@ -186,6 +214,7 @@ test('AUT-1395: WHEN there are no employees THEN the empty state shows without l
   await mockEmployees(page, [])
   await new AutoCorePage(page, '').navigate('/hr/employees')
 
+  await page.getByText('Urlaub (Tage)').scrollIntoViewIfNeeded()
   await expect(page.getByText('Urlaub (Tage)')).toBeVisible()
   await expect(page.getByText('Urlaub (Min.)')).toHaveCount(0)
   await testInfo.attach('hr-employees-leave-days-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -194,13 +223,14 @@ test('AUT-1395: WHEN there are no employees THEN the empty state shows without l
 
 const BOOKING_ID = '33333333-3333-4333-8333-333333333333'
 
-async function mockLeavePage(page: Page, bookings: unknown[]) {
+async function mockLeavePage(page: Page, bookings: unknown[], scheduleStatus = 200) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
     route.fulfill(
       json({
         employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: ANNUAL_MINUTES },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: REMAINING_MINUTES,
+        averageWorkdayMinutes: AVG_MINUTES,
         timezone: 'Europe/Vienna',
       }),
     ),
@@ -208,7 +238,11 @@ async function mockLeavePage(page: Page, bookings: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
     route.fulfill(json({ year: 2026, allowanceMinutes: ANNUAL_MINUTES, carryoverMinutes: 0, remainingMinutes: REMAINING_MINUTES, bookings })),
   )
-  await page.route(new RegExp('/api/hr/employees/[^/]+/work-schedule'), (route) => route.fulfill(json(schedule)))
+  await page.route(new RegExp('/api/hr/employees/[^/]+/work-schedule'), (route) =>
+    scheduleStatus === 200
+      ? route.fulfill(json(schedule))
+      : route.fulfill({ status: scheduleStatus, contentType: 'application/json', body: JSON.stringify({ statusCode: scheduleStatus, message: 'Forbidden' }) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
@@ -267,4 +301,16 @@ test('AUT-1395: WHEN I have no bookings THEN my leave shows the empty state', as
   await expect(page.getByText('Skiurlaub')).toHaveCount(0)
   await testInfo.attach('hr-leave-charged-days-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(problems).toEqual([])
+})
+
+test('AUT-1395: WHEN the role cannot read work schedules THEN days still show (workday comes from /hr/me)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await mockLeavePage(page, [ownBooking], 403)
+  await new AutoCorePage(page, '').navigate('/hr/leave?month=2026-03')
+
+  await expect(page.getByText('9 Tage', { exact: true }).first()).toHaveAttribute('title', '4320 Min.')
+  await page.getByText('Skiurlaub').first().click()
+  await expect(page.getByTestId('leave-booking-details').getByText('9 Tage')).toBeVisible()
+  await expect(page.getByTestId('leave-booking-details')).not.toContainText('4320 Min.')
+  await testInfo.attach('hr-leave-charged-days-no-schedule-access-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

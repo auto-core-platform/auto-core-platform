@@ -56,6 +56,7 @@ async function mockHr(page: Page, state: MockState) {
         employee: { id: ME_ID, name: 'Werner Leiter', role: 'MECHANIC', hiredOn: '2020-01-01', annualLeaveMinutes: 12875 },
         clockState: 'CLOCKED_OUT',
         remainingLeaveMinutes: state.cancelled ? REMAINING_AFTER : REMAINING_BEFORE,
+        averageWorkdayMinutes: 480,
         timezone: 'Europe/Vienna',
       }),
     ),
@@ -86,7 +87,7 @@ async function mockHr(page: Page, state: MockState) {
       json({
         data: [
           { id: ME_ID, name: 'Werner Leiter', role: 'MECHANIC', isActive: true },
-          { id: OTHER_ID, name: 'Florian Brandl', role: 'MECHANIC', isActive: true },
+          { id: OTHER_ID, name: 'Florian Brandl', role: 'MECHANIC', isActive: true, averageWorkdayMinutes: 480 },
         ],
         meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
       }),
