@@ -26924,7 +26924,7 @@ export interface operations {
                 limit?: number;
                 /** @description Search order number, customer, plate, proposal text and rejection reason */
                 q?: string;
-                /** @description Filter by proposal status */
+                /** @description Filter by proposal status (APPROVED also returns EXECUTED proposals) */
                 status?: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "EXECUTED" | "FAILED";
             };
             header?: never;

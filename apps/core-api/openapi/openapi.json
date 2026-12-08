@@ -14549,7 +14549,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "Filter by proposal status",
+            "description": "Filter by proposal status (APPROVED also returns EXECUTED proposals)",
             "schema": {
               "type": "string",
               "enum": [
