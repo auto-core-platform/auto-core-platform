@@ -8542,6 +8542,7 @@ export interface components {
         };
         InventoryTransactionLocationDto: {
             name: string;
+            code: string;
         };
         InventoryTransactionResponseDto: {
             id: string;
@@ -14063,6 +14064,8 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+            customerName?: string | null;
+            originalInvoiceNumber?: string | null;
         };
         CreditNoteCursorPageResponseDto: {
             data: components["schemas"]["CreditNoteResponseDto"][];

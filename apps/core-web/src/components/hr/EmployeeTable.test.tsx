@@ -133,10 +133,12 @@ vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
-function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO') {
+const ALL_COLUMNS_URL = '/hr/employees?cols=motherLanguageCode,sortOrder,hiredOn,annualLeaveMinutes'
+
+function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES' | 'DEMO', url: string | undefined = ALL_COLUMNS_URL) {
   session.role = role
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={url ? [url] : undefined}>
       <EmployeeTable
         canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
         createOpen={false}
@@ -220,6 +222,26 @@ afterEach(() => {
 })
 
 describe('EmployeeTable', () => {
+  it('names the sort order column "Reihenfolge im Planer" when shown', () => {
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Reihenfolge im Planer')).toBeInTheDocument()
+  })
+
+  it('shows only the core columns by default', () => {
+    renderEmployeeTable('OWNER', '')
+
+    expect(screen.getByText(deHr.employees.columns.name)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.role)).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: new RegExp(deHr.employees.columns.active) })).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.remainingMin)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.motherLanguage)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.sortOrder)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.hireDate)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.leaveMin)).not.toBeInTheDocument()
+  })
+
   it('renders the extended employee roster columns and values', () => {
     renderEmployeeTable('OWNER')
 
