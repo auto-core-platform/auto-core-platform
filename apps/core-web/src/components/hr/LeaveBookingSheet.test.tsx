@@ -134,6 +134,17 @@ describe('LeaveBookingSheet', () => {
     expect(start).toHaveValue('2026-05-20')
   })
 
+  it('announces the split per calendar year only for a range over New Year', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-28', initialEndOn: '2027-01-08' })
+
+    expect(screen.getByTestId('leave-year-split')).toHaveTextContent('Wird auf 2026 und 2027 aufgeteilt.')
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-31' } })
+    expect(screen.queryByTestId('leave-year-split')).not.toBeInTheDocument()
+  })
+
   it('submits self leave with the date range and note', async () => {
     const { createLeave } = setupMutations()
     const onOpenChange = vi.fn()

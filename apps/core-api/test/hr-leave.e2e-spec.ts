@@ -203,19 +203,51 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.bookings).toEqual([]);
     });
 
-    it('rejects leave spanning across two calendar years with 400', async () => {
+    it('books leave over New Year in one step, split per calendar year', async () => {
+      // Two years past the other tests' booking year, so no test shares its range or balance.
+      const yearEnd = bookingYear + 1;
+      const nextYear = yearEnd + 1;
+      const parts = [
+        [yearEnd, `${yearEnd}-12-28`, `${yearEnd}-12-31`],
+        [nextYear, `${nextYear}-01-01`, `${nextYear}-01-08`],
+      ] as const;
       const res = await request(app.getHttpServer())
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: `${bookingYear}-12-28`,
-          endOn: `${bookingYear + 1}-01-04`,
+          startOn: parts[0][1],
+          endOn: parts[1][2],
           note: 'New Year trip',
         })
-        .expect(400);
+        .expect(201);
+      expect(res.body.startOn).toBe(parts[0][1]);
+      expect(res.body.endOn).toBe(parts[0][2]);
 
-      expect(res.body.code).toBe('LEAVE_SPANS_TWO_YEARS');
-      expect(res.body.message).toContain('cannot span two calendar years');
+      for (const [year, startOn, endOn] of parts) {
+        const mine = await request(app.getHttpServer())
+          .get(`/api/hr/me/leave?year=${year}`)
+          .set('Authorization', `Bearer ${techAuthToken}`)
+          .expect(200);
+        const part = mine.body.bookings.find(
+          (b: { startOn: string }) => b.startOn === startOn,
+        );
+        expect(part).toMatchObject({ endOn, note: 'New Year trip' });
+        expect(mine.body.remainingMinutes).toBe(
+          HR_TEST_ANNUAL_LEAVE_MINUTES - part.minutesCharged,
+        );
+      }
+    
+      const team = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${yearEnd}-12-01&to=${nextYear}-01-31`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const mineInTeam = team.body
+        .filter((b: { employeeId: string }) => b.employeeId === techEmployeeId)
+        .map((b: { startOn: string; endOn: string }) => [b.startOn, b.endOn]);
+      expect(mineInTeam).toEqual([
+        [parts[0][1], parts[0][2]],
+        [parts[1][1], parts[1][2]],
+      ]);
     });
 
     it('rejects endOn before startOn with 400', async () => {
