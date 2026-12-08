@@ -42,6 +42,20 @@ test.describe('Leave over New Year (AUT-1419)', () => {
         if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
       })
       const posted: unknown[] = []
+      // The team calendar returns the two year parts once booked, clipped to the requested month like the API does.
+      const parts = [
+        { id: 'part-2026', startOn: '2026-12-28', endOn: '2026-12-31', minutesCharged: 1920 },
+        { id: 'part-2027', startOn: '2027-01-01', endOn: '2027-01-08', minutesCharged: 2400 },
+      ].map((part) => ({
+        ...part,
+        employeeId: EMPLOYEE_ID,
+        status: 'BOOKED',
+        note: null,
+        employee: { id: EMPLOYEE_ID, name: 'Max Mechaniker' },
+        createdAt: '2026-12-08T00:00:00.000Z',
+        updatedAt: '2026-12-08T00:00:00.000Z',
+      }))
+      await page.clock.setFixedTime('2026-12-15T10:00:00Z')
 
       await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
         route.fulfill(
@@ -63,7 +77,12 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
       await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
       await page.route(LEAVE_URL, (route) => {
-        if (route.request().method() !== 'POST') return route.fulfill(json([]))
+        if (route.request().method() !== 'POST') {
+          const query = new URL(route.request().url()).searchParams
+          const from = query.get('from') ?? ''
+          const to = query.get('to') ?? ''
+          return route.fulfill(json(posted.length ? parts.filter((part) => part.startOn <= to && part.endOn >= from) : []))
+        }
         posted.push(route.request().postDataJSON())
         return route.fulfill({
           status: 201,
@@ -87,6 +106,18 @@ test.describe('Leave over New Year (AUT-1419)', () => {
       await expect(dialog).toBeHidden()
       expect(posted).toEqual([{ employeeId: EMPLOYEE_ID, startOn: '2026-12-28', endOn: '2027-01-08' }])
       await testInfo.attach(`hr-leave-year-split-booked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      const calendar = page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2026-12-30`)
+      await calendar.scrollIntoViewIfNeeded()
+      await expect(calendar).toContainText('Gebucht')
+      await expect(page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2026-12-27`)).not.toContainText('Gebucht')
+      await testInfo.attach(`hr-leave-year-split-calendar-dec-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: 'Weiter', exact: true }).first().click()
+      const january = page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2027-01-05`)
+      await january.scrollIntoViewIfNeeded()
+      await expect(january).toContainText('Gebucht')
+      await expect(page.getByTestId(`leave-cell-${EMPLOYEE_ID}-2027-01-09`)).not.toContainText('Gebucht')
+      await testInfo.attach(`hr-leave-year-split-calendar-jan-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
   }

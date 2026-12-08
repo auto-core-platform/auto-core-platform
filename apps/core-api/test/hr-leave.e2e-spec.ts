@@ -231,6 +231,18 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
           HR_TEST_ANNUAL_LEAVE_MINUTES - part.minutesCharged,
         );
       }
+    
+      const team = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${yearEnd}-12-01&to=${nextYear}-01-31`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const mineInTeam = team.body
+        .filter((b: { employeeId: string }) => b.employeeId === techEmployeeId)
+        .map((b: { startOn: string; endOn: string }) => [b.startOn, b.endOn]);
+      expect(mineInTeam).toEqual([
+        [parts[0][1], parts[0][2]],
+        [parts[1][1], parts[1][2]],
+      ]);
     });
 
     it('rejects endOn before startOn with 400', async () => {
