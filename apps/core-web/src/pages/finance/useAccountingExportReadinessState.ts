@@ -7,7 +7,7 @@ import {
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
 import { useSearchParams } from 'react-router-dom'
-import { readAccountingExportScope } from './accounting-export-links'
+import { readAccountingExportScope, type AccountingExportScope } from './accounting-export-links'
 import { useLegalEntities } from '@/api/site-admin'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 
@@ -29,6 +29,16 @@ const previousMonthRange = (today: Date) => ({
   dateTo: formatIsoDate(new Date(today.getFullYear(), today.getMonth(), 0)),
 })
 
+const initialPeriod = (scope: AccountingExportScope) =>
+  scope.dateFrom && scope.dateTo
+    ? { dateFrom: scope.dateFrom, dateTo: scope.dateTo }
+    : previousMonthRange(new Date())
+
+const pickLegalEntityId = (
+  selectedId: string,
+  entities: readonly { id: string; is_active: boolean }[],
+) => selectedId || entities.find((entity) => entity.is_active)?.id || entities[0]?.id || ''
+
 const toSortDirection = (value: string | undefined) => (value === 'desc' || value === 'asc' ? value : undefined)
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
@@ -37,14 +47,9 @@ export function useAccountingExportReadinessState() {
   const [urlParams] = useSearchParams()
   const [initialScope] = useState(() => readAccountingExportScope(urlParams))
   const [selectedEntityId, setSelectedEntityId] = useState(initialScope.legalEntityId)
-  const legalEntityId =
-    selectedEntityId || legalEntities.find((entity) => entity.is_active)?.id || legalEntities[0]?.id || ''
+  const legalEntityId = pickLegalEntityId(selectedEntityId, legalEntities)
 
-  const [period, setPeriod] = useState(() =>
-    initialScope.dateFrom && initialScope.dateTo
-      ? { dateFrom: initialScope.dateFrom, dateTo: initialScope.dateTo }
-      : previousMonthRange(new Date()),
-  )
+  const [period, setPeriod] = useState(() => initialPeriod(initialScope))
   const [reason, setReason] = useState<AccountingExportBlockerCode | ''>('')
   const [documentKind, setDocumentKind] = useState<AccountingExportDocumentKind | ''>('')
 

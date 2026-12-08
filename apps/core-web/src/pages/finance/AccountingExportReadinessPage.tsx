@@ -10,10 +10,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { fetchAllAccountingExportReadinessRows } from '@/api/useAccountingExportReadiness'
-import {
-  buildAccountingExportCreateLink,
-  type AccountingExportScope,
-} from './accounting-export-links'
+import { AccountingExportCreateAction } from './AccountingExportCreateAction'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
 import {
   ReadinessFilters,
@@ -37,9 +34,7 @@ export default function AccountingExportReadinessPage() {
   const { filters } = state
   const exportAllRows = filters ? (cap: number) => fetchAllAccountingExportReadinessRows(filters, cap) : undefined
 
-  const canCreateExport =
-    Boolean(response?.exportProfile.canGenerate) && (response?.summary.exportableCount ?? 0) > 0
-  const exportScope: AccountingExportScope = {
+  const exportScope = {
     legalEntityId: state.legalEntityId,
     dateFrom: state.period.dateFrom,
     dateTo: state.period.dateTo,
@@ -54,15 +49,7 @@ export default function AccountingExportReadinessPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
-        {canCreateExport ? (
-          <Button asChild className="min-h-11">
-            <Link to={buildAccountingExportCreateLink(exportScope)}>{t('actions.createExport')}</Link>
-          </Button>
-        ) : (
-          <Button disabled className="min-h-11">
-            {t('actions.createExport')}
-          </Button>
-        )}
+        <AccountingExportCreateAction response={response} scope={exportScope} />
         <Button variant="outline" asChild className="min-h-11">
           <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
             {t('actions.openSettings')}
