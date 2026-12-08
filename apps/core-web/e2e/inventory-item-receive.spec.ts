@@ -297,7 +297,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('combobox').click()
     await page.getByRole('option', { name: 'Demo bin A1' }).click()
-    await dialog.getByLabel(DE_INVENTORY.dialogs.receiveStock.quantity).fill('4')
+    await dialog.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('4')
     await expect(dialog.getByTestId('receive-value-summary')).toContainText(/12,35/)
     await testInfo.attach('receive-dialog-automatic-value-de-375', {
       body: await page.screenshot(),

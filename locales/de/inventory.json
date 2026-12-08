@@ -244,15 +244,15 @@
       "submit": "Einbuchen",
       "unitCost": "Einstandspreis (€/Stk.)",
       "usedValue": "Verwendeter Stückwert",
-      "valueAverage": "Automatisch (Durchschnitt)",
       "valueEntered": "Eingegeben",
       "valueNone": "Kein Durchschnitt vorhanden",
       "valueTotal": "Gesamtwert",
       "reference": "Referenz / Lieferschein",
       "referencePlaceholder": "Optional",
-      "purchaseOrderHint": "Lieferung zu einer Bestellung?",
+      "purchaseOrderHint": "Bei einer Bestellung bitte dort den Wareneingang buchen: Menge, Preis und Beleg kommen aus der Bestellung. Hier buchen Sie nur Ware ohne Bestellung.",
       "purchaseOrderLink": "Zu den Bestellungen",
-      "invalidCost": "Der Einstandspreis muss 0 oder größer sein."
+      "invalidCost": "Der Einstandspreis muss 0 oder größer sein.",
+      "purchaseOrderHintLabel": "Hinweis zu Bestellungen"
     },
     "editItem": {
       "title": "Artikel bearbeiten",

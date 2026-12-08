@@ -18,7 +18,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { formatStockAdjustmentValueSource } from '@/lib/i18n/enum-labels'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 type ReceiveInventoryStockDialogProps = {
@@ -28,19 +29,25 @@ type ReceiveInventoryStockDialogProps = {
   defaultQuantity?: string
 }
 
+// Mirrors the API limits of ReceiveInventoryStockDto.unitCost.
+const MAX_UNIT_COST = 1_000_000
+
 function parseUnitCost(raw: string): number | null | undefined {
   const trimmed = raw.trim().replace(',', '.')
   if (trimmed === '') return undefined
   const value = Number(trimmed)
-  return Number.isFinite(value) && value >= 0 ? value : null
+  const decimals = trimmed.split('.')[1]?.length ?? 0
+  return Number.isFinite(value) && value >= 0 && value <= MAX_UNIT_COST && decimals <= 4 ? value : null
 }
 
 function ReceiveValueSummary({
   averageCost,
+  valueSource,
   enteredCost,
   quantity,
 }: {
   averageCost: number | null
+  valueSource: string | undefined
   enteredCost: number | undefined
   quantity: number
 }) {
@@ -54,7 +61,7 @@ function ReceiveValueSummary({
           {enteredCost !== undefined
             ? t('dialogs.receiveStock.valueEntered')
             : averageCost !== null
-              ? t('dialogs.receiveStock.valueAverage')
+              ? formatStockAdjustmentValueSource(valueSource ?? 'AVG')
               : t('dialogs.receiveStock.valueNone')}
           )
         </span>
@@ -164,7 +171,11 @@ export function ReceiveInventoryStockDialog({
                 name="unitCost"
                 value={unitCostText}
                 onChange={(event) => setUnitCostText(event.target.value)}
-                placeholder={averageCost !== null ? String(averageCost) : undefined}
+                placeholder={
+                  averageCost !== null
+                    ? formatNumber(averageCost, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+                    : undefined
+                }
                 inputMode="decimal"
                 className="max-sm:min-h-11"
               />
@@ -182,6 +193,7 @@ export function ReceiveInventoryStockDialog({
             {locationId ? (
               <ReceiveValueSummary
                 averageCost={averageCost}
+                valueSource={valuation?.valueSource}
                 enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
                 quantity={Number(quantityText) || 0}
               />
@@ -190,7 +202,7 @@ export function ReceiveInventoryStockDialog({
               <Link to="/purchase-orders" className="font-medium underline underline-offset-2">
                 {t('dialogs.receiveStock.purchaseOrderLink')}
               </Link>
-              <InfoHint label={t('dialogs.receiveStock.purchaseOrderHint')}>
+              <InfoHint label={t('dialogs.receiveStock.purchaseOrderHintLabel')}>
                 {t('dialogs.receiveStock.purchaseOrderHint')}
               </InfoHint>
             </div>

@@ -33,6 +33,9 @@ describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
     await openAndPickBin()
     const summary = await screen.findByTestId('receive-value-summary')
     expect(summary).toHaveTextContent(/17,00/)
+    expect(summary).toHaveTextContent('Gleitender Durchschnitt')
+    expect(summary).not.toHaveTextContent('((')
+    expect(screen.getByLabelText(/Einstandspreis/)).toHaveAttribute('placeholder', '17,00')
     expect(summary).toHaveTextContent(/68,00/)
   })
 
@@ -47,12 +50,15 @@ describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
     )
   })
 
-  it('omits optional fields when left empty and rejects a negative cost', async () => {
+  it('omits optional fields when left empty', async () => {
     await openAndPickBin()
     fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4 }))
-    mutateAsync.mockClear()
-    fireEvent.change(screen.getByLabelText(/Einstandspreis/), { target: { value: '-3' } })
+  })
+
+  it.each(['-3', '1000001', '1,23456'])('rejects the invalid unit cost %s', async (value) => {
+    await openAndPickBin()
+    fireEvent.change(screen.getByLabelText(/Einstandspreis/), { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
     expect(mutateAsync).not.toHaveBeenCalled()
   })

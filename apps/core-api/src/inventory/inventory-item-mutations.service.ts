@@ -69,12 +69,28 @@ export class InventoryItemMutationsService {
       this.tenantContext.getAuthenticatedUser()?.role,
     );
     const tenantId = await this.tenantContext.getTenantId();
-    const item = await this.requireCatalogItem(tenantId, itemId);
-    const costBasis =
-      dto.unitCost ?? (item.cost_price ? Number(item.cost_price) : null);
+    await this.requireCatalogItem(tenantId, itemId);
     const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      // Same automatic value the receive dialog previews (average, else last EK).
+      let costBasis: number | null = dto.unitCost ?? null;
+      if (dto.unitCost === undefined) {
+        const legalEntityId = await this.resolveLegalEntityForLocation(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+        );
+        const auto = await this.resolveAutomaticAdjustmentCost(
+          tx,
+          tenantId,
+          legalEntityId,
+          itemId,
+        );
+        costBasis = auto.unitCost ? auto.unitCost.toNumber() : null;
+      }
       await this.ledgerService.recordTransactions(
         [
           {
