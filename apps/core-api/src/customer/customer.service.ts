@@ -19,6 +19,7 @@ import {
 } from '../import/import-external-id.store.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveHistoryPagination } from '../common/utils/history-pagination.util.js';
+import { sumCustomerCredit } from '../finance/receivables/customer-credit.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { buildCustomerDetailInclude } from './customer-detail.query.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
@@ -332,26 +333,28 @@ export class CustomerService {
       limit: options?.historyLimit,
     });
 
-    const [customer, workshopOrdersTotal, invoicesTotal] = await Promise.all([
-      this.prisma.customer.findFirst({
-        where: { id, tenant_id: tenantId },
-        include: buildCustomerDetailInclude(
-          pagination,
-          authorizedSiteIds,
-          tenantId,
-        ),
-      }),
-      this.prisma.workshopOrder.count({
-        where: {
-          tenant_id: tenantId,
-          customer_id: id,
-          site_id: { in: authorizedSiteIds },
-        },
-      }),
-      this.prisma.invoice.count({
-        where: { tenant_id: tenantId, customer_id: id },
-      }),
-    ]);
+    const [customer, workshopOrdersTotal, invoicesTotal, creditAmount] =
+      await Promise.all([
+        this.prisma.customer.findFirst({
+          where: { id, tenant_id: tenantId },
+          include: buildCustomerDetailInclude(
+            pagination,
+            authorizedSiteIds,
+            tenantId,
+          ),
+        }),
+        this.prisma.workshopOrder.count({
+          where: {
+            tenant_id: tenantId,
+            customer_id: id,
+            site_id: { in: authorizedSiteIds },
+          },
+        }),
+        this.prisma.invoice.count({
+          where: { tenant_id: tenantId, customer_id: id },
+        }),
+        sumCustomerCredit(this.prisma, tenantId, id),
+      ]);
 
     if (!customer) {
       throw new NotFoundException(`Customer with ID ${id} not found`);
@@ -369,7 +372,10 @@ export class CustomerService {
         ),
       ],
     );
-    return this.maskCustomerCustomFields(detail);
+    return {
+      ...(await this.maskCustomerCustomFields(detail)),
+      customer_credit_amount: creditAmount,
+    };
   }
 
   async update(id: string, updateCustomerDto: UpdateCustomerDto) {

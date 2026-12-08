@@ -87,6 +87,8 @@ export type InvoiceSummary = {
 }
 
 export type CustomerDetailResponse = Customer & {
+  /** Open customer credit (overpaid after credit notes), decimal string. */
+  customer_credit_amount?: string
   /** The different payer, prefilled on new workshop orders. */
   default_bill_to_customer?: components['schemas']['CustomerBillToSummaryDto'] | null
   sales_orders?: SalesOrderSummary[]

@@ -268,6 +268,37 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('exposes customer credit when a paid invoice is fully credited (AUT-1349)', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-credit',
+      status: InvoiceStatus.PAID,
+      total_gross: '161.40',
+      snapshot: null,
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '161.40' },
+      ],
+      payments: [{ status: PaymentStatus.SETTLED, amount: '161.40' }],
+    });
+
+    expect(response.outstanding_amount).toBe('0.00');
+    expect(response.customer_credit_amount).toBe('161.40');
+  });
+
+  it('reports zero customer credit for an unpaid credited invoice', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-no-credit',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '100.00',
+      snapshot: null,
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '100.00' },
+      ],
+      payments: [],
+    });
+
+    expect(response.customer_credit_amount).toBe('0.00');
+  });
+
   it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
     'omits paid_amount and outstanding_amount for %s invoices so no false outstanding is shown',
     (status) => {
@@ -282,6 +313,7 @@ describe('omitInvoiceSnapshot', () => {
 
       expect(response).not.toHaveProperty('paid_amount');
       expect(response).not.toHaveProperty('outstanding_amount');
+      expect(response).not.toHaveProperty('customer_credit_amount');
       expect(response).not.toHaveProperty('credit_notes');
       expect(response).not.toHaveProperty('payments');
     },
