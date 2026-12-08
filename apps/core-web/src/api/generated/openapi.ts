@@ -10828,8 +10828,17 @@ export interface components {
             score: number;
             reasons: components["schemas"]["BankMatchReasonDto"][];
         };
+        BankReferencedInvoiceDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** @enum {string} */
+            reason: "PAID" | "CREDITED" | "CANCELLED" | "OTHER_ENTITY" | "FOREIGN_CURRENCY" | "PAYMENT_PENDING";
+            creditNoteNumbers: string[];
+        };
         BankSuggestionsDto: {
             data: components["schemas"]["BankSuggestionDto"][];
+            referencedInvoices: components["schemas"]["BankReferencedInvoiceDto"][];
         };
         BankCandidateDto: {
             /** Format: uuid */
@@ -22327,6 +22336,8 @@ export interface operations {
                 overdue?: boolean;
                 page?: number;
                 pageSize?: number;
+                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -22350,6 +22361,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Only items past their due date */
                 overdue?: boolean;
+                /** @description Document number (prefix) or customer name (first name, last name or company) */
+                search?: string;
             };
             header?: never;
             path?: never;

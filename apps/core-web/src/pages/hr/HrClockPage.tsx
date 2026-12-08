@@ -26,7 +26,9 @@ import { useEmployees } from '@/api/employees'
 import { AddEntryButton, EntryRowActions } from '@/components/hr/AttendanceEntryActions'
 import { AttendanceEntryDialog, type AttendanceEntryTarget } from '@/components/hr/AttendanceEntryDialog'
 import { AttendancePunchBar } from '@/components/hr/AttendancePunchBar'
+import { usePunchConfirmation } from '@/components/hr/usePunchConfirmation'
 import { AutoClosedReviewPanel } from '@/components/hr/AutoClosedReviewPanel'
+import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -167,6 +169,10 @@ function EventNote({ row, t }: { row: AttendanceTableRow; t: TFunction<'hr'> }) 
   )
 }
 
+function AttendanceDetailHeading({ t, name }: { t: TFunction<'hr'>; name: string | undefined }) {
+  return <h3 className='text-base font-semibold'>{name ? `${t('clock.team.detailTitle')}: ${name}` : t('clock.team.detailTitle')}</h3>
+}
+
 function ManagerAttendanceSection({
   t,
 
@@ -180,7 +186,7 @@ function ManagerAttendanceSection({
   const [entryTarget, setEntryTarget] = useState<AttendanceEntryTarget | null>(null)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data: attendanceEvents = [], isLoading: isAttendanceLoading, error: attendanceError } =
-    useHrAttendance(selectedDay, selectedDay, selectedEmployeeId)
+    useHrAttendance(selectedDay, selectedDay)
 
   useEffect(() => {
     if (!attendanceError) return
@@ -315,6 +321,12 @@ function ManagerAttendanceSection({
         }}
       />
 
+      {employeeNames.get(selectedEmployeeId) ? (
+        <h3 className='text-base font-semibold' data-testid='attendance-employee-heading'>
+          {t('clock.attendanceOf', { name: employeeNames.get(selectedEmployeeId) })}
+        </h3>
+      ) : null}
+
       <div className='space-y-1'>
         <label htmlFor='attendance-day' className='text-sm font-medium'>{t('clock.attendanceDay')}</label>
         <Input
@@ -332,6 +344,20 @@ function ManagerAttendanceSection({
           <AlertDescription>{getErrorMessage(attendanceError, t('clock.toast.loadAttendanceFailed'))}</AlertDescription>
         </Alert>
       ) : null}
+
+      <TeamAttendanceOverview
+        day={selectedDay}
+        today={today}
+        timezone={timezone}
+        employeeNames={employeeNames}
+        events={attendanceEvents}
+        isLoading={isAttendanceLoading}
+        hasError={Boolean(attendanceError)}
+        selectedEmployeeId={selectedEmployeeId}
+        onSelectEmployee={onSelectEmployee}
+      />
+
+      <AttendanceDetailHeading t={t} name={employeeNames.get(selectedEmployeeId)} />
 
       <DataTable
         columns={columns}
@@ -418,6 +444,7 @@ function useSelectedEmployeeClock(
     isSelfSelected,
     response: isSelfSelected ? ownClockQuery.data : otherClockQuery.data,
     state: selectedClockQuery.data?.state,
+    timezone: selectedClockQuery.data?.timezone,
     unavailable: !selectedEmployeeId || isClockUnavailable(selectedClockQuery),
   }
 }
@@ -428,7 +455,9 @@ function useEmployeeSelection(me: HrMeResponse | undefined, ownClockQuery: Clock
   const { selectedEmployeeId, setSelectedEmployeeId } = useSelectedEmployeeId(meEmployeeId, employeeOptions)
   const selectedClock = useSelectedEmployeeClock(selectedEmployeeId, meEmployeeId, ownClockQuery)
 
-  return { employeeOptions, isEmployeesLoading, selectedEmployeeId, setSelectedEmployeeId, ...selectedClock }
+  const selectedEmployeeName = employeeOptions.find((employee) => employee.id === selectedEmployeeId)?.name
+
+  return { employeeOptions, isEmployeesLoading, selectedEmployeeId, selectedEmployeeName, setSelectedEmployeeId, ...selectedClock }
 }
 
 type EmployeeSelection = ReturnType<typeof useEmployeeSelection>
@@ -473,11 +502,13 @@ function resolveClockTimezone(
 function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection) {
   const punchClockMutation = usePunchClock()
   const punchEmployeeMutation = usePunchEmployeeClock()
+  const confirmPunch = usePunchConfirmation(selection.timezone)
 
   const handleSelfPunch = (type: AttendanceEventType) => {
     punchClockMutation.mutate(
       { type },
       {
+        onSuccess: (response) => confirmPunch(response),
         onError: (error: HrApiError) => {
           toast.error(getErrorMessage(error, t('clock.toast.punchFailed')))
         },
@@ -496,6 +527,7 @@ function useClockPunchHandlers(t: TFunction<'hr'>, selection: EmployeeSelection)
     punchEmployeeMutation.mutate(
       { employeeId: selection.selectedEmployeeId, type },
       {
+        onSuccess: (response) => confirmPunch(response, selection.selectedEmployeeName),
         onError: (error) => {
           toast.error(getErrorMessage(error, t('clock.toast.punchEmployeeFailed')))
         },
@@ -623,7 +655,7 @@ function ClockPageBody({
 
   return (
     <>
-      {hasOwnClock ? <TodayTimelineSection events={todayEvents} timezone={timezone} t={t} /> : null}
+      {hasOwnClock && !managerEmployeeId ? <TodayTimelineSection events={todayEvents} timezone={timezone} t={t} /> : null}
 
       {managerEmployeeId ? (
         <ManagerAttendanceSection
