@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deInventory } from '@/test/de-inventory'
 import { AddItemDialog } from './AddItemDialog'
@@ -8,7 +9,11 @@ vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => null }))
 const dialog = deInventory.addItemDialog
 
 function openAndFill(values: { sku: string; name: string }) {
-  render(<AddItemDialog onCreate={onCreate} />)
+  render(
+    <MemoryRouter>
+      <AddItemDialog onCreate={onCreate} />
+    </MemoryRouter>,
+  )
   fireEvent.click(screen.getByRole('button', { name: new RegExp(dialog.trigger) }))
   fireEvent.change(screen.getByLabelText(dialog.sku), { target: { value: values.sku } })
   fireEvent.change(screen.getByLabelText(dialog.name), { target: { value: values.name } })
