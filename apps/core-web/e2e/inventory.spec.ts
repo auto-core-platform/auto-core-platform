@@ -1439,6 +1439,9 @@ test.describe('Inventory — create in the cursor list (mocked)', () => {
         body: JSON.stringify({ data: [], meta: { hasNextPage: false, nextCursor: null } }),
       });
     });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/sku-lookup/UIA-INV-0002'), (route) =>
+      route.fulfill({ json: { exists: false, itemId: null } }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
       rows.push(createMockInventoryItem({ id: 'item-new', sku: 'UIA-INV-0002', name: 'Pending-Test', price: 2 }));

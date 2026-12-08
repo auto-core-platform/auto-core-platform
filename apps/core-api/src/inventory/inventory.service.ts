@@ -476,8 +476,25 @@ export class InventoryService {
 
     await this.assertSkuFree(tenantId, data.sku);
 
-    const catalogItem = await this.prisma.catalogItem
-      .create({
+    const catalogItem = await this.createCatalogItemRow(tenantId, data);
+
+    return toCatalogItemResponseDto(catalogItem);
+  }
+
+  private async createCatalogItemRow(
+    tenantId: string,
+    data: {
+      sku: string;
+      name: string;
+      cost_price: number;
+      retail_price: number;
+      unit?: string;
+      brandId?: number;
+      revenue_group_id?: number;
+    },
+  ) {
+    try {
+      return await this.prisma.catalogItem.create({
         data: {
           tenant_id: tenantId,
           sku: data.sku,
@@ -488,19 +505,17 @@ export class InventoryService {
           brand_id: data.brandId,
           revenue_group_id: data.revenue_group_id,
         },
-      })
-      .catch(async (error: unknown) => {
-        // A concurrent create can slip past the pre-check; report it the same way.
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2002'
-        ) {
-          await this.assertSkuFree(tenantId, data.sku);
-        }
-        throw error;
       });
-
-    return toCatalogItemResponseDto(catalogItem);
+    } catch (error) {
+      // A concurrent create can slip past the pre-check; report it the same way.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        await this.assertSkuFree(tenantId, data.sku);
+      }
+      throw error;
+    }
   }
 
   /** The item that already holds this SKU in the tenant, or null (exact match, as the unique key). */
