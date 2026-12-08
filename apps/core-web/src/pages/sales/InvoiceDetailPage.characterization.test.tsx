@@ -411,8 +411,8 @@ describe('InvoiceDetailPage characterization: line items', () => {
     )
     expect(workshopOrderArgs.every((arg) => arg === '')).toBe(true)
     expect(bodyRows()).toEqual([
-      ['Plain', '2', '1.5', formatCurrency(10), '—', '20%', formatCurrency(20)],
-      ['Percent', '1.5', '—', formatCurrency(100), '12.5%', '10%', formatCurrency(131.25)],
+      ['Plain', '2', '1,5', formatCurrency(10), '—', '20%', formatCurrency(20)],
+      ['Percent', '1,5', '—', formatCurrency(100), '12.5%', '10%', formatCurrency(131.25)],
       ['Capped', '1', '—', formatCurrency(40), '100%', '0%', formatCurrency(0)],
       ['Flat', '1', '—', formatCurrency(40), `-${formatCurrency(5)}`, '20%', formatCurrency(35)],
       ['Zero', '1', '—', formatCurrency(40), '—', '20%', formatCurrency(40)],
