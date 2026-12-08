@@ -10,6 +10,9 @@ export const E2E_FULLSTACK_FIXTURE_RELATIVE_PATH =
 
 export const E2E_FULLSTACK_CATALOG_SKU = 'E2E-FS-OIL-FILTER';
 export const E2E_FULLSTACK_CATALOG_NAME = 'Fullstack Oil Filter';
+export const E2E_FULLSTACK_BIN_PART_SKU = 'E2E-FS-BIN-PART';
+export const E2E_FULLSTACK_BIN_PART_NAME = 'Fullstack Bin Part';
+export const E2E_FULLSTACK_BIN_NAME = 'Standardplatz';
 export const E2E_FULLSTACK_CUSTOMER_LABEL = 'Max Mustermann';
 
 export const E2E_FULLSTACK_VENDOR_NAME = 'E2E Fullstack Fahrzeuglieferant';

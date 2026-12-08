@@ -204,13 +204,12 @@ describe('AccountingExportReadinessPage', () => {
     renderPage()
 
     expect(
-      screen.getByText(deFinance.accountingExportReadiness.chooseLegalEntityHint),
+      screen.getByText(deFinance.accountingExportReadiness.noLegalEntities),
     ).toBeInTheDocument()
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(null)
   })
 
-  // Regression: the "choose a legal entity" hint was a bare muted paragraph, not the shared Empty.
-  it('WHEN no legal entity is available THEN the shared Empty is shown with the German hint', () => {
+  it('WHEN no legal entity exists THEN the shared Empty is shown with a link to the legal entity settings', () => {
     asMock(siteAdminApi.useLegalEntities).mockReturnValue({
       data: [],
       isLoading: false,
@@ -219,8 +218,43 @@ describe('AccountingExportReadinessPage', () => {
     const { container } = renderPage()
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent(
-      deFinance.accountingExportReadiness.chooseLegalEntityHint,
+      deFinance.accountingExportReadiness.noLegalEntities,
     )
+    expect(
+      screen.getByRole('link', { name: deFinance.accountingExportReadiness.openLegalEntitySettings }),
+    ).toHaveAttribute('href', '/settings/legal-entities')
+  })
+
+  it('WHEN loading legal entities returns 403 THEN a no-access state replaces the legal entity hint', () => {
+    asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('Forbidden'), { status: 403 }),
+      refetch: vi.fn(),
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.noAccessTitle)).toBeInTheDocument()
+    expect(screen.getByText(deFinance.accountingExportReadiness.noAccessDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.accountingExportReadiness.noLegalEntities)).not.toBeInTheDocument()
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(null)
+  })
+
+  it('WHEN loading legal entities fails with a server error THEN an error with retry is shown', () => {
+    const refetch = vi.fn()
+    asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('Boom'), { status: 500 }),
+      refetch,
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.legalEntitiesLoadFailed)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows only the refusal when the readiness request fails', () => {
