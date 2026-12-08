@@ -30,6 +30,7 @@
     "yes": "Ja",
     "no": "Nein",
     "minSuffix": "{{count}} Min.",
+    "loadFailed": "Mitarbeiter konnten nicht geladen werden",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
     "deletePermanently": "Endgültig löschen",
@@ -45,10 +46,10 @@
       "role": "Rolle",
       "motherLanguage": "Muttersprache",
       "active": "Aktiv",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "hireDate": "Eintrittsdatum",
       "leaveMin": "Urlaub (Min.)",
-      "remainingMin": "Rest (Min.)",
+      "remainingMin": "Rest",
       "login": "Anmeldung"
     },
     "createDialog": {
@@ -57,7 +58,7 @@
       "name": "Name",
       "namePlaceholder": "Name des Mitarbeiters",
       "role": "Rolle",
-      "sortOrder": "Sortierreihenfolge",
+      "sortOrder": "Reihenfolge im Planer",
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
@@ -78,42 +79,37 @@
       "saveAllowance": "Anspruch speichern",
       "carryover": "Übertrag dieses Jahr (Min.)",
       "carryoverAria": "Übertrag dieses Jahr",
-      "saveLeaveBalance": "Urlaubssaldo speichern"
+      "saveLeaveBalance": "Urlaubssaldo speichern",
+      "saveMaster": "Speichern",
+      "resetMaster": "Verwerfen"
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
-      "sortOrderNonNegative": "Sortierreihenfolge muss eine nicht negative Ganzzahl sein",
+      "sortOrderNonNegative": "Reihenfolge im Planer muss eine nicht negative Ganzzahl sein",
       "leaveMinutesNonNegative": "Urlaubsminuten müssen eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
       "carryoverNonNegative": "Übertragsminuten müssen eine nicht negative Ganzzahl sein"
     },
     "toast": {
       "updated": "Mitarbeiter aktualisiert",
-      "roleUpdated": "Rolle aktualisiert",
-      "languageUpdated": "Sprache aktualisiert",
       "activated": "Mitarbeiter aktiviert",
       "undo": "Rückgängig",
       "deactivated": "Mitarbeiter deaktiviert",
-      "sortOrderUpdated": "Sortierreihenfolge aktualisiert",
-      "hireDateUpdated": "Eintrittsdatum aktualisiert",
       "leaveAllowanceUpdated": "Urlaubsanspruch aktualisiert",
       "created": "Mitarbeiter angelegt",
       "deleted": "Mitarbeiter gelöscht",
       "carryoverUpdated": "Urlaubsübertrag aktualisiert",
       "createFailed": "Mitarbeiter konnte nicht angelegt werden",
       "updateNameFailed": "Name konnte nicht aktualisiert werden",
-      "updateRoleFailed": "Rolle konnte nicht aktualisiert werden",
-      "updateLanguageFailed": "Sprache konnte nicht aktualisiert werden",
       "updateStatusFailed": "Status konnte nicht aktualisiert werden",
-      "updateSortOrderFailed": "Sortierreihenfolge konnte nicht aktualisiert werden",
-      "updateHireDateFailed": "Eintrittsdatum konnte nicht aktualisiert werden",
       "updateLeaveAllowanceFailed": "Urlaubsanspruch konnte nicht aktualisiert werden",
       "deleteFailed": "Mitarbeiter konnte nicht gelöscht werden",
       "deleteBlocked": "Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert",
       "updateCarryoverFailed": "Urlaubsübertrag konnte nicht aktualisiert werden",
       "accountLinked": "Benutzerkonto verknüpft",
       "accountUnlinked": "Benutzerkonto entfernt",
-      "accountUpdateFailed": "Benutzerkonto konnte nicht gespeichert werden"
+      "accountUpdateFailed": "Benutzerkonto konnte nicht gespeichert werden",
+      "updateFailed": "Mitarbeiter konnte nicht gespeichert werden"
     },
     "account": {
       "label": "Benutzerkonto",
@@ -330,7 +326,8 @@
       "employee": "Mitarbeiter",
       "bookedLeave": "Gebuchter Urlaub",
       "bookFor": "Urlaub buchen für {{name}} am {{date}}",
-      "cellAria": "{{name}}, {{date}}, Status {{status}}"
+      "cellAria": "{{name}}, {{date}}, Status {{status}}",
+      "weekdays": {"0": "Mo", "1": "Di", "2": "Mi", "3": "Do", "4": "Fr", "5": "Sa", "6": "So"}
     }
   },
   "mechanicAway": {

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockEmployeeSideEndpoints, watchForErrors } from './utils/hr-employee-mocks'
 
 /**
  * AUT-1391: link / remove the login (Benutzerkonto) of an employee in the detail sheet, by name + e-mail.
@@ -71,28 +72,7 @@ async function mockEmployees(page: Page, options: Options = {}) {
       ),
     ),
   )
-  await page.route(new RegExp(`/api/hr/employees/${MECHANIC_ID}/work-schedule`), (route) =>
-    route.fulfill(json({ current: null, history: [] })),
-  )
-  await page.route(new RegExp(`/api/employees/${MECHANIC_ID}/inspection-evidence`), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
-}
-
-/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
-function watchForErrors(page: Page) {
-  const problems: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
-  })
-  return problems
+  await mockEmployeeSideEndpoints(page, MECHANIC_ID)
 }
 
 async function openDetail(page: Page, width: number) {
