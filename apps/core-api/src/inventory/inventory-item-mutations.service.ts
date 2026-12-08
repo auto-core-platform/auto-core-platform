@@ -9,6 +9,11 @@ import {
 } from '@nestjs/common';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import {
+  findSkuConflict,
+  isUniqueViolation,
+  skuTakenError,
+} from './catalog-item-sku.js';
+import {
   AuditLogAction,
   Prisma,
   StockAdjustmentReason,
@@ -371,18 +376,9 @@ export class InventoryItemMutationsService {
       }
     }
 
-    const skuTaken = await this.prisma.catalogItem.findFirst({
-      where: {
-        tenant_id: tenantId,
-        sku: dto.sku,
-        id: { not: itemId },
-      },
-      select: { id: true },
-    });
-    if (skuTaken) {
-      throw new BadRequestException(
-        `Catalog item with SKU ${dto.sku} already exists`,
-      );
+    const sku = dto.sku.trim();
+    if (await findSkuConflict(this.prisma, tenantId, sku, itemId)) {
+      throw skuTakenError(sku);
     }
 
     const before = {
@@ -393,38 +389,43 @@ export class InventoryItemMutationsService {
       brand_id: existing.brand_id,
     };
 
-    return await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.catalogItem.update({
-        where: { id: itemId, tenant_id: tenantId },
-        data: {
-          sku: dto.sku,
-          name: dto.name,
-          cost_price: dto.cost_price,
-          retail_price: dto.retail_price,
-          brand_id: dto.brandId ?? null,
-        },
-      });
-
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'CATALOG_ITEM',
-          entityId: itemId,
-          action: AuditLogAction.UPDATE,
-          source: 'inventory.item_edit',
-          before,
-          after: {
-            sku: updated.sku,
-            name: updated.name,
-            cost_price: updated.cost_price,
-            retail_price: updated.retail_price,
-            brand_id: updated.brand_id,
+    return await this.prisma
+      .$transaction(async (tx) => {
+        const updated = await tx.catalogItem.update({
+          where: { id: itemId, tenant_id: tenantId },
+          data: {
+            sku,
+            name: dto.name,
+            cost_price: dto.cost_price,
+            retail_price: dto.retail_price,
+            brand_id: dto.brandId ?? null,
           },
-        },
-        tx,
-      );
+        });
 
-      return toCatalogItemResponseDto(updated);
-    });
+        await this.auditService.recordTenantMutation(
+          {
+            entityType: 'CATALOG_ITEM',
+            entityId: itemId,
+            action: AuditLogAction.UPDATE,
+            source: 'inventory.item_edit',
+            before,
+            after: {
+              sku: updated.sku,
+              name: updated.name,
+              cost_price: updated.cost_price,
+              retail_price: updated.retail_price,
+              brand_id: updated.brand_id,
+            },
+          },
+          tx,
+        );
+
+        return toCatalogItemResponseDto(updated);
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) throw skuTakenError(sku);
+        throw error;
+      });
   }
 
   private resolveAdjustmentCostAndSource(
