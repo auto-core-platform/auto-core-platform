@@ -90,8 +90,8 @@ for (const viewport of [
       await page.getByTestId('mechanic-leave-link').click()
 
       await expect(page.getByRole('heading', { name: deHr.leave.mechanic.title })).toBeVisible()
-      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR}`)).toContainText(/Rest: ≈ 25 Tage/)
-      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR + 1}`)).toContainText(/Rest: ≈ 25 Tage/)
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR}`)).toContainText(/Rest \d{4}: ≈ 25 Tage/)
+      await expect(page.getByTestId(`mechanic-leave-balance-${YEAR + 1}`)).toContainText(/Rest \d{4}: ≈ 25 Tage/)
       await expect(page.getByTestId('mechanic-leave-booking')).toHaveCount(1)
       await expectTouchTargets(page)
       await testInfo.attach(`mechanic-leave-overview-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })

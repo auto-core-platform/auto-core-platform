@@ -106,8 +106,7 @@ function YearBalance({
 }) {
   return (
     <span className='inline-flex items-center gap-1.5' data-testid={`mechanic-leave-balance-${year}`}>
-      <span className='text-sm font-medium text-muted-foreground'>{year}</span>
-      <RemainingLeaveBadge hrMe={hrMe} myLeave={myLeave} schedule={NO_SCHEDULE} />
+      <RemainingLeaveBadge year={year} hrMe={hrMe} myLeave={myLeave} schedule={NO_SCHEDULE} />
     </span>
   )
 }

@@ -80,7 +80,7 @@ describe('MechanicLeavePage', () => {
   it('shows the remaining leave in days and the own bookings with 44px targets', async () => {
     renderPage()
     expect(await screen.findByText('Mein Urlaub')).toBeTruthy()
-    expect(screen.getAllByText(/Rest: ≈ 25 Tage/)).toHaveLength(2)
+    expect(screen.getAllByText(/Rest \d{4}: ≈ 25 Tage/)).toHaveLength(2)
     expect(screen.getByTestId(`mechanic-leave-balance-${CURRENT_YEAR}`).textContent).toContain(String(CURRENT_YEAR))
     expect(screen.getByTestId(`mechanic-leave-balance-${CURRENT_YEAR + 1}`).textContent).toContain(String(CURRENT_YEAR + 1))
     expect(screen.getAllByTestId('mechanic-leave-booking')).toHaveLength(3)
