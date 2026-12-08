@@ -503,17 +503,32 @@ describe('Custom fields (AUT-1043 e2e)', () => {
   });
 
   describe('AUT-1476: custom_fields updates are serialised per row', () => {
-    const createDefinition = (entity: 'CUSTOMER' | 'VEHICLE', label: string) =>
-      request(app.getHttpServer())
-        .post('/api/custom-fields/definitions')
-        .set(auth(adminToken))
-        .send({ entity, label, type: 'TEXT', purpose: 'Werkstattsteuerung' })
-        .expect(201);
+    // Inserted directly: Scenario 7 already filled the per-entity limit.
+    const addDefinition = (
+      entity: 'CUSTOMER' | 'VEHICLE',
+      key: string,
+      label: string,
+    ) =>
+      prismaA.customFieldDefinition.create({
+        data: {
+          tenant_id: tenantAId,
+          entity,
+          key,
+          label,
+          type: 'TEXT',
+          purpose: 'Werkstattsteuerung',
+          sort_order: 500,
+        },
+      });
 
     beforeAll(async () => {
-      await createDefinition('CUSTOMER', 'Kostenstelle');
-      await createDefinition('CUSTOMER', 'Ansprechzeit');
-      await createDefinition('VEHICLE', 'Tankkarte');
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+      await addDefinition('CUSTOMER', 'kostenstelle', 'Kostenstelle');
+      await addDefinition('CUSTOMER', 'ansprechzeit', 'Ansprechzeit');
+      await addDefinition('VEHICLE', 'tankkarte', 'Tankkarte');
     });
 
     it('WHEN two PATCH requests set different custom fields on one customer THEN both values are kept', async () => {
