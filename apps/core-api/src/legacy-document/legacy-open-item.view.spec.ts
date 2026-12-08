@@ -1,12 +1,15 @@
 import { Prisma } from '@prisma/client';
 import {
   isOpenItemOverdue,
-  LEGACY_OPEN_ITEMS_CSV_HEADER,
-  legacyOpenItemCsvLine,
   sumToMoney,
   toLegacyOpenItemView,
   type LegacyOpenItemRow,
 } from './legacy-open-item.view.js';
+import {
+  legacyOpenItemCsvLabels,
+  legacyOpenItemCsvLine,
+  legacyOpenItemsCsvHeader,
+} from './legacy-open-item-csv.js';
 
 const TODAY = '2026-12-05';
 
@@ -52,34 +55,58 @@ describe('legacy open item view', () => {
     expect(sumToMoney(null)).toBe('0.00');
   });
 
+  const csvLine = (
+    overrides: Partial<LegacyOpenItemRow>,
+    language: 'de' | 'en' = 'de',
+  ) =>
+    legacyOpenItemCsvLine(
+      toLegacyOpenItemView(row(overrides), TODAY),
+      legacyOpenItemCsvLabels(language),
+    ).trimEnd();
+
   it('marks a positive past-due item as overdue in the CSV and a credit as not', () => {
-    const csvOverdue = (remaining: string) =>
-      legacyOpenItemCsvLine(
-        toLegacyOpenItemView(
-          row({ remaining_amount: new Prisma.Decimal(remaining) }),
-          TODAY,
-        ),
-      ).trimEnd();
-    expect(csvOverdue('70.00').endsWith(',true')).toBe(true);
-    expect(csvOverdue('-70.00').endsWith(',false')).toBe(true);
+    expect(csvLine({})).toMatch(/;Ja$/);
+    expect(csvLine({ remaining_amount: new Prisma.Decimal('-70.00') })).toMatch(
+      /;Nein$/,
+    );
+    expect(csvLine({}, 'en')).toMatch(/;Yes$/);
   });
 
-  it('exports a CSV with signed amounts and neutralised formula text', () => {
-    const line = legacyOpenItemCsvLine(
-      toLegacyOpenItemView(
-        row({
-          doc_no: '=SUM(A1)',
-          gross_total: new Prisma.Decimal('-12.00'),
-          remaining_amount: new Prisma.Decimal('-12.00'),
-        }),
-        TODAY,
-      ),
+  it('writes a German header with BOM, semicolons and translated columns', () => {
+    expect(legacyOpenItemsCsvHeader(legacyOpenItemCsvLabels('de'))).toBe(
+      '\uFEFFKunde;Art;Beleg;Belegdatum;Fällig;Währung;Ursprung;Rest;Überfällig\r\n',
     );
-    expect(LEGACY_OPEN_ITEMS_CSV_HEADER).toBe(
-      'customer,doc_type,doc_no,doc_date,due_date,currency,original_amount,remaining_amount,overdue\n',
+    expect(legacyOpenItemsCsvHeader(legacyOpenItemCsvLabels('en'))).toBe(
+      '\uFEFFCustomer;Type;Document;Doc. date;Due;Currency;Original;Remaining;Overdue\r\n',
     );
-    expect(line).toBe(
-      "Muster GmbH,INVOICE,'=SUM(A1),2026-09-30,2026-10-14,EUR,-12.00,-12.00,false\n",
+  });
+
+  it('exports German dates, decimal commas, translated types and neutralised formula text', () => {
+    const overrides = {
+      doc_no: '=SUM(A1)',
+      payload_json: { item_type: 'CREDIT_MEMO' },
+      gross_total: new Prisma.Decimal('-12.00'),
+      remaining_amount: new Prisma.Decimal('-12.00'),
+    };
+    expect(csvLine(overrides)).toBe(
+      "Muster GmbH;Gutschrift;'=SUM(A1);30.09.2026;14.10.2026;EUR;-12,00;-12,00;Nein",
     );
+    expect(csvLine(overrides, 'en')).toBe(
+      "Muster GmbH;Credit memo;'=SUM(A1);2026-09-30;2026-10-14;EUR;-12.00;-12.00;No",
+    );
+  });
+
+  it('leaves the due date empty and quotes a customer containing a semicolon', () => {
+    expect(
+      csvLine({
+        due_date: null,
+        customer: {
+          id: 'c1',
+          company_name: 'A;B',
+          first_name: null,
+          last_name: null,
+        },
+      }),
+    ).toBe('"A;B";Rechnung;OLD-001;30.09.2026;;EUR;120,00;70,00;Nein');
   });
 });

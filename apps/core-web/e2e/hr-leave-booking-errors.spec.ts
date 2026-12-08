@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockEmptyPlanner } from './fixtures/hr-leave'
 
 /**
  * AUT-1415: WHEN a leave booking is refused THEN the "Urlaub buchen" dialog shows the cause in German,
@@ -8,6 +9,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const LEAVE_URL = /\/api\/hr\/leave(\?|$)/
+/** Booking POSTs of managers (/leave) and of self-booking (/me/leave): the refusals the flow expects. */
+const REFUSABLE_BOOKING_URL = /\/api\/hr\/(me\/)?leave(\?|$)/
 
 const workday = (weekday: number, isWorking: boolean) => ({
   weekday,
@@ -93,6 +96,7 @@ async function mockLeavePage(page: Page, refused: RefusedCase) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   // AUT-1420: the sheet looks up holidays of the booking year; one holiday keeps the missing-holidays hint away.
+  await mockEmptyPlanner(page)
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) =>
     route.fulfill(json({ data: [{ id: 'h-1', name: 'Neujahr', observedOn: '2026-01-01', repeatsAnnually: true, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }] })),
   )
@@ -122,12 +126,12 @@ function watchForErrors(page: Page) {
   const problems: string[] = []
   page.on('console', (message) => {
     // The browser logs the expected refusal itself as "Failed to load resource".
-    if (message.type() === 'error' && !LEAVE_URL.test(message.location().url)) problems.push(`console: ${message.text()}`)
+    if (message.type() === 'error' && !REFUSABLE_BOOKING_URL.test(message.location().url)) problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
   page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
   page.on('response', (response) => {
-    const expectedRefusal = response.request().method() === 'POST' && LEAVE_URL.test(response.url())
+    const expectedRefusal = response.request().method() === 'POST' && REFUSABLE_BOOKING_URL.test(response.url())
     if (response.status() >= 400 && !expectedRefusal) problems.push(`${response.status()}: ${response.url()}`)
   })
   return problems
@@ -167,3 +171,85 @@ test.describe('Leave booking errors (AUT-1415)', () => {
     expect(problems).toEqual([])
   })
 })
+
+/**
+ * AUT-1424: WHEN a non-admin books leave THEN the start cannot lie before today (tenant timezone);
+ * WHEN an admin books THEN back-dating stays possible.
+ */
+const TODAY = '2026-12-07'
+const SELF_LEAVE_URL = /\/api\/hr\/me\/leave(\?|$)/
+
+async function asRole(page: Page, role: string) {
+  await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+}
+
+async function openBookingDialog(page: Page, refused: RefusedCase) {
+  await page.clock.setFixedTime(new Date(`${TODAY}T08:00:00.000Z`))
+  await mockLeavePage(page, refused)
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+  await page.getByRole('button', { name: '+ Urlaub' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Urlaub buchen' })).toBeVisible()
+  return dialog
+}
+
+test.describe('Leave booking not in the past (AUT-1424)', () => {
+  const startInPast: RefusedCase = {
+    name: 'start-in-past',
+    status: 400,
+    code: 'LEAVE_START_IN_PAST',
+    params: {},
+    startOn: TODAY,
+    endOn: TODAY,
+    text: 'Beginn frühestens heute.',
+  }
+
+  test('WHEN a non-admin opens the dialog THEN the start date has today as minimum at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await asRole(page, 'SALES')
+    const problems = watchForErrors(page)
+    const dialog = await openBookingDialog(page, startInPast)
+
+    const start = dialog.getByLabel('Beginn')
+    await expect(start).toHaveAttribute('min', TODAY)
+    await expect(start).toHaveValue(TODAY)
+    await testInfo.attach('hr-leave-self-min-today-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN the server refuses a past start THEN the dialog shows the cause at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await asRole(page, 'SALES')
+    const problems = watchForErrors(page)
+    const dialog = await openBookingDialog(page, startInPast)
+    await page.route(SELF_LEAVE_URL, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ statusCode: 400, message: 'refused', code: 'LEAVE_START_IN_PAST' }),
+          })
+        : route.fallback(),
+    )
+
+    await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+    await expect(dialog.getByRole('alert')).toHaveText(startInPast.text)
+    await testInfo.attach('hr-leave-self-past-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('WHEN an admin opens the dialog THEN back-dating stays possible at 1280px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await asRole(page, 'ADMIN')
+    const problems = watchForErrors(page)
+    const dialog = await openBookingDialog(page, startInPast)
+
+    const start = dialog.getByLabel('Beginn')
+    await expect(start).not.toHaveAttribute('min', /.+/)
+    await start.fill('2026-11-23')
+    await expect(start).toHaveValue('2026-11-23')
+    await testInfo.attach('hr-leave-admin-backdate-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+})
+

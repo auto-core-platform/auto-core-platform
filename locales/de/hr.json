@@ -124,6 +124,23 @@
       "empty": "Keine aktiven Teammitglieder. Laden Sie zuerst jemanden ein.",
       "mechanicWithoutAccount": "Ohne Konto: keine Warteschlange, kein Stempeln.",
       "mechanicShort": "Ohne Konto: keine Warteschlange"
+    },
+    "activate": "Aktivieren",
+    "deactivateDialog": {
+      "title": "{{name}} deaktivieren?",
+      "noOpenOrders": "Keine offenen Aufträge.",
+      "openOrders_one": "{{count}} offener Auftrag",
+      "openOrders_other": "{{count}} offene Aufträge",
+      "loading": "Aufträge werden geladen …",
+      "loadFailed": "Offene Aufträge konnten nicht geladen werden.",
+      "handover": "Aufträge übergeben an",
+      "unassign": "Zuordnung entfernen",
+      "confirm": "Deaktivieren",
+      "status": {
+        "SCHEDULED": "Geplant",
+        "INTAKE": "Annahme",
+        "IN_PROGRESS": "In Arbeit"
+      }
     }
   },
   "clock": {
@@ -302,7 +319,15 @@
       "save": "Speichern",
       "cancelEdit": "Abbrechen",
       "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
-      "editDescription": "Urlaubsbuchung ändern."
+      "editDescription": "Urlaubsbuchung ändern.",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
+        "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Im Planer umplanen",
+        "toast_one": "Gebucht. {{count}} geplanter Auftrag betroffen ({{orders}}).",
+        "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
+      }
     },
     "grid": {
       "employee": "Mitarbeiter",

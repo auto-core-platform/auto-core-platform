@@ -4,14 +4,21 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
-  LEGACY_OPEN_ITEMS_CSV_HEADER,
-  legacyOpenItemCsvLine,
   sumToMoney,
   toLegacyOpenItemView,
   type LegacyOpenItemCustomerOption,
   type LegacyOpenItemCustomerTotal,
   type LegacyOpenItemView,
 } from './legacy-open-item.view.js';
+import {
+  legacyOpenItemCsvLabels,
+  legacyOpenItemCsvLine,
+  legacyOpenItemsCsvHeader,
+} from './legacy-open-item-csv.js';
+import {
+  DEFAULT_DISPLAY_LANGUAGE,
+  type DisplayLanguage,
+} from '../common/i18n/display-language.js';
 
 export type LegacyOpenItemFilter = {
   overdue?: boolean;
@@ -207,9 +214,15 @@ export class LegacyOpenItemService {
   }
 
   /** CSV of the whole filtered snapshot, read in id-ordered chunks. */
-  async *exportCsv(filter: LegacyOpenItemFilter): AsyncGenerator<string> {
+  async *exportCsv(
+    filter: LegacyOpenItemFilter,
+    locale?: DisplayLanguage,
+  ): AsyncGenerator<string> {
     const { today, where } = await this.scope(filter);
-    yield LEGACY_OPEN_ITEMS_CSV_HEADER;
+    const labels = legacyOpenItemCsvLabels(
+      locale ?? (await this.exportLocale()),
+    );
+    yield legacyOpenItemsCsvHeader(labels);
     let cursor: string | undefined;
     for (;;) {
       const rows = await this.prisma.legacyDocument.findMany({
@@ -220,13 +233,23 @@ export class LegacyOpenItemService {
         include: { customer: CUSTOMER_SELECT },
       });
       for (const row of rows) {
-        yield legacyOpenItemCsvLine(toLegacyOpenItemView(row, today));
+        yield legacyOpenItemCsvLine(toLegacyOpenItemView(row, today), labels);
       }
       if (rows.length < EXPORT_CHUNK) {
         return;
       }
       cursor = rows[rows.length - 1].id;
     }
+  }
+
+  private async exportLocale(): Promise<DisplayLanguage> {
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    if (!userId) return DEFAULT_DISPLAY_LANGUAGE;
+    const user = await this.prisma.user.findUnique({
+      where: { firebaseUid: userId },
+      select: { locale: true },
+    });
+    return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */
