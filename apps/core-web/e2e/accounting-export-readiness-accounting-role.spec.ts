@@ -81,4 +81,50 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       contentType: 'image/png',
     });
   });
+
+  for (const scenario of [
+    { status: 403, name: 'no-access', heading: 'Kein Zugriff', retry: false },
+    { status: 500, name: 'load-error', heading: 'Rechtsträger konnten nicht geladen werden.', retry: true },
+  ]) {
+    test(`legal entities answer ${scenario.status}: the page shows ${scenario.name} instead of a locked picker (AUT-1290)`, async ({ page }, testInfo) => {
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            userId: 'user-acct',
+            email: 'acct@example.com',
+            tenantId: 'tenant-1',
+            activeRole: 'ACCOUNTING',
+            activeSiteId: 'site-1',
+            defaultLocale: 'de',
+            preferredLocale: null,
+            customFieldsEnabled: false,
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+          }),
+        }),
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+        route.fulfill({ status: scenario.status, contentType: 'application/json', body: '{}' }),
+      );
+
+      await page.goto('/finance/accounting-export-readiness');
+
+      await expect(page.getByText(scenario.heading)).toBeVisible();
+      await expect(page.getByText('Wählen Sie einen Rechtsträger')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(scenario.retry ? 1 : 0);
+
+      await testInfo.attach(`accounting-export-readiness-legal-entities-${scenario.status}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 });
