@@ -49,6 +49,7 @@ async function mockHr(page: Page, events: ReturnType<typeof event>[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Thomas Brunner', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) => route.fulfill(json(events)))
 }
 
@@ -60,7 +61,7 @@ test.describe('Attendance CSV (AUT-1384)', () => {
     await mockHr(page, [event('in', 'CLOCK_IN', '07:20', 'Früh'), event('pause', 'PAUSE', '12:00', null)])
     await new AutoCorePage(page, '').navigate('/hr/clock')
     await expect(page.getByRole('heading', { name: 'Team-Anwesenheit' })).toBeVisible()
-    await expect(page.getByText('07:20')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Scrollbare Tabelle' }).getByText('07:20')).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Mitarbeiter' })).toHaveCount(0)
 
     const downloadPromise = page.waitForEvent('download')
