@@ -18,7 +18,7 @@ import {
   resolveLockedRowBehaviour,
   shouldOpenBodyRowContextMenu,
 } from './data-table-body-row-presentation'
-import { DataTableRowActions } from './data-table-row-actions'
+import { DataTableRowActionsCell } from './data-table-row-actions'
 import { DataTableRowDetailLink, isDataTableRowLinkColumn } from './data-table-row-link'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
 import { noteDataTableRowFromElement } from '@/features/shortcuts/shortcut-guard'
@@ -369,11 +369,7 @@ export function DataTableBodyRow<TData extends object>({
           </TableCell>
         )
       })}
-      {rowBehaviour?.getRowContextActions ? (
-        <TableCell data-column-id="row-actions" className="w-11 p-0 text-right">
-          {canOpenContextMenu ? <DataTableRowActions row={rowData} rowBehaviour={rowBehaviour} /> : null}
-        </TableCell>
-      ) : null}
+      <DataTableRowActionsCell row={rowData} rowBehaviour={rowBehaviour} enabled={canOpenContextMenu} />
     </TableRow>
   )
 }
