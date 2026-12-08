@@ -24434,6 +24434,172 @@
         ]
       }
     },
+    "/api/dashboard-widgets": {
+      "get": {
+        "operationId": "DashboardWidgetsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetsListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "post": {
+        "operationId": "DashboardWidgetsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/import": {
+      "post": {
+        "operationId": "DashboardWidgetsController_importWidgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDashboardWidgetsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/swap": {
+      "post": {
+        "operationId": "DashboardWidgetsController_swap",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwapDashboardWidgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
+    "/api/dashboard-widgets/{id}": {
+      "patch": {
+        "operationId": "DashboardWidgetsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDashboardWidgetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardWidgetDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      },
+      "delete": {
+        "operationId": "DashboardWidgetsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "dashboard-widgets"
+        ]
+      }
+    },
     "/api/online-booking/settings": {
       "get": {
         "operationId": "OnlineBookingController_getSettings",
@@ -36422,6 +36588,48 @@
           "IGNORED"
         ]
       },
+      "BankTransactionAllocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Payment id; pass as allocationId to undo."
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "example": "204.00"
+          },
+          "confirmed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmed_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_id",
+          "invoice_number",
+          "customer_name",
+          "amount",
+          "confirmed_by_name",
+          "confirmed_at"
+        ]
+      },
       "BankTransactionItemDto": {
         "type": "object",
         "properties": {
@@ -36505,6 +36713,12 @@
             "type": "string",
             "nullable": true
           },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankTransactionAllocationDto"
+            }
+          },
           "createdAt": {
             "type": "string"
           },
@@ -36545,6 +36759,7 @@
           "unallocated_amount",
           "latest_allocation_amount",
           "latest_allocation_invoice_number",
+          "allocations",
           "createdAt",
           "ignored_reason",
           "ignored_by",
@@ -45439,6 +45654,15 @@
             "type": "string",
             "nullable": true
           },
+          "hasOpenLaborEntry": {
+            "type": "boolean",
+            "description": "True when the requesting mechanic has an open labor entry."
+          },
+          "laborStartedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "partLines": {
             "type": "array",
             "items": {
@@ -45458,6 +45682,7 @@
           "orderNumber",
           "vehicle",
           "sequence",
+          "hasOpenLaborEntry",
           "partLines",
           "updatedAt"
         ]
@@ -58125,6 +58350,263 @@
             "example": "Kopie: Offene Rechnungen"
           }
         }
+      },
+      "DashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sourceKey": {
+            "type": "string"
+          },
+          "sourceLabel": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType",
+          "createdAt"
+        ]
+      },
+      "DashboardWidgetsListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardWidgetDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ImportDashboardWidgetItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "sourceKey": {
+            "type": "string",
+            "example": "workshop-orders"
+          },
+          "sourceLabel": {
+            "type": "string",
+            "example": "Werkstattaufträge"
+          },
+          "href": {
+            "type": "string",
+            "example": "/workshop/orders?filter_status=OPEN"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601)."
+          }
+        },
+        "required": [
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType"
+        ]
+      },
+      "ImportDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "widgets": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDashboardWidgetItemDto"
+            }
+          }
+        },
+        "required": [
+          "widgets"
+        ]
+      },
+      "ImportDashboardWidgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "imported": {
+            "type": "number"
+          },
+          "skipped": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "imported",
+          "skipped"
+        ]
+      },
+      "CreateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "sourceKey": {
+            "type": "string",
+            "example": "workshop-orders"
+          },
+          "sourceLabel": {
+            "type": "string",
+            "example": "Werkstattaufträge"
+          },
+          "href": {
+            "type": "string",
+            "example": "/workshop/orders?filter_status=OPEN"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "Client-generated id; creating the same id again returns the existing widget."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Original creation time (ISO 8601, in the past); keeps the slot of a restored widget."
+          }
+        },
+        "required": [
+          "name",
+          "sourceKey",
+          "sourceLabel",
+          "href",
+          "displayType",
+          "id"
+        ]
+      },
+      "SwapDashboardWidgetsDto": {
+        "type": "object",
+        "properties": {
+          "firstId": {
+            "type": "string"
+          },
+          "secondId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstId",
+          "secondId"
+        ]
+      },
+      "UpdateDashboardWidgetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Offene Aufträge"
+          },
+          "displayType": {
+            "type": "string",
+            "enum": [
+              "list",
+              "donut",
+              "metric"
+            ]
+          },
+          "groupByField": {
+            "type": "string"
+          },
+          "metricCalculation": {
+            "type": "string",
+            "enum": [
+              "count",
+              "sum"
+            ]
+          },
+          "metricField": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "displayType"
+        ]
       },
       "OnlineBookingSettingsResponseDto": {
         "type": "object",

@@ -75,6 +75,15 @@ test.describe('Inventory — Smoke Tests (seed-based)', () => {
 
     await expect(page.getByRole('cell', { name: SEED_SKU }).first()).toBeVisible();
   });
+
+  test('should find the seed SKU when it is typed without separators (AUT-1447)', async ({ page }) => {
+    const corePage = new AutoCorePage(page, 'Artikel');
+    await corePage.navigate('/inventory');
+
+    await page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder).fill('06j115403q');
+
+    await expect(page.getByRole('cell', { name: SEED_SKU }).first()).toBeVisible();
+  });
 });
 
 /**
@@ -132,6 +141,57 @@ test.describe('Inventory — Blueprint Validation (mocked)', () => {
     // Golden Rule 2: rows carry the data-table-row attribute
     const row = page.locator('[data-table-row="true"]').filter({ hasText: 'MOCK-SKU-001' });
     await expect(row).toBeVisible();
+  });
+
+  test('WHEN „of1007" is searched on /inventory THEN OF-1007-MAH is listed and no console or network errors occur', async ({
+    page,
+  }, testInfo) => {
+    const consoleErrors: string[] = [];
+    const failedRequests: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('pageerror', (error) => consoleErrors.push(error.message));
+    page.on('requestfailed', (request) => failedRequests.push(`${request.method()} ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`);
+    });
+
+    // The backend matches the separator-free SKU (sku_search); this mock stands in for it.
+    const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const requests = await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [
+        createMockInventoryItem({ id: 'item-of', sku: 'OF-1007-MAH', name: 'Oelfilter Mahle' }),
+        createMockInventoryItem({ id: 'item-other', sku: 'ZZ-9999-OTHER', name: 'Other part' }),
+      ],
+      filterRows: (rows, params) => {
+        const needle = squash(params.get('search') ?? '');
+        return needle ? rows.filter((row) => squash(row.sku).includes(needle)) : rows;
+      },
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/brands']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+
+    await page.goto('/inventory?filter_name=of1007');
+
+    const row = page.locator('[data-table-row="true"]').filter({ hasText: 'OF-1007-MAH' });
+    await expect(row).toBeVisible();
+    await expect(page.getByText('ZZ-9999-OTHER')).toHaveCount(0);
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'of1007')).toBe(true);
+    await testInfo.attach('inventory-sku-search-of1007-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(consoleErrors, 'console errors').toEqual([]);
+    expect(failedRequests, 'failed requests').toEqual([]);
   });
 });
 

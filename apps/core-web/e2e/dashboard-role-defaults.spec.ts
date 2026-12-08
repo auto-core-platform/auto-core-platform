@@ -55,6 +55,41 @@ function trackProblems(page: Page) {
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
+type StoredWidget = Record<string, unknown> & { id: string; createdAt: string }
+
+/**
+ * In-memory widget server (AUT-1256): the defaults are added through POST /api/dashboard-widgets, so the mock must
+ * keep them and serve them back on the refetch, ordered like the real API (createdAt asc, id asc).
+ */
+async function mockWidgetStore(page: Page) {
+  let stored: StoredWidget[] = []
+  await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'DELETE') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '')
+      stored = stored.filter((widget) => widget.id !== id)
+      await route.fulfill({ status: 204 })
+      return
+    }
+    if (request.method() === 'POST' && path.endsWith('/import')) {
+      const body = request.postDataJSON() as { widgets: Array<Record<string, unknown>> }
+      const imported = body.widgets.map((widget, index) => ({ ...widget, id: `imported-${index}`, createdAt: widget.createdAt ?? new Date().toISOString() }) as StoredWidget)
+      stored = [...imported, ...stored]
+      await route.fulfill(json({ imported: imported.length, skipped: 0 }))
+      return
+    }
+    if (request.method() === 'POST') {
+      const created = { ...request.postDataJSON(), createdAt: new Date().toISOString() } as StoredWidget
+      stored = [created, ...stored]
+      await route.fulfill({ ...json(created), status: 201 })
+      return
+    }
+    const data = [...stored].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    await route.fulfill(json({ data }))
+  })
+}
+
 /** Every other dashboard card answers with an empty, valid result (the cards are not under test here). */
 async function mockDashboardRest(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
@@ -77,6 +112,7 @@ async function mockDashboardRest(page: Page) {
 
 async function mockDashboard(page: Page) {
   await mockDashboardRest(page)
+  await mockWidgetStore(page)
   return mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
 }
 
@@ -186,6 +222,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
   test('a failing order request shows the widget error state, not a fake zero', async ({ page }, testInfo) => {
     await mockDashboardRest(page)
+    await mockWidgetStore(page)
     const requests = await mockCursorList(page, { path: '/api/workshop/orders', rows: ORDER_ROWS, filterRows: filterOrders })
     requests.failList = true
     await page.goto('/dashboard')
