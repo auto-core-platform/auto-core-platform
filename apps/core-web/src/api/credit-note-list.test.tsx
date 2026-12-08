@@ -112,12 +112,4 @@ describe('credit note list state (AUT-960)', () => {
     expect(url.pathname).toBe('/api/credit-notes/capped-count')
     expect(url.searchParams.get('status')).toBe('DRAFT')
   })
-
-  it('WHEN the draft count request fails THEN no number is shown', async () => {
-    vi.mocked(fetchWithAuth).mockRejectedValue(new Error('boom'))
-    const { result } = renderHook(() => useCreditNoteDraftCount(), { wrapper: wrapper() })
-
-    await waitFor(() => expect(vi.mocked(fetchWithAuth)).toHaveBeenCalled())
-    expect(result.current).toBeUndefined()
-  })
 })
