@@ -289,6 +289,7 @@ describe('InventoryService', () => {
             warehouse_location: 'Loc 1',
             revision: 10,
             default_location: null,
+            default_location_id: null,
           },
           {
             id: '2',
@@ -304,6 +305,7 @@ describe('InventoryService', () => {
             warehouse_location: 'N/A',
             revision: 20,
             default_location: null,
+            default_location_id: null,
           },
         ],
         meta: {

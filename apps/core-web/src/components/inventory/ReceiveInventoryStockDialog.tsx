@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useReceiveInventoryStock } from '@/api/inventory'
+import { useInventoryItem, useReceiveInventoryStock } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
@@ -48,11 +48,15 @@ export function ReceiveInventoryStockDialog({
     () => (locations ?? []).filter((location) => location.type === 'bin'),
     [locations],
   )
-  const [locationId, setLocationId] = React.useState('')
+  const { data: item } = useInventoryItem(open ? itemId : '')
+  const defaultId = item?.default_location_id ?? ''
+  const [pickedId, setPickedId] = React.useState<string | null>(null)
+  const presetId = binLocations.some((bin) => bin.id === defaultId) ? defaultId : ''
+  const locationId = pickedId ?? presetId
 
   React.useEffect(() => {
     if (!open) {
-      setLocationId('')
+      setPickedId(null)
     }
   }, [open])
 
@@ -84,7 +88,7 @@ export function ReceiveInventoryStockDialog({
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>{t('dialogs.receiveStock.storageBin')}</Label>
-              <Select value={locationId} onValueChange={setLocationId}>
+              <Select value={locationId} onValueChange={setPickedId}>
                 <SelectTrigger className="max-sm:min-h-11">
                   <SelectValue placeholder={t('dialogs.receiveStock.selectBin')} />
                 </SelectTrigger>
@@ -96,6 +100,9 @@ export function ReceiveInventoryStockDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {locationId && locationId === defaultId ? (
+                <p className="text-xs text-muted-foreground">{t('dialogs.receiveStock.defaultBin')}</p>
+              ) : null}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="receive-quantity">{t('dialogs.receiveStock.quantity')}</Label>

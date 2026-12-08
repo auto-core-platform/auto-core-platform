@@ -57,3 +57,37 @@ describe('transformInventoryListItem purchase cost', () => {
     expect(out.vendor_costs).toEqual([{ vendor_id: 'v1', last_cost: 16.5 }]);
   });
 });
+
+describe('transformInventoryListItem default bin', () => {
+  const siteDefault = {
+    warehouse_root_id: null,
+    location: { id: 'bin-site', name: 'Regal A, Fach 02' },
+  };
+  const warehouseDefault = {
+    warehouse_root_id: 'wh-1',
+    location: { id: 'bin-wh', name: 'Regal B, Fach 01' },
+  };
+
+  it('exposes id and name of the site default, preferred over a warehouse default', () => {
+    const out = transformInventoryListItem(
+      row({ defaultLocations: [warehouseDefault, siteDefault] }),
+      atp,
+      's1',
+    );
+    expect(out.default_location).toBe('Regal A, Fach 02');
+    expect(out.default_location_id).toBe('bin-site');
+  });
+
+  it('falls back to the first warehouse default and to null without any', () => {
+    expect(
+      transformInventoryListItem(
+        row({ defaultLocations: [warehouseDefault] }),
+        atp,
+        's1',
+      ).default_location_id,
+    ).toBe('bin-wh');
+    expect(
+      transformInventoryListItem(row(), atp, 's1').default_location_id,
+    ).toBeNull();
+  });
+});

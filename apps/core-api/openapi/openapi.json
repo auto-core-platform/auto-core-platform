@@ -28108,6 +28108,10 @@
             "type": "string",
             "nullable": true
           },
+          "default_location_id": {
+            "type": "string",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -28373,6 +28377,10 @@
             "type": "string"
           },
           "default_location": {
+            "type": "string",
+            "nullable": true
+          },
+          "default_location_id": {
             "type": "string",
             "nullable": true
           },

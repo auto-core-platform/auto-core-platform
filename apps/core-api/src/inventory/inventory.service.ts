@@ -46,7 +46,10 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
     },
     defaultLocations: {
       where: { tenant_id: tenantId, site_id: siteId },
-      select: { warehouse_root_id: true, location: { select: { name: true } } },
+      select: {
+        warehouse_root_id: true,
+        location: { select: { id: true, name: true } },
+      },
     },
     superseded_by: {
       select: { id: true, sku: true },

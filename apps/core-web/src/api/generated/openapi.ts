@@ -8576,6 +8576,7 @@ export interface components {
             quantity_available: number;
             warehouse_location: string;
             default_location?: string | null;
+            default_location_id?: string | null;
             /** Format: int64 */
             revision: number;
         };
@@ -8648,6 +8649,7 @@ export interface components {
             quantity_available: number;
             warehouse_location: string;
             default_location?: string | null;
+            default_location_id?: string | null;
             /** Format: int64 */
             revision: number;
         };

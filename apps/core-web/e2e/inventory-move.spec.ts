@@ -12,7 +12,7 @@ const move = DE_INVENTORY.moveStock;
 const MIN_TARGET = 44;
 
 const items = [
-  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1' },
+  { ...createMockInventoryItem({ id: 'item-0001', sku: 'SKU-0001', name: 'Bremsscheibe vorn' }), default_location: 'Fach A1', default_location_id: 'bin-b' },
   createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
 ];
 
@@ -131,6 +131,49 @@ test.describe('Umlagern states at 375px', () => {
     expect(bodies).toHaveLength(1);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('umlagern-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Umlagern default bin at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN Umlagern opens for an article with a default bin THEN "Nach" is prefilled and marked Standardplatz', async ({ page }, testInfo) => {
+    const bodies: unknown[] = [];
+    const errors = trackErrors(page);
+    await mockInventoryPageChrome(page);
+    await openParts(page, bodies);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) =>
+      route.fulfill({ json: { ...items[0], cost_price: 5, revision: 2 } }),
+    );
+
+    const dialog = await selectFirstRow(page, true);
+    await pickBin(page, move.from, 'Fach A1');
+
+    await expect(dialog.getByRole('combobox', { name: move.to })).toContainText('Fach B2');
+    await expect(dialog.getByText(move.defaultBin, { exact: true })).toBeVisible();
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('umlagern-to-prefilled-default-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await dialog.getByLabel(move.quantity).fill('3');
+    await dialog.getByRole('button', { name: move.submit }).click();
+    await expect(page.getByText(move.success)).toBeVisible();
+    expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 3, setAsDefault: false }]);
+    expect(errors).toEqual([]);
+  });
+
+  test('WHEN the article has no default bin THEN "Nach" stays empty', async ({ page }, testInfo) => {
+    await openParts(page, []);
+    const phoneRow = page.locator('li[data-table-row="true"]').nth(1);
+    await phoneRow
+      .locator('label')
+      .filter({ has: page.getByRole('checkbox', { name: DE_COMMON.dataTable.selectRow }) })
+      .click();
+    await page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label }).getByRole('button', { name: move.action }).click();
+    const dialog = page.getByRole('dialog', { name: move.title });
+
+    await expect(dialog.getByRole('combobox', { name: move.to })).toContainText(move.selectBin);
+    await expect(dialog.getByText(move.defaultBin, { exact: true })).toBeHidden();
+    await testInfo.attach('umlagern-to-empty-no-default-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 

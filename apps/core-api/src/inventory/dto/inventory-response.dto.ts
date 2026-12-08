@@ -79,6 +79,9 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   default_location?: string | null;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  default_location_id?: string | null;
+
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
 }
