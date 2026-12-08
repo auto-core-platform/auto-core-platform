@@ -5,6 +5,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestUsers,
+  createTenantAwarePrisma,
   createTestAuthToken,
   createTestPlatformAdmin,
   createTestTenant,
@@ -94,7 +95,10 @@ describe('platform tenant history (AUT-1511)', () => {
     expect(body.data[1].changes).toEqual([
       { field: 'isActive', before: 'true', after: 'false' },
     ]);
-    const rows = await prisma.auditLog.findMany({
+    const rows = await createTenantAwarePrisma(
+      prisma,
+      target.tenantId,
+    ).auditLog.findMany({
       where: { entity_type: 'Tenant', entity_id: target.tenantId },
     });
     expect(rows.map((row) => row.tenant_id)).toEqual([

@@ -4,7 +4,6 @@ import {
   type PlatformTenantHistoryEntry,
   usePlatformTenantHistory,
 } from '@/api/platform-tenants'
-import { Button } from '@/components/ui/button'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
@@ -59,7 +58,7 @@ function HistoryEntry({ entry }: { entry: PlatformTenantHistoryEntry }) {
 
 export function PlatformTenantHistorySection({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation('platform')
-  const { data, error, isLoading, refetch } = usePlatformTenantHistory(tenantId)
+  const { data, error, isLoading } = usePlatformTenantHistory(tenantId)
   const entries = data?.data ?? []
 
   return (
@@ -67,12 +66,9 @@ export function PlatformTenantHistorySection({ tenantId }: { tenantId: string })
       <h3 className='text-sm font-semibold'>{t('tenants.history.title')}</h3>
       {isLoading ? <p className='text-sm text-muted-foreground'>{t('tenants.history.loading')}</p> : null}
       {error ? (
-        <div className='flex items-center justify-between gap-3 text-sm text-destructive'>
-          <span>{getErrorMessage(error, t('tenants.history.loadFailed'))}</span>
-          <Button variant='outline' size='sm' className='max-sm:min-h-11' onClick={() => void refetch()}>
-            {t('tenants.retry')}
-          </Button>
-        </div>
+        <p className='text-sm text-destructive' role='alert' data-testid='platform-tenant-history-error'>
+          {getErrorMessage(error, t('tenants.history.loadFailed'))}
+        </p>
       ) : null}
       {!isLoading && !error && entries.length === 0 ? (
         <p className='text-sm text-muted-foreground' data-testid='platform-tenant-history-empty'>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { usePlatformTenantHistory } from '@/api/platform-tenants'
 import dePlatform from '../../../../../locales/de/platform.json'
@@ -9,14 +9,12 @@ vi.mock('@/api/platform-tenants', () => ({
 }))
 
 const H = dePlatform.tenants.history
-const refetch = vi.fn()
 
 function mockHistory(result: Partial<ReturnType<typeof usePlatformTenantHistory>>) {
   vi.mocked(usePlatformTenantHistory).mockReturnValue({
     data: undefined,
     error: null,
     isLoading: false,
-    refetch,
     ...result,
   } as ReturnType<typeof usePlatformTenantHistory>)
 }
@@ -68,13 +66,12 @@ describe('PlatformTenantHistorySection', () => {
     expect(screen.getByTestId('platform-tenant-history-empty')).toHaveTextContent(H.emptyState)
   })
 
-  it('shows an error with retry when loading fails', () => {
+  it('shows an error instead of the empty state when loading fails', () => {
     mockHistory({ error: new Error('boom') })
 
     render(<PlatformTenantHistorySection tenantId='tenant-1' />)
 
-    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.retry }))
-    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('platform-tenant-history-error')).toBeInTheDocument()
     expect(screen.queryByTestId('platform-tenant-history-empty')).not.toBeInTheDocument()
   })
 })

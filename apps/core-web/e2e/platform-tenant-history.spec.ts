@@ -131,14 +131,14 @@ for (const viewport of [
       expect(problems).toEqual([]);
     });
 
-    test("history load error shows a retry instead of an empty state", async ({ page }, testInfo) => {
+    test("history load error shows a message instead of an empty state", async ({ page }, testInfo) => {
       const tenant = newTenant();
       watchForErrors(page, 500);
       await mockPlatform(page, tenant, [], 500);
 
       const sheet = await openDetail(page, tenant.name);
       const section = sheet.getByTestId("platform-tenant-history");
-      await expect(section.getByRole("button", { name: T.retry })).toBeVisible();
+      await expect(section.getByTestId("platform-tenant-history-error")).toBeVisible();
       await expect(sheet.getByTestId("platform-tenant-history-empty")).toHaveCount(0);
       await section.scrollIntoViewIfNeeded();
       await shot(page, testInfo, `tenant-history-error-de-${viewport.label}`);
