@@ -65,15 +65,20 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     const sheet = page.getByTestId('employee-detail-sheet')
 
     await sheet.getByLabel('Name').fill('Lukas H.')
+    await expect(page.getByTestId('employee-section-master-dirty')).toBeVisible()
     await page.keyboard.press('Escape')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Änderungen verwerfen?')
     await testInfo.attach('unsaved-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Weiter bearbeiten' }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await expect(sheet.getByLabel('Name')).toHaveValue('Lukas H.')
 
+    await sheet.getByLabel('Name').focus()
+    await expect(sheet.getByLabel('Name')).toBeFocused()
     await page.keyboard.press('Escape')
+    await expect(page.getByRole('alertdialog')).toContainText('Änderungen verwerfen?')
     await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click()
     await expect(page.getByTestId('employee-detail-sheet')).toHaveCount(0)
     await testInfo.attach('unsaved-discarded-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
