@@ -21,6 +21,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateShort } from '@/lib/format'
+import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
+import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { formatCurrency } from '@/lib/utils'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
@@ -66,6 +68,17 @@ export function CreditNoteInfoCard({
             {originalInvoiceLabel}
           </Link>
         </div>
+        {originalInvoice ? (
+          <div>
+            <div className="text-muted-foreground">{t('creditNotes.detail.customer')}</div>
+            <Link
+              to={APP_ROUTE_PATHS.customerDetail.replace(':id', originalInvoice.customer_id)}
+              className="font-medium text-primary hover:underline"
+            >
+              {formatInvoiceCustomerName(originalInvoice)}
+            </Link>
+          </div>
+        ) : null}
         <div className="space-y-2">
           <Label htmlFor="credit-note-date">{t('columns.date')}</Label>
           {canEditDraft ? (
@@ -206,12 +219,17 @@ export function CreditedLinesCard({
               <TableHead>{t('columns.description')}</TableHead>
               <TableHead className="text-right">{t('columns.qty')}</TableHead>
               <TableHead className="text-right">{t('columns.remaining')}</TableHead>
+              <TableHead className="text-right">{t('columns.unitPrice')}</TableHead>
+              <TableHead className="text-right">{t('columns.taxPercent')}</TableHead>
+              <TableHead className="text-right">{t('creditNotes.detail.lineNet')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {creditNote.items.map((item) => {
               const description = describeLine(item.originalInvoiceItemId)
               const remaining = draft.remainingByItemId.get(item.originalInvoiceItemId)
+              const amounts = readCreditLineAmounts(item.snapshot)
+              const missing = t('placeholders.missing', { ns: 'common' })
               return (
                 <TableRow key={item.id}>
                   <TableCell>{description}</TableCell>
@@ -223,8 +241,11 @@ export function CreditedLinesCard({
                     )}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
-                    {remaining?.remainingQuantity ?? t('placeholders.missing', { ns: 'common' })}
+                    {remaining?.remainingQuantity ?? missing}
                   </TableCell>
+                  <TableCell className="text-right">{amounts ? formatCurrency(amounts.unitPrice) : missing}</TableCell>
+                  <TableCell className="text-right">{amounts ? `${amounts.taxRate}%` : missing}</TableCell>
+                  <TableCell className="text-right font-medium">{amounts ? formatCurrency(amounts.net) : missing}</TableCell>
                 </TableRow>
               )
             })}

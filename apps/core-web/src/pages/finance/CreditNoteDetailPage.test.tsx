@@ -164,6 +164,35 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
+  it('AUT-1347: WHEN lines carry a snapshot THEN unit price, VAT and line amount are shown and the customer links', () => {
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        items: [
+          {
+            id: 'cn-item-1',
+            originalInvoiceItemId: lineItemId,
+            quantity: '0.25',
+            snapshot: { unit_price: '890.00', tax_rate: '20.00', net: '222.50' } as unknown as Record<string, never>,
+          },
+        ],
+      }),
+    )
+
+    const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
+    expect(row).toHaveTextContent('890,00')
+    expect(row).toHaveTextContent('20%')
+    expect(row).toHaveTextContent('222,50')
+    expect(screen.getByRole('link', { name: 'Test Customer' })).toHaveAttribute('href', '/customers/cust-1')
+  })
+
+  it('AUT-1347: WHEN a line has no snapshot THEN placeholders are shown instead of amounts', () => {
+    renderPage()
+
+    const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
+    expect(row).not.toHaveTextContent('%')
+  })
+
   it('AUT-1336: WHEN the draft date field is shown THEN it cannot be set after today', () => {
     renderPage()
 

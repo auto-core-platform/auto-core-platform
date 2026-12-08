@@ -27,6 +27,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { previewLineGross, sumGross } from '@/lib/credit-note-amounts'
+import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -48,6 +50,8 @@ type PartialLineState = {
   description: string
   remainingQuantity: string
   quantity: string
+  unitPrice: string
+  remainingGross: string
 }
 
 export function CreateCreditNoteDialog({
@@ -98,6 +102,8 @@ export function CreateCreditNoteDialog({
             description: item.description,
             remainingQuantity: remaining.remainingQuantity,
             quantity: '',
+            unitPrice: item.unit_price,
+            remainingGross: remaining.remainingGross,
           }
         })
         .filter((line): line is PartialLineState => line !== null),
@@ -126,6 +132,20 @@ export function CreateCreditNoteDialog({
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
   const dateInFuture = isFutureDateInput(date)
+  const previewGross =
+    mode === 'FULL'
+      ? sumGross(creditContext?.remainingLines ?? [])
+      : partialLines.reduce(
+          (sum, line) =>
+            partialLineErrors.has(line.originalItemId)
+              ? sum
+              : sum +
+                previewLineGross(line.quantity, {
+                  remainingQuantity: line.remainingQuantity,
+                  remainingGross: line.remainingGross,
+                }),
+          0,
+        )
 
   const handleCreate = async () => {
     if (dateInFuture) return
@@ -240,6 +260,11 @@ export function CreateCreditNoteDialog({
               partialLineErrors={partialLineErrors}
               onPartialLinesChange={setPartialLines}
             />
+          ) : null}
+          {creditContext ? (
+            <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
+              {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(previewGross) })}
+            </p>
           ) : null}
         </div>
 
