@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { hrKeys } from '@/api/hr'
 import { useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -247,7 +246,8 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
       taskId,
       startTask,
       clockIn: true,
-      onStarted: () => void queryClient.invalidateQueries({ queryKey: hrKeys.all }),
+      // Literal key (= hrKeys.all): importing @/api/hr would pull it into the startup bundle.
+      onStarted: () => void queryClient.invalidateQueries({ queryKey: ['hr'] }),
     })
     setClockInStartOpen(false)
   }

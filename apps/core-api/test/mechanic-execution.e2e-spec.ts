@@ -933,20 +933,24 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
   describe('start while not clocked in (AUT-1492)', () => {
     const clock = (type: 'CLOCK_OUT' | 'PAUSE', offsetMs: number) =>
-      basePrisma.attendanceEvent.create({
-        data: {
-          tenant_id: tenantId,
-          employee_id: mechanicId,
-          type,
-          source: 'SELF',
-          occurred_at: new Date(Date.now() + offsetMs),
-        },
-      });
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type,
+            source: 'SELF',
+            occurred_at: new Date(Date.now() + offsetMs),
+          },
+        }),
+      );
     const lastAttendance = async () =>
-      basePrisma.attendanceEvent.findFirst({
-        where: { tenant_id: tenantId, employee_id: mechanicId },
-        orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-      });
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findFirst({
+          where: { tenant_id: tenantId, employee_id: mechanicId },
+          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+        }),
+      );
 
     it('refuses the start with MECHANIC_ATTENDANCE_REQUIRED and keeps labor and attendance untouched', async () => {
       await clock('CLOCK_OUT', 1_000);
@@ -958,9 +962,11 @@ describe('Mechanic Execution Engine (e2e)', () => {
 
       expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
       expect((await lastAttendance())?.type).toBe('CLOCK_OUT');
-      const entries = await basePrisma.laborEntry.count({
-        where: { tenant_id: tenantId, workshop_task_id: taskCId },
-      });
+      const entries = await runWithTenantContext(tenantId, () =>
+        basePrisma.laborEntry.count({
+          where: { tenant_id: tenantId, workshop_task_id: taskCId },
+        }),
+      );
       expect(entries).toBe(0);
     });
 

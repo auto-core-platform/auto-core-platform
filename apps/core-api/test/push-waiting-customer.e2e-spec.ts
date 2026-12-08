@@ -109,7 +109,7 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
       userId: mechanicUser.id,
     });
     // AUT-1492: starting a task needs an attendance (clocked in).
-    await basePrisma.attendanceEvent.create({
+    await db().attendanceEvent.create({
       data: {
         tenant_id: tenantId,
         employee_id: mechanic.id,
