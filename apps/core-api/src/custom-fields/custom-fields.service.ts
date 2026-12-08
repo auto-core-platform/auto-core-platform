@@ -26,6 +26,7 @@ import {
   CUSTOM_FIELD_LIMIT_EXCEEDED_CODE,
   CUSTOM_FIELD_NOT_FOUND_CODE,
   CUSTOM_FIELD_PURPOSE_REQUIRED_CODE,
+  CUSTOM_FIELD_REORDER_INVALID_CODE,
   DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
   MAX_CUSTOM_FIELDS_PER_ENTITY,
 } from './custom-fields.constants.js';
@@ -262,14 +263,30 @@ export class CustomFieldsService {
       this.tenantContext.getAuthenticatedUser()?.userId ?? null;
 
     await this.prisma.$transaction(async (tx) => {
-      await Promise.all(
-        dto.orderedIds.map((id, index) =>
-          tx.customFieldDefinition.updateMany({
-            where: { id, tenant_id: tenantId, entity: dto.entity },
-            data: { sort_order: index },
-          }),
-        ),
-      );
+      const existing = await tx.customFieldDefinition.findMany({
+        where: { tenant_id: tenantId, entity: dto.entity },
+        select: { id: true },
+      });
+      const existingIds = new Set(existing.map((d) => d.id));
+      const orderedSet = new Set(dto.orderedIds);
+      if (
+        orderedSet.size !== dto.orderedIds.length ||
+        existingIds.size !== orderedSet.size ||
+        dto.orderedIds.some((id) => !existingIds.has(id))
+      ) {
+        throw new UnprocessableEntityException({
+          code: CUSTOM_FIELD_REORDER_INVALID_CODE,
+          message:
+            'orderedIds must contain every definition of the entity exactly once',
+        });
+      }
+
+      for (const [index, id] of dto.orderedIds.entries()) {
+        await tx.customFieldDefinition.updateMany({
+          where: { id, tenant_id: tenantId, entity: dto.entity },
+          data: { sort_order: index },
+        });
+      }
 
       await this.auditService.recordTenantMutation(
         {
@@ -333,6 +350,60 @@ export class CustomFieldsService {
     return validateAndMergeCustomFieldValues(
       definitions,
       existingValues,
+      incomingValues,
+    );
+  }
+
+  /**
+   * Update-path variant: locks the entity row (FOR UPDATE), reads the current
+   * custom_fields inside the transaction and merges against that, so parallel
+   * writers and GDPR erasure cannot be overwritten with a stale snapshot.
+   */
+  async prepareEntityCustomFieldsWriteInTx(
+    tx: Prisma.TransactionClient,
+    entity: CustomFieldEntity,
+    entityId: string,
+    incomingValues: Record<string, unknown>,
+  ): Promise<Record<string, CustomFieldScalar>> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const enabled = await this.isEnabledForTenant(tenantId);
+    if (!enabled) {
+      throw new ForbiddenException({
+        code: CUSTOM_FIELDS_DISABLED_CODE,
+        message: 'Custom fields are not enabled for this tenant.',
+      });
+    }
+
+    // A typed UPDATE holds the row lock until the transaction ends (like
+    // FOR UPDATE, without raw SQL); the read below then sees the latest commit.
+    const now = new Date();
+    const where = { id: entityId, tenant_id: tenantId };
+    const locked =
+      entity === CustomFieldEntity.CUSTOMER
+        ? await tx.customer.updateMany({ where, data: { updatedAt: now } })
+        : await tx.vehicle.updateMany({ where, data: { updatedAt: now } });
+    if (locked.count === 0) {
+      throw new NotFoundException(`${entity} with ID ${entityId} not found`);
+    }
+    const current =
+      entity === CustomFieldEntity.CUSTOMER
+        ? await tx.customer.findFirst({
+            where,
+            select: { custom_fields: true },
+          })
+        : await tx.vehicle.findFirst({
+            where,
+            select: { custom_fields: true },
+          });
+
+    const definitions = await tx.customFieldDefinition.findMany({
+      where: { tenant_id: tenantId, entity },
+      select: { key: true, type: true, options: true, archived: true },
+    });
+
+    return validateAndMergeCustomFieldValues(
+      definitions,
+      current?.custom_fields ?? {},
       incomingValues,
     );
   }

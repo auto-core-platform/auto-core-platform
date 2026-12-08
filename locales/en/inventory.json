@@ -205,7 +205,12 @@
     "submit": "Move",
     "validation": "Pick two different bins and a quantity above 0.",
     "success": "Stock moved",
-    "failed": "Move failed"
+    "failed": "Move failed",
+    "fromDetail": "{{free}} free",
+    "fromDetailReserved": "{{free}} free, {{reserved}} reserved",
+    "noSource": "No bin holds stock of this part.",
+    "exceedsFree": "Only {{free}} free in this bin.",
+    "all": "All"
   },
   "addItemDialog": {
     "trigger": "Item",
@@ -220,7 +225,14 @@
     "submit": "Create",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
-    "created": "Inventory item created"
+    "created": "Inventory item created",
+    "editAgain": "Edit again",
+    "errors": {
+      "required": "Required",
+      "priceMin": "Must be 0 or more",
+      "skuTaken": "SKU already exists",
+      "invalid": "Invalid value"
+    }
   },
   "dialogs": {
     "adjustStock": {
@@ -244,7 +256,8 @@
       "validationNoteRequired": "Please enter a note for Other.",
       "validationManualValueRequired": "Please enter a unit value and an override reason.",
       "success": "Stock adjusted",
-      "failed": "Failed to adjust stock"
+      "failed": "Failed to adjust stock",
+      "currentStock": "Current stock: {{onHand}}"
     },
     "receiveStock": {
       "title": "Receive stock",

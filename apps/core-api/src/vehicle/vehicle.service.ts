@@ -17,7 +17,11 @@ import type {
 import { buildPickerlDueCsv } from './vehicle-pickerl-csv.util.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehicleQueryBuilder } from './vehicle-query.builder.js';
-import { VehiclePersistenceService } from './vehicle-persistence.service.js';
+import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
+import {
+  VehiclePersistenceService,
+  type ResolveCustomFields,
+} from './vehicle-persistence.service.js';
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { rethrowVehiclePrismaError } from './vehicle-prisma-error.util.js';
@@ -232,22 +236,26 @@ export class VehicleService {
       id,
       tenantId,
     );
-    const validatedCustomFields =
+    const incomingCustomFields =
       updateVehicleDto.custom_fields !== undefined && this.customFields
-        ? await this.customFields.prepareEntityCustomFieldsWrite(
-            CustomFieldEntity.VEHICLE,
-            await this.persistence.findVehicleCustomFields(id, tenantId),
-            updateVehicleDto.custom_fields,
-          )
+        ? updateVehicleDto.custom_fields
+        : undefined;
+    const customFieldsService = this.customFields;
+    const resolveCustomFields: ResolveCustomFields | undefined =
+      incomingCustomFields !== undefined && customFieldsService
+        ? (tx) =>
+            customFieldsService.prepareEntityCustomFieldsWriteInTx(
+              tx,
+              CustomFieldEntity.VEHICLE,
+              id,
+              incomingCustomFields,
+            )
         : undefined;
     const data = await this.writes.prepareUpdate(
       existingVehicle,
-      {
-        ...updateVehicleDto,
-        ...(validatedCustomFields !== undefined
-          ? { custom_fields: validatedCustomFields }
-          : {}),
-      },
+      resolveCustomFields
+        ? omitCustomFields(updateVehicleDto)
+        : updateVehicleDto,
       tenantId,
     );
 
@@ -257,6 +265,7 @@ export class VehicleService {
         tenantId,
         existingVehicle,
         data,
+        resolveCustomFields,
       );
 
       return this.maskVehicleCustomFields(
