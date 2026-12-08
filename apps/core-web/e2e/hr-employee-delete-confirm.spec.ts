@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockJson } from './helpers/quick-register'
 
 /**
  * AUT-1397: Mitarbeiter context menu — "Deaktivieren" (with undo) for active employees,
@@ -134,6 +135,10 @@ test.describe('Employee row actions de-768-touch', () => {
   test('tap on "..." opens the menu (44px target) and right-click still works, without browser errors', async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)
     await mockEmployees(page, [])
+    // The smoke run has no backend: side requests of the page shell must answer, or they show up as errors.
+    await mockJson(page, '/api/me/sites', [])
+    await mockJson(page, '/api/saved-views', [])
+    await mockJson(page, '/api/tenant-members', { data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })
     await new AutoCorePage(page, '').navigate('/hr/employees')
 
     const row = page.getByRole('row').filter({ hasText: 'Ivo Inaktiv' })
