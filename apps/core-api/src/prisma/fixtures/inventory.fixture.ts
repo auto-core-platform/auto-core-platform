@@ -209,6 +209,7 @@ export async function seedInventory(
       [partC.id, ...otherParts.map((part) => part.id)],
       locations.map((warehouse, i) => ({
         warehouseId: warehouse.id,
+        siteId: warehouse.site_id,
         binId: stockBins[i].id,
       })),
     );
@@ -304,12 +305,13 @@ async function moveLegacyWarehouseStockToBins(
   prisma: SeedPrismaClient,
   tenantId: string,
   itemIds: string[],
-  pairs: Array<{ warehouseId: string; binId: string }>,
+  pairs: Array<{ warehouseId: string; siteId: string; binId: string }>,
 ): Promise<void> {
-  for (const { warehouseId, binId } of pairs) {
+  for (const { warehouseId, siteId, binId } of pairs) {
     const rows = await prisma.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,
+        site_id: siteId,
         location_id: warehouseId,
         catalog_item_id: { in: itemIds },
       },
