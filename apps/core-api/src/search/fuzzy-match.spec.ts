@@ -65,7 +65,13 @@ describe('fuzzy-match', () => {
   const qualifies = (groups: string[][], row: string) =>
     groups.some((group) => group.every((fragment) => row.includes(fragment)));
 
-  it.each(['mustermann', 'turboschrauber', 'bremsbelag'])(
+  it.each([
+    'mustermann',
+    'turboschrauber',
+    'bremsbelag',
+    'schneider',
+    'steinbrecher',
+  ])(
     'qualifies %s for every single deletion, insertion, replacement and swap',
     (word) => {
       const failing = singleTypos(word, 'abcdefghijklmnopqrstuvwxyz').filter(

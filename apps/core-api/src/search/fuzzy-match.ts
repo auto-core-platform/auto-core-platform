@@ -100,11 +100,17 @@ export function withinOneEdit(a: string, b: string): boolean {
     : restB.slice(1) === restA;
 }
 
-function chunkText(text: string, size: number, offset: number): string[] {
+/** `minLength` lets the last fragment be shorter than `size` (shifted cutting only). */
+function chunkText(
+  text: string,
+  size: number,
+  offset: number,
+  minLength = size,
+): string[] {
   const chunks: string[] = [];
   for (
     let i = offset;
-    i + size <= text.length && chunks.length < MAX_FRAGMENTS;
+    i + minLength <= text.length && chunks.length < MAX_FRAGMENTS;
     i += size
   ) {
     chunks.push(text.slice(i, i + size));
@@ -124,11 +130,13 @@ function groupsOf(chunks: string[]): string[][] {
  * OR-ed, the fragments of a group AND-ed). The term is cut into non-overlapping fragments and each group omits one of
  * them, so a typo that damages one fragment is tolerated, while a row that merely shares one common fragment ("mann")
  * does not fill the candidate window. A swap of two neighbours across a fragment boundary damages two fragments, so
- * the same is done for a second cutting shifted by one character, where that swap lies inside one fragment. With
- * fewer than three fragments each fragment is its own group (short terms keep this limit: a boundary swap is lost).
+ * the same is done for a second cutting shifted by one character (its last fragment may have two characters),
+ * where that swap lies inside one fragment. The shifted groups only count with three fragments. With fewer than
+ * three fragments each fragment is its own group; terms and plates of 4–6 characters keep that limit (a typo inside
+ * the single fragment or a swap across its boundary finds no candidates).
  */
 export function fragmentGroups(text: string, size: number): string[][] {
-  const shifted = chunkText(text, size, 1);
+  const shifted = chunkText(text, size, 1, Math.min(size, 2));
   // Single-fragment groups are weak filters, so the shifted cutting only adds groups when it has three fragments.
   const groups = [
     ...groupsOf(chunkText(text, size, 0)),
