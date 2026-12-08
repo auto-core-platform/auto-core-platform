@@ -39,6 +39,18 @@ describe('credit note list cursor helpers', () => {
     expect(resolveCreditNoteCursorLimit(500)).toBe(100);
   });
 
+  it('WHEN the search has two terms THEN each must hit the customer name, scoped to the tenant', () => {
+    const where = buildCreditNoteListWhere('t1', 's1', {
+      search: 'max muster',
+    });
+    const invoice = (where.OR as { original_invoice?: any }[]).find(
+      (c) => c.original_invoice,
+    )!.original_invoice;
+    expect(invoice.tenant_id).toBe('t1');
+    expect(invoice.OR[1].customer.tenant_id).toBe('t1');
+    expect(invoice.OR[1].customer.AND).toHaveLength(2);
+  });
+
   it('WHEN filters are set THEN the where keeps tenant and site and the hash binds search and invoice', () => {
     expect(
       buildCreditNoteListWhere('t1', 's1', {
@@ -52,6 +64,35 @@ describe('credit note list cursor helpers', () => {
       OR: [
         { credit_number: { contains: 'gut', mode: 'insensitive' } },
         { reason: { contains: 'gut', mode: 'insensitive' } },
+        {
+          original_invoice: {
+            tenant_id: 't1',
+            OR: [
+              { invoice_number: { contains: 'gut', mode: 'insensitive' } },
+              {
+                customer: {
+                  tenant_id: 't1',
+                  AND: [
+                    {
+                      OR: [
+                        {
+                          first_name: { contains: 'gut', mode: 'insensitive' },
+                        },
+                        { last_name: { contains: 'gut', mode: 'insensitive' } },
+                        {
+                          company_name: {
+                            contains: 'gut',
+                            mode: 'insensitive',
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
       ],
     });
     expect(buildCreditNoteListWhere('t1', 's1', {})).toEqual({

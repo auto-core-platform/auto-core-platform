@@ -65,6 +65,31 @@ export default function CreditNotesPage() {
         ),
       },
       {
+        id: 'customerName',
+        header: () => <span>{t('columns.creditCustomer')}</span>,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="max-w-[220px] truncate">{row.original.customerName ?? '–'}</div>
+        ),
+      },
+      {
+        id: 'originalInvoice',
+        header: () => <span>{t('columns.creditInvoice')}</span>,
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.originalInvoiceNumber ? (
+            <Link
+              to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.original.originalInvoiceId)}
+              className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {row.original.originalInvoiceNumber}
+            </Link>
+          ) : (
+            '–'
+          ),
+      },
+      {
         accessorKey: 'date',
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.date')} />
