@@ -202,3 +202,111 @@ export class ListBankTransactionsResponseDto {
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
 }
+
+export class BookingPeriodDto {
+  @ApiProperty({ example: '2026-12-01' })
+  from!: string;
+
+  @ApiProperty({ example: '2026-12-05' })
+  to!: string;
+}
+
+export class BankStatementImportItemDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  legal_entity_id!: string;
+
+  @ApiProperty()
+  receiving_iban!: string;
+
+  @ApiProperty()
+  file_name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  statement_id!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  uploaded_by!: string | null;
+
+  @ApiProperty()
+  imported_count!: number;
+
+  @ApiProperty()
+  duplicate_count!: number;
+
+  @ApiProperty()
+  total_entries!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-01',
+    description: 'Earliest booking date of the import; null without entries.',
+  })
+  booking_from!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-05' })
+  booking_to!: string | null;
+
+  @ApiProperty()
+  createdAt!: string;
+}
+
+export class ListBankStatementImportsQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined || value === '' ? undefined : Number(value),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ description: 'Normalized receiving IBAN.' })
+  @IsOptional()
+  @IsString()
+  receiving_iban?: string;
+}
+
+export class ListBankStatementImportsResponseDto {
+  @ApiProperty({ type: [BankStatementImportItemDto] })
+  data!: BankStatementImportItemDto[];
+
+  @ApiProperty({ type: ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
+}
+
+export class BankImportAccountDto {
+  @ApiProperty({ format: 'uuid' })
+  legal_entity_id!: string;
+
+  @ApiProperty()
+  receiving_iban!: string;
+
+  @ApiProperty({ type: BankStatementImportItemDto })
+  last_import!: BankStatementImportItemDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-05',
+    description: 'Latest booking date across all imports of the account.',
+  })
+  booked_until!: string | null;
+
+  @ApiProperty({ type: [BookingPeriodDto] })
+  gaps!: BookingPeriodDto[];
+}
+
+export class BankImportAccountsResponseDto {
+  @ApiProperty({ type: [BankImportAccountDto] })
+  data!: BankImportAccountDto[];
+}
