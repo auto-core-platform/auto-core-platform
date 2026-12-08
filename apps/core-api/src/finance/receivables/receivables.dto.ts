@@ -200,4 +200,10 @@ export class ReceivablesSummaryDto {
   nonEurInvoiceCount!: number;
   @ApiProperty({ type: [ReceivableSummaryBucketDto] })
   buckets!: ReceivableSummaryBucketDto[];
+  @ApiPropertyOptional({
+    example: '161.40',
+    description:
+      'Open customer credit (paid beyond gross minus finalized credit notes). Only with a customerId filter, limited to the caller sites.',
+  })
+  customerCredit?: string;
 }

@@ -788,5 +788,10 @@
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
+  },
+  "customerCredit": {
+    "label": "Guthaben Kunde",
+    "noteLabel": "Hinweis zum Guthaben",
+    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   }
 }
