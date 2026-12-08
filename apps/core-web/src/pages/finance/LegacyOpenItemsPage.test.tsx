@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
@@ -17,9 +17,12 @@ vi.mock('@/access/use-access', () => ({
   useRetryAccess: vi.fn(),
 }))
 
+const C1 = '11111111-1111-4111-8111-111111111111'
+const C2 = '22222222-2222-4222-8222-222222222222'
+
 const ITEM = {
   id: 'oi-1',
-  customer_id: 'c1',
+  customer_id: C1,
   customer_name: 'Muster GmbH',
   doc_type: 'INVOICE',
   doc_no: 'OLD-001',
@@ -41,20 +44,32 @@ function listPage(page: number, total = 3) {
     total,
     totals: { remaining_amount: '88.00', by_customer: [] },
     customers: [
-      { customer_id: 'c1', customer_name: 'Muster GmbH' },
-      { customer_id: 'c2', customer_name: 'Beta GmbH' },
+      { customer_id: C1, customer_name: 'Muster GmbH' },
+      { customer_id: C2, customer_name: 'Beta GmbH' },
     ],
   }
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid='location'>{location.search}</output>
+}
+
+function GoToPage3() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate('/finance/legacy-open-items?page=3')}>go-page-3</button>
+}
+
+function renderPage(entry = '/finance/legacy-open-items') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <LegacyOpenItemsPage />
+        <LocationProbe />
+        <GoToPage3 />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -114,7 +129,7 @@ describe('LegacyOpenItemsPage', () => {
     expect(screen.queryByRole('option', { name: 'Muster GmbH' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('option', { name: 'Beta GmbH' }))
     await waitFor(() =>
-      expect(fetchWithAuth).toHaveBeenLastCalledWith('/api/finance/legacy-open-items?page=1&pageSize=50&customerId=c2'),
+      expect(fetchWithAuth).toHaveBeenLastCalledWith(`/api/finance/legacy-open-items?page=1&pageSize=50&customerId=${C2}`),
     )
   })
 
@@ -151,6 +166,62 @@ describe('LegacyOpenItemsPage', () => {
       target: { value: 'zzz' },
     })
     expect(screen.getByText(deFinance.legacyOpenItems.customerEmpty)).toBeInTheDocument()
+  })
+
+  it('reads customer, overdue and page from the URL and writes changes back', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(new Response(JSON.stringify(listPage(String(url).includes('page=2') ? 2 : 1)))),
+    )
+    renderPage(`/finance/legacy-open-items?customerId=${C1}&overdue=true&page=2`)
+    await screen.findAllByTestId('legacy-open-item-row')
+    expect(fetchWithAuth).toHaveBeenCalledWith(
+      `/api/finance/legacy-open-items?page=2&pageSize=50&overdue=true&customerId=${C1}`,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(new RegExp(`^\\?customerId=${C1}$`)))
+  })
+
+  it('keeps the URL page while the response for it is pending and old data has fewer pages', async () => {
+    const pending = new Promise<Response>(() => undefined)
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      String(url).includes('page=3') ? pending : Promise.resolve(new Response(JSON.stringify(listPage(2)))),
+    )
+    renderPage('/finance/legacy-open-items?page=2')
+    await screen.findAllByTestId('legacy-open-item-row')
+    fireEvent.click(screen.getByRole('button', { name: 'go-page-3' }))
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items?page=3&pageSize=50'))
+    expect(screen.getByTestId('location')).toHaveTextContent('?page=3')
+  })
+
+  it.each([
+    ['a malformed id', 'foreign-id'],
+    ['an unknown uuid', '33333333-3333-4333-8333-333333333333'],
+  ])('falls back to all customers for %s and cleans the URL', async (_name, id) => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(listPage(1, 1)))))
+    renderPage(`/finance/legacy-open-items?customerId=${id}&page=3`)
+    await screen.findAllByTestId('legacy-open-item-row')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^$/))
+    expect(screen.queryByText(deFinance.legacyOpenItems.loadFailed)).not.toBeInTheDocument()
+  })
+
+  it('never sends a malformed customer id to the API', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response(JSON.stringify(listPage(1, 1)))))
+    renderPage('/finance/legacy-open-items?customerId=foreign-id')
+    await screen.findAllByTestId('legacy-open-item-row')
+    for (const [url] of vi.mocked(fetchWithAuth).mock.calls) expect(String(url)).not.toContain('customerId')
+  })
+
+  it('steps back to the last page when the URL page is beyond the end', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation((url) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(String(url).includes('page=9') ? { ...listPage(9), items: [] } : listPage(2)),
+        ),
+      ),
+    )
+    renderPage('/finance/legacy-open-items?page=9')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?page=2'))
+    expect(await screen.findByTestId('legacy-open-items-page')).toHaveTextContent('Seite 2 von 2')
   })
 
   it('hides the pager when everything fits on one page', async () => {

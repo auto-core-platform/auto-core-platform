@@ -1,6 +1,7 @@
 import type { Access } from '@/access/access'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { fetchLegacyOpenItemsCsv, type LegacyOpenItemFilter } from '@/api/useLegacyOpenItems'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -21,20 +22,46 @@ import { formatCurrency } from '@/lib/utils'
 
 const SEARCH_DEBOUNCE_MS = 300
 
+// The API validates customerId as UUID and answers 400 otherwise, so anything else counts as "all customers".
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function readPage(raw: string | null) {
+  const page = Number(raw)
+  return Number.isInteger(page) && page > 1 ? page : 1
+}
+
+/** Filter, overdue switch and page live in the URL (`?customerId=…&overdue=true&page=2`), so reload, back and shared links keep them. */
 export function useLegacyOpenItemFilter() {
-  const [overdueOnly, setOverdueOnlyState] = useState(false)
-  const [customerId, setCustomerIdState] = useState(ALL_CUSTOMERS)
-  const [searchInput, setSearchInputState] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawCustomer = searchParams.get('customerId')
+  const customerId = rawCustomer && UUID_PATTERN.test(rawCustomer) ? rawCustomer : ALL_CUSTOMERS
+  const overdueOnly = searchParams.get('overdue') === 'true'
+  const page = readPage(searchParams.get('page'))
+  const update = (changes: Record<string, string | null>, options?: { replace?: boolean }) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) next.delete(key)
+      else next.set(key, value)
+    }
+    setSearchParams(next, options)
+  }
+  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
   useEffect(() => {
     if (searchInput.trim() === search) return
     const timer = setTimeout(() => {
       setSearch(searchInput.trim())
-      setPage(1)
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          next.delete('page')
+          return next
+        },
+        { replace: true },
+      )
     }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [searchInput, search])
+  }, [searchInput, search, setSearchParams])
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
@@ -43,20 +70,59 @@ export function useLegacyOpenItemFilter() {
   return {
     filter,
     page,
-    setPage,
+    setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
     overdueOnly,
-    setOverdueOnly: (update: (value: boolean) => boolean) => {
-      setOverdueOnlyState(update)
-      setPage(1)
-    },
+    setOverdueOnly: (toggle: (value: boolean) => boolean) =>
+      update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
     searchInput,
-    setSearchInput: setSearchInputState,
+    setSearchInput,
     customerId,
-    setCustomerId: (value: string) => {
-      setCustomerIdState(value)
-      setPage(1)
-    },
+    setCustomerId: (value: string) =>
+      update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
   }
+}
+
+/** A malformed or unknown (foreign, stale) customer id is dropped from the URL, falling back to "all customers". */
+export function useDropUnknownCustomer(customerId: string, customers: LegacyOpenItemList['customers'] | undefined) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const hasRawCustomer = searchParams.has('customerId')
+  const malformed = hasRawCustomer && customerId === ALL_CUSTOMERS
+  const unknown =
+    customerId !== ALL_CUSTOMERS &&
+    customers !== undefined &&
+    customers.length > 0 &&
+    !customers.some((customer) => customer.customer_id === customerId)
+  useEffect(() => {
+    if (!malformed && !unknown) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('customerId')
+        next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }, [malformed, unknown, setSearchParams])
+}
+
+/** A stale link to a page beyond the end (the snapshot shrank) steps back to the last page. */
+export function useClampPage(page: number, data: LegacyOpenItemList | undefined) {
+  const [, setSearchParams] = useSearchParams()
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1
+  const outOfRange = Boolean(data) && page > lastPage
+  useEffect(() => {
+    if (!outOfRange) return
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        if (lastPage > 1) next.set('page', String(lastPage))
+        else next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }, [outOfRange, lastPage, setSearchParams])
 }
 
 /** Runs the CSV download of the whole filtered snapshot (not just the visible page). */
