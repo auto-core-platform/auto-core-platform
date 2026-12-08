@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import type { Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { canBookLeave, canManageHr, canViewTeamLeave } from './action-role-predicates'
+import { canBookLeave, canCreateEmployee, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
 import { usePublishMountedRecordActions } from './use-current-record-actions'
@@ -72,7 +72,7 @@ export function createHrEmployeeActions(t: TFunction<'hr'>) {
     kind: 'dialog',
     label: t('employees.createButton'),
     icon: UserPlus,
-    isAllowed: canManageHr,
+    isAllowed: canCreateEmployee,
     isEnabled: () => true,
     run: (_record, context) => {
       if (context.onOpenCreate) {

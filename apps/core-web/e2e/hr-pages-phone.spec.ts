@@ -431,7 +431,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
 
   test('AUT-708: WHEN the role cannot create employees THEN Cmd+K hides Mitarbeiter anlegen', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
     await mockHr(page)
     await new AutoCorePage(page, '').navigate('/hr/employees')
     await expect(page.getByRole('heading', { name: 'Mitarbeiter', level: 2 })).toBeVisible()
@@ -440,14 +440,14 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     const palette = page.getByRole('dialog')
     await expect(palette).toBeVisible()
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
-    await testInfo.attach('hr-employees-sales-palette-de-1280', {
+    await testInfo.attach('hr-employees-readonly-palette-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
-    await testInfo.attach('hr-employees-sales-palette-de-375', {
+    await testInfo.attach('hr-employees-readonly-palette-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
