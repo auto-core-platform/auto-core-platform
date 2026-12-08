@@ -88,7 +88,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
 
       await page.getByRole('button', { name: 'Anna Mechanikerin' }).first().click()
       await page.locator('#employee-edit-role').click()
-      await page.getByRole('option', { name: 'Teileverkauf' }).click()
+      await page.getByRole('option', { name: 'Teiledienst / Lager' }).click()
       expect(calls).toEqual([])
       await testInfo.attach(`employee-detail-role-changed-unsaved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
