@@ -9,6 +9,9 @@ import type { QuickActionSection } from './global-search-quick-actions'
 import { buildWorkshopIntakePrefillHref, type WorkshopIntakePrefill } from './workshop-intake-prefill'
 
 /** Action id the planner page opens its create sheet for (`?action=create`). */
+/** Action id the inventory page opens its create-item dialog for (`?action=inventoryItem.create`). */
+export const INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID = 'inventoryItem.create'
+
 export const PLANNER_CREATE_DIALOG_ACTION_IDS = ['create', 'appointment.create'] as const
 
 /** The create entries of Cmd+K and of the phone "Create" button: one list, gated by permission. */
@@ -46,7 +49,7 @@ export function getGlobalSearchQuickActionSections(
       isAllowed: canCreateTyreSet,
     },
     {
-      href: buildActionDialogHref(APP_ROUTE_PATHS.inventory, ENTITY_ACTION_IDS.inventoryItemCreate),
+      href: buildActionDialogHref(APP_ROUTE_PATHS.inventory, INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID),
       icon: Package,
       label: i18n.t('nav:globalSearch.quickActions.createInventoryItem.label'),
       description: i18n.t('nav:globalSearch.quickActions.createInventoryItem.description'),
