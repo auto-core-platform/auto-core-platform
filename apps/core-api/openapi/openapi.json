@@ -725,6 +725,39 @@
         ]
       }
     },
+    "/api/inventory/{id}/stock-by-location": {
+      "get": {
+        "operationId": "InventoryController_getStockByLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryStockByLocationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory/{id}": {
       "get": {
         "operationId": "InventoryController_findOne",
@@ -27792,6 +27825,41 @@
           "createdAt",
           "item",
           "location"
+        ]
+      },
+      "InventoryStockByLocationDto": {
+        "type": "object",
+        "properties": {
+          "location_id": {
+            "type": "string"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "location_name": {
+            "type": "string"
+          },
+          "quantity_on_hand": {
+            "type": "number",
+            "description": "Quantity on hand in this bin"
+          },
+          "quantity_reserved": {
+            "type": "number",
+            "description": "Quantity reserved in this bin"
+          },
+          "last_movement_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "location_id",
+          "location_code",
+          "location_name",
+          "quantity_on_hand",
+          "quantity_reserved",
+          "last_movement_at"
         ]
       },
       "InventoryVendorCostDto": {
