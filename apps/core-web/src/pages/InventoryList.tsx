@@ -16,6 +16,7 @@ import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryP
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
@@ -39,6 +40,7 @@ export default function InventoryList() {
     useEffect(() => {
         void ensureNamespaceLoaded('inventory')
     }, [])
+    const openLedger = useOpenInventoryLedger()
     const access = useActionAccess()
     const queryClient = useQueryClient()
     const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -122,7 +124,7 @@ export default function InventoryList() {
         },
     ]
 
-    const { onKeyDownCapture, openLedger } = useInventoryScannerOpen(list, columnFilters, queryParams.search ?? searchFromNameFilter)
+    const onKeyDownCapture = useInventoryScannerOpen(list, columnFilters, queryParams.search ?? searchFromNameFilter, openLedger)
 
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
     const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)

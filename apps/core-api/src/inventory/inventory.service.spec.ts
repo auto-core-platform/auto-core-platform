@@ -8,6 +8,24 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { NotFoundException } from '@nestjs/common';
 
+const termMatch = (term: string) => ({
+  OR: [
+    { name: { contains: term, mode: 'insensitive' } },
+    { sku: { contains: term, mode: 'insensitive' } },
+    { brand: { name: { contains: term, mode: 'insensitive' } } },
+  ],
+});
+
+/** Every word must match; the whole input may instead be an exact EAN or a normalised OEM number (AUT-1448). */
+const wordsOrCode = (search: string) => ({
+  tenant_id: 'tenant-1',
+  OR: [
+    { AND: search.split(' ').map(termMatch) },
+    { ean: search },
+    { oem_normalized: { has: search.toUpperCase().replace(/[^A-Z0-9]/g, '') } },
+  ],
+});
+
 describe('InventoryService', () => {
   let service: InventoryService;
   let prisma: PrismaService;
@@ -340,15 +358,29 @@ describe('InventoryService', () => {
 
       expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            tenant_id: 'tenant-1',
-            OR: expect.arrayContaining([
-              { name: { contains: search, mode: 'insensitive' } },
-              { sku: { contains: search, mode: 'insensitive' } },
-              { brand: { name: { contains: search, mode: 'insensitive' } } },
-            ]),
-          },
+          where: wordsOrCode(search),
         }),
+      );
+    });
+
+    it.each(['Mahle Oil', 'Oil Filter Mahle', 'Bosch Wiper'])(
+      'should require every word of "%s" to match sku, name or brand',
+      async (search) => {
+        await service.findAll({ page: 1, limit: 10, search });
+
+        expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: wordsOrCode(search),
+          }),
+        );
+      },
+    );
+
+    it('should ignore a blank search', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '   ' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenant_id: 'tenant-1' } }),
       );
     });
 

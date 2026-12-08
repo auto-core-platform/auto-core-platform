@@ -1,6 +1,5 @@
 import * as React from 'react'
 import type { ColumnFiltersState } from '@tanstack/react-table'
-import { useNavigate } from 'react-router-dom'
 import type { InventoryItem } from '@/api/types'
 
 const MIN_SCAN_LENGTH = 4
@@ -54,23 +53,13 @@ export function nameFilterValue(filters: ColumnFiltersState): string | undefined
     return filters.find((filter) => filter.id === 'name')?.value as string | undefined
 }
 
-/** Opens an article's ledger, the same target as a click on its row. */
-export function useOpenInventoryLedger() {
-    const navigate = useNavigate()
-    return React.useCallback(
-        (item: InventoryItem) =>
-            navigate(`/inventory/${item.id}/ledger?sku=${encodeURIComponent(item.sku)}`, { state: { item } }),
-        [navigate],
-    )
-}
-
 /** Wires the scanner shortcut to the parts list: typed text, loaded rows and the ledger target. */
 export function useInventoryScannerOpen(
     list: { rows: readonly InventoryItem[]; tableProps: object },
     columnFilters: ColumnFiltersState,
     applied: string | undefined,
+    openLedger: (item: InventoryItem) => void,
 ) {
-    const openLedger = useOpenInventoryLedger()
     const props = list.tableProps as { isLoading?: boolean; isFetching?: boolean; isPlaceholderData?: boolean }
     const onKeyDownCapture = useScannerEnterOpen({
         typed: nameFilterValue(columnFilters),
@@ -79,5 +68,5 @@ export function useInventoryScannerOpen(
         isBusy: Boolean(props.isLoading || props.isFetching || props.isPlaceholderData),
         onOpen: openLedger,
     })
-    return { onKeyDownCapture, openLedger }
+    return onKeyDownCapture
 }

@@ -1,4 +1,5 @@
 import { catalogCodeWhere } from './catalog-code-match.js';
+import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
   Injectable,
   NotFoundException,
@@ -118,13 +119,20 @@ function buildLegacyInventoryWhere(
   params: InventoryQueryParams,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
-  if (params.search) {
-    where.OR = [
-      { name: { contains: params.search, mode: 'insensitive' } },
-      { sku: { contains: params.search, mode: 'insensitive' } },
-      { brand: { name: { contains: params.search, mode: 'insensitive' } } },
-      ...catalogCodeWhere(params.search),
-    ];
+  const terms = splitSearchTerms(params.search ?? '');
+  if (terms.length) {
+    // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
+    const termMatch = terms.map((term) => ({
+      OR: [
+        { name: { contains: term, mode: 'insensitive' as const } },
+        { sku: { contains: term, mode: 'insensitive' as const } },
+        { brand: { name: { contains: term, mode: 'insensitive' as const } } },
+      ],
+    }));
+    // A scanned EAN or an OEM number matches the whole input instead of word by word.
+    const codeMatch = catalogCodeWhere(params.search);
+    if (codeMatch.length) where.OR = [{ AND: termMatch }, ...codeMatch];
+    else where.AND = termMatch;
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
