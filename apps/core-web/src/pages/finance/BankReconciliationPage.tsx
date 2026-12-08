@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { BankImportStatus } from '@/components/finance/BankImportStatus'
 import {
   TransactionDetailPane,
   TransactionListPane,
@@ -66,6 +67,8 @@ export default function BankReconciliationPage() {
           </>
         }
       />
+
+      <BankImportStatus />
 
       <Tabs
         value={review.statusFilter}
