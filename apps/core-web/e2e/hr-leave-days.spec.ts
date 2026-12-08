@@ -111,7 +111,7 @@ test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining a
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'CSV exportieren' }).click()
-  const csv = readFileSync((await (await downloadPromise).path())!, 'utf8').replace(/^﻿/, '')
+  const csv = readFileSync((await (await downloadPromise).path())!, 'utf8').replace(/^\uFEFF/, '')
 
   expect(csv).toContain('Urlaub (Tage)')
   expect(csv).toContain('Rest (Tage)')
