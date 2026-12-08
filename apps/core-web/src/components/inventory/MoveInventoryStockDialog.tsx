@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useMoveInventoryStock } from '@/api/inventory'
-import { useLocations } from '@/api/locations'
+import { useLocations, type StorageLocation } from '@/api/locations'
+import { BinPicker } from './BinPicker'
 import type { InventoryItem } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -15,13 +16,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { isDefaultBin, presetTargetBin } from './default-bin'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -45,7 +39,8 @@ function BinSelect({
   placeholder,
   value,
   onChange,
-  bins,
+  locations,
+  excludeId,
   hint,
 }: {
   id: string
@@ -53,24 +48,22 @@ function BinSelect({
   placeholder: string
   value: string
   onChange: (value: string) => void
-  bins: Array<{ id: string; name: string }>
+  locations: StorageLocation[]
+  excludeId?: string
   hint?: string | null
 }) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="min-h-11 sm:min-h-9">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {bins.map((bin) => (
-            <SelectItem key={bin.id} value={bin.id} className="min-h-11 sm:min-h-8">
-              {bin.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <BinPicker
+        id={id}
+        ariaLabel={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        locations={locations}
+        excludeId={excludeId}
+      />
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   )
@@ -81,10 +74,6 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   const { t } = useTranslation('inventory')
   const moveMutation = useMoveInventoryStock(item.id)
   const { data: locations } = useLocations({ enabled: open })
-  const bins = React.useMemo(
-    () => (locations ?? []).filter((location) => location.type === 'bin'),
-    [locations],
-  )
   const [fromId, setFromId] = React.useState(initialFromId)
   const [pickedToId, setPickedToId] = React.useState<string | null>(null)
   const presetToId = presetTargetBin(item.default_locations, fromId, locations ?? [])
@@ -128,7 +117,7 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               placeholder={t('moveStock.selectBin')}
               value={fromId}
               onChange={setFromId}
-              bins={bins}
+              locations={locations ?? []}
             />
             <BinSelect
               id="move-to"
@@ -136,7 +125,8 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               placeholder={t('moveStock.selectBin')}
               value={toId}
               onChange={setPickedToId}
-              bins={bins.filter((bin) => bin.id !== fromId)}
+              locations={locations ?? []}
+              excludeId={fromId}
               hint={isDefaultBin(item.default_locations, toId) ? t('moveStock.defaultBin') : null}
             />
             <div className="grid gap-2">
