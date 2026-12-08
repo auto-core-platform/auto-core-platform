@@ -34,11 +34,13 @@ describe('resolveDefaultVatRate', () => {
 });
 
 describe('isValidDefaultVatRate', () => {
-  it('accepts percentages from 0 to 100 and rejects the rest', () => {
-    expect(isValidDefaultVatRate('0')).toBe(true);
-    expect(isValidDefaultVatRate('100')).toBe(true);
-    expect(isValidDefaultVatRate('100.01')).toBe(false);
-    expect(isValidDefaultVatRate('-1')).toBe(false);
-    expect(isValidDefaultVatRate('')).toBe(false);
+  it.each([
+    ['0', true],
+    ['100', true],
+    ['100.01', false],
+    ['-1', false],
+    ['', false],
+  ])('returns the range verdict for %j', (raw, expected) => {
+    expect(isValidDefaultVatRate(raw)).toBe(expected);
   });
 });
