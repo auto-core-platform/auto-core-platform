@@ -245,7 +245,7 @@ describe('AdjustInventoryStockDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: deInventory.actions.applyAdjustment }))
 
       const alert = await screen.findByRole('alert')
-      expect(alert).toHaveTextContent('Der Bestand am Platz Fach 1 hat sich auf 7 Stk. geändert')
+      expect(alert).toHaveTextContent('Bestand an Fach 1 jetzt 7 Stk. – neu zählen')
       expect(postBodies).toHaveLength(1)
     })
 

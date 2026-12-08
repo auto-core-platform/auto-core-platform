@@ -146,6 +146,80 @@ describe('Inventory item mutations (e2e)', () => {
       });
   });
 
+  it('books a counted quantity as the difference to the bin stock and reports it in the valuation', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/inventory/${catalogItemId}/adjust`)
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .send({
+        locationId: binLocationId,
+        countedQuantity: 4,
+        expectedQuantity: 0,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+        unitCost: 4.5,
+        overrideReason: 'count',
+      })
+      .expect(204);
+
+    const res = await request(app.getHttpServer())
+      .get(`/api/inventory/${catalogItemId}/adjustment-valuation`)
+      .query({ locationId: binLocationId })
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .expect(200);
+    expect(res.body.quantityOnHand).toBe('4');
+  });
+
+  // AUT-1469: count-mode correction and the bin-stock read stay behind stock.adjust.
+  it.each<{ role: TenantMemberRole; status: number }>([
+    { role: 'TECH', status: 403 },
+    { role: 'SALES', status: 403 },
+    { role: 'ADMIN', status: 204 },
+    { role: 'OWNER', status: 204 },
+  ])('answers count-mode POST /inventory/:id/adjust with $status for role $role', async ({ role, status }) => {
+    await runWithTenantContext(tenantId, async () => {
+      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+    });
+    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+
+    await request(app.getHttpServer())
+      .post(`/api/inventory/${catalogItemId}/adjust`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        locationId: binLocationId,
+        countedQuantity: 4,
+        expectedQuantity: 0,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+        unitCost: 4.5,
+        overrideReason: 'count',
+      })
+      .expect(status);
+
+    const stock = await createTenantAwarePrisma(prisma, tenantId).inventoryStock.findFirst({
+      where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+    });
+    expect(Number(stock?.quantity_on_hand ?? 0)).toBe(status === 204 ? 4 : 0);
+  });
+
+  it.each<{ role: TenantMemberRole; status: number }>([
+    { role: 'TECH', status: 403 },
+    { role: 'SALES', status: 403 },
+    { role: 'ADMIN', status: 200 },
+    { role: 'OWNER', status: 200 },
+  ])('answers GET /inventory/:id/adjustment-valuation with $status for role $role', async ({ role, status }) => {
+    await runWithTenantContext(tenantId, async () => {
+      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+    });
+    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+
+    const res = await request(app.getHttpServer())
+      .get(`/api/inventory/${catalogItemId}/adjustment-valuation`)
+      .query({ locationId: binLocationId })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(status);
+
+    if (status === 200) expect(res.body.quantityOnHand).toBe('0');
+    else expect(res.body).not.toHaveProperty('quantityOnHand');
+  });
+
   // AUT-886: the bulk price change on the parts list sends one PATCH per selected part and relies on this per-record 403.
   it.each<{ role: TenantMemberRole; status: number }>([
     { role: 'TECH', status: 403 },

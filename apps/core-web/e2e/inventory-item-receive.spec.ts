@@ -387,7 +387,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     const dialog = await openCountDialog(page)
     await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click()
 
-    await expect(dialog.getByRole('alert')).toHaveText(/Der Bestand am Platz Demo bin A1 hat sich auf 7 Stk\. geändert/)
+    await expect(dialog.getByRole('alert')).toHaveText(/Bestand an Demo bin A1 jetzt 7 Stk\. – neu zählen/)
     await expect(dialog).toBeVisible()
     expect(posts).toBe(1)
     expect(await pageOverflow(page)).toBe(0)
