@@ -1,7 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockLegalEntity } from './utils/mock-factories';
-import { READINESS_RESPONSE, mockAccountingReadinessPage } from './utils/accounting-export-readiness-role-mocks';
+import { mockAccountingExportReadiness } from './utils/accounting-export-readiness-mocks';
+
+const DECEMBER_DOCUMENTS = [
+  { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02' },
+  { id: 'inv-2', number: 'RE-2026-0002', date: '2026-12-03' },
+];
 
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
@@ -16,12 +21,20 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       }
     });
 
-    await mockAccountingReadinessPage(page);
+    await mockAccountingExportReadiness(page, {
+      documents: DECEMBER_DOCUMENTS,
+      session: { role: 'ACCOUNTING' },
+    });
 
     await page.goto('/finance/accounting-export-readiness');
     await page.waitForLoadState('networkidle');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Buchhaltungsexport-Bereitschaft' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Buchhaltungsexport-Bereitschaft',
+      }),
+    ).toBeVisible();
     await expect(page.getByText('Werkstatt GmbH').first()).toBeVisible();
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
     await expect(page.getByText('RE-2026-0002')).toBeVisible();
@@ -36,15 +49,45 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   });
 
   for (const scenario of [
-    { status: 403, body: '{}', name: 'no-access', heading: 'Kein Zugriff', retry: false, link: false },
-    { status: 500, body: '{}', name: 'load-error', heading: 'Rechtsträger konnten nicht geladen werden.', retry: true, link: false },
-    { status: 200, body: '[]', name: 'no-legal-entities', heading: 'Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.', retry: false, link: true },
+    {
+      status: 403,
+      body: '{}',
+      name: 'no-access',
+      heading: 'Kein Zugriff',
+      retry: false,
+      link: false,
+    },
+    {
+      status: 500,
+      body: '{}',
+      name: 'load-error',
+      heading: 'Rechtsträger konnten nicht geladen werden.',
+      retry: true,
+      link: false,
+    },
+    {
+      status: 200,
+      body: '[]',
+      name: 'no-legal-entities',
+      heading: 'Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.',
+      retry: false,
+      link: true,
+    },
   ]) {
-    test(`legal entities answer ${scenario.status}${scenario.link ? ' with an empty list' : ''}: the page shows ${scenario.name} instead of a locked picker (AUT-1290)`, async ({ page }, testInfo) => {
-      await mockAccountingReadinessPage(page);
+    test(`legal entities answer ${scenario.status}${scenario.link ? ' with an empty list' : ''}: the page shows ${scenario.name} instead of a locked picker (AUT-1290)`, async ({
+      page,
+    }, testInfo) => {
+      await mockAccountingExportReadiness(page, {
+        documents: [],
+        session: { role: 'ACCOUNTING' },
+      });
       // Registered last, so it wins over the helper's legal-entities mock.
       await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-        route.fulfill({ status: scenario.status, contentType: 'application/json', body: scenario.body }),
+        route.fulfill({
+          status: scenario.status,
+          contentType: 'application/json',
+          body: scenario.body,
+        }),
       );
 
       await page.goto('/finance/accounting-export-readiness');
@@ -68,11 +111,13 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   }
 });
 
-const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
+const AT_ENTITY = createMockLegalEntity({
+  id: 'legal-entity-at',
+  name: 'Werkstatt Wien GmbH',
+  country_iso: 'AT',
+});
 
 const PROFILE_MISMATCH_READINESS = {
-  ...READINESS_RESPONSE,
-  legalEntityId: AT_ENTITY.id,
   exportProfile: { configured: true, canGenerate: false },
   summary: {
     documentCount: 1,
@@ -119,7 +164,12 @@ test.describe('Accounting export readiness profile country mismatch (AUT-1294)',
         }
       });
 
-      await mockAccountingReadinessPage(page, { locale, entity: AT_ENTITY, readiness: PROFILE_MISMATCH_READINESS });
+      await mockAccountingExportReadiness(page, {
+        documents: [],
+        session: { role: 'ACCOUNTING', locale },
+        entity: AT_ENTITY,
+        response: PROFILE_MISMATCH_READINESS,
+      });
 
       await page.setViewportSize({ width: 375, height: 800 });
       await page.goto('/finance/accounting-export-readiness');

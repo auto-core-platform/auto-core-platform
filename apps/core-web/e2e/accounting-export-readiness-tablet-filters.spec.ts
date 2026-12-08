@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { DE_SHELL } from './helpers/de-shell';
-import { mockAccountingReadinessPage } from './utils/accounting-export-readiness-role-mocks';
+import { mockAccountingExportReadiness } from './utils/accounting-export-readiness-mocks';
 import { trackErrors } from './utils/track-errors';
 
 const FILTER_IDS = ['readiness-entity', 'readiness-from', 'readiness-to', 'readiness-reason', 'readiness-kind'];
@@ -20,7 +20,13 @@ test.describe('Accounting export readiness filters on tablet and phone (AUT-1300
     test(`${label}px: all five filters readable, nothing overlaps or overflows`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await page.setViewportSize({ width, height });
-      await mockAccountingReadinessPage(page);
+      await mockAccountingExportReadiness(page, {
+        documents: [
+          { id: 'inv-1', number: 'RE-2026-0001', date: '2026-12-02' },
+          { id: 'inv-2', number: 'RE-2026-0002', date: '2026-12-03' },
+        ],
+        session: { role: 'ACCOUNTING' },
+      });
       await page.goto('/finance/accounting-export-readiness');
       await page.waitForLoadState('networkidle');
       await page.locator('#readiness-from').fill('01.12.2026');
