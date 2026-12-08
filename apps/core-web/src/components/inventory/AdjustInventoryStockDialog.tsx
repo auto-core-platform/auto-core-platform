@@ -9,6 +9,7 @@ import {
   type StockAdjustmentReason,
 } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
+import { BinPicker } from './BinPicker'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -302,10 +303,6 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
 
   const adjustMutation = useAdjustInventoryStock(itemId)
   const { data: locations } = useLocations({ enabled: open })
-  const binLocations = React.useMemo(
-    () => (locations ?? []).filter((location) => location.type === 'bin'),
-    [locations],
-  )
 
   const [locationId, setLocationId] = React.useState('')
   const [quantityText, setQuantityText] = React.useState('')
@@ -400,18 +397,13 @@ export function AdjustInventoryStockDialog({ itemId, open, onOpenChange }: Adjus
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>{t('dialogs.adjustStock.storageBin')}</Label>
-              <Select value={locationId} onValueChange={setLocationId}>
-                <SelectTrigger className="max-sm:min-h-11">
-                  <SelectValue placeholder={t('dialogs.adjustStock.selectBin')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {binLocations.map((location) => (
-                    <SelectItem key={location.id} value={location.id}>
-                      {location.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <BinPicker
+                ariaLabel={t('dialogs.adjustStock.storageBin')}
+                placeholder={t('dialogs.adjustStock.selectBin')}
+                value={locationId}
+                onChange={setLocationId}
+                locations={locations ?? []}
+              />
             </div>
 
             <AdjustModeToggle mode={mode} onChange={changeMode} />
