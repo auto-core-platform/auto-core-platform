@@ -58,6 +58,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CONTRACT_VERSION_UNSUPPORTED',
   'DURATION_REQUIRED',
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
+  'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
@@ -716,6 +717,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  // Stale punch (AUT-1380): names the person and the state that is actually current.
+  HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [

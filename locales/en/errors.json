@@ -220,6 +220,7 @@
     "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Shortening the statutory warranty period requires a consumer purchase.",
     "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": "First registration must be more than one year before handover.",
     "GUARDED_REQUEST_INVALID": "Guarded request invalid.",
+    "HR_ATTENDANCE_INVALID_TRANSITION": "{{employeeName}}: the clock status has changed. The current status is shown.",
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": "A later time entry already exists. Please inform your supervisor.",
     "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "The time is in the future.",
     "HTTP_400": "The request could not be processed.",

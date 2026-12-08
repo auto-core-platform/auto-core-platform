@@ -477,3 +477,64 @@ test.describe('AUT-1375: later attendance event', () => {
     })
   }
 })
+
+test.describe('AUT-1380: stale clock state after a conflicting punch', () => {
+  const lastEvent = {
+    id: 'evt-1',
+    type: 'CLOCK_IN',
+    source: 'SELF',
+    occurredAt: '2026-12-08T06:12:00.000Z',
+    note: null,
+  }
+  const staleConflict = {
+    error: 'Conflict',
+    statusCode: 409,
+    code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+    employeeName: 'Max Mechaniker',
+    currentState: 'CLOCKED_IN',
+    since: lastEvent.occurredAt,
+  }
+
+  for (const width of [375, 1280]) {
+    test(`WHEN the state is stale and Kommen is clicked THEN the bar shows Eingestempelt and the toast names person and state (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const problems: string[] = []
+      page.on('pageerror', (error) => problems.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(message.text())
+      })
+      page.on('response', (response) => {
+        const expected = response.request().method() === 'POST' && response.status() === 409
+        if (response.url().includes('/api/hr/') && response.status() >= 400 && !expected) {
+          problems.push(`${response.status()} ${response.url()}`)
+        }
+      })
+      await mockHr(page)
+      let punched = false
+      // The employee was clocked in elsewhere: the first GET is stale, GETs after the 409 are fresh.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) => {
+        if (route.request().method() === 'POST') {
+          punched = true
+          return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(staleConflict) })
+        }
+        return route.fulfill(
+          json(punched ? { timezone: 'Europe/Vienna', state: 'CLOCKED_IN', lastEvent, todayEvents: [lastEvent] } : clock),
+        )
+      })
+      await new AutoCorePage(page, '').navigate('/hr/clock')
+
+      await page.getByRole('button', { name: 'Kommen' }).click()
+
+      const toast = page.locator('[data-sonner-toast]').filter({ hasText: /Max Mechaniker: bereits Eingestempelt \(seit \d{2}:\d{2}\)/ })
+      await expect(toast).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
+      await expect(page.getByTestId('hr-clock-header').getByText('Eingestempelt')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Kommen' })).toBeDisabled()
+      await testInfo.attach(`hr-clock-stale-state-reloaded-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems, 'unexpected console/network errors').toEqual([])
+    })
+  }
+})

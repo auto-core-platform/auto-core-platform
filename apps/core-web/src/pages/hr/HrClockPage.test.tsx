@@ -564,6 +564,27 @@ describe('HrClockPage page states and side effects', () => {
     },
   )
 
+  it('toasts person and current state for a stale self punch (AUT-1380)', () => {
+    const conflict = Object.assign(new Error('conflict'), {
+      status: 409,
+      data: {
+        code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+        employeeName: 'Sabine Kern',
+        currentState: 'CLOCKED_IN',
+        since: '2026-12-08T06:12:00.000Z',
+      },
+    })
+    const { punchClock } = setupMocks('SALES')
+    punchClock.mockImplementation((_payload, options) => options.onError(conflict))
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: punch.pause }))
+
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^Sabine Kern: bereits Eingestempelt \(seit \d{2}:\d{2}\)$/),
+    )
+  })
+
   it('toasts the employee punch failure with the employee punch fallback', () => {
     const { punchEmployeeClock } = setupMocks('ADMIN')
     punchEmployeeClock.mockImplementation((_payload, options) => options.onError(serverError))

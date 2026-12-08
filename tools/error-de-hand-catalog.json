@@ -219,6 +219,7 @@
   "GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER": "Eine Verkürzung der gesetzlichen Gewährleistungsfrist setzt einen Verbraucherkauf voraus.",
   "GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW": "Die Erstzulassung muss mehr als ein Jahr vor der Übergabe liegen.",
   "GUARDED_REQUEST_INVALID": "Die geschützte Preisänderung ist ungültig.",
+  "HR_ATTENDANCE_INVALID_TRANSITION": "{{employeeName}}: Der Stempelstatus hat sich geändert. Der aktuelle Status wird angezeigt.",
   "HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE": "Der Zeitpunkt liegt in der Zukunft.",
   "SALES_ORDER_TAX_RATE_NOT_ALLOWED": "Dieser USt-Satz ist für den Rechtsträger nicht erlaubt.",
   "HUMAN_ONLY_EXCLUDED": "Diese Aktion bleibt bei einer Person und wird nicht vorgeschlagen.",

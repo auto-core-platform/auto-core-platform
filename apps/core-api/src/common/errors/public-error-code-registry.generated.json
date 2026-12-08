@@ -874,6 +874,14 @@
       "public": true,
       "params": []
     },
+    "HR_ATTENDANCE_INVALID_TRANSITION": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "currentState",
+        "since"
+      ]
+    },
     "HR_ATTENDANCE_LATER_EVENT_EXISTS": {
       "public": true,
       "params": []
