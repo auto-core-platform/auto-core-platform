@@ -197,6 +197,13 @@
     "doctor": "Arzt",
     "clockOut": "Gehen"
   },
+  "punchConfirm": {
+    "CLOCK_IN": "Eingestempelt um {{time}}",
+    "PAUSE": "Pause ab {{time}}",
+    "DOCTOR": "Arzt ab {{time}}",
+    "CLOCK_OUT": "Ausgestempelt um {{time}}",
+    "forEmployee": "{{name}}: {{message}}"
+  },
   "leave": {
     "pageTitle": "Urlaub",
     "pageDescription": "Teamurlaub buchen und prüfen.",

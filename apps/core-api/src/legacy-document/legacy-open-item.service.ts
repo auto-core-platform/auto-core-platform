@@ -20,7 +20,11 @@ import {
   type DisplayLanguage,
 } from '../common/i18n/display-language.js';
 
-export type LegacyOpenItemFilter = { overdue?: boolean; customerId?: string };
+export type LegacyOpenItemFilter = {
+  overdue?: boolean;
+  customerId?: string;
+  search?: string;
+};
 export type LegacyOpenItemPage = { page: number; pageSize: number };
 
 const EXPORT_CHUNK = 1000;
@@ -45,6 +49,40 @@ function customerLabel(
   );
 }
 
+/** Doc-no prefix, or every search term found in the customer's company, first or last name. */
+export function legacyOpenItemSearchWhere(
+  tenantId: string,
+  search: string | undefined,
+): Prisma.LegacyDocumentWhereInput {
+  const terms = (search ?? '').trim().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) {
+    return {};
+  }
+  const contains = (
+    field: 'company_name' | 'first_name' | 'last_name',
+    term: string,
+  ) => ({
+    [field]: { contains: term, mode: 'insensitive' as const },
+  });
+  return {
+    OR: [
+      { doc_no: { startsWith: terms.join(' '), mode: 'insensitive' } },
+      {
+        customer: {
+          tenant_id: tenantId,
+          AND: terms.map((term) => ({
+            OR: [
+              contains('company_name', term),
+              contains('first_name', term),
+              contains('last_name', term),
+            ],
+          })),
+        },
+      },
+    ],
+  };
+}
+
 @Injectable()
 export class LegacyOpenItemService {
   constructor(
@@ -64,6 +102,7 @@ export class LegacyOpenItemService {
       superseded_by_run_id: null,
       migration_run: { status: MigrationRunStatus.APPLIED },
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
+      ...legacyOpenItemSearchWhere(tenantId, filter.search),
       ...(filter.overdue
         ? {
             due_date: { lt: new Date(`${today}T00:00:00.000Z`) },
