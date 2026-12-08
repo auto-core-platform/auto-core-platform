@@ -189,7 +189,7 @@ describe('AdjustInventoryStockDialog', () => {
 
     async function pickCountedSix() {
       fireEvent.click(screen.getAllByRole('combobox')[0])
-      fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+      fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
       fireEvent.click(screen.getAllByRole('combobox')[1])
       fireEvent.click(
         await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.INVENTORY_COUNT }),
@@ -254,7 +254,7 @@ describe('AdjustInventoryStockDialog', () => {
       mockCountApi(postBodies)
       renderDialog()
       fireEvent.click(screen.getAllByRole('combobox')[0])
-      fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+      fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
       fireEvent.click(screen.getAllByRole('combobox')[1])
       fireEvent.click(
         await screen.findByRole('option', { name: deEnums.stockAdjustmentReason.INVENTORY_COUNT }),

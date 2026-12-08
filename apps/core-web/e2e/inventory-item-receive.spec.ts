@@ -335,7 +335,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('combobox').first().click()
-    await page.getByRole('option', { name: 'Demo bin A1' }).click()
+    await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
     await dialog.getByRole('combobox').nth(1).click()
     await page.getByRole('option', { name: 'Inventurdifferenz' }).click()
     await dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.countedQuantity).fill('6')
