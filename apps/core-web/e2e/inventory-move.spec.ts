@@ -21,8 +21,9 @@ async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
     route.fulfill({
       json: [
-        { id: 'bin-a', name: 'Fach A1', code: 'A1', type: 'bin' },
-        { id: 'bin-b', name: 'Fach B2', code: 'B2', type: 'bin' },
+        { id: 'wh-1', name: 'Lager 1', code: 'W1', type: 'warehouse', parent_id: null },
+        { id: 'bin-a', name: 'Fach A1', code: 'A1', type: 'bin', parent_id: 'wh-1' },
+        { id: 'bin-b', name: 'Fach B2', code: 'B2', type: 'bin', parent_id: 'wh-1' },
       ],
     }),
   );
