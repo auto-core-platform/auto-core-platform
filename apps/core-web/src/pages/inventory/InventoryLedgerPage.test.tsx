@@ -26,6 +26,29 @@ vi.mock('@/api/inventory', () => ({
     },
     isLoading: false,
   }),
+  useInventoryStockByLocation: () => ({
+    data: [
+      {
+        location_id: 'bin-1',
+        location_code: 'WH-VIE-01-A01',
+        location_name: 'A01',
+        quantity_on_hand: 3,
+        quantity_reserved: 1,
+        last_movement_at: '2026-11-21T10:00:00.000Z',
+      },
+      {
+        location_id: 'bin-2',
+        location_code: 'WH-VIE-01-A02',
+        location_name: 'A02',
+        quantity_on_hand: 10,
+        quantity_reserved: 0,
+        last_movement_at: null,
+      },
+    ],
+    isLoading: false,
+    error: null,
+  }),
+  useMoveInventoryStock: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useInventoryItemBySku: () => ({ data: null, isLoading: false }),
   useInventoryHistory: () => ({
     data: [

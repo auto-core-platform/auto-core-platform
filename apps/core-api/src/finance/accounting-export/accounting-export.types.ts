@@ -5,6 +5,7 @@ export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
   | 'UNSUPPORTED_EXPORT_TAX_MODE'
   | 'UNSUPPORTED_EXPORT_COUNTRY'
+  | 'EXPORT_PROFILE_COUNTRY_MISMATCH'
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
@@ -70,6 +71,10 @@ export type AccountingExportCandidate = {
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
+  /** Customer name from the frozen snapshot (readiness list only). */
+  partyName?: string | null;
+  /** Signed gross total from the frozen snapshot; credit notes are negative. */
+  grossTotal?: string | null;
 };
 
 export type AccountingExportTotalsBucket = {
