@@ -743,7 +743,7 @@
   },
   "customerCredit": {
     "label": "Customer credit",
-    "hintLabel": "Credit info",
-    "hint": "Record the refund or offset outside ACP."
+    "noteLabel": "Credit info",
+    "note": "Record the refund or offset outside ACP."
   }
 }

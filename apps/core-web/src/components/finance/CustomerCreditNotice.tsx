@@ -34,7 +34,7 @@ function CustomerCreditNoticeLoaded({ amount, className }: Props) {
     >
       <span className='font-medium'>{t('customerCredit.label')}</span>
       <span className='font-semibold tabular-nums'>{formatCurrency(parseCustomerCredit(amount))}</span>
-      <InfoHint label={t('customerCredit.hintLabel')}>{t('customerCredit.hint')}</InfoHint>
+      <InfoHint label={t('customerCredit.noteLabel')}>{t('customerCredit.note')}</InfoHint>
     </div>
   )
 }

@@ -743,7 +743,7 @@
   },
   "customerCredit": {
     "label": "Guthaben Kunde",
-    "hintLabel": "Hinweis zum Guthaben",
-    "hint": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+    "noteLabel": "Hinweis zum Guthaben",
+    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
   }
 }
