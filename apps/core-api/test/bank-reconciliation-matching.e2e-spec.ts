@@ -391,6 +391,125 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  it('lists ignored credits with reason, actor and time, apart from skipped debits', async () => {
+    const credit = await fixture.transfer('RE-IGNORED-LIST');
+    const debit = await prisma.bankTransaction.create({
+      data: {
+        ...fixture.ownership,
+        import_id: credit.import_id,
+        receiving_iban: fixture.receivingIban,
+        booking_date: fixture.date,
+        amount: 55,
+        currency: 'EUR',
+        is_credit: false,
+        bank_ref: randomUUID(),
+        status: 'IGNORED',
+      },
+    });
+    await request(app.getHttpServer())
+      .post(`${path(credit.id)}/ignore`)
+      .set('Authorization', admin)
+      .send({ expectedVersion: 1, reason: 'Private Einzahlung' })
+      .expect(200);
+    const list = (direction: string, header = admin) =>
+      request(app.getHttpServer())
+        .get(
+          `/api/bank-reconciliation/transactions?status=IGNORED&direction=${direction}&limit=100`,
+        )
+        .set('Authorization', header);
+    const credits = await list('CREDIT').expect(200);
+    const ids = credits.body.data.map((row: { id: string }) => row.id);
+    expect(ids).toContain(credit.id);
+    expect(ids).not.toContain(debit.id);
+    const row = credits.body.data.find(
+      (item: { id: string }) => item.id === credit.id,
+    );
+    expect(row).toMatchObject({
+      ignored_reason: 'Private Einzahlung',
+      ignored_by: expect.any(String),
+    });
+    expect(new Date(row.ignored_at).getTime()).not.toBeNaN();
+    const debits = await list('DEBIT').expect(200);
+    const debitRow = debits.body.data.find(
+      (item: { id: string }) => item.id === debit.id,
+    );
+    expect(debitRow).toMatchObject({
+      ignored_reason: null,
+      ignored_by: null,
+      ignored_at: null,
+    });
+    expect(debits.body.data.map((r: { id: string }) => r.id)).not.toContain(
+      credit.id,
+    );
+    await list('SIDEWAYS').expect(400);
+    await list('CREDIT', sales).expect(403);
+  });
+
+  it('never lists ignored rows or ignore details of another tenant', async () => {
+    const own = await fixture.transfer('RE-IGN-OWN');
+    await request(app.getHttpServer())
+      .post(`${path(own.id)}/ignore`)
+      .set('Authorization', admin)
+      .send({ expectedVersion: 1, reason: 'Own reason' })
+      .expect(200);
+
+    const otherTenant = await createTestTenant(base, 'bank-ignored-other');
+    const otherPrisma = createTenantAwarePrisma(base, otherTenant.tenantId);
+    const otherFixture = await bankFixture(otherPrisma, otherTenant.tenantId);
+    const foreignCredit = await otherFixture.transfer('RE-IGN-FOREIGN');
+    await otherPrisma.bankTransaction.update({
+      where: { id: foreignCredit.id },
+      data: { status: 'IGNORED', version: 2 },
+    });
+    const foreignDebit = await otherPrisma.bankTransaction.create({
+      data: {
+        ...otherFixture.ownership,
+        import_id: foreignCredit.import_id,
+        receiving_iban: otherFixture.receivingIban,
+        booking_date: otherFixture.date,
+        amount: 77,
+        currency: 'EUR',
+        is_credit: false,
+        bank_ref: randomUUID(),
+        status: 'IGNORED',
+      },
+    });
+    await otherPrisma.auditLog.create({
+      data: {
+        tenant_id: otherTenant.tenantId,
+        entity_type: 'BankTransaction',
+        entity_id: foreignCredit.id,
+        action: 'UPDATE',
+        actor_type: 'USER',
+        actor_email: 'foreign@example.com',
+        after: { event: 'bank_reconciliation.ignore', reason: 'Foreign reason' },
+      },
+    });
+
+    for (const direction of ['CREDIT', 'DEBIT']) {
+      const response = await request(app.getHttpServer())
+        .get(
+          `/api/bank-reconciliation/transactions?status=IGNORED&direction=${direction}&limit=100`,
+        )
+        .set('Authorization', admin)
+        .expect(200);
+      const ids = response.body.data.map((row: { id: string }) => row.id);
+      expect(ids).not.toContain(foreignCredit.id);
+      expect(ids).not.toContain(foreignDebit.id);
+      expect(JSON.stringify(response.body)).not.toContain('Foreign reason');
+      expect(JSON.stringify(response.body)).not.toContain('foreign@example.com');
+    }
+    const credits = await request(app.getHttpServer())
+      .get(
+        '/api/bank-reconciliation/transactions?status=IGNORED&direction=CREDIT&limit=100',
+      )
+      .set('Authorization', admin)
+      .expect(200);
+    expect(
+      credits.body.data.find((row: { id: string }) => row.id === own.id),
+    ).toMatchObject({ ignored_reason: 'Own reason' });
+  });
+
   it('splits one transfer against net outstanding and leaves the partial invoice issued', async () => {
     const first = await fixture.invoice('RE-SPLIT-A');
     const second = await fixture.invoice('RE-SPLIT-B');
