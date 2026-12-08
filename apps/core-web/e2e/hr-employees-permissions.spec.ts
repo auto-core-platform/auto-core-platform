@@ -37,7 +37,7 @@ async function openAs(page: Page, role: 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING
     errors.employeeRequests += 1
     return route.fulfill(json({
       data: [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false)],
-      meta: { total: 2, page: 1, limit: 100, pageCount: 1 },
+      meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
     }))
   })
   await page.goto(path)
