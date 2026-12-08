@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useUpdateCreditNoteDraft, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
+import { isBeforeDateInput } from '@/lib/date-utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
 
@@ -16,10 +17,13 @@ export function useCreditNoteDraft({
   id,
   creditNote,
   canEditDraft,
+  minDate,
 }: {
   id: string
   creditNote: CreditNoteResponseDto | undefined
   canEditDraft: boolean
+  /** Original invoice day (`YYYY-MM-DD`): an earlier credit date is rejected by the API. */
+  minDate?: string
 }) {
   const updateDraft = useUpdateCreditNoteDraft()
   const [date, setDate] = React.useState('')
@@ -106,6 +110,7 @@ export function useCreditNoteDraft({
     save: persistDraft,
     shouldSave: (snapshot) =>
       Boolean(snapshot.reason.trim()) &&
+      !isBeforeDateInput(snapshot.date, minDate) &&
       snapshot.lines.length > 0 &&
       snapshot.lines.every(
         (line) =>
@@ -138,6 +143,7 @@ export function useCreditNoteDraft({
     remainingByItemId,
     lineValidationErrors,
     hasInvalidLines: lineValidationErrors.size > 0,
+    dateBeforeInvoice: isBeforeDateInput(date, minDate),
     saveStatus,
     saveDraft,
     queueAutoSave,
