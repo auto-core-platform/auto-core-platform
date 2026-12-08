@@ -2269,6 +2269,13 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_SLUG_TAKEN": {
+      "public": true,
+      "params": [
+        "existingTenantName",
+        "suggestedSlug"
+      ]
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
