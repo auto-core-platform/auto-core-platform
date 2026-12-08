@@ -48,6 +48,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
+import { useFinanceSettings } from '@/api/useFinance'
+import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -149,18 +151,46 @@ type AccountingExportSettingsTabProps = {
   canManageExports: boolean
 }
 
+/** Quick select whose fiscal year start follows the backend: profile month, else tenant finance settings, else January. */
+function ExportPeriodQuickSelect({
+  legalEntityId,
+  dateFrom,
+  dateTo,
+  onChange,
+}: {
+  legalEntityId: string
+  dateFrom: string
+  dateTo: string
+  onChange: (period: { dateFrom: string; dateTo: string }) => void
+}) {
+  const { data: profile } = useAccountingProfile(legalEntityId)
+  const { data: financeSettings } = useFinanceSettings()
+  return (
+    <PeriodQuickSelect
+      period={{ dateFrom, dateTo }}
+      fiscalYearStartMonth={profile?.fiscal_year_start_month ?? financeSettings?.fiscal_year_start_month}
+      onChange={onChange}
+    />
+  )
+}
+
+/** Legal entity preselected by the readiness page's "edit profile" link. */
+function deepLinkedLegalEntityId(params: URLSearchParams): string {
+  return params.get('legalEntityId') ?? ''
+}
+
 export function AccountingExportSettingsPanel({
   canManageExports,
 }: AccountingExportSettingsTabProps) {
   const { t } = useTranslation(['settings', 'common'])
-  const [, setSearchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: legalEntities = [], isLoading: isLoadingEntities } = useLegalEntities()
   const { data: tenantMembersResponse } = useTenantMembers({
     includeInactive: true,
     limit: 100,
   })
 
-  const [legalEntityId, setLegalEntityId] = React.useState('')
+  const [legalEntityId, setLegalEntityId] = React.useState(deepLinkedLegalEntityId(searchParams))
   const { data: accountingProfile } = useAccountingProfile(legalEntityId)
   const exportSystem = exportSystemLabel(accountingProfile, t)
   const [dateFrom, setDateFrom] = React.useState('')
@@ -540,6 +570,17 @@ export function AccountingExportSettingsPanel({
       </div>
 
       <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-sm md:grid-cols-3">
+        <div className="md:col-span-3">
+          <ExportPeriodQuickSelect
+            legalEntityId={legalEntityId}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onChange={(next) => {
+              setDateFrom(next.dateFrom)
+              setDateTo(next.dateTo)
+            }}
+          />
+        </div>
         <div className="grid gap-2 md:col-span-1">
           <Label htmlFor="export-legal-entity">{t('accountingExport.filters.legalEntity')}</Label>
           <Select value={legalEntityId} onValueChange={setLegalEntityId}>
