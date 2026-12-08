@@ -332,10 +332,15 @@
       },
       "requestPart": {
         "title": "Request a Part",
-        "itemNo": "Part Number / SKU",
-        "itemNoPlaceholder": "e.g. OIL-FILTER-01",
-        "description": "Description",
-        "descriptionPlaceholder": "e.g. Oil filter — 2.0 TDI",
+        "search": "Part or description",
+        "searchPlaceholder": "e.g. oil filter Continental",
+        "noMatch": "No match. Send free text.",
+        "partNo": "Part no.: {{itemNo}}",
+        "inStock": "in stock",
+        "outOfStock": "out of stock",
+        "quantityDecrease": "Decrease quantity",
+        "quantityIncrease": "Increase quantity",
+        "requiredLegend": "Required",
         "quantity": "Quantity",
         "submit": "Submit Request"
       },
@@ -399,8 +404,7 @@
       },
       "partRequest": {
         "validation": {
-          "itemNoRequired": "Part number is required.",
-          "descriptionRequired": "Description is required.",
+          "descriptionRequired": "Enter a part or description.",
           "quantityMin": "Quantity must be at least 0.01."
         },
         "toast": {

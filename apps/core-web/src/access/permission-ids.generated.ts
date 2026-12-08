@@ -166,6 +166,7 @@ export type PermissionId =
   | 'mechanic.media.upload'
   | 'mechanic.part.receive'
   | 'mechanic.part.request'
+  | 'mechanic.part.suggest'
   | 'mechanic.queue.read'
   | 'mechanic.task.checklist.read'
   | 'mechanic.task.checklist.update'
