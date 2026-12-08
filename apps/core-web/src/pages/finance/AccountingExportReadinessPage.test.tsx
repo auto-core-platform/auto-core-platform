@@ -34,6 +34,8 @@ const readinessResponse = {
     documentCount: 5,
     exportableCount: 3,
     blockedCount: 2,
+    exportableGross: '1250.50',
+    blockedGross: '52340.00',
     reasons: [
       { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
       { code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 },
@@ -55,6 +57,8 @@ const readinessResponse = {
       number: 'RE-2026-0002',
       date: '2026-03-12',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: 'Gewaehrleistung GmbH',
+      grossTotal: '18900.00',
       status: 'BLOCKED',
       blockers: [
         {
@@ -70,12 +74,14 @@ const readinessResponse = {
       number: 'CN-2026-0001',
       date: '2026-03-25',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: null,
+      grossTotal: '-100.00',
       status: 'EXPORTABLE',
       blockers: [],
       href: '/finance/credit-notes/cn-de',
     },
   ],
-  exportProfile: { configured: true, canGenerate: true },
+  exportProfile: { configured: true, canGenerate: true, gaps: [] },
   meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
 }
 
@@ -151,6 +157,22 @@ describe('AccountingExportReadinessPage', () => {
     expect(
       screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
     ).toBeInTheDocument()
+  })
+
+  it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...readinessResponse.data[0], partyName: null, grossTotal: null },
+          readinessResponse.data[1],
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.queryByText('Gewaehrleistung GmbH')).not.toBeInTheDocument()
+    expect(screen.getByText(/[-\u2212].*100,00|100,00.*[-\u2212]/)).toBeInTheDocument()
   })
 
   it('filters the document list by a reason chosen from the breakdown', () => {
@@ -307,6 +329,51 @@ describe('AccountingExportReadinessPage', () => {
     )
   })
 
+  it('WHEN the URL carries entity, period, reason, kind, search and page THEN the list is queried with them (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&search=RE-2026&page=2`,
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        legalEntityId: 'le-berlin',
+        dateFrom: '2026-12-01',
+        dateTo: '2026-12-31',
+        reason: 'UNSUPPORTED_EXPORT_TAX_MODE',
+        documentKind: 'CREDIT_NOTE',
+        search: 'RE-2026',
+        page: 2,
+      }),
+    )
+    expect((screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement).value).toBe('01.12.2026')
+  })
+
+  it('WHEN the URL carries an invalid date, reason, kind or entity THEN the defaults apply without an error (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=unknown&dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE`,
+    )
+
+    const lastCall = asMock(readinessApi.useAccountingExportReadiness).mock.lastCall?.[0] as Record<string, unknown>
+    expect(lastCall.legalEntityId).toBe('le-berlin')
+    expect(lastCall.reason).toBeUndefined()
+    expect(lastCall.documentKind).toBeUndefined()
+    expect(lastCall.dateFrom).toMatch(/^\d{4}-\d{2}-01$/)
+    expect(lastCall.dateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.queryByText('Export-Bereitschaft konnte nicht geladen werden')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a period field is cleared THEN it stays empty and the list keeps the last valid period (AUT-1291)', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-12-01&dateTo=2026-12-31`)
+    const from = screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement
+
+    fireEvent.change(from, { target: { value: '' } })
+
+    expect(from.value).toBe('')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }),
+    )
+  })
+
   it('keeps a hand-edited search and page size inside the API limits', () => {
     const longSearch = 'a'.repeat(300)
     renderPage(
@@ -328,7 +395,7 @@ describe('AccountingExportReadinessPage', () => {
 
   it('warns when the legal entity has no export profile that can generate', () => {
     mockReadiness({
-      data: { ...readinessResponse, exportProfile: { configured: false, canGenerate: false } },
+      data: { ...readinessResponse, exportProfile: { configured: false, canGenerate: false, gaps: [{ code: 'profileMissing' }] } },
     })
 
     renderPage()
@@ -349,11 +416,67 @@ describe('AccountingExportReadinessPage', () => {
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
   })
 
+  it('lists every profile gap and links to the profile of the selected legal entity (AUT-1295)', async () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        exportProfile: {
+          configured: true,
+          canGenerate: false,
+          gaps: [
+            { code: 'inactive' },
+            { code: 'missingField', field: 'chart' },
+            { code: 'missingSourceMappings', count: 3 },
+          ],
+        },
+      },
+    })
+
+    renderPage()
+
+    const gaps = deFinance.accountingExportReadiness.profileGaps
+    expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileDisabled)).toBeInTheDocument()
+    expect(screen.getByText(gaps.inactive)).toBeInTheDocument()
+    expect(screen.getByText(gaps.fields.chart)).toBeInTheDocument()
+    expect(screen.getByText('3 Quellkategorien ohne Erlöskonto')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: gaps.editProfile }))
+
+    expect(
+      await screen.findByText('/settings/finance?subtab=accounting-export&legalEntityId=le-berlin'),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['an enabled profile with unmapped categories', true, [{ code: 'missingSourceMappings', count: 1 }]],
+    ['an enabled profile that only lacks a field', false, [{ code: 'missingField', field: 'chart' }]],
+  ])('does not call %s inactive (AUT-1295)', (_label, canGenerate, gaps) => {
+    mockReadiness({
+      data: { ...readinessResponse, exportProfile: { configured: true, canGenerate, gaps } },
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.exportProfileIncomplete)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+  })
+
+  it('shows no profile notice when the profile can generate', () => {
+    mockReadiness({ data: readinessResponse })
+
+    renderPage()
+
+    expect(screen.queryByTestId('export-profile-gaps')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: deFinance.accountingExportReadiness.profileGaps.editProfile }),
+    ).not.toBeInTheDocument()
+  })
+
   it('shows one profile-country notice with a link to the export profile instead of a repeated issue list', async () => {
     mockReadiness({
       data: {
         ...readinessResponse,
-        exportProfile: { configured: true, canGenerate: false },
+        exportProfile: { configured: true, canGenerate: false, gaps: [{ code: 'inactive' }] },
         tenantWideBlockers: [
           {
             code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',

@@ -109,9 +109,13 @@
     "period": "Period",
     "periodClosed": "Closed",
     "periodOpen": "Open",
-    "searchPlaceholder": "Search documents…",
+    "searchPlaceholder": "Search documents, customers, amounts…",
+    "partyColumn": "Customer",
+    "grossColumn": "Gross",
+    "grossSum": "Gross {{amount}}",
     "emptyState": "No documents match these filters.",
     "exportProfileDisabled": "Export profile inactive.",
+    "exportProfileIncomplete": "Export profile incomplete.",
     "exportProfileMissing": "Export profile not configured.",
     "profileCountryMismatch": "Export profile does not match the legal entity's country. DE: DATEV, AT: RZL or BMD.",
     "profileCountryMismatchLink": "Open export profile",
@@ -131,6 +135,26 @@
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment"
+    },
+    "profileGaps": {
+      "editProfile": "Edit profile",
+      "profileMissing": "No accounting profile created",
+      "inactive": "Profile is not activated",
+      "serializerNotReleased": "Export format is not released",
+      "missingSourceMappings_one": "{{count}} source category without revenue account",
+      "missingSourceMappings_other": "{{count}} source categories without revenue account",
+      "fields": {
+        "advisor_number": "Advisor number missing",
+        "client_number": "Client number missing",
+        "account_length": "Account length missing",
+        "default_debtor_account": "Default debtor account missing",
+        "firm_number": "Firm number missing",
+        "steuercode_vat20": "Tax code 20% missing",
+        "steuercode_vat13": "Tax code 13% missing",
+        "steuercode_vat10": "Tax code 10% missing",
+        "format_version": "Format version not pinned",
+        "chart": "Chart of accounts missing"
+      }
     }
   },
   "creditNotes": {
