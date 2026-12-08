@@ -17,7 +17,17 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 
-export const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
+export const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = [
+  'MECHANIC',
+  'SERVICE_ADVISOR',
+  'PARTS_CLERK',
+  'WORKSHOP_MANAGER',
+  'SALES',
+  'ACCOUNTING',
+  'APPRENTICE',
+  'DETAILER',
+  'OTHER',
+]
 
 type EmployeeMasterDataSectionProps = {
   employee: Employee

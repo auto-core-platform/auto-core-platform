@@ -14,11 +14,11 @@ import { ensureWorkSchedules } from './ui-audit-hr.js';
 /**
  * AUT-1272: the admin login's own employee record, so that "Mein Urlaub" and the own clock
  * in /hr work for `testauto@auto.core.at` (`/api/hr/me` resolves through `Employee.user_id`).
- * The enum has no manager role; the workshop manager is booked as service advisor.
+ * AUT-1405: the workshop manager carries the WORKSHOP_MANAGER role.
  */
 export const UI_AUDIT_ADMIN_EMPLOYEE = {
   name: 'Thomas Brunner',
-  role: EmployeeRole.SERVICE_ADVISOR,
+  role: EmployeeRole.WORKSHOP_MANAGER,
   hiredOn: new Date('2016-04-01T00:00:00.000Z'),
   allowanceMinutes: 25 * 8 * 60,
   carryoverMinutes: 3 * 8 * 60,
