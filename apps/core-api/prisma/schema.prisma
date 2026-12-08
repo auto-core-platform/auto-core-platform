@@ -1478,6 +1478,8 @@ model CatalogItem {
   tenant_id                String
   tenant                   Tenant                       @relation(fields: [tenant_id], references: [id])
   sku                      String
+  /// Generated: sku without separators (AUT-1447); never written by the app.
+  sku_search               String?                      @default(dbgenerated())
   name                     String
   cost_price               Decimal?                     @db.Decimal(10, 2)
   retail_price             Decimal                      @db.Decimal(10, 2)
@@ -1524,6 +1526,7 @@ model CatalogItem {
   @@index([tenant_id, retail_price, id])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
+  @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
   @@map("catalog_items")
 }
 
