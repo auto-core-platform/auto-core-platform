@@ -200,6 +200,8 @@
     "costPrice": "Einkaufspreis (€)",
     "retailPrice": "Verkaufspreis (€)",
     "submit": "Anlegen",
+    "skuExists": "{{sku}} existiert bereits.",
+    "skuExistsOpen": "Artikel öffnen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
     "created": "Lagerartikel angelegt"

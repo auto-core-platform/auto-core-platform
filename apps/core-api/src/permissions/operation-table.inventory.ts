@@ -107,6 +107,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   ),
   'InventoryController.findAll': op('stock.read', BACK_OFFICE_DEMO, 'site'),
   'InventoryController.cappedCount': op('stock.read', BACK_OFFICE_DEMO, 'site'),
+  'InventoryController.lookupSku': op(
+    'stock.item.create',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'InventoryController.createItem': op(
     'stock.item.create',
     BACK_OFFICE_DEMO,

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
 import { useTranslation } from 'react-i18next'
+import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -14,12 +15,28 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { BrandCombobox } from "@/components/BrandCombobox"
-import type { CreateInventoryItemInput } from "@/api/inventory"
+import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/inventory"
+
+/** Looks the SKU up when the field is left; a failed lookup stays silent (the create still answers). */
+function useSkuDuplicate() {
+    const [duplicate, setDuplicate] = React.useState<{ sku: string; itemId: string } | null>(null)
+    const check = React.useCallback(async (raw: string) => {
+        const sku = raw.trim()
+        if (!sku) {
+            setDuplicate(null)
+            return
+        }
+        const itemId = await lookupInventorySku(sku).catch(() => null)
+        setDuplicate(itemId ? { sku, itemId } : null)
+    }, [])
+    return { duplicate, check, clear: () => setDuplicate(null) }
+}
 
 export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
     const { t } = useTranslation(['inventory', 'common'])
     const [open, setOpen] = React.useState(false)
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
+    const skuDuplicate = useSkuDuplicate()
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
@@ -33,6 +50,7 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
         })
         setOpen(false)
         setSelectedBrandId(undefined)
+        skuDuplicate.clear()
     }
 
     return (
@@ -51,7 +69,28 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="sku">{t('inventory:addItemDialog.sku')}</Label>
-                                <Input id="sku" name="sku" placeholder={t('inventory:addItemDialog.skuPlaceholder')} required />
+                                <Input
+                                    id="sku"
+                                    name="sku"
+                                    placeholder={t('inventory:addItemDialog.skuPlaceholder')}
+                                    required
+                                    aria-invalid={skuDuplicate.duplicate ? true : undefined}
+                                    aria-describedby={skuDuplicate.duplicate ? 'sku-exists' : undefined}
+                                    onChange={() => skuDuplicate.clear()}
+                                    onBlur={(e) => void skuDuplicate.check(e.currentTarget.value)}
+                                />
+                                {skuDuplicate.duplicate ? (
+                                    <p id="sku-exists" role="alert" className="text-sm text-destructive">
+                                        {t('inventory:addItemDialog.skuExists', { sku: skuDuplicate.duplicate.sku })}{' '}
+                                        <Link
+                                            className="inline-flex min-h-11 items-center font-medium underline"
+                                            to={`/inventory/${skuDuplicate.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuDuplicate.duplicate.sku)}`}
+                                            onClick={() => setOpen(false)}
+                                        >
+                                            {t('inventory:addItemDialog.skuExistsOpen')}
+                                        </Link>
+                                    </p>
+                                ) : null}
                             </div>
                             <div className="grid min-w-0 gap-2">
                                 <Label>{t('inventory:addItemDialog.brand')}</Label>

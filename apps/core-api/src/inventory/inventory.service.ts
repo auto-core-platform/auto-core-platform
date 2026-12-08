@@ -1,5 +1,6 @@
 import {
   Injectable,
+  ConflictException,
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
@@ -473,19 +474,56 @@ export class InventoryService {
       }
     }
 
-    const catalogItem = await this.prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: data.sku,
-        name: data.name,
-        cost_price: data.cost_price,
-        retail_price: data.retail_price,
-        unit: data.unit || 'pcs',
-        brand_id: data.brandId,
-        revenue_group_id: data.revenue_group_id,
-      },
-    });
+    await this.assertSkuFree(tenantId, data.sku);
+
+    const catalogItem = await this.prisma.catalogItem
+      .create({
+        data: {
+          tenant_id: tenantId,
+          sku: data.sku,
+          name: data.name,
+          cost_price: data.cost_price,
+          retail_price: data.retail_price,
+          unit: data.unit || 'pcs',
+          brand_id: data.brandId,
+          revenue_group_id: data.revenue_group_id,
+        },
+      })
+      .catch(async (error: unknown) => {
+        // A concurrent create can slip past the pre-check; report it the same way.
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          await this.assertSkuFree(tenantId, data.sku);
+        }
+        throw error;
+      });
 
     return toCatalogItemResponseDto(catalogItem);
+  }
+
+  /** The item that already holds this SKU in the tenant, or null (exact match, as the unique key). */
+  async findBySku(sku: string): Promise<{ id: string; sku: string } | null> {
+    const tenantId = await this.tenantContext.getTenantId();
+    return await this.prisma.catalogItem.findFirst({
+      where: { tenant_id: tenantId, sku },
+      select: { id: true, sku: true },
+    });
+  }
+
+  private async assertSkuFree(tenantId: string, sku: string): Promise<void> {
+    const existing = await this.prisma.catalogItem.findFirst({
+      where: { tenant_id: tenantId, sku },
+      select: { id: true, sku: true },
+    });
+    if (existing) {
+      throw new ConflictException({
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        message: `An item with SKU ${existing.sku} already exists.`,
+        sku: existing.sku,
+        itemId: existing.id,
+      });
+    }
   }
 }

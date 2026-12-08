@@ -385,6 +385,7 @@
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.",
     "INVENTORY_COUNT_POSTING_NO_VALUATION": "Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.",
     "INVENTORY_COUNT_UNCOUNTED_LINES": "Cannot complete: {{uncountedCount}} uncounted.",
+    "INVENTORY_ITEM_SKU_EXISTS": "{{sku}} already exists.",
     "INVENTORY_REVISION_CONFLICT": "Inventory revision conflict.",
     "INVOICE_BILL_TO_CHANGED": "The bill-to customer of the order changed after the draft was created. Create the draft again.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Branded invoice issuance is disabled in this environment. Finalize will work after operations enable the invoice branding writer.",

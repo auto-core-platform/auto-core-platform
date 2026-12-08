@@ -6,7 +6,7 @@ import { AtpService } from './atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 describe('InventoryService', () => {
   let service: InventoryService;
@@ -14,6 +14,7 @@ describe('InventoryService', () => {
 
   const mockPrismaService = {
     catalogItem: {
+      create: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -415,6 +416,81 @@ describe('InventoryService', () => {
       expect(result.meta.page).toBe(5);
       expect(result.meta.total).toBe(10);
       expect(result.meta.pageCount).toBe(1);
+    });
+  });
+  describe('createItem (AUT-1459)', () => {
+    const input = {
+      sku: 'OF-1007-MAH',
+      name: 'Dublette',
+      cost_price: 10,
+      retail_price: 20,
+    };
+
+    it('answers a taken SKU with INVENTORY_ITEM_SKU_EXISTS and the existing item', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+        id: 'item-42',
+        sku: 'OF-1007-MAH',
+      });
+
+      const error = await service.createItem(input).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        sku: 'OF-1007-MAH',
+        itemId: 'item-42',
+      });
+      expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
+    });
+
+    it('maps a racing unique violation to the same code', async () => {
+      mockPrismaService.catalogItem.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'item-42', sku: 'OF-1007-MAH' });
+      mockPrismaService.catalogItem.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'x',
+        }),
+      );
+
+      await expect(service.createItem(input)).rejects.toMatchObject({
+        response: { code: 'INVENTORY_ITEM_SKU_EXISTS', itemId: 'item-42' },
+      });
+    });
+
+    it('creates the item when the SKU is free', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      mockPrismaService.catalogItem.create.mockResolvedValue({
+        id: 'item-new',
+        sku: 'OF-1007-MAH',
+        name: 'Dublette',
+        cost_price: 10,
+        retail_price: 20,
+        unit: 'pcs',
+      });
+
+      await service.createItem(input);
+
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findBySku (AUT-1459)', () => {
+    it('returns the holder of an exact SKU, or null', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce({
+        id: 'item-42',
+        sku: 'A',
+      });
+      await expect(service.findBySku('A')).resolves.toEqual({
+        id: 'item-42',
+        sku: 'A',
+      });
+      expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenant_id: 'tenant-1', sku: 'A' } }),
+      );
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(null);
+      await expect(service.findBySku('B')).resolves.toBeNull();
     });
   });
 });

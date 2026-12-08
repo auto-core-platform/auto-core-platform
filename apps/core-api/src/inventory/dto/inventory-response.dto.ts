@@ -34,6 +34,14 @@ export class AvailabilityCheckResultDto {
   is_superseded!: boolean;
 }
 
+export class SkuLookupResultDto {
+  @ApiProperty()
+  exists!: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  itemId!: string | null;
+}
+
 export class InventoryVendorCostDto {
   @ApiProperty()
   vendor_id!: string;

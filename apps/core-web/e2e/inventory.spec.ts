@@ -193,6 +193,102 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
 });
 
 /**
+ * AUT-1459: a SKU that already exists is reported at the field with a link to the item, and the server answers a
+ * racing duplicate with INVENTORY_ITEM_SKU_EXISTS instead of PRISMA_P2002. Demo data only, every API response is mocked.
+ */
+test.describe('Inventory — duplicate SKU (AUT-1459)', () => {
+  const COPY = {
+    de: { addTrigger: DE_INVENTORY.addItemDialog.trigger, exists: 'OF-1007-MAH existiert bereits.', open: 'Artikel öffnen' },
+    en: { addTrigger: 'Item', exists: 'OF-1007-MAH already exists.', open: 'Open item' },
+  } as const;
+
+  async function openAddDialog(page: Page, language: 'de' | 'en', lookup: { exists: boolean; itemId: string | null }) {
+    await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/sku-lookup/OF-1007-MAH'), (route) =>
+      route.fulfill({ json: lookup }),
+    );
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    await page.goto('/inventory');
+    await page.locator('[data-table-row="true"]').first().waitFor();
+    await page.getByRole('button', { name: COPY[language].addTrigger, exact: true }).click();
+    return page.getByRole('dialog');
+  }
+
+  for (const [language, viewport] of [
+    ['de', { width: 1280, height: 800 }],
+    ['en', { width: 375, height: 800 }],
+  ] as const) {
+    test(`WHEN the SKU field is left with an existing SKU (${language}) THEN the field names it and links to the item`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const dialog = await openAddDialog(page, language, { exists: true, itemId: 'item-0042' });
+      await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+      await dialog.getByLabel(/SKU/).blur();
+
+      const alert = dialog.getByRole('alert');
+      await expect(alert).toContainText(COPY[language].exists);
+      const link = alert.getByRole('link', { name: COPY[language].open });
+      await expect(link).toHaveAttribute('href', /\/inventory\/item-0042\/ledger\?sku=OF-1007-MAH$/);
+      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect(dialog).not.toContainText('skuExists');
+      await testInfo.attach(`aut-1459-sku-exists-${language}-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  test('WHEN the SKU field is left with a free SKU THEN no duplicate hint shows', async ({ page }, testInfo) => {
+    const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
+    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+    await dialog.getByLabel(/SKU/).blur();
+    await expect(dialog.getByLabel(/SKU/)).toHaveValue('OF-1007-MAH');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await testInfo.attach('aut-1459-sku-free-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the server refuses the create with INVENTORY_ITEM_SKU_EXISTS THEN the pending row names the SKU', async ({
+    page,
+  }, testInfo) => {
+    const dialog = await openAddDialog(page, 'de', { exists: false, itemId: null });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'INVENTORY_ITEM_SKU_EXISTS',
+          message: 'An item with SKU OF-1007-MAH already exists.',
+          sku: 'OF-1007-MAH',
+          itemId: 'item-0042',
+        }),
+      });
+    });
+    await dialog.getByLabel(/SKU/).fill('OF-1007-MAH');
+    await dialog.getByLabel(/Bezeichnung/).fill('Ölfilter Mahle Dublette');
+    await dialog.getByLabel(/Einkaufspreis/).fill('10');
+    await dialog.getByLabel(/Verkaufspreis/).fill('20');
+    await dialog.getByRole('button', { name: DE_INVENTORY.addItemDialog.submit }).click();
+    await expect(page.getByText('OF-1007-MAH existiert bereits.')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('PRISMA_P2002');
+    await testInfo.attach('aut-1459-create-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+/**
  * Infinite-scroll pilot (AUT-890, ADR-0035): the parts list scrolls in blocks of 50 on the cursor sorts (sku, name,
  * price), shows a capped match count and stops at 2,000 loaded rows. Demo data only, every API response is mocked.
  */

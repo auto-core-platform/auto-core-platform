@@ -39,6 +39,7 @@ import {
   InventoryStockByLocationDto,
   InventoryItemResponseDto,
   InventoryTransactionResponseDto,
+  SkuLookupResultDto,
 } from './dto/inventory-response.dto.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import {
@@ -89,6 +90,16 @@ export class InventoryController {
   @ApiOkResponse({ type: AvailabilityCheckResultDto })
   async checkAvailability(@Param('sku') sku: string) {
     return await this.inventoryService.checkAvailability(sku);
+  }
+
+  @Get('sku-lookup/:sku')
+  @ApiOperation({
+    summary: 'Find the item that already holds a SKU (exact match)',
+  })
+  @ApiOkResponse({ type: SkuLookupResultDto })
+  async lookupSku(@Param('sku') sku: string): Promise<SkuLookupResultDto> {
+    const existing = await this.inventoryService.findBySku(sku);
+    return { exists: existing !== null, itemId: existing?.id ?? null };
   }
 
   @Get('capped-count')
