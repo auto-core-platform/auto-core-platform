@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { findSkuConflict, skuTakenError } from './catalog-item-sku.js';
 import {
   AuditLogAction,
   Prisma,
@@ -368,18 +369,9 @@ export class InventoryItemMutationsService {
       }
     }
 
-    const skuTaken = await this.prisma.catalogItem.findFirst({
-      where: {
-        tenant_id: tenantId,
-        sku: dto.sku,
-        id: { not: itemId },
-      },
-      select: { id: true },
-    });
-    if (skuTaken) {
-      throw new BadRequestException(
-        `Catalog item with SKU ${dto.sku} already exists`,
-      );
+    const sku = dto.sku.trim();
+    if (await findSkuConflict(this.prisma, tenantId, sku, itemId)) {
+      throw skuTakenError(sku);
     }
 
     const before = {
@@ -394,7 +386,7 @@ export class InventoryItemMutationsService {
       const updated = await tx.catalogItem.update({
         where: { id: itemId, tenant_id: tenantId },
         data: {
-          sku: dto.sku,
+          sku,
           name: dto.name,
           cost_price: dto.cost_price,
           retail_price: dto.retail_price,

@@ -6,7 +6,7 @@ import { AtpService } from './atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 describe('InventoryService', () => {
   let service: InventoryService;
@@ -18,7 +18,9 @@ describe('InventoryService', () => {
       findUnique: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      create: jest.fn(),
     },
+    brand: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
   };
@@ -47,6 +49,62 @@ describe('InventoryService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('createItem (AUT-1461)', () => {
+    const base = { name: 'Dup', cost_price: 10, retail_price: 5 };
+
+    it('stores the trimmed SKU after a case-insensitive tenant-scoped check', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      mockPrismaService.catalogItem.create.mockResolvedValue({
+        id: 'i1',
+        sku: 'UIA-WS-01',
+        name: 'Dup',
+        cost_price: 10,
+        retail_price: 5,
+        unit: 'pcs',
+        revision: BigInt(1),
+      });
+
+      await service.createItem({ ...base, sku: '  UIA-WS-01 ' });
+
+      expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            sku: { equals: 'UIA-WS-01', mode: 'insensitive' },
+          },
+        }),
+      );
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sku: 'UIA-WS-01' }),
+        }),
+      );
+    });
+
+    it('rejects of-1007-mah when OF-1007-MAH exists with CATALOG_ITEM_SKU_TAKEN', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue({ id: 'x' });
+
+      const error: unknown = await service
+        .createItem({ ...base, sku: 'of-1007-mah' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'CATALOG_ITEM_SKU_TAKEN',
+      });
+      expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
+    });
+
+    it('maps a unique-index race to CATALOG_ITEM_SKU_TAKEN', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
+      mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
+
+      await expect(
+        service.createItem({ ...base, sku: 'ABC' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
   });
 
   describe('findStockByLocation', () => {

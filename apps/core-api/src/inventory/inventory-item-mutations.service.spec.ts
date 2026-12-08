@@ -265,4 +265,38 @@ describe('InventoryItemMutationsService', () => {
       tx,
     );
   });
+
+  it('rejects an edit to a SKU that differs only by case from another item (AUT-1461)', async () => {
+    prisma.catalogItem.findFirst
+      .mockResolvedValueOnce({
+        id: 'item-1',
+        sku: 'OLD',
+        name: 'Old name',
+        cost_price: 1,
+        retail_price: 2,
+        brand_id: null,
+      })
+      .mockResolvedValueOnce({ id: 'item-2' });
+
+    await expect(
+      service.updateItem('item-1', {
+        sku: ' of-1007-mah ',
+        name: 'n',
+        cost_price: 1,
+        retail_price: 2,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CATALOG_ITEM_SKU_TAKEN' },
+    });
+    expect(prisma.catalogItem.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: expect.any(String),
+          sku: { equals: 'of-1007-mah', mode: 'insensitive' },
+          id: { not: 'item-1' },
+        },
+      }),
+    );
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
 });

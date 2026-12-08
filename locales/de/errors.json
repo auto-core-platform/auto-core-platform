@@ -88,6 +88,7 @@
     "CANCELLATION_ALREADY_OPEN": "Eine Stornierung ist bereits offen.",
     "CANCELLED_DOCUMENT": "Der Beleg wurde storniert.",
     "CAPABILITY_UNAVAILABLE": "Diese Funktion ist für die aktive Rechtseinheit nicht verfügbar.",
+    "CATALOG_ITEM_SKU_TAKEN": "Diese Teilenummer ist bereits vergeben (Groß-/Kleinschreibung wird nicht unterschieden).",
     "CHECK_IN_COMPLETED": "Diese Annahme ist bereits abgeschlossen.",
     "CHECK_IN_CONFLICT": "Die Annahme wurde zwischenzeitlich geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
     "CHECK_IN_DAMAGE_TYPE_INVALID": "Diese Schadensart ist für eine Schadensmarkierung nicht zulässig.",
