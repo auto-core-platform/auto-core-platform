@@ -14,11 +14,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { BrandCombobox } from "@/components/BrandCombobox"
+import { trimInventoryTextFields } from "@/components/inventory/blank-field-errors"
 import type { CreateInventoryItemInput } from "@/api/inventory"
-
-function blankFieldErrors(values: { sku: string; name: string }) {
-    return { sku: values.sku === "", name: values.name === "" }
-}
 
 export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
     const { t } = useTranslation(['inventory', 'common'])
@@ -29,9 +26,10 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
         const formData = new FormData(e.currentTarget)
-        const sku = (formData.get("sku") as string).trim()
-        const name = (formData.get("name") as string).trim()
-        const nextErrors = blankFieldErrors({ sku, name })
+        const { sku, name, errors: nextErrors } = trimInventoryTextFields({
+            sku: formData.get("sku") as string,
+            name: formData.get("name") as string,
+        })
         setErrors(nextErrors)
         if (nextErrors.sku || nextErrors.name) return
         onCreate({

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { trimInventoryTextFields } from './blank-field-errors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
@@ -31,22 +32,30 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   }, [])
 
   const updateMutation = useUpdateInventoryItem(item.id)
+  const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
 
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
+      setErrors({})
     }
   }, [item.brand_id, open])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
+    const { sku, name, errors: nextErrors } = trimInventoryTextFields({
+      sku: String(formData.get('sku')),
+      name: String(formData.get('name')),
+    })
+    setErrors(nextErrors)
+    if (nextErrors.sku || nextErrors.name) return
 
     try {
       await updateMutation.mutateAsync({
-        sku: String(formData.get('sku')),
-        name: String(formData.get('name')),
+        sku,
+        name,
         cost_price: Number(formData.get('cost_price')),
         retail_price: Number(formData.get('retail_price')),
         brandId,
@@ -69,7 +78,19 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-sku">{t('dialogs.editItem.sku')}</Label>
-                <Input id="edit-sku" name="sku" defaultValue={item.sku} required />
+                <Input
+                  id="edit-sku"
+                  name="sku"
+                  defaultValue={item.sku}
+                  required
+                  aria-invalid={errors.sku || undefined}
+                  aria-describedby={errors.sku ? 'edit-sku-error' : undefined}
+                />
+                {errors.sku && (
+                  <p id="edit-sku-error" role="alert" className="text-sm text-destructive">
+                    {t('addItemDialog.skuRequired')}
+                  </p>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label>{t('dialogs.editItem.brand')}</Label>
@@ -78,7 +99,19 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             </div>
             <div className="grid gap-2">
               <Label htmlFor="edit-name">{t('dialogs.editItem.name')}</Label>
-              <Input id="edit-name" name="name" defaultValue={item.name} required />
+              <Input
+                id="edit-name"
+                name="name"
+                defaultValue={item.name}
+                required
+                aria-invalid={errors.name || undefined}
+                aria-describedby={errors.name ? 'edit-name-error' : undefined}
+              />
+              {errors.name && (
+                <p id="edit-name-error" role="alert" className="text-sm text-destructive">
+                  {t('addItemDialog.nameRequired')}
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">

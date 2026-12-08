@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import deInventory from '../../../../locales/de/inventory.json'
+import { deInventory } from '@/test/de-inventory'
 import { AddItemDialog } from './AddItemDialog'
 
 vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => null }))

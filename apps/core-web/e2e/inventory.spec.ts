@@ -191,46 +191,102 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
       });
     });
   }
+});
+
+/** AUT-1463: whitespace-only SKU/name are refused in the add and edit dialogs with a field error. */
+test.describe('Inventory — blank SKU/name field errors (AUT-1463)', () => {
+  async function mockInventoryPages(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+    );
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage([]) }),
+    );
+    await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1'), (route) =>
+      route.fulfill({ json: createMockInventoryItem({ id: 'item-1', sku: 'MOCK-SKU-001', cost_price: 5 }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/stock-by-location'), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1/history'), (route) =>
+      route.fulfill({ json: [] }),
+    );
+  }
+
+  function collectProblems(page: Page) {
+    const problems: string[] = [];
+    const writes: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    page.on('request', (request) => {
+      if (['POST', 'PATCH', 'PUT'].includes(request.method()) && request.url().includes('/api/inventory')) {
+        writes.push(`${request.method()} ${request.url()}`);
+      }
+    });
+    return { problems, writes };
+  }
 
   for (const language of ['de', 'en'] as const) {
-    test(`AUT-1463: WHEN name and SKU are only spaces (${language}, 375px) THEN field errors show and nothing is sent`, async ({
+    const copy = language === 'de' ? DE_INVENTORY : enInventory;
+
+    test(`AUT-1463: WHEN add-dialog name and SKU are only spaces (${language}, 375px) THEN field errors show and nothing is sent`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
-      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
-        route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
-      );
-      for (const path of ['/api/me/sites', '/api/saved-views']) {
-        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
-      }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
-        route.fulfill({ json: priceDiscoveryPage([]) }),
-      );
-      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-      await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
-      const posts: string[] = [];
-      page.on('request', (request) => {
-        if (request.method() === 'POST' && request.url().includes('/api/inventory')) posts.push(request.url());
-      });
+      await mockInventoryPages(page);
+      const { problems, writes } = collectProblems(page);
       await page.goto('/inventory');
       await page.locator('[data-table-row="true"]').first().waitFor();
 
-      await page.getByRole('button', { name: COPY[language].addTrigger, exact: true }).click();
+      await page.getByRole('button', { name: copy.addItemDialog.trigger, exact: true }).click();
       const dialog = page.getByRole('dialog');
-      const copy = language === 'de' ? DE_INVENTORY.addItemDialog : enInventory.addItemDialog;
-      await dialog.getByLabel(copy.sku).fill('   ');
-      await dialog.getByLabel(copy.name).fill('   ');
-      await dialog.getByLabel(copy.costPrice).fill('1');
-      await dialog.getByLabel(copy.retailPrice).fill('2');
-      await dialog.getByRole('button', { name: copy.submit }).click();
+      await dialog.getByLabel(copy.addItemDialog.sku).fill('   ');
+      await dialog.getByLabel(copy.addItemDialog.name).fill('   ');
+      await dialog.getByLabel(copy.addItemDialog.costPrice).fill('1');
+      await dialog.getByLabel(copy.addItemDialog.retailPrice).fill('2');
+      await dialog.getByRole('button', { name: copy.addItemDialog.submit }).click();
 
-      await expect(dialog.getByText(copy.nameRequired)).toBeVisible();
-      await expect(dialog.getByText(copy.skuRequired)).toBeVisible();
-      expect(posts).toEqual([]);
+      await expect(dialog.getByText(copy.addItemDialog.nameRequired)).toBeVisible();
+      await expect(dialog.getByText(copy.addItemDialog.skuRequired)).toBeVisible();
+      expect(writes).toEqual([]);
+      expect(problems).toEqual([]);
       await testInfo.attach(`aut-1463-blank-name-sku-errors-${language}-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test(`AUT-1463: WHEN edit-dialog name and SKU are only spaces (${language}, 375px) THEN field errors show and no PATCH is sent`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await mockInventoryPages(page);
+      const { problems, writes } = collectProblems(page);
+      await page.goto('/inventory/item-1/ledger');
+
+      await page.getByRole('button', { name: copy.actions.edit, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(copy.dialogs.editItem.sku).fill('   ');
+      await dialog.getByLabel(copy.dialogs.editItem.name).fill('   ');
+      await dialog.getByRole('button', { name: copy.actions.saveChanges }).click();
+
+      await expect(dialog.getByText(copy.addItemDialog.nameRequired)).toBeVisible();
+      await expect(dialog.getByText(copy.addItemDialog.skuRequired)).toBeVisible();
+      expect(writes).toEqual([]);
+      expect(problems).toEqual([]);
+      await testInfo.attach(`aut-1463-edit-blank-name-sku-errors-${language}-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
