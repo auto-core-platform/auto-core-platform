@@ -93,8 +93,8 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
 
     test('WHEN opened at 375px THEN hint, row text and links are reachable with 44px targets', async ({ page }, testInfo) => {
       await openBlocked(page);
-    await page.goto(READINESS_URL);
-    await page.waitForLoadState('networkidle');
+      await page.goto(READINESS_URL);
+      await page.waitForLoadState('networkidle');
 
       const hint = page.getByRole('button', { name: HINT_NAME });
       const hintBox = await hint.boundingBox();
@@ -102,6 +102,10 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
       expect(hintBox?.width ?? 0).toBeGreaterThanOrEqual(44);
       await hint.click();
       await expect(page.getByRole('dialog', { name: /Nicht unterstützter Steuermodus/ }).getByText(MARGIN_TEXT)).toBeVisible();
+      await testInfo.attach('what-to-do-margin-hint-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
       await page.keyboard.press('Escape');
 
       const card = page.getByText('RE-2026-0001').locator('xpath=ancestor::*[.//a[normalize-space()="Exportprofil öffnen"]][1]');
