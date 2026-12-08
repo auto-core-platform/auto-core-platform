@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
@@ -16,6 +16,20 @@ const today = () => formatLocalDateInZone(new Date(), ZONE)
 type Summary = { workMinutes: number; pauseMinutes: number; doctorMinutes: number; runningSince: string | null; breakMissing: boolean }
 const closedDay: Summary = { workMinutes: 550, pauseMinutes: 30, doctorMinutes: 0, runningSince: null, breakMissing: false }
 const emptyDay: Summary = { workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false }
+
+/** Centers the element and proves nothing (e.g. the fixed phone bottom nav) covers its middle before a screenshot. */
+async function revealCentered(locator: Locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await expect
+    .poll(() =>
+      locator.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+        return top !== null && el.contains(top)
+      }),
+    )
+    .toBe(true)
+}
 
 const eventAt = (id: string, type: string, time: string) => ({
   id,
@@ -92,6 +106,7 @@ for (const viewport of [
       }
       await expectNoPageScroll(page)
       expect(problems, 'console and network errors').toEqual([])
+      await revealCentered(summaries.first())
       await testInfo.attach(`hr-clock-day-summary-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -104,9 +119,7 @@ for (const viewport of [
       await expect(page.getByTestId('summary-running').first()).toContainText('Läuft seit')
       await expect(page.getByTestId('summary-running').first()).toContainText('6:40 h')
       await expect(page.getByTestId('summary-break-missing').first()).toContainText('Keine Pause nach 6 h erfasst.')
-      await page.getByTestId('summary-break-missing').first().scrollIntoViewIfNeeded()
-      await expect(page.getByTestId('summary-running').first()).toBeInViewport()
-      await expect(page.getByTestId('summary-break-missing').first()).toBeInViewport()
+      await revealCentered(page.getByTestId('attendance-day-summary').first())
       await expectNoPageScroll(page)
       await testInfo.attach(`hr-clock-day-summary-running-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -118,6 +131,7 @@ for (const viewport of [
       await expect(page.getByTestId('summary-work').first()).toContainText('0:00 h')
       await expect(page.getByTestId('summary-running')).toHaveCount(0)
       await expect(page.getByTestId('summary-break-missing')).toHaveCount(0)
+      await revealCentered(page.getByTestId('attendance-day-summary').first())
       await testInfo.attach(`hr-clock-day-summary-empty-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -128,8 +142,7 @@ for (const viewport of [
       await expect(page.getByTestId('summary-unavailable')).toContainText('Tagessummen nicht verfügbar.')
       await expect(page.getByRole('button', { name: 'Kommen' })).toBeVisible()
       await expect(page.getByLabel('Anwesenheitstag')).toHaveValue(today())
-      await page.getByTestId('summary-unavailable').scrollIntoViewIfNeeded()
-      await expect(page.getByTestId('summary-unavailable')).toBeInViewport()
+      await revealCentered(page.getByTestId('summary-unavailable'))
       await testInfo.attach(`hr-clock-day-summary-error-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
     test('WHEN the manager selects 05.12. THEN the request carries day and employee and 9:10 h / 0:30 h show', async ({ page }, testInfo) => {
@@ -144,7 +157,7 @@ for (const viewport of [
       const manager = page.getByTestId('attendance-day-summary').last()
       await expect(manager.getByTestId('summary-work')).toContainText('9:10 h')
       await expect(manager.getByTestId('summary-pause')).toContainText('0:30 h')
-      await manager.scrollIntoViewIfNeeded()
+      await revealCentered(manager)
       await testInfo.attach(`hr-clock-day-summary-past-day-de-${w}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
