@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
@@ -149,10 +150,12 @@ function SummaryCard({
   label,
   value,
   tone,
+  detail,
 }: {
   label: string
   value: string | number | undefined
   tone?: 'positive' | 'negative'
+  detail?: string
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -170,6 +173,7 @@ function SummaryCard({
         >
           {value ?? t('placeholders.missing', { ns: 'common' })}
         </p>
+        {detail ? <p className="text-sm tabular-nums text-muted-foreground">{detail}</p> : null}
       </CardContent>
     </Card>
   )
@@ -184,11 +188,22 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
       ? t('accountingExportReadiness.periodOpen')
       : undefined
 
+  const grossDetail = (amount: string | undefined) =>
+    amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
+
   return (
     <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid gap-4 md:grid-cols-4 mb-6">
       <SummaryCard label={t('accountingExportReadiness.documents')} value={summary?.documentCount} />
-      <SummaryCard label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount} tone="positive" />
-      <SummaryCard label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount} tone="negative" />
+      <SummaryCard
+        label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount}
+        tone="positive"
+        detail={grossDetail(summary?.exportableGross)}
+      />
+      <SummaryCard
+        label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount}
+        tone="negative"
+        detail={grossDetail(summary?.blockedGross)}
+      />
       <SummaryCard label={t('accountingExportReadiness.period')} value={periodLabel} />
     </section>
   )

@@ -2054,10 +2054,10 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
           contentType: 'image/png',
         })
 
-        // 5. Stock transfers: active site name ("Vienna Workshop") is replaced with quiet em dash
+        // 5. Stock transfers: the active site is still named (AUT-1282), otherwise "Von" shows only dashes
         await page.goto('/stock-transfers')
         await expect(page.getByText('TR-2026-0001')).toBeVisible()
-        await expect(page.locator('main').getByText('Vienna Workshop')).toHaveCount(0)
+        await expect(page.locator('main').getByText('Vienna Workshop').first()).toBeVisible()
         if (viewport.width >= 640) {
           await expect(page.locator('main').getByText('Graz Branch')).toBeVisible()
         }

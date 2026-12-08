@@ -122,6 +122,18 @@ export class AccountingExportReadinessSummaryDto {
   @ApiProperty()
   blockedCount!: number;
 
+  @ApiProperty({
+    example: '1250.00',
+    description: 'Signed gross sum of exportable documents (frozen snapshot).',
+  })
+  exportableGross!: string;
+
+  @ApiProperty({
+    example: '52340.00',
+    description: 'Signed gross sum of blocked documents (frozen snapshot).',
+  })
+  blockedGross!: string;
+
   @ApiProperty({ type: [AccountingExportReadinessDocumentKindDto] })
   documentKinds!: AccountingExportReadinessDocumentKindDto[];
 
@@ -163,6 +175,17 @@ export class AccountingExportReadinessDocumentDto {
 
   @ApiProperty({ type: AccountingExportReadinessSiteDto, nullable: true })
   site!: AccountingExportReadinessSiteDto | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  partyName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '18900.00',
+    description: 'Gross total from the frozen snapshot; credit notes negative.',
+  })
+  grossTotal!: string | null;
 
   @ApiProperty({ enum: ['EXPORTABLE', 'BLOCKED'] })
   status!: 'EXPORTABLE' | 'BLOCKED';

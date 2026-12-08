@@ -81,6 +81,60 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       contentType: 'image/png',
     });
   });
+
+  for (const scenario of [
+    { status: 403, body: '{}', name: 'no-access', heading: 'Kein Zugriff', retry: false, link: false },
+    { status: 500, body: '{}', name: 'load-error', heading: 'Rechtsträger konnten nicht geladen werden.', retry: true, link: false },
+    { status: 200, body: '[]', name: 'no-legal-entities', heading: 'Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.', retry: false, link: true },
+  ]) {
+    test(`legal entities answer ${scenario.status}${scenario.link ? ' with an empty list' : ''}: the page shows ${scenario.name} instead of a locked picker (AUT-1290)`, async ({ page }, testInfo) => {
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            userId: 'user-acct',
+            email: 'acct@example.com',
+            tenantId: 'tenant-1',
+            activeRole: 'ACCOUNTING',
+            activeSiteId: 'site-1',
+            defaultLocale: 'de',
+            preferredLocale: null,
+            customFieldsEnabled: false,
+            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+          }),
+        }),
+      );
+      await ensureDefaultScopeContextHandshake(page);
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+        route.fulfill({ status: scenario.status, contentType: 'application/json', body: scenario.body }),
+      );
+
+      await page.goto('/finance/accounting-export-readiness');
+
+      await expect(page.getByText(scenario.heading, { exact: true })).toBeVisible();
+      await expect(page.getByText('Wählen Sie einen Rechtsträger')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(scenario.retry ? 1 : 0);
+
+      if (scenario.link) {
+        await expect(page.getByRole('link', { name: 'Rechtsträger-Einstellungen öffnen' })).toHaveAttribute(
+          'href',
+          '/settings/legal-entities',
+        );
+      }
+
+      await testInfo.attach(`accounting-export-readiness-legal-entities-${scenario.link ? 'empty' : scenario.status}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
 });
 
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
