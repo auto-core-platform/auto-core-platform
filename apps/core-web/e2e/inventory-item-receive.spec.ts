@@ -162,7 +162,7 @@ for (const width of [375, 1280]) {
       await page.waitForLoadState('networkidle')
       await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
       await page.getByRole('combobox').click()
-      await page.getByRole('option', { name: 'Demo bin A1' }).click()
+      await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
       await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('0.5')
       await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
 
