@@ -853,6 +853,7 @@ const CLIENT_SAFE_HTTP_ERROR_NULLABLE_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
+  INVENTORY_ITEM_SKU_EXISTS: ['itemId'],
 };
 
 export function isClientSafeOperationalHttpError(

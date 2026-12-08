@@ -159,13 +159,20 @@ describe('InventoryService', () => {
       });
     });
 
-    it('rethrows a unique violation when no item holds the SKU after all', async () => {
+    it('still answers INVENTORY_ITEM_SKU_EXISTS (itemId null) when the unique index fires but the capped lookup finds no holder', async () => {
       mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
       mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
 
-      await expect(service.createItem({ ...base, sku: 'ABC' })).rejects.toEqual(
-        { code: 'P2002' },
-      );
+      const error: unknown = await service
+        .createItem({ ...base, sku: '0986' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        sku: '0986',
+        itemId: null,
+      });
     });
   });
 

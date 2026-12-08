@@ -499,7 +499,12 @@ export class InventoryService {
       return toCatalogItemResponseDto(catalogItem);
     } catch (error: unknown) {
       // A concurrent create can slip past the pre-check; report it the same way.
-      if (isUniqueViolation(error)) await this.assertSkuFree(tenantId, sku);
+      if (isUniqueViolation(error)) {
+        throw this.skuExistsError(
+          sku,
+          (await findSkuConflict(this.prisma, tenantId, sku))?.id ?? null,
+        );
+      }
       throw error;
     }
   }
@@ -515,13 +520,16 @@ export class InventoryService {
 
   private async assertSkuFree(tenantId: string, sku: string): Promise<void> {
     const existing = await findSkuConflict(this.prisma, tenantId, sku);
-    if (existing) {
-      throw new ConflictException({
-        code: 'INVENTORY_ITEM_SKU_EXISTS',
-        message: `An item with SKU ${sku} already exists.`,
-        sku,
-        itemId: existing.id,
-      });
-    }
+    if (existing) throw this.skuExistsError(sku, existing.id);
+  }
+
+  /** `itemId` is null when the unique index fired but the holder lookup (capped candidates) did not find it. */
+  private skuExistsError(sku: string, itemId: string | null) {
+    return new ConflictException({
+      code: 'INVENTORY_ITEM_SKU_EXISTS',
+      message: `An item with SKU ${sku} already exists.`,
+      sku,
+      itemId,
+    });
   }
 }
