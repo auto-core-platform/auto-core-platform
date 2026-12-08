@@ -34,6 +34,8 @@ const readinessResponse = {
     documentCount: 5,
     exportableCount: 3,
     blockedCount: 2,
+    exportableGross: '1250.50',
+    blockedGross: '52340.00',
     reasons: [
       { code: 'LEGACY_DOCUMENT_UNSUPPORTED', documentCount: 1 },
       { code: 'UNSUPPORTED_EXPORT_COUNTRY', documentCount: 1 },
@@ -55,6 +57,8 @@ const readinessResponse = {
       number: 'RE-2026-0002',
       date: '2026-03-12',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: 'Gewaehrleistung GmbH',
+      grossTotal: '18900.00',
       status: 'BLOCKED',
       blockers: [
         {
@@ -70,6 +74,8 @@ const readinessResponse = {
       number: 'CN-2026-0001',
       date: '2026-03-25',
       site: { id: 'site-berlin', code: 'DE-BER', name: 'Berlin Branch' },
+      partyName: null,
+      grossTotal: '-100.00',
       status: 'EXPORTABLE',
       blockers: [],
       href: '/finance/credit-notes/cn-de',
@@ -153,6 +159,22 @@ describe('AccountingExportReadinessPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          { ...readinessResponse.data[0], partyName: null, grossTotal: null },
+          readinessResponse.data[1],
+        ],
+      },
+    })
+    renderPage()
+
+    expect(screen.queryByText('Gewaehrleistung GmbH')).not.toBeInTheDocument()
+    expect(screen.getByText(/[-\u2212].*100,00|100,00.*[-\u2212]/)).toBeInTheDocument()
+  })
+
   it('filters the document list by a reason chosen from the breakdown', () => {
     renderPage()
 
@@ -204,13 +226,12 @@ describe('AccountingExportReadinessPage', () => {
     renderPage()
 
     expect(
-      screen.getByText(deFinance.accountingExportReadiness.chooseLegalEntityHint),
+      screen.getByText(deFinance.accountingExportReadiness.noLegalEntities),
     ).toBeInTheDocument()
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(null)
   })
 
-  // Regression: the "choose a legal entity" hint was a bare muted paragraph, not the shared Empty.
-  it('WHEN no legal entity is available THEN the shared Empty is shown with the German hint', () => {
+  it('WHEN no legal entity exists THEN the shared Empty is shown with a link to the legal entity settings', () => {
     asMock(siteAdminApi.useLegalEntities).mockReturnValue({
       data: [],
       isLoading: false,
@@ -219,8 +240,43 @@ describe('AccountingExportReadinessPage', () => {
     const { container } = renderPage()
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent(
-      deFinance.accountingExportReadiness.chooseLegalEntityHint,
+      deFinance.accountingExportReadiness.noLegalEntities,
     )
+    expect(
+      screen.getByRole('link', { name: deFinance.accountingExportReadiness.openLegalEntitySettings }),
+    ).toHaveAttribute('href', '/settings/legal-entities')
+  })
+
+  it('WHEN loading legal entities returns 403 THEN a no-access state replaces the legal entity hint', () => {
+    asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('Forbidden'), { status: 403 }),
+      refetch: vi.fn(),
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.noAccessTitle)).toBeInTheDocument()
+    expect(screen.getByText(deFinance.accountingExportReadiness.noAccessDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.accountingExportReadiness.noLegalEntities)).not.toBeInTheDocument()
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(null)
+  })
+
+  it('WHEN loading legal entities fails with a server error THEN an error with retry is shown', () => {
+    const refetch = vi.fn()
+    asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: Object.assign(new Error('Boom'), { status: 500 }),
+      refetch,
+    })
+
+    renderPage()
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.legalEntitiesLoadFailed)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('shows only the refusal when the readiness request fails', () => {
@@ -273,6 +329,51 @@ describe('AccountingExportReadinessPage', () => {
     )
   })
 
+  it('WHEN the URL carries entity, period, reason, kind, search and page THEN the list is queried with them (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=le-berlin&dateFrom=2026-12-01&dateTo=2026-12-31&reason=UNSUPPORTED_EXPORT_TAX_MODE&documentKind=CREDIT_NOTE&search=RE-2026&page=2`,
+    )
+
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        legalEntityId: 'le-berlin',
+        dateFrom: '2026-12-01',
+        dateTo: '2026-12-31',
+        reason: 'UNSUPPORTED_EXPORT_TAX_MODE',
+        documentKind: 'CREDIT_NOTE',
+        search: 'RE-2026',
+        page: 2,
+      }),
+    )
+    expect((screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement).value).toBe('01.12.2026')
+  })
+
+  it('WHEN the URL carries an invalid date, reason, kind or entity THEN the defaults apply without an error (AUT-1291)', () => {
+    renderPage(
+      `${APP_ROUTE_PATHS.accountingExportReadiness}?legalEntityId=unknown&dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE`,
+    )
+
+    const lastCall = asMock(readinessApi.useAccountingExportReadiness).mock.lastCall?.[0] as Record<string, unknown>
+    expect(lastCall.legalEntityId).toBe('le-berlin')
+    expect(lastCall.reason).toBeUndefined()
+    expect(lastCall.documentKind).toBeUndefined()
+    expect(lastCall.dateFrom).toMatch(/^\d{4}-\d{2}-01$/)
+    expect(lastCall.dateTo).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(screen.queryByText('Export-Bereitschaft konnte nicht geladen werden')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a period field is cleared THEN it stays empty and the list keeps the last valid period (AUT-1291)', () => {
+    renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-12-01&dateTo=2026-12-31`)
+    const from = screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement
+
+    fireEvent.change(from, { target: { value: '' } })
+
+    expect(from.value).toBe('')
+    expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }),
+    )
+  })
+
   it('keeps a hand-edited search and page size inside the API limits', () => {
     const longSearch = 'a'.repeat(300)
     renderPage(
@@ -313,5 +414,37 @@ describe('AccountingExportReadinessPage', () => {
     fireEvent.click(await screen.findByRole('link', { name: deFinance.actions.openSettings }))
 
     expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  it('shows one profile-country notice with a link to the export profile instead of a repeated issue list', async () => {
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        exportProfile: { configured: true, canGenerate: false },
+        tenantWideBlockers: [
+          {
+            code: 'EXPORT_PROFILE_COUNTRY_MISMATCH',
+            message: 'Export profile DATEV (Germany) does not match the legal entity in Austria. Choose RZL or BMD.',
+          },
+        ],
+      },
+    })
+
+    renderPage()
+
+    expect(screen.getAllByText(deFinance.accountingExportReadiness.profileCountryMismatch)).toHaveLength(1)
+    expect(screen.queryByText(deFinance.accountingExportReadiness.exportProfileDisabled)).not.toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('link', { name: deFinance.accountingExportReadiness.profileCountryMismatchLink }),
+    )
+    expect(await screen.findByText('/settings/finance?subtab=accounting-export')).toBeInTheDocument()
+  })
+
+  it('shows no profile-country notice when the profile fits the legal entity', () => {
+    renderPage()
+
+    expect(
+      screen.queryByText(deFinance.accountingExportReadiness.profileCountryMismatch),
+    ).not.toBeInTheDocument()
   })
 })
