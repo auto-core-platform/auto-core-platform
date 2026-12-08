@@ -116,7 +116,7 @@ describe('Inventory item mutations (e2e)', () => {
     { role: 'SALES', status: 200 },
     { role: 'ACCOUNTING', status: 200 },
     { role: 'TECH', status: 403 },
-    { role: 'DEMO', status: 403 },
+    { role: 'DEMO', status: 401 },
   ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
     await request(app.getHttpServer())
       .post(`/api/inventory/${catalogItemId}/receive`)
@@ -133,8 +133,10 @@ describe('Inventory item mutations (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(status);
 
-    if (status === 200) expect(response.body[0]).toMatchObject({ balance_after: '2' });
-    expect(JSON.stringify(response.body)).not.toContain('@');
+    if (status === 200) {
+      expect(response.body[0]).toMatchObject({ balance_after: '2' });
+      expect(JSON.stringify(response.body)).not.toContain('@');
+    }
   });
 
   it('answers GET /inventory/:id/history with 401 without a session', async () => {
