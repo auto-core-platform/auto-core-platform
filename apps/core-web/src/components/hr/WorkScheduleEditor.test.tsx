@@ -111,6 +111,41 @@ describe('WorkScheduleEditor', () => {
     expect(within(region).getByText(monday)).toBeInTheDocument()
   })
 
+  it.each([
+    { name: 'a working day exceeds 6 h net without a 30 min break THEN the break hint names the days', breakMinutes: 0, endTime: '17:00', hint: true },
+    { name: 'every long day has a 30 min break THEN no break hint is shown', breakMinutes: 30, endTime: '17:00', hint: false },
+    { name: 'presence is over 6 h but net work is 6 h or less THEN no break hint is shown', breakMinutes: 15, endTime: '13:45', hint: false },
+  ])('WHEN $name', ({ breakMinutes, endTime, hint }) => {
+    setupEditor(true)
+    apiMocks.useEmployeeWorkSchedule.mockReturnValue({
+      data: {
+        current: {
+          ...currentVersion,
+          days: currentVersion.days.map((day) => ({
+            ...day,
+            startTime: day.weekday <= 5 ? '07:30' : null,
+            endTime: day.weekday <= 5 ? endTime : null,
+            breakMinutes,
+          })),
+        },
+        history: [],
+      },
+      isLoading: false,
+      error: null,
+    })
+
+    render(<WorkScheduleEditor employeeId='employee-1' canEdit />)
+
+    if (!hint) {
+      expect(screen.queryByTestId('schedule-break-hint')).not.toBeInTheDocument()
+      return
+    }
+    const weekdays = deHr.workSchedule.weekdays as Record<string, string>
+    expect(screen.getByTestId('schedule-break-hint')).toHaveTextContent(
+      deHr.workSchedule.breakHint.replace('{{days}}', [1, 2, 3, 4, 5].map((d) => weekdays[String(d)]).join(', ')),
+    )
+  })
+
   it('patches the current schedule version on save correction', async () => {
     const { updateSchedule } = setupEditor(true)
 

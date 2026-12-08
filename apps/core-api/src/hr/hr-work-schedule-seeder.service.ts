@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
-import { mapOpeningHoursToScheduleDays } from './hr-work-schedule.opening-hours.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import { standardFullTimeScheduleDays } from './hr-work-schedule.standard-model.js';
 import type {
   ScheduleDayInput,
   ScheduleWithDays,
@@ -9,7 +9,7 @@ import type {
 
 @Injectable()
 export class HrWorkScheduleSeeder {
-  constructor(private readonly settingsService: WorkshopSettingsService) {}
+  constructor(private readonly siteContext: SiteContextService) {}
 
   async seedInitialSchedule(
     transaction: Prisma.TransactionClient,
@@ -17,30 +17,43 @@ export class HrWorkScheduleSeeder {
     employeeId: string,
     effectiveFrom: Date,
   ): Promise<ScheduleWithDays> {
-    const settings = await this.settingsService.getOrCreateSettings(tenantId);
-    const dayInputs = mapOpeningHoursToScheduleDays(settings.openingHours);
+    const siteId = await this.resolveDefaultSiteId(transaction);
 
     return this.createScheduleVersion(
       transaction,
       tenantId,
       employeeId,
       effectiveFrom,
-      dayInputs,
+      standardFullTimeScheduleDays(),
+      siteId,
     );
   }
 
-  private async createScheduleVersion(
+  /** The caller's active site, else their first authorized site, else none. */
+  private async resolveDefaultSiteId(
+    transaction: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const activeSite = await this.siteContext.tryGetSite();
+    if (activeSite) return activeSite.id;
+    const authorized =
+      await this.siteContext.listAuthorizedSiteIds(transaction);
+    return [...authorized].sort()[0] ?? null;
+  }
+
+  private createScheduleVersion(
     transaction: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
     days: ScheduleDayInput[],
+    siteId: string | null,
   ): Promise<ScheduleWithDays> {
     return transaction.employeeWorkSchedule.create({
       data: {
         tenant_id: tenantId,
         employee_id: employeeId,
         effective_from: effectiveFrom,
+        site_id: siteId,
         days: {
           create: days.map((day) => ({
             weekday: day.weekday,
