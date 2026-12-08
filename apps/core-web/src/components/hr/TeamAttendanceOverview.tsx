@@ -36,7 +36,7 @@ function timeOrDash(timestamp: string | null, timezone: string): string {
   return (timestamp && formatTimeInZone(timestamp, timezone)) || '—'
 }
 
-function RowFacts({ row, timezone, t }: { row: TeamAttendanceRow; timezone: string; t: TFunction<'hr'> }) {
+function RowFacts({ row, timezone, t, id }: { row: TeamAttendanceRow; timezone: string; t: TFunction<'hr'>; id: string }) {
   const facts: [string, string][] = [
     [t('clock.team.in'), timeOrDash(row.firstIn, timezone)],
     [t('clock.team.out'), timeOrDash(row.lastOut, timezone)],
@@ -45,7 +45,7 @@ function RowFacts({ row, timezone, t }: { row: TeamAttendanceRow; timezone: stri
   ]
 
   return (
-    <dl className='flex flex-wrap gap-x-4 gap-y-1 text-sm'>
+    <dl id={id} className='flex flex-wrap gap-x-4 gap-y-1 text-sm'>
       {facts.map(([label, value]) => (
         <div key={label} className='flex gap-1'>
           <dt className='text-muted-foreground'>{label}</dt>
@@ -64,12 +64,16 @@ function TeamRow({ row, timezone, selected, onSelect, t }: {
   t: TFunction<'hr'>
 }) {
   const showLeaveHint = row.onLeave && row.status !== 'ON_LEAVE'
+  const statusId = `team-row-status-${row.employeeId}`
+  const factsId = `team-row-facts-${row.employeeId}`
 
   return (
     <li>
       <button
         type='button'
         aria-pressed={selected}
+        aria-label={row.name}
+        aria-describedby={`${statusId} ${factsId}`}
         data-testid={`team-attendance-row-${row.employeeId}`}
         onClick={() => onSelect(row.employeeId)}
         className={cn(
@@ -79,13 +83,15 @@ function TeamRow({ row, timezone, selected, onSelect, t }: {
       >
         <span className='flex flex-wrap items-center gap-2'>
           <span className='font-medium'>{row.name}</span>
-          <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
-          {showLeaveHint ? <StatusBadge status='ON_LEAVE' label={t('clock.team.status.ON_LEAVE')} /> : null}
-          {row.autoClosed ? (
-            <span className='text-sm font-medium text-foreground'>{t('clock.autoClosedReview')}</span>
-          ) : null}
+          <span id={statusId} className='flex flex-wrap items-center gap-2'>
+            <StatusBadge status={row.status} label={t(`clock.team.status.${row.status}`)} />
+            {showLeaveHint ? <StatusBadge status='ON_LEAVE' label={t('clock.team.status.ON_LEAVE')} /> : null}
+            {row.autoClosed ? (
+              <span className='text-sm font-medium text-foreground'>{t('clock.autoClosedReview')}</span>
+            ) : null}
+          </span>
         </span>
-        <RowFacts row={row} timezone={timezone} t={t} />
+        <RowFacts row={row} timezone={timezone} t={t} id={factsId} />
       </button>
     </li>
   )
