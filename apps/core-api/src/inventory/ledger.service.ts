@@ -495,11 +495,19 @@ export class LedgerService {
     const [purchaseOrders, inventoryCounts] = refs.length
       ? await Promise.all([
           this.prisma.purchaseOrder.findMany({
-            where: { tenant_id: tenantId, order_number: { in: refs } },
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              order_number: { in: refs },
+            },
             select: { id: true, order_number: true },
           }),
           this.prisma.inventoryCount.findMany({
-            where: { tenant_id: tenantId, count_number: { in: refs } },
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              count_number: { in: refs },
+            },
             select: { id: true, count_number: true },
           }),
         ])
