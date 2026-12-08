@@ -656,6 +656,7 @@ describe('Accounting export readiness (e2e)', () => {
     const range = { dateFrom: '2026-12-01', dateTo: '2027-01-31' };
     const crossYear = await readinessRequest(range).expect(422);
     expect(crossYear.body.code).toBe('EXPORT_RANGE_CROSSES_FISCAL_YEAR');
+    expect(crossYear.body.fiscalYearStartMonth).toBe('1');
 
     const reversed = await readinessRequest({
       dateFrom: range.dateTo,

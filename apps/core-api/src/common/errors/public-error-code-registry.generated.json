@@ -784,7 +784,9 @@
     },
     "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
       "public": true,
-      "params": []
+      "params": [
+        "fiscalYearStartMonth"
+      ]
     },
     "EXPORT_RANGE_REVERSED": {
       "public": true,

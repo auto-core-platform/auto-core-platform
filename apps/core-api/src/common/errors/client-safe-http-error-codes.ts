@@ -735,6 +735,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
+  EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
     'lineId',
     'itemNo',

@@ -56,6 +56,7 @@ export function assertValidExportDateRange(
     throw new UnprocessableEntityException({
       code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
       message: 'Export range must stay within one fiscal year.',
+      fiscalYearStartMonth: String(fiscalYearStartMonth),
     });
   }
 

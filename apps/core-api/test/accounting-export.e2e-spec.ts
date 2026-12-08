@@ -1269,5 +1269,6 @@ describe('Accounting export (e2e)', () => {
     expect(response.body.message).toBe(
       'Export range must stay within one fiscal year.',
     );
+    expect(response.body.fiscalYearStartMonth).toBe('1');
   });
 });

@@ -21,7 +21,15 @@ describe('accounting-export-period', () => {
       expect.objectContaining({
         response: expect.objectContaining({
           code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+          fiscalYearStartMonth: '1',
         }),
+      }),
+    );
+    expect(() =>
+      assertValidExportDateRange('2026-06-30', '2026-07-01', 7),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({ fiscalYearStartMonth: '7' }),
       }),
     );
   });

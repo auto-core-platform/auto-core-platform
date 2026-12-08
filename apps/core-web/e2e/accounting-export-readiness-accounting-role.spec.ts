@@ -94,14 +94,22 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       if (message.type() === 'error' && !message.text().includes('status of 422')) consoleErrors.push(message.text());
     });
     const requested: string[] = [];
+    // Fiscal year starts in July: the mock answers like the real API for a period over that boundary.
+    const fiscalYear = (iso: string) => Number(iso.slice(0, 4)) - (Number(iso.slice(5, 7)) < 7 ? 1 : 0);
     await mockAccountingSession(page, (route, request) => {
       const url = new URL(request.url());
-      requested.push(`${url.searchParams.get('dateFrom')}..${url.searchParams.get('dateTo')}`);
-      if (url.searchParams.get('dateTo') === '2027-12-31') {
+      const dateFrom = url.searchParams.get('dateFrom') ?? '';
+      const dateTo = url.searchParams.get('dateTo') ?? '';
+      requested.push(`${dateFrom}..${dateTo}`);
+      if (fiscalYear(dateFrom) !== fiscalYear(dateTo)) {
         return route.fulfill({
           status: 422,
           contentType: 'application/json',
-          body: JSON.stringify({ code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR', message: 'Export range must stay within one fiscal year.' }),
+          body: JSON.stringify({
+            code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+            message: 'Export range must stay within one fiscal year.',
+            fiscalYearStartMonth: '7',
+          }),
         });
       }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) });
@@ -111,29 +119,32 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
 
     const from = page.getByLabel('Von', { exact: true });
     const to = page.getByLabel('Bis', { exact: true });
-    await from.fill('01.12.2026');
-    await to.fill('31.12.2026');
+    await from.fill('01.07.2026');
+    await to.fill('31.07.2026');
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
 
-    // Von moves behind Bis: Bis follows to the month end, no reversed request.
-    await from.fill('01.01.2027');
-    await expect(to).toHaveValue('31.01.2027');
+    // Von moves behind Bis: Bis follows to the month end.
+    await from.fill('01.08.2026');
+    await expect(to).toHaveValue('31.08.2026');
+    await testInfo.attach('accounting-export-readiness-bis-follows-month-end-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
 
     // Bis typed before Von: field hint, no request, list stays.
     const before = requested.length;
-    await from.fill('01.12.2026');
-    await to.fill('30.11.2026');
+    await to.fill('31.07.2026');
     await expect(page.getByText('Bis liegt vor Von.')).toBeVisible();
     await expect(to).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    expect(requested.slice(before).filter((range) => range.endsWith('2026-11-30'))).toEqual([]);
+    expect(requested.slice(before).filter((range) => range.endsWith('2026-07-31'))).toEqual([]);
     await testInfo.attach('accounting-export-readiness-bis-before-von-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
 
-    await to.fill('31.12.2027');
-    await expect(page.getByText('Der Zeitraum muss innerhalb eines Geschäftsjahres liegen.')).toBeVisible();
+    await to.fill('31.07.2027');
+    await expect(page.getByText('Der Zeitraum muss innerhalb eines Geschäftsjahres liegen (Beginn: Juli).')).toBeVisible();
     expect(consoleErrors, 'console errors').toEqual([]);
     await testInfo.attach('accounting-export-readiness-cross-fiscal-year-de', {
       body: await page.screenshot(),
