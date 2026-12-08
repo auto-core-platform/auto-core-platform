@@ -43,3 +43,60 @@ describe('scoreBankMatch', () => {
     expect(amountMatch.score).toBeLessThan(ibanMatch.score);
   });
 });
+
+const hasInvoiceReference = (reference: string, number: string): boolean =>
+  scoreBankMatch(
+    {
+      ...transfer,
+      reference_text: reference,
+      availableAmount: new Prisma.Decimal(1),
+    },
+    { ...invoice, number, name: '' },
+    false,
+  ).reasons.some(({ code }) => code === 'INVOICE_NO_IN_REFERENCE');
+
+describe('invoice number recognition', () => {
+  const number = 'RE-2026-0006';
+  it.each([
+    'RE 2026 0006',
+    'RE20260006',
+    'Re.Nr. 2026/0006',
+    're-2026-0006',
+    'Re.Nr. 2026/0006 Service',
+    'Rechnung 2026 0006',
+    '2026-0006',
+    'Rg. 2026-0006',
+    'Zahlung RE2026/0006 danke',
+  ])('recognizes %s', (reference) => {
+    expect(hasInvoiceReference(reference, number)).toBe(true);
+  });
+
+  it.each([
+    'RE-2026-00061',
+    'RE-2026-0060',
+    'RE-2026-006',
+    'RE 12026 0006',
+    'Kaufvertrag VS-2026-0006',
+    'SO-2026-0006',
+    'GS 2026/0006',
+    'Zahlung ohne Nummer',
+    '',
+  ])('does not recognize %s', (reference) => {
+    expect(hasInvoiceReference(reference, number)).toBe(false);
+  });
+
+  it.each([
+    ['2026-0006', 'Zahlung 2026-0006'],
+    ['2026-RE-0006', 'Zahlung 2026-RE-0006'],
+  ])(
+    'always recognizes the exact number %s in %s',
+    (customNumber, reference) => {
+      expect(hasInvoiceReference(reference, customNumber)).toBe(true);
+    },
+  );
+
+  it('keeps exact matching for numbers with a single digit group', () => {
+    expect(hasInvoiceReference('Zahlung A4711 danke', 'A4711')).toBe(true);
+    expect(hasInvoiceReference('Zahlung A47112', 'A4711')).toBe(false);
+  });
+});

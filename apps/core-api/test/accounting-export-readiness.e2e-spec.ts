@@ -447,6 +447,40 @@ describe('Accounting export readiness (e2e)', () => {
     });
   });
 
+  it('RD-01b: reports the fiscal year start from the profile, else the finance settings', async () => {
+    // Raw SQL: the tenant-isolation extension of the shared client needs a request context.
+    const tenantId = tenantA.tenantId;
+    const setProfileMonth = (month: number | null) =>
+      prisma.$executeRaw`UPDATE "legal_entity_accounting_profiles" SET "fiscal_year_start_month" = ${month} WHERE "tenant_id" = ${tenantId} AND "legal_entity_id" = ${deEntityId}`;
+    const [profileBefore] = await prisma.$queryRaw<
+      { fiscal_year_start_month: number | null }[]
+    >`SELECT "fiscal_year_start_month" FROM "legal_entity_accounting_profiles" WHERE "tenant_id" = ${tenantId} AND "legal_entity_id" = ${deEntityId}`;
+    const settingsBefore = await prisma.$queryRaw<
+      { fiscal_year_start_month: number }[]
+    >`SELECT "fiscal_year_start_month" FROM "finance_settings" WHERE "tenant_id" = ${tenantId}`;
+    const updated =
+      await prisma.$executeRaw`UPDATE "finance_settings" SET "fiscal_year_start_month" = 7 WHERE "tenant_id" = ${tenantId}`;
+    if (updated === 0) {
+      await prisma.$executeRaw`INSERT INTO "finance_settings" ("id", "tenant_id", "fiscal_year_start_month", "workshop_order_prefix", "updatedAt") VALUES (gen_random_uuid()::text, ${tenantId}, 7, 'WA-', now())`;
+    }
+    try {
+      await setProfileMonth(4);
+      const fromProfile = await readinessRequest().expect(200);
+      expect(fromProfile.body.fiscalYearStartMonth).toBe(4);
+
+      await setProfileMonth(null);
+      const fromSettings = await readinessRequest().expect(200);
+      expect(fromSettings.body.fiscalYearStartMonth).toBe(7);
+    } finally {
+      await setProfileMonth(profileBefore.fiscal_year_start_month);
+      if (settingsBefore.length > 0) {
+        await prisma.$executeRaw`UPDATE "finance_settings" SET "fiscal_year_start_month" = ${settingsBefore[0].fiscal_year_start_month} WHERE "tenant_id" = ${tenantId}`;
+      } else {
+        await prisma.$executeRaw`DELETE FROM "finance_settings" WHERE "tenant_id" = ${tenantId}`;
+      }
+    }
+  });
+
   it('RD-02: filters by reason and by document type, with a remediable link per document', async () => {
     const byReason = await readinessRequest({
       reason: 'UNSUPPORTED_EXPORT_COUNTRY',

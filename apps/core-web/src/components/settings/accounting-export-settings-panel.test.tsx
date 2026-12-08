@@ -81,6 +81,10 @@ vi.mock('@/api/site-admin', () => ({
   }),
 }))
 
+vi.mock('@/api/useFinance', () => ({
+  useFinanceSettings: () => ({ data: { fiscal_year_start_month: 1 } }),
+}))
+
 vi.mock('@/api/tenant-members', () => ({
   useTenantMembers: () => ({
     data: {
