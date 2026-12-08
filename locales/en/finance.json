@@ -678,7 +678,12 @@
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
+      "toggle": "Instalments ({{count}})",
+      "number": "Instalment {{n}}"
+    }
   },
   "receivables": {
     "title": "Receivables",

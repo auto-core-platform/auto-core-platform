@@ -22,6 +22,18 @@ const CUSTOMER_SELECT = {
   select: { id: true, company_name: true, first_name: true, last_name: true },
 } as const;
 
+/** Receivable whose earliest open instalment, else its due date, lies before today. */
+function overdueWhere(today: string): Prisma.LegacyDocumentWhereInput {
+  const before = { lt: new Date(`${today}T00:00:00.000Z`) };
+  return {
+    remaining_amount: { gt: new Prisma.Decimal(0) },
+    OR: [
+      { instalment_due_date: before },
+      { instalment_due_date: null, due_date: before },
+    ],
+  };
+}
+
 function customerLabel(
   customer: {
     company_name: string | null;
@@ -57,12 +69,7 @@ export class LegacyOpenItemService {
       superseded_by_run_id: null,
       migration_run: { status: MigrationRunStatus.APPLIED },
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
-      ...(filter.overdue
-        ? {
-            due_date: { lt: new Date(`${today}T00:00:00.000Z`) },
-            remaining_amount: { gt: new Prisma.Decimal(0) },
-          }
-        : {}),
+      ...(filter.overdue ? overdueWhere(today) : {}),
     };
   }
 

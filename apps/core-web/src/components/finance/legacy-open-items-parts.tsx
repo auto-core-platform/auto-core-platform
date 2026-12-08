@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { LegacyOpenItem } from '@/api/useLegacyOpenItems'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { InstalmentList, InstalmentOverdueSummary } from './legacy-open-item-instalments'
 
 function useItemLabels() {
   const { t } = useTranslation('finance')
@@ -25,7 +26,10 @@ function useItemLabels() {
           return item.doc_type
       }
     },
-    due: (item: LegacyOpenItem) => (item.due_date ? formatDateShort(item.due_date) : t('legacyOpenItems.dueUnknown')),
+    due: (item: LegacyOpenItem) => {
+      const next = item.next_due_date ?? item.due_date
+      return next ? formatDateShort(next) : t('legacyOpenItems.dueUnknown')
+    },
   }
 }
 
@@ -61,6 +65,8 @@ export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
               <TableCell>
                 <span className='mr-2'>{labels.due(item)}</span>
                 <OverdueBadge item={item} />
+                <InstalmentOverdueSummary item={item} />
+                <InstalmentList item={item} />
               </TableCell>
               <TableCell className='text-right'>{formatCurrency(item.original_amount, item.currency)}</TableCell>
               <TableCell className='text-right font-medium'>
@@ -94,6 +100,8 @@ export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
                 <span>{t('legacyOpenItems.columns.dueDate')}: {labels.due(item)}</span>
                 <OverdueBadge item={item} />
               </p>
+              <InstalmentOverdueSummary item={item} />
+              <InstalmentList item={item} />
             </CardContent>
           </Card>
         </li>

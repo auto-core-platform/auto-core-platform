@@ -40,10 +40,15 @@ function day(offset: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** JSON cells (instalments) carry quotes and need CSV quoting. */
+function quoteCell(value: string): string {
+  return value.includes('"') ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
 /** Raw upload bytes: serializeCsv would prefix negative amounts with an apostrophe. */
 function csv(rows: Record<string, string>[]): Buffer {
   const lines = rows.map((row) =>
-    HEADERS.map((header) => row[header]).join(';'),
+    HEADERS.map((header) => quoteCell(row[header])).join(';'),
   );
   return Buffer.from([HEADERS.join(';'), ...lines].join('\n'), 'utf8');
 }
@@ -263,12 +268,76 @@ describe('Legacy open item import (e2e)', () => {
     const creditLine = exported.text
       .split('\n')
       .find((line: string) => line.includes('OLD-C02'));
-    expect(creditLine?.endsWith(',false')).toBe(true);
+    expect(creditLine?.split(',')[8]).toBe('false');
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
     ).body;
     expect(summary.overdue_count).toBe(1);
+  });
+
+  it('counts an item with a past instalment as overdue in list, filter, totals, CSV and summary', async () => {
+    const instalments = JSON.stringify([
+      { due_date: day(-20), remaining_amount: '300.00' },
+      { due_date: day(10), remaining_amount: '300.00' },
+    ]);
+    await importSnapshot([
+      item({
+        external_id: 'OI200',
+        doc_no: 'RE-A-2001',
+        original_amount: '900.00',
+        remaining_amount: '600.00',
+        due_date: day(10),
+        instalments,
+      }),
+      item({
+        external_id: 'OI201',
+        customer_external_id: 'C002',
+        doc_no: 'RE-A-2002',
+        original_amount: '500.00',
+        remaining_amount: '500.00',
+        due_date: day(-40),
+        instalments: JSON.stringify([
+          { due_date: day(5), remaining_amount: '500.00' },
+        ]),
+      }),
+    ]);
+
+    const overdue = (await get('?overdue=true').expect(200)).body;
+    expect(overdue.total).toBe(1);
+    expect(overdue.totals.remaining_amount).toBe('600.00');
+    expect(overdue.items[0]).toMatchObject({
+      doc_no: 'RE-A-2001',
+      overdue: true,
+      next_due_date: day(10),
+      overdue_instalment_count: 1,
+      overdue_amount: '300.00',
+    });
+    expect(overdue.items[0].instalments).toEqual([
+      { due_date: day(-20), remaining_amount: '300.00', overdue: true },
+      { due_date: day(10), remaining_amount: '300.00', overdue: false },
+    ]);
+
+    const all = (await get('').expect(200)).body;
+    const ahead = all.items.find(
+      (entry: { doc_no: string }) => entry.doc_no === 'RE-A-2002',
+    );
+    expect(ahead.overdue).toBe(false);
+
+    const exported = await get('/export').expect(200);
+    const line = exported.text
+      .split('\n')
+      .find((entry: string) => entry.includes('RE-A-2001'));
+    expect(line?.endsWith(`,true,${day(10)},1/2,300.00`)).toBe(true);
+
+    const summary = (
+      await get(`/customers/${customerIds.C001}/summary`).expect(200)
+    ).body;
+    expect(summary.overdue_count).toBe(1);
+    const other = (
+      await get(`/customers/${customerIds.C002}/summary`).expect(200)
+    ).body;
+    expect(other.overdue_count).toBe(0);
   });
 
   it('replaces the snapshot on a new run and keeps the older one marked superseded', async () => {
