@@ -132,7 +132,7 @@ export class UpdateEmployeeDto {
     nullable: true,
     description:
       'Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) ' +
-      'to this active employee, or null to clear the mechanic assignment.',
+      'to this active mechanic, or null to clear the mechanic assignment.',
   })
   @IsOptional()
   @IsUUID()

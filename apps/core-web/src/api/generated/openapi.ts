@@ -15362,7 +15362,7 @@ export interface components {
             isActive?: boolean;
             /**
              * Format: uuid
-             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active employee, or null to clear the mechanic assignment.
+             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
              */
             reassignOpenOrdersTo?: string | null;
             sortOrder?: number;
@@ -17412,7 +17412,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -17429,7 +17429,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.

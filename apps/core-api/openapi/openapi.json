@@ -51599,7 +51599,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active employee, or null to clear the mechanic assignment."
+            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
           },
           "sortOrder": {
             "type": "number",
@@ -57693,6 +57693,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",
@@ -57757,6 +57758,7 @@
               "vehicle_sale",
               "invoice",
               "credit_note",
+              "legacy_open_item",
               "part",
               "labor_operation",
               "vendor",

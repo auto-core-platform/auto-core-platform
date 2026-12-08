@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
@@ -316,12 +316,13 @@ export class EmployeeService {
               id: dto.reassignOpenOrdersTo,
               tenant_id: tenantId,
               is_active: true,
+              role: EmployeeRole.MECHANIC,
             },
             select: { id: true },
           });
     if (!target) {
       throw new BadRequestException(
-        'reassignOpenOrdersTo must be another active employee.',
+        'reassignOpenOrdersTo must be another active mechanic.',
       );
     }
   }

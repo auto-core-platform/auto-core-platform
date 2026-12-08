@@ -372,6 +372,7 @@
     "startAria": "{{day}} Beginn",
     "endAria": "{{day}} Ende",
     "breakAria": "{{day}} Pausenminuten",
+    "breakHint": "Über 6 h ohne 30 Min. Pause: {{days}}",
     "toast": {
       "updated": "Arbeitszeitmodell aktualisiert",
       "updateFailed": "Arbeitszeitmodell konnte nicht aktualisiert werden",

@@ -605,7 +605,12 @@ describe('EmployeeService', () => {
     });
 
     expect(mockPrisma.employee.findFirst).toHaveBeenNthCalledWith(2, {
-      where: { id: 'emp-2', tenant_id: 'tenant-1', is_active: true },
+      where: {
+        id: 'emp-2',
+        tenant_id: 'tenant-1',
+        is_active: true,
+        role: EmployeeRole.MECHANIC,
+      },
       select: { id: true },
     });
     expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
@@ -661,6 +666,30 @@ describe('EmployeeService', () => {
         reassignOpenOrdersTo: 'emp-9',
       }),
     ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.employee.findFirst).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'emp-9',
+          role: EmployeeRole.MECHANIC,
+        }),
+      }),
+    );
+    expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a service advisor as reassignment target with 400', async () => {
+    // The role filter in the lookup excludes non-mechanics, so no row comes back.
+    mockPrisma.employee.findFirst
+      .mockResolvedValueOnce(baseEmployee)
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      service.update('emp-1', {
+        isActive: false,
+        reassignOpenOrdersTo: 'advisor-1',
+      }),
+    ).rejects.toThrow('another active mechanic');
     expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
   });
 
