@@ -66,6 +66,7 @@ async function mockHr(page: Page, state: MockState) {
   await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
     route.fulfill(json({ current: null, history: [] })),
   )
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => {
     state.from = new URL(route.request().url()).searchParams.get('from') ?? state.from
     return route.fulfill(json(state.cancelled ? [] : [bookingFor(state.from)]))
