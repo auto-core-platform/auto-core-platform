@@ -92,6 +92,7 @@
     "chooseLegalEntity": "Rechtsträger wählen",
     "chooseLegalEntityHint": "Wählen Sie einen Rechtsträger, um die Exportbereitschaft anzuzeigen.",
     "from": "Von",
+    "toBeforeFrom": "Bis liegt vor Von.",
     "to": "Bis",
     "reasonFilter": "Grund",
     "allReasons": "Alle Gründe",

@@ -8,6 +8,7 @@ import {
 } from '@/api/useAccountingExportReadiness'
 import { useLegalEntities } from '@/api/site-admin'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { applyPeriodPatch, isReversedPeriod, type ExportPeriod } from './accounting-export-period'
 
 const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status']
 
@@ -36,7 +37,15 @@ export function useAccountingExportReadinessState() {
   const legalEntityId =
     selectedEntityId || legalEntities.find((entity) => entity.is_active)?.id || legalEntities[0]?.id || ''
 
-  const [period, setPeriod] = useState(() => previousMonthRange(new Date()))
+  const [period, setPeriod] = useState<ExportPeriod>(() => previousMonthRange(new Date()))
+  const periodReversed = isReversedPeriod(period)
+  // A reversed period is never sent: the query keeps the last valid one, so the list stays visible.
+  const [queryPeriod, setQueryPeriod] = useState(period)
+  const changePeriod = (patch: Partial<ExportPeriod>) => {
+    const next = applyPeriodPatch(period, patch)
+    setPeriod(next)
+    if (!isReversedPeriod(next)) setQueryPeriod(next)
+  }
   const [reason, setReason] = useState<AccountingExportBlockerCode | ''>('')
   const [documentKind, setDocumentKind] = useState<AccountingExportDocumentKind | ''>('')
 
@@ -56,8 +65,8 @@ export function useAccountingExportReadinessState() {
   const filters: AccountingExportReadinessParams | null = legalEntityId
       ? {
           legalEntityId,
-          dateFrom: period.dateFrom,
-          dateTo: period.dateTo,
+          dateFrom: queryPeriod.dateFrom,
+          dateTo: queryPeriod.dateTo,
           reason: reason || undefined,
           documentKind: documentKind || undefined,
           search: (queryParams.search ?? '').slice(0, MAX_SEARCH_LENGTH) || undefined,
@@ -74,7 +83,8 @@ export function useAccountingExportReadinessState() {
     legalEntityId,
     setSelectedEntityId,
     period,
-    setPeriod,
+    changePeriod,
+    periodReversed,
     reason,
     setReason,
     documentKind,

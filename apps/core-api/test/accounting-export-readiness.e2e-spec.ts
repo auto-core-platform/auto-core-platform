@@ -657,7 +657,13 @@ describe('Accounting export readiness (e2e)', () => {
       dateFrom: '2026-12-01',
       dateTo: '2027-01-31',
     }).expect(422);
-    expect(crossYear.body.code).toBe('EXPORT_INVALID_RANGE');
+    expect(crossYear.body.code).toBe('EXPORT_RANGE_CROSSES_FISCAL_YEAR');
+
+    const reversed = await readinessRequest({
+      dateFrom: '2026-12-01',
+      dateTo: '2026-11-30',
+    }).expect(422);
+    expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
     await readinessRequest({ reason: 'NOT_A_REASON' }).expect(400);
     await readinessRequest({ limit: 500 }).expect(400);

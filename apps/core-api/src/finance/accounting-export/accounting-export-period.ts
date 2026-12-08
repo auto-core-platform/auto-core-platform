@@ -44,7 +44,7 @@ export function assertValidExportDateRange(
 
   if (from > to) {
     throw new UnprocessableEntityException({
-      code: 'EXPORT_INVALID_RANGE',
+      code: 'EXPORT_RANGE_REVERSED',
       message: 'dateFrom must be less than or equal to dateTo.',
     });
   }
@@ -54,7 +54,7 @@ export function assertValidExportDateRange(
     fiscalYearForDate(to, fiscalYearStartMonth)
   ) {
     throw new UnprocessableEntityException({
-      code: 'EXPORT_INVALID_RANGE',
+      code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
       message: 'Export range must stay within one fiscal year.',
     });
   }

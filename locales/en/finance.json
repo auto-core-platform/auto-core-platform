@@ -92,6 +92,7 @@
     "chooseLegalEntity": "Choose a legal entity",
     "chooseLegalEntityHint": "Choose a legal entity to see its export readiness.",
     "from": "From",
+    "toBeforeFrom": "To is before From.",
     "to": "To",
     "reasonFilter": "Reason",
     "allReasons": "All reasons",

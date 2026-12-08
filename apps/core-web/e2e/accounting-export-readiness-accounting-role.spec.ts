@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page, type Route, type Request } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import { createMockLegalEntity } from './utils/mock-factories';
@@ -21,6 +21,39 @@ const READINESS = {
   meta: { total: 2, page: 1, limit: 25, pageCount: 1 },
 };
 
+async function mockAccountingSession(page: Page, readinessRoute: (route: Route, request: Request) => Promise<void>) {
+  await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        userId: 'user-acct',
+        email: 'acct@example.com',
+        tenantId: 'tenant-1',
+        activeRole: 'ACCOUNTING',
+        activeSiteId: 'site-1',
+        defaultLocale: 'de',
+        preferredLocale: null,
+        customFieldsEnabled: false,
+        memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+      }),
+    }),
+  );
+  await ensureDefaultScopeContextHandshake(page);
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route, request) =>
+    readinessRoute(route, request),
+  );
+}
+
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
     const consoleErrors: string[] = [];
@@ -34,34 +67,7 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
       }
     });
 
-    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          userId: 'user-acct',
-          email: 'acct@example.com',
-          tenantId: 'tenant-1',
-          activeRole: 'ACCOUNTING',
-          activeSiteId: 'site-1',
-          defaultLocale: 'de',
-          preferredLocale: null,
-          customFieldsEnabled: false,
-          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-        }),
-      }),
-    );
-    await ensureDefaultScopeContextHandshake(page);
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-      );
-    }
-    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
+    await mockAccountingSession(page, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) }),
     );
 
@@ -77,6 +83,59 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     expect(consoleErrors, 'console errors').toEqual([]);
 
     await testInfo.attach('accounting-export-readiness-accounting-role-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1292: a Bis before Von marks the field and sends no request; a cross-year period names the fiscal year', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().includes('status of 422')) consoleErrors.push(message.text());
+    });
+    const requested: string[] = [];
+    await mockAccountingSession(page, (route, request) => {
+      const url = new URL(request.url());
+      requested.push(`${url.searchParams.get('dateFrom')}..${url.searchParams.get('dateTo')}`);
+      if (url.searchParams.get('dateTo') === '2027-12-31') {
+        return route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR', message: 'Export range must stay within one fiscal year.' }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(READINESS) });
+    });
+    await page.goto('/finance/accounting-export-readiness');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+
+    const from = page.getByLabel('Von', { exact: true });
+    const to = page.getByLabel('Bis', { exact: true });
+    await from.fill('01.12.2026');
+    await to.fill('31.12.2026');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+
+    // Von moves behind Bis: Bis follows to the month end, no reversed request.
+    await from.fill('01.01.2027');
+    await expect(to).toHaveValue('31.01.2027');
+
+    // Bis typed before Von: field hint, no request, list stays.
+    const before = requested.length;
+    await from.fill('01.12.2026');
+    await to.fill('30.11.2026');
+    await expect(page.getByText('Bis liegt vor Von.')).toBeVisible();
+    await expect(to).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    expect(requested.slice(before).filter((range) => range.endsWith('2026-11-30'))).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-bis-before-von-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await to.fill('31.12.2027');
+    await expect(page.getByText('Der Zeitraum muss innerhalb eines Geschäftsjahres liegen.')).toBeVisible();
+    expect(consoleErrors, 'console errors').toEqual([]);
+    await testInfo.attach('accounting-export-readiness-cross-fiscal-year-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

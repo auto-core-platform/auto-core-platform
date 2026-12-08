@@ -188,11 +188,27 @@ describe('AccountingExportReadinessPage', () => {
     expect(to).toHaveAttribute('type', 'text')
     expect((from as HTMLInputElement).value).toMatch(/^\d{2}\.\d{2}\.\d{4}$/)
 
+    fireEvent.change(from, { target: { value: '01.03.2026' } })
     fireEvent.change(to, { target: { value: '31.03.2026' } })
 
     expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
       expect.objectContaining({ dateTo: '2026-03-31' }),
     )
+  })
+
+  it('flags a Bis before Von and keeps querying the last valid period', () => {
+    mockReadiness({ data: readinessResponse })
+    renderPage()
+    const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
+
+    fireEvent.change(to, { target: { value: '01.01.2000' } })
+
+    expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
+    expect(to).toHaveAttribute('aria-invalid', 'true')
+    expect(asMock(readinessApi.useAccountingExportReadiness)).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ dateTo: '2000-01-01' }),
+    )
+    expect(screen.getByText('RE-2026-0002')).toBeInTheDocument()
   })
 
   it('does not query until a legal entity is available', () => {

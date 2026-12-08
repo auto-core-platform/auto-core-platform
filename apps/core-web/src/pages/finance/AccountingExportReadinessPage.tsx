@@ -58,8 +58,9 @@ export default function AccountingExportReadinessPage() {
           state.setSelectedEntityId(id)
           resetToFirstPage()
         }}
+        periodReversed={state.periodReversed}
         onPeriodChange={(patch) => {
-          state.setPeriod((current) => ({ ...current, ...patch }))
+          state.changePeriod(patch)
           resetToFirstPage()
         }}
         onReasonChange={(next) => {

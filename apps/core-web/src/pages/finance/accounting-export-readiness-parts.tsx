@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { ExportPeriod } from './accounting-export-period'
 import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
@@ -28,7 +29,7 @@ const FILTERABLE_REASON_CODES = (
 
 const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
 
-type Period = { dateFrom: string; dateTo: string }
+type Period = ExportPeriod
 
 /** Select with a leading "all" entry; the empty string stands for "all". */
 function AllOptionSelect<T extends string>({
@@ -77,6 +78,7 @@ export function ReadinessFilters({
   period,
   reason,
   documentKind,
+  periodReversed,
   onEntityChange,
   onPeriodChange,
   onReasonChange,
@@ -87,6 +89,7 @@ export function ReadinessFilters({
   period: Period
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
+  periodReversed: boolean
   onEntityChange: (id: string) => void
   onPeriodChange: (patch: Partial<Period>) => void
   onReasonChange: (reason: AccountingExportBlockerCode | '') => void
@@ -117,7 +120,17 @@ export function ReadinessFilters({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
-        <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
+        <DateField
+          id="readiness-to"
+          value={period.dateTo}
+          minDate={period.dateFrom || undefined}
+          onChange={(next) => onPeriodChange({ dateTo: next })}
+        />
+        {periodReversed ? (
+          <p id="readiness-to-error" role="alert" className="text-sm text-destructive">
+            {t('accountingExportReadiness.toBeforeFrom')}
+          </p>
+        ) : null}
       </div>
       <AllOptionSelect
         id="readiness-reason"

@@ -178,6 +178,8 @@
   "EXPORT_BLOCKED": "Der Export enthält blockierende Belege.",
   "EXPORT_EMPTY_PERIOD": "Für den gewählten Zeitraum liegen keine Buchungszeilen vor.",
   "EXPORT_IDEMPOTENCY_CONFLICT": "Dieser Export wurde bereits mit anderen Daten angefordert. Bitte laden Sie die Seite neu.",
+  "EXPORT_RANGE_CROSSES_FISCAL_YEAR": "Der Zeitraum muss innerhalb eines Geschäftsjahres liegen.",
+  "EXPORT_RANGE_REVERSED": "Bis liegt vor Von.",
   "EXPORT_INVALID_RANGE": "Ungültiger Export-Datumsbereich.",
   "EXPORT_OVERLAP_NOT_ACKNOWLEDGED": "Überlappende Exportläufe erfordern eine Bestätigung.",
   "EXPORT_PERIOD_NOT_CLOSED": "Der Exportzeitraum ist nicht abgeschlossen.",

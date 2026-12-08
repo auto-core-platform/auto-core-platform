@@ -451,7 +451,7 @@ describe('GlobalExceptionFilter', () => {
       UnprocessableEntityException,
     ],
     [
-      'EXPORT_INVALID_RANGE',
+      'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
       422,
       'Export range must stay within one fiscal year.',
       UnprocessableEntityException,

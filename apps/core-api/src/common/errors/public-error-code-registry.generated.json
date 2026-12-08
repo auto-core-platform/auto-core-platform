@@ -782,6 +782,14 @@
       "public": true,
       "params": []
     },
+    "EXPORT_RANGE_CROSSES_FISCAL_YEAR": {
+      "public": true,
+      "params": []
+    },
+    "EXPORT_RANGE_REVERSED": {
+      "public": true,
+      "params": []
+    },
     "EXPORT_RANGE_TOO_LARGE": {
       "public": true,
       "params": []
