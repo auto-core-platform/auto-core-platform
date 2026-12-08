@@ -50,6 +50,8 @@
     "status": "Status",
     "reasons": "Gründe",
     "creditNumber": "Gutschrift-Nr.",
+    "creditCustomer": "Kunde",
+    "creditInvoice": "Rechnung",
     "reason": "Grund",
     "total": "Gesamt",
     "orderNumber": "Bestell-Nr.",
