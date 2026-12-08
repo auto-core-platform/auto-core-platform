@@ -507,7 +507,7 @@ describe('Bank Reconciliation Import (e2e)', () => {
       .set('Authorization', ownerHeaderA)
       .attach(
         'file',
-        Buffer.from('Datum;Betrag\n2026-11-10;50,00'),
+        Buffer.from('Datum;Betrag\nheute;50,00'),
         'export.csv',
       )
       .expect(400)
