@@ -316,6 +316,7 @@
       "notePlaceholder": "Optional note",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
+      "endBeforeStart": "End is before start.",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
       "yearSplit": "Split across {{years}}.",

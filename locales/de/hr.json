@@ -316,6 +316,7 @@
       "notePlaceholder": "Optionale Notiz",
       "employeeFallback": "Mitarbeiter",
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
+      "endBeforeStart": "Ende liegt vor Beginn.",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
       "yearSplit": "Wird auf {{years}} aufgeteilt.",
