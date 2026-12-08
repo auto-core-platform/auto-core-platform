@@ -30,6 +30,7 @@
     "yes": "Yes",
     "no": "No",
     "minSuffix": "{{count}} min",
+    "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
     "deletePermanently": "Delete permanently",
@@ -45,10 +46,10 @@
       "role": "Role",
       "motherLanguage": "Mother Language",
       "active": "Active",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "hireDate": "Hire date",
       "leaveMin": "Leave (min)",
-      "remainingMin": "Remaining (min)",
+      "remainingMin": "Remaining",
       "login": "Login"
     },
     "createDialog": {
@@ -57,7 +58,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
@@ -78,42 +79,37 @@
       "saveAllowance": "Save allowance",
       "carryover": "Carryover this year (min)",
       "carryoverAria": "Carryover this year",
-      "saveLeaveBalance": "Save leave balance"
+      "saveLeaveBalance": "Save leave balance",
+      "saveMaster": "Save",
+      "resetMaster": "Discard"
     },
     "validation": {
       "nameRequired": "Employee name is required",
-      "sortOrderNonNegative": "Sort order must be a non-negative integer",
+      "sortOrderNonNegative": "Planner order must be a non-negative integer",
       "leaveMinutesNonNegative": "Leave minutes must be a non-negative integer",
       "leaveDaysNonNegative": "Leave days must be a non-negative number",
       "carryoverNonNegative": "Carryover minutes must be a non-negative integer"
     },
     "toast": {
       "updated": "Employee updated",
-      "roleUpdated": "Employee role updated",
-      "languageUpdated": "Employee language updated",
       "activated": "Employee activated",
       "undo": "Undo",
       "deactivated": "Employee deactivated",
-      "sortOrderUpdated": "Employee sort order updated",
-      "hireDateUpdated": "Employee hire date updated",
       "leaveAllowanceUpdated": "Employee leave allowance updated",
       "created": "Employee created",
       "deleted": "Employee deleted",
       "carryoverUpdated": "Leave carryover updated",
       "createFailed": "Failed to create employee",
       "updateNameFailed": "Failed to update employee name",
-      "updateRoleFailed": "Failed to update employee role",
-      "updateLanguageFailed": "Failed to update employee language",
       "updateStatusFailed": "Failed to update employee status",
-      "updateSortOrderFailed": "Failed to update employee sort order",
-      "updateHireDateFailed": "Failed to update employee hire date",
       "updateLeaveAllowanceFailed": "Failed to update employee leave allowance",
       "deleteFailed": "Failed to delete employee",
       "deleteBlocked": "Employee has linked records and stays deactivated",
       "updateCarryoverFailed": "Failed to update leave carryover",
       "accountLinked": "User account linked",
       "accountUnlinked": "User account removed",
-      "accountUpdateFailed": "Could not save the user account"
+      "accountUpdateFailed": "Could not save the user account",
+      "updateFailed": "Employee could not be saved"
     },
     "account": {
       "label": "User account",
@@ -335,7 +331,8 @@
       "employee": "Employee",
       "bookedLeave": "Booked leave",
       "bookFor": "Book leave for {{name}} on {{date}}",
-      "cellAria": "{{name}}, {{date}}, status {{status}}"
+      "cellAria": "{{name}}, {{date}}, status {{status}}",
+      "weekdays": {"0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun"}
     }
   },
   "mechanicAway": {
