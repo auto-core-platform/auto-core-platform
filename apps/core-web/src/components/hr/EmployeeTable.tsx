@@ -722,7 +722,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
             <AlertDialogAction
               className={buttonVariants({ variant: 'destructive' })}
               onClick={() => {
-                if (deleteTarget) void handleDelete(deleteTarget.id)
+                if (deleteTarget) void handleDelete(deleteTarget.id, deleteTarget.isActive)
                 setDeleteOpen(false)
               }}
             >

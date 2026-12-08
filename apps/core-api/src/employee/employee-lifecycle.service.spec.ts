@@ -54,22 +54,31 @@ describe('EmployeeLifecycleService', () => {
   it('throws NotFoundException if employee does not exist', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue(null);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toThrow(
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_NOT_FOUND' },
+    });
   });
 
   it('throws ConflictException if employee has linked workshop orders', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue({
       id: 'emp-1',
+      name: 'Lukas Hofer',
       is_active: true,
     });
-    mockPrisma.workshopOrder.count.mockResolvedValue(2);
+    mockPrisma.workshopOrder.count.mockResolvedValue(4);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toThrow(
-      new ConflictException(
-        'Cannot delete employee with 2 linked workshop orders',
-      ),
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: {
+        code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+        employeeName: 'Lukas Hofer',
+        count: '4',
+      },
+    });
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 
@@ -105,9 +114,9 @@ describe('EmployeeLifecycleService', () => {
     mockPrisma.leaveRequest.count.mockResolvedValue(0);
     mockPrisma.employeeLeaveBalance.count.mockResolvedValue(0);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toThrow(
-      new ConflictException('Cannot delete employee with linked work records'),
-    );
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_HAS_WORK_RECORDS', count: '1' },
+    });
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -125,11 +134,9 @@ describe('EmployeeLifecycleService', () => {
     mockPrisma.leaveRequest.count.mockResolvedValue(0);
     mockPrisma.employeeLeaveBalance.count.mockResolvedValue(0);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toThrow(
-      new ConflictException(
-        'Cannot delete employee with attendance, leave, balance, or inspector evidence records',
-      ),
-    );
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_HAS_HR_RECORDS', count: '1' },
+    });
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -176,10 +183,8 @@ describe('EmployeeLifecycleService', () => {
     );
     mockPrisma.employee.deleteMany.mockRejectedValue(p2003);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toThrow(
-      new ConflictException(
-        'Cannot delete employee because linked records were created concurrently',
-      ),
-    );
+    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_HAS_LINKED_RECORDS' },
+    });
   });
 });

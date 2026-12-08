@@ -104,6 +104,7 @@
       "updateLeaveAllowanceFailed": "Failed to update employee leave allowance",
       "deleteFailed": "Failed to delete employee",
       "deleteBlocked": "Employee has linked records and stays deactivated",
+      "deactivate": "Deactivate",
       "updateCarryoverFailed": "Failed to update leave carryover",
       "accountLinked": "User account linked",
       "accountUnlinked": "User account removed",
