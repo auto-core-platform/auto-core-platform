@@ -161,7 +161,8 @@
     "list": {
       "title": "Gutschriften",
       "subtitle": "Kaufmännische Korrekturen und Storno-Belege für abgeschlossene Rechnungen",
-      "openSalesInvoices": "Verkaufsrechnungen öffnen"
+      "openSalesInvoices": "Verkaufsrechnungen öffnen",
+      "create": "Gutschrift anlegen"
     },
     "detail": {
       "loading": "Gutschrift wird geladen…",
@@ -224,7 +225,16 @@
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
       "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
     },
-    "quantityInputAria": "Gutschriftenmenge für {{description}}"
+    "quantityInputAria": "Gutschriftenmenge für {{description}}",
+    "picker": {
+      "title": "Rechnung wählen",
+      "searchPlaceholder": "Nummer oder Kunde suchen",
+      "searchLabel": "Rechnungen suchen",
+      "empty": "Keine passende Rechnung gefunden",
+      "error": "Rechnungen konnten nicht geladen werden",
+      "fullyCredited": "Vollständig gutgeschrieben",
+      "loadFailed": "Rechnung konnte nicht geladen werden"
+    }
   },
   "settlement": {
     "title": "Abrechnung",

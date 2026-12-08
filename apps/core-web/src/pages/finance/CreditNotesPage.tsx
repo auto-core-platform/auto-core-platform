@@ -7,13 +7,17 @@ import { creditNoteDetailQueryOptions } from '@/api/useCreditNotes'
 import { useCreditNoteListState } from '@/api/credit-note-list'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useAccess } from '@/access/use-access'
-import { createCreditNotePrintAction, creditNoteToActionRecord } from '@/features/actions/credit-note-row-actions'
+import { createCreditNoteListActions, createCreditNotePrintAction, creditNoteToActionRecord } from '@/features/actions/credit-note-row-actions'
 import { toDataTableContextActions } from '@/features/actions/entity-action'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 import { canReadCreditNotes } from '@/lib/credit-note-quantity'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { Button } from '@/components/ui/button'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { CreditNoteInvoicePickerDialog } from '@/components/finance/credit-note-invoice-picker-dialog'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -43,6 +47,8 @@ export default function CreditNotesPage() {
   const data = list.notes
   const access = useAccess()
   const pdf = usePdfDownload()
+  const listActions = useMemo(() => createCreditNoteListActions(t), [t])
+  const { open: isCreateOpen, onOpenChange: setCreateOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteCreate)
   const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
   const records = useMemo(() => data.map((note) => creditNoteToActionRecord(note, access)), [data, access])
   const runContext = { t, generateAndDownload: pdf.download }
@@ -108,10 +114,25 @@ export default function CreditNotesPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('creditNotes.list.title')}</h1>
         </div>
-        <Button variant="outline" asChild>
-          <Link to={APP_ROUTE_PATHS.salesInvoices}>{t('creditNotes.list.openSalesInvoices')}</Link>
-        </Button>
+        <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
+          <Button variant="outline" asChild>
+            <Link to={APP_ROUTE_PATHS.salesInvoices}>{t('creditNotes.list.openSalesInvoices')}</Link>
+          </Button>
+          <RegistryActionButton
+            action={listActions.create}
+            record={{}}
+            runContext={{ onOpenCreate: () => setCreateOpen(true) }}
+            access={access}
+            variant="default"
+          />
+        </div>
       </div>
+
+      <CreditNoteInvoicePickerDialog
+        open={isCreateOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(id) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', id))}
+      />
 
       <DataTable
         columns={columns}
