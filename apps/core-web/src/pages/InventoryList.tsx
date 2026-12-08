@@ -6,21 +6,20 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { ColumnFiltersState } from '@tanstack/react-table'
-import { inventoryItemDetailQueryOptions } from '@/api/inventory'
 import { useInventoryListState } from '@/api/inventory-list'
 import { useLocations } from '@/api/locations'
 import type { InventoryItem } from '@/api/types'
 import { AddItemDialog } from '@/components/AddItemDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { BulkPriceDialog, InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
+import { useInventoryRowMove } from '@/components/inventory/useInventoryRowMove'
 import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryPriceOperationsPanel'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
-import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
@@ -33,6 +32,30 @@ import {
     InventoryStatusCell,
 } from './inventory-list-cells'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
+
+function WarehouseFilter({ value, onChange }: { value: string | undefined; onChange: (value: string) => void }) {
+    const { t } = useTranslation('inventory')
+    const { data: locations } = useLocations()
+    const warehouseLocations = React.useMemo(
+        () => (locations ?? []).filter((location) => location.type === 'warehouse'),
+        [locations],
+    )
+    return (
+        <Select value={value ?? '_all'} onValueChange={onChange}>
+            <SelectTrigger className="h-8 w-[260px]" aria-label={t('partsList.locationAria')}>
+                <SelectValue placeholder={t('partsList.allLocations')} />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="_all">{t('partsList.allLocations')}</SelectItem>
+                {warehouseLocations.map((location) => (
+                    <SelectItem key={location.id} value={location.id}>
+                        {location.name}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    )
+}
 
 export default function InventoryList() {
     const { t } = useTranslation('inventory')
@@ -54,12 +77,7 @@ export default function InventoryList() {
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
-    const { data: locations } = useLocations()
-
-    const warehouseLocations = React.useMemo(
-        () => (locations ?? []).filter((location) => location.type === 'warehouse'),
-        [locations],
-    )
+    const rowMove = useInventoryRowMove({ navigate, queryClient, access })
 
     const locationFilterValue = columnFilters.find((filter) => filter.id === 'location')?.value as
         | string
@@ -156,20 +174,10 @@ export default function InventoryList() {
                 />
             ) : null}
 
+            {rowMove.dialog}
+
             <div className="mb-4 flex items-center gap-2">
-                <Select value={locationFilterValue ?? '_all'} onValueChange={handleLocationFilter}>
-                    <SelectTrigger className="h-8 w-[260px]" aria-label={t('partsList.locationAria')}>
-                        <SelectValue placeholder={t('partsList.allLocations')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="_all">{t('partsList.allLocations')}</SelectItem>
-                        {warehouseLocations.map((location) => (
-                            <SelectItem key={location.id} value={location.id}>
-                                {location.name}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <WarehouseFilter value={locationFilterValue} onChange={handleLocationFilter} />
             </div>
 
             <DataTable
@@ -187,16 +195,7 @@ export default function InventoryList() {
                 bulkActions={(selected, { clearSelection, selectOnly }) => (
                     <InventoryBulkActions items={selected} clearSelection={clearSelection} selectOnly={selectOnly} />
                 )}
-                rowBehaviour={{
-                  onRowClick: (item) =>
-                    navigate(`/inventory/${item.id}/ledger?sku=${encodeURIComponent(item.sku)}`, {
-                      state: { item },
-                    }),
-                  onRowPrefetch: (item) => {
-                    if (!canOpenBackOfficeDetail(access)) return
-                    scheduleDetailPrefetch(queryClient, inventoryItemDetailQueryOptions(item.id))
-                  },
-                }}
+                rowBehaviour={rowMove.rowBehaviour}
                 {...tableState}
             />
         </>

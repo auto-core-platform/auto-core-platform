@@ -8,6 +8,7 @@ import { useInventoryHistory, useInventoryItem, useInventoryItemBySku } from '@/
 import { useAccess } from '@/access/use-access'
 import { AdjustInventoryStockDialog } from '@/components/inventory/AdjustInventoryStockDialog'
 import { EditInventoryItemDialog } from '@/components/inventory/EditInventoryItemDialog'
+import { MoveInventoryStockDialog } from '@/components/inventory/MoveInventoryStockDialog'
 import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInventoryStockDialog'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
@@ -25,24 +26,30 @@ type LedgerItem = NonNullable<ReturnType<typeof useInventoryItem>['data']> | Non
 
 function InventoryLedgerHeaderActions({
   canManage,
+  canMove,
   item,
   detailReady,
   onReceive,
   onAdjust,
+  onMove,
   onEdit,
 }: {
   canManage: boolean
+  canMove: boolean
   item: LedgerItem | null
   detailReady: boolean
   onReceive: () => void
   onAdjust: () => void
+  onMove: () => void
   onEdit: () => void
 }) {
   const { t } = useTranslation('inventory')
-  if (!canManage || !item) return null
+  if ((!canManage && !canMove) || !item) return null
 
   return (
-    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+    <div className="grid grid-flow-col auto-cols-fr gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+      {canManage ? (
+        <>
       <Button
         variant="outline"
         size="sm"
@@ -61,6 +68,20 @@ function InventoryLedgerHeaderActions({
       >
         {t('actions.adjust')}
       </Button>
+        </>
+      ) : null}
+      {canMove ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-sm:min-h-11 max-sm:px-2"
+          data-action-id={ENTITY_ACTION_IDS.inventoryItemMove}
+          onClick={onMove}
+        >
+          {t('moveStock.action')}
+        </Button>
+      ) : null}
+      {canManage ? (
       <Button
         size="sm"
         className="max-sm:min-h-11 max-sm:px-2"
@@ -70,6 +91,7 @@ function InventoryLedgerHeaderActions({
       >
         {t('actions.edit')}
       </Button>
+      ) : null}
     </div>
   )
 }
@@ -198,6 +220,8 @@ export default function InventoryLedgerPage() {
   const { itemId = '' } = useParams<{ itemId: string }>()
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
+  const canMove = canMoveStock(access)
+  const [moveOpen, setMoveOpen] = React.useState(false)
   const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
@@ -223,15 +247,17 @@ export default function InventoryLedgerPage() {
         </Button>
         <InventoryLedgerHeaderActions
           canManage={canManage}
+          canMove={canMove}
           item={item}
           detailReady={Boolean(detailItem)}
           onReceive={() => setReceiveOpen(true)}
           onAdjust={() => setAdjustOpen(true)}
+          onMove={() => setMoveOpen(true)}
           onEdit={() => setEditOpen(true)}
         />
       </motion.div>
 
-      {item ? <InventoryStockByLocationCard item={item} canMove={canMoveStock(access)} /> : null}
+      {item ? <InventoryStockByLocationCard item={item} canMove={canMove} /> : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
         <div className="lg:col-span-2">
@@ -255,6 +281,10 @@ export default function InventoryLedgerPage() {
           </motion.div>
         </div>
       </div>
+
+      {item && canMove && moveOpen ? (
+        <MoveInventoryStockDialog item={item} open onOpenChange={setMoveOpen} onDone={() => setMoveOpen(false)} />
+      ) : null}
 
       <InventoryLedgerDialogs
         itemId={itemId}

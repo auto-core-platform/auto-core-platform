@@ -1,0 +1,91 @@
+import { test, expect, type Page } from '@playwright/test';
+import { AutoCorePage } from './pom/AutoCorePage';
+import { DE_INVENTORY } from './helpers/de-inventory';
+import { mockCursorList } from './utils/cursor-list-mock';
+import { createMockInventoryItem } from './utils/mock-factories';
+import { pageOverflow } from './utils/phone-layout';
+import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
+import { trackErrors } from './utils/track-errors';
+
+const move = DE_INVENTORY.moveStock;
+const ITEM_ID = 'item-0001';
+const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter' });
+
+async function mockBackend(page: Page, role: string, moveBodies: unknown[]) {
+  await page.addInitScript((activeRole) => window.localStorage.setItem('e2e-active-role', activeRole), role);
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+    route.fulfill({ json: { user: { id: 'u1', email: 'user@example.invalid' }, tenant: { id: 't1', name: 'Demo' }, activeRole: role } }),
+  );
+  await mockInventoryPageChrome(page);
+  await mockCursorList(page, { path: '/api/inventory', rows: [item] });
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    route.fulfill({
+      json: [
+        { id: 'bin-a', name: 'Fach 01', code: 'A01', type: 'bin' },
+        { id: 'bin-b', name: 'Fach 02', code: 'A02', type: 'bin' },
+      ],
+    }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/move`), async (route) => {
+    moveBodies.push(route.request().postDataJSON());
+    await route.fulfill({ status: 201, json: { movementGroupId: 'g1', quantity: '1' } });
+  });
+}
+
+async function fillAndSubmit(page: Page) {
+  const dialog = page.getByRole('dialog', { name: move.title });
+  await expect(dialog).toBeVisible();
+  await page.getByRole('combobox', { name: move.from }).click();
+  await page.getByRole('option', { name: 'Fach 01' }).click();
+  await page.getByRole('combobox', { name: move.to }).click();
+  await page.getByRole('option', { name: 'Fach 02' }).click();
+  await dialog.getByLabel(move.quantity).fill('1');
+  await dialog.getByRole('button', { name: move.submit }).click();
+  await expect(page.getByText(move.success)).toBeVisible();
+  await expect(dialog).toBeHidden();
+}
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
+  test.describe(`Umlagern entry points at ${viewport.name}px`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test('WHEN sales opens the detail THEN Umlagern is offered and posts the move', async ({ page }, testInfo) => {
+      const bodies: unknown[] = [];
+      const errors = trackErrors(page);
+      await mockBackend(page, 'SALES', bodies);
+      await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
+
+      const button = page.getByRole('button', { name: move.action, exact: true }).first();
+      await expect(button).toBeVisible();
+      expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 28);
+      await expect(page.getByRole('button', { name: DE_INVENTORY.actions.edit })).toHaveCount(0);
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach(`umlagern-detail-sales-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      await button.click();
+      await fillAndSubmit(page);
+      expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 1, setAsDefault: false }]);
+      expect(errors).toEqual([]);
+      await testInfo.attach(`umlagern-detail-posted-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN a row menu is opened without a checkbox THEN Umlagern runs for that row', async ({ page }, testInfo) => {
+      const bodies: unknown[] = [];
+      await mockBackend(page, 'SALES', bodies);
+      await page.goto('/inventory');
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
+
+      await page.getByRole('button', { name: /Aktionen für OF-1007-MAH/ }).first().click();
+      await testInfo.attach(`umlagern-row-menu-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.getByRole('menuitem', { name: move.action }).click();
+      await fillAndSubmit(page);
+      expect(bodies).toHaveLength(1);
+    });
+  });
+}
