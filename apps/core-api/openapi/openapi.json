@@ -36103,11 +36103,13 @@
           },
           "ignored_by": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Email of the user who ignored the credit."
           },
           "ignored_at": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "When the credit was ignored (ISO timestamp)."
           }
         },
         "required": [

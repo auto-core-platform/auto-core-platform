@@ -127,10 +127,18 @@ export class BankTransactionItemDto {
   })
   ignored_reason!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Email of the user who ignored the credit.',
+  })
   ignored_by!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the credit was ignored (ISO timestamp).',
+  })
   ignored_at!: string | null;
 }
 

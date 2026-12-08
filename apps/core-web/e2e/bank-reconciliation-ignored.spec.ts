@@ -75,7 +75,11 @@ test.describe('Bank reconciliation ignored tab (AUT-1321)', () => {
       contentType: 'image/png',
     })
 
-    await page.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits }).click()
+    const debitsToggle = page.getByRole('button', { name: deFinance.bankReconciliation.ignored.debits })
+    await debitsToggle.click()
+    await expect(debitsToggle).toHaveAttribute('aria-pressed', 'true')
+    // Let the colour transition finish so the active toggle is readable in the screenshot.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)))
     await expect(page.getByTestId('bank-debit-note')).toHaveText(deFinance.bankReconciliation.ignored.debitNote)
     await expect(page.getByText('Strom Dezember').first()).toBeVisible()
     await testInfo.attach('ignored-debit-separate-view-de-375', {

@@ -10886,7 +10886,9 @@ export interface components {
             createdAt: string;
             /** @description Reason given when a credit was manually ignored. */
             ignored_reason: string | null;
+            /** @description Email of the user who ignored the credit. */
             ignored_by: string | null;
+            /** @description When the credit was ignored (ISO timestamp). */
             ignored_at: string | null;
         };
         ListBankTransactionsResponseDto: {
