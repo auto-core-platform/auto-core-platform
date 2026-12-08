@@ -10,6 +10,11 @@ import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  findSkuConflict,
+  isUniqueViolation,
+  skuTakenError,
+} from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -483,19 +488,28 @@ export class InventoryService {
       }
     }
 
-    const catalogItem = await this.prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: data.sku,
-        name: data.name,
-        cost_price: data.cost_price,
-        retail_price: data.retail_price,
-        unit: data.unit || 'pcs',
-        brand_id: data.brandId,
-        revenue_group_id: data.revenue_group_id,
-      },
-    });
+    const sku = data.sku.trim();
+    if (await findSkuConflict(this.prisma, tenantId, sku)) {
+      throw skuTakenError(sku);
+    }
 
-    return toCatalogItemResponseDto(catalogItem);
+    try {
+      const catalogItem = await this.prisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku,
+          name: data.name,
+          cost_price: data.cost_price,
+          retail_price: data.retail_price,
+          unit: data.unit || 'pcs',
+          brand_id: data.brandId,
+          revenue_group_id: data.revenue_group_id,
+        },
+      });
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
+      if (isUniqueViolation(error)) throw skuTakenError(sku);
+      throw error;
+    }
   }
 }

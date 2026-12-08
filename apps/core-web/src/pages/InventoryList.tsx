@@ -100,7 +100,7 @@ export default function InventoryList() {
             accessorKey: 'name',
             meta: { label: t('partsList.columns.description'), mobile: 'subtitle' },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.description')} />,
-            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={pending.dismiss} />,
+            cell: ({ row }) => <InventoryDescriptionCell item={row.original} onDismiss={pending.dismiss} onEdit={pending.edit} />,
         },
         {
             accessorKey: 'warehouse_location',
@@ -133,7 +133,7 @@ export default function InventoryList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('partsList.title')}</h1>
                 </div>
-                <AddItemDialog onCreate={pending.submit} />
+                <AddItemDialog onCreate={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
             </div>
 
             <InventoryPriceOperationsPanel
