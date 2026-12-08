@@ -182,7 +182,7 @@ function mtimeMsOrZero(file) {
 
 function apiBuildIsStale() {
   const builtAtMs = Math.max(
-    mtimeMsOrZero(path.join(apiRoot, 'tsconfig.build.tsbuildinfo')),
+    mtimeMsOrZero(apiMainJs),
     readStateJson('api-build.json')?.startedAtMs ?? 0,
   )
   const sourcesNewestMs = Math.max(

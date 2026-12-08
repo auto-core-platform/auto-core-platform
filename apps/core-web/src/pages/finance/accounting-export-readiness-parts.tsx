@@ -1,4 +1,5 @@
 import { getErrorMessage } from '@/lib/error-utils'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type {
   AccountingExportBlockerCode,
@@ -11,6 +12,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
@@ -20,6 +22,7 @@ const FILTERABLE_REASON_CODES = (
     'LEGACY_DOCUMENT_UNSUPPORTED',
     'UNSUPPORTED_EXPORT_TAX_MODE',
     'UNSUPPORTED_EXPORT_COUNTRY',
+    'EXPORT_PROFILE_COUNTRY_MISMATCH',
     'ACCOUNTING_MAPPING_INCOMPLETE',
     'MISSING_OWNERSHIP_EVIDENCE',
     'CANCELLED_DOCUMENT',
@@ -234,13 +237,33 @@ export function ReasonChips({
   )
 }
 
+function ProfileCountryMismatchNotice() {
+  const { t } = useTranslation('finance')
+  return (
+    <Alert className="mb-6">
+      <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>{t('accountingExportReadiness.profileCountryMismatch')}</span>
+        <Link
+          className="inline-flex min-h-11 items-center font-medium underline"
+          to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}
+        >
+          {t('accountingExportReadiness.profileCountryMismatchLink')}
+        </Link>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function ReadinessNotices({ response }: { response: AccountingExportReadinessResponse | undefined }) {
   const { t } = useTranslation('finance')
-  const blockers = response?.tenantWideBlockers ?? []
+  const allBlockers = response?.tenantWideBlockers ?? []
+  const hasProfileMismatch = allBlockers.some((blocker) => blocker.code === 'EXPORT_PROFILE_COUNTRY_MISMATCH')
+  const blockers = allBlockers.filter((blocker) => blocker.code !== 'EXPORT_PROFILE_COUNTRY_MISMATCH')
 
   return (
     <>
-      {response && !response.exportProfile.canGenerate ? (
+      {hasProfileMismatch ? <ProfileCountryMismatchNotice /> : null}
+      {response && !response.exportProfile.canGenerate && !hasProfileMismatch ? (
         <Alert className="mb-6">
           <AlertDescription>
             {response.exportProfile.configured
