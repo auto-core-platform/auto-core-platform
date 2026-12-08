@@ -272,4 +272,38 @@ describe('AccountingExportSettingsPanel', () => {
     expect(warning).toBeInTheDocument()
     expect(warning.textContent).not.toContain('DATEV')
   })
+
+  it('AUT-1298: prefills entity and period from the URL, starts the preview and links back', async () => {
+    previewMutateAsync.mockResolvedValue(previewResult)
+    render(
+      <MemoryRouter
+        initialEntries={['/?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31&preview=1']}
+      >
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(deSettings.accountingExport.preview.title)).toBeInTheDocument()
+    expect(previewMutateAsync).toHaveBeenCalledWith({
+      legalEntityId: 'legal-entity-1',
+      dateFrom: '2026-01-01',
+      dateTo: '2026-01-31',
+    })
+    expect(screen.getByRole('link', { name: deSettings.accountingExport.actions.backToReadiness })).toHaveAttribute(
+      'href',
+      '/finance/accounting-export-readiness?legalEntityId=legal-entity-1&dateFrom=2026-01-01&dateTo=2026-01-31',
+    )
+  })
+
+  it('AUT-1298: ignores malformed dates and does not preview without a period', async () => {
+    previewMutateAsync.mockClear()
+    render(
+      <MemoryRouter initialEntries={['/?dateFrom=garbage&preview=1']}>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByLabelText(deSettings.accountingExport.filters.dateFrom)).toHaveValue('')
+    expect(previewMutateAsync).not.toHaveBeenCalled()
+  })
 })
