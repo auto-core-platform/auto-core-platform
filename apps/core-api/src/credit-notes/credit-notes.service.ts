@@ -50,6 +50,7 @@ import {
 import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
 import { parseCreditQuantity } from './credit-note-quantity.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
+import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
   buildCreditNoteLineSnapshot,
@@ -111,6 +112,7 @@ export class CreditNotesService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly creditNotePdfService: CreditNotePdfService,
   ) {}
 
   async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
@@ -659,6 +661,10 @@ export class CreditNotesService {
       },
     );
 
+    await this.creditNotePdfService.requestGenerationAfterFinalize(
+      finalized.id,
+    );
+
     const invoice = await this.loadOriginalInvoice(
       tenantId,
       finalized.original_invoice_id,
@@ -667,8 +673,9 @@ export class CreditNotesService {
       tenantId,
       finalized.original_invoice_id,
     );
+    const refreshed = await this.loadCreditNote(tenantId, finalized.id);
     return this.serializeCreditNote(
-      finalized,
+      refreshed,
       this.tryV2Snapshot(invoice),
       priorCredits,
       timeZone,

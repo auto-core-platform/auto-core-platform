@@ -304,6 +304,46 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(mockPostPdfDownload).not.toHaveBeenCalled()
   })
 
+  it('tells SALES that PDF generation failed instead of pointing to accounting', () => {
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0001',
+        pdfGeneratedAt: null,
+        pdfGenerationError: 'render boom',
+      }),
+    )
+
+    expect(
+      screen.getByText(deFinance.creditNotes.detail.pdfFailedReadOnlyHint),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(deFinance.creditNotes.detail.pdfFailedHint),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(deFinance.creditNotes.detail.pdfNotGeneratedHint),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers an admin the retry hint next to Print when PDF generation failed', () => {
+    mockActiveRole = 'OWNER'
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0001',
+        pdfGeneratedAt: null,
+        pdfGenerationError: 'render boom',
+      }),
+    )
+
+    expect(
+      screen.getByText(deFinance.creditNotes.detail.pdfFailedHint),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: deFinance.actions.print }),
+    ).toBeInTheDocument()
+  })
+
   it('shows no write actions and omits the read-only draft hint on a draft', () => {
     renderPage(makeCreditNote({ status: 'DRAFT' }))
 
