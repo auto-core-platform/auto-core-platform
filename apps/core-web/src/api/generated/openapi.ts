@@ -10758,6 +10758,8 @@ export interface components {
             /** @description Whether the lock date covers the period end. Exports require a closed period. */
             periodClosed: boolean;
             lockDate: string | null;
+            /** @description First month (1-12) of the legal entity fiscal year; drives period quick picks. */
+            fiscalYearStartMonth: number;
             exportProfile: components["schemas"]["AccountingExportReadinessProfileDto"];
             summary: components["schemas"]["AccountingExportReadinessSummaryDto"];
             /** @description Blockers that apply to every export in the period but do not belong to a listed document, such as documents without a legal entity or site. */
@@ -18925,7 +18927,9 @@ export interface operations {
     };
     InventoryController_getHistory: {
         parameters: {
-            query?: never;
+            query?: {
+                movement?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -27219,6 +27223,7 @@ export interface operations {
             query?: {
                 originalInvoiceId?: string;
                 search?: string;
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -27252,6 +27257,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Cursor mode only: `createdAt` (default) or `date`. */
                 sortField?: "createdAt" | "date";
+                status?: "DRAFT" | "FINALIZED" | "VOID";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

@@ -84,6 +84,16 @@ function watchForErrors(page: Page) {
   return problems;
 }
 
+function invoiceDay(date: string): string {
+  return date.slice(0, 10);
+}
+
+function dayBefore(date: string): string {
+  const d = new Date(`${invoiceDay(date)}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 test.describe('Credit notes UI', () => {
   test('AUT-705 opens the existing credit-note form from the current invoice', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
@@ -140,6 +150,67 @@ test.describe('Credit notes UI', () => {
 
     await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toBeVisible();
     await testInfo.attach('credit-note-draft-future-date-hint-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1337 dialog: a credit date before the invoice date shows a field hint and blocks Create', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dialog = page.getByRole('dialog');
+    const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
+    await expect(dateInput).toHaveAttribute('min', invoiceDay(finalizedInvoice.date));
+    await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Date before invoice');
+    await dateInput.fill(dayBefore(finalizedInvoice.date));
+
+    await expect(dialog.getByRole('alert')).toContainText('Datum liegt vor dem Rechnungsdatum');
+    await expect(dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeDisabled();
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-before-invoice-date-hint-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1337 draft: a credit date before the invoice date shows a field hint and does not autosave', async ({
+    page,
+  }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    let patchCount = 0;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') patchCount += 1;
+      return route.fulfill({ json: draft });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const dateInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.date);
+    await expect(dateInput).toHaveAttribute('min', invoiceDay(finalizedInvoice.date));
+    await dateInput.fill(dayBefore(finalizedInvoice.date));
+
+    await expect(page.getByRole('alert').filter({ hasText: 'Datum liegt vor dem Rechnungsdatum' })).toBeVisible();
+    // Editing another field must not send the invalid date either.
+    const reasonInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
+    await reasonInput.fill('Changed reason after invalid date');
+    await expect(reasonInput).toHaveValue('Changed reason after invalid date');
+    await page.waitForTimeout(1200);
+    expect(patchCount).toBe(0);
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-draft-before-invoice-date-hint-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -636,6 +707,56 @@ test.describe('Credit notes UI', () => {
       page.getByText(DE_FINANCE.creditNotes.detail.finalizedHint),
     ).toHaveCount(0);
   });
+
+  for (const scenario of [
+    { name: 'ready', role: 'SALES', pdfGeneratedAt: '2026-09-21T10:00:00.000Z', pdfGenerationError: null },
+    { name: 'failed', role: 'SALES', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+    { name: 'failed-admin', role: 'OWNER', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+  ]) {
+    test(`AUT-1351 ${scenario.role} opens a finalized credit note with PDF ${scenario.name}`, async ({ page }, testInfo) => {
+      await page.addInitScript((role) => {
+        window.localStorage.setItem('e2e-active-role', role);
+      }, scenario.role);
+      await mockShellApis(page);
+      const problems = watchForErrors(page);
+      const finalizedCredit = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0002',
+        version: 3,
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({
+          json: {
+            ...finalizedCredit,
+            pdfGeneratedAt: scenario.pdfGeneratedAt,
+            pdfGenerationError: scenario.pdfGenerationError,
+          },
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      const print = page.getByRole('button', { name: DE_FINANCE.actions.print });
+      if (scenario.pdfGeneratedAt) {
+        await expect(print).toBeVisible();
+      } else if (scenario.role === 'SALES') {
+        await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedReadOnlyHint)).toBeVisible();
+        await expect(print).toHaveCount(0);
+      } else {
+        await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedHint)).toBeVisible();
+        await expect(print).toBeVisible();
+      }
+      await testInfo.attach(`credit-note-${scenario.role.toLowerCase()}-pdf-${scenario.name}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+  }
 
   test('print polls after enqueued PDF generation', async ({ page }) => {
     const finalizedCredit = createMockCreditNote({

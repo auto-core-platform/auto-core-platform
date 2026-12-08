@@ -7,12 +7,14 @@ import {
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
 import {
+  accountingExportDocumentHref,
   buildAccountingExportReadiness,
   type AccountingExportReadinessView,
 } from './accounting-export-readiness.js';
 import {
   assertValidExportDateRange,
   isExportPeriodClosed,
+  resolveFiscalYearStartMonth,
 } from './accounting-export-period.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { exportProfileCanGenerate } from './accounting-export-serializer.registry.js';
@@ -27,14 +29,7 @@ import {
   listAccountingExportSites,
 } from './accounting-export-scope.js';
 import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
-import type { AccountingExportDocumentKind } from './accounting-export.types.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
-
-const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
-  INVOICE: '/sales/invoices/:id',
-  CREDIT_NOTE: '/finance/credit-notes/:id',
-  STOCK_ADJUSTMENT: '/inventory',
-};
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -45,6 +40,7 @@ export type AccountingExportReadinessResponse =
     dateTo: string;
     periodClosed: boolean;
     lockDate: string | null;
+    fiscalYearStartMonth: number;
     exportProfile: {
       configured: boolean;
       canGenerate: boolean;
@@ -88,9 +84,10 @@ export class AccountingExportReadinessService {
     const { dateFrom, dateTo } = assertValidExportDateRange(
       query.dateFrom,
       query.dateTo,
-      settings.profile?.fiscal_year_start_month ??
-        settings.fiscal_year_start_month ??
-        1,
+      resolveFiscalYearStartMonth(
+        settings.profile?.fiscal_year_start_month,
+        settings.fiscal_year_start_month,
+      ),
     );
 
     const sites = await listAccountingExportSites(
@@ -151,7 +148,7 @@ export class AccountingExportReadinessService {
       sortDirection: query.sortDirection,
       page: query.page ?? 1,
       limit: query.limit ?? DEFAULT_PAGE_SIZE,
-      hrefFor: (kind, id) => DOCUMENT_PAGE_PATH[kind].replace(':id', id),
+      hrefFor: accountingExportDocumentHref,
     });
 
     return toReadinessResponse(view, {
@@ -291,6 +288,10 @@ function toReadinessResponse(
     dateTo: period.dateTo.toISOString().slice(0, 10),
     periodClosed: isExportPeriodClosed(period.dateTo, lockDate),
     lockDate: lockDate ? lockDate.toISOString() : null,
+    fiscalYearStartMonth: resolveFiscalYearStartMonth(
+      profile?.fiscal_year_start_month,
+      period.settings.fiscal_year_start_month,
+    ),
     exportProfile: {
       configured: Boolean(profile),
       canGenerate: profile

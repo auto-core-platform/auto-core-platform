@@ -7,6 +7,7 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
+    "createExport": "Export erstellen",
     "print": "Drucken",
     "finalize": "Abschließen",
     "void": "Ungültig stellen",
@@ -175,7 +176,9 @@
       "creditedLines": "Gutgeschriebene Positionen",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
-      "pdfNotGeneratedHint": "PDF noch nicht erstellt – Buchhaltung kontaktieren.",
+      "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
+      "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
+      "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",
       "finalizeDialog": {
         "title": "Gutschrift abschließen?",
         "description": "Dies vergibt eine permanente Gutschrift-Nummer und friert den Stand der Korrektur ein. Es erfolgt kein Lager-Rücklauf und keine Erstattung. Die Ursprungsrechnung bleibt unverändert.",
@@ -190,6 +193,7 @@
         "waitForSave": "Bitte warten Sie, bis der Entwurf gespeichert ist, bevor Sie abschließen.",
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
+        "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie abschließen.",
         "finalized": "Gutschrift abgeschlossen",
         "finalizeFailed": "Gutschrift konnte nicht abgeschlossen werden",
@@ -203,6 +207,7 @@
       "title": "Gutschrift",
       "description": "Kaufmännische Korrektur für Rechnung {{invoiceNumber}} anlegen. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
+      "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
@@ -577,6 +582,13 @@
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
+    "combinedBadge": "Beste Kombination",
+    "selection": {
+      "summary": "Ausgewählt {{selected}} von {{total}}",
+      "remaining": "Rest {{amount}}",
+      "overflow": "Zu viele Rechnungen gewählt",
+      "check": "Rechnung {{number}} auswählen"
+    },
     "confidence": {
       "check": "Prüfen",
       "weak": "Schwach"
@@ -603,7 +615,10 @@
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
-      "confirm": "Rückgängig machen"
+      "confirm": "Rückgängig machen",
+      "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
+      "confirmAll": "Alle rückgängig machen",
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -622,6 +637,7 @@
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
+      "toggle": "Leertaste Markieren",
       "confirm": "Enter Bestätigen",
       "ignore": "I Ignorieren",
       "search": "/ Rechnung suchen"
