@@ -3,7 +3,7 @@ import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { mockJson, watchForErrors } from './helpers/quick-register'
-import { createMockBay } from './utils/mock-factories'
+import { createMockBay, createMockEmployee } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 
@@ -261,6 +261,30 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1405: WHEN the resources hold only mechanics THEN the planner mechanic list shows only them (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await openLayout(page, 'day', [])
+      // Registered last, so it wins over the empty list of setupPlannerRoutes.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            mechanics: [createMockEmployee({ id: 'mech-1', name: 'Florian Brandl' })],
+            bays: [mockBay],
+          }),
+        }),
+      )
+      await page.reload()
+      await page.getByRole('button', { name: P.page.createOrder }).first().click()
+      await page.getByRole('dialog').getByRole('combobox').nth(1).click()
+      await expect(page.getByRole('option', { name: 'Florian Brandl' })).toBeVisible()
+      await expect(page.getByRole('option')).toHaveCount(2)
+      await testInfo.attach(`workshop-planner-mechanics-only-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
 
   test('AUT-2068: no notice and no marker without a double booking', async ({ page }, testInfo) => {
     await openLayout(page, 'day', overlapping)

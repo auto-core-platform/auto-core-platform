@@ -69,7 +69,17 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 
-const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
+const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = [
+  'MECHANIC',
+  'SERVICE_ADVISOR',
+  'PARTS_CLERK',
+  'WORKSHOP_MANAGER',
+  'SALES',
+  'ACCOUNTING',
+  'APPRENTICE',
+  'DETAILER',
+  'OTHER',
+]
 
 type EmployeeTableProps = {
   canEditHr: boolean
