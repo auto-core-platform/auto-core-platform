@@ -279,7 +279,11 @@
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
-      "holidaysSetup": "Feiertage einrichten"
+      "holidaysSetup": "Feiertage einrichten",
+      "edit": "Bearbeiten",
+      "save": "Speichern",
+      "cancelEdit": "Abbrechen",
+      "updateFailed": "Urlaubsbuchung konnte nicht geändert werden"
     },
     "grid": {
       "employee": "Mitarbeiter",

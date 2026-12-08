@@ -17,6 +17,7 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+  useUpdateLeave: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
@@ -30,6 +31,7 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
+  useUpdateLeave: apiMocks.useUpdateLeave,
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -274,5 +276,83 @@ describe('LeaveBookingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+  })
+
+  describe('edit booking', () => {
+    const editLabel = deHr.leave.bookingSheet.edit
+
+    function renderDetail(booking = foreignBooking) {
+      return render(
+        <MemoryRouter>
+          <LeaveBookingSheet open onOpenChange={onOpenChangeRef.fn} employee={employees[0]} employees={employees} booking={booking} />
+        </MemoryRouter>,
+      )
+    }
+    const onOpenChangeRef = { fn: vi.fn() }
+
+    beforeEach(() => {
+      onOpenChangeRef.fn = vi.fn()
+      setupMutations()
+    })
+
+    it('lets an admin change end and note of a booked leave', async () => {
+      const mutateAsync = vi.fn().mockResolvedValue({ id: foreignBooking.id })
+      apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync, isPending: false })
+      session.role = 'ADMIN'
+      renderDetail()
+
+      fireEvent.click(screen.getByRole('button', { name: editLabel }))
+      fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-30' } })
+      fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.note), { target: { value: 'Verlängert' } })
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.save }))
+
+      await waitFor(() => {
+        expect(mutateAsync).toHaveBeenCalledWith({
+          id: foreignBooking.id,
+          data: { startOn: '2026-12-21', endOn: '2026-12-30', note: 'Verlängert' },
+        })
+      })
+      expect(onOpenChangeRef.fn).toHaveBeenCalledWith(false)
+    })
+
+    it('shows the domain error and keeps the form open when the update is rejected', async () => {
+      const failure = Object.assign(new Error('rejected'), { status: 400, data: { statusCode: 400, code: 'LEAVE_END_BEFORE_START', params: {} } })
+      apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(failure), isPending: false })
+      session.role = 'ADMIN'
+      renderDetail()
+
+      fireEvent.click(screen.getByRole('button', { name: editLabel }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.save }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Ende liegt vor Beginn.')
+      expect(onOpenChangeRef.fn).not.toHaveBeenCalledWith(false)
+    })
+
+    it('returns to the read-only detail on cancel', () => {
+      apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+      session.role = 'ADMIN'
+      renderDetail()
+
+      fireEvent.click(screen.getByRole('button', { name: editLabel }))
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.cancelEdit }))
+
+      expect(screen.getByTestId('leave-booking-details')).toBeInTheDocument()
+    })
+
+    it.each(['SALES', 'TECH'] as const)('hides the edit button for role %s without hr.leave.update', (role) => {
+      apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+      session.role = role
+      renderDetail()
+
+      expect(screen.queryByRole('button', { name: editLabel })).not.toBeInTheDocument()
+    })
+
+    it('hides the edit button for a cancelled booking', () => {
+      apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+      session.role = 'ADMIN'
+      renderDetail({ ...foreignBooking, status: 'CANCELLED' as never })
+
+      expect(screen.queryByRole('button', { name: editLabel })).not.toBeInTheDocument()
+    })
   })
 })

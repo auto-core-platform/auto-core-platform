@@ -12,6 +12,7 @@ import {
 } from '@/api/hr'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { LeaveBookingEditForm } from '@/components/hr/LeaveBookingEditForm'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import type { HrLeaveSheetCancel } from '@/features/actions/hr-actions'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -101,36 +102,46 @@ function LeaveSheetTitles({ isView, t }: { isView: boolean; t: TFunction<'hr'> }
   )
 }
 
-function LeaveSheetAction({
-  booking,
-  isPending,
-  cancel,
-  t,
-}: {
-  booking?: LeaveRequest | null
-  isPending: boolean
-  cancel?: HrLeaveSheetCancel
-  t: TFunction<'hr'>
-}) {
-  const access = useAccess()
-  if (booking) {
-    if (!cancel) return null
-    return (
-      <RegistryActionButton
-        action={cancel.action}
-        record={cancel.record}
-        runContext={cancel.context}
-        access={access}
-        variant='destructive'
-        showIcon={false}
-        className='max-sm:min-h-11'
-      />
-    )
-  }
+function LeaveSheetAction({ isPending, t }: { isPending: boolean; t: TFunction<'hr'> }) {
   return (
     <Button type='submit' form='leave-booking-form' disabled={isPending}>
       {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
     </Button>
+  )
+}
+
+function LeaveBookingActions({
+  booking,
+  cancel,
+  onEdit,
+  t,
+}: {
+  booking: LeaveRequest
+  cancel?: HrLeaveSheetCancel
+  onEdit: () => void
+  t: TFunction<'hr'>
+}) {
+  const access = useAccess()
+  const canEdit = booking.status === 'BOOKED' && can(access, 'hr.leave.update')
+  return (
+    <div className='flex gap-2'>
+      {canEdit ? (
+        <Button type='button' variant='outline' onClick={onEdit} className='max-sm:min-h-11'>
+          {t('leave.bookingSheet.edit')}
+        </Button>
+      ) : null}
+      {cancel ? (
+        <RegistryActionButton
+          action={cancel.action}
+          record={cancel.record}
+          runContext={cancel.context}
+          access={access}
+          variant='destructive'
+          showIcon={false}
+          className='max-sm:min-h-11'
+        />
+      ) : null}
+    </div>
   )
 }
 
@@ -160,6 +171,39 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
         </div>
       </dl>
     </div>
+  )
+}
+
+function LeaveBookingView({
+  booking,
+  employeeName,
+  cancel,
+  onClose,
+  t,
+}: {
+  booking: LeaveRequest
+  employeeName: string
+  cancel?: HrLeaveSheetCancel
+  onClose: () => void
+  t: TFunction<'hr'>
+}) {
+  const [editing, setEditing] = useState(false)
+  return (
+    <>
+      <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
+        <LeaveSheetTitles isView t={t} />
+      </SheetHeader>
+      {editing ? null : (
+        <div className='mb-6'>
+          <LeaveBookingActions booking={booking} cancel={cancel} onEdit={() => setEditing(true)} t={t} />
+        </div>
+      )}
+      {editing ? (
+        <LeaveBookingEditForm key={booking.id} booking={booking} t={t} onCancel={() => setEditing(false)} onSaved={onClose} />
+      ) : (
+        <LeaveBookingDetails booking={booking} employeeName={employeeName} t={t} />
+      )}
+    </>
   )
 }
 
@@ -230,14 +274,20 @@ export function LeaveBookingSheet({
         className='w-full overflow-y-auto sm:max-w-xl'
         {...(booking ? { 'data-table-row': 'true', 'data-row-id': booking.id } : {})}
       >
-        <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-          <LeaveSheetTitles isView={Boolean(booking)} t={t} />
-          <LeaveSheetAction booking={booking} isPending={isPending} cancel={cancel} t={t} />
-        </SheetHeader>
-
         {booking ? (
-          <LeaveBookingDetails booking={booking} employeeName={getBookingEmployeeName(booking, employees)} t={t} />
+          <LeaveBookingView
+            booking={booking}
+            employeeName={getBookingEmployeeName(booking, employees)}
+            cancel={cancel}
+            onClose={() => onOpenChange(false)}
+            t={t}
+          />
         ) : (
+          <>
+          <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
+            <LeaveSheetTitles isView={false} t={t} />
+            <LeaveSheetAction isPending={isPending} t={t} />
+          </SheetHeader>
           <form id='leave-booking-form' onSubmit={handleSubmit} className='space-y-5'>
             <div className='space-y-2'>
               <Label htmlFor='leave-employee'>{t('leave.bookingSheet.employee')}</Label>
@@ -310,6 +360,7 @@ export function LeaveBookingSheet({
             ) : null}
 
           </form>
+          </>
         )}
       </SheetContent>
     </Sheet>

@@ -279,7 +279,11 @@
       "createFailed": "Failed to create leave booking",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
-      "holidaysSetup": "Set up holidays"
+      "holidaysSetup": "Set up holidays",
+      "edit": "Edit",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "updateFailed": "Failed to update leave booking"
     },
     "grid": {
       "employee": "Employee",
