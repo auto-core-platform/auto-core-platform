@@ -32,6 +32,7 @@ export const creditNoteKeys = {
     [...creditNoteKeys.cursorLists(), params] as const,
   cappedCount: (filters: CursorListQueryParams) =>
     [...creditNoteKeys.all, 'capped-count', filters] as const,
+  draftCount: (digest: string | undefined) => [...creditNoteKeys.all, 'draft-count', digest] as const,
   detail: (id: string) => [...creditNoteKeys.all, 'detail', id] as const,
   invoiceContext: (invoiceId: string) =>
     [...creditNoteKeys.all, 'invoice-context', invoiceId] as const,

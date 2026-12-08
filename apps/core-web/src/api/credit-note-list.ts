@@ -93,9 +93,8 @@ export function useCreditNoteListState(query: DataTableQueryParams) {
  */
 export function useCreditNoteDraftCount(): number | undefined {
   const digest = useScopeContextDigest()
-  const filters: CursorListQueryParams = { status: 'DRAFT' }
   const count = useQuery({
-    queryKey: [...creditNoteKeys.cappedCount(filters), 'draft-chip', digest],
+    queryKey: creditNoteKeys.draftCount(digest),
     enabled: digest !== undefined,
     queryFn: ({ signal }) =>
       fetchCursorListCount<CappedListCount>('/api/credit-notes/capped-count?status=DRAFT', signal, {
