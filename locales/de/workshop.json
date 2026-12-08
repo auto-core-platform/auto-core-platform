@@ -412,6 +412,11 @@
         "uploadFailed": "Hochladen fehlgeschlagen",
         "storageFailed": "Die Datei konnte nicht gespeichert werden. Bitte versuchen Sie es erneut."
       },
+      "clockInStart": {
+        "title": "Nicht eingestempelt",
+        "message": "Mit „Kommen“ jetzt einstempeln und die Aufgabe starten.",
+        "confirm": "Kommen und starten"
+      },
       "complete": {
         "title": "Aufgabe abschließen?",
         "message": "Danach ist die Aufgabe erledigt und kann nicht mehr geöffnet werden.",

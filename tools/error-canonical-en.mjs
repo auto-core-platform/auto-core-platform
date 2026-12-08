@@ -452,6 +452,7 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   INVENTORY_COUNT_POSTING_NO_VALUATION:
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
+  MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   CREDIT_DATE_BEFORE_INVOICE:

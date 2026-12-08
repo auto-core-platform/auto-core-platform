@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { hrKeys } from '@/api/hr'
 import { useCompleteTask, usePauseTask, useStartTask, useSwitchTask } from '@/api/mechanic'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -14,16 +16,35 @@ export type UseTaskLifecycleOptions = {
   onCompleted?: () => void
 }
 
+export const MECHANIC_ATTENDANCE_REQUIRED = 'MECHANIC_ATTENDANCE_REQUIRED'
+
 export interface ExecuteTaskStartParams {
   taskId: string
   startTask: ReturnType<typeof useStartTask>
+  /** Also book "Kommen" in the same request (AUT-1492). */
+  clockIn?: boolean
+  /** Runs instead of the error toast when the server refused because the mechanic is not clocked in. */
+  onAttendanceRequired?: () => void
+  /** Runs after a successful start, e.g. to reload the attendance state after a "Kommen". */
+  onStarted?: () => void
 }
 
-export async function executeTaskStart({ taskId, startTask }: ExecuteTaskStartParams): Promise<void> {
+export async function executeTaskStart({
+  taskId,
+  startTask,
+  clockIn,
+  onAttendanceRequired,
+  onStarted,
+}: ExecuteTaskStartParams): Promise<void> {
   try {
-    await startTask.mutateAsync({ taskId })
+    await startTask.mutateAsync({ taskId, clockIn })
     toast.success(i18n.t('mechanic.taskDetail.lifecycle.toast.taskStarted', { ns: 'workshop' }))
+    onStarted?.()
   } catch (error: unknown) {
+    if (onAttendanceRequired && getErrorCode(error) === MECHANIC_ATTENDANCE_REQUIRED) {
+      onAttendanceRequired()
+      return
+    }
     toast.error(
       getErrorMessage(
         error,
@@ -209,9 +230,26 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
     useState<SwitchReason>('SWITCHED_TO_HIGHER_PRIORITY')
   const [switchRetrying, setSwitchRetrying] = useState(false)
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false)
+  const [clockInStartOpen, setClockInStartOpen] = useState(false)
+  const queryClient = useQueryClient()
 
   const handleStart = async () => {
-    await executeTaskStart({ taskId, startTask })
+    await executeTaskStart({
+      taskId,
+      startTask,
+      onAttendanceRequired: () => setClockInStartOpen(true),
+    })
+  }
+
+  // AUT-1492: one tap books "Kommen" and starts the task; attendance queries reload afterwards.
+  const handleClockInStart = async () => {
+    await executeTaskStart({
+      taskId,
+      startTask,
+      clockIn: true,
+      onStarted: () => void queryClient.invalidateQueries({ queryKey: hrKeys.all }),
+    })
+    setClockInStartOpen(false)
   }
 
   const handleSwitchConfirm = async () => {
@@ -269,7 +307,10 @@ export function useTaskLifecycle({ taskId, refetch, cancelPendingSave, onComplet
     setSelectedSwitchReason,
     switchRetrying,
     setSwitchRetrying,
+    clockInStartOpen,
+    setClockInStartOpen,
     handleStart,
+    handleClockInStart,
     handleSwitchConfirm,
     handlePauseConfirm,
     handleComplete,

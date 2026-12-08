@@ -1992,6 +1992,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_TASK_PARTS_OPEN": {
       "public": true,
       "params": [

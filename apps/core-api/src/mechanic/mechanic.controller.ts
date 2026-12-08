@@ -28,7 +28,11 @@ import {
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicQueueResponseDto } from './dto/mechanic-queue-item.dto.js';
 import { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
-import { PauseTaskDto, SwitchTaskDto } from './dto/task-execution.dto.js';
+import {
+  PauseTaskDto,
+  StartTaskDto,
+  SwitchTaskDto,
+} from './dto/task-execution.dto.js';
 import {
   SaveDiagnosticsDto,
   SaveDiagnosticsResponseDto,
@@ -139,12 +143,14 @@ export class MechanicController {
   @Post('tasks/:taskId/start')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start a task (punch in)' })
+  @ApiBody({ type: StartTaskDto, required: false })
   @ApiOkResponse({ type: MechanicTaskDetailDto })
   async startTask(
     @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Body() dto: StartTaskDto | undefined,
   ): Promise<MechanicTaskDetailDto> {
     const mechanicId = await this.identity.resolveMechanic();
-    return this.execution.startTask(mechanicId, taskId);
+    return this.execution.startTask(mechanicId, taskId, dto?.clockIn === true);
   }
 
   /**

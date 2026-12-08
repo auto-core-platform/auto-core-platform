@@ -665,6 +665,7 @@
   "VEHICLE_EQUIPMENT_OPTION_INVALID": "Mindestens eine Ausstattungsoption ist unbekannt oder inaktiv.",
   "VEHICLE_FIRST_REGISTRATION_DATE_FUTURE": "Erstzulassungsdatum des Fahrzeugs liegt in der Zukunft.",
   "VEHICLE_FIRST_REGISTRATION_DATE_INVALID": "Erstzulassungsdatum des Fahrzeugs ist ungültig.",
+  "MECHANIC_ATTENDANCE_REQUIRED": "Nicht eingestempelt. Zuerst „Kommen“ buchen.",
   "MECHANIC_TASK_PARTS_OPEN": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Teiledienst informieren.",
   "LEAVE_END_BEFORE_START": "Ende liegt vor Beginn.",
   "LEAVE_SPANS_TWO_YEARS": "Zeitraum über Jahreswechsel – bitte aufteilen.",

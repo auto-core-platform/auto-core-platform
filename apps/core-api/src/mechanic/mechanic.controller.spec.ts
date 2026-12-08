@@ -154,14 +154,27 @@ describe('MechanicController', () => {
   it('startTask calls resolveMechanic then startTask', async () => {
     mockMechanicService.startTask.mockResolvedValue(baseDetail);
 
-    const result = await controller.startTask(TASK_ID);
+    const result = await controller.startTask(TASK_ID, undefined);
 
     expect(mockMechanicService.resolveMechanic).toHaveBeenCalledTimes(1);
     expect(mockMechanicService.startTask).toHaveBeenCalledWith(
       MECHANIC_ID,
       TASK_ID,
+      false,
     );
     expect(result).toBe(baseDetail);
+  });
+
+  it('startTask passes clockIn through (AUT-1492)', async () => {
+    mockMechanicService.startTask.mockResolvedValue(baseDetail);
+
+    await controller.startTask(TASK_ID, { clockIn: true });
+
+    expect(mockMechanicService.startTask).toHaveBeenCalledWith(
+      MECHANIC_ID,
+      TASK_ID,
+      true,
+    );
   });
 
   it('switchTask calls resolveMechanic then switchTask with dto', async () => {
