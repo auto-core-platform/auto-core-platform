@@ -179,7 +179,9 @@
         "title": "Book items back into stock?",
         "action": "Book into stock"
       },
-      "pdfNotGeneratedHint": "PDF not generated yet – contact accounting.",
+      "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
+      "pdfFailedHint": "PDF generation failed – try again.",
+      "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
       "finalizeDialog": {
         "title": "Finalize credit note?",
         "description": "This assigns a permanent CN number and freezes the correction snapshot. No stock will be returned and no refund will be issued. The original invoice remains unchanged.",

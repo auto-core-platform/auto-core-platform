@@ -6,6 +6,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { Prisma, TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
+import { CreditNotePdfService } from '../src/credit-notes/credit-note-pdf.service.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
@@ -466,6 +467,33 @@ describe('Legal invoicing credit notes (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send({ expectedVersion: 2, idempotencyKey: 'cn-finalize-1' })
       .expect(409);
+  });
+
+  it('AUT-1351: finalize starts PDF generation once and a replay does not', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const draft = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Customer return',
+      mode: 'FULL',
+    }).expect(201);
+    const generate = jest
+      .spyOn(app.get(CreditNotePdfService), 'requestGenerationAfterFinalize')
+      .mockResolvedValue(undefined);
+
+    try {
+      const first = await finalizeCredit(draft.body.id, 'cn-pdf-1').expect(201);
+
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(generate).toHaveBeenCalledWith(draft.body.id);
+      expect(first.body).toHaveProperty('pdfGeneratedAt');
+      expect(first.body).toHaveProperty('pdfGenerationError');
+
+      await finalizeCredit(draft.body.id, 'cn-pdf-1').expect(201);
+
+      expect(generate).toHaveBeenCalledTimes(1);
+    } finally {
+      generate.mockRestore();
+    }
   });
 
   it('LI-08: partial credits respect remaining quantity and exact final cents', async () => {

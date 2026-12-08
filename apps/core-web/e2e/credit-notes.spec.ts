@@ -708,6 +708,56 @@ test.describe('Credit notes UI', () => {
     ).toHaveCount(0);
   });
 
+  for (const scenario of [
+    { name: 'ready', role: 'SALES', pdfGeneratedAt: '2026-09-21T10:00:00.000Z', pdfGenerationError: null },
+    { name: 'failed', role: 'SALES', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+    { name: 'failed-admin', role: 'OWNER', pdfGeneratedAt: null, pdfGenerationError: 'render boom' },
+  ]) {
+    test(`AUT-1351 ${scenario.role} opens a finalized credit note with PDF ${scenario.name}`, async ({ page }, testInfo) => {
+      await page.addInitScript((role) => {
+        window.localStorage.setItem('e2e-active-role', role);
+      }, scenario.role);
+      await mockShellApis(page);
+      const problems = watchForErrors(page);
+      const finalizedCredit = createMockCreditNote({
+        id: CREDIT_NOTE_ID,
+        originalInvoiceId: INVOICE_ID,
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0002',
+        version: 3,
+      });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+        route.fulfill({
+          json: {
+            ...finalizedCredit,
+            pdfGeneratedAt: scenario.pdfGeneratedAt,
+            pdfGenerationError: scenario.pdfGenerationError,
+          },
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+        route.fulfill({ json: finalizedInvoice }),
+      );
+
+      await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+      const print = page.getByRole('button', { name: DE_FINANCE.actions.print });
+      if (scenario.pdfGeneratedAt) {
+        await expect(print).toBeVisible();
+      } else if (scenario.role === 'SALES') {
+        await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedReadOnlyHint)).toBeVisible();
+        await expect(print).toHaveCount(0);
+      } else {
+        await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedHint)).toBeVisible();
+        await expect(print).toBeVisible();
+      }
+      await testInfo.attach(`credit-note-${scenario.role.toLowerCase()}-pdf-${scenario.name}-de`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+  }
+
   test('print polls after enqueued PDF generation', async ({ page }) => {
     const finalizedCredit = createMockCreditNote({
       id: CREDIT_NOTE_ID,
