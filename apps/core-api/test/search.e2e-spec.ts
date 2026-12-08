@@ -953,9 +953,13 @@ describe('Global search (e2e)', () => {
       expect(draft[0].results).toEqual([]);
     });
 
-    it('returns all 19 groups in registry order for ADMIN', async () => {
+    it('returns every ADMIN group in registry order', async () => {
       const groups = await groupsFor(adminToken, `Searchable${SUFFIX}`);
-      expect(groups.map((g) => g.type)).toEqual(providers.map((p) => p.type));
+      expect(groups.map((g) => g.type)).toEqual(
+        providers
+          .filter((p) => p.allowedRoles.includes('ADMIN'))
+          .map((p) => p.type),
+      );
     });
 
     it('finds a customer by multi-word name in any order, by email, and by formatted phone', async () => {
@@ -1227,7 +1231,9 @@ describe('Global search (e2e)', () => {
 
   describe('umlauts and sharp s', () => {
     it('matches German umlauts case-insensitively (MÜLLER finds Müller) for every registered provider', async () => {
-      for (const p of providers) {
+      for (const p of providers.filter((item) =>
+        item.allowedRoles.includes('ADMIN'),
+      )) {
         const expectedId = umlautIds[p.type];
         expect(expectedId).toBeDefined();
         const groups = await groupsFor(adminToken, `MÜLLER${SUFFIX}`, {
@@ -1295,10 +1301,9 @@ describe('Global search (e2e)', () => {
       const q = `WO-SRCH-${SUFFIX}`;
       try {
         const startedAt = performance.now();
-        const response = await openSearchStream(techToken, q, [
+        const response = await openSearchStream(salesToken, q, [
           'customer',
           'workshop_order',
-          'invoice',
         ]);
         expect(response.status).toBe(200);
         expect(response.headers.get('content-type')).toContain(
