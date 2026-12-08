@@ -262,6 +262,7 @@
     "columns": {
       "dateRange": "Date range",
       "chargedMin": "Charged (min)",
+      "actions": "Actions",
       "status": "Status",
       "note": "Note"
     },
@@ -289,6 +290,8 @@
       "createFailed": "Failed to create leave booking",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
+      "yearSplit": "Split across {{years}}.",
+      "yearSplitAnd": "and",
       "holidaysSetup": "Set up holidays"
     },
     "grid": {
