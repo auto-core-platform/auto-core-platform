@@ -170,6 +170,25 @@ function useReceiveDeepLink() {
   return { receiveOpen, setReceiveOpen: changeReceiveOpen, receiveQuantity }
 }
 
+function useInventoryLedgerData(itemId: string) {
+  const [searchParams] = useSearchParams()
+  const sku = searchParams.get('sku') ?? undefined
+  const movementId = searchParams.get('movement') ?? undefined
+  const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
+  const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
+  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
+  return {
+    movementId,
+    detailItem,
+    detailError,
+    item: detailItem ?? fetchedListItem ?? null,
+    transactions,
+    isLedgerLoading,
+    ledgerError,
+    isItemLoading: isDetailLoading || isListItemLoading,
+  }
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
