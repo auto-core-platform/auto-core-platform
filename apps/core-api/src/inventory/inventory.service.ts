@@ -1,3 +1,4 @@
+import { catalogCodeWhere } from './catalog-code-match.js';
 import {
   Injectable,
   NotFoundException,
@@ -122,6 +123,7 @@ function buildLegacyInventoryWhere(
       { name: { contains: params.search, mode: 'insensitive' } },
       { sku: { contains: params.search, mode: 'insensitive' } },
       { brand: { name: { contains: params.search, mode: 'insensitive' } } },
+      ...catalogCodeWhere(params.search),
     ];
   }
   if (params.brand) {

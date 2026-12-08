@@ -318,6 +318,22 @@ describe('InventoryService', () => {
       );
     });
 
+    it('also matches the search by exact EAN and normalised OEM number, tenant-scoped', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '04e-115 561' });
+
+      expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            OR: expect.arrayContaining([
+              { ean: '04e-115 561' },
+              { oem_normalized: { has: '04E115561' } },
+            ]),
+          }),
+        }),
+      );
+    });
+
     it('should support fuzzy search across name, sku, and brand', async () => {
       const search = 'bosch';
       await service.findAll({ page: 1, limit: 10, search });
@@ -326,11 +342,11 @@ describe('InventoryService', () => {
         expect.objectContaining({
           where: {
             tenant_id: 'tenant-1',
-            OR: [
+            OR: expect.arrayContaining([
               { name: { contains: search, mode: 'insensitive' } },
               { sku: { contains: search, mode: 'insensitive' } },
               { brand: { name: { contains: search, mode: 'insensitive' } } },
-            ],
+            ]),
           },
         }),
       );

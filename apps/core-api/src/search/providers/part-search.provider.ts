@@ -1,4 +1,8 @@
 import type { Prisma } from '@prisma/client';
+import {
+  catalogCodeWhere,
+  describeCodeMatch,
+} from '../../inventory/catalog-code-match.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   collectMatches,
@@ -14,13 +18,25 @@ import type {
 } from '../search.types.js';
 
 const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name']);
-const SELECT = { id: true, sku: true, name: true } as const;
+const SELECT = {
+  id: true,
+  sku: true,
+  name: true,
+  ean: true,
+  oem_normalized: true,
+} as const;
 const ORDER_BY: Prisma.CatalogItemOrderByWithRelationInput[] = [
   { name: 'asc' },
   { id: 'asc' },
 ];
 
-type PartRow = { id: string; sku: string; name: string };
+type PartRow = {
+  id: string;
+  sku: string;
+  name: string;
+  ean: string | null;
+  oem_normalized: string[];
+};
 
 /** Contains-tier names match word by word ("brake pad" finds "Pad, brake"); exact and prefix match the phrase. */
 function nameWhere(
@@ -37,18 +53,31 @@ function matchWhere(
   tier: MatchTier,
 ): Prisma.CatalogItemWhereInput | null {
   if (query.kind === 'uuid') return { id: query.text.toLowerCase() };
-  if (!NAME_OR_SKU_KINDS.has(query.kind)) return null;
+  if (query.kind === 'email') return null;
+  // Exact tier only; digits-only or VIN-like scanner input is not a name/SKU kind but may be an EAN/OEM number.
+  const byCode = tier === 'exact' ? catalogCodeWhere(query.text) : [];
+  if (!NAME_OR_SKU_KINDS.has(query.kind)) {
+    return byCode.length > 0 ? { OR: byCode } : null;
+  }
   return {
-    OR: [{ sku: tierFilter(tier, query.text) }, nameWhere(query, tier)],
+    OR: [
+      { sku: tierFilter(tier, query.text) },
+      nameWhere(query, tier),
+      ...byCode,
+    ],
   };
 }
 
-function toResult({ row, score }: ScoredRow<PartRow>): SearchResult {
+function toResult(
+  { row, score }: ScoredRow<PartRow>,
+  text: string,
+): SearchResult {
+  const via = describeCodeMatch(row, text);
   return {
     type: 'part',
     id: row.id,
     title: row.name,
-    subtitle: row.sku,
+    subtitle: via ? `${row.sku} · ${via.toUpperCase()} ${text}` : row.sku,
     href: `/inventory/${row.id}/ledger?sku=${encodeURIComponent(row.sku)}`,
     score,
   };
@@ -73,6 +102,6 @@ export class PartSearchProvider implements SearchProvider {
           take: ctx.limit,
         }),
     );
-    return rows.map(toResult);
+    return rows.map((row) => toResult(row, ctx.query.text));
   }
 }

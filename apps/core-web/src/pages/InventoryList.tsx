@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -33,13 +32,13 @@ import {
     InventoryStatusCell,
 } from './inventory-list-cells'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
+import { useInventoryScannerOpen } from './useScannerEnterOpen'
 
 export default function InventoryList() {
     const { t } = useTranslation('inventory')
     useEffect(() => {
         void ensureNamespaceLoaded('inventory')
     }, [])
-    const navigate = useNavigate()
     const access = useActionAccess()
     const queryClient = useQueryClient()
     const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -123,6 +122,8 @@ export default function InventoryList() {
         },
     ]
 
+    const { onKeyDownCapture, openLedger } = useInventoryScannerOpen(list, columnFilters, searchFromNameFilter)
+
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
     const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)
 
@@ -172,6 +173,7 @@ export default function InventoryList() {
                 </Select>
             </div>
 
+            <div onKeyDownCapture={onKeyDownCapture}>
             <DataTable
                 columns={columns}
                 data={pending.rows}
@@ -188,10 +190,7 @@ export default function InventoryList() {
                     <InventoryBulkActions items={selected} clearSelection={clearSelection} selectOnly={selectOnly} />
                 )}
                 rowBehaviour={{
-                  onRowClick: (item) =>
-                    navigate(`/inventory/${item.id}/ledger?sku=${encodeURIComponent(item.sku)}`, {
-                      state: { item },
-                    }),
+                  onRowClick: openLedger,
                   onRowPrefetch: (item) => {
                     if (!canOpenBackOfficeDetail(access)) return
                     scheduleDetailPrefetch(queryClient, inventoryItemDetailQueryOptions(item.id))
@@ -199,6 +198,7 @@ export default function InventoryList() {
                 }}
                 {...tableState}
             />
+            </div>
         </>
     )
 }
