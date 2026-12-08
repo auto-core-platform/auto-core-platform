@@ -142,6 +142,29 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
   })
 
+  test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
+    const orphan = { ...ITEMS[2], id: 'oi-5', customer_id: null, customer_name: 'Ohne Kunde' }
+    await mockOpenItems(page, [...ITEMS, orphan] as typeof ITEMS)
+    await page.goto('/finance/legacy-open-items')
+    const rows = page.getByTestId('legacy-open-item-row')
+    await expect(rows).toHaveCount(4)
+    await expect(rows.filter({ hasText: 'OLD-001' }).getByRole('link', { name: 'Muster GmbH' })).toHaveAttribute(
+      'href',
+      `/customers/${CUSTOMER_ID}`,
+    )
+    await expect(rows.filter({ hasText: 'Ohne Kunde' }).getByRole('link')).toHaveCount(0)
+    await expect(rows.filter({ hasText: 'Ohne Kunde' })).toContainText('Ohne Kunde')
+    await attach(page, testInfo, 'legacy-open-items-customer-link-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const cards = page.getByTestId('legacy-open-item-card')
+    const link = cards.filter({ hasText: 'OLD-001' }).getByRole('link', { name: 'Muster GmbH' })
+    await expect(link).toHaveAttribute('href', `/customers/${CUSTOMER_ID}`)
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect(cards.filter({ hasText: 'Ohne Kunde' }).getByRole('link')).toHaveCount(0)
+    await attach(page, testInfo, 'legacy-open-items-customer-link-de-375')
+  })
+
   test('is usable at 375px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOpenItems(page)

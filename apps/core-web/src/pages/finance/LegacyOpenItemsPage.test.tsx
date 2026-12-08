@@ -99,4 +99,17 @@ describe('LegacyOpenItemsPage', () => {
     renderPage()
     expect(screen.getByText(deFinance.legacyOpenItems.forbidden)).toBeInTheDocument()
   })
+
+  it('links the customer name in table and cards, and leaves rows without customer_id plain', async () => {
+    const orphan = { ...ITEM, id: 'oi-2', customer_id: null, customer_name: 'Ohne Kunde' }
+    vi.mocked(fetchWithAuth).mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify({ ...listPage(1), items: [ITEM, orphan] }))),
+    )
+    renderPage()
+    const links = await screen.findAllByRole('link', { name: 'Muster GmbH' })
+    expect(links).toHaveLength(2)
+    for (const link of links) expect(link).toHaveAttribute('href', '/customers/c1')
+    expect(screen.queryByRole('link', { name: 'Ohne Kunde' })).toBeNull()
+    expect(screen.getAllByText('Ohne Kunde')).toHaveLength(2)
+  })
 })
