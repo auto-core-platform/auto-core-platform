@@ -106,7 +106,7 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
 
     await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
     await page.getByRole('combobox').click()
-    await page.getByRole('option', { name: 'Demo bin A1' }).click()
+    await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
     await page.getByRole('spinbutton', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('2')
     await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
 
@@ -236,7 +236,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
 
     await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
     await page.getByRole('combobox').first().click()
-    await page.getByRole('option', { name: 'Demo bin A1' }).click()
+    await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
     await page.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('2')
 
     const dialog = page.getByRole('dialog')
@@ -307,7 +307,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('combobox').first().click()
-    await page.getByRole('option', { name: 'Demo bin A1' }).click()
+    await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
     await dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-100')
     await dialog.getByRole('combobox').nth(1).click()
     await page.getByRole('option', { name: DE_ENUMS_SHRINKAGE }).click()

@@ -44,6 +44,7 @@ const HISTORY_SELECT = {
   location: {
     select: {
       name: true,
+      code: true,
     },
   },
 } satisfies Prisma.InventoryTransactionSelect;

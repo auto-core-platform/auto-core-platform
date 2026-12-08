@@ -1054,6 +1054,37 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     await expect(page.getByText(ledgerItem.name, { exact: true })).toBeVisible();
   });
 
+  test('AUT-1450: WHEN a searched list opens an item and "Zurück zum Lager" is used THEN search and filter are back in field and URL', async ({ page }, testInfo) => {
+    await mockLedger(page);
+    await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });
+    const corePage = new AutoCorePage(page, 'Artikel');
+    await corePage.navigate('/inventory?filter_name=OF-1007&sortField=name&sortDirection=desc');
+    await corePage.openRowDetails(ledgerItem.sku);
+    await expect(page.getByTestId('inventory-ledger-table').getByText('PO-2026-0042')).toBeVisible();
+
+    await page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory }).click();
+
+    await expect(page).toHaveURL('/inventory?filter_name=OF-1007&sortField=name&sortDirection=desc');
+    await expect(page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder)).toHaveValue('OF-1007');
+    await testInfo.attach('aut-1450-back-keeps-search-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-1450: WHEN the ledger is opened directly at 375px THEN "Zurück zum Lager" leads to the bare /inventory with a 44px target', async ({ page }, testInfo) => {
+    await mockLedger(page);
+    await mockCursorList(page, { path: '/api/inventory', rows: [ledgerItem] });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}`);
+
+    const back = page.getByRole('link', { name: DE_INVENTORY.ledger.backToInventory });
+    await expect(back).toBeVisible();
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await back.click();
+
+    await expect(page).toHaveURL('/inventory');
+    await expect(page.getByPlaceholder(DE_INVENTORY.partsList.searchPlaceholder)).toHaveValue('');
+    await testInfo.attach('aut-1450-back-direct-visit-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('AUT-966: WHEN an unknown bare item URL resolves THEN not-found is shown in DE and EN', async ({ page }, testInfo) => {
     await page.addInitScript((language) => window.localStorage.setItem('acp:ui-language', language), 'de');
     await mockCursorList(page, { path: '/api/inventory', rows: [] });

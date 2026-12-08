@@ -49,6 +49,15 @@ function formatExtendedValue(extendedValue: string | null | undefined, emDash: s
   return formatCurrency(extendedValue)
 }
 
+function formatLedgerLocation(
+  location: { code?: string; name: string } | null | undefined,
+  t: TFunction<'inventory'>,
+  emDash: string,
+): string {
+  if (!location) return emDash
+  return location.code ? t('shared.locationCodeName', { code: location.code, name: location.name }) : location.name
+}
+
 function formatReasonCell(transaction: InventoryTransaction, emDash: string): string {
   if (!transaction.reason) {
     return transaction.note ? transaction.note : emDash
@@ -165,7 +174,7 @@ function InventoryLedgerMobileList({
               </span>
               <span>
                 {t('ledger.columns.location')}:{' '}
-                <span className="text-foreground">{transaction.location?.name ?? emDash}</span>
+                <span className="text-foreground">{formatLedgerLocation(transaction.location, t, emDash)}</span>
               </span>
             </div>
             {reversible ? (
@@ -246,7 +255,7 @@ function InventoryLedgerTable({
                     </div>
                   </TableCell>
                   <TableCell>{transaction.reference_id ?? emDash}</TableCell>
-                  <TableCell>{transaction.location?.name ?? emDash}</TableCell>
+                  <TableCell>{formatLedgerLocation(transaction.location, t, emDash)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {quantity > 0 ? '+' : ''}
                     {quantity}
