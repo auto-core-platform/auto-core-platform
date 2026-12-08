@@ -1117,3 +1117,91 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
   })
 })
+
+describe('BankReconciliationPage allocation list (AUT-1319)', () => {
+  const ALLOCATIONS = [
+    {
+      id: 'pay-6',
+      invoice_id: 'inv-6',
+      invoice_number: 'RE-2026-0006',
+      customer_name: 'Gerhard Moser',
+      amount: '204.00',
+      confirmed_by_name: 'Anna Buchhaltung',
+      confirmed_at: '2026-11-10T10:15:00.000Z',
+    },
+    {
+      id: 'pay-8',
+      invoice_id: 'inv-8',
+      invoice_number: 'RE-2026-0008',
+      customer_name: null,
+      amount: '47.40',
+      confirmed_by_name: null,
+      confirmed_at: '2026-11-11T08:30:00.000Z',
+    },
+  ]
+  const TX_MATCHED = {
+    ...TX_1,
+    status: 'MATCHED' as const,
+    version: 3,
+    amount: '251.40',
+    allocated_amount: '251.40',
+    unallocated_amount: '0.00',
+    allocations: ALLOCATIONS,
+  }
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=MATCHED')) {
+        return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=')) {
+        return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.endsWith('/tx-1/undo') && init?.method === 'POST') {
+        return jsonResponse({ id: 'tx-1', status: 'MATCHED', version: 4, unallocatedAmount: '204.00', allocations: [] })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+    vi.restoreAllMocks()
+  })
+
+  it('lists invoices with link and amount, and undoes one allocation by id', async () => {
+    renderPage()
+    openTab('Zugeordnet')
+    const list = await screen.findByTestId('bank-allocation-list')
+    expect(within(list).getByRole('link', { name: 'RE-2026-0006' })).toHaveAttribute('href', '/sales/invoices/inv-6')
+    expect(within(list).getByText(/Anna Buchhaltung/)).toBeInTheDocument()
+    expect(within(list).getByRole('link', { name: 'RE-2026-0008' })).toBeInTheDocument()
+
+    const row = list.querySelector('[data-allocation-id="pay-6"]') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: deFinance.bankReconciliation.allocations.undo }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('RE-2026-0006')
+    expect(dialog).toHaveTextContent(/204,00/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Rückgängig machen' }))
+
+    await waitFor(() => {
+      const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/undo'))
+      expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
+        expectedVersion: 3,
+        allocationId: 'pay-6',
+      })
+    })
+  })
+
+  it('hides row undo for roles without reconciliation rights', async () => {
+    mockActiveRole = null
+    renderPage()
+    openTab('Zugeordnet')
+    const list = await screen.findByTestId('bank-allocation-list')
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
+  })
+})

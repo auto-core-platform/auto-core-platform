@@ -14,6 +14,7 @@ export type BankSuggestionsResponse = components['schemas']['BankSuggestionsDto'
 export type BankCandidate = components['schemas']['BankCandidatesDto']['data'][number]
 export type BankTransactionActionResult = components['schemas']['BankTransactionActionDto']
 export type BankStatementImportResponse = components['schemas']['BankStatementImportResponseDto']
+export type BankTransactionAllocation = components['schemas']['BankTransactionAllocationDto']
 export type BankTransactionStatus = components['schemas']['BankTransactionStatus']
 
 export function bankRemainder(tx: BankTransactionItem): number {

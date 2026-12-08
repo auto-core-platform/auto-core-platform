@@ -4,6 +4,7 @@ import {
   isOpenBankTransaction,
   isPartiallyAllocated,
   type BankSuggestion,
+  type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
@@ -24,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { BankAllocationList } from './bank-allocation-list'
 import { ManualMatchSection } from './bank-manual-match'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -634,6 +636,7 @@ type DetailPaneProps = {
   onConfirm: () => void
   onIgnore: () => void
   onRequestUndo: () => void
+  onRequestAllocationUndo: (allocation: BankTransactionAllocation) => void
   canUndoTransaction: boolean
   isConfirming: boolean
   isIgnoring: boolean
@@ -655,7 +658,10 @@ function OpenTransactionPanel({
   onIgnore,
   isConfirming,
   isIgnoring,
-}: Omit<DetailPaneProps, 'transaction' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'> & {
+}: Omit<
+  DetailPaneProps,
+  'transaction' | 'onRequestUndo' | 'onRequestAllocationUndo' | 'canUndoTransaction' | 'isUndoing'
+> & {
   referenceText: string | null | undefined
   canIgnore: boolean
 }) {
@@ -683,13 +689,19 @@ function OpenTransactionPanel({
   )
 }
 
-export function TransactionDetailPane({ transaction, ...pane }: DetailPaneProps) {
+export function TransactionDetailPane({ transaction, onRequestAllocationUndo, ...pane }: DetailPaneProps) {
   if (!transaction) return null
 
   return (
     <Card>
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
+        <BankAllocationList
+          allocations={transaction.allocations ?? []}
+          canUndo={pane.canUndoTransaction}
+          isUndoing={pane.isUndoing}
+          onRequestUndo={onRequestAllocationUndo}
+        />
         {isOpenBankTransaction(transaction) ? (
           <OpenTransactionPanel
             {...pane}

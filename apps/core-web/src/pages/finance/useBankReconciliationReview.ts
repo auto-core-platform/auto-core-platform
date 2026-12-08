@@ -14,6 +14,7 @@ import {
   useImportBankStatement,
   useUndoBankTransaction,
   type BankSuggestion,
+  type BankTransactionAllocation,
   type BankTransactionItem,
   type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
@@ -60,6 +61,21 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
       tx.status === 'MATCHED' && tx.latest_allocation_amount
         ? (tx.latest_allocation_invoice_number ?? undefined)
         : undefined,
+  }
+}
+
+function toAllocationUndoTarget(
+  tx: BankTransactionItem,
+  allocation: BankTransactionAllocation,
+): BankUndoDialogTarget {
+  return {
+    transactionId: tx.id,
+    expectedVersion: tx.version,
+    allocationId: allocation.id,
+    status: 'MATCHED',
+    remitterName: tx.remitter_name,
+    amount: allocation.amount,
+    invoiceNumber: allocation.invoice_number ?? undefined,
   }
 }
 
@@ -156,7 +172,11 @@ function resolveUndoDialogTarget(
   return current ? buildFallbackUndoTarget(current, lastMeta) : null
 }
 
-function useBankReconciliationUndo(onRestored: (id: string) => void) {
+function useBankReconciliationUndo(
+  onRestored: (id: string) => void,
+  selectedTx: BankTransactionItem | null,
+  canManage: boolean,
+) {
   const { t } = useTranslation('finance')
   const undoMutation = useUndoBankTransaction()
   const undoEntry = useBankUndoEligibleEntry()
@@ -272,8 +292,18 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
     }
   }, [])
 
+  const requestAllocationUndo = useCallback(
+    (allocation: BankTransactionAllocation) => {
+      if (canManage && selectedTx && !isUndoInFlight()) {
+        setUndoDialogTarget(toAllocationUndoTarget(selectedTx, allocation))
+      }
+    },
+    [canManage, selectedTx],
+  )
+
   return {
     undoEntry,
+    requestAllocationUndo,
     undoDialogTarget,
     setUndoDialogTarget,
     isUndoing: undoMutation.isPending,
@@ -638,7 +668,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
 
   const data = useBankTransactionData(statusFilter, selectedTxId)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
-  const undo = useBankReconciliationUndo(setSelectedTxId)
+  const undo = useBankReconciliationUndo(setSelectedTxId, data.selectedTx, canManageReconciliation)
   const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({
     transactions: data.transactions,
@@ -702,6 +732,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     canConfirm: Boolean(confirmTarget),
     canUndoTransaction,
     requestUndoConfirmation,
+    requestAllocationUndo: undo.requestAllocationUndo,
     undoDialogTarget: undo.undoDialogTarget,
     setUndoDialogTarget: undo.setUndoDialogTarget,
     confirmUndoDialog,
