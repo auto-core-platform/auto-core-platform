@@ -117,6 +117,9 @@ export default function BankReconciliationPage() {
                     onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
                     selectedSuggestionIndex={review.selectedSuggestionIndex}
                     onSelectSuggestion={review.selectSuggestion}
+                    onToggleSuggestion={review.toggleSuggestion}
+                    checks={review.checks}
+                    availableAmount={review.availableAmount}
                     manual={review.manual}
                     canConfirm={review.canConfirm}
                     onConfirm={() => void review.handleConfirm()}
