@@ -73,6 +73,33 @@ function canReverseTransaction(transaction: InventoryTransaction, canManage: boo
   )
 }
 
+function useHighlightedMovement({
+  highlightTransactionId,
+  transactions,
+  isLoading,
+  error,
+}: {
+  highlightTransactionId?: string
+  transactions: InventoryTransaction[] | undefined
+  isLoading: boolean
+  error: unknown
+}) {
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const scrolledFor = React.useRef<string | null>(null)
+  const highlightFound = Boolean(highlightTransactionId && transactions?.some((tx) => tx.id === highlightTransactionId))
+
+  React.useEffect(() => {
+    if (!highlightTransactionId || !highlightFound || scrolledFor.current === highlightTransactionId) return
+    scrolledFor.current = highlightTransactionId
+    contentRef.current
+      ?.querySelectorAll<HTMLElement>('[data-highlighted="true"]')
+      .forEach((node) => node.scrollIntoView?.({ block: 'center' }))
+  }, [highlightTransactionId, highlightFound])
+
+  const movementMissing = Boolean(highlightTransactionId && !isLoading && !error && transactions && !highlightFound)
+  return { contentRef, movementMissing }
+}
+
 function TransactionBadges({ transaction }: { transaction: InventoryTransaction }) {
   const { t } = useTranslation('inventory')
   return (
@@ -276,18 +303,7 @@ export function InventoryLedgerCard({
   const emDash = t('shared.emDash')
   const [reverseTargetId, setReverseTargetId] = React.useState<string | null>(null)
   const reverseMutation = useReverseInventoryTransaction(itemId ?? '')
-  const contentRef = React.useRef<HTMLDivElement>(null)
-  const scrolledFor = React.useRef<string | null>(null)
-  const highlightFound = Boolean(highlightTransactionId && transactions?.some((tx) => tx.id === highlightTransactionId))
-
-  React.useEffect(() => {
-    if (!highlightTransactionId || !highlightFound || scrolledFor.current === highlightTransactionId) return
-    scrolledFor.current = highlightTransactionId
-    contentRef.current
-      ?.querySelectorAll<HTMLElement>('[data-highlighted="true"]')
-      .forEach((node) => node.scrollIntoView?.({ block: 'center' }))
-  }, [highlightTransactionId, highlightFound])
-  const movementMissing = Boolean(highlightTransactionId && !isLoading && !error && transactions && !highlightFound)
+  const { contentRef, movementMissing } = useHighlightedMovement({ highlightTransactionId, transactions, isLoading, error })
 
   const emptyOrStatusMessage = isLoading
     ? t('ledger.loadingLedger')
