@@ -379,6 +379,138 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     })
   })
 
+  describe('multi-invoice split (AUT-1315)', () => {
+    const splitTx = {
+      ...TX_1,
+      amount: '251.40',
+      unallocated_amount: '251.40',
+      allocated_amount: '0.00',
+      reference_text: 'RE-2026-0006 und RE-2026-0008',
+    }
+    const splitSuggestion = (invoiceId: string, invoiceNumber: string, amount: string) => ({
+      invoiceId,
+      invoiceNumber,
+      outstandingAmount: amount,
+      suggestedAmount: amount,
+      remainingInvoiceAmount: '0.00',
+      unallocatedTransferAmount: '0.00',
+      score: 90,
+      reasons: [{ code: 'INVOICE_NO_IN_REFERENCE', value: invoiceNumber }],
+    })
+    const splitSuggestions = [
+      splitSuggestion('inv-6', 'RE-2026-0006', '204.00'),
+      splitSuggestion('inv-8', 'RE-2026-0008', '47.40'),
+      splitSuggestion('inv-4', 'RE-2026-0004', '90.00'),
+    ]
+    const confirmCalls = () =>
+      mockFetchWithAuth.mock.calls.filter(
+        ([url, init]) => String(url).includes('/confirm') && (init as RequestInit | undefined)?.method === 'POST',
+      )
+
+    function mockSplit(options: { suggestions?: unknown[]; confirm?: () => Response } = {}) {
+      mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/bank-reconciliation/transactions?')) {
+          return jsonResponse({ data: [splitTx], meta: { nextCursor: null, hasNextPage: false } })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+          return jsonResponse({ data: options.suggestions ?? splitSuggestions })
+        }
+        if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+          return (
+            options.confirm?.() ??
+            jsonResponse({
+              id: 'tx-1',
+              status: 'MATCHED',
+              version: 2,
+              unallocatedAmount: '0.00',
+              allocations: [
+                { id: 'pay-6', invoiceId: 'inv-6', amount: '204.00' },
+                { id: 'pay-8', invoiceId: 'inv-8', amount: '47.40' },
+              ],
+            })
+          )
+        }
+        return jsonResponse({ error: 'Not found' }, 404)
+      })
+    }
+
+    it('pre-selects the combination named in the reference, shows the running sum and confirms both in one request', async () => {
+      mockSplit()
+      renderPage()
+
+      const summary = await screen.findByText(/Ausgewählt.*251,40.*von.*251,40/)
+      expect(summary).toBeInTheDocument()
+      expect(screen.getAllByText(deFinance.bankReconciliation.combinedBadge)).toHaveLength(2)
+      expect(screen.queryByText(deFinance.bankReconciliation.topSuggestionBadge)).not.toBeInTheDocument()
+      for (const index of [0, 1]) {
+        const card = document.querySelector<HTMLElement>(`[data-suggestion-index="${index}"]`)!
+        expect(card.querySelector('[data-reference-conflict]')).toBeNull()
+      }
+      expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2)
+
+      fireEvent.keyDown(document, { key: 'Enter' })
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      const body = JSON.parse(String((confirmCalls()[0][1] as RequestInit).body)) as Record<string, unknown>
+      expect(body).toMatchObject({
+        transactionVersion: 1,
+        allocations: [
+          { invoiceId: 'inv-6', amount: '204.00' },
+          { invoiceId: 'inv-8', amount: '47.40' },
+        ],
+      })
+      expect(body).not.toHaveProperty('invoiceId')
+      await waitFor(() => expect(getBankUndoEligibleEntry()).toMatchObject({ transactionId: 'tx-1' }))
+      expect(getBankUndoEligibleEntry()?.allocationId).toBeUndefined()
+    })
+
+    it('Space toggles a card and the sum and rest update live', async () => {
+      mockSplit()
+      renderPage()
+      await screen.findByText(/Ausgewählt.*251,40.*von.*251,40/)
+
+      const eight = document.querySelector<HTMLElement>('[data-suggestion-index="1"]')!
+      fireEvent.keyDown(eight, { key: ' ' })
+      await waitFor(() => expect(screen.getByText(/Ausgewählt.*204,00.*von.*251,40/)).toBeInTheDocument())
+      expect(screen.getByText(/Rest.*47,40/)).toBeInTheDocument()
+
+      fireEvent.keyDown(eight, { key: ' ' })
+      await waitFor(() => expect(screen.getByText(/Ausgewählt.*251,40.*von.*251,40/)).toBeInTheDocument())
+    })
+
+    it('blocks confirming when more invoices are checked than the transfer covers', async () => {
+      mockSplit()
+      renderPage()
+      await screen.findByText(/Ausgewählt.*251,40/)
+
+      fireEvent.click(screen.getAllByRole('checkbox')[2])
+      expect(await screen.findByText(deFinance.bankReconciliation.selection.overflow)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeDisabled()
+      expect(confirmCalls()).toHaveLength(0)
+    })
+
+    it('keeps the one-invoice flow when a single suggestion is picked, and shows no sum without a combination', async () => {
+      mockSplit({ suggestions: [splitSuggestions[0]] })
+      renderPage()
+      await screen.findByText('RE-2026-0006')
+      expect(screen.queryByText(/Ausgewählt/)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }))
+      await waitFor(() => expect(confirmCalls()).toHaveLength(1))
+      expect(JSON.parse(String((confirmCalls()[0][1] as RequestInit).body))).toMatchObject({ invoiceId: 'inv-6' })
+    })
+
+    it('shows the API error and keeps the selection when the combined confirmation fails', async () => {
+      mockSplit({ confirm: () => jsonResponse({ message: 'Conflict' }, 409) })
+      const errorSpy = vi.spyOn(toast, 'error')
+      renderPage()
+      await screen.findByText(/Ausgewählt.*251,40/)
+
+      fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm }))
+      await waitFor(() => expect(errorSpy).toHaveBeenCalled())
+      expect(screen.getByText(/Ausgewählt.*251,40.*von.*251,40/)).toBeInTheDocument()
+    })
+  })
+
   describe('manual invoice search (AUT-1314)', () => {
     const manual = deFinance.bankReconciliation.manual
     const CANDIDATE = {

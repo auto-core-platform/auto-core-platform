@@ -32,6 +32,7 @@ import {
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
+import { useBankSuggestionPicking } from './useBankSuggestionChecks'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
@@ -362,6 +363,7 @@ function useBankReconciliationMutations(params: {
         transactionVersion: selectedTx.version,
         invoiceId: confirmTarget.invoiceId,
         amount: confirmTarget.amount ?? undefined,
+        allocations: confirmTarget.allocations,
       })
       const remaining = Number(result.unallocatedAmount)
       setSelectedTxId(remaining > 0 ? selectedTx.id : nextTxId)
@@ -369,7 +371,10 @@ function useBankReconciliationMutations(params: {
         {
           transactionId: result.id,
           expectedVersion: result.version,
-          allocationId: result.allocations.find((a) => a.invoiceId === confirmTarget.invoiceId)?.id,
+          // A multi-invoice confirmation is undone as one step (no single allocationId).
+          allocationId: confirmTarget.allocations
+            ? undefined
+            : result.allocations.find((a) => a.invoiceId === confirmTarget.invoiceId)?.id,
           label: confirmTarget.invoiceNumber,
           status: 'MATCHED',
           remitterName: selectedTx.remitter_name,
@@ -597,28 +602,21 @@ function useBankTransactionData(
 
 function useBankConfirmTarget(data: ReturnType<typeof useBankTransactionData>) {
   const manual = useBankManualMatch(data.selectedTx?.id ?? null)
-  const { clear: clearManualPick } = manual
-  const { setSelectedSuggestionIndex, selectedSuggestion } = data
-  const selectSuggestion = useCallback(
-    (index: number) => {
-      clearManualPick()
-      setSelectedSuggestionIndex(index)
-    },
-    [clearManualPick, setSelectedSuggestionIndex],
-  )
-  const suggestionTarget: ConfirmTarget | null = selectedSuggestion
-    ? {
-        invoiceId: selectedSuggestion.invoiceId,
-        invoiceNumber: selectedSuggestion.invoiceNumber,
-        amount: null,
-      }
-    : null
+  const picking = useBankSuggestionPicking({
+    selectedTx: data.selectedTx,
+    suggestions: data.suggestions,
+    selectedSuggestion: data.selectedSuggestion,
+    selectSuggestionIndex: data.setSelectedSuggestionIndex,
+    clearManualPick: manual.clear,
+  })
   return {
     manual,
-    selectSuggestion,
-    confirmTarget: manual.pick ? manual.target : suggestionTarget,
-    // A manual pick is always an explicit choice, so the weak-suggestion Enter gate does not apply.
-    canEnterConfirm: manual.pick ? true : data.canEnterConfirm,
+    checks: picking.checks,
+    selectSuggestion: picking.selectSuggestion,
+    toggleSuggestion: picking.toggleSuggestion,
+    confirmTarget: manual.pick ? manual.target : picking.target,
+    // A manual pick or checked invoices are explicit choices, so the weak-suggestion Enter gate does not apply.
+    canEnterConfirm: manual.pick || picking.isMulti ? true : data.canEnterConfirm,
   }
 }
 
@@ -639,7 +637,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const data = useBankTransactionData(statusFilter, selectedTxId)
   const { isOpenTx, canIgnore } = openTransactionFlags(data.selectedTx)
   const undo = useBankReconciliationUndo(setSelectedTxId)
-  const { manual, selectSuggestion, confirmTarget, canEnterConfirm } = useBankConfirmTarget(data)
+  const { manual, checks, selectSuggestion, toggleSuggestion, confirmTarget, canEnterConfirm } =
+    useBankConfirmTarget(data)
   const mutations = useBankReconciliationMutations({
     transactions: data.transactions,
     selectedTx: data.selectedTx,
@@ -698,6 +697,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     setSelectedTxId,
     ...data,
     selectSuggestion,
+    toggleSuggestion,
+    checks,
     manual,
     canConfirm: Boolean(confirmTarget),
     canUndoTransaction,

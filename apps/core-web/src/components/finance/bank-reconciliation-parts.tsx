@@ -24,10 +24,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
 import { ManualMatchSection } from './bank-manual-match'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { centsToAmount } from './bank-suggestion-combination'
 import {
   assessBankSuggestion,
   findOtherInvoiceNumber,
@@ -232,87 +234,160 @@ function ConfidenceBadge({ confidence }: { confidence: BankSuggestionConfidence 
   )
 }
 
+function SuggestionCheck({
+  invoiceNumber,
+  index,
+  checked,
+  onToggle,
+}: {
+  invoiceNumber: string
+  index: number
+  checked: boolean
+  onToggle: () => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+      <input
+        type="checkbox"
+        data-suggestion-check={index}
+        className="h-4 w-4"
+        checked={checked}
+        aria-label={t('bankReconciliation.selection.check', { number: invoiceNumber })}
+        onChange={onToggle}
+      />
+    </label>
+  )
+}
+
 function SuggestionCard({
   suggestion,
   referenceText,
   index,
   isSelected,
+  isChecked,
+  isCombined,
   onSelect,
+  onToggle,
 }: {
   suggestion: BankSuggestion
   referenceText: string | null | undefined
   index: number
   isSelected: boolean
+  isChecked: boolean
+  isCombined: boolean
   onSelect: () => void
+  onToggle: () => void
 }) {
   const { t } = useTranslation('finance')
   const assessment = assessBankSuggestion(suggestion, referenceText)
-  const otherInvoice = assessment.hasReferenceConflict
-    ? findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber)
-    : null
+  const otherInvoice =
+    assessment.hasReferenceConflict && !isCombined
+      ? findOtherInvoiceNumber(referenceText, suggestion.invoiceNumber)
+      : null
 
   return (
-    <button
-      type="button"
-      data-suggestion-index={index}
-      onClick={onSelect}
-      className={cn(
-        'w-full rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-        isSelected ? 'border-foreground bg-muted/60' : 'border-border bg-card hover:bg-muted/40',
-      )}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-            {index + 1}
-          </kbd>
-          <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
-          <ConfidenceBadge confidence={assessment.confidence} />
-        </div>
-        <div className="text-right text-sm tabular-nums">
-          <span className="font-semibold text-foreground">
-            {t('bankReconciliation.suggestedLabel', {
-              amount: formatCurrency(Number(suggestion.suggestedAmount)),
-            })}
-          </span>
-          <span className="ml-2 text-xs text-muted-foreground">
-            {t('bankReconciliation.outstandingLabel', {
-              amount: formatCurrency(Number(suggestion.outstandingAmount)),
-            })}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums text-muted-foreground" data-remaining>
-        <span>
-          {t('bankReconciliation.remainingInvoiceLabel', {
-            amount: formatCurrency(Number(suggestion.remainingInvoiceAmount)),
-          })}
-        </span>
-        <span>
-          {t('bankReconciliation.remainingTransferLabel', {
-            amount: formatCurrency(Number(suggestion.unallocatedTransferAmount)),
-          })}
-        </span>
-      </div>
-      {otherInvoice ? (
-        <p className="mt-2 text-sm font-medium text-destructive" role="status" data-reference-conflict>
-          {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
-        </p>
-      ) : null}
-
-      {suggestion.reasons.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
-          {suggestion.reasons.map((reason, reasonIdx) => (
-            <Badge key={`${reason.code}-${reasonIdx}`} variant="secondary">
-              {t(`bankReconciliation.reasons.${reason.code}`, {
-                value: formatReasonValue(reason.code, reason.value),
+    <div className="flex items-stretch gap-1">
+      <SuggestionCheck invoiceNumber={suggestion.invoiceNumber} index={index} checked={isChecked} onToggle={onToggle} />
+      <button
+        type="button"
+        data-suggestion-index={index}
+        onClick={onSelect}
+        onKeyDown={(event) => {
+          if (event.key !== ' ') return
+          event.preventDefault()
+          onToggle()
+        }}
+        className={cn(
+          'min-w-0 flex-1 rounded-md border p-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          isSelected || isChecked ? 'border-foreground bg-muted/60' : 'border-border bg-card hover:bg-muted/40',
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              {index + 1}
+            </kbd>
+            <span className="font-semibold text-foreground">{suggestion.invoiceNumber}</span>
+            {isCombined ? (
+              <Badge variant="default">{t('bankReconciliation.combinedBadge')}</Badge>
+            ) : (
+              <ConfidenceBadge confidence={assessment.confidence} />
+            )}
+          </div>
+          <div className="text-right text-sm tabular-nums">
+            <span className="font-semibold text-foreground">
+              {t('bankReconciliation.suggestedLabel', {
+                amount: formatCurrency(Number(suggestion.suggestedAmount)),
               })}
-            </Badge>
-          ))}
+            </span>
+            <span className="ml-2 text-xs text-muted-foreground">
+              {t('bankReconciliation.outstandingLabel', {
+                amount: formatCurrency(Number(suggestion.outstandingAmount)),
+              })}
+            </span>
+          </div>
         </div>
+
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums text-muted-foreground" data-remaining>
+          <span>
+            {t('bankReconciliation.remainingInvoiceLabel', {
+              amount: formatCurrency(Number(suggestion.remainingInvoiceAmount)),
+            })}
+          </span>
+          <span>
+            {t('bankReconciliation.remainingTransferLabel', {
+              amount: formatCurrency(Number(suggestion.unallocatedTransferAmount)),
+            })}
+          </span>
+        </div>
+        {otherInvoice ? (
+          <p className="mt-2 text-sm font-medium text-destructive" role="status" data-reference-conflict>
+            {t('bankReconciliation.referenceConflictWarning', { number: otherInvoice })}
+          </p>
+        ) : null}
+
+        {suggestion.reasons.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
+            {suggestion.reasons.map((reason, reasonIdx) => (
+              <Badge key={`${reason.code}-${reasonIdx}`} variant="secondary">
+                {t(`bankReconciliation.reasons.${reason.code}`, {
+                  value: formatReasonValue(reason.code, reason.value),
+                })}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+      </button>
+    </div>
+  )
+}
+
+function SelectionSummary({ checks, available }: { checks: BankSuggestionChecks; available: string }) {
+  const { t } = useTranslation('finance')
+  const { plan } = checks
+  if (checks.checkedIds.length === 0) return null
+  return (
+    <div
+      role="status"
+      data-selection-summary
+      className="flex flex-wrap gap-x-4 gap-y-0.5 rounded-md bg-muted/50 px-3 py-2 text-sm font-medium tabular-nums text-foreground"
+    >
+      <span>
+        {t('bankReconciliation.selection.summary', {
+          selected: formatCurrency(plan.totalCents / 100),
+          total: formatCurrency(Number(available)),
+        })}
+      </span>
+      <span>
+        {t('bankReconciliation.selection.remaining', {
+          amount: formatCurrency(Number(centsToAmount(plan.remainingCents))),
+        })}
+      </span>
+      {plan.overflow ? (
+        <span className="text-destructive">{t('bankReconciliation.selection.overflow')}</span>
       ) : null}
-    </button>
+    </div>
   )
 }
 
@@ -382,6 +457,9 @@ function SuggestionsSection({
   onRetry,
   selectedIndex,
   onSelect,
+  checks,
+  availableAmount,
+  onToggle,
 }: {
   suggestions: readonly BankSuggestion[]
   referenceText: string | null | undefined
@@ -390,6 +468,9 @@ function SuggestionsSection({
   onRetry: () => void
   selectedIndex: number
   onSelect: (index: number) => void
+  checks: BankSuggestionChecks
+  availableAmount: string
+  onToggle: (invoiceId: string) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
 
@@ -424,10 +505,14 @@ function SuggestionsSection({
               suggestion={suggestion}
               referenceText={referenceText}
               index={index}
-              isSelected={index === selectedIndex}
+              isSelected={index === selectedIndex && checks.checkedIds.length === 0}
+              isChecked={checks.checkedIds.includes(suggestion.invoiceId)}
+              isCombined={checks.combinedIds.includes(suggestion.invoiceId)}
               onSelect={() => onSelect(index)}
+              onToggle={() => onToggle(suggestion.invoiceId)}
             />
           ))}
+          <SelectionSummary checks={checks} available={availableAmount} />
         </div>
       )}
     </div>
@@ -440,6 +525,7 @@ function ShortcutHints({ canIgnore }: { canIgnore: boolean }) {
     <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
       <span>{t('bankReconciliation.shortcuts.navigate')}</span>
       <span>{t('bankReconciliation.shortcuts.select')}</span>
+      <span>{t('bankReconciliation.shortcuts.toggle')}</span>
       <span>{t('bankReconciliation.shortcuts.search')}</span>
       <span>{t('bankReconciliation.shortcuts.confirm')}</span>
       {canIgnore ? <span>{t('bankReconciliation.shortcuts.ignore')}</span> : null}
@@ -629,6 +715,9 @@ type DetailPaneProps = {
   onRetrySuggestions: () => void
   selectedSuggestionIndex: number
   onSelectSuggestion: (index: number) => void
+  onToggleSuggestion: (invoiceId: string) => void
+  checks: BankSuggestionChecks
+  availableAmount: string
   manual: BankManualMatch
   canConfirm: boolean
   onConfirm: () => void
@@ -649,6 +738,9 @@ function OpenTransactionPanel({
   onRetrySuggestions,
   selectedSuggestionIndex,
   onSelectSuggestion,
+  onToggleSuggestion,
+  checks,
+  availableAmount,
   manual,
   canConfirm,
   onConfirm,
@@ -669,6 +761,9 @@ function OpenTransactionPanel({
         onRetry={onRetrySuggestions}
         selectedIndex={manual.pick ? -1 : selectedSuggestionIndex}
         onSelect={onSelectSuggestion}
+        checks={checks}
+        availableAmount={availableAmount}
+        onToggle={onToggleSuggestion}
       />
       <ManualMatchSection manual={manual} disabled={isConfirming || isIgnoring} onSubmit={onConfirm} />
       <DetailActionFooter
