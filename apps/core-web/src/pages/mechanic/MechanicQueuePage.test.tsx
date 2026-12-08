@@ -386,7 +386,7 @@ describe('MechanicQueuePage', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Come to work' }))
 
-      expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('07:12'))
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Clocked in at 07:12$/))
     })
 
     it('disables punch controls while a clock mutation is pending', () => {
