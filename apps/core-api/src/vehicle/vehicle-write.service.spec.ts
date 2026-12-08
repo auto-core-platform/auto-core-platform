@@ -36,12 +36,16 @@ describe('VehicleWriteService', () => {
 
   describe('loadExistingIdentity', () => {
     it('returns the identity snapshot of a tenant vehicle', async () => {
-      const identity = { id: vehicleId, vin: 'WVWZZZ1KZ8W000001', plate: 'PLATE-1' };
+      const identity = {
+        id: vehicleId,
+        vin: 'WVWZZZ1KZ8W000001',
+        plate: 'PLATE-1',
+      };
       persistence.findIdentityForUpdate.mockResolvedValue(identity);
 
-      await expect(service.loadExistingIdentity(vehicleId, tenantId)).resolves.toBe(
-        identity,
-      );
+      await expect(
+        service.loadExistingIdentity(vehicleId, tenantId),
+      ).resolves.toBe(identity);
       expect(persistence.findIdentityForUpdate).toHaveBeenCalledWith(
         vehicleId,
         tenantId,
@@ -53,7 +57,9 @@ describe('VehicleWriteService', () => {
 
       await expect(
         service.loadExistingIdentity('missing', tenantId),
-      ).rejects.toThrow(new NotFoundException('Vehicle with ID missing not found'));
+      ).rejects.toThrow(
+        new NotFoundException('Vehicle with ID missing not found'),
+      );
     });
   });
 
@@ -75,8 +81,13 @@ describe('VehicleWriteService', () => {
           { make: 'Ford', model: 'Focus', year: 2021, customer_id: 'cust-9' },
           tenantId,
         ),
-      ).rejects.toThrow(new NotFoundException('Customer with ID cust-9 not found'));
-      expect(persistence.customerExists).toHaveBeenCalledWith('cust-9', tenantId);
+      ).rejects.toThrow(
+        new NotFoundException('Customer with ID cust-9 not found'),
+      );
+      expect(persistence.customerExists).toHaveBeenCalledWith(
+        'cust-9',
+        tenantId,
+      );
     });
 
     it('normalizes regulatory fields before building the create payload', async () => {
@@ -109,15 +120,26 @@ describe('VehicleWriteService', () => {
   });
 
   describe('prepareUpdate', () => {
-    const existingVehicle = { id: vehicleId, vin: 'WVWZZZ1KZ8W000001', plate: 'PLATE-1' };
+    const existingVehicle = {
+      id: vehicleId,
+      vin: 'WVWZZZ1KZ8W000001',
+      plate: 'PLATE-1',
+    };
 
     it('checks a referenced customer before building the update payload', async () => {
       persistence.customerExists.mockResolvedValue(true);
 
       await expect(
-        service.prepareUpdate(existingVehicle, { customer_id: 'cust-1' }, tenantId),
+        service.prepareUpdate(
+          existingVehicle,
+          { customer_id: 'cust-1' },
+          tenantId,
+        ),
       ).resolves.toEqual({ customer_id: 'cust-1' });
-      expect(persistence.customerExists).toHaveBeenCalledWith('cust-1', tenantId);
+      expect(persistence.customerExists).toHaveBeenCalledWith(
+        'cust-1',
+        tenantId,
+      );
     });
 
     it('clears identity-derived fields when the plate changes', async () => {
@@ -132,7 +154,11 @@ describe('VehicleWriteService', () => {
   });
 
   describe('applyUpdate', () => {
-    const existingVehicle = { id: vehicleId, vin: 'WVWZZZ1KZ8W000001', plate: 'PLATE-1' };
+    const existingVehicle = {
+      id: vehicleId,
+      vin: 'WVWZZZ1KZ8W000001',
+      plate: 'PLATE-1',
+    };
     const data = { plate: 'PLATE-2' };
 
     it('returns the refetched vehicle after a guarded update', async () => {
@@ -148,6 +174,29 @@ describe('VehicleWriteService', () => {
         tenantId,
         existingVehicle,
         data,
+        undefined,
+      );
+    });
+
+    it('passes the custom_fields resolver to the guarded update', async () => {
+      const resolve = jest.fn();
+      persistence.updateIfIdentityUnchanged.mockResolvedValue(1);
+      persistence.findVehicleWithCustomer.mockResolvedValue({ id: vehicleId });
+
+      await service.applyUpdate(
+        vehicleId,
+        tenantId,
+        existingVehicle,
+        data,
+        resolve,
+      );
+
+      expect(persistence.updateIfIdentityUnchanged).toHaveBeenCalledWith(
+        vehicleId,
+        tenantId,
+        existingVehicle,
+        data,
+        resolve,
       );
     });
 

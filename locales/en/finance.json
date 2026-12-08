@@ -50,6 +50,8 @@
     "status": "Status",
     "reasons": "Reasons",
     "creditNumber": "Credit #",
+    "creditCustomer": "Customer",
+    "creditInvoice": "Invoice",
     "reason": "Reason",
     "total": "Total",
     "orderNumber": "Order #",
@@ -137,6 +139,20 @@
       "INVOICE": "Invoice",
       "CREDIT_NOTE": "Credit note",
       "STOCK_ADJUSTMENT": "Stock adjustment"
+    },
+    "whatToDoLabel": "What to do?",
+    "whatToDoHint": "What to do? Hint for reason {{reason}}",
+    "actionSettings": "Open export profile",
+    "actionDocument": "Open document",
+    "whatToDo": {
+      "LEGACY_DOCUMENT_UNSUPPORTED": "Not exported, no action needed.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Cannot be exported with this profile. Post manually or enable margin scheme in the profile (DATEV only).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Set the revenue account for the category in the export profile.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
+      "CANCELLED_DOCUMENT": "Not exported, no action needed.",
+      "INACTIVE_SITE_BLOCKED": "Assign the document to an active site."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -613,6 +629,14 @@
     "suggestedLabel": "Suggested: {{amount}}",
     "partialBadge": "Partial",
     "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
+    "allocations": {
+      "heading": "Matched invoices",
+      "paletteUndo": "Revert {{invoice}}",
+      "invoiceFallback": "Invoice",
+      "confirmedBy": "Confirmed by {{name}} on {{date}}",
+      "confirmedAt": "Confirmed on {{date}}",
+      "undo": "Revert"
+    },
     "remainingInvoiceLabel": "Invoice left: {{amount}}",
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
@@ -778,11 +802,19 @@
     "csv": {
       "currency": "Currency",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "nextDue": "Next due",
+      "overdueInstalments": "Overdue instalments",
+      "overdueAmount": "Overdue amount"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} instalments overdue: {{amount}}",
+      "toggle": "Instalments ({{count}})",
+      "number": "Instalment {{n}}"
+    }
   },
   "receivables": {
     "title": "Receivables",

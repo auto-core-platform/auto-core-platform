@@ -1,4 +1,5 @@
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
+import { skuKey } from '../inventory/catalog-item-sku.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { cell } from './canonical-csv-cell.util.js';
 import type { ParsedCsv } from './csv-parse.util.js';
@@ -39,7 +40,7 @@ function indexPartItems(
   const supersededByIdInDb = new Map<string, string>();
 
   for (const item of items) {
-    itemBySku.set(item.sku.trim(), item.id);
+    itemBySku.set(skuKey(item.sku), item.id);
     if (item.ean?.trim()) itemByEan.set(item.ean.trim(), item.id);
     if (item.superseded_by_id)
       supersededByIdInDb.set(item.id, item.superseded_by_id);

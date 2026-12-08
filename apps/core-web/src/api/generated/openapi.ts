@@ -345,6 +345,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/stock-other-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryController_getStockAtOtherSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}": {
         parameters: {
             query?: never;
@@ -4258,6 +4274,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/part-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog suggestions for a part request (tenant and site scoped, no prices) */
+        get: operations["MechanicController_suggestParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/parts": {
         parameters: {
             query?: never;
@@ -7381,6 +7414,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard-widgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DashboardWidgetsController_list"];
+        put?: never;
+        post: operations["DashboardWidgetsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_importWidgets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DashboardWidgetsController_swap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard-widgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DashboardWidgetsController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["DashboardWidgetsController_update"];
+        trace?: never;
+    };
     "/api/online-booking/settings": {
         parameters: {
             query?: never;
@@ -8574,10 +8671,27 @@ export interface components {
             /** Format: date-time */
             last_movement_at: string | null;
         };
+        InventoryOtherSiteStockDto: {
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            /** @description Available quantity at this site (staging/transit excluded) */
+            quantity_available: number;
+        };
         InventoryVendorCostDto: {
             vendor_id: string;
             /** @description Latest supplier unit cost (net) */
             last_cost: number;
+        };
+        InventorySuccessorRefDto: {
+            id: string;
+            sku: string;
+        };
+        InventoryAvailableSuccessorDto: {
+            id: string;
+            sku: string;
+            /** @description Available quantity at the active site */
+            quantity_available: number;
         };
         InventoryItemDetailResponseDto: {
             id: string;
@@ -8595,9 +8709,14 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain with its available quantity */
+            available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
+            quantityOnHand: string;
             unitCost: string | null;
             valueSource: components["schemas"]["StockAdjustmentValueSource"];
             canOverrideValue: boolean;
@@ -8605,7 +8724,9 @@ export interface components {
         AdjustInventoryStockDto: {
             /** Format: uuid */
             locationId: string;
-            quantity: number;
+            quantity?: number;
+            countedQuantity?: number;
+            expectedQuantity?: number;
             reason: components["schemas"]["StockAdjustmentReason"];
             note?: string;
             unitCost?: number;
@@ -8667,6 +8788,8 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: Record<string, never>;
         AuditLogResponseDto: {
@@ -10846,6 +10969,11 @@ export interface components {
             customer_id: string;
             customer_name: string;
         };
+        LegacyOpenItemInstalmentDto: {
+            due_date: string;
+            remaining_amount: string;
+            overdue: boolean;
+        };
         LegacyOpenItemResponseDto: {
             id: string;
             customer_id: string | null;
@@ -10858,6 +10986,10 @@ export interface components {
             original_amount: string;
             remaining_amount: string;
             overdue: boolean;
+            next_due_date: string | null;
+            instalments: components["schemas"]["LegacyOpenItemInstalmentDto"][];
+            overdue_instalment_count: number;
+            overdue_amount: string;
         };
         LegacyOpenItemCustomerTotalDto: {
             customer_id: string | null;
@@ -10991,6 +11123,21 @@ export interface components {
         };
         /** @enum {string} */
         BankTransactionStatus: "UNMATCHED" | "MATCHED" | "IGNORED";
+        BankTransactionAllocationDto: {
+            /**
+             * Format: uuid
+             * @description Payment id; pass as allocationId to undo.
+             */
+            id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string | null;
+            customer_name: string | null;
+            /** @example 204.00 */
+            amount: string;
+            confirmed_by_name: string | null;
+            confirmed_at: string;
+        };
         BankTransactionItemDto: {
             /** Format: uuid */
             id: string;
@@ -11022,6 +11169,7 @@ export interface components {
             /** @description Amount of the allocation an undo would reverse. */
             latest_allocation_amount: string | null;
             latest_allocation_invoice_number: string | null;
+            allocations: components["schemas"]["BankTransactionAllocationDto"][];
             createdAt: string;
             /** @description Reason given when a credit was manually ignored. */
             ignored_reason: string | null;
@@ -13549,12 +13697,24 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description True when the requesting mechanic has an open labor entry. */
+            hasOpenLaborEntry: boolean;
+            /** Format: date-time */
+            laborStartedAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
             /** Format: date-time */
             updatedAt: string;
         };
         MechanicQueueResponseDto: {
             data: components["schemas"]["MechanicQueueItemDto"][];
+        };
+        MechanicRunningTaskDto: {
+            taskId: string;
+            taskTitle: string;
+            orderNumber: string;
+            plate?: string | null;
+            /** Format: date-time */
+            startedAt: string;
         };
         MechanicTaskVehicleDto: {
             id: string;
@@ -13587,6 +13747,8 @@ export interface components {
             taskStatus: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Whether the signed-in mechanic has an open LaborEntry (ended_at IS NULL) on this task. */
             hasOpenLaborEntry: boolean;
+            /** @description Another task the signed-in mechanic is currently clocked in on (open LaborEntry); null when none. */
+            runningTask?: components["schemas"]["MechanicRunningTaskDto"] | null;
             mechanicNotes?: string | null;
             orderId: string;
             orderNumber: string;
@@ -13671,10 +13833,21 @@ export interface components {
             /** @example workshop_order.mechanic_finding */
             actionType: string;
         };
+        MechanicPartSuggestionDto: {
+            /** @description SKU / part number of the catalog article */
+            sku: string;
+            name: string;
+            ean: string | null;
+            /** @description True when the active site has available stock (no prices or quantities exposed) */
+            inStock: boolean;
+        };
+        MechanicPartSuggestionListDto: {
+            data: components["schemas"]["MechanicPartSuggestionDto"][];
+        };
         RequestPartDto: {
-            /** @description SKU / part number */
-            itemNo: string;
-            /** @description Part description */
+            /** @description SKU / part number; optional, trimmed. Parts staff resolve it when the mechanic does not know it. */
+            itemNo?: string;
+            /** @description Part description; trimmed, must not be blank */
             description: string;
             /** @description Quantity requested */
             qty: number;
@@ -14064,6 +14237,8 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+            customerName?: string | null;
+            originalInvoiceNumber?: string | null;
         };
         CreditNoteCursorPageResponseDto: {
             data: components["schemas"]["CreditNoteResponseDto"][];
@@ -17431,6 +17606,10 @@ export interface components {
              * @description Owning site for site-scoped types.
              */
             siteId?: string;
+            /** @description Parts only: available quantity at the active site, without staging totes and transit. */
+            availableQuantity?: number;
+            /** @description Parts only: bin with the most available stock at the active site. */
+            binLocation?: string | null;
         };
         SearchGroupDto: {
             /** @enum {string} */
@@ -17520,6 +17699,82 @@ export interface components {
         CopySavedViewDto: {
             /** @example Kopie: Offene Rechnungen */
             name?: string;
+        };
+        DashboardWidgetDto: {
+            id: string;
+            name: string;
+            sourceKey: string;
+            sourceLabel: string;
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            createdAt: string;
+        };
+        DashboardWidgetsListResponseDto: {
+            data: components["schemas"]["DashboardWidgetDto"][];
+        };
+        ImportDashboardWidgetItemDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @example workshop-orders */
+            sourceKey: string;
+            /** @example Werkstattaufträge */
+            sourceLabel: string;
+            /** @example /workshop/orders?filter_status=OPEN */
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            /** @description Original creation time (ISO 8601). */
+            createdAt?: string;
+        };
+        ImportDashboardWidgetsDto: {
+            widgets: components["schemas"]["ImportDashboardWidgetItemDto"][];
+        };
+        ImportDashboardWidgetsResponseDto: {
+            imported: number;
+            skipped: number;
+        };
+        CreateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @example workshop-orders */
+            sourceKey: string;
+            /** @example Werkstattaufträge */
+            sourceLabel: string;
+            /** @example /workshop/orders?filter_status=OPEN */
+            href: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
+            /** @description Client-generated id; creating the same id again returns the existing widget. */
+            id: string;
+            /** @description Original creation time (ISO 8601, in the past); keeps the slot of a restored widget. */
+            createdAt?: string;
+        };
+        SwapDashboardWidgetsDto: {
+            firstId: string;
+            secondId: string;
+        };
+        UpdateDashboardWidgetDto: {
+            /** @example Offene Aufträge */
+            name: string;
+            /** @enum {string} */
+            displayType: "list" | "donut" | "metric";
+            groupByField?: string;
+            /** @enum {string} */
+            metricCalculation?: "count" | "sum";
+            metricField?: string;
         };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
@@ -19127,6 +19382,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryStockByLocationDto"][];
+                };
+            };
+        };
+    };
+    InventoryController_getStockAtOtherSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryOtherSiteStockDto"][];
                 };
             };
         };
@@ -26868,6 +27144,29 @@ export interface operations {
             };
         };
     };
+    MechanicController_suggestParts: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicPartSuggestionListDto"];
+                };
+            };
+        };
+    };
     MechanicController_requestPart: {
         parameters: {
             query?: never;
@@ -33029,6 +33328,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetsListResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_importWidgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDashboardWidgetsResponseDto"];
+                };
+            };
+        };
+    };
+    DashboardWidgetsController_swap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapDashboardWidgetsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DashboardWidgetsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDashboardWidgetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardWidgetDto"];
                 };
             };
         };

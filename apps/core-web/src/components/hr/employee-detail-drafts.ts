@@ -1,0 +1,71 @@
+import type { Employee, EmployeeRole, UpdateEmployeePayload } from '@/api/employees'
+
+/** Sentinel for "default language" in the language picker (Radix Select forbids empty item values). */
+export const DEFAULT_LANGUAGE_VALUE = '__DEFAULT__'
+
+export type MasterDraft = {
+  name: string
+  role: EmployeeRole
+  hiredOn: string
+  /** `''` means "default (target language)". */
+  motherLanguageCode: string
+  userId: string | null
+  isActive: boolean
+  /** Kept as typed text; validated on save. */
+  sortOrder: string
+}
+
+export type EmployeeSection = 'master' | 'schedule' | 'leave'
+
+export type DirtySections = Record<EmployeeSection, boolean>
+
+export const CLEAN_SECTIONS: DirtySections = { master: false, schedule: false, leave: false }
+
+export function masterDraftFromEmployee(employee: Employee): MasterDraft {
+  return {
+    name: employee.name,
+    role: employee.role,
+    hiredOn: employee.hiredOn ?? '',
+    motherLanguageCode: employee.motherLanguageCode ?? '',
+    userId: employee.userId ?? null,
+    isActive: employee.isActive,
+    sortOrder: String(employee.sortOrder),
+  }
+}
+
+/** Only the fields that differ from the saved employee, ready for PATCH. */
+export function buildMasterPatch(draft: MasterDraft, employee: Employee): UpdateEmployeePayload {
+  const saved = masterDraftFromEmployee(employee)
+  const patch: UpdateEmployeePayload = {}
+  const name = draft.name.trim()
+  if (name !== saved.name) patch.name = name
+  if (draft.role !== saved.role) patch.role = draft.role
+  if (draft.hiredOn !== saved.hiredOn) patch.hiredOn = draft.hiredOn || null
+  if (draft.motherLanguageCode !== saved.motherLanguageCode) {
+    patch.motherLanguageCode = draft.motherLanguageCode || null
+  }
+  if (draft.userId !== saved.userId) patch.userId = draft.userId
+  if (draft.isActive !== saved.isActive) patch.isActive = draft.isActive
+  if (draft.sortOrder.trim() !== saved.sortOrder) patch.sortOrder = Number(draft.sortOrder.trim())
+  return patch
+}
+
+export function isMasterDraftDirty(draft: MasterDraft, employee: Employee): boolean {
+  return Object.keys(buildMasterPatch(draft, employee)).length > 0
+}
+
+/** Leave section: a typed allowance, or a carryover that differs from the saved value (blank counts as unchanged). */
+export function isLeaveDraftDirty(allowanceDays: string, carryover: string, employee: Employee): boolean {
+  return allowanceDays.trim() !== '' || (carryover.trim() !== '' && carryover.trim() !== String(employee.carryoverMinutes))
+}
+
+/** A patch that only links or removes the login account gets the account-specific messages. */
+export function isAccountOnlyPatch(patch: UpdateEmployeePayload): boolean {
+  const keys = Object.keys(patch)
+  return keys.length === 1 && keys[0] === 'userId'
+}
+
+export function isSortOrderValid(sortOrder: string): boolean {
+  const parsed = Number(sortOrder.trim())
+  return sortOrder.trim() !== '' && Number.isInteger(parsed) && parsed >= 0
+}

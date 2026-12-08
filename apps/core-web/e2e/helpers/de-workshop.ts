@@ -19,6 +19,7 @@ export const DE_WORKSHOP = {
   mechanic: {
     queue: {
       title: deWorkshop.mechanic.queue.title,
+      searchAria: deWorkshop.mechanic.queue.searchAria,
     },
     taskDetail: {
       diagnostics: deWorkshop.mechanic.taskDetail.diagnostics,
