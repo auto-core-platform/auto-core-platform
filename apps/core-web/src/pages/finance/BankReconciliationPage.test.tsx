@@ -1353,3 +1353,67 @@ describe('BankReconciliationPage ignored tab (AUT-1321)', () => {
     expect(await screen.findByText(deFinance.bankReconciliation.loadFailed)).toBeInTheDocument()
   })
 })
+
+describe('BankReconciliationPage upload errors (AUT-1323)', () => {
+  const CASES = [
+    ['BANK_STATEMENT_UNKNOWN_ACCOUNT', 'foreign.xml'],
+    ['BANK_STATEMENT_UNSUPPORTED_FORMAT', 'export.csv'],
+    ['BANK_STATEMENT_EMPTY', 'empty.xml'],
+    ['BANK_STATEMENT_ACCOUNT_AMBIGUOUS', 'multi.xml'],
+    ['BANK_STATEMENT_ACCOUNT_MISSING', 'no-iban.xml'],
+  ] as const
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+    const errorSpy = vi.spyOn(toast, 'error')
+    renderPage()
+    const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
+    fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
+    await waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith(
+        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+      ),
+    )
+  })
+
+  it.each(CASES)('shows the specific message for %s', async (code, fileName) => {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
+        return jsonResponse({ statusCode: 400, code }, 400)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+    const errorSpy = vi.spyOn(toast, 'error')
+    renderPage()
+    const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
+    fireEvent.change(input, { target: { files: [new File(['x'], fileName)] } })
+
+    if (code === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
+      await waitFor(() =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining(deErrors.codes[code]),
+          expect.objectContaining({
+            action: expect.objectContaining({ label: deFinance.bankReconciliation.openLegalEntitySettings }),
+          }),
+        ),
+      )
+    } else {
+      await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes[code])))
+    }
+  })
+})
