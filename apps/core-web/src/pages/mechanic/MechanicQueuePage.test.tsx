@@ -38,6 +38,8 @@ const baseItem: MechanicQueueItem = {
   bay: null,
   sequence: 1,
   scheduledDate: null,
+  hasOpenLaborEntry: false,
+  laborStartedAt: null,
   partLines: [],
   updatedAt: '2026-04-28T10:00:00.000Z',
 }
@@ -120,6 +122,44 @@ describe('MechanicQueuePage', () => {
   // ─── Queue visibility ────────────────────────────────────────────────────────
 
   describe('queue visibility', () => {
+    it('shows the running task in its own block with its start time', () => {
+      setupDefaultMocks()
+      asMock(hrApi.useHrMeClock).mockReturnValue(
+        createClockQueryMock({ timezone: 'UTC' } as HrClockResponse),
+      )
+      asMock(mechanicApi.useMechanicQueue).mockReturnValue(
+        createQueryMock({
+          data: [
+            makeQueueItem({
+              taskId: 'running-1',
+              taskTitle: 'Brake check',
+              taskStatus: 'IN_PROGRESS',
+              hasOpenLaborEntry: true,
+              laborStartedAt: '2026-04-28T08:12:00.000Z',
+            }),
+            makeQueueItem({ taskId: 'open-1', taskTitle: 'Oil Change' }),
+          ],
+        }),
+      )
+
+      renderQueuePage()
+
+      expect(screen.getByRole('heading', { name: 'Running now' })).toBeInTheDocument()
+      expect(screen.getByText('Running since 08:12')).toBeInTheDocument()
+      expect(screen.queryByText('Interrupted')).not.toBeInTheDocument()
+    })
+
+    it('marks in-progress tasks without open labor as interrupted, not running', () => {
+      setupDefaultMocks([
+        makeQueueItem({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: false }),
+      ])
+
+      renderQueuePage()
+
+      expect(screen.getByText('Interrupted')).toBeInTheDocument()
+      expect(screen.queryByText('Running now')).not.toBeInTheDocument()
+    })
+
     it('renders tablet-friendly task cards with the complete task context', () => {
       setupDefaultMocks()
       asMock(mechanicApi.useMechanicQueue).mockReturnValue(

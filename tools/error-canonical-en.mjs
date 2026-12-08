@@ -20,6 +20,7 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
+  CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
@@ -59,6 +60,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",
@@ -440,6 +442,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  STOCK_ADJUST_COUNT_CONFLICT:
+    'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
