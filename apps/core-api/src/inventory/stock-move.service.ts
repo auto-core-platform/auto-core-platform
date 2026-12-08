@@ -25,6 +25,8 @@ export interface MoveWithinSiteParams {
   quantity: number | string | Decimal;
   /** Makes the target bin the default of its warehouse root for this item. */
   setAsDefault?: boolean;
+  /** Set for moves a user typed in; system moves (pick release, putaway) may carry fractional remainders. */
+  requireWholeUnits?: boolean;
 }
 
 export interface MoveWithinSiteResult {
@@ -113,7 +115,9 @@ export class StockMoveService {
       select: { id: true, unit: true },
     });
     if (!item) throw new NotFoundException('Inventory item not found');
-    assertQuantityMatchesUnit(item.unit, quantity.toString());
+    if (params.requireWholeUnits) {
+      assertQuantityMatchesUnit(item.unit, quantity.toString());
+    }
 
     await lockStockRowsSorted(tx, tenantId, params.itemId, [
       params.fromLocationId,

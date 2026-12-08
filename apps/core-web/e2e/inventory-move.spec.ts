@@ -16,7 +16,7 @@ const items = [
   createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
 ];
 
-async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201) {
+async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201, errorCode = 'STOCK_MOVE_INSUFFICIENT_AVAILABLE') {
   await mockCursorList(page, { path: '/api/inventory', rows: items });
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
     route.fulfill({
@@ -31,7 +31,7 @@ async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201) {
     await route.fulfill(
       moveStatus === 201
         ? { status: 201, json: { movementGroupId: 'group-1', quantity: '3' } }
-        : { status: moveStatus, json: { statusCode: moveStatus, code: 'STOCK_MOVE_INSUFFICIENT_AVAILABLE', message: 'too much' } },
+        : { status: moveStatus, json: { statusCode: moveStatus, code: errorCode, message: 'too much' } },
     );
   });
   await new AutoCorePage(page, 'Artikel').navigate('/inventory');
@@ -131,6 +131,29 @@ test.describe('Umlagern states at 375px', () => {
     expect(bodies).toHaveLength(1);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('umlagern-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Umlagern whole-number hint at 375px (AUT-1467)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('ERROR: WHEN a piece item gets 0,5 THEN the dialog shows the whole-number hint and no other error occurs', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const bodies: unknown[] = [];
+    await mockInventoryPageChrome(page);
+    await openParts(page, bodies, 400, 'STOCK_QUANTITY_NOT_WHOLE');
+
+    const dialog = await selectFirstRow(page, true);
+    await pickBin(page, move.from, 'A1 — Fach A1');
+    await pickBin(page, move.to, 'B2 — Fach B2');
+    await dialog.getByLabel(move.quantity).fill('0,5');
+    await dialog.getByRole('button', { name: move.submit }).click();
+
+    await expect(dialog.getByRole('alert')).toHaveText('Nur ganze Stückzahlen möglich.');
+    expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 0.5, setAsDefault: false }]);
+    expect(await pageOverflow(page)).toBe(0);
+    expect(errors.filter((entry) => !/^400: |^console: Failed to load resource.*400/.test(entry))).toEqual([]);
+    await testInfo.attach('umlagern-fraction-piece-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 

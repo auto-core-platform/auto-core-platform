@@ -1,9 +1,12 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { DE_INVENTORY_TRANSACTION } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { pageOverflow } from './utils/phone-layout'
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories'
+import { mockInventoryPageChrome } from './utils/inventory-chrome-mock'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 
 const ITEM_ID = 'catalog-demo-1'
 const BIN_ID = 'bin-demo-1'
@@ -114,13 +117,27 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
   })
 })
 
-const WHOLE_NUMBER_ERROR = 'Dieser Artikel wird in Stück geführt. Bitte eine ganze Zahl eingeben.'
+/** The mocked 400 itself shows up as a response and as the browser's resource console line. */
+const isExpected400 = (entry: string) => /^400: |^console: Failed to load resource.*400/.test(entry)
+/** Answers the side requests of the ledger page so error tracking sees only the mocked 400. */
+async function mockLedgerSideRequests(page: Page, item: ReturnType<typeof createMockInventoryItem>) {
+  await mockInventoryPageChrome(page)
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) =>
+    route.fulfill({ json: [] }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+    route.fulfill({ json: createMockListResponse([item]) }),
+  )
+}
+const WHOLE_NUMBER_ERROR = 'Nur ganze Stückzahlen möglich.'
 
 for (const width of [375, 1280]) {
   test.describe(`Receive fractional piece quantity at ${width}px (AUT-1467, mocked)`, () => {
     test.use({ viewport: { width, height: 800 } })
 
     test('shows the whole-number error at the quantity field', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter', quantity_available: 17 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), async (route) => {
         await route.fulfill({
@@ -158,6 +175,7 @@ for (const width of [375, 1280]) {
         })
       })
 
+      await mockLedgerSideRequests(page, item)
       await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
       await page.waitForLoadState('networkidle')
       await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
@@ -168,6 +186,9 @@ for (const width of [375, 1280]) {
 
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByRole('alert')).toHaveText(WHOLE_NUMBER_ERROR)
+      expect(await pageOverflow(page)).toBe(0)
+      expect(errors.filter((entry) => !isExpected400(entry))).toEqual([])
+      expect(errors.filter((entry) => entry.startsWith('400: '))).toHaveLength(1)
       await testInfo.attach(`receive-fraction-piece-error-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -339,6 +360,43 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     await expect(mobileList.getByText(/Bruch\/Beschädigung — Lagerbruch/).first()).toBeVisible()
 
     await testInfo.attach('bestandsbuch-valued-correction-reversal-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1467: WHEN a piece item gets a fractional correction THEN the field shows the whole-number hint at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const item = await setupLedgerMocks(page, { canOverrideValue: false })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjust`), async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 400,
+          code: 'STOCK_QUANTITY_NOT_WHOLE',
+          message: 'This item is counted in pieces; enter a whole number.',
+        }),
+      })
+    })
+    await mockLedgerSideRequests(page, item)
+    await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+    await page.waitForLoadState('networkidle')
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.adjust }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
+    await dialog.getByLabel(DE_INVENTORY.dialogs.adjustStock.signedQuantity).fill('-0.5')
+    await dialog.getByRole('combobox').nth(1).click()
+    await page.getByRole('option', { name: DE_ENUMS_SHRINKAGE }).click()
+    await dialog.getByRole('button', { name: DE_INVENTORY.actions.applyAdjustment }).click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(WHOLE_NUMBER_ERROR)
+    expect(await pageOverflow(page)).toBe(0)
+    expect(errors.filter((entry) => !isExpected400(entry))).toEqual([])
+    await testInfo.attach('adjust-fraction-piece-error-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

@@ -43,12 +43,27 @@ describe('StockMoveService unit check (AUT-1467)', () => {
     tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'pcs' });
 
     await expect(
-      service.moveWithinSite({ ...params, quantity: 0.5 }, tx as never),
+      service.moveWithinSite(
+        { ...params, quantity: 0.5, requireWholeUnits: true },
+        tx as never,
+      ),
     ).rejects.toMatchObject({ response: { code: 'STOCK_QUANTITY_NOT_WHOLE' } });
     expect(tx.catalogItem.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'i-1', tenant_id: 't-1' } }),
     );
     expect(ledger.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('keeps system moves with fractional piece remainders working (pick release, invoice release, putaway)', async () => {
+    tx.catalogItem.findFirst.mockResolvedValue({ id: 'i-1', unit: 'pcs' });
+
+    const result = await service.moveWithinSite(
+      { ...params, quantity: 0.5 },
+      tx as never,
+    );
+
+    expect(result.quantity).toBe('0.5');
+    expect(ledger.recordTransactions).toHaveBeenCalledTimes(1);
   });
 
   it('still moves fractional litres', async () => {

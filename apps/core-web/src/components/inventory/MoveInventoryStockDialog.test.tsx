@@ -115,4 +115,18 @@ describe('MoveInventoryStockDialog', () => {
     expect(await screen.findByRole('alert')).not.toHaveTextContent('')
     expect(onDone).not.toHaveBeenCalled()
   })
+
+  it('ERROR: WHEN a piece item gets a fractional quantity THEN the localized whole-number hint shows in the dialog', async () => {
+    moveResponse = () =>
+      jsonResponse({ statusCode: 400, code: 'STOCK_QUANTITY_NOT_WHOLE', message: 'This item is counted in pieces' }, 400)
+    const onDone = renderDialog()
+
+    await pick(move.from, 'A — Fach A')
+    await pick(move.to, 'B — Fach B')
+    fireEvent.change(screen.getByLabelText(move.quantity), { target: { value: '0,5' } })
+    fireEvent.click(screen.getByRole('button', { name: move.submit }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nur ganze Stückzahlen möglich.')
+    expect(onDone).not.toHaveBeenCalled()
+  })
 })

@@ -11,6 +11,8 @@ const WHOLE_NUMBER_UNITS: ReadonlySet<string> = new Set([
   'stk.',
   'st',
   'st.',
+  'stck',
+  'ea',
   'stück',
   'stueck',
 ]);
