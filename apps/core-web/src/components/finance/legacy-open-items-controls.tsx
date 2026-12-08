@@ -1,5 +1,6 @@
 import type { Access } from '@/access/access'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { fetchLegacyOpenItemsCsv, type LegacyOpenItemFilter } from '@/api/useLegacyOpenItems'
@@ -17,10 +18,24 @@ import { formatCurrency } from '@/lib/utils'
 
 export const ALL_CUSTOMERS = 'all'
 
+/** Filter and page live in the URL, so a link out and Back (or a shared link) keeps them. */
 export function useLegacyOpenItemFilter() {
-  const [overdueOnly, setOverdueOnlyState] = useState(false)
-  const [customerId, setCustomerIdState] = useState(ALL_CUSTOMERS)
-  const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const overdueOnly = params.get('overdue') === 'true'
+  const customerId = params.get('customerId') ?? ALL_CUSTOMERS
+  const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
+  const update = (changes: Record<string, string | null>) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null) next.delete(key)
+          else next.set(key, value)
+        }
+        return next
+      },
+      { replace: true },
+    )
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
@@ -28,17 +43,12 @@ export function useLegacyOpenItemFilter() {
   return {
     filter,
     page,
-    setPage,
+    setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
     overdueOnly,
-    setOverdueOnly: (update: (value: boolean) => boolean) => {
-      setOverdueOnlyState(update)
-      setPage(1)
-    },
+    setOverdueOnly: (updater: (value: boolean) => boolean) =>
+      update({ overdue: updater(overdueOnly) ? 'true' : null, page: null }),
     customerId,
-    setCustomerId: (value: string) => {
-      setCustomerIdState(value)
-      setPage(1)
-    },
+    setCustomerId: (value: string) => update({ customerId: value === ALL_CUSTOMERS ? null : value, page: null }),
   }
 }
 

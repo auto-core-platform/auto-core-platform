@@ -58,7 +58,7 @@ function list(all: typeof ITEMS, params: URLSearchParams) {
       (!params.get('customerId') || item.customer_id === params.get('customerId')),
   )
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
-  const customers = [...new Map(all.map((item) => [item.customer_id, item.customer_name]))]
+  const customers = [...new Map(all.filter((item) => item.customer_id).map((item) => [item.customer_id, item.customer_name]))]
   return {
     as_of: '2026-11-01',
     items,
@@ -143,6 +143,22 @@ test.describe('Legacy open items (AUT-630)', () => {
   })
 
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({
+        json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
+      route.fulfill({
+        json: { customer_id: CUSTOMER_ID, as_of: '2026-11-01', currency: 'EUR', count: 1, overdue_count: 1, net_open_amount: '70.00' },
+      }),
+    )
     const orphan = { ...ITEMS[2], id: 'oi-5', customer_id: null, customer_name: 'Ohne Kunde' }
     await mockOpenItems(page, [...ITEMS, orphan] as typeof ITEMS)
     await page.goto('/finance/legacy-open-items')
@@ -161,8 +177,26 @@ test.describe('Legacy open items (AUT-630)', () => {
     const link = cards.filter({ hasText: 'OLD-001' }).getByRole('link', { name: 'Muster GmbH' })
     await expect(link).toHaveAttribute('href', `/customers/${CUSTOMER_ID}`)
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await expect(cards.filter({ hasText: 'Ohne Kunde' }).getByRole('link')).toHaveCount(0)
+    const orphanCard = cards.filter({ hasText: 'Ohne Kunde' })
+    await expect(orphanCard.getByRole('link')).toHaveCount(0)
+    await orphanCard.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'legacy-open-items-customer-link-de-375')
+
+    // Follow the link and come back: the overdue filter survives (URL state), no errors on the way.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
+    await expect(rows).toHaveCount(1)
+    await rows.getByRole('link', { name: 'Muster GmbH' }).click()
+    await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_ID}$`))
+    await expect(page.getByTestId('legacy-open-items-badge')).toBeVisible()
+    await attach(page, testInfo, 'legacy-open-items-customer-detail-de-1280')
+    await page.goBack()
+    await expect(page).toHaveURL(/overdue=true/)
+    await expect(rows).toHaveCount(1)
+    await expect(rows.getByText('OLD-001')).toBeVisible()
+    await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
+    await attach(page, testInfo, 'legacy-open-items-back-keeps-filter-de-1280')
+    expect(errors).toEqual([])
   })
 
   test('is usable at 375px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
