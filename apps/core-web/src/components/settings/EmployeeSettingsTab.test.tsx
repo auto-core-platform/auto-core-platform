@@ -73,7 +73,7 @@ describe('EmployeeSettingsTab', () => {
     expect(screen.queryByText('Werkstattpersonal für Zuweisungen verwalten.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.employees.createButton })).toBeInTheDocument()
     expect(screen.getByTestId('employee-table')).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.columns.hireDate)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.remainingMin)).toBeInTheDocument()
     expect(vi.mocked(useEmployees)).toHaveBeenCalledWith({
       includeInactive: true,
       limit: 100,
