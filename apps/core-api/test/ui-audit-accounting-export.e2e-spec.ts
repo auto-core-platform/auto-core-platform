@@ -74,38 +74,21 @@ describe('UI audit seed accounting export (AUT-1312, e2e)', () => {
       select: { id: true },
     });
 
-    const entity = await tenantPrisma.legalEntity.create({
+    // createTestTenant provides the AT legal entity and the MAIN site.
+    const site = await tenantPrisma.site.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, code: 'MAIN' },
+      select: { id: true, legal_entity_id: true },
+    });
+    entityId = site.legal_entity_id;
+    await tenantPrisma.legalEntity.updateMany({
+      where: { id: entityId },
       data: {
-        tenant_id: tenant.tenantId,
-        name: 'Wien Motors GmbH',
-        country_iso: 'AT',
-        is_active: true,
         address_street: 'Hauptstraße 1',
         address_zip: '1010',
         address_city: 'Wien',
         vat_id: 'ATU12345678',
         payment_terms_days: 14,
         payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
-      },
-    });
-    entityId = entity.id;
-    const site = await tenantPrisma.site.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        legal_entity_id: entityId,
-        code: 'MAIN',
-        name: 'Wien',
-        timezone: 'Europe/Vienna',
-        holiday_country_iso: 'AT',
-        is_active: true,
-      },
-    });
-    await tenantPrisma.siteMembership.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        user_id: user.id,
-        site_id: site.id,
-        is_active: true,
       },
     });
     await prisma.user.update({
