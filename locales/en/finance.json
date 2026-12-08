@@ -97,6 +97,7 @@
     "noLegalEntities": "No legal entities yet. Create one first.",
     "openLegalEntitySettings": "Open legal entity settings",
     "from": "From",
+    "toBeforeFrom": "To is before From.",
     "to": "To",
     "reasonFilter": "Reason",
     "allReasons": "All reasons",
@@ -773,6 +774,11 @@
       "PAYMENT": "Payment",
       "REFUND": "Refund",
       "REMINDER_FEE": "Reminder fee"
+    },
+    "csv": {
+      "currency": "Currency",
+      "yes": "Yes",
+      "no": "No"
     },
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
