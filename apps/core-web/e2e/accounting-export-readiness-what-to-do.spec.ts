@@ -48,7 +48,7 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     expect(consoleErrors, 'console errors').toEqual([]);
   });
 
-  test('WHEN Enter is pressed on "Was tun?" in a row THEN the text opens and the page stays', async ({ page }) => {
+  test('WHEN Enter is pressed on "Was tun?" in a row THEN the text opens and the page stays', async ({ page }, testInfo) => {
     await openReadinessAsAccounting(page, BLOCKED);
 
     const row = page.getByRole('row', { name: /RE-2026-0001/ });
@@ -56,6 +56,10 @@ test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', 
     await page.keyboard.press('Enter');
     await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
     await expect(page).toHaveURL(/\/finance\/accounting-export-readiness/);
+    await testInfo.attach('what-to-do-row-keyboard-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('WHEN a reason sits on the document THEN the row link points to the document', async ({ page }, testInfo) => {
