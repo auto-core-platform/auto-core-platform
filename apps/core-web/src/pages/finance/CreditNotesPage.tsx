@@ -122,30 +122,47 @@ function useCreditNoteRowBehaviour({ access, definitions, runContext }: RowBehav
   }
 }
 
-function CreditNoteListHeader({ t, createAction, access, onOpenCreate }: {
-  t: TFunction<'finance'>
-  createAction: ReturnType<typeof createCreditNoteListActions>['create']
-  access: ReturnType<typeof useAccess>
-  onOpenCreate: () => void
-}) {
+function useCreditNoteRowActions(t: TFunction<'finance'>, notes: CreditNoteResponseDto[]) {
+  const access = useAccess()
+  const pdf = usePdfDownload()
+  const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
+  const records = useMemo(() => notes.map((note) => creditNoteToActionRecord(note, access)), [notes, access])
+  const runContext = { t, generateAndDownload: pdf.download }
+  const enabledDefinitions = pdf.isLoading ? [] : definitions
+  useRegistryRowShortcuts({ access, definitions: enabledDefinitions, runContext, records })
+  return useCreditNoteRowBehaviour({ access, definitions: enabledDefinitions, runContext })
+}
+
+function CreditNoteCreateEntry({ t }: { t: TFunction<'finance'> }) {
+  const navigate = useNavigate()
+  const access = useAccess()
+  const createAction = useMemo(() => createCreditNoteListActions(t).create, [t])
+  const { open, onOpenChange } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteCreate)
   return (
-    <div className={PAGE_HEADER_ROW}>
-      <div className="min-w-0 max-sm:w-full">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('creditNotes.list.title')}</h1>
+    <>
+      <div className={PAGE_HEADER_ROW}>
+        <div className="min-w-0 max-sm:w-full">
+          <h1 className="text-2xl font-semibold tracking-tight">{t('creditNotes.list.title')}</h1>
+        </div>
+        <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
+          <Button variant="outline" asChild>
+            <Link to={APP_ROUTE_PATHS.salesInvoices}>{t('creditNotes.list.openSalesInvoices')}</Link>
+          </Button>
+          <RegistryActionButton
+            action={createAction}
+            record={{}}
+            runContext={{ onOpenCreate: () => onOpenChange(true) }}
+            access={access}
+            variant="default"
+          />
+        </div>
       </div>
-      <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
-        <Button variant="outline" asChild>
-          <Link to={APP_ROUTE_PATHS.salesInvoices}>{t('creditNotes.list.openSalesInvoices')}</Link>
-        </Button>
-        <RegistryActionButton
-          action={createAction}
-          record={{}}
-          runContext={{ onOpenCreate }}
-          access={access}
-          variant="default"
-        />
-      </div>
-    </div>
+      <CreditNoteInvoicePickerDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        onCreated={(id) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', id))}
+      />
+    </>
   )
 }
 
@@ -155,47 +172,21 @@ export default function CreditNotesPage() {
     void ensureNamespaceLoaded('finance')
   }, [])
 
-  const navigate = useNavigate()
   const { queryParams, ...tableState } = useDataTableQuery({
     defaultPageSize: 10,
     initialSorting: [{ id: 'date', desc: true }],
   })
-
   const list = useCreditNoteListState(queryParams)
   const draftCount = useCreditNoteDraftCount()
-  const data = list.notes
-  const access = useAccess()
-  const pdf = usePdfDownload()
-  const listActions = useMemo(() => createCreditNoteListActions(t), [t])
-  const { open: isCreateOpen, onOpenChange: setCreateOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteCreate)
-  const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
-  const records = useMemo(() => data.map((note) => creditNoteToActionRecord(note, access)), [data, access])
-  const runContext = { t, generateAndDownload: pdf.download }
-  const enabledDefinitions = pdf.isLoading ? [] : definitions
-  useRegistryRowShortcuts({ access, definitions: enabledDefinitions, runContext, records })
-
-
   const columns = useCreditNoteColumns(t)
-  const rowBehaviour = useCreditNoteRowBehaviour({ access, definitions: enabledDefinitions, runContext })
+  const rowBehaviour = useCreditNoteRowActions(t, list.notes)
 
   return (
     <>
-      <CreditNoteListHeader
-        t={t}
-        createAction={listActions.create}
-        access={access}
-        onOpenCreate={() => setCreateOpen(true)}
-      />
-
-      <CreditNoteInvoicePickerDialog
-        open={isCreateOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={(id) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', id))}
-      />
-
+      <CreditNoteCreateEntry t={t} />
       <DataTable
         columns={columns}
-        data={data}
+        data={list.notes}
         {...list.tableProps}
         toolbarFilters={
           <DataTableStatusQuickFilter
