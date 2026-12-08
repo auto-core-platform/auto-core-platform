@@ -7,16 +7,18 @@ import type {
   AccountingExportReadinessResponse,
 } from '@/api/useAccountingExportReadiness'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
 
-const FILTERABLE_REASON_CODES = (
+export const FILTERABLE_REASON_CODES = (
   [
     'LEGACY_DOCUMENT_UNSUPPORTED',
     'UNSUPPORTED_EXPORT_TAX_MODE',
@@ -29,7 +31,7 @@ const FILTERABLE_REASON_CODES = (
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
 
 type Period = { dateFrom: string; dateTo: string }
 
@@ -148,10 +150,12 @@ function SummaryCard({
   label,
   value,
   tone,
+  detail,
 }: {
   label: string
   value: string | number | undefined
   tone?: 'positive' | 'negative'
+  detail?: string
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -162,13 +166,14 @@ function SummaryCard({
       <CardContent>
         <p
           className={cn(
-            'break-words text-xl font-semibold tabular-nums md:text-2xl',
+            'text-lg font-semibold tabular-nums md:text-2xl',
             tone === 'positive' && 'text-success',
             tone === 'negative' && 'text-destructive',
           )}
         >
           {value ?? t('placeholders.missing', { ns: 'common' })}
         </p>
+        {detail ? <p className="text-sm tabular-nums text-muted-foreground">{detail}</p> : null}
       </CardContent>
     </Card>
   )
@@ -183,11 +188,22 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
       ? t('accountingExportReadiness.periodOpen')
       : undefined
 
+  const grossDetail = (amount: string | undefined) =>
+    amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
+
   return (
     <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 mb-6">
       <SummaryCard label={t('accountingExportReadiness.documents')} value={summary?.documentCount} />
-      <SummaryCard label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount} tone="positive" />
-      <SummaryCard label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount} tone="negative" />
+      <SummaryCard
+        label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount}
+        tone="positive"
+        detail={grossDetail(summary?.exportableGross)}
+      />
+      <SummaryCard
+        label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount}
+        tone="negative"
+        detail={grossDetail(summary?.blockedGross)}
+      />
       <SummaryCard label={t('accountingExportReadiness.period')} value={periodLabel} />
     </section>
   )
@@ -231,6 +247,66 @@ export function ReasonChips({
   )
 }
 
+type ProfileGap = AccountingExportReadinessResponse['exportProfile']['gaps'][number]
+
+type ProfileGapField =
+  | 'advisor_number'
+  | 'client_number'
+  | 'account_length'
+  | 'default_debtor_account'
+  | 'firm_number'
+  | 'steuercode_vat20'
+  | 'steuercode_vat13'
+  | 'steuercode_vat10'
+  | 'format_version'
+  | 'chart'
+
+function ReadinessProfileNotice({ response }: { response: AccountingExportReadinessResponse }) {
+  const { t } = useTranslation('finance')
+  const { configured, canGenerate, gaps } = response.exportProfile
+  if (canGenerate && gaps.length === 0) return null
+
+  const gapLabel = (gap: ProfileGap) =>
+    gap.code === 'missingField'
+      ? t(`accountingExportReadiness.profileGaps.fields.${gap.field as ProfileGapField}`, {
+          defaultValue: gap.field ?? '',
+        })
+      : t(`accountingExportReadiness.profileGaps.${gap.code}`, { count: gap.count })
+
+  const inactive = gaps.some((gap) => gap.code === 'inactive')
+  const heading = !configured
+    ? t('accountingExportReadiness.exportProfileMissing')
+    : inactive
+      ? t('accountingExportReadiness.exportProfileDisabled')
+      : t('accountingExportReadiness.exportProfileIncomplete')
+
+  return (
+    <Alert className="mb-6">
+      <AlertDescription>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-medium">{heading}</p>
+            {gaps.length > 0 ? (
+              <ul className="mt-2 list-disc pl-5" data-testid="export-profile-gaps">
+                {gaps.map((gap) => (
+                  <li key={`${gap.code}-${gap.field ?? ''}`}>{gapLabel(gap)}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <Button variant="outline" className="min-h-11 shrink-0" asChild>
+            <Link
+              to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${response.legalEntityId}`}
+            >
+              {t('accountingExportReadiness.profileGaps.editProfile')}
+            </Link>
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function ProfileCountryMismatchNotice() {
   const { t } = useTranslation('finance')
   return (
@@ -257,15 +333,7 @@ export function ReadinessNotices({ response }: { response: AccountingExportReadi
   return (
     <>
       {hasProfileMismatch ? <ProfileCountryMismatchNotice /> : null}
-      {response && !response.exportProfile.canGenerate && !hasProfileMismatch ? (
-        <Alert className="mb-6">
-          <AlertDescription>
-            {response.exportProfile.configured
-              ? t('accountingExportReadiness.exportProfileDisabled')
-              : t('accountingExportReadiness.exportProfileMissing')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {response && !hasProfileMismatch ? <ReadinessProfileNotice response={response} /> : null}
 
       {blockers.length > 0 ? (
         <Alert className="mb-6">

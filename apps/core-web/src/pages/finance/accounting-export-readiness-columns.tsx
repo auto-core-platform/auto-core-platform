@@ -4,7 +4,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { AccountingExportReadinessDocument } from '@/api/useAccountingExportReadiness'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { formatDateShort } from '@/lib/format'
+import { formatCurrency, formatDateShort } from '@/lib/format'
 
 const formatDate = (value: string) => formatDateShort(value, { timeZone: 'UTC' })
 
@@ -43,6 +43,28 @@ export function useReadinessColumns(): ColumnDef<AccountingExportReadinessDocume
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.site')} />,
         meta: { mobile: 'hidden' },
         cell: ({ row }) => <div>{row.original.site?.code ?? missing}</div>,
+      },
+      {
+        id: 'party',
+        accessorFn: (row) => row.partyName ?? '',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('accountingExportReadiness.partyColumn')} />,
+        cell: ({ row }) => <div className="max-w-[240px] truncate">{row.original.partyName ?? missing}</div>,
+      },
+      {
+        id: 'gross',
+        accessorFn: (row) => Number(row.grossTotal ?? 0),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('accountingExportReadiness.grossColumn')}
+            className="justify-end"
+          />
+        ),
+        cell: ({ row }) => (
+          <div className="text-right tabular-nums">
+            {row.original.grossTotal === null ? missing : formatCurrency(row.original.grossTotal)}
+          </div>
+        ),
       },
       {
         accessorKey: 'status',
