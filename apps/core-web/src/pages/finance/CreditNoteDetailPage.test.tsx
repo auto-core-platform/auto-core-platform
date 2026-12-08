@@ -113,6 +113,7 @@ function makeInvoice(): Invoice {
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
   query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
+  invoice: Invoice = makeInvoice(),
 ) {
   asMock(creditNotesApi.useCreditNote).mockReturnValue(query)
   asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({
@@ -128,7 +129,7 @@ function renderPage(
     isPending: false,
   })
   asMock(salesApi.useInvoice).mockReturnValue({
-    data: makeInvoice(),
+    data: invoice,
     isLoading: false,
     isError: false,
     error: null,
@@ -285,5 +286,44 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(
       screen.queryByText(deFinance.creditNotes.detail.draftEditHint),
     ).not.toBeInTheDocument()
+  })
+
+  describe('stock return hint', () => {
+    beforeEach(() => {
+      mockActiveRole = 'OWNER'
+    })
+    const stockInvoice = (catalogItemId: string | null): Invoice => {
+      const invoice = makeInvoice()
+      return { ...invoice, items: invoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })) }
+    }
+    const finalized = () =>
+      makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', pdfGeneratedAt: '2026-03-02T00:00:00.000Z' })
+
+    it('WHEN a finalized note credits a stock item THEN a link to the prefilled stock booking is shown', () => {
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+
+      const hint = screen.getByTestId('credit-note-stock-return-hint')
+      expect(hint).toHaveTextContent(deFinance.creditNotes.detail.stockReturn.title)
+      expect(screen.getByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).toHaveAttribute(
+        'href',
+        '/inventory/cat-1/ledger?receive=1&quantity=1',
+      )
+    })
+
+    it('WHEN the credited lines are labour or goodwill THEN no hint is shown', () => {
+      renderPage(finalized(), undefined, stockInvoice(null))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
+
+    it('WHEN the note is still a draft THEN no hint is shown', () => {
+      renderPage(makeCreditNote({ status: 'DRAFT' }), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
+
+    it('WHEN the role cannot manage stock THEN no hint is shown', () => {
+      mockActiveRole = 'SALES'
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
   })
 })

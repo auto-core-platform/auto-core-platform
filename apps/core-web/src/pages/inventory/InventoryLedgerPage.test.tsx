@@ -91,11 +91,11 @@ vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: [] }),
 }))
 
-function renderPage() {
+function renderPage(search = '?sku=DEMO-SKU') {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/inventory/item-1/ledger?sku=DEMO-SKU']}>
+      <MemoryRouter initialEntries={[`/inventory/item-1/ledger${search}`]}>
         <Routes>
           <Route path="/inventory/:itemId/ledger" element={<InventoryLedgerPage />} />
         </Routes>
@@ -105,6 +105,17 @@ function renderPage() {
 }
 
 describe('InventoryLedgerPage', () => {
+  it('opens the receive dialog with the quantity prefilled from a credit-note link', () => {
+    renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue(2)
+  })
+
+  it('keeps the receive dialog closed without the receive parameter', () => {
+    renderPage()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('shows Receive, Adjust, and Edit for admins', () => {
     renderPage()
     expect(screen.getByRole('button', { name: deInventory.actions.receive })).toBeVisible()

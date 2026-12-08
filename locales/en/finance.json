@@ -175,6 +175,10 @@
       "creditedLines": "Credited lines",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
+      "stockReturn": {
+        "title": "Book items back into stock?",
+        "action": "Book into stock"
+      },
       "pdfNotGeneratedHint": "PDF not generated yet – contact accounting.",
       "finalizeDialog": {
         "title": "Finalize credit note?",

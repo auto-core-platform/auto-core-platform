@@ -113,6 +113,7 @@ function InventoryLedgerDialogs({
   detailItem,
   canManage,
   receiveOpen,
+  receiveQuantity,
   onReceiveOpenChange,
   adjustOpen,
   onAdjustOpenChange,
@@ -124,6 +125,7 @@ function InventoryLedgerDialogs({
   detailItem: ReturnType<typeof useInventoryItem>['data']
   canManage: boolean
   receiveOpen: boolean
+  receiveQuantity?: string
   onReceiveOpenChange: (open: boolean) => void
   adjustOpen: boolean
   onAdjustOpenChange: (open: boolean) => void
@@ -134,7 +136,7 @@ function InventoryLedgerDialogs({
 
   return (
     <>
-      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} onOpenChange={onReceiveOpenChange} />
+      <ReceiveInventoryStockDialog itemId={itemId} open={receiveOpen} defaultQuantity={receiveQuantity} onOpenChange={onReceiveOpenChange} />
       <AdjustInventoryStockDialog itemId={itemId} open={adjustOpen} onOpenChange={onAdjustOpenChange} />
       {detailItem ? (
         <EditInventoryItemDialog item={detailItem} open={editOpen} onOpenChange={onEditOpenChange} />
@@ -154,7 +156,8 @@ export default function InventoryLedgerPage() {
   const sku = searchParams.get('sku') ?? undefined
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
-  const [receiveOpen, setReceiveOpen] = React.useState(false)
+  const receiveQuantity = searchParams.get('quantity') ?? undefined
+  const [receiveOpen, setReceiveOpen] = React.useState(searchParams.get('receive') === '1')
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
 
@@ -222,6 +225,7 @@ export default function InventoryLedgerPage() {
         detailItem={detailItem}
         canManage={canManage}
         receiveOpen={receiveOpen}
+        receiveQuantity={receiveQuantity}
         onReceiveOpenChange={setReceiveOpen}
         adjustOpen={adjustOpen}
         onAdjustOpenChange={setAdjustOpen}

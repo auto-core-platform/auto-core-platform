@@ -175,6 +175,10 @@
       "creditedLines": "Gutgeschriebene Positionen",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
+      "stockReturn": {
+        "title": "Artikel zurück ins Lager buchen?",
+        "action": "Ins Lager buchen"
+      },
       "pdfNotGeneratedHint": "PDF noch nicht erstellt – Buchhaltung kontaktieren.",
       "finalizeDialog": {
         "title": "Gutschrift abschließen?",

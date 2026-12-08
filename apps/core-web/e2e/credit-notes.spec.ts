@@ -1011,4 +1011,75 @@ test.describe('Credit notes UI', () => {
     await corePage.openRowDetails('CN-2026-0001');
     await expect(page).toHaveURL(`/finance/credit-notes/${creditNote.id}`);
   });
+
+  const stockInvoice = (catalogItemId: string | null) => ({
+    ...finalizedInvoice,
+    items: finalizedInvoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })),
+  });
+
+  async function openFinalizedCreditNote(page: Page, catalogItemId: string | null) {
+    const problems = watchForErrors(page);
+    await mockShellApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({
+        json: createMockCreditNote({
+          id: CREDIT_NOTE_ID,
+          originalInvoiceId: INVOICE_ID,
+          status: 'FINALIZED',
+          creditNumber: 'CN-2026-0001',
+          pdfGeneratedAt: '2026-09-22T00:00:00.000Z',
+          version: 3,
+        }),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: stockInvoice(catalogItemId) }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    await expect(page.getByRole('heading', { name: /CN-2026-0001/ })).toBeVisible();
+    return problems;
+  }
+
+  for (const viewport of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: '375', width: 375, height: 800 },
+  ]) {
+    test(`AUT-1350 WHEN a finalized credit note credits a stock item THEN a link to the prefilled stock booking is shown (${viewport.name})`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const problems = await openFinalizedCreditNote(page, 'catalog-item-1');
+
+      const hint = page.getByTestId('credit-note-stock-return-hint');
+      await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.title);
+      const link = hint.getByRole('link', { name: DE_FINANCE.creditNotes.detail.stockReturn.action });
+      await expect(link).toHaveAttribute('href', '/inventory/catalog-item-1/ledger?receive=1&quantity=1');
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await testInfo.attach(`credit-note-stock-return-hint-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(problems).toEqual([]);
+    });
+  }
+
+  test('AUT-1350 WHEN the credited lines are labour or goodwill THEN no stock hint is shown', async ({ page }, testInfo) => {
+    const problems = await openFinalizedCreditNote(page, null);
+
+    await expect(page.getByText('Oil Filter')).toBeVisible();
+    await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
+    await testInfo.attach('credit-note-no-stock-hint-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('AUT-1350 WHEN a sales user opens a finalized stock credit note THEN no stock hint is shown', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-active-role', 'SALES');
+    });
+    await openFinalizedCreditNote(page, 'catalog-item-1');
+
+    await expect(page.getByText('Oil Filter')).toBeVisible();
+    await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
+  });
 });
