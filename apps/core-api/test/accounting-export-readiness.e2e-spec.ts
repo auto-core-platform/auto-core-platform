@@ -653,15 +653,13 @@ describe('Accounting export readiness (e2e)', () => {
   });
 
   it('RD-07: rejects fiscal-year-spanning periods, unknown filters and oversized pages', async () => {
-    const crossYear = await readinessRequest({
-      dateFrom: '2026-12-01',
-      dateTo: '2027-01-31',
-    }).expect(422);
+    const range = { dateFrom: '2026-12-01', dateTo: '2027-01-31' };
+    const crossYear = await readinessRequest(range).expect(422);
     expect(crossYear.body.code).toBe('EXPORT_RANGE_CROSSES_FISCAL_YEAR');
 
     const reversed = await readinessRequest({
-      dateFrom: '2026-12-01',
-      dateTo: '2026-11-30',
+      dateFrom: range.dateTo,
+      dateTo: range.dateFrom,
     }).expect(422);
     expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
