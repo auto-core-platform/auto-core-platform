@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
@@ -166,7 +167,7 @@ test.describe('Korrigieren at 375px', () => {
     const errors = trackErrors(page);
     await mockInventoryPageChrome(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/adjustment-valuation'), (route) =>

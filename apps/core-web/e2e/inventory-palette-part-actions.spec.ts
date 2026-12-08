@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
@@ -49,7 +50,7 @@ async function mockInventory(page: Page) {
       json: [{ location_id: 'bin-a-01', location_code: 'A01', location_name: 'Regal A, Fach 01', quantity_on_hand: 14, quantity_reserved: 0, last_movement_at: null }],
     }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
 }
 
 async function openPalette(page: Page) {
