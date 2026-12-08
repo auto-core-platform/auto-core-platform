@@ -198,19 +198,35 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.bookings).toEqual([]);
     });
 
-    it('rejects leave spanning across two calendar years with 400', async () => {
+    it('books leave over New Year in one step, split per calendar year', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
           startOn: '2026-12-28',
-          endOn: '2027-01-04',
+          endOn: '2027-01-08',
           note: 'New Year trip',
         })
-        .expect(400);
+        .expect(201);
+      expect(res.body.startOn).toBe('2026-12-28');
+      expect(res.body.endOn).toBe('2026-12-31');
 
-      expect(res.body.code).toBe('LEAVE_SPANS_TWO_YEARS');
-      expect(res.body.message).toContain('cannot span two calendar years');
+      for (const [year, startOn, endOn] of [
+        [2026, '2026-12-28', '2026-12-31'],
+        [2027, '2027-01-01', '2027-01-08'],
+      ] as const) {
+        const mine = await request(app.getHttpServer())
+          .get(`/api/hr/me/leave?year=${year}`)
+          .set('Authorization', `Bearer ${techAuthToken}`)
+          .expect(200);
+        const part = mine.body.bookings.find(
+          (b: { startOn: string }) => b.startOn === startOn,
+        );
+        expect(part).toMatchObject({ endOn, note: 'New Year trip' });
+        expect(mine.body.remainingMinutes).toBe(
+          HR_TEST_ANNUAL_LEAVE_MINUTES - part.minutesCharged,
+        );
+      }
     });
 
     it('rejects endOn before startOn with 400', async () => {

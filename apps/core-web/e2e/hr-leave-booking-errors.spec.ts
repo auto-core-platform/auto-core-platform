@@ -58,15 +58,6 @@ const CASES: RefusedCase[] = [
     text: 'Zu wenig Resturlaub: 16 Std. nötig, 0 Std. frei.',
   },
   {
-    name: 'year-change',
-    status: 400,
-    code: 'LEAVE_SPANS_TWO_YEARS',
-    params: {},
-    startOn: '2026-12-28',
-    endOn: '2027-01-08',
-    text: 'Zeitraum über Jahreswechsel – bitte aufteilen.',
-  },
-  {
     name: 'end-before-start',
     status: 400,
     code: 'LEAVE_END_BEFORE_START',
