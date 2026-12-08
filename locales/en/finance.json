@@ -7,6 +7,7 @@
     "backToBills": "Back to bills",
     "backToVendors": "Back to vendors",
     "openSettings": "Open settings",
+    "createExport": "Create export",
     "print": "Print",
     "finalize": "Finalize",
     "void": "Void",
@@ -175,7 +176,9 @@
       "creditedLines": "Credited lines",
       "draftEditHint": "Only owners or administrators can edit or void this draft credit note.",
       "finalizedHint": "Finalized credits cannot be changed here. Contact support and your accountant for external corrective handling if this document was issued in error.",
-      "pdfNotGeneratedHint": "PDF not generated yet – contact accounting.",
+      "pdfNotGeneratedHint": "PDF not available yet – an admin can generate it.",
+      "pdfFailedHint": "PDF generation failed – try again.",
+      "pdfFailedReadOnlyHint": "PDF generation failed – an admin can regenerate it.",
       "finalizeDialog": {
         "title": "Finalize credit note?",
         "description": "This assigns a permanent CN number and freezes the correction snapshot. No stock will be returned and no refund will be issued. The original invoice remains unchanged.",
@@ -190,6 +193,7 @@
         "waitForSave": "Please wait for the draft to finish saving before finalizing.",
         "resolveAutosave": "Resolve the save error before finalizing this credit note.",
         "reasonRequired": "Please enter a reason before finalizing.",
+        "fixDate": "The credit date is before the invoice date. Please correct it.",
         "fixQuantities": "Fix invalid credited quantities before finalizing.",
         "finalized": "Credit note finalized",
         "finalizeFailed": "Failed to finalize credit note",
@@ -203,6 +207,7 @@
       "title": "Credit note",
       "description": "Create a commercial correction for invoice {{invoiceNumber}}. This does not return stock or issue a refund.",
       "creditDate": "Credit date",
+      "beforeInvoiceDateHint": "Date is before the invoice date {{date}}",
       "futureDateHint": "Date is in the future",
       "reasonPlaceholder": "Describe why this correction is needed",
       "correctionType": "Correction type",
@@ -577,6 +582,13 @@
     "remainingInvoiceLabel": "Invoice left: {{amount}}",
     "remainingTransferLabel": "Transfer left: {{amount}}",
     "topSuggestionBadge": "Top match",
+    "combinedBadge": "Best combination",
+    "selection": {
+      "summary": "Selected {{selected}} of {{total}}",
+      "remaining": "Remaining {{amount}}",
+      "overflow": "Too many invoices selected",
+      "check": "Select invoice {{number}}"
+    },
     "confidence": {
       "check": "Check",
       "weak": "Weak"
@@ -603,7 +615,10 @@
       "message": "The payment for {{remitter}} ({{amount}}) will be reversed and the invoice reopened.",
       "allocationMessage": "The allocation {{invoiceNumber}} ({{amount}}) from {{remitter}} will be reversed and the invoice reopened.",
       "ignoreMessage": "The transaction from {{remitter}} ({{amount}}) will be moved back to open bank transactions.",
-      "confirm": "Undo"
+      "confirm": "Undo",
+      "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
+      "confirmAll": "Undo all",
+      "allocationUndoLabel": "Undo {{invoiceNumber}}"
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -622,6 +637,7 @@
     "shortcuts": {
       "navigate": "↑/↓ Select transaction",
       "select": "1–3 Pick suggestion",
+      "toggle": "Space Select",
       "confirm": "Enter Confirm",
       "ignore": "I Ignore",
       "search": "/ Search invoice"

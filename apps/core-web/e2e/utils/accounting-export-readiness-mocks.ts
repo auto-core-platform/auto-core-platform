@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
+import { ensureDefaultScopeContextHandshake } from './scope-context-handshake';
 import { createMockLegalEntity, createMockListResponse } from './mock-factories';
 
 export type MockReadinessDocument = {
@@ -10,6 +11,8 @@ export type MockReadinessDocument = {
   partyName?: string | null;
   grossTotal?: string | null;
   status?: 'EXPORTABLE' | 'BLOCKED';
+  /** Blocker of a BLOCKED document; default CANCELLED_DOCUMENT. */
+  blockerCode?: string;
 };
 
 export type MockReadinessOptions = {
@@ -20,7 +23,41 @@ export type MockReadinessOptions = {
   onRequest?: (params: URLSearchParams) => void;
   /** Serves the documents filtered/sorted/paged like the API; default true. */
   applyQuery?: boolean;
+  /** Signs in as this role (default: keep the harness default session) and sets the UI language. */
+  session?: { role: string; locale?: string };
+  /** Legal entity served by `/api/legal-entities`; default `le-1` "Werkstatt GmbH". */
+  entity?: ReturnType<typeof createMockLegalEntity>;
+  /** Fields merged over the generated readiness response (export profile, blockers, ...). */
+  response?: Record<string, unknown>;
 };
+
+async function mockSession(page: Page, { role, locale = 'de' }: { role: string; locale?: string }) {
+  await page.addInitScript(
+    ({ activeRole, lang }) => {
+      window.localStorage.setItem('e2e-active-role', activeRole);
+      window.localStorage.setItem('acp:ui-language', lang);
+    },
+    { activeRole: role, lang: locale },
+  );
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        userId: 'user-acct',
+        email: 'acct@example.com',
+        tenantId: 'tenant-1',
+        activeRole: role,
+        activeSiteId: 'site-1',
+        defaultLocale: locale,
+        preferredLocale: locale,
+        customFieldsEnabled: false,
+        memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role }],
+      }),
+    }),
+  );
+  await ensureDefaultScopeContextHandshake(page);
+}
 
 function toRow(doc: MockReadinessDocument) {
   const status = doc.status ?? 'EXPORTABLE';
@@ -33,7 +70,7 @@ function toRow(doc: MockReadinessDocument) {
     partyName: doc.partyName ?? null,
     grossTotal: doc.grossTotal ?? null,
     status,
-    blockers: status === 'BLOCKED' ? [{ code: 'CANCELLED_DOCUMENT', message: 'x' }] : [],
+    blockers: status === 'BLOCKED' ? [{ code: doc.blockerCode ?? 'CANCELLED_DOCUMENT', message: 'x' }] : [],
     href: `/sales/invoices/${doc.id}`,
   };
 }
@@ -48,7 +85,8 @@ function applyQuery(rows: ReturnType<typeof toRow>[], params: URLSearchParams) {
 
 /** Mocks the readiness page's API calls (legal entity, readiness list, sites, saved views, settings). */
 export async function mockAccountingExportReadiness(page: Page, options: MockReadinessOptions) {
-  const entity = createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
+  if (options.session) await mockSession(page, options.session);
+  const entity = options.entity ?? createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
   const rows = options.documents.map(toRow);
   const sum = (status: string) =>
     rows.filter((row) => row.status === status).reduce((total, row) => total + Number(row.grossTotal ?? 0), 0).toFixed(2);
@@ -85,6 +123,7 @@ export async function mockAccountingExportReadiness(page: Page, options: MockRea
         tenantWideBlockers: [],
         data: matching.slice((current - 1) * limit, current * limit),
         meta: { total: matching.length, page: current, limit, pageCount: Math.max(1, Math.ceil(matching.length / limit)) },
+        ...options.response,
       }),
     });
   });
