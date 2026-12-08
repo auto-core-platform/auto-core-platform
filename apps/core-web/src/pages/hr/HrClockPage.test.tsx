@@ -50,10 +50,10 @@ vi.mock('sonner', () => ({
 }))
 
 vi.mock('@/components/data-table/DataTable', () => ({
-  DataTable: ({ searchPlaceholder, data }: { searchPlaceholder?: string; data?: Array<{ time?: string }> }) => (
-    <div data-testid='attendance-table'>
+  DataTable: ({ searchPlaceholder, data, csvFileName }: { searchPlaceholder?: string; csvFileName?: string; data?: Array<{ time?: string; employee?: string; day?: string }> }) => (
+    <div data-testid='attendance-table' data-csv-file-name={csvFileName}>
       <input placeholder={searchPlaceholder} />
-      {data?.map((row, index) => <span key={index}>{row.time}</span>)}
+      {data?.map((row, index) => <span key={index} data-employee={row.employee} data-day={row.day}>{row.time}</span>)}
       <span>Attendance rows</span>
     </div>
   ),
@@ -221,6 +221,21 @@ describe('HrClockPage', () => {
       '2026-08-24',
       '2026-08-24',
     )
+  })
+
+  it('WHEN an event is stored in UTC THEN the row and the CSV file name carry the tenant-local day', () => {
+    setupMocks('ADMIN')
+    const utcEvent = { ...todayEvents[0], occurredAt: '2026-08-23T06:05:00.000Z', createdAt: '2026-08-23T06:05:00.000Z' }
+    apiMocks.useHrAttendance.mockReturnValue(createQueryResult([utcEvent]))
+
+    renderPage()
+
+    const table = screen.getByTestId('attendance-table')
+    expect(screen.getByLabelText(deHr.clock.attendanceDay)).toHaveValue('2026-08-23')
+    expect(table).toHaveAttribute('data-csv-file-name', 'anwesenheit_ada-lovelace_2026-08-23.csv')
+    const attendanceRow = within(table).getByText('08:05')
+    expect(attendanceRow).toHaveAttribute('data-employee', 'Ada Lovelace')
+    expect(attendanceRow).toHaveAttribute('data-day', '2026-08-23')
   })
 
   it('shows manager actions in the page header and the attendance table below', () => {
