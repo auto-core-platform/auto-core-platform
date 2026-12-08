@@ -52,3 +52,24 @@ export async function mockBankReconciliationApis(page: Page, options: MockOption
     },
   )
 }
+
+// UI smoke runs without a backend, so unmocked app-shell endpoints answer 502. Only the
+// bank reconciliation API, uncaught page errors and app console errors count here.
+export function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      errors.push(message.text())
+    }
+  })
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/bank-reconciliation')) errors.push(`failed ${request.url()}`)
+  })
+  page.on('response', (response) => {
+    if (response.url().includes('/api/bank-reconciliation') && response.status() >= 400) {
+      errors.push(`${response.status()} ${response.url()}`)
+    }
+  })
+  return errors
+}
