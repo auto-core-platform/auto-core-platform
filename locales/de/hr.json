@@ -295,6 +295,18 @@
       "bookedLeave": "Gebuchter Urlaub",
       "bookFor": "Urlaub buchen für {{name}} am {{date}}",
       "cellAria": "{{name}}, {{date}}, Status {{status}}"
+    },
+    "mechanic": {
+      "title": "Mein Urlaub",
+      "description": "Rest und eigene Buchungen.",
+      "back": "Zur Warteschlange",
+      "book": "Urlaub eintragen",
+      "empty": "Noch keine Buchungen.",
+      "loadError": "Urlaub konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "cancelled": "Urlaub storniert",
+      "bookingsAria": "Meine Urlaubsbuchungen",
+      "keep": "Behalten"
     }
   },
   "mechanicAway": {

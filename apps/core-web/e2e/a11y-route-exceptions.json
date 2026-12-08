@@ -44,5 +44,6 @@
   "/workshop/tyre-storage": "not yet covered, AUT-1006 follow-up",
   "/workshop/tyre-storage/:id": "not yet covered, AUT-1006 follow-up",
   "/agent/supervision": "not yet covered, AUT-1006 follow-up",
-  "/mechanic": "redirect to /mechanic/queue, not yet covered (AUT-1006 follow-up)"
+  "/mechanic": "redirect to /mechanic/queue, not yet covered (AUT-1006 follow-up)",
+  "/mechanic/leave": "mechanic leave page, not yet covered (AUT-1006 follow-up)"
 }

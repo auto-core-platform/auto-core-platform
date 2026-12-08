@@ -128,7 +128,7 @@ function LeaveSheetAction({
     )
   }
   return (
-    <Button type='submit' form='leave-booking-form' disabled={isPending}>
+    <Button type='submit' form='leave-booking-form' disabled={isPending} className='min-h-11'>
       {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
     </Button>
   )

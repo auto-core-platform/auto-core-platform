@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest'
+import { canCancelOwnLeave, sortLeaveNewestFirst } from './mechanic-leave'
+import type { LeaveRequest } from '@/api/hr'
+
+describe('canCancelOwnLeave', () => {
+  it('allows booked leave starting today or later', () => {
+    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-05-02' }, '2030-05-02')).toBe(true)
+    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-06-01' }, '2030-05-02')).toBe(true)
+  })
+
+  it('rejects past or cancelled leave', () => {
+    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-05-01' }, '2030-05-02')).toBe(false)
+    expect(canCancelOwnLeave({ status: 'CANCELLED', startOn: '2030-06-01' }, '2030-05-02')).toBe(false)
+  })
+})
+
+describe('sortLeaveNewestFirst', () => {
+  it('orders by start date descending without mutating the input', () => {
+    const input = [{ startOn: '2030-01-01' }, { startOn: '2030-03-01' }] as LeaveRequest[]
+    expect(sortLeaveNewestFirst(input).map((row) => row.startOn)).toEqual(['2030-03-01', '2030-01-01'])
+    expect(input[0]?.startOn).toBe('2030-01-01')
+  })
+})

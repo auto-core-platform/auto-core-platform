@@ -247,6 +247,7 @@ export function MechanicRoutes() {
               </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={MECHANIC_ROUTE_PATHS.queue} element={<Lazy.MechanicQueuePage />} />
+                <Route path={MECHANIC_ROUTE_PATHS.leave} element={<Lazy.MechanicLeavePage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.taskDetail} element={<Lazy.MechanicTaskDetailPage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.root} element={<Navigate to={MECHANIC_ROUTE_PATHS.queue} replace />} />
                 <Route path={APP_ROUTE_PATHS.workshopOrderDetail} element={<Lazy.MechanicTyreReportPage />} />

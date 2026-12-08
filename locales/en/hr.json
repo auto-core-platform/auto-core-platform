@@ -295,6 +295,18 @@
       "bookedLeave": "Booked leave",
       "bookFor": "Book leave for {{name}} on {{date}}",
       "cellAria": "{{name}}, {{date}}, status {{status}}"
+    },
+    "mechanic": {
+      "title": "My leave",
+      "description": "Balance and your bookings.",
+      "back": "Back to queue",
+      "book": "Book leave",
+      "empty": "No bookings yet.",
+      "loadError": "Could not load leave",
+      "retry": "Retry",
+      "cancelled": "Leave cancelled",
+      "bookingsAria": "My leave bookings",
+      "keep": "Keep"
     }
   },
   "mechanicAway": {

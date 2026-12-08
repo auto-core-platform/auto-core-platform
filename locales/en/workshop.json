@@ -244,7 +244,8 @@
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
       "scheduled": "Scheduled: {{date}}",
-      "scanLabel": "Scan label"
+      "scanLabel": "Scan label",
+      "leaveLink": "My leave"
     },
     "taskDetail": {
       "loading": "Loading task…",
