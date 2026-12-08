@@ -11,6 +11,11 @@ import type { OperationTable } from './operation-types.js';
 export const PEOPLE_OPERATIONS: OperationTable = {
   'EmployeeController.findAll': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
   'EmployeeController.findOne': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
+  'EmployeeController.openOrders': op(
+    'employee.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'EmployeeController.create': op('employee.create', BACK_OFFICE, 'tenant'),
   'EmployeeController.update': op('employee.update', BACK_OFFICE, 'tenant'),
   'EmployeeController.remove': op('employee.delete', BACK_OFFICE, 'tenant', [
