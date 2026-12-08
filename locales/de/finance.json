@@ -548,6 +548,7 @@
     "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
     "allocations": {
       "heading": "Zugeordnete Rechnungen",
+      "paletteUndo": "{{invoice}} aufheben",
       "invoiceFallback": "Rechnung",
       "confirmedBy": "Bestätigt von {{name}} am {{date}}",
       "confirmedAt": "Bestätigt am {{date}}",

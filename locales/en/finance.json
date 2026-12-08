@@ -548,6 +548,7 @@
     "partialSummary": "Matched {{allocated}} · Remaining {{remaining}}",
     "allocations": {
       "heading": "Matched invoices",
+      "paletteUndo": "Revert {{invoice}}",
       "invoiceFallback": "Invoice",
       "confirmedBy": "Confirmed by {{name}} on {{date}}",
       "confirmedAt": "Confirmed on {{date}}",

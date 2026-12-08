@@ -37,6 +37,12 @@ import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
+const NO_ALLOCATIONS: readonly BankTransactionAllocation[] = []
+
+function allocationsOf(tx: BankTransactionItem | null): readonly BankTransactionAllocation[] {
+  return tx?.allocations ?? NO_ALLOCATIONS
+}
+
 const UNDO_TOAST_DURATION_MS = 6000
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
@@ -319,9 +325,11 @@ function useBankReconciliationPalette(params: {
   canIgnore: boolean
   hasSuggestion: boolean
   canUndo: boolean
+  allocations: readonly BankTransactionAllocation[]
   onConfirm: () => void
   onIgnore: () => void
   onUndo: () => void
+  onUndoAllocation: (allocation: BankTransactionAllocation) => void
   onUpload: () => void
 }) {
   const { t } = useTranslation('finance')
@@ -331,9 +339,11 @@ function useBankReconciliationPalette(params: {
     canIgnore,
     hasSuggestion,
     canUndo,
+    allocations,
     onConfirm,
     onIgnore,
     onUndo,
+    onUndoAllocation,
     onUpload,
   } = params
 
@@ -352,11 +362,20 @@ function useBankReconciliationPalette(params: {
       ...(canUndo
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionUndo, label: t('bankReconciliation.actions.undo'), description: '', icon: Undo2, onSelect: onUndo }]
         : []),
+      ...allocations.map((allocation) => ({
+        id: `${ENTITY_ACTION_IDS.bankTransactionUndo}:${allocation.id}`,
+        label: t('bankReconciliation.allocations.paletteUndo', {
+          invoice: allocation.invoice_number ?? t('bankReconciliation.allocations.invoiceFallback'),
+        }),
+        description: '',
+        icon: Undo2,
+        onSelect: () => onUndoAllocation(allocation),
+      })),
       { id: ENTITY_ACTION_IDS.bankStatementUpload, label: t('bankReconciliation.uploadStatement'), description: '', icon: Upload, onSelect: onUpload },
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
 function useBankReconciliationMutations(params: {
@@ -716,6 +735,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     canIgnore,
     hasSuggestion: Boolean(confirmTarget),
     canUndo: canUndoInPalette,
+    allocations: allocationsOf(data.selectedTx),
+    onUndoAllocation: undo.requestAllocationUndo,
     onConfirm: () => void mutations.handleConfirm(),
     onIgnore: () => void mutations.handleIgnore(),
     onUndo: requestUndoConfirmation,

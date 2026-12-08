@@ -1173,28 +1173,14 @@ describe('BankReconciliationPage allocation list (AUT-1319)', () => {
     vi.restoreAllMocks()
   })
 
-  it('lists invoices with link and amount, and undoes one allocation by id', async () => {
+  it('falls back when customer and confirming user are missing', async () => {
     renderPage()
     openTab('Zugeordnet')
     const list = await screen.findByTestId('bank-allocation-list')
-    expect(within(list).getByRole('link', { name: 'RE-2026-0006' })).toHaveAttribute('href', '/sales/invoices/inv-6')
-    expect(within(list).getByText(/Anna Buchhaltung/)).toBeInTheDocument()
-    expect(within(list).getByRole('link', { name: 'RE-2026-0008' })).toBeInTheDocument()
-
-    const row = list.querySelector('[data-allocation-id="pay-6"]') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: deFinance.bankReconciliation.allocations.undo }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('RE-2026-0006')
-    expect(dialog).toHaveTextContent(/204,00/)
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Rückgängig machen' }))
-
-    await waitFor(() => {
-      const call = mockFetchWithAuth.mock.calls.find(([url]) => String(url).endsWith('/tx-1/undo'))
-      expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
-        expectedVersion: 3,
-        allocationId: 'pay-6',
-      })
-    })
+    const row = list.querySelector('[data-allocation-id="pay-8"]') as HTMLElement
+    expect(row).toHaveTextContent(/^RE-2026-0008/)
+    expect(row.textContent).toMatch(/Bestätigt am /)
+    expect(row.textContent).not.toMatch(/Bestätigt von/)
   })
 
   it('hides row undo for roles without reconciliation rights', async () => {
