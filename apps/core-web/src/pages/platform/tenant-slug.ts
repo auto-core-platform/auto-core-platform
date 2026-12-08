@@ -1,4 +1,7 @@
 /** Same pattern as CreatePlatformTenantDto.slug in core-api. */
+/** Same rule as an HTML `pattern` attribute (implicitly anchored). */
+export const TENANT_SLUG_INPUT_PATTERN = '[a-z0-9]+(-[a-z0-9]+)*'
+
 const TENANT_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }

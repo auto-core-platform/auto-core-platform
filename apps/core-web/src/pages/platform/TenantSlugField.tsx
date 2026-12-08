@@ -3,28 +3,26 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
-import { isValidTenantSlug, slugifyTenantName } from './tenant-slug'
-
-/** Slug state for the create dialog: follows the name until the user edits it, and flags invalid input. */
-export function useTenantSlugSuggestion(slug: string) {
-  const [touched, setTouched] = React.useState(false)
-  const trimmed = slug.trim()
-  return {
-    invalid: trimmed !== '' && !isValidTenantSlug(trimmed),
-    slugForName: (name: string, current: string) => (touched ? current : slugifyTenantName(name)),
-    markEdited: () => setTouched(true),
-    reset: () => setTouched(false),
-  }
-}
+import { isValidTenantSlug, slugifyTenantName, TENANT_SLUG_INPUT_PATTERN } from './tenant-slug'
 
 type TenantSlugFieldProps = {
+  /** Tenant name the slug is suggested from until the user edits the slug. */
+  name: string
   value: string
-  invalid: boolean
   onChange: (value: string) => void
 }
 
-export function TenantSlugField({ value, invalid, onChange }: TenantSlugFieldProps) {
+/** Slug input of the create dialog: follows the name until edited; invalid input is marked and blocks submit natively. */
+export function TenantSlugField({ name, value, onChange }: TenantSlugFieldProps) {
   const { t } = useTranslation('platform')
+  const [touched, setTouched] = React.useState(false)
+  const suggestion = slugifyTenantName(name)
+  const invalid = value.trim() !== '' && !isValidTenantSlug(value.trim())
+
+  React.useEffect(() => {
+    if (!touched && suggestion !== value) onChange(suggestion)
+  }, [touched, suggestion, value, onChange])
+
   return (
     <div className='space-y-2'>
       <div className='flex items-center gap-1'>
@@ -34,8 +32,12 @@ export function TenantSlugField({ value, invalid, onChange }: TenantSlugFieldPro
       <Input
         id='tenant-slug'
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          setTouched(true)
+          onChange(event.target.value)
+        }}
         placeholder={t('tenants.createDialog.slugPlaceholder')}
+        pattern={TENANT_SLUG_INPUT_PATTERN}
         aria-invalid={invalid}
         aria-describedby={invalid ? 'tenant-slug-error' : undefined}
         required

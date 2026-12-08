@@ -155,6 +155,7 @@ describe('PlatformTenantsPage', () => {
     expect(slug).toHaveValue('Autohaus Gruber')
 
     fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.createDialog.submit }))
+    expect(slug).toBeInvalid()
     expect(createMutateAsync).not.toHaveBeenCalled()
   })
 

@@ -43,7 +43,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
-import { TenantSlugField, useTenantSlugSuggestion } from './TenantSlugField'
+import { TenantSlugField } from './TenantSlugField'
 
 type TenantFormState = {
   name: string
@@ -236,7 +236,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const [createOpen, setCreateOpen] = React.useState(false)
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
-  const createSlug = useTenantSlugSuggestion(createFormState.slug)
+
+  const handleCreateSlugChange = React.useCallback(
+    (slug: string) => setCreateFormState((previous) => ({ ...previous, slug })),
+    [],
+  )
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [sheetOpen, setSheetOpen] = React.useState(false)
@@ -292,7 +296,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (createSlug.invalid) return
 
     try {
       const created = await createMutation.mutateAsync({
@@ -302,7 +305,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(t('tenants.toast.created'))
       const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
-      createSlug.reset()
       setCreateOpen(false)
       setSelectedTenant(created)
       setEditFormState(toEditFormState(created))
@@ -397,19 +399,15 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 onChange={(event) => setCreateFormState((previous) => ({
                   ...previous,
                   name: event.target.value,
-                  slug: createSlug.slugForName(event.target.value, previous.slug),
                 }))}
                 required
               />
             </div>
 
             <TenantSlugField
+              name={createFormState.name}
               value={createFormState.slug}
-              invalid={createSlug.invalid}
-              onChange={(slug) => {
-                createSlug.markEdited()
-                setCreateFormState((previous) => ({ ...previous, slug }))
-              }}
+              onChange={handleCreateSlugChange}
             />
 
             <div className='space-y-2'>
