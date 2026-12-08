@@ -12,6 +12,7 @@ const termMatch = (term: string) => ({
   OR: [
     { name: { contains: term, mode: 'insensitive' } },
     { sku: { contains: term, mode: 'insensitive' } },
+    { sku_search: { contains: term, mode: 'insensitive' } },
     { brand: { name: { contains: term, mode: 'insensitive' } } },
   ],
 });
@@ -436,6 +437,38 @@ describe('InventoryService', () => {
           },
         }),
       );
+    });
+
+    it.each([
+      ['of1007', 'of1007'],
+      ['06J115561B', '06J115561B'],
+      ['of-1007-mah', 'of1007mah'],
+    ])(
+      'should search %s on the separator-free sku column',
+      async (search, normalized) => {
+        await service.findAll({ page: 1, limit: 10, search });
+
+        const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+          -1,
+        )[0].where;
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.AND).toContainEqual(
+          expect.objectContaining({
+            OR: expect.arrayContaining([
+              { sku_search: { contains: normalized, mode: 'insensitive' } },
+            ]),
+          }),
+        );
+      },
+    );
+
+    it('should skip the normalized sku clause when a term has no letters or digits', async () => {
+      await service.findAll({ page: 1, limit: 10, search: '--' });
+
+      const where = (prisma.catalogItem.findMany as jest.Mock).mock.calls.at(
+        -1,
+      )[0].where;
+      expect(JSON.stringify(where.AND ?? [])).not.toContain('sku_search');
     });
 
     it.each(['Mahle Oil', 'Oil Filter Mahle', 'Bosch Wiper'])(

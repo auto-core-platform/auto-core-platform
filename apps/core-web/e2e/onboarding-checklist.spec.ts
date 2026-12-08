@@ -54,6 +54,10 @@ async function mockStepLists(page: Page, filled: readonly string[] = [], failing
 /** Answers the other dashboard calls so a flow can assert it has no unrelated network errors. */
 async function mockDashboardChrome(page: Page) {
   await mockScopeContextHandshake(page);
+  // Widgets live on the server (AUT-1256); these flows test the checklist, so the list stays empty
+  // and the AUT-1260 role defaults count as already offered.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [] })));
+  await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
   }

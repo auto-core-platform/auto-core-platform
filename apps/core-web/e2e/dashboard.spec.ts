@@ -10,13 +10,13 @@ import { createMockInventoryItem, createMockSalesOrder, createMockListResponse }
  *
  * Tests cover:
  *   1. Page load with header (h1 "Dashboard", subtitle).
- *   2. Empty state when no widgets are saved in localStorage.
+ *   2. Empty state when the server holds no widgets.
  *   3. Widget rendering for "list" display type with mocked API data.
  *   4. Widget rendering for "metric" display type.
  *   5. Widget empty-data state ("No data for this widget.").
  *   6. Widget removal via the X button.
  *
- * All API calls are mocked and widget state is seeded via localStorage
+ * All API calls are mocked and widget state is served by a mocked /api/dashboard-widgets
  * so tests are deterministic and do not depend on database seed state.
  */
 
@@ -78,8 +78,10 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 
   test('shows empty state when no widgets are saved', async ({ page }) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
     // A user who removed every widget keeps an empty dashboard (no role defaults are put back in).
-    await seedWidgetsForApp(page, []);
     await page.addInitScript(() => window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1'));
 
     await page.goto('/dashboard');
@@ -240,9 +242,10 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 
   test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
-    const first = createListWidget({ id: 'w-first', name: 'First Widget' });
-    const second = createListWidget({ id: 'w-second', name: 'Second Widget' });
-    const third = createListWidget({ id: 'w-third', name: 'Third Widget' });
+    // Distinct createdAt values: the server list is createdAt-ordered, and undo restores the original createdAt.
+    const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-01T00:00:00Z' });
+    const second = createListWidget({ id: 'w-second', name: 'Second Widget', createdAt: '2026-01-02T00:00:00Z' });
+    const third = createListWidget({ id: 'w-third', name: 'Third Widget', createdAt: '2026-01-03T00:00:00Z' });
     await seedWidgetsForApp(page, [first, second, third]);
     // "Failed to load resource" lines come from unrelated cards without a backend; network health is asserted per
     // response on the widget endpoint instead.
@@ -385,35 +388,67 @@ test.describe('Dashboard donut sample hint (AUT-1091)', () => {
 })
 
 /**
- * Seeds widgets into the app's localStorage using the exact storage key
- * that the DashboardWidgetsProvider will read from in E2E skip-auth mode.
- *
- * The skip-auth flow uses a fixed email as the effective user key, so we can
- * seed the single deterministic storage entry without monkey-patching
- * localStorage access.
+ * Serves the widgets from the server list the app reads in E2E skip-auth mode (AUT-1256): the widgets of a user live
+ * on the server per tenant, not in the browser. Mirrors the API: create takes a client id, import keeps createdAt
+ * (undo restores the old slot), and the list is ordered by createdAt asc, id asc (new widgets come last).
  */
 async function seedWidgetsForApp(page: import('@playwright/test').Page, widgets: MockWidget[]) {
-  const serialized = JSON.stringify(widgets);
-  await page.addInitScript(
-    ({ value }: { value: string }) => {
-      const storageKey = 'acp:dashboard-widgets:e2e-test-user';
-      window.localStorage.setItem(storageKey, value);
-    },
-    { value: serialized },
-  );
+  let stored = [...widgets];
+  let importCount = 0;
+  const sorted = () =>
+    [...stored].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  await page.route(/.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'DELETE') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '');
+      stored = stored.filter((widget) => widget.id !== id);
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    if (request.method() === 'PATCH') {
+      const id = decodeURIComponent(path.split('/').pop() ?? '');
+      stored = stored.map((widget) => (widget.id === id ? { ...widget, ...(request.postDataJSON() as Partial<MockWidget>) } : widget));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored.find((widget) => widget.id === id)) });
+      return;
+    }
+    if (request.method() === 'POST' && path.endsWith('/swap')) {
+      const { firstId, secondId } = request.postDataJSON() as { firstId: string; secondId: string };
+      const first = stored.find((widget) => widget.id === firstId);
+      const second = stored.find((widget) => widget.id === secondId);
+      if (first && second) {
+        const [firstTime, secondTime] = [first.createdAt, second.createdAt];
+        stored = stored.map((widget) =>
+          widget.id === firstId ? { ...widget, createdAt: secondTime } : widget.id === secondId ? { ...widget, createdAt: firstTime } : widget,
+        );
+      }
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    if (request.method() === 'POST' && path.endsWith('/import')) {
+      const body = request.postDataJSON() as { widgets: Array<Omit<MockWidget, 'id'> & { id?: string }> };
+      const imported = body.widgets.map((widget) => ({ ...widget, id: widget.id ?? `imported-${importCount++}` } as MockWidget));
+      stored = [...stored, ...imported];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ imported: imported.length, skipped: 0 }) });
+      return;
+    }
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON() as MockWidget;
+      const created = { ...body, createdAt: body.createdAt ?? new Date().toISOString() } as MockWidget;
+      stored = [...stored, created];
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: sorted() }),
+    });
+  });
+  return () => sorted();
 }
 
 test.describe('Dashboard widget edit and order (AUT-1258)', () => {
-  // Seeds only when nothing is stored yet, so edits survive page.reload().
-  const seedWidgetsOnce = (page: import('@playwright/test').Page, widgets: MockWidget[]) =>
-    page.addInitScript(
-      ({ value }: { value: string }) => {
-        const storageKey = 'acp:dashboard-widgets:e2e-test-user';
-        if (window.localStorage.getItem(storageKey) === null) window.localStorage.setItem(storageKey, value);
-      },
-      { value: JSON.stringify(widgets) },
-    );
-
   type Page = import('@playwright/test').Page;
   const watchErrors = (page: Page) => {
     const errors = { console: [] as string[], page: [] as string[], responses: [] as string[] };
@@ -434,9 +469,6 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     expect(errors.page, 'page errors').toEqual([]);
     expect(errors.responses, 'failed API responses').toEqual([]);
   };
-  const storedWidgets = (page: Page) =>
-    page.evaluate(() => JSON.parse(window.localStorage.getItem('acp:dashboard-widgets:e2e-test-user') ?? '[]') as Array<Record<string, unknown>>);
-
   const emptyInventory = (page: import('@playwright/test').Page) =>
     page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
       await route.fulfill({
@@ -467,9 +499,9 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
 
   test('WHEN a widget is renamed and moved up THEN name and order survive a reload', async ({ page }, testInfo) => {
     const errors = watchErrors(page);
-    await seedWidgetsOnce(page, [
-      createListWidget({ id: 'w-a', name: 'Erstes Widget' }),
-      createListWidget({ id: 'w-b', name: 'Zweites Widget' }),
+    await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-a', name: 'Erstes Widget', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-b', name: 'Zweites Widget', createdAt: '2026-01-02T00:00:00Z' }),
     ]);
     await emptyInventory(page);
     await page.goto('/dashboard');
@@ -496,11 +528,35 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     });
   });
 
+  test('WHEN two widgets look identical and one is moved up THEN both stay and keep their ids (AUT-1256)', async ({ page }, testInfo) => {
+    const errors = watchErrors(page);
+    const getStored = await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-status', name: 'Aufträge Donut', displayType: 'donut', groupByField: 'status', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-brand', name: 'Aufträge Donut', displayType: 'donut', groupByField: 'brand', createdAt: '2026-01-02T00:00:00Z' }),
+    ]);
+    await emptyInventory(page);
+    await page.goto('/dashboard');
+
+    await page.getByRole('button', { name: 'Menü für Widget Aufträge Donut' }).nth(1).click();
+    await page.getByRole('menuitem', { name: 'Nach oben' }).click();
+
+    await expect.poll(() => getStored().map((widget) => widget.id)).toEqual(['w-brand', 'w-status']);
+    await page.reload();
+    await expect(page.locator('.dashboard-widgets-grid button[title]')).toHaveText(['Aufträge Donut', 'Aufträge Donut']);
+    expectNoErrors(errors);
+    const grid = page.locator('.dashboard-widgets-grid');
+    await grid.scrollIntoViewIfNeeded();
+    await testInfo.attach('aut-1256-identical-widgets-moved-de-1280', {
+      body: await grid.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('WHEN display type, grouping and sum column are edited THEN the card shows the new display', async ({ page }, testInfo) => {
     const errors = watchErrors(page);
-    await seedWidgetsOnce(page, [
-      createListWidget({ id: 'w-sum', name: 'Umsatz', sourceKey: 'sales-orders', sourceLabel: 'Kundenaufträge', href: '/sales-orders' }),
-      createListWidget({ id: 'w-donut', name: 'Teile nach Marke' }),
+    const getStored = await seedWidgetsForApp(page, [
+      createListWidget({ id: 'w-sum', name: 'Umsatz', sourceKey: 'sales-orders', sourceLabel: 'Kundenaufträge', href: '/sales-orders', createdAt: '2026-01-01T00:00:00Z' }),
+      createListWidget({ id: 'w-donut', name: 'Teile nach Marke', createdAt: '2026-01-02T00:00:00Z' }),
     ]);
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
       await route.fulfill({
@@ -552,9 +608,10 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     await dialog.getByRole('button', { name: 'Speichern' }).click();
     await expect(dialog).toBeHidden();
 
-    expect(await storedWidgets(page)).toMatchObject([
-      { id: 'w-sum', displayType: 'metric', metricCalculation: 'sum', metricField: 'total_amount' },
-      { id: 'w-donut', displayType: 'donut', groupByField: 'brand' },
+    // The edit keeps the widget's id, name and position on the server.
+    expect(getStored()).toMatchObject([
+      { name: 'Umsatz', displayType: 'metric', metricCalculation: 'sum', metricField: 'total_amount' },
+      { name: 'Teile nach Marke', displayType: 'donut', groupByField: 'brand' },
     ]);
     const grid = page.locator('.dashboard-widgets-grid');
     await expect(grid.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
@@ -569,7 +626,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
 
   test('WHEN a widget is added from a list THEN it appears last on the dashboard', async ({ page }, testInfo) => {
     const errors = watchErrors(page);
-    await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
+    await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
     await emptyInventory(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({
@@ -598,7 +655,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
 
   test('WHEN the widget menu is opened at 375px THEN trigger and items are at least 44px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
+    await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'Erstes Widget' })]);
     await emptyInventory(page);
     await page.goto('/dashboard');
 
@@ -618,7 +675,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
   });
 
   test('WHEN the locale is English THEN the menu texts are English', async ({ page }, testInfo) => {
-    await seedWidgetsOnce(page, [createListWidget({ id: 'w-a', name: 'First widget' })]);
+    await seedWidgetsForApp(page, [createListWidget({ id: 'w-a', name: 'First widget' })]);
     await emptyInventory(page);
     await page.goto('/dashboard');
     await page.getByRole('button', { name: DE_SHELL.user.accountEmail }).click();

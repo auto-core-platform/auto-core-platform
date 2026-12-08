@@ -10,12 +10,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import type { MechanicTaskDetail } from '@/api/mechanic'
+import { formatTimeInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { SWITCH_REASONS } from '../constants'
 import type { SwitchReason } from '../types'
 
 type SwitchTaskDialogProps = {
   open: boolean
   selectedReason: SwitchReason
+  runningTask: MechanicTaskDetail['runningTask']
   retrying: boolean
   pending: boolean
   onOpenChange: (open: boolean) => void
@@ -26,6 +30,7 @@ type SwitchTaskDialogProps = {
 export function SwitchTaskDialog({
   open,
   selectedReason,
+  runningTask,
   retrying,
   pending,
   onOpenChange,
@@ -33,6 +38,14 @@ export function SwitchTaskDialog({
   onConfirm,
 }: SwitchTaskDialogProps) {
   const { t } = useTranslation('workshop')
+  const description = runningTask
+    ? t('mechanic.taskDetail.switch.descriptionRunning', {
+        title: runningTask.taskTitle,
+        orderNumber: runningTask.orderNumber,
+        plate: runningTask.plate ? `, ${runningTask.plate}` : '',
+        time: formatTimeInZone(runningTask.startedAt, DEFAULT_TIME_ZONE) ?? '—',
+      })
+    : t('mechanic.taskDetail.switch.description')
   const reasonLabel = (reason: SwitchReason) => t(`mechanic.taskDetail.switch.reasons.${reason}`)
 
   return (
@@ -40,7 +53,7 @@ export function SwitchTaskDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('mechanic.taskDetail.switch.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('mechanic.taskDetail.switch.description')}</AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className="flex flex-col gap-2 py-2">

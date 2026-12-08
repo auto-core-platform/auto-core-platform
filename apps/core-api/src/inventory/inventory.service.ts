@@ -4,6 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { LocationType, Prisma } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -126,13 +127,27 @@ function buildLegacyInventoryWhere(
   const terms = splitSearchTerms(params.search ?? '');
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
-    where.AND = terms.map((term) => ({
-      OR: [
-        { name: { contains: term, mode: 'insensitive' } },
-        { sku: { contains: term, mode: 'insensitive' } },
-        { brand: { name: { contains: term, mode: 'insensitive' } } },
-      ],
-    }));
+    // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
+    where.AND = terms.map((term) => {
+      const normalized = normalizeIdentifier(term);
+      return {
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { sku: { contains: term, mode: 'insensitive' } },
+          ...(normalized
+            ? [
+                {
+                  sku_search: {
+                    contains: normalized,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              ]
+            : []),
+          { brand: { name: { contains: term, mode: 'insensitive' } } },
+        ],
+      };
+    });
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
