@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -136,13 +137,21 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
   })
 
+  it('publishes Umlagern to Cmd+K for the open article and opens the dialog', () => {
+    renderPage()
+    const section = getSelectionPaletteSection()
+    expect(section?.items.map((entry) => entry.label)).toEqual([deInventory.moveStock.action])
+    act(() => section?.items[0].onSelect())
+    expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
+  })
+
   it('offers only Umlagern to sales, who hold stock.move but not item management', () => {
     role.current = 'SALES'
     onTestFinished(() => {
       role.current = 'ADMIN'
     })
     renderPage()
-    expect(screen.getAllByRole('button', { name: deInventory.moveStock.action }).length).toBeGreaterThanOrEqual(1)
+    expect(document.querySelector('[data-action-id="inventoryItem.move"]')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deInventory.actions.receive })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deInventory.actions.edit })).not.toBeInTheDocument()
   })

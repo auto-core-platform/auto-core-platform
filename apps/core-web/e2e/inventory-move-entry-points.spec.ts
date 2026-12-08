@@ -8,10 +8,12 @@ import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { trackErrors } from './utils/track-errors';
 
 const move = DE_INVENTORY.moveStock;
+const DE_ENUMS = { TRANSFER_IN: 'Umlagerung (Eingang)' };
 const ITEM_ID = 'item-0001';
 const item = createMockInventoryItem({ id: ITEM_ID, sku: 'OF-1007-MAH', name: 'Ölfilter' });
 
-async function mockBackend(page: Page, role: string, moveBodies: unknown[]) {
+
+async function mockBackend(page: Page, role: string, moveBodies: unknown[], counts = { detail: 0, history: 0 }) {
   await page.addInitScript((activeRole) => window.localStorage.setItem('e2e-active-role', activeRole), role);
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
     route.fulfill({ json: { user: { id: 'u1', email: 'user@example.invalid' }, tenant: { id: 't1', name: 'Demo' }, activeRole: role } }),
@@ -26,8 +28,22 @@ async function mockBackend(page: Page, role: string, moveBodies: unknown[]) {
       ],
     }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: { ...item, cost_price: 4.5 } }));
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => {
+    counts.detail += 1;
+    return route.fulfill({ json: { ...item, cost_price: 4.5, warehouse_location: moveBodies.length ? 'Regal A, Fach 02' : 'Regal A, Fach 01' } });
+  });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => {
+    counts.history += 1;
+    const moved = moveBodies.length > 0;
+    return route.fulfill({
+      json: moved
+        ? [
+            { id: 'mv-out', type: 'TRANSFER_OUT', quantity: '-1', createdAt: '2026-01-02T10:00:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'Fach 01', code: 'A01' } },
+            { id: 'mv-in', type: 'TRANSFER_IN', quantity: '1', createdAt: '2026-01-02T10:00:00.000Z', item: { sku: item.sku, name: item.name }, location: { name: 'Fach 02', code: 'A02' } },
+          ]
+        : [],
+    });
+  });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/move`), async (route) => {
     moveBodies.push(route.request().postDataJSON());
@@ -57,8 +73,9 @@ for (const viewport of [
 
     test('WHEN sales opens the detail THEN Umlagern is offered and posts the move', async ({ page }, testInfo) => {
       const bodies: unknown[] = [];
+      const counts = { detail: 0, history: 0 };
       const errors = trackErrors(page);
-      await mockBackend(page, 'SALES', bodies);
+      await mockBackend(page, 'SALES', bodies, counts);
       await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
 
       const button = page.getByRole('button', { name: move.action, exact: true }).first();
@@ -68,15 +85,22 @@ for (const viewport of [
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach(`umlagern-detail-sales-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
 
+      const before = { ...counts };
       await button.click();
       await fillAndSubmit(page);
       expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 1, setAsDefault: false }]);
+      // Bestandsbuch and Artikelinfo reload and show the booking / the new Lagerort.
+      await expect(page.getByText(DE_ENUMS.TRANSFER_IN).locator('visible=true').first()).toBeVisible();
+      await expect(page.getByText('Regal A, Fach 02').locator('visible=true').first()).toBeVisible();
+      expect(counts.history).toBeGreaterThan(before.history);
+      expect(counts.detail).toBeGreaterThan(before.detail);
       expect(errors).toEqual([]);
       await testInfo.attach(`umlagern-detail-posted-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
     test('WHEN a row menu is opened without a checkbox THEN Umlagern runs for that row', async ({ page }, testInfo) => {
       const bodies: unknown[] = [];
+      const errors = trackErrors(page);
       await mockBackend(page, 'SALES', bodies);
       await page.goto('/inventory');
       await expect(page.getByRole('heading', { name: DE_INVENTORY.partsList.title })).toBeVisible();
@@ -86,6 +110,17 @@ for (const viewport of [
       await page.getByRole('menuitem', { name: move.action }).click();
       await fillAndSubmit(page);
       expect(bodies).toHaveLength(1);
+      expect(errors).toEqual([]);
+    });
+
+    test('WHEN Strg+K is pressed on the detail without a selection THEN Umlagern opens the move dialog', async ({ page }) => {
+      const bodies: unknown[] = [];
+      await mockBackend(page, 'SALES', bodies);
+      await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`);
+      await expect(page.getByText('Regal A, Fach 01').locator('visible=true').first()).toBeVisible();
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.getByRole('option', { name: new RegExp(move.action) }).first().click();
+      await expect(page.getByRole('dialog', { name: move.title })).toBeVisible();
     });
   });
 }

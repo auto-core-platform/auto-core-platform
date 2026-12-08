@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -17,6 +16,7 @@ import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryP
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
+import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
@@ -62,7 +62,7 @@ export default function InventoryList() {
     useEffect(() => {
         void ensureNamespaceLoaded('inventory')
     }, [])
-    const navigate = useNavigate()
+    const openLedger = useOpenInventoryLedger()
     const access = useActionAccess()
     const queryClient = useQueryClient()
     const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
@@ -77,7 +77,7 @@ export default function InventoryList() {
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
-    const rowMove = useInventoryRowMove({ navigate, queryClient, access })
+    const rowMove = useInventoryRowMove({ openLedger, queryClient, access })
 
     const locationFilterValue = columnFilters.find((filter) => filter.id === 'location')?.value as
         | string

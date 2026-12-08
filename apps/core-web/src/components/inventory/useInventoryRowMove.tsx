@@ -1,6 +1,5 @@
 import * as React from 'react'
 import type { QueryClient } from '@tanstack/react-query'
-import type { NavigateFunction } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { inventoryItemDetailQueryOptions } from '@/api/inventory'
 import type { InventoryItem } from '@/api/types'
@@ -11,10 +10,10 @@ import type { Access } from '@/access/access'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
 
-type Deps = { navigate: NavigateFunction; queryClient: QueryClient; access: Access }
+type Deps = { openLedger: (item: InventoryItem) => void; queryClient: QueryClient; access: Access }
 
 /** Row behaviour of the parts list (open, prefetch) plus per-row "Umlagern" in the row menu, and the move dialog. */
-export function useInventoryRowMove({ navigate, queryClient, access }: Deps) {
+export function useInventoryRowMove({ openLedger, queryClient, access }: Deps) {
   const { t } = useTranslation('inventory')
   const [item, setItem] = React.useState<InventoryItem | null>(null)
   const canMove = canMoveStock(access)
@@ -36,8 +35,7 @@ export function useInventoryRowMove({ navigate, queryClient, access }: Deps) {
   ) : null
 
   const rowBehaviour = {
-    onRowClick: (row: InventoryItem) =>
-      navigate(`/inventory/${row.id}/ledger?sku=${encodeURIComponent(row.sku)}`, { state: { item: row } }),
+    onRowClick: openLedger,
     onRowPrefetch: (row: InventoryItem) => {
       if (!canOpenBackOfficeDetail(access)) return
       scheduleDetailPrefetch(queryClient, inventoryItemDetailQueryOptions(row.id))
