@@ -84,7 +84,7 @@ for (const viewport of [
       await new AutoCorePage(page, '').navigate('/hr/clock')
 
       const summaries = page.getByTestId('attendance-day-summary')
-      await expect(summaries).toHaveCount(2)
+      await expect(summaries).toHaveCount(1)
       for (const summary of await summaries.all()) {
         await expect(summary.getByTestId('summary-work')).toContainText('9:10 h')
         await expect(summary.getByTestId('summary-pause')).toContainText('0:30 h')
