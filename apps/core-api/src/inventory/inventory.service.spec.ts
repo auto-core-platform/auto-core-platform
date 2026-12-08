@@ -22,12 +22,13 @@ describe('InventoryService', () => {
 
   const mockPrismaService = {
     catalogItem: {
-      create: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
       findMany: jest.fn(),
       count: jest.fn(),
+      create: jest.fn(),
     },
+    brand: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
   };
@@ -56,6 +57,116 @@ describe('InventoryService', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('createItem (AUT-1461)', () => {
+    const base = { name: 'Dup', cost_price: 10, retail_price: 5 };
+    const created = {
+      id: 'i1',
+      sku: 'UIA-WS-01',
+      name: 'Dup',
+      cost_price: 10,
+      retail_price: 5,
+      unit: 'pcs',
+      revision: BigInt(1),
+    };
+
+    it('stores the trimmed SKU after a tenant-scoped check on upper(btrim(sku))', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+      mockPrismaService.catalogItem.create.mockResolvedValue(created);
+
+      await service.createItem({ ...base, sku: '  UIA-WS-01 ' });
+
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            sku: { contains: 'UIA-WS-01', mode: 'insensitive' },
+          },
+        }),
+      );
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sku: 'UIA-WS-01' }),
+        }),
+      );
+    });
+
+    it('treats _ and % as plain characters: AB_1007 is accepted while AB-1007 exists', async () => {
+      // The DB prefilter escapes `_`; even if it returned AB-1007, the key comparison differs.
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'x', sku: 'AB-1007' },
+      ]);
+      mockPrismaService.catalogItem.create.mockResolvedValue({
+        ...created,
+        sku: 'AB_1007',
+      });
+
+      await expect(
+        service.createItem({ ...base, sku: 'AB_1007' }),
+      ).resolves.toBeDefined();
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            sku: { contains: 'AB\\_1007', mode: 'insensitive' },
+          }),
+        }),
+      );
+    });
+
+    it('catches a stored value with edge whitespace', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'x', sku: ' ABC' },
+      ]);
+
+      await expect(
+        service.createItem({ ...base, sku: 'abc' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects of-1007-mah when OF-1007-MAH exists with INVENTORY_ITEM_SKU_EXISTS and the existing item', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([
+        { id: 'x', sku: 'OF-1007-MAH' },
+      ]);
+
+      const error: unknown = await service
+        .createItem({ ...base, sku: 'of-1007-mah' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        sku: 'of-1007-mah',
+        itemId: 'x',
+      });
+      expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
+    });
+
+    it('maps a unique-index race to INVENTORY_ITEM_SKU_EXISTS', async () => {
+      mockPrismaService.catalogItem.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 'x', sku: 'ABC' }]);
+      mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
+
+      const error: unknown = await service
+        .createItem({ ...base, sku: 'ABC' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'INVENTORY_ITEM_SKU_EXISTS',
+        itemId: 'x',
+      });
+    });
+
+    it('rethrows a unique violation when no item holds the SKU after all', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValue([]);
+      mockPrismaService.catalogItem.create.mockRejectedValue({ code: 'P2002' });
+
+      await expect(service.createItem({ ...base, sku: 'ABC' })).rejects.toEqual(
+        { code: 'P2002' },
+      );
+    });
   });
 
   describe('findStockByLocation', () => {
@@ -446,78 +557,23 @@ describe('InventoryService', () => {
       expect(result.meta.pageCount).toBe(1);
     });
   });
-  describe('createItem (AUT-1459)', () => {
-    const input = {
-      sku: 'OF-1007-MAH',
-      name: 'Dublette',
-      cost_price: 10,
-      retail_price: 20,
-    };
-
-    it('answers a taken SKU with INVENTORY_ITEM_SKU_EXISTS and the existing item', async () => {
-      mockPrismaService.catalogItem.findFirst.mockResolvedValue({
+  describe('findBySku (AUT-1459)', () => {
+    it('returns the holder of the part number (trimmed, case-insensitive), or null', async () => {
+      mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([
+        { id: 'item-42', sku: 'OF-1007-MAH' },
+      ]);
+      await expect(service.findBySku(' of-1007-mah ')).resolves.toEqual({
         id: 'item-42',
-        sku: 'OF-1007-MAH',
       });
-
-      const error = await service.createItem(input).catch((e: unknown) => e);
-
-      expect(error).toBeInstanceOf(ConflictException);
-      expect((error as ConflictException).getResponse()).toMatchObject({
-        code: 'INVENTORY_ITEM_SKU_EXISTS',
-        sku: 'OF-1007-MAH',
-        itemId: 'item-42',
-      });
-      expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
-    });
-
-    it('maps a racing unique violation to the same code', async () => {
-      mockPrismaService.catalogItem.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'item-42', sku: 'OF-1007-MAH' });
-      mockPrismaService.catalogItem.create.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('dup', {
-          code: 'P2002',
-          clientVersion: 'x',
+      expect(mockPrismaService.catalogItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            sku: { contains: 'OF-1007-MAH', mode: 'insensitive' },
+          },
         }),
       );
-
-      await expect(service.createItem(input)).rejects.toMatchObject({
-        response: { code: 'INVENTORY_ITEM_SKU_EXISTS', itemId: 'item-42' },
-      });
-    });
-
-    it('creates the item when the SKU is free', async () => {
-      mockPrismaService.catalogItem.findFirst.mockResolvedValue(null);
-      mockPrismaService.catalogItem.create.mockResolvedValue({
-        id: 'item-new',
-        sku: 'OF-1007-MAH',
-        name: 'Dublette',
-        cost_price: 10,
-        retail_price: 20,
-        unit: 'pcs',
-      });
-
-      await service.createItem(input);
-
-      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('findBySku (AUT-1459)', () => {
-    it('returns the holder of an exact SKU, or null', async () => {
-      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce({
-        id: 'item-42',
-        sku: 'A',
-      });
-      await expect(service.findBySku('A')).resolves.toEqual({
-        id: 'item-42',
-        sku: 'A',
-      });
-      expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { tenant_id: 'tenant-1', sku: 'A' } }),
-      );
-      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(null);
+      mockPrismaService.catalogItem.findMany.mockResolvedValueOnce([]);
       await expect(service.findBySku('B')).resolves.toBeNull();
     });
   });

@@ -94,7 +94,7 @@ export class InventoryController {
 
   @Get('sku-lookup/:sku')
   @ApiOperation({
-    summary: 'Find the item that already holds a SKU (exact match)',
+    summary: 'Find the item that already holds a part number (trimmed, case-insensitive)',
   })
   @ApiOkResponse({ type: SkuLookupResultDto })
   async lookupSku(@Param('sku') sku: string): Promise<SkuLookupResultDto> {

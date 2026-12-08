@@ -303,7 +303,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find the item that already holds a SKU (exact match) */
+        /** Find the item that already holds a part number (trimmed, case-insensitive) */
         get: operations["InventoryController_lookupSku"];
         put?: never;
         post?: never;

@@ -10,6 +10,7 @@ import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findSkuConflict, isUniqueViolation } from './catalog-item-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
 import {
@@ -479,30 +480,14 @@ export class InventoryService {
       }
     }
 
-    await this.assertSkuFree(tenantId, data.sku);
+    const sku = data.sku.trim();
+    await this.assertSkuFree(tenantId, sku);
 
-    const catalogItem = await this.createCatalogItemRow(tenantId, data);
-
-    return toCatalogItemResponseDto(catalogItem);
-  }
-
-  private async createCatalogItemRow(
-    tenantId: string,
-    data: {
-      sku: string;
-      name: string;
-      cost_price: number;
-      retail_price: number;
-      unit?: string;
-      brandId?: number;
-      revenue_group_id?: number;
-    },
-  ) {
     try {
-      return await this.prisma.catalogItem.create({
+      const catalogItem = await this.prisma.catalogItem.create({
         data: {
           tenant_id: tenantId,
-          sku: data.sku,
+          sku,
           name: data.name,
           cost_price: data.cost_price,
           retail_price: data.retail_price,
@@ -511,37 +496,30 @@ export class InventoryService {
           revenue_group_id: data.revenue_group_id,
         },
       });
-    } catch (error) {
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
       // A concurrent create can slip past the pre-check; report it the same way.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        await this.assertSkuFree(tenantId, data.sku);
-      }
+      if (isUniqueViolation(error)) await this.assertSkuFree(tenantId, sku);
       throw error;
     }
   }
 
-  /** The item that already holds this SKU in the tenant, or null (exact match, as the unique key). */
-  async findBySku(sku: string): Promise<{ id: string; sku: string } | null> {
+  /** The item that already holds this part number in the tenant (trimmed, case-insensitive, as the unique index), or null. */
+  async findBySku(sku: string): Promise<{ id: string } | null> {
     const tenantId = await this.tenantContext.getTenantId();
-    return await this.prisma.catalogItem.findFirst({
-      where: { tenant_id: tenantId, sku },
-      select: { id: true, sku: true },
-    });
+    const trimmed = sku.trim();
+    return trimmed
+      ? await findSkuConflict(this.prisma, tenantId, trimmed)
+      : null;
   }
 
   private async assertSkuFree(tenantId: string, sku: string): Promise<void> {
-    const existing = await this.prisma.catalogItem.findFirst({
-      where: { tenant_id: tenantId, sku },
-      select: { id: true, sku: true },
-    });
+    const existing = await findSkuConflict(this.prisma, tenantId, sku);
     if (existing) {
       throw new ConflictException({
         code: 'INVENTORY_ITEM_SKU_EXISTS',
-        message: `An item with SKU ${existing.sku} already exists.`,
-        sku: existing.sku,
+        message: `An item with SKU ${sku} already exists.`,
+        sku,
         itemId: existing.id,
       });
     }
