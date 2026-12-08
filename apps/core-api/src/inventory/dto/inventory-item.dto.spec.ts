@@ -24,7 +24,7 @@ describe.each([
 
   it('trims surrounding whitespace of valid values', async () => {
     const body = { sku: '  A-1 ', name: ' Filter  ', ...BASE };
-    const instance = plainToInstance(dto, body) as Record<string, unknown>;
+    const instance = plainToInstance(dto, body);
     expect(await validate(instance)).toEqual([]);
     expect(instance.sku).toBe('A-1');
     expect(instance.name).toBe('Filter');
