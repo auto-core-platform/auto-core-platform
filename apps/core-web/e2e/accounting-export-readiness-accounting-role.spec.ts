@@ -37,6 +37,68 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     return errors;
   }
 
+  test('AUT-1292: a Bis before Von marks the field and sends no request; a cross-year period names the fiscal year', async ({ page }, testInfo) => {
+    const requested: string[] = [];
+    // Fiscal year starts in July: the mock answers like the real API for a period over that boundary.
+    const fiscalYear = (iso: string) => Number(iso.slice(0, 4)) - (Number(iso.slice(5, 7)) < 7 ? 1 : 0);
+    const { consoleErrors } = await openWithRoutes(page);
+    // Registered last, so it answers first; everything else falls through to the shared readiness mock.
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route, request) => {
+      const url = new URL(request.url());
+      const dateFrom = url.searchParams.get('dateFrom') ?? '';
+      const dateTo = url.searchParams.get('dateTo') ?? '';
+      requested.push(`${dateFrom}..${dateTo}`);
+      if (fiscalYear(dateFrom) !== fiscalYear(dateTo)) {
+        return route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+            message: 'Export range must stay within one fiscal year.',
+            fiscalYearStartMonth: '7',
+          }),
+        });
+      }
+      return route.fallback();
+    });
+    await page.goto('/finance/accounting-export-readiness');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+
+    const from = page.getByLabel('Von', { exact: true });
+    const to = page.getByLabel('Bis', { exact: true });
+    await from.fill('01.07.2026');
+    await to.fill('31.07.2026');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+
+    // Von moves behind Bis: Bis follows to the month end.
+    await from.fill('01.08.2026');
+    await expect(to).toHaveValue('31.08.2026');
+    await testInfo.attach('accounting-export-readiness-bis-follows-month-end-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    // Bis typed before Von: field hint, no request, list stays.
+    const before = requested.length;
+    await to.fill('31.07.2026');
+    await expect(page.getByText('Bis liegt vor Von.')).toBeVisible();
+    await expect(to).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    expect(requested.slice(before).filter((range) => range.endsWith('2026-07-31'))).toEqual([]);
+    await testInfo.attach('accounting-export-readiness-bis-before-von-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await to.fill('31.07.2027');
+    await expect(page.getByText('Der Zeitraum muss innerhalb eines Geschäftsjahres liegen (Beginn: Juli).')).toBeVisible();
+    expect(consoleErrors.filter((text) => !text.includes('status of 422')), 'console errors').toEqual([]);
+    await testInfo.attach('accounting-export-readiness-cross-fiscal-year-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('filters survive opening a document and browser back, and reload (AUT-1291)', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await openWithRoutes(page);
 

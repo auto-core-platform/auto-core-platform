@@ -1,0 +1,139 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as workshopApi from '@/api/workshop'
+import { NO_ACCESS, type Access } from '@/access/access'
+import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { PlannerMechanicContext } from './planner-mechanic-context'
+import { plannerBooking } from '@/test/planner-booking.fixture'
+import { toast } from 'sonner'
+import * as handoverPrompt from '@/features/actions/board-handover-prompt'
+
+vi.mock('@/api/workshop')
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+let mockAccess: Access
+vi.mock('@/access/use-access', () => ({ useAccess: () => mockAccess }))
+vi.mock('@/access/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/access/access')>()),
+  can: (access: Access, permission: string) => access.permissions.has(permission as never),
+}))
+
+const mutateAsync = vi.fn()
+const booking = { ...plannerBooking('0010', '08:00', '09:00'), mechanicId: 'm-away', mechanicName: 'Florian' }
+const context = {
+  bookings: [booking],
+  employeesAway: [
+    { employeeId: 'm-away', name: 'Florian', startOn: '2026-08-21', endOn: '2026-08-22', leaveId: 'l1' },
+  ],
+  openings: [5].map((weekday) => ({ weekday, isClosed: false, openTime: '08:00', closeTime: '16:00' })),
+  holidays: [],
+  timezone: 'Europe/Vienna',
+}
+
+function renderBlock(permissions: string[]) {
+  mockAccess = { ...NO_ACCESS, ready: true, permissions: new Set(permissions) } as unknown as Access
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <PlannerMechanicContext.Provider value={context}>
+                <PlannerBookingBlock booking={booking} />
+              </PlannerMechanicContext.Provider>
+            }
+          />
+          <Route path="/workshop/orders/:id" element={<p>order page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const openMenu = () => fireEvent.keyDown(screen.getByTestId('planner-booking-menu-0010'), { key: 'Enter' })
+
+describe('PlannerBookingMenu', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mutateAsync.mockResolvedValue({})
+    vi.mocked(workshopApi.useAssignBoard).mockReturnValue({ mutateAsync, isPending: false } as never)
+    vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({
+      data: {
+        bays: [],
+        mechanics: [
+          { id: 'm-away', name: 'Florian', role: 'MECHANIC', isActive: true, sortOrder: 1 },
+          { id: 'm-free', name: 'Lukas', role: 'MECHANIC', isActive: true, sortOrder: 2 },
+        ],
+      },
+    } as never)
+  })
+  afterEach(cleanup)
+
+  it('reassigns the mechanic in place and shows absence per mechanic', async () => {
+    renderBlock(['workshop.board.read', 'workshop.board.assign'])
+    openMenu()
+
+    const away = await screen.findByTestId('planner-mechanic-option-m-away')
+    expect(away).toHaveAttribute('data-disabled')
+    expect(away).toHaveTextContent(/Abwesend|Away/)
+    expect(screen.getByTestId('planner-mechanic-option-m-free')).toHaveTextContent(/8:00/)
+
+    fireEvent.click(screen.getByTestId('planner-mechanic-option-m-free'))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: 'm-free' }))
+    expect(screen.queryByText('order page')).toBeNull()
+  })
+
+  it('removes the assignment', async () => {
+    renderBlock(['workshop.board.read', 'workshop.board.assign'])
+    openMenu()
+
+    fireEvent.click(await screen.findByText(/Zuweisung entfernen|Remove assignment/))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: null }))
+  })
+
+  it('reports a failed assignment', async () => {
+    mutateAsync.mockRejectedValue(new Error('boom'))
+    renderBlock(['workshop.board.read', 'workshop.board.assign'])
+    openMenu()
+
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String)))
+  })
+
+  it('names the target mechanic in the handover confirmation', async () => {
+    const ask = vi.spyOn(handoverPrompt, 'askBoardHandover').mockResolvedValue(null)
+    mutateAsync.mockRejectedValueOnce({
+      data: { code: 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED' },
+    })
+    renderBlock(['workshop.board.read', 'workshop.board.assign'])
+    openMenu()
+
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+
+    await waitFor(() => expect(ask).toHaveBeenCalledWith(expect.objectContaining({ toName: 'Lukas' })))
+    ask.mockRestore()
+  })
+
+  it('opens the order from the menu', async () => {
+    renderBlock(['workshop.board.read', 'workshop.board.assign'])
+    openMenu()
+
+    fireEvent.click(await screen.findByText(/Auftrag öffnen|Open order/))
+
+    expect(await screen.findByText('order page')).toBeVisible()
+  })
+
+  it('offers no mechanic list without the assign permission', async () => {
+    renderBlock(['workshop.board.read'])
+    openMenu()
+
+    await screen.findByText(/Auftrag öffnen|Open order/)
+    expect(screen.queryByTestId('planner-mechanic-option-m-free')).toBeNull()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+})
