@@ -7,6 +7,7 @@ import type {
   AccountingExportDocumentKind,
 } from './accounting-export.types.js';
 import {
+  accountingExportDocumentHref,
   buildAccountingExportReadiness,
   type AccountingExportReadinessSortDirection,
   type AccountingExportReadinessSortField,
@@ -314,5 +315,58 @@ describe('buildAccountingExportReadiness', () => {
     const view = build([candidate('inv-unsited', { siteId: '' })]);
 
     expect(view.data[0].site).toBeNull();
+  });
+});
+
+describe('AUT-1308: document links', () => {
+  it('links a stock adjustment to its item ledger with the movement', () => {
+    expect(
+      accountingExportDocumentHref('STOCK_ADJUSTMENT', 'tx-1', 'item-1'),
+    ).toBe('/inventory/item-1/ledger?movement=tx-1');
+  });
+
+  it('falls back to the inventory list when the item is unknown', () => {
+    expect(accountingExportDocumentHref('STOCK_ADJUSTMENT', 'tx-1')).toBe(
+      '/inventory',
+    );
+  });
+
+  it('keeps invoice and credit note links unchanged', () => {
+    expect(accountingExportDocumentHref('INVOICE', 'inv-1')).toBe(
+      '/sales/invoices/inv-1',
+    );
+    expect(accountingExportDocumentHref('CREDIT_NOTE', 'cn-1')).toBe(
+      '/finance/credit-notes/cn-1',
+    );
+  });
+
+  it('passes the candidate item id to hrefFor', () => {
+    const calls: unknown[][] = [];
+    const view = buildAccountingExportReadiness({
+      candidates: [
+        {
+          id: 'tx-1',
+          kind: 'STOCK_ADJUSTMENT',
+          number: 'BV-1',
+          date: '2026-12-02',
+          siteId: 'site-berlin',
+          inventoryItemId: 'item-9',
+          snapshotHash: 'h',
+          rows: [],
+          blockers: [],
+        },
+      ],
+      ownershipBlockers: [],
+      sites: SITES,
+      filters: {},
+      page: 1,
+      limit: 25,
+      hrefFor: (...args) => {
+        calls.push(args);
+        return accountingExportDocumentHref(...args);
+      },
+    });
+    expect(calls).toEqual([['STOCK_ADJUSTMENT', 'tx-1', 'item-9']]);
+    expect(view.data[0].href).toBe('/inventory/item-9/ledger?movement=tx-1');
   });
 });

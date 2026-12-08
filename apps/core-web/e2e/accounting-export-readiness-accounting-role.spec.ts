@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
-import { createMockLegalEntity } from './utils/mock-factories';
+import { createMockInventoryItem, createMockLegalEntity } from './utils/mock-factories';
 
 const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
 
@@ -77,6 +77,91 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     expect(consoleErrors, 'console errors').toEqual([]);
 
     await testInfo.attach('accounting-export-readiness-accounting-role-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1308: blocked stock adjustment row opens the item ledger with the movement highlighted (375px)', async ({ page }, testInfo) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-acct',
+          email: 'acct@example.com',
+          tenantId: 'tenant-1',
+          activeRole: 'ACCOUNTING',
+          activeSiteId: 'site-1',
+          defaultLocale: 'de',
+          preferredLocale: null,
+          customFieldsEnabled: false,
+          memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
+        }),
+      }),
+    );
+    await ensureDefaultScopeContextHandshake(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([ENTITY]) }),
+    );
+    const readiness = {
+      ...READINESS,
+      data: [
+        {
+          id: 'tx-1308',
+          kind: 'STOCK_ADJUSTMENT',
+          number: 'BV-42',
+          date: '2026-12-04',
+          site: null,
+          status: 'BLOCKED',
+          blockers: [{ code: 'MISSING_ACCOUNT', message: 'Konto fehlt' }],
+          href: '/inventory/item-1308/ledger?movement=tx-1308',
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 25, pageCount: 1 },
+    };
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/finance\/accounting-export-readiness.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(readiness) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockInventoryItem({ id: 'item-1308', sku: 'BRK-1308' })) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-1308/history'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'tx-other', quantity: '4', type: 'PURCHASE_RECEIPT', reference_id: 'r-1', cost_basis: '5', extended_value: '20', createdAt: '2026-12-01T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+          { id: 'tx-1308', quantity: '-2', type: 'ADJUSTMENT', reference_id: 'adj-1', cost_basis: '5', extended_value: '-10', reason: 'BREAKAGE', createdAt: '2026-12-04T10:00:00.000Z', item: { sku: 'BRK-1308', name: 'Item' }, location: null },
+        ]),
+      }),
+    );
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/finance/accounting-export-readiness');
+    await page.getByText('BV-42').click();
+
+    await expect(page).toHaveURL(/\/inventory\/item-1308\/ledger\?movement=tx-1308$/);
+    const highlighted = page.locator('[data-highlighted="true"]:visible');
+    await expect(highlighted).toHaveCount(1);
+    await expect(highlighted).toContainText('adj-1');
+    expect(problems).toEqual([]);
+    await testInfo.attach('aut-1308-blocked-stock-adjustment-ledger-highlight-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

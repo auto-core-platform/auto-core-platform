@@ -68,11 +68,11 @@ vi.mock('@/api/locations', () => ({
   useLocations: () => ({ data: [] }),
 }))
 
-function renderPage() {
+function renderPage(search = '?sku=DEMO-SKU') {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/inventory/item-1/ledger?sku=DEMO-SKU']}>
+      <MemoryRouter initialEntries={[`/inventory/item-1/ledger${search}`]}>
         <Routes>
           <Route path="/inventory/:itemId/ledger" element={<InventoryLedgerPage />} />
         </Routes>
@@ -99,5 +99,19 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getAllByText(/Bruch\/Beschädigung/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText(/Heruntergefallen/).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByRole('button', { name: deInventory.ledger.reverseAction }).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('highlights only the movement named by ?movement= (AUT-1308)', () => {
+    renderPage('?movement=tx-adj')
+    const marked = document.querySelectorAll('[data-highlighted="true"]')
+    expect(marked.length).toBeGreaterThanOrEqual(1)
+    marked.forEach((node) => expect(node).toHaveTextContent(/manual-adjustment|Heruntergefallen/))
+  })
+
+  it('highlights nothing without ?movement= or for an unknown id (AUT-1308)', () => {
+    renderPage()
+    expect(document.querySelector('[data-highlighted="true"]')).toBeNull()
+    renderPage('?movement=unknown')
+    expect(document.querySelector('[data-highlighted="true"]')).toBeNull()
   })
 })

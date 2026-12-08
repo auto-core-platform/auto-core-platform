@@ -150,6 +150,7 @@ export default function InventoryLedgerPage() {
   const { itemId = '' } = useParams<{ itemId: string }>()
   const [searchParams] = useSearchParams()
   const sku = searchParams.get('sku') ?? undefined
+  const movementId = searchParams.get('movement') ?? undefined
   const access = useAccess()
   const canManage = canManageInventoryItems(access)
   const [receiveOpen, setReceiveOpen] = React.useState(false)
@@ -207,6 +208,7 @@ export default function InventoryLedgerPage() {
               transactions={transactions}
               isLoading={isLedgerLoading}
               error={ledgerError}
+              highlightTransactionId={movementId}
             />
           </motion.div>
         </div>

@@ -60,6 +60,25 @@ export type AccountingExportReadinessSummary = {
   reasons: { code: AccountingExportBlockerCode; documentCount: number }[];
 };
 
+const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
+  INVOICE: '/sales/invoices/:id',
+  CREDIT_NOTE: '/finance/credit-notes/:id',
+  STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
+};
+
+export function accountingExportDocumentHref(
+  kind: AccountingExportDocumentKind,
+  id: string,
+  inventoryItemId?: string,
+): string {
+  if (kind === 'STOCK_ADJUSTMENT' && !inventoryItemId) {
+    return '/inventory';
+  }
+  return DOCUMENT_PAGE_PATH[kind]
+    .replace(':itemId', encodeURIComponent(inventoryItemId ?? ''))
+    .replace(':id', encodeURIComponent(id));
+}
+
 export type AccountingExportReadinessInput = {
   // The loader returns candidates already sorted by date, kind, number and id.
   // That order is the default, and documents with equal sort values keep it.
@@ -71,7 +90,11 @@ export type AccountingExportReadinessInput = {
   sortDirection?: AccountingExportReadinessSortDirection;
   page: number;
   limit: number;
-  hrefFor: (kind: AccountingExportDocumentKind, id: string) => string;
+  hrefFor: (
+    kind: AccountingExportDocumentKind,
+    id: string,
+    inventoryItemId?: string,
+  ) => string;
 };
 
 export type AccountingExportReadinessView = {
@@ -153,7 +176,7 @@ function toReadinessDocument(
     site: site ? { id: site.id, code: site.code, name: site.name } : null,
     status: blockers.length > 0 ? 'BLOCKED' : 'EXPORTABLE',
     blockers,
-    href: hrefFor(candidate.kind, candidate.id),
+    href: hrefFor(candidate.kind, candidate.id, candidate.inventoryItemId),
   };
 }
 

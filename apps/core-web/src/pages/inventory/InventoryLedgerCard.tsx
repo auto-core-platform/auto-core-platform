@@ -31,6 +31,19 @@ type InventoryLedgerCardProps = {
   transactions: InventoryTransaction[] | undefined
   isLoading: boolean
   error: unknown
+  highlightTransactionId?: string
+}
+
+const HIGHLIGHT_CLASS = 'bg-accent/60 ring-1 ring-inset ring-primary'
+
+function highlightProps(transactionId: string, highlightId?: string) {
+  if (!highlightId || transactionId !== highlightId) return {}
+  return {
+    'aria-current': 'true' as const,
+    'data-highlighted': 'true',
+    className: HIGHLIGHT_CLASS,
+    ref: (node: HTMLElement | null) => node?.scrollIntoView?.({ block: 'center' }),
+  }
 }
 
 function formatUnitCost(costBasis: string | null | undefined, emDash: string): string {
@@ -80,12 +93,14 @@ function InventoryLedgerMobileList({
   canManage,
   itemId,
   emDash,
+  highlightId,
   onReverseClick,
 }: {
   transactions: InventoryTransaction[]
   canManage: boolean
   itemId?: string
   emDash: string
+  highlightId?: string
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
@@ -95,7 +110,11 @@ function InventoryLedgerMobileList({
         const quantity = Number(transaction.quantity)
         const reversible = canReverseTransaction(transaction, canManage, itemId)
         return (
-          <li key={transaction.id} className="space-y-1.5 px-4 py-3 text-sm">
+          <li
+            key={transaction.id}
+            {...highlightProps(transaction.id, highlightId)}
+            className={`space-y-1.5 px-4 py-3 text-sm ${transaction.id === highlightId ? HIGHLIGHT_CLASS : ''}`}
+          >
             <div className="flex items-baseline justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-foreground">
@@ -156,6 +175,7 @@ function InventoryLedgerTable({
   canManage,
   itemId,
   emDash,
+  highlightId,
   onReverseClick,
 }: {
   transactions: InventoryTransaction[] | undefined
@@ -163,6 +183,7 @@ function InventoryLedgerTable({
   canManage: boolean
   itemId?: string
   emDash: string
+  highlightId?: string
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
@@ -196,7 +217,7 @@ function InventoryLedgerTable({
               const quantity = Number(transaction.quantity)
               const reversible = canReverseTransaction(transaction, canManage, itemId)
               return (
-                <TableRow key={transaction.id}>
+                <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
                   <TableCell>{formatDateTime(transaction.createdAt)}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -250,6 +271,7 @@ export function InventoryLedgerCard({
   transactions,
   isLoading,
   error,
+  highlightTransactionId,
 }: InventoryLedgerCardProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const emDash = t('shared.emDash')
@@ -289,6 +311,7 @@ export function InventoryLedgerCard({
             canManage={canManage}
             itemId={itemId}
             emDash={emDash}
+            highlightId={highlightTransactionId}
             onReverseClick={setReverseTargetId}
           />
         )}
@@ -299,6 +322,7 @@ export function InventoryLedgerCard({
           canManage={canManage}
           itemId={itemId}
           emDash={emDash}
+          highlightId={highlightTransactionId}
           onReverseClick={setReverseTargetId}
         />
       </CardContent>
