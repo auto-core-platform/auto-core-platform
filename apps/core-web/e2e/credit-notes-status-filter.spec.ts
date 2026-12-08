@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockCreditNote } from './utils/mock-factories'
@@ -19,9 +19,6 @@ const byStatus = (rows: typeof ROWS, params: URLSearchParams) => {
 
 const rowLocator = (page: Page, width: number) =>
   width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
-
-const attach = async (testInfo: TestInfo, name: string, page: Page) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
 function watchForErrors(page: Page) {
   const problems: string[] = []
@@ -54,7 +51,7 @@ for (const width of [1280, 375]) {
     const chip = await page.getByTestId('status-quick-filter-DRAFT').boundingBox()
     if (width < 768) expect(chip?.height ?? 0).toBeGreaterThanOrEqual(44)
     expect(problems).toEqual([])
-    await attach(testInfo, `credit-notes-status-draft-de-${width}`, page)
+    await testInfo.attach(`credit-notes-status-draft-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
 
@@ -67,7 +64,7 @@ test('AUT-1342 a chip click sets the URL status, a second click clears it', asyn
   await page.getByTestId('status-quick-filter-VOID').click()
   await expect(page).toHaveURL(/filter_status=VOID/)
   await expect(rowLocator(page, 1280)).toHaveCount(1)
-  await attach(testInfo, 'credit-notes-status-void-de-1280', page)
+  await testInfo.attach('credit-notes-status-void-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
   await page.getByTestId('status-quick-filter-VOID').click()
   await expect(page).not.toHaveURL(/filter_status/)
@@ -85,7 +82,7 @@ test('AUT-1342 a status without documents shows the empty state', async ({ page 
 
   await expect(rowLocator(page, 375)).toHaveCount(0)
   await expect(page.getByTestId('status-quick-filter-VOID')).toHaveAttribute('aria-pressed', 'true')
-  await attach(testInfo, 'credit-notes-status-empty-de-375', page)
+  await testInfo.attach('credit-notes-status-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('AUT-1342 a failing draft count hides the number and keeps the list usable', async ({ page }, testInfo) => {
@@ -95,5 +92,5 @@ test('AUT-1342 a failing draft count hides the number and keeps the list usable'
 
   await expect(rowLocator(page, 1280)).toHaveCount(4)
   await expect(page.getByTestId('status-quick-filter-DRAFT')).toHaveText(/^Entwurf$/)
-  await attach(testInfo, 'credit-notes-status-count-error-de-1280', page)
+  await testInfo.attach('credit-notes-status-count-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
