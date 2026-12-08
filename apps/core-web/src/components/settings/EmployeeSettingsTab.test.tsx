@@ -38,7 +38,31 @@ vi.mock('@/access/use-access', () => ({
 }))
 
 describe('EmployeeSettingsTab', () => {
-  it('keeps the create action and renders no heading of its own (AUT-1165)', () => {
+  it.each(['SALES', 'ADMIN'] as const)('%s (employee.create) sees the create action', async (role) => {
+    const { useAccess } = await import('@/access/use-access')
+    vi.mocked(useAccess).mockReturnValue(accessForRole(role))
+    render(
+      <MemoryRouter>
+        <EmployeeSettingsTab />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: deSettings.employees.createButton })).toBeInTheDocument()
+  })
+
+  it.each(['DEMO', 'ACCOUNTING'] as const)('%s (no employee.create) sees no create action', async (role) => {
+    const { useAccess } = await import('@/access/use-access')
+    vi.mocked(useAccess).mockReturnValue(accessForRole(role))
+    render(
+      <MemoryRouter>
+        <EmployeeSettingsTab />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: deSettings.employees.createButton })).not.toBeInTheDocument()
+  })
+
+  it('keeps the create action and renders no heading of its own (AUT-1165)', async () => {
+    const { useAccess } = await import('@/access/use-access')
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
     render(
       <MemoryRouter>
         <EmployeeSettingsTab />
