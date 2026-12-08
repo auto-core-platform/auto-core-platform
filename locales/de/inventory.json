@@ -199,6 +199,8 @@
     "namePlaceholder": "z. B. Ölfilter",
     "costPrice": "Einkaufspreis (€)",
     "retailPrice": "Verkaufspreis (€)",
+    "skuRequired": "SKU erforderlich",
+    "nameRequired": "Bezeichnung erforderlich",
     "submit": "Anlegen",
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",

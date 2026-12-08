@@ -1,0 +1,32 @@
+import { type ClassConstructor, plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { CreateInventoryItemDto } from './create-inventory-item.dto.js';
+import { UpdateInventoryItemDto } from './update-inventory-item.dto.js';
+
+const BASE = { cost_price: 1, retail_price: 2 };
+
+async function failing(
+  dto: ClassConstructor<object>,
+  body: Record<string, unknown>,
+): Promise<string[]> {
+  const errors = await validate(plainToInstance(dto, body));
+  return errors.map((error) => error.property);
+}
+
+describe.each([
+  ['create', CreateInventoryItemDto],
+  ['update', UpdateInventoryItemDto],
+])('inventory %s DTO sku/name trimming (AUT-1463)', (_label, dto) => {
+  it.each(['name', 'sku'])('rejects whitespace-only %s', async (field) => {
+    const body = { sku: 'A-1', name: 'Filter', ...BASE, [field]: '   ' };
+    expect(await failing(dto, body)).toEqual([field]);
+  });
+
+  it('trims surrounding whitespace of valid values', async () => {
+    const body = { sku: '  A-1 ', name: ' Filter  ', ...BASE };
+    const instance = plainToInstance(dto, body) as Record<string, unknown>;
+    expect(await validate(instance)).toEqual([]);
+    expect(instance.sku).toBe('A-1');
+    expect(instance.name).toBe('Filter');
+  });
+});

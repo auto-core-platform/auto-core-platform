@@ -6,12 +6,18 @@ import {
   Min,
   IsInt,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+const trimString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class CreateInventoryItemDto {
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   sku!: string;
 
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   name!: string;

@@ -199,6 +199,8 @@
     "namePlaceholder": "e.g., Oil filter",
     "costPrice": "Cost price (€)",
     "retailPrice": "Retail price (€)",
+    "skuRequired": "SKU required",
+    "nameRequired": "Item name required",
     "submit": "Create",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",

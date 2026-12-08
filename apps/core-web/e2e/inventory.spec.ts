@@ -4,6 +4,7 @@ import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' };
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
+import enInventory from '../../../locales/en/inventory.json' with { type: 'json' };
 import enCommon from '../../../locales/en/common.json' with { type: 'json' };
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
@@ -185,6 +186,51 @@ test.describe('Inventory — brand picker copy (AUT-1458)', () => {
       await expect(page.locator('body')).not.toContainText('brands.combobox');
       expect(problems).toEqual([]);
       await testInfo.attach(`aut-1458-brand-picker-${language}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
+  for (const language of ['de', 'en'] as const) {
+    test(`AUT-1463: WHEN name and SKU are only spaces (${language}, 375px) THEN field errors show and nothing is sent`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), language);
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+        route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
+      );
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+        route.fulfill({ json: priceDiscoveryPage([]) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+      await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] });
+      const posts: string[] = [];
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().includes('/api/inventory')) posts.push(request.url());
+      });
+      await page.goto('/inventory');
+      await page.locator('[data-table-row="true"]').first().waitFor();
+
+      await page.getByRole('button', { name: COPY[language].addTrigger, exact: true }).click();
+      const dialog = page.getByRole('dialog');
+      const copy = language === 'de' ? DE_INVENTORY.addItemDialog : enInventory.addItemDialog;
+      await dialog.getByLabel(copy.sku).fill('   ');
+      await dialog.getByLabel(copy.name).fill('   ');
+      await dialog.getByLabel(copy.costPrice).fill('1');
+      await dialog.getByLabel(copy.retailPrice).fill('2');
+      await dialog.getByRole('button', { name: copy.submit }).click();
+
+      await expect(dialog.getByText(copy.nameRequired)).toBeVisible();
+      await expect(dialog.getByText(copy.skuRequired)).toBeVisible();
+      expect(posts).toEqual([]);
+      await testInfo.attach(`aut-1463-blank-name-sku-errors-${language}-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
