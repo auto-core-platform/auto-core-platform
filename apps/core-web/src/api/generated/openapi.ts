@@ -10678,7 +10678,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -10687,6 +10687,16 @@ export interface components {
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
+            /**
+             * @description Signed gross sum of exportable documents (frozen snapshot).
+             * @example 1250.00
+             */
+            exportableGross: string;
+            /**
+             * @description Signed gross sum of blocked documents (frozen snapshot).
+             * @example 52340.00
+             */
+            blockedGross: string;
             documentKinds: components["schemas"]["AccountingExportReadinessDocumentKindDto"][];
             reasons: components["schemas"]["AccountingExportReadinessReasonDto"][];
         };
@@ -10697,7 +10707,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
             message: string;
         };
         AccountingExportReadinessDocumentDto: {
@@ -10708,6 +10718,12 @@ export interface components {
             /** @example 2026-01-15 */
             date: string;
             site: components["schemas"]["AccountingExportReadinessSiteDto"] | null;
+            partyName: string | null;
+            /**
+             * @description Gross total from the frozen snapshot; credit notes negative.
+             * @example 18900.00
+             */
+            grossTotal: string | null;
             /** @enum {string} */
             status: "EXPORTABLE" | "BLOCKED";
             blockers: components["schemas"]["AccountingExportReadinessDocumentBlockerDto"][];
@@ -22262,10 +22278,10 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED";
                 search?: string;
                 sortDirection?: "asc" | "desc";
-                sortField?: "number" | "kind" | "date" | "site" | "status";
+                sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
             };
             header?: never;
             path?: never;

@@ -6905,6 +6905,7 @@
                 "LEGACY_DOCUMENT_UNSUPPORTED",
                 "UNSUPPORTED_EXPORT_TAX_MODE",
                 "UNSUPPORTED_EXPORT_COUNTRY",
+                "EXPORT_PROFILE_COUNTRY_MISMATCH",
                 "ACCOUNTING_MAPPING_INCOMPLETE",
                 "MISSING_OWNERSHIP_EVIDENCE",
                 "CANCELLED_DOCUMENT",
@@ -6945,7 +6946,9 @@
                 "kind",
                 "date",
                 "site",
-                "status"
+                "status",
+                "party",
+                "gross"
               ]
             }
           }
@@ -35315,6 +35318,7 @@
               "LEGACY_DOCUMENT_UNSUPPORTED",
               "UNSUPPORTED_EXPORT_TAX_MODE",
               "UNSUPPORTED_EXPORT_COUNTRY",
+              "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
@@ -35344,6 +35348,16 @@
           "blockedCount": {
             "type": "number"
           },
+          "exportableGross": {
+            "type": "string",
+            "example": "1250.00",
+            "description": "Signed gross sum of exportable documents (frozen snapshot)."
+          },
+          "blockedGross": {
+            "type": "string",
+            "example": "52340.00",
+            "description": "Signed gross sum of blocked documents (frozen snapshot)."
+          },
           "documentKinds": {
             "type": "array",
             "items": {
@@ -35361,6 +35375,8 @@
           "documentCount",
           "exportableCount",
           "blockedCount",
+          "exportableGross",
+          "blockedGross",
           "documentKinds",
           "reasons"
         ]
@@ -35393,6 +35409,7 @@
               "LEGACY_DOCUMENT_UNSUPPORTED",
               "UNSUPPORTED_EXPORT_TAX_MODE",
               "UNSUPPORTED_EXPORT_COUNTRY",
+              "EXPORT_PROFILE_COUNTRY_MISMATCH",
               "ACCOUNTING_MAPPING_INCOMPLETE",
               "MISSING_OWNERSHIP_EVIDENCE",
               "CANCELLED_DOCUMENT",
@@ -35439,6 +35456,16 @@
               }
             ]
           },
+          "partyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "grossTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "18900.00",
+            "description": "Gross total from the frozen snapshot; credit notes negative."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -35464,6 +35491,8 @@
           "number",
           "date",
           "site",
+          "partyName",
+          "grossTotal",
           "status",
           "blockers",
           "href"

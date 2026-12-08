@@ -1,4 +1,9 @@
-import { Injectable, Logger, type LogLevel } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type LogLevel,
+  type OnModuleDestroy,
+} from '@nestjs/common';
 
 export type AppLogLevel = 'error' | 'warn' | 'log' | 'debug' | 'verbose';
 
@@ -35,10 +40,11 @@ export interface LogLevelStatus {
 }
 
 @Injectable()
-export class LogLevelService {
+export class LogLevelService implements OnModuleDestroy {
   private readonly logger = new Logger(LogLevelService.name);
   private readonly defaultLevel: AppLogLevel;
   private activeOverride: LogLevelOverride | null = null;
+  private expiryTimer: NodeJS.Timeout | null = null;
 
   constructor() {
     this.defaultLevel = LogLevelService.parseLogLevel(process.env.LOG_LEVEL);
@@ -119,6 +125,7 @@ export class LogLevelService {
     updatedAt: string;
   } {
     const previousLevel = this.getEffectiveLevel();
+    this.clearExpiryTimer();
     const now = new Date();
 
     let duration = options.durationMinutes;
@@ -141,6 +148,14 @@ export class LogLevelService {
       updatedBy: options.actorId,
       updatedAt: now,
     };
+
+    if (expiresAt) {
+      this.expiryTimer = setTimeout(
+        () => this.expireOverride(),
+        expiresAt.getTime() - now.getTime(),
+      );
+      this.expiryTimer.unref();
+    }
 
     // Apply to NestJS logger
     Logger.overrideLogger(LogLevelService.getNestLogLevels(options.level));
@@ -166,6 +181,7 @@ export class LogLevelService {
 
   resetLogLevel(actorId?: string): void {
     const previousLevel = this.getEffectiveLevel();
+    this.clearExpiryTimer();
     this.activeOverride = null;
 
     Logger.overrideLogger(LogLevelService.getNestLogLevels(this.defaultLevel));
@@ -181,28 +197,48 @@ export class LogLevelService {
   }
 
   private cleanupExpiredOverride(): void {
+    if (
+      this.activeOverride?.expiresAt &&
+      Date.now() >= this.activeOverride.expiresAt.getTime()
+    ) {
+      this.expireOverride();
+    }
+  }
+
+  /**
+   * Clears the active override. Also called by the expiry timer without a
+   * wall-clock check: the timer clock can run slightly ahead of Date.now(),
+   * and setLogLevel/resetLogLevel always clear the previous timer, so a timer
+   * that fires belongs to the current override.
+   */
+  private expireOverride(): void {
     if (!this.activeOverride) {
       return;
     }
 
-    if (
-      this.activeOverride.expiresAt &&
-      Date.now() > this.activeOverride.expiresAt.getTime()
-    ) {
-      const expiredLevel = this.activeOverride.level;
-      this.activeOverride = null;
+    const expiredLevel = this.activeOverride.level;
+    this.clearExpiryTimer();
+    this.activeOverride = null;
 
-      Logger.overrideLogger(
-        LogLevelService.getNestLogLevels(this.defaultLevel),
-      );
+    Logger.overrideLogger(LogLevelService.getNestLogLevels(this.defaultLevel));
 
-      this.logger.log(
-        JSON.stringify({
-          type: 'log_level_override_expired',
-          expiredLevel,
-          revertedToDefaultLevel: this.defaultLevel,
-        }),
-      );
+    this.logger.log(
+      JSON.stringify({
+        type: 'log_level_override_expired',
+        expiredLevel,
+        revertedToDefaultLevel: this.defaultLevel,
+      }),
+    );
+  }
+
+  onModuleDestroy(): void {
+    this.clearExpiryTimer();
+  }
+
+  private clearExpiryTimer(): void {
+    if (this.expiryTimer) {
+      clearTimeout(this.expiryTimer);
+      this.expiryTimer = null;
     }
   }
 }

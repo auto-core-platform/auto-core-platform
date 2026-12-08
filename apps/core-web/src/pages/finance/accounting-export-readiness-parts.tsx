@@ -1,4 +1,5 @@
 import { getErrorMessage } from '@/lib/error-utils'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type {
   AccountingExportBlockerCode,
@@ -10,6 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { formatCurrency } from '@/lib/format'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
@@ -19,6 +22,7 @@ const FILTERABLE_REASON_CODES = (
     'LEGACY_DOCUMENT_UNSUPPORTED',
     'UNSUPPORTED_EXPORT_TAX_MODE',
     'UNSUPPORTED_EXPORT_COUNTRY',
+    'EXPORT_PROFILE_COUNTRY_MISMATCH',
     'ACCOUNTING_MAPPING_INCOMPLETE',
     'MISSING_OWNERSHIP_EVIDENCE',
     'CANCELLED_DOCUMENT',
@@ -145,10 +149,12 @@ function SummaryCard({
   label,
   value,
   tone,
+  detail,
 }: {
   label: string
   value: string | number | undefined
   tone?: 'positive' | 'negative'
+  detail?: string
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -166,6 +172,7 @@ function SummaryCard({
         >
           {value ?? t('placeholders.missing', { ns: 'common' })}
         </p>
+        {detail ? <p className="text-sm tabular-nums text-muted-foreground">{detail}</p> : null}
       </CardContent>
     </Card>
   )
@@ -180,11 +187,22 @@ export function ReadinessSummary({ response }: { response: AccountingExportReadi
       ? t('accountingExportReadiness.periodOpen')
       : undefined
 
+  const grossDetail = (amount: string | undefined) =>
+    amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
+
   return (
     <section aria-label={t('accountingExportReadiness.summaryRegion')} className="grid gap-4 md:grid-cols-4 mb-6">
       <SummaryCard label={t('accountingExportReadiness.documents')} value={summary?.documentCount} />
-      <SummaryCard label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount} tone="positive" />
-      <SummaryCard label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount} tone="negative" />
+      <SummaryCard
+        label={t('accountingExportReadiness.exportable')} value={summary?.exportableCount}
+        tone="positive"
+        detail={grossDetail(summary?.exportableGross)}
+      />
+      <SummaryCard
+        label={t('accountingExportReadiness.blocked')} value={summary?.blockedCount}
+        tone="negative"
+        detail={grossDetail(summary?.blockedGross)}
+      />
       <SummaryCard label={t('accountingExportReadiness.period')} value={periodLabel} />
     </section>
   )
@@ -228,13 +246,33 @@ export function ReasonChips({
   )
 }
 
+function ProfileCountryMismatchNotice() {
+  const { t } = useTranslation('finance')
+  return (
+    <Alert className="mb-6">
+      <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>{t('accountingExportReadiness.profileCountryMismatch')}</span>
+        <Link
+          className="inline-flex min-h-11 items-center font-medium underline"
+          to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}
+        >
+          {t('accountingExportReadiness.profileCountryMismatchLink')}
+        </Link>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function ReadinessNotices({ response }: { response: AccountingExportReadinessResponse | undefined }) {
   const { t } = useTranslation('finance')
-  const blockers = response?.tenantWideBlockers ?? []
+  const allBlockers = response?.tenantWideBlockers ?? []
+  const hasProfileMismatch = allBlockers.some((blocker) => blocker.code === 'EXPORT_PROFILE_COUNTRY_MISMATCH')
+  const blockers = allBlockers.filter((blocker) => blocker.code !== 'EXPORT_PROFILE_COUNTRY_MISMATCH')
 
   return (
     <>
-      {response && !response.exportProfile.canGenerate ? (
+      {hasProfileMismatch ? <ProfileCountryMismatchNotice /> : null}
+      {response && !response.exportProfile.canGenerate && !hasProfileMismatch ? (
         <Alert className="mb-6">
           <AlertDescription>
             {response.exportProfile.configured
