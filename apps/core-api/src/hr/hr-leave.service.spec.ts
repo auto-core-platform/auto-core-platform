@@ -488,6 +488,25 @@ describe('HrLeaveService', () => {
       },
     };
 
+    it('rejects moving a booking to start before the hire date', async () => {
+      mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+        ...baseExisting,
+        employee: {
+          ...baseExisting.employee,
+          hired_on: new Date('2026-09-01T00:00:00.000Z'),
+        },
+      });
+
+      await expect(
+        service.updateLeave('leave-1', {
+          startOn: '2026-08-31',
+          endOn: '2026-09-05',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'LEAVE_BEFORE_HIRE_DATE', hiredOn: '2026-09-01' },
+      });
+    });
+
     it('throws 404 when leave request not found', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(null);
 

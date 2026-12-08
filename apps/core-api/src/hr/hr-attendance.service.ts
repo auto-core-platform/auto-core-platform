@@ -41,6 +41,7 @@ import {
   requireNote,
   sequenceInvalid,
 } from './hr-attendance-sequence.js';
+import { entitledAllowanceMinutes } from './hr-leave.helpers.js';
 import { HrIdentityService } from './hr-identity.service.js';
 
 const STOPS_LABOR_TIME: AttendanceEventType[] = [
@@ -302,7 +303,11 @@ export class HrAttendanceService {
     ]);
 
     const clockState = deriveAttendanceState(lastEvent?.type);
-    const allowance = balance?.allowance_minutes ?? me.annual_leave_minutes;
+    const allowance = entitledAllowanceMinutes(
+      balance?.allowance_minutes ?? me.annual_leave_minutes,
+      me.hired_on,
+      currentYear,
+    );
     const carryover = balance?.carryover_minutes ?? 0;
     const bookedMinutes = leaveSum._sum.minutes_charged ?? 0;
     const remainingLeaveMinutes = allowance + carryover - bookedMinutes;
