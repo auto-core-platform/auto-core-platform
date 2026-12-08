@@ -76,7 +76,6 @@
     "features": {
       "title": "Funktionen",
       "hintLabel": "Hinweis zu Funktionen",
-      "hint": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
       "customFieldsEnabled": {
         "label": "Zusatzfelder",
         "description": "Eigene Felder an Kunden und Fahrzeugen."
@@ -88,7 +87,9 @@
       "enableTitle": "{{feature}} einschalten?",
       "disableTitle": "{{feature}} ausschalten?",
       "confirmDescription": "Gilt nur für {{name}}.",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "scopeInfo": "Gilt nur für diesen Mandanten und wirkt sofort für alle seine Nutzer.",
+      "srDescription": "Bestätigung für die Änderung der Mandanten-Funktion."
     }
   }
 }

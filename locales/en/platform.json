@@ -76,7 +76,6 @@
     "features": {
       "title": "Features",
       "hintLabel": "About features",
-      "hint": "Applies to this tenant only and takes effect immediately for all its users.",
       "customFieldsEnabled": {
         "label": "Custom fields",
         "description": "Own fields on customers and vehicles."
@@ -88,7 +87,9 @@
       "enableTitle": "Enable {{feature}}?",
       "disableTitle": "Disable {{feature}}?",
       "confirmDescription": "Applies to {{name}} only.",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "scopeInfo": "Applies to this tenant only and takes effect immediately for all its users.",
+      "srDescription": "Confirmation for changing the tenant feature."
     }
   }
 }

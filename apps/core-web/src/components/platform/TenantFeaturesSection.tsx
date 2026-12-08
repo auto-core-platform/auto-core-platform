@@ -39,7 +39,7 @@ export function TenantFeaturesSection({ tenant, isPending, onConfirm }: TenantFe
     <section className='mt-6 space-y-3 border-t border-border pt-6' data-testid='platform-tenant-features'>
       <div className='flex items-center gap-2'>
         <h3 className='text-sm font-semibold'>{t('tenants.features.title')}</h3>
-        <InfoHint label={t('tenants.features.hintLabel')}>{t('tenants.features.hint')}</InfoHint>
+        <InfoHint label={t('tenants.features.hintLabel')}>{t('tenants.features.scopeInfo')}</InfoHint>
       </div>
       {FEATURE_KEYS.map((feature) => (
         <div key={feature} className='flex items-start gap-3 py-1 max-sm:min-h-11'>
@@ -67,10 +67,9 @@ export function TenantFeaturesSection({ tenant, isPending, onConfirm }: TenantFe
                   })
                 : ''}
             </DialogTitle>
-            <DialogDescription>
-              {t('tenants.features.confirmDescription', { name: tenant.name })}
-            </DialogDescription>
+            <DialogDescription className='sr-only'>{t('tenants.features.srDescription')}</DialogDescription>
           </DialogHeader>
+          <p className='text-sm'>{t('tenants.features.confirmDescription', { name: tenant.name })}</p>
           <DialogFooter>
             <Button type='button' variant='outline' className='min-h-11 sm:min-h-9' onClick={() => setPending(null)}>
               {t('tenants.statusDialog.cancel')}

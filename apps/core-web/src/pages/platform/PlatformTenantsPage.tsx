@@ -496,13 +496,15 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
             />
           ) : null}
           {detailTenant ? (
-            <TenantFeaturesSection
-              tenant={detailTenant}
-              isPending={updateMutation.isPending}
-              onConfirm={handleFeatureChange}
-            />
+            <>
+              <TenantFeaturesSection
+                tenant={detailTenant}
+                isPending={updateMutation.isPending}
+                onConfirm={handleFeatureChange}
+              />
+              <PlatformTenantInviteSection tenant={detailTenant} />
+            </>
           ) : null}
-          {detailTenant ? <PlatformTenantInviteSection tenant={detailTenant} /> : null}
         </SheetContent>
       </Sheet>
     </div>
