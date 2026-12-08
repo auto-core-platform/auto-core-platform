@@ -68,7 +68,7 @@ export function CreditNoteInfoCard({
             {originalInvoiceLabel}
           </Link>
         </div>
-        {originalInvoice ? (
+        {originalInvoice?.customer ? (
           <div>
             <div className="text-muted-foreground">{t('creditNotes.detail.customer')}</div>
             <Link

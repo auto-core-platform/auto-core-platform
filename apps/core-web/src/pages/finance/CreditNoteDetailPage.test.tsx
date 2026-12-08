@@ -113,6 +113,7 @@ function makeInvoice(): Invoice {
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
   query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
+  invoice: Invoice = makeInvoice(),
 ) {
   asMock(creditNotesApi.useCreditNote).mockReturnValue(query)
   asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({
@@ -128,7 +129,7 @@ function renderPage(
     isPending: false,
   })
   asMock(salesApi.useInvoice).mockReturnValue({
-    data: makeInvoice(),
+    data: invoice,
     isLoading: false,
     isError: false,
     error: null,
@@ -184,6 +185,13 @@ describe('CreditNoteDetailPage', () => {
     expect(row).toHaveTextContent('20%')
     expect(row).toHaveTextContent('222,50')
     expect(screen.getByRole('link', { name: 'Test Customer' })).toHaveAttribute('href', '/customers/cust-1')
+  })
+
+  it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
+    renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
+
+    expect(screen.getByText(lineDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.creditNotes.detail.customer)).toBeNull()
   })
 
   it('AUT-1347: WHEN a line has no snapshot THEN placeholders are shown instead of amounts', () => {
