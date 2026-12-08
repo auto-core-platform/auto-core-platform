@@ -117,7 +117,7 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
 
       await page.goto('/finance/accounting-export-readiness');
 
-      await expect(page.getByText(scenario.heading)).toBeVisible();
+      await expect(page.getByText(scenario.heading, { exact: true })).toBeVisible();
       await expect(page.getByText('Wählen Sie einen Rechtsträger')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(scenario.retry ? 1 : 0);
 
