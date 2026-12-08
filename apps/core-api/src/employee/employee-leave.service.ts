@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
 import { averageExpectedMinutesPerWorkday } from '../hr/hr-work-schedule.time.js';
+import { entitledAllowanceMinutes } from '../hr/hr-leave.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { mapEmployee, RawEmployee, toDateOnly } from './employee.helpers.js';
 
@@ -80,8 +81,11 @@ export class EmployeeLeaveService {
 
     return employees.map((employee) => {
       const balance = balanceByEmployee.get(employee.id);
-      const allowanceMinutes =
-        balance?.allowance_minutes ?? employee.annual_leave_minutes;
+      const allowanceMinutes = entitledAllowanceMinutes(
+        balance?.allowance_minutes ?? employee.annual_leave_minutes,
+        employee.hired_on,
+        year,
+      );
       const carryoverMinutes = balance?.carryover_minutes ?? 0;
       const booked = bookedMinutesByEmployee.get(employee.id) ?? 0;
 

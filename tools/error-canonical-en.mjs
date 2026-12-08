@@ -10,6 +10,8 @@ export const CANONICAL_EN_MESSAGES = {
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
     "Spans two years – please split it.",
+  LEAVE_BEFORE_HIRE_DATE:
+    "Leave cannot start before the hire date ({{hiredOn}}).",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
   SCHEDULE_START_IN_PAST:
@@ -76,6 +78,8 @@ export const CANONICAL_EN_MESSAGES = {
     '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
+  EXPORT_RANGE_REVERSED: 'To is before From.',
+  EXPORT_RANGE_CROSSES_FISCAL_YEAR: 'The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).',
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
   WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
   WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",

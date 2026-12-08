@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechaniker",
       "SERVICE_ADVISOR": "Serviceberater",
-      "PARTS_CLERK": "Teileverkauf"
+      "PARTS_CLERK": "Teiledienst / Lager",
+      "WORKSHOP_MANAGER": "Werkstattleiter",
+      "SALES": "Verkauf",
+      "ACCOUNTING": "Buchhaltung / Büro",
+      "APPRENTICE": "Lehrling",
+      "DETAILER": "Aufbereitung",
+      "OTHER": "Sonstige"
     },
     "languageDefault": "Standard (Zielsprache)",
     "notSet": "Nicht gesetzt",
@@ -263,6 +269,7 @@
     "columns": {
       "dateRange": "Zeitraum",
       "chargedMin": "Verrechnet (Min.)",
+      "actions": "Aktionen",
       "status": "Status",
       "note": "Notiz"
     },
@@ -290,6 +297,8 @@
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
+      "yearSplit": "Wird auf {{years}} aufgeteilt.",
+      "yearSplitAnd": "und",
       "holidaysSetup": "Feiertage einrichten"
     },
     "grid": {

@@ -237,6 +237,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LEAVE_END_BEFORE_START',
   'LEAVE_SPANS_TWO_YEARS',
   'LEAVE_NO_WORKDAYS',
+  'LEAVE_BEFORE_HIRE_DATE',
   'LEAVE_OVERLAP',
   'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
@@ -341,6 +342,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_PREVIEW_STALE',
   'EXPORT_PROFILE_DISABLED',
   'EXPORT_PROFILE_NOT_READY',
+  'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+  'EXPORT_RANGE_REVERSED',
   'EXPORT_RANGE_TOO_LARGE',
   'EXPORT_SCOPE_INCOMPLETE',
   'EXPORT_SERIALIZER_UNSUPPORTED',
@@ -754,6 +757,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
+  EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
     'lineId',
     'itemNo',
@@ -794,6 +799,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Comma-joined open part lines (description and quantity) that block completing a mechanic task.
   MECHANIC_TASK_PARTS_OPEN: ['parts'],
   LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_BEFORE_HIRE_DATE: ['hiredOn'],
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],

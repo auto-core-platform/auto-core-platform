@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -9,7 +8,6 @@ import { useAccess } from '@/access/use-access'
 import type { Employee } from '@/api/employees'
 import { useEmployees } from '@/api/employees'
 import {
-  type LeaveRequest,
   useCancelLeave,
   useEmployeeWorkSchedule,
   useHrMe,
@@ -19,25 +17,21 @@ import {
 import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
-import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { canManageHr, canViewTeamLeave } from '@/features/actions/action-role-predicates'
 import { useHrLeaveRegistryActions } from '@/features/actions/hr-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import { formatIsoDateOnly } from '@/lib/format'
-import { i18n } from '@/lib/i18n'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { LeaveYearSwitcher } from './LeaveYearSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
+import { useLeaveTableColumns } from './useLeaveTableColumns'
 import { useOwnLeaveRows } from './useOwnLeaveRows'
 
 type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
-type LeaveTableRow = LeaveRequest
 
 const DEFAULT_TIMEZONE = 'UTC'
 
@@ -129,33 +123,6 @@ export default function HrLeavePage() {
   )
   const { pagedBookings, pageCount } = useOwnLeaveRows(myLeaveQuery.data?.bookings, columnFilters, sorting, pagination)
 
-  const tableColumns = useMemo<ColumnDef<LeaveTableRow>[]>(
-    () => [
-      {
-        accessorKey: 'startOn',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.dateRange')} />,
-        cell: ({ row }) =>
-          `${formatIsoDateOnly(row.original.startOn)} – ${formatIsoDateOnly(row.original.endOn)}`,
-      },
-      {
-        accessorKey: 'minutesCharged',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedMin')} />,
-        cell: ({ row }) => row.original.minutesCharged,
-      },
-      {
-        accessorKey: 'status',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.status')} />,
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
-      },
-      {
-        accessorKey: 'note',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.note')} />,
-        cell: ({ row }) => row.original.note || i18n.t('common:placeholders.missing'),
-      },
-    ],
-    [t],
-  )
-
   const selectedEmployee =
     leaveEmployees.find((employee) => employee.id === selectedEmployeeId) ??
     hrMeQuery.data?.employee ??
@@ -192,6 +159,8 @@ export default function HrLeavePage() {
     cancelLeave: cancelLeave.mutate,
     onCancelled: closeSheet,
   })
+
+  const tableColumns = useLeaveTableColumns(t, leaveCancelActions)
 
   if (isMissingEmployee) {
     return (
