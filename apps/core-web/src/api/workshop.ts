@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { can } from '@/access/access'
@@ -304,7 +304,7 @@ export function useImportWorkshopHolidays() {
   })
 }
 
-async function fetchWorkshopPlanner(from: string, to: string, bayId?: string): Promise<PlannerGridResponse> {
+export async function fetchWorkshopPlanner(from: string, to: string, bayId?: string): Promise<PlannerGridResponse> {
   const params = new URLSearchParams({ from, to })
   if (bayId) params.set('bayId', bayId)
   const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
@@ -317,24 +317,6 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
     queryKey: workshopKeys.planner(from, to, bayId),
     queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
-  })
-}
-
-/** Bookings of several planner windows (each within the 8-day API limit); `null` until all loaded. */
-export function useWorkshopPlannerBookings(
-  windows: Array<{ from: string; to: string }>,
-  enabled: boolean,
-): PlannerBooking[] | null {
-  return useQueries({
-    queries: windows.map(({ from, to }) => ({
-      queryKey: workshopKeys.planner(from, to),
-      queryFn: () => fetchWorkshopPlanner(from, to),
-      enabled: enabled && Boolean(from && to),
-    })),
-    combine: (results) =>
-      results.length > 0 && results.every((result) => result.isSuccess)
-        ? results.flatMap((result) => result.data?.bookings ?? [])
-        : null,
   })
 }
 

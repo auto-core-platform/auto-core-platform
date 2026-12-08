@@ -37,7 +37,10 @@ vi.mock('@/api/hr', () => ({
 
 vi.mock('@/api/workshop', () => ({
   useWorkshopHolidays: holidayMocks.useWorkshopHolidays,
-  useWorkshopPlannerBookings: plannerMocks.useWorkshopPlannerBookings,
+}))
+
+vi.mock('./usePlannerBookings', () => ({
+  usePlannerBookings: plannerMocks.useWorkshopPlannerBookings,
 }))
 
 function holidaysResult(data: Array<{ id: string }>) {

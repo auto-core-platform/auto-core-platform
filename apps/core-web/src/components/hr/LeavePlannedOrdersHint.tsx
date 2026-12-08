@@ -12,7 +12,7 @@ export function LeavePlannedOrdersHint({ conflicts }: { conflicts: PlannedOrderC
   if (conflicts.length === 0) return null
 
   return (
-    <Alert className='border-warning/30 bg-warning/10 text-warning [&>svg]:text-warning' data-testid='leave-planned-orders'>
+    <Alert data-testid='leave-planned-orders'>
       <AlertTriangle aria-hidden='true' />
       <AlertTitle>{t('leave.bookingSheet.plannedOrders.title', { name: conflicts[0].mechanicName, count: conflicts.length })}</AlertTitle>
       <AlertDescription>

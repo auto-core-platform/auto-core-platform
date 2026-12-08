@@ -5,13 +5,13 @@ import { toast } from 'sonner'
 
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useWorkshopPlannerBookings } from '@/api/workshop'
 import {
   buildLeavePlannerWindows,
   findPlannedOrderConflicts,
   plannerLinkForDate,
   type PlannedOrderConflict,
 } from './leave-planned-orders'
+import { usePlannerBookings } from './usePlannerBookings'
 
 /** Open planned orders of the employee within the leave range (none without planner read access). */
 export function useLeavePlannedOrders(
@@ -25,7 +25,7 @@ export function useLeavePlannedOrders(
   const navigate = useNavigate()
   const allowed = can(useAccess(), 'workshop.planner.read')
   const windows = useMemo(() => buildLeavePlannerWindows(startOn, endOn, timezone), [startOn, endOn, timezone])
-  const bookings = useWorkshopPlannerBookings(windows, enabled && allowed)
+  const bookings = usePlannerBookings(windows, enabled && allowed)
   const conflicts = useMemo(
     () => (bookings ? findPlannedOrderConflicts(bookings, employeeId, startOn, endOn, timezone) : []),
     [bookings, employeeId, startOn, endOn, timezone],
