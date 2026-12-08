@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { MechanicQueueItem } from '@/api/mechanic'
-import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view'
+import { filterMechanicQueue, getMechanicQueuePartsReadiness, getMechanicQueueView } from './mechanic-queue-view'
 
 const baseItem: MechanicQueueItem = {
   taskId: '22222222-2222-2222-2222-222222222222',
@@ -123,5 +123,30 @@ describe('getMechanicQueueView', () => {
         hasSearch: false,
       }),
     ).toBe('list')
+  })
+})
+
+describe('getMechanicQueuePartsReadiness', () => {
+  const line = (partExecutionStatus?: 'PENDING_PICK' | 'STAGED' | 'CONSUMED' | 'CANCELLED' | null) => ({
+    id: Math.random().toString(),
+    description: 'Part',
+    qty: 1,
+    partExecutionStatus,
+  })
+  const withLines = (partLines: ReturnType<typeof line>[]) => ({ ...baseItem, partLines })
+
+  it('is none without part lines or with only cancelled lines', () => {
+    expect(getMechanicQueuePartsReadiness(baseItem)).toEqual({ kind: 'none' })
+    expect(getMechanicQueuePartsReadiness(withLines([line('CANCELLED')]))).toEqual({ kind: 'none' })
+  })
+
+  it('is ready when all lines are staged or consumed', () => {
+    expect(getMechanicQueuePartsReadiness(withLines([line('STAGED'), line('CONSUMED')]))).toEqual({ kind: 'ready' })
+  })
+
+  it('counts pending and status-less lines as open', () => {
+    expect(
+      getMechanicQueuePartsReadiness(withLines([line('PENDING_PICK'), line(null), line('STAGED'), line('CANCELLED')])),
+    ).toEqual({ kind: 'open', count: 2 })
   })
 })
