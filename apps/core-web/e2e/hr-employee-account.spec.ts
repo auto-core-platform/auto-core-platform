@@ -41,10 +41,10 @@ const baseEmployee = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-type Options = { members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
+type Options = { employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }; members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
 
 async function mockEmployees(page: Page, options: Options = {}) {
-  let employee = { ...baseEmployee }
+  let employee = { ...baseEmployee, ...options.employee }
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
   )
@@ -159,6 +159,45 @@ test.describe('Employee login account (AUT-1391)', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Konten konnten nicht geladen werden' })).toBeVisible()
     await testInfo.attach('account-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1392 list and detail show the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      // The member list has no entry for the linked login, so the e-mail can only come from the employee API.
+      await mockEmployees(page, {
+        members: [member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com')],
+        employee: { userId: USER_ID, userEmail: 'tablet-mechanic@auto.core.at' },
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await expect(page.getByText('Markus Huber').first()).toBeVisible()
+
+      // The 375px card list has no login column; there the e-mail shows in the detail sheet.
+      if (width >= 1024) {
+        const cell = page.getByText('tablet-mechanic@auto.core.at').first()
+        await cell.scrollIntoViewIfNeeded()
+        await expect(cell).toBeInViewport()
+        await testInfo.attach(`account-email-in-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      await expect(page.locator('body')).not.toContainText(USER_ID)
+
+      const search = page.getByPlaceholder(/such/i).first()
+      await search.fill('tablet-mechanic')
+      await expect(page.getByText('Markus Huber').first()).toBeVisible()
+      await testInfo.attach(`account-email-search-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await search.fill('22222222')
+      await expect(page.getByText('Markus Huber')).toHaveCount(0)
+      await testInfo.attach(`account-uuid-search-no-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await search.fill('')
+      await openDetail(page, width)
+      await expect(page.getByTestId('employee-account-field')).toContainText('tablet-mechanic@auto.core.at')
+      await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
+      await testInfo.attach(`account-email-in-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems, 'console/network errors').toEqual([])
+    })
+  }
 
   for (const width of [375]) {
     test(`picker is usable at ${width}px (44px targets, no page scroll)`, async ({ page }, testInfo) => {

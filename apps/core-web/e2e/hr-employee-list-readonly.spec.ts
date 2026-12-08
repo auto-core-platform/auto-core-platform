@@ -9,7 +9,7 @@ import { mockEmployeeSideEndpoints, watchForErrors } from './utils/hr-employee-m
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const employee = {
   id: 'e1',
-  name: 'Anna Mechanikerin',
+  name: 'Anna Berger',
   role: 'MECHANIC',
   isActive: true,
   sortOrder: 1,
@@ -25,20 +25,20 @@ const employee = {
 }
 
 async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
+  let current = { ...employee }
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
+    route.fulfill(json({ data: [current], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
   )
   await mockEmployeeSideEndpoints(page, 'e1')
   await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })),
   )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/employees\/e1$/, (route) => {
     const request = route.request()
     calls.push(`${request.method()} ${request.postData() ?? ''}`.trim())
     if (patchStatus >= 400) return route.fulfill(json({ message: 'Fehler' }, patchStatus))
-    return route.fulfill(json({ ...employee, ...(request.postDataJSON() as object) }))
+    current = { ...current, ...(request.postDataJSON() as object) }
+    return route.fulfill(json(current))
   })
 }
 
@@ -52,8 +52,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockEmployees(page, calls)
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await expect(page.getByText('Anna Mechanikerin').first()).toBeVisible()
-      await expect(page.getByText('Mechaniker').first()).toBeVisible()
+      await expect(page.getByText('Anna Berger').first()).toBeVisible()
+      if (width >= 768) await expect(page.getByText('Mechaniker', { exact: true }).first()).toBeVisible()
       await testInfo.attach(`employee-list-readonly-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       if (width >= 768) {
@@ -73,8 +73,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         await expect(table.getByRole('switch')).toHaveCount(0)
         await expect(table.locator('input[type="date"]')).toHaveCount(0)
       } else {
-        await page.getByText('Mechaniker').first().click()
-        await page.keyboard.press('Escape')
+        await expect(page.getByRole('combobox', { name: /Rolle|Muttersprache/ })).toHaveCount(0)
       }
       expect(calls).toEqual([])
       expect(problems, 'console/network errors').toEqual([])
@@ -86,7 +85,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockEmployees(page, calls)
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await page.getByRole('button', { name: 'Anna Mechanikerin' }).first().click()
+      await page.getByRole('button', { name: 'Anna Berger' }).first().click({ position: { x: 4, y: 4 } })
       await page.locator('#employee-edit-role').click()
       await page.getByRole('option', { name: 'Teiledienst / Lager' }).click()
       expect(calls).toEqual([])
@@ -96,6 +95,9 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect.poll(() => calls.length).toBe(1)
       expect(calls[0]).toContain('PATCH')
       expect(calls[0]).toContain('"role":"PARTS_CLERK"')
+      // THEN state: saved, form clean, header shows the new role
+      await expect(page.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled()
+      await expect(page.getByTestId('employee-detail-sheet').getByText('Teiledienst / Lager', { exact: true }).first()).toBeVisible()
       await testInfo.attach(`employee-detail-role-saved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console/network errors').toEqual([])
     })
@@ -106,7 +108,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await mockEmployees(page, calls, 500)
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await page.getByRole('button', { name: 'Anna Mechanikerin' }).first().click()
+      await page.getByRole('button', { name: 'Anna Berger' }).first().click({ position: { x: 4, y: 4 } })
       await page.getByRole('spinbutton', { name: 'Sortierreihenfolge' }).fill('7')
       await page.getByRole('button', { name: 'Speichern', exact: true }).click()
 

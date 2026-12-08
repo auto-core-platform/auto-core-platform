@@ -6,14 +6,18 @@ import type { Employee } from '@/api/employees'
 import { useCreateEmployee, useDeleteEmployee, useEmployees, useUpdateEmployee } from '@/api/employees'
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { useTenantMembers } from '@/api/tenant-members'
+import deCommon from '../../../../../locales/de/common.json'
 import deHr from '../../../../../locales/de/hr.json'
 import { can } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { triggerBlobDownload } from '@/lib/download'
 import { EmployeeTable } from './EmployeeTable'
 
 registerGermanUiForTests()
+
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
 // Matches apps/core-api/test/tenant-test-utils.ts
 const HR_TEST_ANNUAL_LEAVE_MINUTES = 12875
@@ -96,6 +100,7 @@ vi.mock('@/api/employees', () => ({
   useCreateEmployee: vi.fn(),
   useDeleteEmployee: vi.fn(),
   useUpdateEmployee: vi.fn(),
+  useEmployeeOpenOrders: () => ({ data: { count: 0, orders: [] }, isLoading: false, isError: false }),
 }))
 
 vi.mock('@/api/tenant-members', () => ({
@@ -258,6 +263,49 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(deHr.employees.account.linked)).toBeInTheDocument()
   })
 
+  function mockLinkedEmployee(userDisplayName: string | null = 'Lukas Hofer') {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, userEmail: 'tablet-mechanic@auto.core.at', userDisplayName }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+  }
+
+  it('shows the account e-mail from the API for roles without account list access', () => {
+    mockLinkedEmployee(null)
+    renderEmployeeTable('SALES')
+
+    expect(screen.getByText('tablet-mechanic@auto.core.at')).toBeInTheDocument()
+    expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
+  })
+
+  it('exports the account e-mail, not the UUID, in the CSV', async () => {
+    mockLinkedEmployee()
+    renderEmployeeTable('SALES')
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.dataTable.exportCsv }))
+
+    const calls = vi.mocked(triggerBlobDownload).mock.calls
+    const csv = await calls[calls.length - 1][0].text()
+    expect(csv).toContain(deHr.employees.columns.login)
+    expect(csv).toContain('Lukas Hofer (tablet-mechanic@auto.core.at)')
+    expect(csv).not.toContain('user-uuid-1')
+  })
+
+  it('finds an employee by account e-mail but not by the UUID', () => {
+    mockLinkedEmployee()
+    renderEmployeeTable('SALES')
+    const search = screen.getByPlaceholderText(deHr.employees.searchPlaceholder)
+
+    fireEvent.change(search, { target: { value: 'tablet-mechanic' } })
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'user-uuid' } })
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
+  })
+
   it('tapping the employee name opens the detail sheet', async () => {
     renderEmployeeTable('OWNER')
 
@@ -418,6 +466,42 @@ describe('EmployeeTable', () => {
       expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { sortOrder: 7 } }),
     )
     expect(sortOrder).toHaveValue(7)
+  })
+
+  it('Aktiv = Nein opens the deactivate dialog first; the patch is sent only after confirming', async () => {
+    renderEmployeeTable('OWNER')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    const sortOrder = await screen.findByLabelText(deHr.employees.columns.sortOrder)
+    fireEvent.change(sortOrder, { target: { value: '4' } })
+    fireEvent.click(document.getElementById('employee-edit-active') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: deHr.employees.no }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+
+    const dialog = await screen.findByTestId('employee-deactivate-dialog')
+    expect(updateEmployee).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: deHr.employees.deactivateDialog.confirm }))
+    await waitFor(() => {
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { sortOrder: 4 } })
+      expect(updateEmployee).toHaveBeenCalledWith({ id: employeeFixture.id, data: { isActive: false } })
+    })
+  })
+
+  it('cancelling the deactivate dialog sends nothing and keeps the form dirty', async () => {
+    renderEmployeeTable('OWNER')
+    fireEvent.click(screen.getByRole('button', { name: 'Ada Lovelace' }))
+
+    await screen.findByLabelText(deHr.employees.columns.sortOrder)
+    fireEvent.click(document.getElementById('employee-edit-active') as HTMLElement)
+    fireEvent.click(await screen.findByRole('option', { name: deHr.employees.no }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster }))
+    const dialog = await screen.findByTestId('employee-deactivate-dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(screen.queryByTestId('employee-deactivate-dialog')).not.toBeInTheDocument())
+    expect(updateEmployee).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: deHr.employees.detailSheet.saveMaster })).toBeEnabled()
   })
 
   it('SALES sees hire date as text and no master form', async () => {

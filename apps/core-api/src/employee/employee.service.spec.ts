@@ -60,6 +60,7 @@ const mockPrisma = {
   },
   tenantMember: {
     findFirst: jest.fn(),
+    findMany: jest.fn(),
   },
   $transaction: jest.fn(),
 };
@@ -99,6 +100,7 @@ describe('EmployeeService', () => {
     });
     mockTenantContext.getTenantId.mockResolvedValue('tenant-1');
     mockPrisma.tenantMember.findFirst.mockResolvedValue({ id: 'member-1' });
+    mockPrisma.tenantMember.findMany.mockResolvedValue([]);
     mockPrisma.$transaction.mockImplementation(
       async (callback: (transaction: typeof mockPrisma) => unknown) =>
         callback(mockPrisma),
@@ -191,6 +193,28 @@ describe('EmployeeService', () => {
     const result = await service.findAll({});
 
     expect(result.data[0].userId).toBe('user-uuid-abc');
+  });
+
+  it('exposes the linked account e-mail and name in the list', async () => {
+    mockPrisma.employee.findMany.mockResolvedValue([
+      { ...baseEmployee, user_id: 'user-uuid-abc' },
+    ]);
+    mockPrisma.employee.count.mockResolvedValue(1);
+    mockPrisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user_id: 'user-uuid-abc',
+        user: {
+          email: 'lukas@auto.core.at',
+          firstName: 'Lukas',
+          lastName: null,
+        },
+      },
+    ]);
+
+    const result = await service.findAll({});
+
+    expect(result.data[0].userEmail).toBe('lukas@auto.core.at');
+    expect(result.data[0].userDisplayName).toBe('Lukas');
   });
 
   it('maps hiredOn, annualLeaveMinutes, and remainingLeaveMinutes', async () => {

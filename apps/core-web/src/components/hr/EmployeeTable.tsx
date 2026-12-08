@@ -18,7 +18,7 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
 import { EMPLOYEE_ROLE_OPTIONS, EmployeeMasterSection, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterForm'
-import { useEmployeeAccounts } from '@/components/hr/employee-account'
+import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -100,7 +100,7 @@ function matchesEmployeeSearch(
     employee.hiredOn ?? t('employees.notSet'),
     String(employee.annualLeaveMinutes),
     String(employee.remainingLeaveMinutes),
-    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
+    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -132,7 +132,11 @@ function sortEmployees(
       return direction * (left.sortOrder - right.sortOrder)
     }
 
-    if (sortField === 'motherLanguageCode' || sortField === 'userId' || sortField === 'hiredOn') {
+    if (sortField === 'userId') {
+      return direction * (left.userEmail ?? '').localeCompare(right.userEmail ?? '')
+    }
+
+    if (sortField === 'motherLanguageCode' || sortField === 'hiredOn') {
       const leftValue = left[sortField] ?? ''
       const rightValue = right[sortField] ?? ''
       return direction * leftValue.localeCompare(rightValue)
@@ -312,10 +316,11 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     runUpdate,
     handleCreate,
     handleDelete,
-    handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
-    handleSaveMaster,
+    handleSaveMasterOrDeactivate,
+    confirmDeactivate,
+    cancelDeactivate,
     handleAccountChange,
     accountError,
   } = useEmployeeTableActions({
@@ -458,9 +463,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
       <EmployeeDeactivateDialog
         employee={deactivateTarget}
-        onCancel={() => setDeactivateTarget(null)}
+        onCancel={() => {
+          cancelDeactivate()
+          setDeactivateTarget(null)
+        }}
         onConfirm={(id, reassignTo) => {
-          void handleDeactivate(id, reassignTo)
+          void confirmDeactivate(id, reassignTo)
           setDeactivateTarget(null)
         }}
       />
@@ -628,7 +636,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 <p className='text-sm text-muted-foreground'>{formatRoleLabel(selectedEmployee.role, t)}</p>
               </div>
 
-              <EmployeeMasterSection employee={selectedEmployee} canEdit={hasHrEditAccess && canUpdateEmployee} onSave={handleSaveMaster} />
+              <EmployeeMasterSection employee={selectedEmployee} canEdit={hasHrEditAccess && canUpdateEmployee} onSave={(patch) => handleSaveMasterOrDeactivate(patch, setDeactivateTarget)} />
 
               <div className='grid gap-4 sm:grid-cols-2'>
                 <div className='space-y-1'>

@@ -215,7 +215,7 @@ export function useEmployeeTableActions({
         })
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
-        return
+        return false
       }
       toast.success(hrT('employees.toast.deactivated'), {
         action: {
@@ -230,6 +230,7 @@ export function useEmployeeTableActions({
           },
         },
       })
+      return true
     },
     [runUpdate, updateMutation],
   )
@@ -355,6 +356,40 @@ export function useEmployeeTableActions({
     [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
   )
 
+  // Deactivating from the form must go through the open-orders dialog; the other fields are saved on confirm.
+  const [pendingMasterPatch, setPendingMasterPatch] = React.useState<EmployeeMasterPatch | null>(null)
+
+  const handleSaveMasterOrDeactivate = React.useCallback(
+    async (patch: EmployeeMasterPatch, requestDeactivate: (employee: Employee) => void) => {
+      if (patch.isActive !== false || !selectedEmployee) return handleSaveMaster(patch)
+      const rest = { ...patch }
+      delete rest.isActive
+      setPendingMasterPatch(rest)
+      requestDeactivate(selectedEmployee)
+    },
+    [handleSaveMaster, selectedEmployee],
+  )
+
+  const confirmDeactivate = React.useCallback(
+    async (id: string, reassignOpenOrdersTo?: string | null) => {
+      const rest = pendingMasterPatch
+      setPendingMasterPatch(null)
+      if (rest && Object.keys(rest).length > 0) {
+        try {
+          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+        } catch {
+          return
+        }
+        setSelectedEmployee((current) => (current?.id === id ? { ...current, ...rest } : current))
+      }
+      const done = await handleDeactivate(id, reassignOpenOrdersTo)
+      if (done) setSelectedEmployee((current) => (current?.id === id ? { ...current, isActive: false } : current))
+    },
+    [handleDeactivate, pendingMasterPatch, runUpdate, setSelectedEmployee],
+  )
+
+  const cancelDeactivate = React.useCallback(() => setPendingMasterPatch(null), [])
+
   const [accountError, setAccountError] = React.useState<string | null>(null)
   const selectedId = selectedEmployee?.id
   React.useEffect(() => {
@@ -372,7 +407,11 @@ export function useEmployeeTableActions({
           hrT(userId ? 'employees.toast.accountLinked' : 'employees.toast.accountUnlinked'),
           hrT('employees.toast.accountUpdateFailed'),
         )
-        setSelectedEmployee((current) => (current?.id === selectedEmployee.id ? { ...current, userId } : current))
+        setSelectedEmployee((current) =>
+          current?.id === selectedEmployee.id
+            ? { ...current, userId, userEmail: null, userDisplayName: null }
+              : current,
+        )
       } catch (error: unknown) {
         // runUpdate already toasted; the message also stays inline, a toast is easy to miss in a side sheet.
         setAccountError(getErrorMessage(error, hrT('employees.toast.accountUpdateFailed')))
@@ -390,6 +429,8 @@ export function useEmployeeTableActions({
     handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
-    handleSaveMaster,
+    handleSaveMasterOrDeactivate,
+    confirmDeactivate,
+    cancelDeactivate,
   }
 }
