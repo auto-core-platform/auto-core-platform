@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
-import { formatDateShort } from '@/lib/format'
+import { formatDateShort, formatQuantity } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
@@ -219,11 +219,11 @@ export function CreditedLinesCard({
                     {canEditDraft ? (
                       <CreditedQuantityInput item={item} description={description} draft={draft} />
                     ) : (
-                      item.quantity
+                      formatQuantity(item.quantity)
                     )}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
-                    {remaining?.remainingQuantity ?? t('placeholders.missing', { ns: 'common' })}
+                    {remaining ? formatQuantity(remaining.remainingQuantity) : t('placeholders.missing', { ns: 'common' })}
                   </TableCell>
                 </TableRow>
               )

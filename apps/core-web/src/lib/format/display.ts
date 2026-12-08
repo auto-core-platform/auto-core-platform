@@ -30,6 +30,11 @@ export function formatNumber(
   return formatWithIntlNumber(parsed, options)
 }
 
+/** API decimal strings ("1.000", "0.250") as de-AT quantity: "1", "0,25". */
+export function formatQuantity(value: number | string | null | undefined): string {
+  return formatNumber(value, { maximumFractionDigits: 3 })
+}
+
 export function formatCurrency(
   amount: number | string | null | undefined,
   currency = 'EUR',

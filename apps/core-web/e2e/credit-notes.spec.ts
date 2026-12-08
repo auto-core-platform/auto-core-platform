@@ -449,6 +449,50 @@ test.describe('Credit notes UI', () => {
     ).toBeVisible();
   });
 
+  test('AUT-1338 dialog: remaining quantity and over-credit error show de-AT numbers', async ({ page }, testInfo) => {
+    await mockShellApis(page);
+    const problems = watchForErrors(page);
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`),
+      (route) => route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`),
+      (route) =>
+        route.fulfill({
+          json: createMockInvoiceCreditContext({
+            remainingLines: [
+              {
+                originalItemId: INVOICE_ITEM_ID,
+                remainingQuantity: '0.750',
+                remainingNet: '1.00',
+                remainingTax: '0.20',
+                remainingGross: '1.20',
+              },
+            ],
+          }),
+        }),
+    );
+
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await page.getByRole('combobox').click();
+    await page
+      .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('cell', { name: '0,75', exact: true })).toBeVisible();
+    await expect(dialog).not.toContainText('0.750');
+    await page.locator('table input').fill('1');
+    await expect(dialog).toContainText('(0,75)');
+    await expect(dialog).not.toContainText('0.750');
+    expect(problems).toEqual([]);
+    await testInfo.attach('credit-note-dialog-remaining-quantity-de-AT', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   for (const [typed, sent] of [
     ['1', '1'],
     ['0,5', '0.5'],
