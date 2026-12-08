@@ -28,6 +28,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
+import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
@@ -328,6 +329,7 @@ export function LeaveBookingSheet({
               </div>
             </div>
 
+            <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
             <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
 
             <div className='space-y-2'>

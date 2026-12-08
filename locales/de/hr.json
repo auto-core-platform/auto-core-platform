@@ -295,6 +295,8 @@
       "createFailed": "Urlaubsbuchung konnte nicht erstellt werden",
       "saving": "Speichern…",
       "holidaysMissing": "Für {{year}} sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.",
+      "yearSplit": "Wird auf {{years}} aufgeteilt.",
+      "yearSplitAnd": "und",
       "holidaysSetup": "Feiertage einrichten",
       "edit": "Bearbeiten",
       "save": "Speichern",

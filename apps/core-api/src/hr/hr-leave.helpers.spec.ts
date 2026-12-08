@@ -5,6 +5,7 @@ import {
   calculateRemainingLeaveMinutes,
   entitledAllowanceMinutes,
   formatUtcDateOnly,
+  splitDateRangeByYear,
   toLeaveRequestDto,
   toUtcDateOnly,
   validateDateRange,
@@ -114,6 +115,30 @@ describe('hr-leave.helpers', () => {
 
     it('throws BadRequestException if range spans two calendar years', () => {
       expect(() => validateDateRange('2026-12-30', '2027-01-02')).toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('splitDateRangeByYear', () => {
+    it('keeps a single-year range as one part', () => {
+      const parts = splitDateRangeByYear('2026-09-01', '2026-09-05');
+      expect(parts.map((p) => [p.startOnStr, p.endOnStr, p.year])).toEqual([
+        ['2026-09-01', '2026-09-05', 2026],
+      ]);
+    });
+
+    it('splits at each year boundary', () => {
+      const parts = splitDateRangeByYear('2026-12-28', '2028-01-02');
+      expect(parts.map((p) => [p.startOnStr, p.endOnStr, p.year])).toEqual([
+        ['2026-12-28', '2026-12-31', 2026],
+        ['2027-01-01', '2027-12-31', 2027],
+        ['2028-01-01', '2028-01-02', 2028],
+      ]);
+    });
+
+    it('throws BadRequestException when end is before start', () => {
+      expect(() => splitDateRangeByYear('2027-01-02', '2026-12-30')).toThrow(
         BadRequestException,
       );
     });
