@@ -166,6 +166,8 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
 
     const post = server.requests.find((request) => request.method === 'POST' && request.path === '/api/dashboard-widgets')
     expect(post?.body).toMatchObject({ name: WIDGET_NAME, sourceKey: 'customers', displayType: 'list' })
+    // The tablet only reads: setting up the widget once is enough.
+    expect(server.requests.filter((request) => request.method === 'POST')).toHaveLength(1)
     await pc.context.close()
     await tablet.context.close()
   })
@@ -255,6 +257,11 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     expect(server.widgets.map((widget) => widget.name).sort()).toEqual([WIDGET_NAME, 'Nur am Tablet'].sort())
     expect(await storedWidgetKeys(tablet.page)).toEqual([])
     expect(tablet.errors).toEqual([])
+    // Only this device's own widget goes to the server; the one the server already holds is not sent again.
+    const imports = server.requests.filter((request) => request.path === '/import')
+    expect(imports).toHaveLength(1)
+    expect(imports[0].body).toMatchObject({ widgets: [{ name: 'Nur am Tablet' }] })
+    expect((imports[0].body as { widgets: unknown[] }).widgets).toHaveLength(1)
     await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-second-device-import-de-768')
     await tablet.context.close()
   })
