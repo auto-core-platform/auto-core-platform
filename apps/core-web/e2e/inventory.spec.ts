@@ -1043,7 +1043,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
   test('AUT-1456: WHEN the ledger is opened on a 768px tablet THEN quantity is visible without horizontal scroll', async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     const uuid = '3f2a9c1e-7b4d-4e86-9a15-c0d2e8b6f471';
-    await mockLedger(page, [{ ...transactions[0], reference_id: uuid }]);
+    await mockLedger(page, [{ ...transactions[0], reference_id: uuid, reference: { kind: 'TRANSFER', number: null, document_id: null } }]);
     await page.setViewportSize({ width: 768, height: 1024 });
     await new AutoCorePage(page, '').navigate(`/inventory/${ledgerItem.id}/ledger`);
 
@@ -1055,7 +1055,8 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
     const box = (await qty.boundingBox())!;
     const listBox = (await list.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(listBox.x + listBox.width);
-    await expect(list.getByText(uuid)).toBeVisible();
+    await expect(list.getByText(DE_INVENTORY.ledger.reference.TRANSFER, { exact: true })).toBeVisible();
+    await expect(list.getByText(uuid)).toHaveCount(0);
     await expectNoPageScroll(page);
     expect(errors).toEqual([]);
     await testInfo.attach('aut-1456-ledger-tablet-de-768', {
