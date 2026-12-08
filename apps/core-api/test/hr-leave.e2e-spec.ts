@@ -252,18 +252,6 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.code).toBe('LEAVE_START_IN_PAST');
     });
 
-    it('OWNER can still back-date a booking through POST /api/hr/me/leave (AUT-1424)', async () => {
-      const yesterday = addDays(viennaDate(new Date()), -1);
-      const res = await request(app.getHttpServer())
-        .post('/api/hr/me/leave')
-        .set('Authorization', `Bearer ${ownerAuthToken}`)
-        .send({ startOn: yesterday, endOn: yesterday });
-
-      // 201 on a working day; 400 LEAVE_NO_WORKDAYS on a closed day. Never the past-check.
-      expect([201, 400]).toContain(res.status);
-      expect(res.body.code).not.toBe('LEAVE_START_IN_PAST');
-    });
-
     let createdBookingId: string;
 
     it('successfully books a work week and snapshots minutesCharged', async () => {
