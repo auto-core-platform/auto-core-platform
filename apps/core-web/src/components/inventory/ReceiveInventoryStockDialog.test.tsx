@@ -12,7 +12,7 @@ vi.mock('@/api/inventory', () => ({
   }),
 }))
 vi.mock('@/api/locations', () => ({
-  useLocations: () => ({ data: [{ id: 'bin-1', name: 'Fach 1', type: 'bin' }] }),
+  useLocations: () => ({ data: [{ id: 'bin-1', name: 'Fach 1', code: 'F1', type: 'bin' }] }),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -22,8 +22,8 @@ async function openAndPickBin() {
       <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" />
     </MemoryRouter>,
   )
-  fireEvent.keyDown(await screen.findByRole('combobox'), { key: 'Enter' })
-  fireEvent.click(await screen.findByRole('option', { name: 'Fach 1' }))
+  fireEvent.click(await screen.findByRole('combobox'))
+  fireEvent.click(await screen.findByRole('option', { name: 'F1 — Fach 1' }))
 }
 
 describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
