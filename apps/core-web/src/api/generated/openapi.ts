@@ -9703,6 +9703,11 @@ export interface components {
              */
             outstanding_amount?: string;
             /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
+            /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
              */
@@ -9775,6 +9780,11 @@ export interface components {
              * @example 70.00
              */
             outstanding_amount?: string;
+            /**
+             * @description Total of finalized credit notes (omitted on drafts and cancelled invoices). Equal to total_gross means fully credited.
+             * @example 120.00
+             */
+            credited_amount?: string;
             /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01

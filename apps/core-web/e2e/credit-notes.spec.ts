@@ -1017,18 +1017,23 @@ test.describe('Credit notes UI', () => {
 const FULLY_CREDITED_ID = 'invoice-cn-full';
 
 /** Lists for the AUT-1344 flow: one open and one fully credited invoice, no credit notes yet. */
-async function mockCreateFromListApis(page: Page, rows: unknown[] = [finalizedInvoice, { ...finalizedInvoice, id: FULLY_CREDITED_ID, invoice_number: 'RE-2026-0043' }]) {
+async function mockCreateFromListApis(page: Page, rows: unknown[] = [finalizedInvoice, { ...finalizedInvoice, id: FULLY_CREDITED_ID, invoice_number: 'RE-2026-0043', credited_amount: '120.00' }]) {
   await mockShellApis(page);
   await mockCursorList(page, { path: '/api/credit-notes', rows: [] });
-  await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+  await mockCursorList(page, {
+    path: '/api/sales/invoices',
+    rows: rows as typeof finalizedInvoice[],
+    unpaged: 'array',
+    filterRows: (all, params) => {
+      const needle = params.get('search')?.toLowerCase();
+      return needle ? all.filter((row) => JSON.stringify(row).toLowerCase().includes(needle)) : all;
+    },
+  });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
     route.fulfill({ json: finalizedInvoice }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
     route.fulfill({ json: createMockInvoiceCreditContext() }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${FULLY_CREDITED_ID}/credit-notes`), (route) =>
-    route.fulfill({ json: { ...createMockInvoiceCreditContext(), coverageStatus: 'FULLY_CREDITED' } }),
   );
 }
 
@@ -1063,9 +1068,36 @@ test.describe('Create credit note from the list (AUT-1344)', () => {
 
     await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
     expect(clicks).toBeLessThanOrEqual(5);
+    await expect(page.locator(`#credit-line-quantity-${INVOICE_ITEM_ID}`)).toBeVisible();
+    await expect(page.getByRole('main').getByLabel(DE_FINANCE.columns.reason)).toHaveValue(draft.reason);
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-list-created-draft-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
+
+  for (const [term, expectedNumber, hiddenNumber] of [
+    ['0042', 'RE-2026-0042', 'RE-2026-0043'],
+    ['Doe', 'RE-2026-0042', null],
+  ] as const) {
+    test(`WHEN "${term}" is typed THEN the search reaches the API with the creditable statuses and narrows the rows`, async ({ page }, testInfo) => {
+      await mockCreateFromListApis(page);
+      const requests: URL[] = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname === '/api/sales/invoices') requests.push(url);
+      });
+      await page.goto('/finance/credit-notes');
+      await page.getByRole('button', { name: DE_FINANCE.creditNotes.list.create }).click();
+      await page.getByLabel(DE_FINANCE.creditNotes.picker.searchLabel).fill(term);
+
+      await expect.poll(() => requests.some((url) => url.searchParams.get('search') === term)).toBe(true);
+      const searched = requests.find((url) => url.searchParams.get('search') === term);
+      expect(searched?.searchParams.get('status')).toBe('FINALIZED,ISSUED,PAID');
+      expect(searched?.searchParams.get('limit')).toBe('8');
+      await expect(page.getByRole('button', { name: new RegExp(expectedNumber) })).toBeVisible();
+      if (hiddenNumber) await expect(page.getByRole('button', { name: new RegExp(hiddenNumber) })).toHaveCount(0);
+      await testInfo.attach(`credit-note-list-picker-search-${term}-de`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
 
   test('WHEN an invoice is fully credited THEN the picker marks it and cannot pick it', async ({ page }, testInfo) => {
     await mockCreateFromListApis(page);

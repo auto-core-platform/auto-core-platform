@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { useInvoice, useInvoiceCursorList } from '@/api/sales'
-import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-dialog-content'
 import { Badge } from '@/components/ui/badge'
@@ -16,7 +15,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
-import { isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
 
 const CREDITABLE_STATUSES = 'FINALIZED,ISSUED,PAID'
 const MAX_RESULTS = 8
@@ -37,6 +35,10 @@ function useDebouncedValue(value: string) {
   return debounced
 }
 
+function isFullyCredited(invoice: Invoice) {
+  return Number(invoice.credited_amount ?? 0) >= Number(invoice.total_gross)
+}
+
 function InvoiceResultRow({
   invoice,
   disabled,
@@ -47,8 +49,7 @@ function InvoiceResultRow({
   onPick: (invoiceId: string) => void
 }) {
   const { t } = useTranslation('finance')
-  const { data: creditContext } = useInvoiceCreditContext(invoice.id)
-  const fullyCredited = creditContext?.coverageStatus === 'FULLY_CREDITED'
+  const fullyCredited = isFullyCredited(invoice)
 
   return (
     <li>
@@ -93,10 +94,11 @@ function InvoiceSearchResults({
       status: CREDITABLE_STATUSES,
       sortField: 'date',
       sortDirection: 'desc',
+      limit: String(MAX_RESULTS),
     },
     true,
   )
-  const rows = list.rows.filter(isInvoiceCreditEligible).slice(0, MAX_RESULTS)
+  const rows = list.rows.slice(0, MAX_RESULTS)
 
   if (list.tableProps.isError) {
     return <p role="alert" className="text-sm text-destructive">{t('creditNotes.picker.error')}</p>
