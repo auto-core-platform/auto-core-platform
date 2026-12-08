@@ -16,7 +16,13 @@
     "roles": {
       "MECHANIC": "Mechanic",
       "SERVICE_ADVISOR": "Service Advisor",
-      "PARTS_CLERK": "Parts Clerk"
+      "PARTS_CLERK": "Parts / Stock",
+      "WORKSHOP_MANAGER": "Workshop Manager",
+      "SALES": "Sales",
+      "ACCOUNTING": "Accounting / Office",
+      "APPRENTICE": "Apprentice",
+      "DETAILER": "Detailing",
+      "OTHER": "Other"
     },
     "languageDefault": "Default (target language)",
     "notSet": "Not set",
@@ -261,6 +267,7 @@
     "columns": {
       "dateRange": "Date range",
       "chargedMin": "Charged (min)",
+      "actions": "Actions",
       "status": "Status",
       "note": "Note"
     },
@@ -289,6 +296,8 @@
       "endBeforeStart": "End is before start.",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
+      "yearSplit": "Split across {{years}}.",
+      "yearSplitAnd": "and",
       "holidaysSetup": "Set up holidays"
     },
     "grid": {
@@ -356,6 +365,7 @@
     "startAria": "{{day}} start",
     "endAria": "{{day}} end",
     "breakAria": "{{day}} break minutes",
+    "breakHint": "Over 6 h without 30 min break: {{days}}",
     "toast": {
       "updated": "Work schedule updated",
       "updateFailed": "Failed to update work schedule",

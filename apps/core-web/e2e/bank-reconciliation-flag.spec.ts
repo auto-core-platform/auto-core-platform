@@ -3,7 +3,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
-import { bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
+import { bankTransaction, mockBankReconciliationApis, watchBankErrors } from './pom/bank-reconciliation-mocks'
 
 async function mockFlagApis(page: Page) {
   await mockBankReconciliationApis(page, {
@@ -60,21 +60,6 @@ async function mockManualMatchApis(
 
 async function attachShot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-}
-
-/** Console/page errors and failing bank API responses ("Failed to load resource" is noise from unmocked endpoints). */
-function trackBankErrors(page: Page) {
-  const errors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
-  })
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('response', (response) => {
-    if (response.url().includes('/api/bank-reconciliation/') && response.status() >= 400) {
-      errors.push(`${response.status()} ${response.url()}`)
-    }
-  })
-  return errors
 }
 
 test.describe('Bank reconciliation feature flag (AUT-1004 Scenario 5)', () => {
@@ -912,7 +897,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
   })
 
   test('picks another invoice despite an existing suggestion, confirms with Enter and undoes it', async ({ page }, testInfo) => {
-    const errors = trackBankErrors(page)
+    const errors = watchBankErrors(page)
     await mockFlagApis(page)
     await page.goto('/finance/bank-reconciliation')
     await expect(page.getByText('RE-2026-0042').first()).toBeVisible()

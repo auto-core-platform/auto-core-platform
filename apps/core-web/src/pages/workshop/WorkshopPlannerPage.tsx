@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
+import { PlannerMechanicContext } from '@/components/workshop/planner/planner-mechanic-context'
 import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
@@ -313,6 +314,9 @@ function WorkshopPlannerBoard({
   )
   return (
     <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
+      <PlannerMechanicContext.Provider
+        value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
+      >
       <div className="space-y-6">
       <PlannerAwayBar
         days={away.awayDays}
@@ -349,6 +353,7 @@ function WorkshopPlannerBoard({
         <PlannerBookingDragOverlay drag={drag} viewMode={viewMode} anchorDate={anchorDate} timezone={plannerTimezone} />
       </DndContext>
       </div>
+      </PlannerMechanicContext.Provider>
     </PlannerBoardProviders>
   )
 }

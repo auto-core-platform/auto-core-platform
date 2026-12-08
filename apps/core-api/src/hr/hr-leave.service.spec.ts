@@ -27,8 +27,8 @@ describe('HrLeaveService', () => {
       aggregate: jest.fn(),
     },
     user: { findFirst: jest.fn() },
-    $transaction: jest.fn(
-      (cb: (tx: unknown) => unknown): unknown => cb(mockPrisma),
+    $transaction: jest.fn((cb: (tx: unknown) => unknown): unknown =>
+      cb(mockPrisma),
     ),
   };
   const mockTenantContext = {
@@ -67,17 +67,130 @@ describe('HrLeaveService', () => {
   // ── createMyLeave / createLeaveBooking ────────────────────────────────────
 
   describe('createMyLeave / createLeaveBooking', () => {
-    it('rejects date range spanning two calendar years with 400', async () => {
+    describe('range over the year boundary', () => {
+      const created = (startOn: string, endOn: string, minutes: number) => ({
+        id: `leave-${startOn}`,
+        tenant_id: 'tenant-1',
+        employee_id: 'emp-1',
+        start_on: new Date(`${startOn}T00:00:00.000Z`),
+        end_on: new Date(`${endOn}T00:00:00.000Z`),
+        status: LeaveRequestStatus.BOOKED,
+        minutes_charged: minutes,
+        note: null,
+        created_by_user_id: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      beforeEach(() => {
+        mockIdentityService.resolveMe.mockResolvedValue({
+          id: 'emp-1',
+          annual_leave_minutes: 12875,
+        });
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue(null);
+        mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
+          allowance_minutes: 12875,
+          carryover_minutes: 0,
+        });
+        mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+          _sum: { minutes_charged: 0 },
+        });
+        mockPrisma.leaveRequest.create.mockImplementation(
+          ({ data }: { data: { start_on: Date; end_on: Date } }) =>
+            Promise.resolve(
+              created(
+                data.start_on.toISOString().slice(0, 10),
+                data.end_on.toISOString().slice(0, 10),
+                0,
+              ),
+            ),
+        );
+      });
+
+      it('splits into one booking per calendar year, each charged to its own balance', async () => {
+        mockWorkdayService.countChargeableMinutes
+          .mockResolvedValueOnce(4 * 480)
+          .mockResolvedValueOnce(5 * 480);
+
+        const result = await service.createMyLeave({
+          startOn: '2026-12-28',
+          endOn: '2027-01-08',
+        });
+
+        expect(result.startOn).toBe('2026-12-28');
+        expect(mockPrisma.leaveRequest.create).toHaveBeenCalledTimes(2);
+        const data = mockPrisma.leaveRequest.create.mock.calls.map(
+          ([arg]) => arg.data,
+        );
+        expect(data[0]).toMatchObject({
+          tenant_id: 'tenant-1',
+          start_on: new Date('2026-12-28T00:00:00.000Z'),
+          end_on: new Date('2026-12-31T00:00:00.000Z'),
+          minutes_charged: 1920,
+        });
+        expect(data[1]).toMatchObject({
+          tenant_id: 'tenant-1',
+          start_on: new Date('2027-01-01T00:00:00.000Z'),
+          end_on: new Date('2027-01-08T00:00:00.000Z'),
+          minutes_charged: 2400,
+        });
+        expect(
+          mockPrisma.employeeLeaveBalance.upsert.mock.calls.map(
+            ([arg]) => arg.where.tenant_id_employee_id_year.year,
+          ),
+        ).toEqual([2026, 2027]);
+        expect(mockPrisma.leaveRequest.aggregate).toHaveBeenCalledTimes(2);
+      });
+
+      it('rejects with 409 when the balance of one year is insufficient', async () => {
+        mockWorkdayService.countChargeableMinutes
+          .mockResolvedValueOnce(1920)
+          .mockResolvedValueOnce(2400);
+        mockPrisma.leaveRequest.aggregate
+          .mockResolvedValueOnce({ _sum: { minutes_charged: 0 } })
+          .mockResolvedValueOnce({ _sum: { minutes_charged: 11000 } });
+
+        await expect(
+          service.createMyLeave({ startOn: '2026-12-28', endOn: '2027-01-08' }),
+        ).rejects.toMatchObject({
+          response: { code: 'LEAVE_INSUFFICIENT_BALANCE' },
+        });
+      });
+
+      it('drops a year part without workdays', async () => {
+        mockWorkdayService.countChargeableMinutes
+          .mockResolvedValueOnce(0)
+          .mockResolvedValueOnce(2400);
+
+        await service.createMyLeave({ startOn: '2026-12-31', endOn: '2027-01-08' });
+
+        expect(mockPrisma.leaveRequest.create).toHaveBeenCalledTimes(1);
+      });
+
+      it('rejects with 400 when no part has workdays', async () => {
+        mockWorkdayService.countChargeableMinutes.mockResolvedValue(0);
+
+        await expect(
+          service.createMyLeave({ startOn: '2026-12-31', endOn: '2027-01-01' }),
+        ).rejects.toMatchObject({ response: { code: 'LEAVE_NO_WORKDAYS' } });
+      });
+    });
+
+    it('rejects a booking before the hire date with LEAVE_BEFORE_HIRE_DATE', async () => {
       mockIdentityService.resolveMe.mockResolvedValue({
         id: 'emp-1',
         annual_leave_minutes: 12875,
+        hired_on: new Date('2026-09-01T00:00:00.000Z'),
       });
-      await expect(
-        service.createMyLeave({
-          startOn: '2026-12-28',
-          endOn: '2027-01-04',
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      const rejection = service.createMyLeave({
+        startOn: '2026-08-31',
+        endOn: '2026-08-31',
+      });
+      await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+      await expect(rejection).rejects.toMatchObject({
+        response: { code: 'LEAVE_BEFORE_HIRE_DATE', hiredOn: '2026-09-01' },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('rejects endOn before startOn with 400', async () => {
@@ -269,7 +382,10 @@ describe('HrLeaveService', () => {
         (cb: (t: unknown) => unknown) => cb(tx),
       );
 
-      await service.createMyLeave({ startOn: '2026-09-01', endOn: '2026-09-05' });
+      await service.createMyLeave({
+        startOn: '2026-09-01',
+        endOn: '2026-09-05',
+      });
 
       expect(order).toEqual([
         'lock',
@@ -460,14 +576,41 @@ describe('HrLeaveService', () => {
       created_by_user_id: null,
       createdAt: new Date(),
       updatedAt: new Date(),
-      employee: { id: 'emp-1', name: 'Alice', role: 'SALES', annual_leave_minutes: 12875 },
+      employee: {
+        id: 'emp-1',
+        name: 'Alice',
+        role: 'SALES',
+        annual_leave_minutes: 12875,
+      },
     };
+
+    it('rejects moving a booking to start before the hire date', async () => {
+      mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+        ...baseExisting,
+        employee: {
+          ...baseExisting.employee,
+          hired_on: new Date('2026-09-01T00:00:00.000Z'),
+        },
+      });
+
+      await expect(
+        service.updateLeave('leave-1', {
+          startOn: '2026-08-31',
+          endOn: '2026-09-05',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'LEAVE_BEFORE_HIRE_DATE', hiredOn: '2026-09-01' },
+      });
+    });
 
     it('throws 404 when leave request not found', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.updateLeave('unknown', { startOn: '2026-09-01', endOn: '2026-09-05' }),
+        service.updateLeave('unknown', {
+          startOn: '2026-09-01',
+          endOn: '2026-09-05',
+        }),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -478,14 +621,20 @@ describe('HrLeaveService', () => {
       });
 
       await expect(
-        service.updateLeave('leave-1', { startOn: '2026-09-01', endOn: '2026-09-05' }),
+        service.updateLeave('leave-1', {
+          startOn: '2026-09-01',
+          endOn: '2026-09-05',
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('throws 400 when updated range spans two calendar years', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(baseExisting);
 
-      const rejection = service.updateLeave('leave-1', { startOn: '2026-12-28', endOn: '2027-01-04' });
+      const rejection = service.updateLeave('leave-1', {
+        startOn: '2026-12-28',
+        endOn: '2027-01-04',
+      });
       await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
       await expect(rejection).rejects.toMatchObject({
         response: { code: 'LEAVE_SPANS_TWO_YEARS' },
@@ -495,7 +644,10 @@ describe('HrLeaveService', () => {
     it('throws 400 when endOn is before startOn', async () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(baseExisting);
 
-      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-10', endOn: '2026-09-05' });
+      const rejection = service.updateLeave('leave-1', {
+        startOn: '2026-09-10',
+        endOn: '2026-09-05',
+      });
       await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
       await expect(rejection).rejects.toMatchObject({
         response: { code: 'LEAVE_END_BEFORE_START' },
@@ -506,7 +658,10 @@ describe('HrLeaveService', () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue(baseExisting);
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(0);
 
-      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-06', endOn: '2026-09-07' });
+      const rejection = service.updateLeave('leave-1', {
+        startOn: '2026-09-06',
+        endOn: '2026-09-07',
+      });
       await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
       await expect(rejection).rejects.toMatchObject({
         response: { code: 'LEAVE_NO_WORKDAYS' },
@@ -524,7 +679,10 @@ describe('HrLeaveService', () => {
         }); // overlap check
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
 
-      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-08', endOn: '2026-09-12' });
+      const rejection = service.updateLeave('leave-1', {
+        startOn: '2026-09-08',
+        endOn: '2026-09-12',
+      });
       await expect(rejection).rejects.toBeInstanceOf(ConflictException);
       await expect(rejection).rejects.toMatchObject({
         response: {
@@ -558,7 +716,10 @@ describe('HrLeaveService', () => {
         _sum: { minutes_charged: 5150 },
       });
 
-      const rejection = service.updateLeave('leave-1', { startOn: '2026-09-01', endOn: '2026-09-30' });
+      const rejection = service.updateLeave('leave-1', {
+        startOn: '2026-09-01',
+        endOn: '2026-09-30',
+      });
       await expect(rejection).rejects.toBeInstanceOf(ConflictException);
       await expect(rejection).rejects.toMatchObject({
         response: {
