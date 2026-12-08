@@ -214,11 +214,19 @@ describe('Legacy open item import (e2e)', () => {
     expect(byCustomer.totals.remaining_amount).toBe('30.00');
 
     const csv = await get('/export')
+      .set('Accept-Language', 'de')
       .expect(200)
       .expect('Content-Type', /text\/csv/);
     const lines = csv.text.trim().split('\n');
     expect(lines).toHaveLength(4);
-    expect(csv.text).toContain('-12.00');
+    expect(csv.text.startsWith('\uFEFFKunde;Art;Beleg;')).toBe(true);
+    expect(csv.text).toContain('Rechnung;');
+    expect(csv.text).toContain(';-12,00;');
+    const english = await get('/export')
+      .set('Accept-Language', 'en')
+      .expect(200);
+    expect(english.text).toContain('Customer;Type;Document;');
+    expect(english.text).toContain(';-12.00;');
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)
@@ -259,11 +267,14 @@ describe('Legacy open item import (e2e)', () => {
       overdue: false,
     });
 
-    const exported = await get('/export').expect(200);
+    const exported = await get('/export')
+      .set('Accept-Language', 'de')
+      .expect(200);
     const creditLine = exported.text
-      .split('\n')
+      .split('\r\n')
       .find((line: string) => line.includes('OLD-C02'));
-    expect(creditLine?.endsWith(',false')).toBe(true);
+    expect(creditLine).toContain('Gutschrift;');
+    expect(creditLine?.endsWith(';Nein')).toBe(true);
 
     const summary = (
       await get(`/customers/${customerIds.C001}/summary`).expect(200)

@@ -312,7 +312,15 @@
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
       "yearSplit": "Split across {{years}}.",
       "yearSplitAnd": "and",
-      "holidaysSetup": "Set up holidays"
+      "holidaysSetup": "Set up holidays",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} planned order in this period",
+        "title_other": "{{name}}: {{count}} planned orders in this period",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Reschedule in planner",
+        "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
+        "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
+      }
     },
     "grid": {
       "employee": "Employee",

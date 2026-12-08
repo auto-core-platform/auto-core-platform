@@ -29,6 +29,8 @@ import {
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
+import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
+import { useLeavePlannedOrders } from './useLeavePlannedOrders'
 import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
@@ -224,6 +226,8 @@ export function LeaveBookingSheet({
     setErrorMessage(null)
   }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone, minStartOn])
 
+  const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
+
   const isPending = createLeave.isPending || createEmployeeLeave.isPending
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -248,6 +252,7 @@ export function LeaveBookingSheet({
         await createLeave.mutateAsync(payload)
       }
       onOpenChange(false)
+      planned.notify()
     } catch (error) {
       const message = getErrorMessage(error, t('leave.bookingSheet.createFailed'), leaveErrorInterpolation(error))
       setErrorMessage(message)
@@ -327,6 +332,7 @@ export function LeaveBookingSheet({
 
             <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
             <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
+            <LeavePlannedOrdersHint conflicts={planned.conflicts} />
 
             <div className='space-y-2'>
               <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>

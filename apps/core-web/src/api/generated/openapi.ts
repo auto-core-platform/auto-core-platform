@@ -22529,7 +22529,10 @@ export interface operations {
                 /** @description Document number (prefix) or customer name (first name, last name or company) */
                 search?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Export language (de or en); defaults to the user preference */
+                "Accept-Language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
