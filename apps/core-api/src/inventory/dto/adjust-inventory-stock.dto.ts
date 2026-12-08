@@ -6,9 +6,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { MAX_STOCK_QUANTITY_PER_BOOKING } from './stock-quantity-limit.js';
 
 export class AdjustInventoryStockDto {
   @ApiProperty({ format: 'uuid' })
@@ -18,6 +20,8 @@ export class AdjustInventoryStockDto {
   /** Signed correction: positive adds stock, negative removes stock. */
   @ApiProperty()
   @IsNumber()
+  @Min(-MAX_STOCK_QUANTITY_PER_BOOKING)
+  @Max(MAX_STOCK_QUANTITY_PER_BOOKING)
   quantity!: number;
 
   @ApiProperty({
