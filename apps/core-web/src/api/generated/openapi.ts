@@ -26899,7 +26899,7 @@ export interface operations {
     MechanicController_suggestParts: {
         parameters: {
             query: {
-                q: unknown;
+                q: string;
             };
             header?: never;
             path: {

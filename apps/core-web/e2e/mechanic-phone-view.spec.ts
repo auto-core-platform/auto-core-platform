@@ -186,12 +186,14 @@ test.describe('Mechanic phone view (AUT-739)', () => {
         }),
       ),
     );
+    let payload: unknown = null;
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
       requested = true;
+      payload = route.request().postDataJSON();
       return route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 'line-9', itemNo: 'OF-1013-CON', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'PENDING_PICK' }),
+        body: JSON.stringify({ id: 'line-9', itemNo: '', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'REQUESTED' }),
       });
     });
     await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
@@ -202,6 +204,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
 
     await expect(page.getByText(deWorkshop.mechanic.taskDetail.partRequest.toast.submitted)).toBeVisible();
     await expect(page.getByText('Angefordert', { exact: true })).toBeVisible();
+    expect(payload).toEqual({ description: 'Ölfilter Continental', qty: 1 });
     expect(problems).toEqual([]);
     await testInfo.attach('mechanic-part-request-free-text-submitted-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });

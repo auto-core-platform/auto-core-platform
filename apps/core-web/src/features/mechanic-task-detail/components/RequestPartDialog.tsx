@@ -160,9 +160,6 @@ function PartSearchField({
   const suggestionsQuery = useMechanicPartSuggestions(taskId, debouncedQuery)
   const suggestions = selected ? [] : (suggestionsQuery.data ?? [])
   const showEmpty = isNoMatch(selected, debouncedQuery, partForm.description, suggestionsQuery.isSuccess, suggestions.length)
-  const hint = selected
-    ? t('mechanic.taskDetail.requestPart.partNo', { itemNo: partForm.itemNo })
-    : t('mechanic.taskDetail.requestPart.freeTextHint')
 
   return (
     <div>
@@ -186,7 +183,11 @@ function PartSearchField({
         className={cn('mt-1 min-h-[44px]', error && 'border-destructive')}
       />
       <FieldError id="part-search-error" error={error} />
-      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+      {selected && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t('mechanic.taskDetail.requestPart.partNo', { itemNo: partForm.itemNo })}
+        </p>
+      )}
       <PartSuggestionList suggestions={suggestions} onPick={onFormChange} />
       {showEmpty && (
         <p className="mt-2 text-sm text-muted-foreground">{t('mechanic.taskDetail.requestPart.noMatch')}</p>

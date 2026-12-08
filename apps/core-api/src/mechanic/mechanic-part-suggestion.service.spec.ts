@@ -7,7 +7,7 @@ describe('MechanicPartSuggestionService', () => {
     id: 't1',
     mechanic_id: 'm1',
     bay_id: null,
-    workshop_order: { mechanic_id: null, bay_id: null },
+    workshop_order: { mechanic_id: null, bay_id: null, site_id: 'site-1' },
   };
   const prisma = {
     workshopTask: { findFirst: jest.fn() },
@@ -17,7 +17,6 @@ describe('MechanicPartSuggestionService', () => {
   const service = new MechanicPartSuggestionService(
     prisma as never,
     { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
-    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
   );
 
   beforeEach(() => {

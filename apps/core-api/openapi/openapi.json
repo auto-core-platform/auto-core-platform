@@ -14265,7 +14265,9 @@
             "name": "q",
             "required": true,
             "in": "query",
-            "schema": {}
+            "schema": {
+              "type": "string"
+            }
           },
           {
             "name": "taskId",

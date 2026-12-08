@@ -259,14 +259,18 @@ export class MechanicController {
     summary:
       'Catalog suggestions for a part request (tenant and site scoped, no prices)',
   })
-  @ApiQuery({ name: 'q', required: true })
+  @ApiQuery({ name: 'q', required: true, type: String })
   @ApiOkResponse({ type: MechanicPartSuggestionListDto })
   async suggestParts(
     @Param('taskId', ParseUUIDPipe) taskId: string,
-    @Query('q') q: string | undefined,
+    @Query('q') q: string | string[] | undefined,
   ): Promise<MechanicPartSuggestionListDto> {
     const mechanicId = await this.identity.resolveMechanic();
-    const data = await this.partSuggestions.search(mechanicId, taskId, q ?? '');
+    const data = await this.partSuggestions.search(
+      mechanicId,
+      taskId,
+      (Array.isArray(q) ? q[0] : q) ?? '',
+    );
     return { data };
   }
 

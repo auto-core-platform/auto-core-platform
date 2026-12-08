@@ -326,7 +326,6 @@
         "title": "Request a Part",
         "search": "Part or description",
         "searchPlaceholder": "e.g. oil filter Continental",
-        "freeTextHint": "Nothing fits? Send free text, parts staff find the number.",
         "noMatch": "No match. Send free text.",
         "partNo": "Part no.: {{itemNo}}",
         "inStock": "in stock",

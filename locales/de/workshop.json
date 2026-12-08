@@ -326,7 +326,6 @@
         "title": "Teil anfordern",
         "search": "Teil oder Beschreibung",
         "searchPlaceholder": "z. B. Ölfilter Continental",
-        "freeTextHint": "Nichts passt? Freitext senden, der Teiledienst klärt die Nummer.",
         "noMatch": "Kein Treffer. Freitext senden.",
         "partNo": "Teilenummer: {{itemNo}}",
         "inStock": "lagernd",

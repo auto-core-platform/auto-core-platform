@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { MechanicPartSuggestionDto } from './dto/request-part.dto.js';
@@ -18,7 +17,6 @@ export class MechanicPartSuggestionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-    private readonly siteContext: SiteContextService,
   ) {}
 
   async search(
@@ -33,7 +31,9 @@ export class MechanicPartSuggestionService {
         id: true,
         mechanic_id: true,
         bay_id: true,
-        workshop_order: { select: { mechanic_id: true, bay_id: true } },
+        workshop_order: {
+          select: { mechanic_id: true, bay_id: true, site_id: true },
+        },
       },
     });
     assertTaskAccessible(task, taskId, mechanicId);
@@ -42,7 +42,8 @@ export class MechanicPartSuggestionService {
     if (query.length < MIN_QUERY_LENGTH) {
       return [];
     }
-    const siteId = await this.siteContext.getSiteId();
+    // Same site as the reservation of the request (the order's site), not the session's active site.
+    const siteId = task.workshop_order.site_id;
 
     const words = query.split(/\s+/).filter(Boolean).slice(0, 5);
     const items = await this.prisma.catalogItem.findMany({
@@ -68,7 +69,7 @@ export class MechanicPartSuggestionService {
     const stocks = await this.prisma.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: siteId ?? '',
         catalog_item_id: { in: items.map((item) => item.id) },
       },
       select: {
