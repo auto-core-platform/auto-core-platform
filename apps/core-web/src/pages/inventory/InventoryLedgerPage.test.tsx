@@ -118,6 +118,15 @@ describe('InventoryLedgerPage', () => {
     expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?sku=DEMO-SKU$/)
   })
 
+  it.each([
+    ['inventoryItem.receive', deInventory.dialogs.receiveStock.quantity],
+    ['inventoryItem.adjust', deInventory.dialogs.adjustStock.title],
+  ])('opens the dialog of the Strg+K action %s and leaves the URL clean', async (actionId) => {
+    renderPage(`?sku=DEMO-SKU&action=${actionId}`)
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?sku=DEMO-SKU$/)
+  })
+
   it('keeps the receive dialog closed without the receive parameter', () => {
     renderPage()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
