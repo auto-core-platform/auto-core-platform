@@ -224,11 +224,15 @@ describe('AccountingExportReadinessPage', () => {
     mockReadiness({ data: readinessResponse })
     renderPage(augustPath)
     const to = screen.getByLabelText(deFinance.accountingExportReadiness.to)
+    const createLabel = deFinance.actions.createExport
+    expect(screen.getByRole('link', { name: createLabel })).toBeInTheDocument()
 
     fireEvent.change(to, { target: { value: '31.07.2026' } })
 
     expect(screen.getByText(deFinance.accountingExportReadiness.toBeforeFrom)).toBeInTheDocument()
     expect(to).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByRole('link', { name: createLabel })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: createLabel })).toBeDisabled()
     expect(asMock(readinessApi.useAccountingExportReadiness)).toHaveBeenLastCalledWith(
       expect.objectContaining({ dateFrom: '2026-08-01', dateTo: '2026-08-31' }),
     )

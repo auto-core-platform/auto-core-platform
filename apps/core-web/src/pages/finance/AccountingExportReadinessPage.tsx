@@ -48,7 +48,7 @@ export default function AccountingExportReadinessPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
-          <AccountingExportCreateAction response={response} scope={exportScope} />
+          <AccountingExportCreateAction response={response} scope={exportScope} disabled={state.periodReversed} />
           <Button variant="outline" asChild className="min-h-11">
             <Link to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export`}>
               {t('actions.openSettings')}

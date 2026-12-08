@@ -8,12 +8,14 @@ import { buildAccountingExportCreateLink, type AccountingExportScope } from './a
 export function AccountingExportCreateAction({
   response,
   scope,
+  disabled = false,
 }: {
   response: AccountingExportReadinessResponse | undefined
   scope: AccountingExportScope
+  disabled?: boolean
 }) {
   const { t } = useTranslation('finance')
-  const enabled = Boolean(response?.exportProfile.canGenerate) && (response?.summary.exportableCount ?? 0) > 0
+  const enabled = !disabled && Boolean(response?.exportProfile.canGenerate) && (response?.summary.exportableCount ?? 0) > 0
   if (!enabled) {
     return (
       <Button disabled className="min-h-11">
