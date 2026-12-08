@@ -48,6 +48,10 @@ export interface SearchResult {
   href: string;
   score: number;
   siteId?: string;
+  /** Parts only: available quantity at the active site (no staging or transit). */
+  availableQuantity?: number;
+  /** Parts only: bin with the most available stock at the active site. */
+  binLocation?: string | null;
 }
 
 /** Sites the caller may see: `siteIds` are active memberships of the current tenant, never request input. */

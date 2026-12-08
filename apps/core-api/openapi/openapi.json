@@ -57780,6 +57780,15 @@
             "type": "string",
             "format": "uuid",
             "description": "Owning site for site-scoped types."
+          },
+          "availableQuantity": {
+            "type": "number",
+            "description": "Parts only: available quantity at the active site, without staging totes and transit."
+          },
+          "binLocation": {
+            "type": "string",
+            "nullable": true,
+            "description": "Parts only: bin with the most available stock at the active site."
           }
         },
         "required": [
