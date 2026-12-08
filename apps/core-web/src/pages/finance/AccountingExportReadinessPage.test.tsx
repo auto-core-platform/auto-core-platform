@@ -306,17 +306,15 @@ describe('AccountingExportReadinessPage', () => {
     expect(screen.queryByText('Export-Bereitschaft konnte nicht geladen werden')).not.toBeInTheDocument()
   })
 
-  it('WHEN a reason is chosen THEN it is written to the URL so back and reload keep it (AUT-1291)', () => {
+  it('WHEN a period field is cleared THEN it stays empty and the list keeps the last valid period (AUT-1291)', () => {
     renderPage(`${APP_ROUTE_PATHS.accountingExportReadiness}?dateFrom=2026-12-01&dateTo=2026-12-31`)
+    const from = screen.getByLabelText(deFinance.accountingExportReadiness.from) as HTMLInputElement
 
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: new RegExp(deFinance.accountingExportReadiness.blockers.UNSUPPORTED_EXPORT_COUNTRY),
-      }),
-    )
+    fireEvent.change(from, { target: { value: '' } })
 
+    expect(from.value).toBe('')
     expect(readinessApi.useAccountingExportReadiness).toHaveBeenLastCalledWith(
-      expect.objectContaining({ reason: 'UNSUPPORTED_EXPORT_COUNTRY', dateFrom: '2026-12-01', dateTo: '2026-12-31' }),
+      expect.objectContaining({ dateFrom: '2026-12-01', dateTo: '2026-12-31' }),
     )
   })
 

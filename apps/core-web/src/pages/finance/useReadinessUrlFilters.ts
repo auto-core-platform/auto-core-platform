@@ -64,7 +64,8 @@ export function useReadinessUrlFilters() {
   }
   const setPeriod = (update: SetStateAction<typeof period>) => {
     const next = typeof update === 'function' ? update(period) : update
-    setFilterParams({ dateFrom: next.dateFrom, dateTo: next.dateTo })
+    // A cleared field keeps its last valid date: dropping the key would refill it with the default month.
+    setFilterParams({ dateFrom: next.dateFrom || period.dateFrom, dateTo: next.dateTo || period.dateTo })
   }
 
   const reason: AccountingExportBlockerCode | '' = oneOf(FILTERABLE_REASON_CODES, searchParams.get('reason')) ?? ''
