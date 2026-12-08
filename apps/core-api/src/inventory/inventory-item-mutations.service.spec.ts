@@ -52,6 +52,7 @@ describe('InventoryItemMutationsService', () => {
     ),
     catalogItem: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
     },
     brand: { findFirst: jest.fn() },
@@ -297,16 +298,15 @@ describe('InventoryItemMutationsService', () => {
   });
 
   it('updates catalog fields and audits inside the same transaction', async () => {
-    prisma.catalogItem.findFirst
-      .mockResolvedValueOnce({
-        id: 'item-1',
-        sku: 'OLD',
-        name: 'Old name',
-        cost_price: 1,
-        retail_price: 2,
-        brand_id: null,
-      })
-      .mockResolvedValueOnce(null);
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([]);
     tx.catalogItem.update.mockResolvedValue({
       id: 'item-1',
       sku: 'NEW',
@@ -331,5 +331,64 @@ describe('InventoryItemMutationsService', () => {
       expect.objectContaining({ source: 'inventory.item_edit' }),
       tx,
     );
+  });
+
+  it('rejects an edit to a SKU that differs only by case from another item (AUT-1461)', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: 'OLD',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([
+      { id: 'item-2', sku: 'OF-1007-MAH' },
+    ]);
+
+    await expect(
+      service.updateItem('item-1', {
+        sku: ' of-1007-mah ',
+        name: 'n',
+        cost_price: 1,
+        retail_price: 2,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CATALOG_ITEM_SKU_TAKEN' },
+    });
+    expect(prisma.catalogItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          sku: { contains: 'OF-1007-MAH', mode: 'insensitive' },
+          id: { not: 'item-1' },
+        },
+      }),
+    );
+    expect(tx.catalogItem.update).not.toHaveBeenCalled();
+  });
+
+  it('maps a unique violation on update to CATALOG_ITEM_SKU_TAKEN', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValueOnce({
+      id: 'item-1',
+      sku: ' abc',
+      name: 'Old name',
+      cost_price: 1,
+      retail_price: 2,
+      brand_id: null,
+    });
+    prisma.catalogItem.findMany.mockResolvedValueOnce([]);
+    tx.catalogItem.update.mockRejectedValue({ code: 'P2002' });
+
+    await expect(
+      service.updateItem('item-1', {
+        sku: 'ABC',
+        name: 'n',
+        cost_price: 1,
+        retail_price: 2,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CATALOG_ITEM_SKU_TAKEN' },
+    });
   });
 });

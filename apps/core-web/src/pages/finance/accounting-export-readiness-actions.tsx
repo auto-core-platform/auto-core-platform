@@ -1,0 +1,62 @@
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { AccountingExportBlockerCode } from '@/api/useAccountingExportReadiness'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+
+type BlockerTarget = 'settings' | 'document' | 'none'
+
+/** Where a blocker is fixed: configuration reasons in the export profile, document reasons at the document; the profile-country mismatch already has its link in the page notice. */
+const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
+  LEGACY_DOCUMENT_UNSUPPORTED: 'none',
+  UNSUPPORTED_EXPORT_TAX_MODE: 'settings',
+  UNSUPPORTED_EXPORT_COUNTRY: 'settings',
+  EXPORT_PROFILE_COUNTRY_MISMATCH: 'none',
+  ACCOUNTING_MAPPING_INCOMPLETE: 'settings',
+  MISSING_OWNERSHIP_EVIDENCE: 'document',
+  CANCELLED_DOCUMENT: 'none',
+  INACTIVE_SITE_BLOCKED: 'document',
+}
+
+const settingsHref = (legalEntityId: string) =>
+  `${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${encodeURIComponent(legalEntityId)}`
+
+/** "What to do?" text per blocker code (literal keys, so the i18n check sees every one). */
+export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> {
+  const { t } = useTranslation('finance')
+  return {
+    LEGACY_DOCUMENT_UNSUPPORTED: t('accountingExportReadiness.whatToDo.LEGACY_DOCUMENT_UNSUPPORTED'),
+    UNSUPPORTED_EXPORT_TAX_MODE: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_TAX_MODE'),
+    EXPORT_PROFILE_COUNTRY_MISMATCH: t('accountingExportReadiness.whatToDo.EXPORT_PROFILE_COUNTRY_MISMATCH'),
+    UNSUPPORTED_EXPORT_COUNTRY: t('accountingExportReadiness.whatToDo.UNSUPPORTED_EXPORT_COUNTRY'),
+    ACCOUNTING_MAPPING_INCOMPLETE: t('accountingExportReadiness.whatToDo.ACCOUNTING_MAPPING_INCOMPLETE'),
+    MISSING_OWNERSHIP_EVIDENCE: t('accountingExportReadiness.whatToDo.MISSING_OWNERSHIP_EVIDENCE'),
+    CANCELLED_DOCUMENT: t('accountingExportReadiness.whatToDo.CANCELLED_DOCUMENT'),
+    INACTIVE_SITE_BLOCKED: t('accountingExportReadiness.whatToDo.INACTIVE_SITE_BLOCKED'),
+  }
+}
+
+/** Link to the place that fixes the blocker; nothing for reasons that need no action. */
+export function BlockerActionLink({
+  code,
+  documentHref,
+  legalEntityId,
+}: {
+  code: AccountingExportBlockerCode
+  documentHref: string
+  legalEntityId: string
+}) {
+  const { t } = useTranslation('finance')
+  const target = BLOCKER_TARGETS[code]
+  if (target === 'none') return null
+  return (
+    <Link
+      to={target === 'settings' ? settingsHref(legalEntityId) : documentHref}
+      onClick={(event) => event.stopPropagation()}
+      className="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 sm:min-h-0"
+    >
+      {target === 'settings'
+        ? t('accountingExportReadiness.actionSettings')
+        : t('accountingExportReadiness.actionDocument')}
+    </Link>
+  )
+}

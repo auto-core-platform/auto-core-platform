@@ -1,3 +1,4 @@
+import { Transform, Type } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
@@ -8,7 +9,7 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { trimSku } from '../catalog-item-sku.js';
 
 export class InitialStockDto {
   @IsUUID()
@@ -20,6 +21,7 @@ export class InitialStockDto {
 }
 
 export class CreateInventoryItemDto {
+  @Transform(({ value }: { value: unknown }) => trimSku(value))
   @IsString()
   @IsNotEmpty()
   sku!: string;
