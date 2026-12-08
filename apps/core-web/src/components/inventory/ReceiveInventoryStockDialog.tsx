@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useReceiveInventoryStock } from '@/api/inventory'
+import { Link } from 'react-router-dom'
+import { useAdjustmentValuation, useReceiveInventoryStock } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
@@ -21,7 +22,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatCurrency } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 type ReceiveInventoryStockDialogProps = {
@@ -29,6 +32,48 @@ type ReceiveInventoryStockDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultQuantity?: string
+}
+
+function parseUnitCost(raw: string): number | null | undefined {
+  const trimmed = raw.trim().replace(',', '.')
+  if (trimmed === '') return undefined
+  const value = Number(trimmed)
+  return Number.isFinite(value) && value >= 0 ? value : null
+}
+
+function ReceiveValueSummary({
+  averageCost,
+  enteredCost,
+  quantity,
+}: {
+  averageCost: number | null
+  enteredCost: number | undefined
+  quantity: number
+}) {
+  const { t } = useTranslation('inventory')
+  const used = enteredCost ?? averageCost
+  return (
+    <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm" data-testid="receive-value-summary">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-muted-foreground">
+          {t('dialogs.receiveStock.usedValue')} (
+          {enteredCost !== undefined
+            ? t('dialogs.receiveStock.valueEntered')
+            : averageCost !== null
+              ? t('dialogs.receiveStock.valueAverage')
+              : t('dialogs.receiveStock.valueNone')}
+          )
+        </span>
+        <span className="font-medium tabular-nums">{used !== null ? formatCurrency(used) : '–'}</span>
+      </div>
+      {used !== null && quantity > 0 ? (
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted-foreground">{t('dialogs.receiveStock.valueTotal')}</span>
+          <span className="font-semibold tabular-nums">{formatCurrency(used * quantity)}</span>
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 export function ReceiveInventoryStockDialog({
@@ -49,12 +94,19 @@ export function ReceiveInventoryStockDialog({
     [locations],
   )
   const [locationId, setLocationId] = React.useState('')
+  const [quantityText, setQuantityText] = React.useState(defaultQuantity ?? '')
+  const [unitCostText, setUnitCostText] = React.useState('')
+  const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
+  const averageCost = valuation?.unitCost != null ? Number(valuation.unitCost) : null
+  const parsedUnitCost = parseUnitCost(unitCostText)
 
   React.useEffect(() => {
     if (!open) {
       setLocationId('')
+      setUnitCostText('')
     }
-  }, [open])
+    setQuantityText(defaultQuantity ?? '')
+  }, [open, defaultQuantity])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -64,9 +116,19 @@ export function ReceiveInventoryStockDialog({
       toast.error(t('dialogs.receiveStock.validationRequired'))
       return
     }
+    if (parsedUnitCost === null) {
+      toast.error(t('dialogs.receiveStock.invalidCost'))
+      return
+    }
+    const reference = String(formData.get('reference') ?? '').trim()
 
     try {
-      await receiveMutation.mutateAsync({ locationId, quantity })
+      await receiveMutation.mutateAsync({
+        locationId,
+        quantity,
+        ...(parsedUnitCost !== undefined ? { unitCost: parsedUnitCost } : {}),
+        ...(reference ? { reference } : {}),
+      })
       toast.success(t('dialogs.receiveStock.success'))
       onOpenChange(false)
     } catch (error: unknown) {
@@ -102,12 +164,50 @@ export function ReceiveInventoryStockDialog({
               <Input
                 id="receive-quantity"
                 name="quantity"
-                defaultValue={defaultQuantity}
+                value={quantityText}
+                onChange={(event) => setQuantityText(event.target.value)}
                 type="number"
                 min="0.001"
                 step="0.001"
                 required
               />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="receive-unit-cost">{t('dialogs.receiveStock.unitCost')}</Label>
+              <Input
+                id="receive-unit-cost"
+                name="unitCost"
+                value={unitCostText}
+                onChange={(event) => setUnitCostText(event.target.value)}
+                placeholder={averageCost !== null ? String(averageCost) : undefined}
+                inputMode="decimal"
+                className="max-sm:min-h-11"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="receive-reference">{t('dialogs.receiveStock.reference')}</Label>
+              <Input
+                id="receive-reference"
+                name="reference"
+                maxLength={100}
+                placeholder={t('dialogs.receiveStock.referencePlaceholder')}
+                className="max-sm:min-h-11"
+              />
+            </div>
+            {locationId ? (
+              <ReceiveValueSummary
+                averageCost={averageCost}
+                enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
+                quantity={Number(quantityText) || 0}
+              />
+            ) : null}
+            <div className="flex items-center gap-1 text-sm">
+              <Link to="/purchase-orders" className="font-medium underline underline-offset-2">
+                {t('dialogs.receiveStock.purchaseOrderLink')}
+              </Link>
+              <InfoHint label={t('dialogs.receiveStock.purchaseOrderHint')}>
+                {t('dialogs.receiveStock.purchaseOrderHint')}
+              </InfoHint>
             </div>
           </div>
           <DialogFooter>

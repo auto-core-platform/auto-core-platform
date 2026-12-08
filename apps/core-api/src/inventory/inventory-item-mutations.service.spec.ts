@@ -124,6 +124,30 @@ describe('InventoryItemMutationsService', () => {
     );
   });
 
+  it('books an entered unit cost and reference on the receipt', async () => {
+    prisma.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      cost_price: 5,
+    });
+
+    await service.receiveStock('item-1', {
+      locationId: 'loc-1',
+      quantity: 4,
+      unitCost: 12.5,
+      reference: 'LS-2024-17',
+    });
+
+    expect(ledgerService.recordTransactions).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          costBasis: 12.5,
+          referenceId: 'LS-2024-17',
+        }),
+      ],
+      tx,
+    );
+  });
+
   it('records an adjustment with a stable ledger reference and audit reason', async () => {
     prisma.catalogItem.findFirst.mockResolvedValue({ id: 'item-1' });
 

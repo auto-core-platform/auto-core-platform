@@ -236,7 +236,18 @@
       "validationRequired": "Bitte wählen Sie einen Lagerplatz und geben Sie eine positive Menge ein.",
       "success": "Wareneingang gebucht",
       "failed": "Wareneingang konnte nicht gebucht werden",
-      "submit": "Einbuchen"
+      "submit": "Einbuchen",
+      "unitCost": "Einstandspreis (€/Stk.)",
+      "usedValue": "Verwendeter Stückwert",
+      "valueAverage": "Automatisch (Durchschnitt)",
+      "valueEntered": "Eingegeben",
+      "valueNone": "Kein Durchschnitt vorhanden",
+      "valueTotal": "Gesamtwert",
+      "reference": "Referenz / Lieferschein",
+      "referencePlaceholder": "Optional",
+      "purchaseOrderHint": "Lieferung zu einer Bestellung?",
+      "purchaseOrderLink": "Zu den Bestellungen",
+      "invalidCost": "Der Einstandspreis muss 0 oder größer sein."
     },
     "editItem": {
       "title": "Artikel bearbeiten",

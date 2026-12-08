@@ -70,7 +70,9 @@ export class InventoryItemMutationsService {
     );
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
-    const costBasis = item.cost_price ? Number(item.cost_price) : null;
+    const costBasis =
+      dto.unitCost ?? (item.cost_price ? Number(item.cost_price) : null);
+    const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
 
     await this.prisma.$transaction(async (tx) => {
       await this.ledgerService.recordTransactions(
@@ -80,7 +82,7 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             type: TransactionType.PURCHASE_RECEIPT,
-            referenceId: MANUAL_RECEIPT_REFERENCE,
+            referenceId,
             costBasis,
           },
         ],
@@ -97,6 +99,8 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             transactionType: TransactionType.PURCHASE_RECEIPT,
+            referenceId,
+            unitCostEntered: dto.unitCost ?? null,
           },
         },
         tx,

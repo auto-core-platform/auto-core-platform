@@ -236,7 +236,18 @@
       "validationRequired": "Choose a bin and enter a positive quantity.",
       "success": "Stock received",
       "failed": "Failed to receive stock",
-      "submit": "Receive"
+      "submit": "Receive",
+      "unitCost": "Unit cost (€/pc)",
+      "usedValue": "Unit value used",
+      "valueAverage": "Automatic (average)",
+      "valueEntered": "Entered",
+      "valueNone": "No average available",
+      "valueTotal": "Total value",
+      "reference": "Reference / delivery note",
+      "referencePlaceholder": "Optional",
+      "purchaseOrderHint": "Delivery for a purchase order?",
+      "purchaseOrderLink": "Go to purchase orders",
+      "invalidCost": "Unit cost must be 0 or greater."
     },
     "editItem": {
       "title": "Edit item",
