@@ -66,13 +66,15 @@ const historyRun = {
   createdByUserId: 'user-admin-1',
 }
 
+const secondEntity = { ...mockEntity, id: 'legal-entity-2', name: 'Zweite GmbH' }
+
 const previewMutateAsync = vi.fn()
 const generateMutateAsync = vi.fn()
 
 const profileState = vi.hoisted(() => ({ code: 'ACP-DATEV-DE-EUR-1' }))
 
 vi.mock('@/api/site-admin', () => ({
-  useLegalEntities: () => ({ data: [mockEntity], isLoading: false }),
+  useLegalEntities: () => ({ data: [mockEntity, secondEntity], isLoading: false }),
   useAccountingProfile: () => ({
     data: { profile_code: profileState.code },
     isLoading: false,
@@ -155,6 +157,18 @@ describe('AccountingExportSettingsPanel', () => {
     )
 
     expect(await screen.findByRole('cell', { name: 'Ada Admin' })).toBeInTheDocument()
+  })
+
+  it('preselects the legal entity from the legalEntityId deep link (AUT-1295)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/settings/finance?subtab=accounting-export&legalEntityId=legal-entity-2']}>
+        <AccountingExportSettingsPanel canManageExports={true} />
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByRole('combobox', { name: deSettings.accountingExport.filters.legalEntity }),
+    ).toHaveTextContent('Zweite GmbH')
   })
 
   it('keeps the export history info trigger out of the heading name', async () => {

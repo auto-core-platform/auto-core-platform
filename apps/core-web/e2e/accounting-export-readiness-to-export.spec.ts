@@ -19,7 +19,7 @@ const readiness = (exportableCount: number, canGenerate: boolean) => ({
   dateTo: DATE_TO,
   periodClosed: true,
   lockDate: DATE_TO,
-  exportProfile: { configured: true, canGenerate },
+  exportProfile: { configured: true, canGenerate, gaps: [] },
   summary: { documentCount: 2, exportableCount, blockedCount: 2 - exportableCount, documentKinds: [], reasons: [] },
   tenantWideBlockers: [],
   data: [],
