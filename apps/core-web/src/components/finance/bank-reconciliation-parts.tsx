@@ -3,6 +3,7 @@ import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
+  type BankReferencedInvoice,
   type BankSuggestion,
   type BankTransactionItem,
   type BankTransactionStatus,
@@ -24,8 +25,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { BankManualMatch } from '@/pages/finance/useBankManualMatch'
+import { ReferencedInvoicesNotice } from './bank-referenced-invoices'
 import type { BankSuggestionChecks } from '@/pages/finance/useBankSuggestionChecks'
 import { ManualMatchSection } from './bank-manual-match'
+import { IgnoredDetailInfo, IgnoredRowSummary } from './bank-ignored-info'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -168,6 +171,7 @@ export function TransactionListPane({
                 </span>
               </div>
               <PartialSummary tx={tx} className="mt-1 text-xs" />
+              <IgnoredRowSummary tx={tx} />
               <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   {tx.reference_text ? (
@@ -776,6 +780,7 @@ export function UndoBankTransactionDialog({
 type DetailPaneProps = {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
+  referencedInvoices: readonly BankReferencedInvoice[]
   isLoadingSuggestions: boolean
   isSuggestionsError: boolean
   onRetrySuggestions: () => void
@@ -813,7 +818,10 @@ function OpenTransactionPanel({
   onIgnore,
   isConfirming,
   isIgnoring,
-}: Omit<DetailPaneProps, 'transaction' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'> & {
+}: Omit<
+  DetailPaneProps,
+  'transaction' | 'referencedInvoices' | 'onRequestUndo' | 'canUndoTransaction' | 'isUndoing'
+> & {
   referenceText: string | null | undefined
   canIgnore: boolean
 }) {
@@ -844,14 +852,17 @@ function OpenTransactionPanel({
   )
 }
 
-export function TransactionDetailPane({ transaction, ...pane }: DetailPaneProps) {
+export function TransactionDetailPane({ transaction, referencedInvoices, ...pane }: DetailPaneProps) {
   if (!transaction) return null
+  const isOpen = isOpenBankTransaction(transaction)
 
   return (
     <Card>
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
-        {isOpenBankTransaction(transaction) ? (
+        <IgnoredDetailInfo tx={transaction} />
+        {isOpen ? <ReferencedInvoicesNotice invoices={referencedInvoices} /> : null}
+        {isOpen ? (
           <OpenTransactionPanel
             {...pane}
             referenceText={transaction.reference_text}

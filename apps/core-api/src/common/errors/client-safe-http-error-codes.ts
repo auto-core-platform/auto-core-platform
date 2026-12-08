@@ -317,6 +317,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'REGISTRATION_INTAKE_APPLIED',
   'ACTIVE_SITE_REQUIRED',
   'BANK_RECONCILIATION_CONFLICT',
+  'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+  'BANK_STATEMENT_ACCOUNT_MISSING',
+  'BANK_STATEMENT_EMPTY',
+  'BANK_STATEMENT_INVALID_ENTRY',
+  'BANK_STATEMENT_UNKNOWN_ACCOUNT',
+  'BANK_STATEMENT_UNSUPPORTED_FORMAT',
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
@@ -793,6 +799,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the 1-based entry of the uploaded bank statement that lacks reference, date or amount.
+  BANK_STATEMENT_INVALID_ENTRY: ['entry'],
   // Names the unapproved estimate (KVA) that blocks completing or invoicing the order.
   WORKSHOP_ESTIMATE_NOT_APPROVED: ['estimateNumber', 'estimateStatus'],
   // Names the bin and its on-hand quantity so the client can say how much is left.
