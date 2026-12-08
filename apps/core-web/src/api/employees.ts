@@ -109,9 +109,12 @@ export function useUpdateEmployee() {
         },
       );
     },
-    onSuccess: (employee) => {
-      queryClient.invalidateQueries({ queryKey: employeeKeys.all })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employee.id) })
+    // Returned so mutateAsync resolves only after the refetch (detail views read the fresh list).
+    onSuccess: async (employee) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: employeeKeys.all }),
+        queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employee.id) }),
+      ])
     },
   });
 }

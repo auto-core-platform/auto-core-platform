@@ -1,5 +1,5 @@
 import { todayInputValue } from '@/lib/date-utils'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -12,6 +12,7 @@ import type { Invoice } from '@/api/types'
 import * as creditNotesApi from '@/api/useCreditNotes'
 import * as salesApi from '@/api/sales'
 import { triggerBlobDownload } from '@/lib/download'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
@@ -163,6 +164,21 @@ describe('CreditNoteDetailPage', () => {
       deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription),
     )
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
+  })
+
+  it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
+    renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
+
+    expect(screen.getByText(lineDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.creditNotes.detail.customer)).toBeNull()
+  })
+
+  it('AUT-1347: WHEN a line has no snapshot THEN placeholders are shown instead of amounts', () => {
+    renderPage()
+
+    const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
+    expect(row).not.toHaveTextContent('%')
+    expect(within(row).getAllByText(deCommon.placeholders.missing).length).toBeGreaterThanOrEqual(3)
   })
 
   it('AUT-1338: WHEN a draft has decimal quantities THEN the Menge input shows 0,25, not 0.250', () => {

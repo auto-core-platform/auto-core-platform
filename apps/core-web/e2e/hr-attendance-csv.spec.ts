@@ -52,6 +52,7 @@ async function mockHr(page: Page, events: ReturnType<typeof event>[]) {
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
   await page.route(/\/api\/hr\/attendance(\?.*)?$/, (route) => route.fulfill(json(events)))
+  await page.route(/\/api\/hr\/attendance\/summary/, (route) => route.fulfill(json({ workMinutes: 0, pauseMinutes: 0, doctorMinutes: 0, runningSince: null, breakMissing: false })))
 }
 
 test.describe('Attendance CSV (AUT-1384)', () => {
