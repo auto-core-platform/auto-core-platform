@@ -31,6 +31,18 @@ type InventoryLedgerCardProps = {
   transactions: InventoryTransaction[] | undefined
   isLoading: boolean
   error: unknown
+  highlightTransactionId?: string
+}
+
+const HIGHLIGHT_CLASS = 'bg-accent/60 ring-1 ring-inset ring-primary'
+
+function highlightProps(transactionId: string, highlightId?: string) {
+  if (!highlightId || transactionId !== highlightId) return {}
+  return {
+    'aria-current': 'true' as const,
+    'data-highlighted': 'true',
+    className: HIGHLIGHT_CLASS,
+  }
 }
 
 function formatUnitCost(costBasis: string | null | undefined, emDash: string): string {
@@ -61,6 +73,33 @@ function canReverseTransaction(transaction: InventoryTransaction, canManage: boo
   )
 }
 
+function useHighlightedMovement({
+  highlightTransactionId,
+  transactions,
+  isLoading,
+  error,
+}: {
+  highlightTransactionId?: string
+  transactions: InventoryTransaction[] | undefined
+  isLoading: boolean
+  error: unknown
+}) {
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const scrolledFor = React.useRef<string | null>(null)
+  const highlightFound = Boolean(highlightTransactionId && transactions?.some((tx) => tx.id === highlightTransactionId))
+
+  React.useEffect(() => {
+    if (!highlightTransactionId || !highlightFound || scrolledFor.current === highlightTransactionId) return
+    scrolledFor.current = highlightTransactionId
+    contentRef.current
+      ?.querySelectorAll<HTMLElement>('[data-highlighted="true"]')
+      .forEach((node) => node.scrollIntoView?.({ block: 'center' }))
+  }, [highlightTransactionId, highlightFound])
+
+  const movementMissing = Boolean(highlightTransactionId && !isLoading && !error && transactions && !highlightFound)
+  return { contentRef, movementMissing }
+}
+
 function TransactionBadges({ transaction }: { transaction: InventoryTransaction }) {
   const { t } = useTranslation('inventory')
   return (
@@ -80,12 +119,14 @@ function InventoryLedgerMobileList({
   canManage,
   itemId,
   emDash,
+  highlightId,
   onReverseClick,
 }: {
   transactions: InventoryTransaction[]
   canManage: boolean
   itemId?: string
   emDash: string
+  highlightId?: string
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
@@ -95,7 +136,11 @@ function InventoryLedgerMobileList({
         const quantity = Number(transaction.quantity)
         const reversible = canReverseTransaction(transaction, canManage, itemId)
         return (
-          <li key={transaction.id} className="space-y-1.5 px-4 py-3 text-sm">
+          <li
+            key={transaction.id}
+            {...highlightProps(transaction.id, highlightId)}
+            className={`space-y-1.5 px-4 py-3 text-sm ${transaction.id === highlightId ? HIGHLIGHT_CLASS : ''}`}
+          >
             <div className="flex items-baseline justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-foreground">
@@ -156,6 +201,7 @@ function InventoryLedgerTable({
   canManage,
   itemId,
   emDash,
+  highlightId,
   onReverseClick,
 }: {
   transactions: InventoryTransaction[] | undefined
@@ -163,6 +209,7 @@ function InventoryLedgerTable({
   canManage: boolean
   itemId?: string
   emDash: string
+  highlightId?: string
   onReverseClick: (id: string) => void
 }) {
   const { t } = useTranslation('inventory')
@@ -196,7 +243,7 @@ function InventoryLedgerTable({
               const quantity = Number(transaction.quantity)
               const reversible = canReverseTransaction(transaction, canManage, itemId)
               return (
-                <TableRow key={transaction.id}>
+                <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
                   <TableCell>{formatDateTime(transaction.createdAt)}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -250,11 +297,13 @@ export function InventoryLedgerCard({
   transactions,
   isLoading,
   error,
+  highlightTransactionId,
 }: InventoryLedgerCardProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const emDash = t('shared.emDash')
   const [reverseTargetId, setReverseTargetId] = React.useState<string | null>(null)
   const reverseMutation = useReverseInventoryTransaction(itemId ?? '')
+  const { contentRef, movementMissing } = useHighlightedMovement({ highlightTransactionId, transactions, isLoading, error })
 
   const emptyOrStatusMessage = isLoading
     ? t('ledger.loadingLedger')
@@ -280,7 +329,12 @@ export function InventoryLedgerCard({
       <CardHeader>
         <CardTitle className="text-base font-semibold">{t('ledger.stockLedgerTitle')}</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 p-0">
+      <CardContent ref={contentRef} className="flex-1 p-0">
+        {movementMissing ? (
+          <p role="status" className="px-4 pt-3 text-sm text-muted-foreground">
+            {t('ledger.movementNotFound')}
+          </p>
+        ) : null}
         {emptyOrStatusMessage ? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground sm:hidden">{emptyOrStatusMessage}</p>
         ) : (
@@ -289,6 +343,7 @@ export function InventoryLedgerCard({
             canManage={canManage}
             itemId={itemId}
             emDash={emDash}
+            highlightId={highlightTransactionId}
             onReverseClick={setReverseTargetId}
           />
         )}
@@ -299,6 +354,7 @@ export function InventoryLedgerCard({
           canManage={canManage}
           itemId={itemId}
           emDash={emDash}
+          highlightId={highlightTransactionId}
           onReverseClick={setReverseTargetId}
         />
       </CardContent>
