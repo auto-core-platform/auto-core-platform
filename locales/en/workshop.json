@@ -243,7 +243,17 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}",
+      "schedule": {
+        "todayAt": "Today {{time}}",
+        "tomorrowAt": "Tomorrow {{time}}",
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "overdueYesterday": "Overdue since yesterday",
+        "overdueSince": "Overdue since {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Ready by {{time}}",
+        "readyByDateTime": "Ready by {{date}}, {{time}}"
+      },
       "scanLabel": "Scan label"
     },
     "taskDetail": {

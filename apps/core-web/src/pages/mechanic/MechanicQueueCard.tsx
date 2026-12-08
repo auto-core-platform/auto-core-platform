@@ -1,6 +1,6 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useEffect } from 'react'
-import { formatDateShort } from '@/lib/format'
+import { formatQueueReadyBy, formatQueueSchedule } from './mechanic-queue-schedule'
 import {
   cancelIntentPrefetch,
   scheduleIntentPrefetch,
@@ -25,6 +25,9 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
   const { t } = useTranslation('workshop')
   const hoverIntentKey = `mechanic-task-hover:${item.taskId}`
   const focusIntentKey = `mechanic-task-focus:${item.taskId}`
+
+  const scheduleLabel = formatQueueSchedule(item, t)
+  const readyByLabel = formatQueueReadyBy(item, t)
 
   useEffect(() => {
     return () => {
@@ -78,11 +81,8 @@ export function MechanicQueueCard({ item, onPrefetch }: MechanicQueueCardProps) 
 
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground md:shrink-0 md:justify-end">
             {item.bay ? <span>{t('mechanic.queue.bay', { name: item.bay.name })}</span> : null}
-            {item.scheduledDate ? (
-              <span>
-                {t('mechanic.queue.scheduled', { date: formatDateShort(item.scheduledDate) })}
-              </span>
-            ) : null}
+            {scheduleLabel ? <span className="font-medium text-foreground">{scheduleLabel}</span> : null}
+            {readyByLabel ? <span>{readyByLabel}</span> : null}
           </div>
         </div>
       </Card>

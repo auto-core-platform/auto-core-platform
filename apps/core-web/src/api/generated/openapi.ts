@@ -13549,6 +13549,10 @@ export interface components {
             bay?: components["schemas"]["MechanicBayDto"] | null;
             sequence: number;
             scheduledDate?: string | null;
+            /** @description Order appointment start (ISO instant). No customer data. */
+            orderScheduledStartAt?: string | null;
+            /** @description Order promised completion / pickup time (ISO instant). */
+            orderScheduledEndAt?: string | null;
             partLines: components["schemas"]["MechanicPartLineDto"][];
             /** Format: date-time */
             updatedAt: string;

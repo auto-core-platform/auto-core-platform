@@ -117,6 +117,52 @@ test.describe('Mechanic queue card navigation', () => {
     }).toPass({ timeout: 5000 })
   })
 
+  test('queue card shows relative appointment time and ready-by time (AUT-1491)', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellCalls(page)
+    await page.clock.setFixedTime(new Date('2026-12-06T08:00:00.000Z'))
+    const card = (taskId: string, orderNumber: string, start: string | null, end: string | null) => ({
+      taskId,
+      taskTitle: `Aufgabe ${orderNumber}`,
+      taskStatus: 'NOT_STARTED',
+      orderId: `order-${orderNumber}`,
+      orderNumber,
+      reportedComplaint: null,
+      vehicle: { id: 'v1', make: 'VW', model: 'Golf VII', year: 2018, plate: 'W-12345AB' },
+      bay: null,
+      sequence: 1,
+      scheduledDate: '2026-12-06',
+      orderScheduledStartAt: start,
+      orderScheduledEndAt: end,
+      partLines: [],
+      updatedAt: '2026-12-06T07:00:00.000Z',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            card('t-1', 'WO-2026-0004', '2026-12-06T09:00:00.000Z', '2026-12-06T15:00:00.000Z'),
+            card('t-2', 'WO-2026-0005', null, null),
+          ],
+        }),
+      }),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
+
+    const first = page.getByRole('link', { name: /WO-2026-0004/ })
+    await expect(first.getByText('Heute 10:00')).toBeVisible()
+    await expect(first.getByText('Fertig bis 16:00')).toBeVisible()
+    await expect(page.getByText(/Geplant:/)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /WO-2026-0005/ }).getByText('Heute', { exact: true })).toBeVisible()
+    await testInfo.attach('mechanic-queue-relative-time-de-768', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
   test('Gehen with running task time: queue shows no running task afterwards (AUT-1478)', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellCalls(page)

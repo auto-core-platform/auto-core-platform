@@ -243,7 +243,17 @@
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
-      "scheduled": "Geplant: {{date}}",
+      "schedule": {
+        "todayAt": "Heute {{time}}",
+        "tomorrowAt": "Morgen {{time}}",
+        "today": "Heute",
+        "tomorrow": "Morgen",
+        "overdueYesterday": "Überfällig seit gestern",
+        "overdueSince": "Überfällig seit {{date}}",
+        "dateAt": "{{date}}, {{time}}",
+        "readyByTime": "Fertig bis {{time}}",
+        "readyByDateTime": "Fertig bis {{date}}, {{time}}"
+      },
       "scanLabel": "Etikett scannen"
     },
     "taskDetail": {
