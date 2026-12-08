@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useRequestPart } from '@/api/mechanic'
 import { getErrorMessage } from '@/lib/error-utils'
 import { EMPTY_PART_REQUEST_FORM } from '../constants'
-import { validatePartRequest } from '../part-request'
+import { validatePartRequest, type PartRequestFieldErrors } from '../part-request'
 import type { PartRequestForm } from '../types'
 
 export function useRequestPartForm(taskId: string) {
@@ -12,28 +12,35 @@ export function useRequestPartForm(taskId: string) {
   const requestPart = useRequestPart()
   const [requestPartOpen, setRequestPartOpen] = useState(false)
   const [partForm, setPartForm] = useState<PartRequestForm>(EMPTY_PART_REQUEST_FORM)
-  const [partFormError, setPartFormError] = useState('')
+  const [partFormErrors, setPartFormErrors] = useState<PartRequestFieldErrors>({})
 
   const openRequestPart = () => {
     setPartForm(EMPTY_PART_REQUEST_FORM)
-    setPartFormError('')
+    setPartFormErrors({})
     setRequestPartOpen(true)
   }
 
+  const updatePartForm = (updates: Partial<PartRequestForm>) => {
+    setPartForm((previous) => ({ ...previous, ...updates }))
+    setPartFormErrors((previous) => {
+      const next = { ...previous }
+      if ('description' in updates) delete next.description
+      if ('qty' in updates) delete next.qty
+      return next
+    })
+  }
+
   const handleRequestPartSubmit = async () => {
-    const validationError = validatePartRequest(partForm)
-    if (validationError) {
-      setPartFormError(
-        t(`mechanic.taskDetail.partRequest.validation.${validationError}`),
-      )
+    const errors = validatePartRequest(partForm)
+    setPartFormErrors(errors)
+    if (Object.keys(errors).length > 0) {
       return
     }
-    setPartFormError('')
     try {
       await requestPart.mutateAsync({
         taskId,
         payload: {
-          itemNo: partForm.itemNo.trim(),
+          ...(partForm.itemNo.trim() ? { itemNo: partForm.itemNo.trim() } : {}),
           description: partForm.description.trim(),
           qty: parseFloat(partForm.qty),
         },
@@ -53,8 +60,8 @@ export function useRequestPartForm(taskId: string) {
     requestPartOpen,
     setRequestPartOpen,
     partForm,
-    setPartForm,
-    partFormError,
+    updatePartForm,
+    partFormErrors,
     openRequestPart,
     handleRequestPartSubmit,
   }
