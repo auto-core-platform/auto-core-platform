@@ -215,8 +215,8 @@ for (const viewport of [
         contentType: 'image/png',
       })
 
-      await page.getByRole('button', { name: T.onboarding.filterOpen }).click()
-      await expect(page.getByRole('button', { name: T.onboarding.filterOpen })).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
+      await expect(page.getByRole('checkbox', { name: T.onboarding.filterOpen })).toBeChecked()
       await expect(rowFor(page, 'Autohaus Neu')).toBeVisible()
       await expect(rowFor(page, 'Autohaus Teil')).toBeVisible()
       await expect(page.getByText('Autohaus Fertig')).toHaveCount(0)
@@ -300,7 +300,7 @@ for (const viewport of [
       await page.waitForLoadState('networkidle')
 
       await expect(rowFor(page, 'Autohaus Fertig')).toContainText('5/5')
-      await page.getByRole('button', { name: T.onboarding.filterOpen }).click()
+      await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
       await expect(page.getByText('Autohaus Fertig')).toHaveCount(0)
       await testInfo.attach(`platform-tenants-filter-setup-open-empty-de-${viewport.name}`, {
         body: await page.screenshot(),

@@ -78,7 +78,7 @@
       "progressLabel": "{{done}} of {{total}} steps done",
       "title": "Setup",
       "hintLabel": "Setup hint",
-      "hint": "A tenant is ready when an admin, legal entity, site, finance settings and first customer data exist.",
+      "hintText": "A tenant is ready when an admin, legal entity, site, finance settings and first customer data exist.",
       "done": "done",
       "open": "open",
       "next": "Next step: {{step}}",

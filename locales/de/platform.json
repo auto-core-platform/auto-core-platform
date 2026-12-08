@@ -78,7 +78,7 @@
       "progressLabel": "{{done}} von {{total}} Schritten erledigt",
       "title": "Einrichtung",
       "hintLabel": "Hinweis zur Einrichtung",
-      "hint": "Ein Mandant ist startklar, wenn Admin, Rechtsträger, Standort, Finanzeinstellungen und erste Kundendaten vorhanden sind.",
+      "hintText": "Ein Mandant ist startklar, wenn Admin, Rechtsträger, Standort, Finanzeinstellungen und erste Kundendaten vorhanden sind.",
       "done": "erledigt",
       "open": "offen",
       "next": "Nächster Schritt: {{step}}",

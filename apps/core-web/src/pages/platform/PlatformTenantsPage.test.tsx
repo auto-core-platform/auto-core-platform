@@ -110,7 +110,9 @@ describe('PlatformTenantsPage', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.onboarding.filterOpen }))
+    const filter = screen.getByRole('checkbox', { name: dePlatform.tenants.onboarding.filterOpen })
+    fireEvent.click(filter)
+    expect(filter).toBeChecked()
     expect(screen.getByText('North Branch')).toBeInTheDocument()
   })
 

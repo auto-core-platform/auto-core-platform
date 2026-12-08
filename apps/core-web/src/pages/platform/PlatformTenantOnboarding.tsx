@@ -2,7 +2,8 @@ import { Check, Circle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { PlatformTenant } from '@/api/platform-tenants'
-import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
 
 type Onboarding = PlatformTenant['onboarding']
@@ -35,7 +36,7 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
         <h3 id='tenant-onboarding-heading' className='text-sm font-medium'>
           {t('tenants.onboarding.title')} {onboarding.doneCount}/{onboarding.totalCount}
         </h3>
-        <InfoHint label={t('tenants.onboarding.hintLabel')}>{t('tenants.onboarding.hint')}</InfoHint>
+        <InfoHint label={t('tenants.onboarding.hintLabel')}>{t('tenants.onboarding.hintText')}</InfoHint>
       </div>
       <ul className='space-y-1'>
         {STEP_ORDER.map((step) => {
@@ -67,15 +68,11 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
 export function OnboardingOpenFilter({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   const { t } = useTranslation('platform')
   return (
-    <Button
-      type='button'
-      variant={active ? 'default' : 'outline'}
-      size='sm'
-      className='min-h-11'
-      aria-pressed={active}
-      onClick={onToggle}
-    >
-      {t('tenants.onboarding.filterOpen')}
-    </Button>
+    <div className='flex min-h-11 items-center gap-2'>
+      <Checkbox id='tenant-onboarding-open-filter' checked={active} onCheckedChange={onToggle} />
+      <Label htmlFor='tenant-onboarding-open-filter' className='cursor-pointer text-sm'>
+        {t('tenants.onboarding.filterOpen')}
+      </Label>
+    </div>
   )
 }
