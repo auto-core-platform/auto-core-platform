@@ -242,6 +242,18 @@ export function useImportBankStatement() {
   })
 }
 
+function confirmSelection(input: {
+  invoiceId?: string
+  amount?: string
+  allocations?: { invoiceId: string; amount: string }[]
+}) {
+  if (input.allocations) return { allocations: input.allocations }
+  if (input.amount && input.invoiceId) {
+    return { allocations: [{ invoiceId: input.invoiceId, amount: input.amount }] }
+  }
+  return { invoiceId: input.invoiceId }
+}
+
 export function useConfirmBankTransaction() {
   const queryClient = useQueryClient()
   const scopeDigest = useScopeContextDigest()
@@ -251,9 +263,11 @@ export function useConfirmBankTransaction() {
     mutationFn: async (input: {
       transactionId: string
       transactionVersion: number
-      invoiceId: string
+      invoiceId?: string
       /** Manual amount (EUR, 2 decimals); without it the API allocates the maximum possible amount. */
       amount?: string
+      /** Several invoices in one atomic request; takes precedence over invoiceId. */
+      allocations?: { invoiceId: string; amount: string }[]
     }) => {
       const response = await fetchWithAuth(
         `/api/bank-reconciliation/transactions/${input.transactionId}/confirm`,
@@ -262,9 +276,7 @@ export function useConfirmBankTransaction() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             transactionVersion: input.transactionVersion,
-            ...(input.amount
-              ? { allocations: [{ invoiceId: input.invoiceId, amount: input.amount }] }
-              : { invoiceId: input.invoiceId }),
+            ...confirmSelection(input),
             source: 'MANUAL',
           }),
         },

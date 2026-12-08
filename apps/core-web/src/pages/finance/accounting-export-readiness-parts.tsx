@@ -7,17 +7,19 @@ import type {
   AccountingExportReadinessResponse,
 } from '@/api/useAccountingExportReadiness'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
+import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatCurrency } from '@/lib/format'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { cn } from '@/lib/utils'
 
 const ALL_FILTER_VALUE = 'all'
 
-const FILTERABLE_REASON_CODES = (
+export const FILTERABLE_REASON_CODES = (
   [
     'LEGACY_DOCUMENT_UNSUPPORTED',
     'UNSUPPORTED_EXPORT_TAX_MODE',
@@ -30,7 +32,7 @@ const FILTERABLE_REASON_CODES = (
   ] as AccountingExportBlockerCode[]
 ).filter((code) => code !== 'INACTIVE_SITE_BLOCKED')
 
-const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
+export const DOCUMENT_KINDS: AccountingExportDocumentKind[] = ['INVOICE', 'CREDIT_NOTE', 'STOCK_ADJUSTMENT']
 
 type Period = { dateFrom: string; dateTo: string }
 
@@ -79,6 +81,7 @@ export function ReadinessFilters({
   legalEntities,
   legalEntityId,
   period,
+  fiscalYearStartMonth,
   reason,
   documentKind,
   onEntityChange,
@@ -89,6 +92,7 @@ export function ReadinessFilters({
   legalEntities: Array<{ id: string; name: string }>
   legalEntityId: string
   period: Period
+  fiscalYearStartMonth?: number
   reason: AccountingExportBlockerCode | ''
   documentKind: AccountingExportDocumentKind | ''
   onEntityChange: (id: string) => void
@@ -99,49 +103,52 @@ export function ReadinessFilters({
   const { t } = useTranslation('finance')
 
   return (
-    <div className="grid gap-4 md:grid-cols-5 mb-6">
-      <div className="space-y-1.5">
-        <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
-        <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
-          <SelectTrigger id="readiness-entity">
-            <SelectValue placeholder={t('accountingExportReadiness.chooseLegalEntity')} />
-          </SelectTrigger>
-          <SelectContent>
-            {legalEntities.map((entity) => (
-              <SelectItem key={entity.id} value={entity.id}>
-                {entity.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <>
+      <PeriodQuickSelect period={period} fiscalYearStartMonth={fiscalYearStartMonth} onChange={onPeriodChange} />
+      <div className="grid gap-4 md:grid-cols-5 mb-6">
+        <div className="space-y-1.5">
+          <Label htmlFor="readiness-entity">{t('accountingExportReadiness.legalEntity')}</Label>
+          <Select value={legalEntityId} onValueChange={onEntityChange} disabled={legalEntities.length === 0}>
+            <SelectTrigger id="readiness-entity">
+              <SelectValue placeholder={t('accountingExportReadiness.chooseLegalEntity')} />
+            </SelectTrigger>
+            <SelectContent>
+              {legalEntities.map((entity) => (
+                <SelectItem key={entity.id} value={entity.id}>
+                  {entity.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="readiness-from">{t('accountingExportReadiness.from')}</Label>
+          <DateField id="readiness-from" value={period.dateFrom} onChange={(next) => onPeriodChange({ dateFrom: next })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
+          <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
+        </div>
+        <AllOptionSelect
+          id="readiness-reason"
+          label={t('accountingExportReadiness.reasonFilter')}
+          allLabel={t('accountingExportReadiness.allReasons')}
+          value={reason}
+          options={FILTERABLE_REASON_CODES}
+          optionLabel={(code) => t(`accountingExportReadiness.blockers.${code}`)}
+          onChange={onReasonChange}
+        />
+        <AllOptionSelect
+          id="readiness-kind"
+          label={t('accountingExportReadiness.documentType')}
+          allLabel={t('accountingExportReadiness.allTypes')}
+          value={documentKind}
+          options={DOCUMENT_KINDS}
+          optionLabel={(kind) => t(`accountingExportReadiness.documentKind.${kind}`)}
+          onChange={onDocumentKindChange}
+        />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="readiness-from">{t('accountingExportReadiness.from')}</Label>
-        <DateField id="readiness-from" value={period.dateFrom} onChange={(next) => onPeriodChange({ dateFrom: next })} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="readiness-to">{t('accountingExportReadiness.to')}</Label>
-        <DateField id="readiness-to" value={period.dateTo} onChange={(next) => onPeriodChange({ dateTo: next })} />
-      </div>
-      <AllOptionSelect
-        id="readiness-reason"
-        label={t('accountingExportReadiness.reasonFilter')}
-        allLabel={t('accountingExportReadiness.allReasons')}
-        value={reason}
-        options={FILTERABLE_REASON_CODES}
-        optionLabel={(code) => t(`accountingExportReadiness.blockers.${code}`)}
-        onChange={onReasonChange}
-      />
-      <AllOptionSelect
-        id="readiness-kind"
-        label={t('accountingExportReadiness.documentType')}
-        allLabel={t('accountingExportReadiness.allTypes')}
-        value={documentKind}
-        options={DOCUMENT_KINDS}
-        optionLabel={(kind) => t(`accountingExportReadiness.documentKind.${kind}`)}
-        onChange={onDocumentKindChange}
-      />
-    </div>
+    </>
   )
 }
 
@@ -246,6 +253,66 @@ export function ReasonChips({
   )
 }
 
+type ProfileGap = AccountingExportReadinessResponse['exportProfile']['gaps'][number]
+
+type ProfileGapField =
+  | 'advisor_number'
+  | 'client_number'
+  | 'account_length'
+  | 'default_debtor_account'
+  | 'firm_number'
+  | 'steuercode_vat20'
+  | 'steuercode_vat13'
+  | 'steuercode_vat10'
+  | 'format_version'
+  | 'chart'
+
+function ReadinessProfileNotice({ response }: { response: AccountingExportReadinessResponse }) {
+  const { t } = useTranslation('finance')
+  const { configured, canGenerate, gaps } = response.exportProfile
+  if (canGenerate && gaps.length === 0) return null
+
+  const gapLabel = (gap: ProfileGap) =>
+    gap.code === 'missingField'
+      ? t(`accountingExportReadiness.profileGaps.fields.${gap.field as ProfileGapField}`, {
+          defaultValue: gap.field ?? '',
+        })
+      : t(`accountingExportReadiness.profileGaps.${gap.code}`, { count: gap.count })
+
+  const inactive = gaps.some((gap) => gap.code === 'inactive')
+  const heading = !configured
+    ? t('accountingExportReadiness.exportProfileMissing')
+    : inactive
+      ? t('accountingExportReadiness.exportProfileDisabled')
+      : t('accountingExportReadiness.exportProfileIncomplete')
+
+  return (
+    <Alert className="mb-6">
+      <AlertDescription>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-medium">{heading}</p>
+            {gaps.length > 0 ? (
+              <ul className="mt-2 list-disc pl-5" data-testid="export-profile-gaps">
+                {gaps.map((gap) => (
+                  <li key={`${gap.code}-${gap.field ?? ''}`}>{gapLabel(gap)}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <Button variant="outline" className="min-h-11 shrink-0" asChild>
+            <Link
+              to={`${APP_ROUTE_PATHS.settings}/finance?subtab=accounting-export&legalEntityId=${response.legalEntityId}`}
+            >
+              {t('accountingExportReadiness.profileGaps.editProfile')}
+            </Link>
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 function ProfileCountryMismatchNotice() {
   const { t } = useTranslation('finance')
   return (
@@ -272,15 +339,7 @@ export function ReadinessNotices({ response }: { response: AccountingExportReadi
   return (
     <>
       {hasProfileMismatch ? <ProfileCountryMismatchNotice /> : null}
-      {response && !response.exportProfile.canGenerate && !hasProfileMismatch ? (
-        <Alert className="mb-6">
-          <AlertDescription>
-            {response.exportProfile.configured
-              ? t('accountingExportReadiness.exportProfileDisabled')
-              : t('accountingExportReadiness.exportProfileMissing')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {response && !hasProfileMismatch ? <ReadinessProfileNotice response={response} /> : null}
 
       {blockers.length > 0 ? (
         <Alert className="mb-6">
