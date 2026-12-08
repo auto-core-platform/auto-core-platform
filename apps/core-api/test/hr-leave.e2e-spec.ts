@@ -199,22 +199,26 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     });
 
     it('books leave over New Year in one step, split per calendar year', async () => {
+      // Two years past the other tests' booking year, so no test shares its range or balance.
+      const yearEnd = bookingYear + 1;
+      const nextYear = yearEnd + 1;
+      const parts = [
+        [yearEnd, `${yearEnd}-12-28`, `${yearEnd}-12-31`],
+        [nextYear, `${nextYear}-01-01`, `${nextYear}-01-08`],
+      ] as const;
       const res = await request(app.getHttpServer())
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-12-28',
-          endOn: '2027-01-08',
+          startOn: parts[0][1],
+          endOn: parts[1][2],
           note: 'New Year trip',
         })
         .expect(201);
-      expect(res.body.startOn).toBe('2026-12-28');
-      expect(res.body.endOn).toBe('2026-12-31');
+      expect(res.body.startOn).toBe(parts[0][1]);
+      expect(res.body.endOn).toBe(parts[0][2]);
 
-      for (const [year, startOn, endOn] of [
-        [2026, '2026-12-28', '2026-12-31'],
-        [2027, '2027-01-01', '2027-01-08'],
-      ] as const) {
+      for (const [year, startOn, endOn] of parts) {
         const mine = await request(app.getHttpServer())
           .get(`/api/hr/me/leave?year=${year}`)
           .set('Authorization', `Bearer ${techAuthToken}`)

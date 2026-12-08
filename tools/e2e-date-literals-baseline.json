@@ -15,7 +15,7 @@
     "apps/core-api/test/dry-run.e2e-spec.ts": 2,
     "apps/core-api/test/global-filter.e2e-spec.ts": 3,
     "apps/core-api/test/hr-attendance.e2e-spec.ts": 7,
-    "apps/core-api/test/hr-leave.e2e-spec.ts": 25,
+    "apps/core-api/test/hr-leave.e2e-spec.ts": 23,
     "apps/core-api/test/hr-work-schedule.e2e-spec.ts": 21,
     "apps/core-api/test/import-background-worker.e2e-spec.ts": 5,
     "apps/core-api/test/import-job-row-purge-scheduler.e2e-spec.ts": 2,
