@@ -162,7 +162,6 @@
   "stockByLocation": {
     "title": "Bestand je Lagerplatz",
     "columns": {
-      "location": "Lagerplatz",
       "onHand": "Menge",
       "reserved": "Reserviert",
       "lastMovement": "Letzte Bewegung"

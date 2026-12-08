@@ -162,7 +162,6 @@
   "stockByLocation": {
     "title": "Stock by bin",
     "columns": {
-      "location": "Bin",
       "onHand": "Quantity",
       "reserved": "Reserved",
       "lastMovement": "Last movement"
