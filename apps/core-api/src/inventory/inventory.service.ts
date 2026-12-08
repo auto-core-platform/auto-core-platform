@@ -66,6 +66,8 @@ function buildCatalogItemInclude(tenantId: string, siteId: string) {
   } satisfies Prisma.CatalogItemInclude;
 }
 
+const MAX_SUPERSESSION_HOPS = 10;
+
 export interface AvailabilityCheckResult {
   sku: string;
   name: string;
@@ -418,7 +420,50 @@ export class InventoryService {
     if (!item) {
       throw new NotFoundException(`Catalog item ${id} not found`);
     }
-    return transformInventoryDetailItem(item, this.atpService, context.siteId);
+    const successor = item.superseded_by
+      ? await this.resolveAvailableSuccessor(item, context)
+      : null;
+    return transformInventoryDetailItem(
+      item,
+      this.atpService,
+      context.siteId,
+      successor,
+    );
+  }
+
+  /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */
+  private async resolveAvailableSuccessor(
+    start: CatalogItemWithStocksAndBrand,
+    context: InventoryContext,
+  ) {
+    const seen = new Set<string>([start.id]);
+    let current: CatalogItemWithStocksAndBrand = start;
+    while (current.superseded_by && seen.size <= MAX_SUPERSESSION_HOPS) {
+      const nextId: string = current.superseded_by.id;
+      if (seen.has(nextId)) return null;
+      seen.add(nextId);
+      const next: CatalogItemWithStocksAndBrand | null =
+        await this.prisma.catalogItem.findFirst({
+          where: { id: nextId, tenant_id: context.tenantId },
+          include: buildCatalogItemInclude(context.tenantId, context.siteId),
+        });
+      if (!next) return null;
+      current = next;
+    }
+    if (current.superseded_by) return null;
+    const totals = this.atpService.sumAtp(
+      filterAtpStocks(current.stocks, context.siteId).map(toAtpStockInput),
+      {
+        operation: 'inventory_availability',
+        tenantId: context.tenantId,
+        siteId: context.siteId,
+      },
+    );
+    return {
+      id: current.id,
+      sku: current.sku,
+      quantity_available: totals.quantityAvailable.toNumber(),
+    };
   }
 
   private async requireCatalogItem(id: string, tenantId: string) {

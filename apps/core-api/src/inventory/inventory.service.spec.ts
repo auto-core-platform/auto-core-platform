@@ -388,6 +388,65 @@ describe('InventoryService', () => {
     });
   });
 
+  describe('findOne supersession (AUT-1472)', () => {
+    const stock = (qty: number) => ({
+      quantity_on_hand: new Prisma.Decimal(qty),
+      quantity_reserved: new Prisma.Decimal(0),
+      location: { name: 'A1', site_id: 'site-1', type: 'bin' },
+    });
+    const row = (id: string, sku: string, next: string | null, qty = 0) => ({
+      id,
+      sku,
+      name: sku,
+      brand: { name: 'VW' },
+      brand_id: 1,
+      retail_price: 10,
+      cost_price: 5,
+      defaultLocations: [],
+      stocks: qty ? [stock(qty)] : [],
+      superseded_by: next ? { id: next, sku: `sku-${next}` } : null,
+      revision: BigInt(1),
+    });
+
+    it('WHEN the item is superseded THEN detail names the direct successor and the available end of the chain with quantity, tenant-scoped', async () => {
+      const fm = mockPrismaService.catalogItem.findFirst;
+      fm.mockResolvedValueOnce(row('a', '06J-C', 'b'))
+        .mockResolvedValueOnce(row('b', '06J-Q', 'c'))
+        .mockResolvedValueOnce(row('c', '06J-B', null, 23));
+
+      const result = await service.findOne('a');
+
+      expect(result.superseded_by).toEqual({ id: 'b', sku: 'sku-b' });
+      expect(result.available_successor).toEqual({
+        id: 'c',
+        sku: '06J-B',
+        quantity_available: 23,
+      });
+      expect(fm).toHaveBeenCalledTimes(3);
+      for (const call of fm.mock.calls) {
+        expect(call[0].where.tenant_id).toBe('tenant-1');
+      }
+    });
+
+    it('WHEN the item is not superseded THEN no successor is returned and no extra query runs', async () => {
+      mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
+        row('a', 'X', null, 3),
+      );
+      const result = await service.findOne('a');
+      expect(result.superseded_by).toBeNull();
+      expect(result.available_successor).toBeNull();
+      expect(mockPrismaService.catalogItem.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('WHEN the chain is a cycle THEN it terminates without a successor', async () => {
+      mockPrismaService.catalogItem.findFirst
+        .mockResolvedValueOnce(row('a', 'A', 'b'))
+        .mockResolvedValueOnce(row('b', 'B', 'a'));
+      const result = await service.findOne('a');
+      expect(result.available_successor).toBeNull();
+    });
+  });
+
   describe('findAll', () => {
     it('should return paginated items with meta data', async () => {
       const mockItems = [
@@ -419,7 +478,7 @@ describe('InventoryService', () => {
           retail_price: 200,
           defaultLocations: [],
           stocks: [],
-          superseded_by: { id: '3' },
+          superseded_by: { id: '3', sku: 'SKU-3' },
           revision: BigInt(20),
         },
       ];
@@ -444,6 +503,7 @@ describe('InventoryService', () => {
             warehouse_location: 'Loc 1',
             revision: 10,
             default_location: null,
+            superseded_by: null,
           },
           {
             id: '2',
@@ -459,6 +519,7 @@ describe('InventoryService', () => {
             warehouse_location: 'N/A',
             revision: 20,
             default_location: null,
+            superseded_by: { id: '3', sku: 'SKU-3' },
           },
         ],
         meta: {

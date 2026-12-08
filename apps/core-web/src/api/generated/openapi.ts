@@ -8683,6 +8683,16 @@ export interface components {
             /** @description Latest supplier unit cost (net) */
             last_cost: number;
         };
+        InventorySuccessorRefDto: {
+            id: string;
+            sku: string;
+        };
+        InventoryAvailableSuccessorDto: {
+            id: string;
+            sku: string;
+            /** @description Available quantity at the active site */
+            quantity_available: number;
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             sku: string;
@@ -8699,6 +8709,10 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
+            /** @description End of the supersession chain with its available quantity */
+            available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
         };
         ReceiveInventoryStockDto: Record<string, never>;
         AdjustmentValuationResponseDto: {
@@ -8771,6 +8785,8 @@ export interface components {
             default_location?: string | null;
             /** Format: int64 */
             revision: number;
+            /** @description Direct successor (only set for superseded items) */
+            superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: Record<string, never>;
         AuditLogResponseDto: {
