@@ -207,7 +207,7 @@ describe('Bank Reconciliation Import (e2e)', () => {
           amount: '100.00',
           currency: 'EUR',
           cdtDbtInd: 'CRDT',
-          bookingDate: '2026-11-10',
+          bookingDate: new Date().toISOString().slice(0, 10),
           bankRef: 'REF-OFF-1',
         },
       ],
@@ -495,32 +495,134 @@ describe('Bank Reconciliation Import (e2e)', () => {
       });
   });
 
-  it('rejects non-XML and empty files with specific error codes', async () => {
-    await request(app.getHttpServer())
-      .patch('/api/finance/settings')
-      .set('Authorization', ownerHeaderA)
-      .send({ bank_reconciliation_enabled: true })
-      .expect(200);
+  describe('rejects unusable files with a specific error code', () => {
+    const creditEntry = {
+      amount: '50.00',
+      currency: 'EUR',
+      cdtDbtInd: 'CRDT' as const,
+      bookingDate: '2026-11-10',
+      bankRef: 'BANK-REF-CODE',
+    };
 
-    await request(app.getHttpServer())
-      .post('/api/bank-reconciliation/imports')
-      .set('Authorization', ownerHeaderA)
-      .attach(
-        'file',
-        Buffer.from('Datum;Betrag\nheute;50,00'),
-        'export.csv',
-      )
-      .expect(400)
-      .expect((res) =>
-        expect(res.body.code).toBe('BANK_STATEMENT_UNSUPPORTED_FORMAT'),
-      );
+    async function enableReconciliation() {
+      await request(app.getHttpServer())
+        .patch('/api/finance/settings')
+        .set('Authorization', ownerHeaderA)
+        .send({ bank_reconciliation_enabled: true })
+        .expect(200);
+    }
 
-    await request(app.getHttpServer())
-      .post('/api/bank-reconciliation/imports')
-      .set('Authorization', ownerHeaderA)
-      .attach('file', Buffer.alloc(0), 'empty.xml')
-      .expect(400)
-      .expect((res) => expect(res.body.code).toBe('BANK_STATEMENT_EMPTY'));
+    async function expectImportCode(
+      file: Buffer,
+      name: string,
+      code: string,
+    ): Promise<void> {
+      await enableReconciliation();
+      await request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach('file', file, name)
+        .expect(400)
+        .expect((res) => expect(res.body.code).toBe(code));
+    }
+
+    it.each([
+      ['a CSV export', Buffer.from('Datum;Betrag\nheute;50,00'), 'export.csv'],
+      ['a different XML format', Buffer.from('<foo><bar/></foo>'), 'x.xml'],
+    ])('BANK_STATEMENT_UNSUPPORTED_FORMAT for %s', (_label, file, name) =>
+      expectImportCode(file, name, 'BANK_STATEMENT_UNSUPPORTED_FORMAT'),
+    );
+
+    it.each([
+      ['an empty file', Buffer.alloc(0)],
+      ['a comment-only XML file', Buffer.from('<!-- nothing -->')],
+    ])('BANK_STATEMENT_EMPTY for %s', (_label, file) =>
+      expectImportCode(file, 'empty.xml', 'BANK_STATEMENT_EMPTY'),
+    );
+
+    it('BANK_STATEMENT_INVALID_ENTRY for a camt.053 credit entry without reference', async () => {
+      const xml = buildCamt053Fixture({
+        receivingIban: receivingIbanA,
+        statementId: 'STMT-NO-REF',
+        entries: [creditEntry],
+      })
+        .toString('utf8')
+        .replace(/<AcctSvcrRef>.*<\/AcctSvcrRef>/, '');
+      await enableReconciliation();
+      await request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', ownerHeaderA)
+        .attach('file', Buffer.from(xml, 'utf8'), 'no-ref.xml')
+        .expect(400)
+        .expect((res) => {
+          expect(res.body.code).toBe('BANK_STATEMENT_INVALID_ENTRY');
+          expect(res.body.entry).toBe('1');
+        });
+    });
+
+    describe('BANK_STATEMENT_ACCOUNT_AMBIGUOUS', () => {
+      const secondIban = 'AT022050302101023600';
+      let secondEntityId: string;
+
+      async function createSecondEntity(iban: string) {
+        await runWithTenantContext(tenantAId, async () => {
+          const created = await prismaA.legalEntity.create({
+            data: {
+              tenant_id: tenantAId,
+              name: 'Second Entity GmbH',
+              country_iso: 'AT',
+              is_active: true,
+              address_street: 'Ringstraße 1',
+              address_zip: '1010',
+              address_city: 'Wien',
+              tax_number: 'ATU12345678',
+              payment_terms_days: 14,
+              payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+              iban,
+            },
+          });
+          secondEntityId = created.id;
+        });
+      }
+
+      afterEach(async () => {
+        await runWithTenantContext(tenantAId, async () => {
+          await prismaA.legalEntity.delete({ where: { id: secondEntityId } });
+        });
+      });
+
+      it('when the IBAN matches several active legal entities', async () => {
+        await createSecondEntity(receivingIbanA);
+        await expectImportCode(
+          buildCamt053Fixture({
+            receivingIban: receivingIbanA,
+            statementId: 'STMT-SHARED',
+            entries: [creditEntry],
+          }),
+          'shared.xml',
+          'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+        );
+      });
+
+      it('when one file spans several accounts', async () => {
+        await createSecondEntity(secondIban);
+        const stmtOf = (iban: string, id: string) =>
+          buildCamt053Fixture({
+            receivingIban: iban,
+            statementId: id,
+            entries: [creditEntry],
+          })
+            .toString('utf8')
+            .match(/<Stmt>[\s\S]*<\/Stmt>/)![0];
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>${stmtOf(receivingIbanA, 'S1')}${stmtOf(secondIban, 'S2')}</BkToCstmrStmt></Document>`;
+        await expectImportCode(
+          Buffer.from(xml, 'utf8'),
+          'multi.xml',
+          'BANK_STATEMENT_ACCOUNT_AMBIGUOUS',
+        );
+      });
+    });
   });
 
   it('fails import when BANK_RECONCILIATION_IBAN_HMAC_SECRET is unset', async () => {

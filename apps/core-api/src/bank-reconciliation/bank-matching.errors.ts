@@ -55,3 +55,21 @@ export function bankStatementAmbiguousAccount(): BadRequestException {
       'The bank statement does not match exactly one account and legal entity. Upload one file per account.',
   });
 }
+
+export function bankStatementInvalidEntry(
+  entry: number | null,
+): BadRequestException {
+  if (entry === null) {
+    return new BadRequestException({
+      code: 'BANK_STATEMENT_ACCOUNT_MISSING',
+      message:
+        'A statement in the file has no account IBAN. Export the statement again from online banking.',
+    });
+  }
+  return new BadRequestException({
+    code: 'BANK_STATEMENT_INVALID_ENTRY',
+    message:
+      'An entry in the bank statement is incomplete (reference, date or amount). Check the file with your bank.',
+    entry: String(entry),
+  });
+}

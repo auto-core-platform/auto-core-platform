@@ -1123,6 +1123,8 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     ['BANK_STATEMENT_UNKNOWN_ACCOUNT', 'foreign.xml'],
     ['BANK_STATEMENT_UNSUPPORTED_FORMAT', 'export.csv'],
     ['BANK_STATEMENT_EMPTY', 'empty.xml'],
+    ['BANK_STATEMENT_ACCOUNT_AMBIGUOUS', 'multi.xml'],
+    ['BANK_STATEMENT_ACCOUNT_MISSING', 'no-iban.xml'],
   ] as const
 
   beforeEach(() => {
@@ -1130,7 +1132,28 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     mockFetchWithAuth.mockReset()
   })
 
-  afterEach(() => cleanup())
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('shows the entry number for BANK_STATEMENT_INVALID_ENTRY', async () => {
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/bank-reconciliation/imports' && init?.method === 'POST') {
+        return jsonResponse({ statusCode: 400, code: 'BANK_STATEMENT_INVALID_ENTRY', entry: '3' }, 400)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+    const errorSpy = vi.spyOn(toast, 'error')
+    renderPage()
+    const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
+    fireEvent.change(input, { target: { files: [new File(['x'], 'no-ref.xml')] } })
+    await waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith(
+        deErrors.codes.BANK_STATEMENT_INVALID_ENTRY.replace('{{entry}}', '3'),
+      ),
+    )
+  })
 
   it.each(CASES)('shows the specific message for %s', async (code, fileName) => {
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -1144,14 +1167,17 @@ describe('BankReconciliationPage upload errors (AUT-1323)', () => {
     const input = await screen.findByLabelText(deFinance.bankReconciliation.aria.uploadInput)
     fireEvent.change(input, { target: { files: [new File(['x'], fileName)] } })
 
-    await waitFor(() => expect(errorSpy).toHaveBeenCalled())
-    const [message, options] = errorSpy.mock.calls.at(-1) as [string, { action?: { label: string } } | undefined]
-    expect(message).toContain(deErrors.codes[code])
-    expect(message).not.toBe(deFinance.bankReconciliation.uploadFailed)
     if (code === 'BANK_STATEMENT_UNKNOWN_ACCOUNT') {
-      expect(options?.action?.label).toBe(deFinance.bankReconciliation.openLegalEntitySettings)
+      await waitFor(() =>
+        expect(errorSpy).toHaveBeenCalledWith(
+          expect.stringContaining(deErrors.codes[code]),
+          expect.objectContaining({
+            action: expect.objectContaining({ label: deFinance.bankReconciliation.openLegalEntitySettings }),
+          }),
+        ),
+      )
     } else {
-      expect(options).toBeUndefined()
+      await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes[code])))
     }
   })
 })

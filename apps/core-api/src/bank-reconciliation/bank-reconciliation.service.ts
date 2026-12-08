@@ -1,11 +1,13 @@
 import {
   BadRequestException,
+  Logger,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
   bankStatementAmbiguousAccount,
   bankStatementEmpty,
+  bankStatementInvalidEntry,
   bankStatementUnknownAccount,
   bankStatementUnsupportedFormat,
 } from './bank-matching.errors.js';
@@ -38,6 +40,8 @@ import {
   parseCamt053,
   type ParsedCamt053Entry,
   type ParsedCamt053Statement,
+  Camt053ContentError,
+  Camt053EmptyError,
 } from './camt053.parser.js';
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -132,6 +136,8 @@ const SETTLED_BANK_PAYMENTS = {
 
 @Injectable()
 export class BankReconciliationService {
+  private readonly logger = new Logger(BankReconciliationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
@@ -142,10 +148,13 @@ export class BankReconciliationService {
     try {
       return parseCamt053(buffer);
     } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw bankStatementUnsupportedFormat();
+      if (!(error instanceof BadRequestException)) throw error;
+      this.logger.warn(`camt.053 import rejected: ${error.message}`);
+      if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
+      if (error instanceof Camt053ContentError) {
+        throw bankStatementInvalidEntry(error.entry);
       }
-      throw error;
+      throw bankStatementUnsupportedFormat();
     }
   }
 

@@ -205,6 +205,8 @@
   "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
   "FISCAL_PATH_DISABLED": "Fiskalpfad ist deaktiviert.",
   "BANK_RECONCILIATION_CONFLICT": "Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.",
+  "BANK_STATEMENT_ACCOUNT_MISSING": "Ein Kontoauszug in der Datei hat keine IBAN. Bitte den Auszug erneut im Online-Banking exportieren.",
+  "BANK_STATEMENT_INVALID_ENTRY": "Buchung {{entry}} im Kontoauszug ist unvollständig (Referenz, Datum oder Betrag). Bitte die Datei bei der Bank prüfen.",
   "BANK_STATEMENT_EMPTY": "Die Datei ist leer. Bitte den Kontoauszug im Format camt.053 (XML) erneut exportieren.",
   "BANK_STATEMENT_UNSUPPORTED_FORMAT": "Die Datei ist kein gültiger Kontoauszug. Bitte im Format camt.053 (XML) exportieren, nicht als CSV oder PDF.",
   "BANK_STATEMENT_UNKNOWN_ACCOUNT": "Das Konto dieses Kontoauszugs ist keinem Rechtsträger zugeordnet. Bitte die IBAN in den Rechtsträger-Einstellungen hinterlegen.",

@@ -33,10 +33,10 @@ import {
 } from '@/features/interaction/undo-eligible-entry-store'
 import { useBankManualMatch, type ConfirmTarget } from './useBankManualMatch'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
-const LEGAL_ENTITY_SETTINGS_PATH = '/settings/legal-entities'
 const UNDO_TOAST_DURATION_MS = 6000
 
 function parseStatusFilter(raw: string | null): BankTransactionStatus {
@@ -431,7 +431,7 @@ function useBankReconciliationMutations(params: {
           toast.error(message, {
             action: {
               label: t('bankReconciliation.openLegalEntitySettings'),
-              onClick: () => navigate(LEGAL_ENTITY_SETTINGS_PATH),
+              onClick: () => navigate(APP_ROUTE_PATHS.settingsSection.replace(':section', 'legal-entities')),
             },
           })
         } else {
