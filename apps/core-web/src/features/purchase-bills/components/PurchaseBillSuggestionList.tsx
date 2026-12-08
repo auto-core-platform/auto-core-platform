@@ -39,31 +39,31 @@ function PartsGroup({
   if (items.length === 0) return null
   return (
     <CommandGroup heading={heading}>
-              {items.map((item) => (
-                <CommandItem
-                  className="max-sm:min-h-11"
-                  key={item.id}
-                  onSelect={() => {
-                    form.stagePart(item)
-                    onStaged()
-                  }}
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium">{item.sku}</div>
-                      <div className="truncate text-xs text-muted-foreground">{item.name}</div>
-                    </div>
-                    <div className="shrink-0 text-right text-xs text-muted-foreground">
-                      <div>
-                        {purchaseCostOf(item) > 0
-                          ? t('purchaseBills.form.suggestionCost', { amount: formatCurrency(purchaseCostOf(item)) })
-                          : t('purchaseBills.form.suggestionCostUnknown')}
-                      </div>
-                      <div>{t('shared.stock', { count: item.quantity_available })}</div>
-                    </div>
-                  </div>
-                </CommandItem>
-              ))}
+      {items.map((item) => (
+        <CommandItem
+          className="max-sm:min-h-11"
+          key={item.id}
+          onSelect={() => {
+            form.stagePart(item)
+            onStaged()
+          }}
+        >
+          <div className="flex w-full items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-medium">{item.sku}</div>
+              <div className="truncate text-xs text-muted-foreground">{item.name}</div>
+            </div>
+            <div className="shrink-0 text-right text-xs text-muted-foreground">
+              <div>
+                {purchaseCostOf(item) > 0
+                  ? t('purchaseBills.form.suggestionCost', { amount: formatCurrency(purchaseCostOf(item)) })
+                  : t('purchaseBills.form.suggestionCostUnknown')}
+              </div>
+              <div>{t('shared.stock', { count: item.quantity_available })}</div>
+            </div>
+          </div>
+        </CommandItem>
+      ))}
     </CommandGroup>
   )
 }

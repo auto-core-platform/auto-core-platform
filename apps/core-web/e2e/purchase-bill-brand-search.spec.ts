@@ -67,10 +67,13 @@ test.describe('Purchase bill article search by brand (AUT-1528)', () => {
   })
 
   test('no hit: empty state offers the free line', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
     await openDraft(page, 'vendor-empty-1528', [], [])
     await page.getByPlaceholder(DE_FINANCE.purchaseBills.form.searchPartsPlaceholder).fill('Nirgends')
     await expect(page.getByText(DE_FINANCE.purchaseBills.form.noMatchingItems)).toBeVisible()
     await expect(page.getByText('„Nirgends“ als freie Position hinzufügen (Enter)')).toBeVisible()
     await shot(page, testInfo, 'brand-search-empty-free-line-de-1280')
+    expect(errors.failedResponses).toEqual([])
+    expect(errors.consoleErrors).toEqual([])
   })
 })
