@@ -8,15 +8,17 @@ describe('parseInitialStock', () => {
   })
 
   it('returns bin and numeric quantity when both are given', () => {
-    expect(parseInitialStock({ locationId: 'bin-1', quantity: '2' })).toEqual({ locationId: 'bin-1', quantity: 2 })
+    expect(parseInitialStock({ locationId: 'bin-1', quantity: '2' })).toEqual({
+      initial_stock: { locationId: 'bin-1', quantity: 2 },
+    })
   })
 
   it.each([
-    { locationId: 'bin-1', quantity: '' },
-    { locationId: '', quantity: '2' },
-    { locationId: 'bin-1', quantity: '0' },
-    { locationId: 'bin-1', quantity: '-1' },
-  ])('flags %o as incomplete', (draft) => {
-    expect(parseInitialStock(draft)).toBe('incomplete')
+    [{ locationId: 'bin-1', quantity: '' }, { quantity: true }],
+    [{ locationId: '', quantity: '2' }, { bin: true }],
+    [{ locationId: 'bin-1', quantity: '0' }, { quantity: true }],
+    [{ locationId: 'bin-1', quantity: '-1' }, { quantity: true }],
+  ])('marks the missing field for %o', (draft, errors) => {
+    expect(parseInitialStock(draft)).toEqual({ errors })
   })
 })

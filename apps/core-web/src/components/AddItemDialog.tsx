@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import { Button } from "@/components/ui/button"
 import {
@@ -23,6 +22,7 @@ import { useActionAccess } from "@/features/actions/use-action-access"
 import {
     EMPTY_INITIAL_STOCK,
     InitialStockFields,
+    type InitialStockErrors,
     parseInitialStock,
 } from "@/components/inventory/InitialStockFields"
 import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
@@ -47,6 +47,7 @@ export function AddItemDialog({
     const [initialStock, setInitialStock] = React.useState(EMPTY_INITIAL_STOCK)
     const canReceive = canReceiveInventoryStock(useActionAccess())
     const [values, setValues] = React.useState<Values>(EMPTY)
+    const [stockErrors, setStockErrors] = React.useState<InitialStockErrors>({})
     const [errors, setErrors] = React.useState<AddItemFieldErrors>({})
 
     React.useEffect(() => {
@@ -76,6 +77,7 @@ export function AddItemDialog({
             setErrors({})
             setSelectedBrandId(undefined)
             setInitialStock(EMPTY_INITIAL_STOCK)
+            setStockErrors({})
         }
     }
 
@@ -89,18 +91,15 @@ export function AddItemDialog({
             cost_price: read('cost_price'),
             retail_price: read('retail_price'),
         })
-        if (!result.input) {
+        const stock = canReceive ? parseInitialStock(initialStock) : null
+        const stockErrors = stock && 'errors' in stock ? stock.errors : {}
+        setStockErrors(stockErrors)
+        if (!result.input || Object.keys(stockErrors).length > 0) {
             setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
             setErrors(result.errors)
             return
         }
-        const stock = canReceive ? parseInitialStock(initialStock) : null
-        if (stock === 'incomplete') {
-            setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
-            toast.error(t('inventory:addItemDialog.initialStock.incomplete'))
-            return
-        }
-        onCreate({ ...result.input, brandId: selectedBrandId, ...(stock ? { initial_stock: stock } : {}) })
+        onCreate({ ...result.input, brandId: selectedBrandId, ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
         handleOpenChange(false)
     }
 
@@ -164,7 +163,7 @@ export function AddItemDialog({
                         {canReceive ? (
                             <div className="grid min-w-0 gap-2">
                                 <p className="text-sm font-medium">{t('inventory:addItemDialog.initialStock.heading')}</p>
-                                <InitialStockFields draft={initialStock} onChange={setInitialStock} />
+                                <InitialStockFields draft={initialStock} onChange={setInitialStock} errors={stockErrors} />
                             </div>
                         ) : null}
                     </div>

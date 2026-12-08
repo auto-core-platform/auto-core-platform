@@ -214,11 +214,7 @@
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
     "initialStock": {
-      "heading": "Opening stock (optional)",
-      "bin": "Bin",
-      "selectBin": "Select bin",
-      "quantity": "Quantity",
-      "incomplete": "Enter bin and quantity"
+      "heading": "Opening stock (optional)"
     },
     "open": "Open",
     "editAgain": "Edit again",

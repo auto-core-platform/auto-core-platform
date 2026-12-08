@@ -214,11 +214,7 @@
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
     "created": "Lagerartikel angelegt",
     "initialStock": {
-      "heading": "Anfangsbestand (optional)",
-      "bin": "Lagerplatz",
-      "selectBin": "Platz wählen",
-      "quantity": "Menge",
-      "incomplete": "Lagerplatz und Menge angeben"
+      "heading": "Anfangsbestand (optional)"
     },
     "open": "Öffnen",
     "editAgain": "Erneut bearbeiten",

@@ -9,11 +9,37 @@ import { createMockInventoryItem, createMockStorageLocation } from './utils/mock
  * Demo data only; every API response is mocked.
  */
 const copy = deInventory.addItemDialog
+const receive = deInventory.dialogs.receiveStock
 const BIN = createMockStorageLocation({ id: 'loc-bin-1', code: 'A-01', name: 'Regal A, Fach 01', type: 'bin' })
 
 type CreateRequest = { sku: string; initial_stock?: { locationId: string; quantity: number } }
 
-async function mockInventoryPage(page: Page, onCreate: (body: CreateRequest) => { status: number; json: unknown }) {
+const BIN_LABEL = `${BIN.code} — ${BIN.name}`
+
+/** Console, page and network problems of the flow; the test asserts the list stays empty. */
+function collectProblems(page: Page): string[] {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
+async function pickBin(page: Page, dialog: ReturnType<Page['getByRole']>) {
+  await dialog.getByRole('combobox', { name: receive.storageBin }).click()
+  await page.getByRole('option', { name: BIN_LABEL }).click()
+}
+
+async function mockInventoryPage(
+  page: Page,
+  onCreate: (body: CreateRequest) => { status: number; json: unknown },
+  listRows: ReturnType<typeof createMockInventoryItem>[] = [createMockInventoryItem({ sku: 'MOCK-SKU-001' })],
+) {
   await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'de'))
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
     route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 0 } } }),
@@ -25,7 +51,7 @@ async function mockInventoryPage(page: Page, onCreate: (body: CreateRequest) => 
     route.fulfill({ json: { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [BIN] }))
-  await mockCursorList(page, { path: '/api/inventory', rows: [createMockInventoryItem({ sku: 'MOCK-SKU-001' })] })
+  await mockCursorList(page, { path: '/api/inventory', rows: listRows })
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     const answer = onCreate(route.request().postDataJSON() as CreateRequest)
@@ -50,19 +76,26 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
     page,
   }, testInfo) => {
     const requests: CreateRequest[] = []
-    await mockInventoryPage(page, (body) => {
-      requests.push(body)
-      return { status: 201, json: { id: 'new-item-1' } }
-    })
+    const problems = collectProblems(page)
+    // The mocked list is read per request, so the refresh after the create returns the new row too.
+    const rows = [createMockInventoryItem({ sku: 'MOCK-SKU-001' })]
+    await mockInventoryPage(
+      page,
+      (body) => {
+        requests.push(body)
+        rows.push(createMockInventoryItem({ id: 'new-item-1', sku: body.sku, name: 'Bremsscheibe vorne' }))
+        return { status: 201, json: { id: 'new-item-1' } }
+      },
+      rows,
+    )
     await page.goto('/inventory')
     await page.locator('[data-table-row="true"]').first().waitFor()
 
     const dialog = await fillItem(page)
     await expect(dialog.getByText(copy.initialStock.heading)).toBeVisible()
-    await dialog.getByRole('combobox', { name: copy.initialStock.bin }).click()
-    await page.getByRole('option', { name: BIN.name }).click()
-    await dialog.getByLabel(copy.initialStock.quantity).fill('2')
-    await expect(dialog.getByLabel(copy.initialStock.quantity)).toHaveValue('2')
+    await pickBin(page, dialog)
+    await dialog.getByLabel(receive.quantity).fill('2')
+    await expect(dialog.getByLabel(receive.quantity)).toHaveValue('2')
     await testInfo.attach('aut-1464-initial-stock-dialog-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -75,6 +108,11 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
     const openAction = page.getByRole('button', { name: copy.open })
     await expect(openAction).toBeVisible()
     await expect(page.getByText(copy.created)).toBeVisible()
+    await expect(page.getByText('Bremsscheibe vorne')).toBeVisible()
+    // Let the toast finish its enter animation before the picture is taken.
+    await expect
+      .poll(() => page.locator('[data-sonner-toast]').first().evaluate((el) => Number(getComputedStyle(el).opacity)))
+      .toBe(1)
     const box = await openAction.boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut-1464-created-toast-open-de-375', {
@@ -82,6 +120,7 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
       contentType: 'image/png',
     })
 
+    expect(problems).toEqual([])
     await openAction.click()
     await expect(page).toHaveURL(/\/inventory\/new-item-1\/ledger\?sku=UIA-INV-0001/)
   })
@@ -98,10 +137,13 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
     await page.locator('[data-table-row="true"]').first().waitFor()
 
     const dialog = await fillItem(page)
-    await dialog.getByLabel(copy.initialStock.quantity).fill('2')
+    await dialog.getByLabel(receive.quantity).fill('2')
     await dialog.getByRole('button', { name: copy.submit }).click()
 
-    await expect(page.getByText(copy.initialStock.incomplete)).toBeVisible()
+    const alert = dialog.getByRole('alert')
+    await expect(alert).toHaveText(copy.errors.required)
+    await expect(dialog.getByRole('combobox', { name: receive.storageBin })).toBeVisible()
+    await alert.scrollIntoViewIfNeeded()
     expect(requests).toHaveLength(0)
     await testInfo.attach('aut-1464-initial-stock-incomplete-de-375', {
       body: await page.screenshot(),
@@ -117,9 +159,8 @@ test.describe('Inventory create with opening stock (AUT-1464)', () => {
     await page.locator('[data-table-row="true"]').first().waitFor()
 
     const dialog = await fillItem(page)
-    await dialog.getByRole('combobox', { name: copy.initialStock.bin }).click()
-    await page.getByRole('option', { name: BIN.name }).click()
-    await dialog.getByLabel(copy.initialStock.quantity).fill('2')
+    await pickBin(page, dialog)
+    await dialog.getByLabel(receive.quantity).fill('2')
     await dialog.getByRole('button', { name: copy.submit }).click()
 
     await expect(page.getByRole('button', { name: copy.open })).toHaveCount(0)

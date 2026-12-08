@@ -9,7 +9,10 @@ import {
 } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { PermissionResolver, legacyAccessOfRole } from '../src/permissions/permission-resolver.js';
+import {
+  PermissionResolver,
+  legacyAccessOfRole,
+} from '../src/permissions/permission-resolver.js';
 import {
   cleanupTestTenantGraph,
   createTestAuthToken,
@@ -123,7 +126,9 @@ describe('Inventory item mutations (e2e)', () => {
           locationName: 'Demo bin A1',
           available: '0',
         });
-        expect(JSON.stringify(res.body)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+        expect(JSON.stringify(res.body)).not.toMatch(
+          /[0-9a-f]{8}-[0-9a-f]{4}-/,
+        );
       });
   });
 
@@ -133,21 +138,168 @@ describe('Inventory item mutations (e2e)', () => {
     { role: 'SALES', status: 403 },
     { role: 'ADMIN', status: 200 },
     { role: 'OWNER', status: 200 },
-  ])('answers PATCH /inventory/:id with $status for role $role', async ({ role, status }) => {
-    await runWithTenantContext(tenantId, async () => {
-      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+  ])(
+    'answers PATCH /inventory/:id with $status for role $role',
+    async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch(`/api/inventory/${catalogItemId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          sku: 'DEMO-PART-001',
+          name: 'Demo filter',
+          cost_price: 4.5,
+          retail_price: 10.99,
+        })
+        .expect(status);
+
+      if (status === 200)
+        expect(Number(response.body.retail_price)).toBe(10.99);
+      const stored = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).catalogItem.findFirst({ where: { id: catalogItemId } });
+      expect(Number(stored?.retail_price)).toBe(status === 200 ? 10.99 : 9.99);
+    },
+  );
+
+  // AUT-1464: "+ Artikel" books opening stock with the create; the role gate and the all-or-nothing rule are HTTP-level.
+  describe('POST /inventory with initial_stock (AUT-1464)', () => {
+    const SKU = 'UIA-INV-0001';
+    const body = (locationId: string) => ({
+      sku: SKU,
+      name: 'Bremsscheibe vorne',
+      cost_price: 42,
+      retail_price: 89,
+      initial_stock: { locationId, quantity: 2 },
     });
-    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+    const storedItems = () =>
+      createTenantAwarePrisma(prisma, tenantId).catalogItem.findMany({
+        where: { sku: SKU },
+      });
+    const ledgerRows = (itemId: string) =>
+      createTenantAwarePrisma(prisma, tenantId).inventoryTransaction.findMany({
+        where: { item_id: itemId },
+      });
 
-    const response = await request(app.getHttpServer())
-      .patch(`/api/inventory/${catalogItemId}`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ sku: 'DEMO-PART-001', name: 'Demo filter', cost_price: 4.5, retail_price: 10.99 })
-      .expect(status);
+    it.each<{ role: TenantMemberRole; status: number }>([
+      { role: 'TECH', status: 403 },
+      { role: 'SALES', status: 403 },
+      { role: 'ADMIN', status: 201 },
+      { role: 'OWNER', status: 201 },
+    ])('answers $status for role $role', async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
 
-    if (status === 200) expect(Number(response.body.retail_price)).toBe(10.99);
-    const stored = await createTenantAwarePrisma(prisma, tenantId).catalogItem.findFirst({ where: { id: catalogItemId } });
-    expect(Number(stored?.retail_price)).toBe(status === 200 ? 10.99 : 9.99);
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body(binLocationId))
+        .expect(status);
+
+      const items = await storedItems();
+      if (status === 403) {
+        expect(items).toHaveLength(0);
+        const rows = await createTenantAwarePrisma(
+          prisma,
+          tenantId,
+        ).inventoryTransaction.findMany({
+          where: { location_id: binLocationId },
+        });
+        expect(rows).toHaveLength(0);
+      } else {
+        expect(items).toHaveLength(1);
+      }
+    });
+
+    it('books the opening receipt with the tenant and the bin site in the same request', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send(body(binLocationId))
+        .expect(201);
+
+      const rows = await ledgerRows(response.body.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        tenant_id: tenantId,
+        site_id: siteId,
+        location_id: binLocationId,
+        type: TransactionType.PURCHASE_RECEIPT,
+        reference_id: 'manual-receipt',
+      });
+      expect(Number(rows[0]?.quantity)).toBe(2);
+    });
+
+    it('keeps no item when the bin belongs to a site the user cannot access', async () => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const mainSite = await tenantPrisma.site.findFirstOrThrow({
+        where: { id: siteId },
+      });
+      const otherSite = await tenantPrisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: 'OTHER-SITE',
+          name: 'Other site',
+          is_active: true,
+        },
+      });
+      const foreignBin = await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'BIN-OTHER-01',
+          name: 'Other bin',
+          type: LocationType.bin,
+          site_id: otherSite.id,
+        },
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send(body(foreignBin.id))
+        .expect(400);
+
+      expect(await storedItems()).toHaveLength(0);
+    });
+
+    it('keeps no item when the location cannot hold stock', async () => {
+      const warehouse = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).storageLocation.findFirstOrThrow({
+        where: { type: LocationType.warehouse },
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send(body(warehouse.id))
+        .expect(400);
+
+      expect(await storedItems()).toHaveLength(0);
+    });
   });
 
   it('forbids TECH users from receiving stock', async () => {
@@ -240,7 +392,12 @@ describe('Inventory item mutations (e2e)', () => {
     it('Scenario 2: falls back to same-legal-entity PURCHASE_RECEIPT.cost_basis with value_source LAST_EK when no average exists', async () => {
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const vendor = await tenantPrisma.vendor.create({
-        data: { tenant_id: tenantId, name: 'V1', email: 'v1@example.invalid', account_number: 'V1-ACC' },
+        data: {
+          tenant_id: tenantId,
+          name: 'V1',
+          email: 'v1@example.invalid',
+          account_number: 'V1-ACC',
+        },
       });
       await tenantPrisma.vendorArticle.create({
         data: {
@@ -288,7 +445,12 @@ describe('Inventory item mutations (e2e)', () => {
     it('Scenario 3: falls back to CatalogItem.cost_price with value_source LAST_EK when no average and no same-LE receipt exist', async () => {
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const vendor = await tenantPrisma.vendor.create({
-        data: { tenant_id: tenantId, name: 'V2', email: 'v2@example.invalid', account_number: 'V2-ACC' },
+        data: {
+          tenant_id: tenantId,
+          name: 'V2',
+          email: 'v2@example.invalid',
+          account_number: 'V2-ACC',
+        },
       });
       await tenantPrisma.vendorArticle.create({
         data: {
@@ -329,7 +491,12 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
       const vendor = await tenantPrisma.vendor.create({
-        data: { tenant_id: tenantId, name: 'V3', email: 'v3@example.invalid', account_number: 'V3-ACC' },
+        data: {
+          tenant_id: tenantId,
+          name: 'V3',
+          email: 'v3@example.invalid',
+          account_number: 'V3-ACC',
+        },
       });
       await tenantPrisma.vendorArticle.create({
         data: {
@@ -576,9 +743,10 @@ describe('Inventory item mutations (e2e)', () => {
       expect(Number(valuation.average_unit_cost)).toBe(4.5);
 
       // Anti-criterion 4: original row unchanged
-      const originalAfter = await tenantPrisma.inventoryTransaction.findFirstOrThrow({
-        where: { id: originalTx.id, tenant_id: tenantId },
-      });
+      const originalAfter =
+        await tenantPrisma.inventoryTransaction.findFirstOrThrow({
+          where: { id: originalTx.id, tenant_id: tenantId },
+        });
       expect(Number(originalAfter.quantity)).toBe(2);
       expect(Number(originalAfter.cost_basis)).toBe(4.5);
       expect(originalAfter.reason).toBe('FOUND');
@@ -634,7 +802,9 @@ describe('Inventory item mutations (e2e)', () => {
           },
         });
       expect(Number(valuationAfterOverrideReversal.valued_quantity)).toBe(4);
-      expect(Number(valuationAfterOverrideReversal.average_unit_cost)).toBe(4.5);
+      expect(Number(valuationAfterOverrideReversal.average_unit_cost)).toBe(
+        4.5,
+      );
     });
 
     it('Scenario 13 & Anti-criteria 2, 5: DB trigger rejects direct UPDATE/DELETE while clean-db purge flag allows cleanup', async () => {
