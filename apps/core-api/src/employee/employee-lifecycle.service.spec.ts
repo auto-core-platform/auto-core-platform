@@ -54,11 +54,12 @@ describe('EmployeeLifecycleService', () => {
   it('throws NotFoundException if employee does not exist', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue(null);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
-      response: { code: 'EMPLOYEE_NOT_FOUND' },
+    const error: unknown = await service
+      .remove('tenant-1', 'emp-1')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect((error as NotFoundException).getResponse()).toMatchObject({
+      code: 'EMPLOYEE_NOT_FOUND',
     });
   });
 
@@ -70,16 +71,16 @@ describe('EmployeeLifecycleService', () => {
     });
     mockPrisma.workshopOrder.count.mockResolvedValue(4);
 
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toMatchObject({
-      response: {
-        code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
-        employeeName: 'Lukas Hofer',
-        count: '4',
-      },
+    const error: unknown = await service
+      .remove('tenant-1', 'emp-1')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+      employeeName: 'Lukas Hofer',
+      count: '4',
+      isActive: 'true',
     });
-    await expect(service.remove('tenant-1', 'emp-1')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
   });
 
   it('soft-deletes active employee by setting is_active to false', async () => {

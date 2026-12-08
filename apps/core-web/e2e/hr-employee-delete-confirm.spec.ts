@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackFlowErrors } from './helpers/flow-errors'
 
 /**
  * AUT-1397: Mitarbeiter context menu — "Deaktivieren" (with undo) for active employees,
@@ -112,23 +113,49 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`employee-delete-failed-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('inactive employee with workshop orders: toast names the person and the count (AUT-1399)', async ({ page }, testInfo) => {
-      const calls: string[] = []
-      await mockEmployees(page, calls, true, {
-        code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
-        message: 'Cannot delete employee with 4 linked workshop orders',
-        employeeName: 'Ivo Inaktiv',
-        count: '4',
-      })
-      await new AutoCorePage(page, '').navigate('/hr/employees')
+    for (const [state, text] of [
+      ['inactive', 'Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.'],
+      ['active', 'Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.'],
+    ] as const) {
+      test(`${state} per server, workshop orders (AUT-1399): toast names the person and the count${state === 'active' ? ' and offers Deaktivieren' : ''}`, async ({ page }, testInfo) => {
+        const calls: string[] = []
+        const flowErrors = trackFlowErrors(page)
+        const pageErrors: string[] = []
+        page.on('pageerror', (error) => pageErrors.push(error.message))
+        await mockEmployees(page, calls, true, {
+          code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS',
+          message: 'Cannot delete employee with 4 linked workshop orders',
+          employeeName: 'Ivo Inaktiv',
+          count: '4',
+          isActive: state === 'active' ? 'true' : 'false',
+        })
+        await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await openRowMenu(page, 'Ivo Inaktiv')
-      await menuItem(page, 'Endgültig löschen').click()
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click()
-      await expect(
-        page.getByText('Ivo Inaktiv hat Werkstattaufträge (4) und kann nicht gelöscht werden.').first(),
-      ).toBeVisible()
-      await testInfo.attach(`employee-delete-blocked-orders-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
+        await openRowMenu(page, 'Ivo Inaktiv')
+        await menuItem(page, 'Endgültig löschen').click()
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Endgültig löschen' }).click()
+
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+        await expect(toast).toBeVisible()
+        await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+        const deactivate = toast.getByRole('button', { name: 'Deaktivieren' })
+        if (state === 'active') {
+          await expect(deactivate).toBeVisible()
+        } else {
+          await expect(deactivate).toHaveCount(0)
+        }
+        await testInfo.attach(`employee-delete-blocked-orders-${state}-${label}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        if (state === 'active') {
+          await deactivate.click()
+          await expect.poll(() => calls.some((c) => c.includes('PATCH /api/employees/e2') && c.includes('"isActive":false'))).toBe(true)
+        }
+        expect(flowErrors.consoleErrors).toEqual([])
+        expect(pageErrors).toEqual([])
+      })
+    }
   })
 }

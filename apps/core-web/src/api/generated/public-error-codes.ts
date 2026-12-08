@@ -620,7 +620,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   EMPLOYEE_HAS_HR_RECORDS: ["employeeName","count"],
   EMPLOYEE_HAS_LINKED_RECORDS: ["employeeName"],
   EMPLOYEE_HAS_WORK_RECORDS: ["employeeName","count"],
-  EMPLOYEE_HAS_WORKSHOP_ORDERS: ["employeeName","count"],
+  EMPLOYEE_HAS_WORKSHOP_ORDERS: ["employeeName","count","isActive"],
   HR_ATTENDANCE_INVALID_TRANSITION: ["employeeName","currentState","since"],
   IMPORT_APPLY_IN_PROGRESS: ["leaseExpiresAt"],
   IMPORT_JOB_NOT_UNDOABLE: ["reason"],

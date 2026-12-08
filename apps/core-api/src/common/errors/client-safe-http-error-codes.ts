@@ -729,7 +729,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
-  EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count'],
+  // isActive lets the client offer "deactivate instead" from the server's current state.
+  EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
   EMPLOYEE_HAS_WORK_RECORDS: ['employeeName', 'count'],
   EMPLOYEE_HAS_HR_RECORDS: ['employeeName', 'count'],
   EMPLOYEE_HAS_LINKED_RECORDS: ['employeeName'],

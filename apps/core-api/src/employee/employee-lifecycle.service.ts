@@ -26,12 +26,14 @@ function deleteConflict(
   message: string,
   employeeName: string,
   count?: number,
+  isActive?: boolean,
 ): ConflictException {
   return new ConflictException({
     code,
     message,
     employeeName,
     ...(count === undefined ? {} : { count: String(count) }),
+    ...(isActive === undefined ? {} : { isActive: String(isActive) }),
   });
 }
 
@@ -50,7 +52,12 @@ export class EmployeeLifecycleService {
       throw employeeNotFound(id);
     }
 
-    await this.assertNoWorkshopOrders(tenantId, id, existing.name);
+    await this.assertNoWorkshopOrders(
+      tenantId,
+      id,
+      existing.name,
+      existing.is_active,
+    );
 
     if (existing.is_active) {
       return this.softDelete(tenantId, id);
@@ -64,6 +71,7 @@ export class EmployeeLifecycleService {
     tenantId: string,
     id: string,
     name: string,
+    isActive: boolean,
   ): Promise<void> {
     const sites = await this.prisma.site.findMany({
       where: { tenant_id: tenantId },
@@ -82,6 +90,7 @@ export class EmployeeLifecycleService {
         `Cannot delete employee with ${linkedOrders} linked workshop orders`,
         name,
         linkedOrders,
+        isActive,
       );
     }
   }

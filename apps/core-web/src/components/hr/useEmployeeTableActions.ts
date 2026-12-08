@@ -9,7 +9,7 @@ import type {
   useUpdateEmployee,
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
-import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 
@@ -230,7 +230,7 @@ export function useEmployeeTableActions({
   )
 
   const handleDelete = React.useCallback(
-    async (id: string, isActive = false) => {
+    async (id: string) => {
       try {
         const result = await deleteMutation.mutateAsync(id)
         if (result.deleted) {
@@ -242,6 +242,8 @@ export function useEmployeeTableActions({
       } catch (error: unknown) {
         // 409 (AUT-1399): the domain code names the blocking records; an active employee can be deactivated instead.
         const blocked = getErrorStatus(error) === 409
+        // The server reports the current state, so a reactivated (stale-row) employee still gets the action.
+        const isActive = getErrorBody(error)?.isActive === 'true'
         const message = blocked
           ? getBlockedDeleteMessage(error)
           : getErrorMessage(error, hrT('employees.toast.deleteFailed'))
@@ -250,7 +252,7 @@ export function useEmployeeTableActions({
           blocked && isActive
             ? {
                 action: {
-                  label: hrT('employees.toast.deactivate'),
+                  label: hrT('employees.deactivate'),
                   onClick: () => void handleDeactivate(id),
                 },
               }

@@ -277,18 +277,18 @@ describe('useEmployeeTableActions hook', () => {
     )
   }
 
-  const workshopOrdersConflict = () =>
+  const workshopOrdersConflict = (isActive: 'true' | 'false') =>
     Object.assign(new Error('Conflict'), {
       status: 409,
-      data: { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', employeeName: 'Lukas Hofer', count: '4' },
+      data: { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', employeeName: 'Lukas Hofer', count: '4', isActive },
     })
 
   it('names the employee and the count when delete is blocked by workshop orders', async () => {
     const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
-    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict()))
+    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict('false')))
 
     await act(async () => {
-      await result.current.handleDelete('emp-1', false)
+      await result.current.handleDelete('emp-1')
     })
 
     expect(errorSpy).toHaveBeenCalledWith(
@@ -300,14 +300,14 @@ describe('useEmployeeTableActions hook', () => {
   it('offers Deaktivieren on the blocked-delete toast while the employee is still active', async () => {
     const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
     const updateMutateAsync = vi.fn().mockResolvedValue({})
-    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict()), updateMutateAsync)
+    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict('true')), updateMutateAsync)
 
     await act(async () => {
-      await result.current.handleDelete('emp-1', true)
+      await result.current.handleDelete('emp-1')
     })
 
     const options = errorSpy.mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } }
-    expect(options.action.label).toBe(deHr.employees.toast.deactivate)
+    expect(options.action.label).toBe(deHr.employees.deactivate)
     await act(async () => {
       options.action.onClick()
     })

@@ -629,7 +629,8 @@
       "public": true,
       "params": [
         "employeeName",
-        "count"
+        "count",
+        "isActive"
       ]
     },
     "EMPLOYEE_HAS_WORK_RECORDS": {
