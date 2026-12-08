@@ -32,6 +32,10 @@ type InventoryLedgerCardProps = {
   isLoading: boolean
   error: unknown
   highlightTransactionId?: string
+  hasNextPage?: boolean
+  isFetchingNextPage?: boolean
+  loadMoreFailed?: boolean
+  onLoadMore?: () => void
 }
 
 const HIGHLIGHT_CLASS = 'bg-accent/60 ring-1 ring-inset ring-primary'
@@ -111,6 +115,37 @@ function TransactionBadges({ transaction }: { transaction: InventoryTransaction 
         <Badge variant="outline">{t('ledger.reversedBadge')}</Badge>
       ) : null}
     </>
+  )
+}
+
+function InventoryLedgerLoadMore({
+  isFetching,
+  failed,
+  onLoadMore,
+}: {
+  isFetching: boolean
+  failed: boolean
+  onLoadMore: () => void
+}) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="flex flex-col items-center gap-2 border-t border-border px-4 py-3">
+      {failed ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('ledger.loadMoreFailed')}
+        </p>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-full sm:w-auto"
+        data-testid="inventory-ledger-load-more"
+        disabled={isFetching}
+        onClick={onLoadMore}
+      >
+        {isFetching ? t('ledger.loadingMore') : failed ? t('ledger.retryLoadMore') : t('ledger.loadMore')}
+      </Button>
+    </div>
   )
 }
 
@@ -298,6 +333,10 @@ export function InventoryLedgerCard({
   isLoading,
   error,
   highlightTransactionId,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  loadMoreFailed = false,
+  onLoadMore,
 }: InventoryLedgerCardProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const emDash = t('shared.emDash')
@@ -357,6 +396,9 @@ export function InventoryLedgerCard({
           highlightId={highlightTransactionId}
           onReverseClick={setReverseTargetId}
         />
+        {hasNextPage && !emptyOrStatusMessage && onLoadMore ? (
+          <InventoryLedgerLoadMore isFetching={isFetchingNextPage} failed={loadMoreFailed} onLoadMore={onLoadMore} />
+        ) : null}
       </CardContent>
 
       <AlertDialog open={Boolean(reverseTargetId)} onOpenChange={(next) => { if (!next) setReverseTargetId(null) }}>

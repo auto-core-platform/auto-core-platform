@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
@@ -984,7 +985,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ledgerItem) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ledgerItem.id}/history`), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transactions) }),
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(inventoryHistoryPage(transactions)) }),
     );
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -1065,7 +1066,7 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       await route.fulfill({ status: 404, json: { message: 'Item not found' } });
     });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/unknown-item/history'), (route) =>
-      route.fulfill({ status: 200, json: [] }),
+      route.fulfill({ status: 200, json: inventoryHistoryPage([]) }),
     );
     await page.goto('/inventory/unknown-item');
 

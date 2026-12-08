@@ -176,15 +176,13 @@ function useInventoryLedgerData(itemId: string) {
   const movementId = searchParams.get('movement') ?? undefined
   const { data: detailItem, isLoading: isDetailLoading, error: detailError } = useInventoryItem(itemId)
   const { data: fetchedListItem, isLoading: isListItemLoading } = useInventoryItemBySku(sku, itemId)
-  const { data: transactions, isLoading: isLedgerLoading, error: ledgerError } = useInventoryHistory(itemId, movementId)
+  const history = useInventoryHistory(itemId, movementId)
   return {
     movementId,
     detailItem,
     detailError,
     item: detailItem ?? fetchedListItem ?? null,
-    transactions,
-    isLedgerLoading,
-    ledgerError,
+    history,
     isItemLoading: isDetailLoading || isListItemLoading,
   }
 }
@@ -201,7 +199,7 @@ export default function InventoryLedgerPage() {
   const { receiveOpen, setReceiveOpen, receiveQuantity } = useReceiveDeepLink()
   const [adjustOpen, setAdjustOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
-  const { movementId, detailItem, detailError, item, transactions, isLedgerLoading, ledgerError, isItemLoading } =
+  const { movementId, detailItem, detailError, item, history, isItemLoading } =
     useInventoryLedgerData(itemId)
 
   if (!isItemLoading && getErrorStatus(detailError) === 404) {
@@ -247,9 +245,13 @@ export default function InventoryLedgerPage() {
             <InventoryLedgerCard
               itemId={itemId}
               canManage={canManage}
-              transactions={transactions}
-              isLoading={isLedgerLoading}
-              error={ledgerError}
+              transactions={history.data}
+              isLoading={history.isLoading}
+              error={history.error}
+              hasNextPage={history.hasNextPage}
+              isFetchingNextPage={history.isFetchingNextPage}
+              loadMoreFailed={history.isFetchNextPageError}
+              onLoadMore={() => void history.fetchNextPage()}
               highlightTransactionId={movementId}
             />
           </motion.div>

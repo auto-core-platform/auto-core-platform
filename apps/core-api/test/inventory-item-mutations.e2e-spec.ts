@@ -88,6 +88,20 @@ describe('Inventory item mutations (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  const readLedger = (query: Record<string, string> = {}, status = 200) =>
+    request(app.getHttpServer())
+      .get(`/api/inventory/${catalogItemId}/history`)
+      .query(query)
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .expect(status);
+
+  const adjustStock = (body: Record<string, unknown>, status = 204) =>
+    request(app.getHttpServer())
+      .post(`/api/inventory/${catalogItemId}/adjust`)
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .send({ locationId: binLocationId, ...body })
+      .expect(status);
+
   it('receives stock and exposes the ledger entry', async () => {
     await request(app.getHttpServer())
       .post(`/api/inventory/${catalogItemId}/receive`)
@@ -95,10 +109,7 @@ describe('Inventory item mutations (e2e)', () => {
       .send({ locationId: binLocationId, quantity: 3 })
       .expect(204);
 
-    const history = await request(app.getHttpServer())
-      .get(`/api/inventory/${catalogItemId}/history`)
-      .set('Authorization', `Bearer ${authTokenAdmin}`)
-      .expect(200);
+    const history = await readLedger();
 
     expect(history.body[0]).toMatchObject({
       type: 'PURCHASE_RECEIPT',
@@ -187,30 +198,11 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 3,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 3, reason: StockAdjustmentReason.FOUND });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: -2,
-          reason: StockAdjustmentReason.BREAKAGE,
-        })
-        .expect(204);
+      await adjustStock({ quantity: -2, reason: StockAdjustmentReason.BREAKAGE });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
       const minusRow = history.body.find(
         (tx: { quantity: string }) => tx.quantity === '-2',
@@ -263,20 +255,9 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.INVENTORY_COUNT });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
       expect(history.body[0]).toMatchObject({
         type: 'ADJUSTMENT',
@@ -300,20 +281,9 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.FOUND });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
       expect(history.body[0]).toMatchObject({
         type: 'ADJUSTMENT',
@@ -341,20 +311,9 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.FOUND });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
       expect(history.body[0]).toMatchObject({
         type: 'ADJUSTMENT',
@@ -370,25 +329,9 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT }, 400);
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: 'Free text reason',
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: 'Free text reason' }, 400);
 
       const count = await tenantPrisma.inventoryTransaction.count({
         where: { tenant_id: tenantId, item_id: catalogItemId },
@@ -403,22 +346,9 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.FOUND,
-          unitCost: 11.25,
-          overrideReason: 'Initial inventory valuation',
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, unitCost: 11.25, overrideReason: 'Initial inventory valuation' });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
       expect(history.body[0]).toMatchObject({
         type: 'ADJUSTMENT',
@@ -437,43 +367,16 @@ describe('Inventory item mutations (e2e)', () => {
       });
 
       try {
-        await request(app.getHttpServer())
-          .post(`/api/inventory/${catalogItemId}/adjust`)
-          .set('Authorization', `Bearer ${authTokenAdmin}`)
-          .send({
-            locationId: binLocationId,
-            quantity: 1,
-            reason: StockAdjustmentReason.INVENTORY_COUNT,
-            unitCost: 99.0,
-            overrideReason: 'Unauthorized override',
-          })
-          .expect(403);
+        await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 99.0, overrideReason: 'Unauthorized override' }, 403);
 
-        await request(app.getHttpServer())
-          .post(`/api/inventory/${catalogItemId}/adjust`)
-          .set('Authorization', `Bearer ${authTokenAdmin}`)
-          .send({
-            locationId: binLocationId,
-            quantity: 1,
-            reason: StockAdjustmentReason.INVENTORY_COUNT,
-          })
-          .expect(204);
+        await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT });
       } finally {
         spy.mockRestore();
       }
     });
 
     it('Scenario 8: returns 400 when overriding automatic value without overrideReason', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          unitCost: 9.99,
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 9.99 }, 400);
 
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const count = await tenantPrisma.inventoryTransaction.count({
@@ -483,26 +386,9 @@ describe('Inventory item mutations (e2e)', () => {
     });
 
     it('Scenario 9: requires note when reason is OTHER, optional for other reasons', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.OTHER,
-          note: '   ',
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.OTHER, note: '   ' }, 400);
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.SHRINKAGE,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.SHRINKAGE });
     });
 
     it('Scenario 10, 11 & Anti-criterion 4: reverses an adjustment once via Gegenbuchung, restoring stock and valuation without mutating original', async () => {
@@ -516,21 +402,9 @@ describe('Inventory item mutations (e2e)', () => {
         .send({ locationId: binLocationId, quantity: 4 })
         .expect(204);
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.FOUND,
-          note: 'Found on shelf B',
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, note: 'Found on shelf B' });
 
-      const historyBefore = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const historyBefore = await readLedger();
       const originalTx = historyBefore.body.find(
         (tx: { type: string }) => tx.type === 'ADJUSTMENT',
       );
@@ -588,17 +462,7 @@ describe('Inventory item mutations (e2e)', () => {
 
       // Reversing an override whose unit cost differs from the prior average
       // also restores both average_unit_cost and valued_quantity (4 @ 4.5 -> +2 @ 10.5 -> 6 @ 6.5 -> reverse -> 4 @ 4.5).
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          unitCost: 10.5,
-          overrideReason: 'Special batch cost',
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 10.5, overrideReason: 'Special batch cost' });
 
       const valuationAfterOverride =
         await tenantPrisma.inventoryValuation.findFirstOrThrow({
@@ -611,10 +475,7 @@ describe('Inventory item mutations (e2e)', () => {
       expect(Number(valuationAfterOverride.valued_quantity)).toBe(6);
       expect(Number(valuationAfterOverride.average_unit_cost)).toBe(6.5);
 
-      const historyWithOverride = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const historyWithOverride = await readLedger();
       const overrideTx = historyWithOverride.body.find(
         (tx: { type: string; value_source: string | null }) =>
           tx.type === 'ADJUSTMENT' && tx.value_source === 'MANUAL',
@@ -638,15 +499,7 @@ describe('Inventory item mutations (e2e)', () => {
     });
 
     it('Scenario 13 & Anti-criteria 2, 5: DB trigger rejects direct UPDATE/DELETE while clean-db purge flag allows cleanup', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.FOUND });
 
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const txRow = await tenantPrisma.inventoryTransaction.findFirstOrThrow({

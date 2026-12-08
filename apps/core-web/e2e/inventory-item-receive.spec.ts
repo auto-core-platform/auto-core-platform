@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { DE_INVENTORY_TRANSACTION } from './helpers/de-enums'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -65,7 +66,7 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(historyBody),
+        body: JSON.stringify(inventoryHistoryPage(historyBody)),
       })
     })
 
@@ -196,7 +197,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(historyBody),
+        body: JSON.stringify(inventoryHistoryPage(historyBody)),
       })
     })
 

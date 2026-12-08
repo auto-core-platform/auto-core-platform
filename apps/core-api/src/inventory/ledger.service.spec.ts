@@ -718,69 +718,114 @@ describe('LedgerService', () => {
     });
   });
 
-  describe('getTransactionHistory', () => {
-    it('should fetch transactions ordered by createdAt desc with tenant filter', async () => {
-      const mockRecords = [
-        {
-          id: 'tx-1',
-          quantity: new Prisma.Decimal('10'),
-          type: TransactionType.PURCHASE_RECEIPT,
-          reference_id: 'ref-1',
-          cost_basis: new Prisma.Decimal('12.5'),
-          createdAt: new Date(),
-          item: { sku: 'SKU-1', name: 'Item 1' },
-          location: { name: 'Bin A1' },
-        },
-      ];
-      mockPrisma.inventoryTransaction.findMany.mockResolvedValue(mockRecords);
+  describe('getTransactionHistoryPage', () => {
+    const makeRow = (index: number) => ({
+      id: `tx-${index}`,
+      seq: BigInt(100 - index),
+      quantity: new Prisma.Decimal('10'),
+      type: TransactionType.PURCHASE_RECEIPT,
+      reference_id: `ref-${index}`,
+      cost_basis: new Prisma.Decimal('12.5'),
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 100 - index)),
+      item: { sku: 'SKU-1', name: 'Item 1' },
+      location: { name: 'Bin A1' },
+    });
 
-      const result = await service.getTransactionHistory(ITEM_ID, LOCATION_ID);
+    it('limits in the database query with tenant and site scope and maps rows', async () => {
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue([makeRow(0)]);
+
+      const result = await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 20,
+      });
 
       expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenCalledWith({
         where: {
           tenant_id: TENANT_ID,
           site_id: SITE_ID,
           item_id: ITEM_ID,
-          location_id: LOCATION_ID,
         },
         select: expect.objectContaining({
           id: true,
-          quantity: true,
-          type: true,
-          reference_id: true,
-          cost_basis: true,
-          createdAt: true,
+          seq: true,
           item: { select: { sku: true, name: true } },
           location: { select: { name: true } },
         }),
         orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
+        take: 21,
       });
-      expect(result).toEqual([
-        expect.objectContaining({
-          id: 'tx-1',
-          quantity: mockRecords[0].quantity,
-          type: TransactionType.PURCHASE_RECEIPT,
-          reference_id: 'ref-1',
-          cost_basis: mockRecords[0].cost_basis,
-          extended_value: '125',
-        }),
+      expect(result.meta).toEqual({
+        nextCursor: null,
+        hasNextPage: false,
+        limit: 20,
+      });
+      expect(result.data).toEqual([
+        expect.objectContaining({ id: 'tx-0', extended_value: '125' }),
       ]);
     });
 
-    it('should fetch transactions without location filter if locationId is omitted', async () => {
+    it('returns a next cursor when more rows exist and continues after it', async () => {
+      const rows = Array.from({ length: 3 }, (_, i) => makeRow(i));
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue(rows);
+
+      const first = await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 2,
+      });
+
+      expect(first.data.map((tx) => tx.id)).toEqual(['tx-0', 'tx-1']);
+      expect(first.meta.hasNextPage).toBe(true);
+      expect(first.meta.nextCursor).toEqual(expect.any(String));
+
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue([rows[2]]);
+      await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 2,
+        cursor: first.meta.nextCursor!,
+      });
+
+      expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+            item_id: ITEM_ID,
+            OR: [
+              { createdAt: { lt: rows[1].createdAt } },
+              { createdAt: rows[1].createdAt, seq: { lt: rows[1].seq } },
+            ],
+          },
+          take: 3,
+        }),
+      );
+    });
+
+    it('rejects a malformed cursor', async () => {
+      await expect(
+        service.getTransactionHistoryPage(ITEM_ID, {
+          limit: 20,
+          cursor: 'not-a-cursor',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.inventoryTransaction.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findTransactionHistoryEntry', () => {
+    it('looks up one transaction of the item within tenant and site scope', async () => {
       mockPrisma.inventoryTransaction.findMany.mockResolvedValue([]);
 
-      await service.getTransactionHistory(ITEM_ID);
+      const result = await service.findTransactionHistoryEntry(ITEM_ID, 'tx-9');
 
-      expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenCalledWith({
-        where: {
-          tenant_id: TENANT_ID,
-          site_id: SITE_ID,
-          item_id: ITEM_ID,
-        },
-        select: expect.any(Object),
-        orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
-      });
+      expect(result).toBeNull();
+      expect(mockPrisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+            item_id: ITEM_ID,
+            id: 'tx-9',
+          },
+          take: 1,
+        }),
+      );
     });
   });
 
