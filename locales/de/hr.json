@@ -128,6 +128,7 @@
     "todayTimeline": "Heutiger Verlauf",
     "todayTimelineHint": "Ereignisse werden in der lokalen Zeit des Mandanten angezeigt.",
     "noEventsToday": "Heute wurden keine Anwesenheitsereignisse erfasst.",
+    "attendanceOf": "Verlauf – {{name}}",
     "teamAttendance": "Team-Anwesenheit",
     "teamAttendanceHint": "Wer ist da? Zeile wählen für Stempeln und Details.",
     "attendanceDay": "Anwesenheitstag",

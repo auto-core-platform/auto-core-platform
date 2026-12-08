@@ -793,5 +793,10 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "draftNumber": "No number"
+  },
+  "customerCredit": {
+    "label": "Customer credit",
+    "noteLabel": "Credit info",
+    "note": "Record the refund or offset outside ACP."
   }
 }
