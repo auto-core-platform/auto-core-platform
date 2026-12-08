@@ -23,7 +23,6 @@
     "notLinked": "Not linked",
     "yes": "Yes",
     "no": "No",
-    "minSuffix": "{{count}} min",
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
     "deletePermanently": "Delete permanently",
@@ -41,8 +40,8 @@
       "active": "Active",
       "sortOrder": "Sort Order",
       "hireDate": "Hire date",
-      "leaveMin": "Leave (min)",
-      "remainingMin": "Remaining (min)",
+      "leaveDays": "Leave (days)",
+      "remainingDays": "Remaining (days)",
       "login": "Login"
     },
     "createDialog": {
@@ -70,16 +69,15 @@
       "allowanceDaysPlaceholder": "e.g. 25",
       "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
       "saveAllowance": "Save allowance",
-      "carryover": "Carryover this year (min)",
+      "carryover": "Carryover this year (days)",
       "carryoverAria": "Carryover this year",
       "saveLeaveBalance": "Save leave balance"
     },
     "validation": {
       "nameRequired": "Employee name is required",
       "sortOrderNonNegative": "Sort order must be a non-negative integer",
-      "leaveMinutesNonNegative": "Leave minutes must be a non-negative integer",
       "leaveDaysNonNegative": "Leave days must be a non-negative number",
-      "carryoverNonNegative": "Carryover minutes must be a non-negative integer"
+      "carryoverNonNegative": "Carryover must be a non-negative number of days"
     },
     "toast": {
       "updated": "Employee updated",
@@ -247,7 +245,7 @@
     "cancelConfirmDescription": "Cancel this leave booking?",
     "columns": {
       "dateRange": "Date range",
-      "chargedMin": "Charged (min)",
+      "chargedDays": "Charged (days)",
       "status": "Status",
       "note": "Note"
     },
@@ -268,7 +266,7 @@
       "employee": "Employee",
       "start": "Start",
       "end": "End",
-      "chargedMin": "Charged (min)",
+      "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
       "employeeFallback": "Employee",
@@ -361,7 +359,7 @@
   },
   "leaveMinutes": {
     "min": "{{count}} min",
-    "approx_one": "≈ {{days}} day",
-    "approx_other": "≈ {{days}} days"
+    "days_one": "{{days}} day",
+    "days_other": "{{days}} days"
   }
 }

@@ -41,6 +41,15 @@ export function daysToMinutes(days: number, avgMinutesPerWorkday: number): numbe
   return Math.round(days * avgMinutesPerWorkday)
 }
 
+type ScheduleQueryLike = { isSuccess?: boolean; data?: { current: { days: WorkScheduleDayLike[] } | null } }
+
+/** Average workday of a loaded schedule; `whileLoading` (default 0 = unknown) until it is loaded, so no number is based on a guess. */
+export function scheduleAverageWorkdayMinutes(schedule: ScheduleQueryLike, whileLoading = 0): number {
+  if (!schedule.isSuccess) return whileLoading
+  const current = schedule.data?.current
+  return current ? averageExpectedMinutesPerWorkday(current.days) : FALLBACK_AVG_WORKDAY_MINUTES
+}
+
 /** Leave minutes as working days (one decimal), or null when the average workday is unknown. */
 export function approxLeaveDays(minutes: number, avgMinutesPerWorkday: number): number | null {
   if (avgMinutesPerWorkday <= 0) {

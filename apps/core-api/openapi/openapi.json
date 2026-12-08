@@ -51123,6 +51123,11 @@
           "remainingLeaveMinutes": {
             "type": "number"
           },
+          "averageWorkdayMinutes": {
+            "type": "number",
+            "description": "Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.",
+            "example": 480
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -51142,6 +51147,7 @@
           "carryoverMinutes",
           "leaveBalanceYear",
           "remainingLeaveMinutes",
+          "averageWorkdayMinutes",
           "createdAt",
           "updatedAt"
         ]

@@ -17,6 +17,7 @@ import {
   useTeamLeave,
 } from '@/api/hr'
 import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
+import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { TeamLeaveMonthGrid } from '@/components/hr/TeamLeaveMonthGrid'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -28,6 +29,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
+import { scheduleAverageWorkdayMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -88,6 +90,7 @@ export default function HrLeavePage() {
 
   const hrMeQuery = useHrMe()
   const meScheduleQuery = useEmployeeWorkSchedule(hrMeQuery.data?.employee.id ?? null)
+  const meAverageWorkdayMinutes = scheduleAverageWorkdayMinutes(meScheduleQuery)
   const timezone = hrMeQuery.data?.timezone ?? DEFAULT_TIMEZONE
   const access = useAccess()
   const isManager = canManageHr(access)
@@ -137,8 +140,10 @@ export default function HrLeavePage() {
       },
       {
         accessorKey: 'minutesCharged',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedMin')} />,
-        cell: ({ row }) => row.original.minutesCharged,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedDays')} />,
+        cell: ({ row }) => (
+          <LeaveMinutesSummary minutes={row.original.minutesCharged} avgMinutesPerWorkday={meAverageWorkdayMinutes} />
+        ),
       },
       {
         accessorKey: 'status',
@@ -151,7 +156,7 @@ export default function HrLeavePage() {
         cell: ({ row }) => row.original.note || i18n.t('common:placeholders.missing'),
       },
     ],
-    [t],
+    [meAverageWorkdayMinutes, t],
   )
 
   const selectedEmployee =

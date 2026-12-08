@@ -17,6 +17,7 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+  useEmployeeWorkSchedule: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
@@ -30,6 +31,7 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
+  useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -65,6 +67,10 @@ function setupMutations() {
   apiMocks.useCreateEmployeeLeave.mockReturnValue({
     mutateAsync: createEmployeeLeave,
     isPending: false,
+  })
+  apiMocks.useEmployeeWorkSchedule.mockReturnValue({
+    isSuccess: true,
+    data: { current: { days: [{ isWorking: true, startTime: '08:00', endTime: '16:20', breakMinutes: 0 }] } },
   })
 
   return { createLeave, createEmployeeLeave }
@@ -227,6 +233,26 @@ describe('LeaveBookingSheet', () => {
 
     expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
+  })
+
+  it('shows the charged leave of a booking in days with the minutes as tooltip', () => {
+    setupMutations()
+    session.role = 'SALES'
+    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
+
+    const details = screen.getByTestId('leave-booking-details')
+    expect(within(details).getByText(deHr.leave.bookingSheet.chargedDays)).toBeInTheDocument()
+    expect(within(details).getByText('10 Tage')).toHaveAttribute('title', '5000 Min.')
+    expect(details).not.toHaveTextContent(/5000(?! Min)/)
+  })
+
+  it('falls back to minutes while the work schedule of the booking is not loaded', () => {
+    setupMutations()
+    apiMocks.useEmployeeWorkSchedule.mockReturnValue({ isSuccess: false, data: undefined })
+    session.role = 'SALES'
+    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
+
+    expect(within(screen.getByTestId('leave-booking-details')).getByText('5000 Min.')).toBeInTheDocument()
   })
 
   it('cancels a booking of another employee through the registry action after the confirm', () => {

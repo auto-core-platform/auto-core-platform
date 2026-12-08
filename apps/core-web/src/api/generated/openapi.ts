@@ -15205,6 +15205,11 @@ export interface components {
             carryoverMinutes: number;
             leaveBalanceYear: number;
             remainingLeaveMinutes: number;
+            /**
+             * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
+             * @example 480
+             */
+            averageWorkdayMinutes: number;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

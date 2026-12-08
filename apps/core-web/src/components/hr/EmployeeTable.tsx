@@ -58,12 +58,12 @@ import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import {
   defaultFormState,
   type EmployeeFormState,
-  MIN_LEAVE_MINUTES,
+  leaveDaysInputValue,
   useEmployeeTableActions,
 } from '@/components/hr/useEmployeeTableActions'
 import {
-  averageExpectedMinutesPerWorkday,
-  FALLBACK_AVG_WORKDAY_MINUTES,
+  daysToMinutes,
+  scheduleAverageWorkdayMinutes,
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
@@ -113,8 +113,8 @@ function matchesEmployeeSearch(
     employee.motherLanguageCode ?? '',
     getLanguageLabel(employee.motherLanguageCode, t),
     employee.hiredOn ?? t('employees.notSet'),
-    String(employee.annualLeaveMinutes),
-    String(employee.remainingLeaveMinutes),
+    leaveDaysInputValue(employee.annualLeaveMinutes, employee.averageWorkdayMinutes),
+    leaveDaysInputValue(employee.remainingLeaveMinutes, employee.averageWorkdayMinutes),
     employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
   ]
 
@@ -319,7 +319,7 @@ function EditableDateField({ ariaLabel, canEdit, initialValue, onSave }: Editabl
   )
 }
 
-function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
+function EditableLeaveDaysField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
   const { t } = useTranslation('hr')
   const [value, setValue] = React.useState(initialValue)
   const [isSaving, setIsSaving] = React.useState(false)
@@ -332,8 +332,8 @@ function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }:
     if (value === initialValue || isSaving) return
 
     const parsedValue = Number(value)
-    if (!Number.isInteger(parsedValue) || parsedValue < MIN_LEAVE_MINUTES) {
-      toast.error(t('employees.validation.leaveMinutesNonNegative'))
+    if (!value.trim() || !Number.isFinite(parsedValue) || parsedValue < 0) {
+      toast.error(t('employees.validation.leaveDaysNonNegative'))
       setValue(initialValue)
       return
     }
@@ -360,8 +360,8 @@ function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }:
     >
       <Input
         type='number'
-        min={MIN_LEAVE_MINUTES}
-        step={1}
+        min={0}
+        step={0.5}
         value={value}
         aria-label={ariaLabel}
         onChange={(event) => setValue(event.target.value)}
@@ -392,17 +392,12 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
-  const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
+  const [carryoverDays, setCarryoverDays] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
   const sheetScheduleQuery = useEmployeeWorkSchedule(selectedEmployee?.id ?? null)
-  const sheetAvgMinutes = React.useMemo(() => {
-    const current = sheetScheduleQuery.data?.current
-    if (!current) {
-      return FALLBACK_AVG_WORKDAY_MINUTES
-    }
-    return averageExpectedMinutesPerWorkday(current.days)
-  }, [sheetScheduleQuery.data])
+  // Until the schedule is loaded the server-side average of the list keeps the days stable.
+  const sheetAvgMinutes = scheduleAverageWorkdayMinutes(sheetScheduleQuery, selectedEmployee?.averageWorkdayMinutes)
 
   const hasHrEditAccess = canEditHr
   const accounts = useEmployeeAccounts(canEditHr)
@@ -457,18 +452,18 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     onCreateOpenChange,
     sheetAllowanceDays,
     sheetAvgMinutes,
-    carryoverMinutes,
-    setCarryoverMinutes,
+    carryoverDays,
+    setCarryoverDays,
   })
 
   const openDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
-      setCarryoverMinutes(String(employee.carryoverMinutes))
+      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
       setSheetAllowanceDays('')
       setSheetOpen(true)
     },
-    [setCarryoverMinutes, setSelectedEmployee],
+    [setCarryoverDays, setSelectedEmployee],
   )
 
   const columns = React.useMemo<ColumnDef<Employee>[]>(
@@ -641,16 +636,16 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'annualLeaveMinutes',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveMin')} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveDays')} />,
         cell: ({ row }) => (
-          <EditableLeaveMinutesField
-            ariaLabel={t('employees.columns.leaveMin') + ' ' + row.original.name}
+          <EditableLeaveDaysField
+            ariaLabel={t('employees.columns.leaveDays') + ' ' + row.original.name}
             canEdit={hasHrEditAccess}
-            initialValue={String(row.original.annualLeaveMinutes)}
-            onSave={(annualLeaveMinutes) =>
+            initialValue={leaveDaysInputValue(row.original.annualLeaveMinutes, row.original.averageWorkdayMinutes)}
+            onSave={(annualLeaveDays) =>
               runUpdate(
                 row.original.id,
-                { annualLeaveMinutes: Number(annualLeaveMinutes) },
+                { annualLeaveMinutes: daysToMinutes(Number(annualLeaveDays), row.original.averageWorkdayMinutes) },
                 t('employees.toast.leaveAllowanceUpdated'),
                 t('employees.toast.updateLeaveAllowanceFailed'),
               )}
@@ -659,8 +654,13 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'remainingLeaveMinutes',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingMin')} />,
-        cell: ({ row }) => <span>{t('employees.minSuffix', { count: row.original.remainingLeaveMinutes })}</span>,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingDays')} />,
+        cell: ({ row }) => (
+          <LeaveMinutesSummary
+            minutes={row.original.remainingLeaveMinutes}
+            avgMinutesPerWorkday={row.original.averageWorkdayMinutes}
+          />
+        ),
       },
       {
         accessorKey: 'userId',
@@ -946,16 +946,16 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               ) : null}
 
               <div className='space-y-2'>
-                <Label htmlFor='employee-carryover-minutes'>{t('employees.detailSheet.carryover')}</Label>
+                <Label htmlFor='employee-carryover-days'>{t('employees.detailSheet.carryover')}</Label>
                 <Input
-                  id='employee-carryover-minutes'
+                  id='employee-carryover-days'
                   type='number'
-                  min={MIN_LEAVE_MINUTES}
-                  step={1}
-                  value={carryoverMinutes}
+                  min={0}
+                  step={0.5}
+                  value={carryoverDays}
                   aria-label={t('employees.detailSheet.carryoverAria')}
                   disabled={!hasHrEditAccess || patchLeaveBalanceMutation.isPending}
-                  onChange={(event) => setCarryoverMinutes(event.target.value)}
+                  onChange={(event) => setCarryoverDays(event.target.value)}
                 />
               </div>
 

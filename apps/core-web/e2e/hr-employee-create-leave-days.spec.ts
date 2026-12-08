@@ -19,6 +19,7 @@ const created = {
   carryoverMinutes: 0,
   leaveBalanceYear: 2026,
   remainingLeaveMinutes: 25 * AVG_MINUTES,
+  averageWorkdayMinutes: AVG_MINUTES,
 }
 
 const workday = (weekday: number, isWorking: boolean) => ({
@@ -92,10 +93,10 @@ for (const width of [1280, 375]) {
 
     await (width < 768
       ? page.locator('[data-row-primary="true"]').first()
-      : page.getByRole('cell', { name: /^\d+ Min\.$/ })
+      : page.getByRole('cell', { name: /^25 Tage$/ })
     ).click({ position: { x: 6, y: 6 } })
     const sheet = page.getByRole('dialog')
-    await expect(sheet.getByText(/≈ 25 Tage/).first()).toBeVisible()
+    await expect(sheet.getByText('25 Tage', { exact: true }).first()).toBeVisible()
     await testInfo.attach(`hr-employee-create-leave-days-detail-de-${width}`, {
       body: await page.screenshot(),
       contentType: 'image/png',

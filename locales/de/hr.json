@@ -23,7 +23,6 @@
     "notLinked": "Nicht verknüpft",
     "yes": "Ja",
     "no": "Nein",
-    "minSuffix": "{{count}} Min.",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "deactivate": "Deaktivieren",
     "deletePermanently": "Endgültig löschen",
@@ -41,8 +40,8 @@
       "active": "Aktiv",
       "sortOrder": "Sortierreihenfolge",
       "hireDate": "Eintrittsdatum",
-      "leaveMin": "Urlaub (Min.)",
-      "remainingMin": "Rest (Min.)",
+      "leaveDays": "Urlaub (Tage)",
+      "remainingDays": "Rest (Tage)",
       "login": "Anmeldung"
     },
     "createDialog": {
@@ -70,16 +69,15 @@
       "allowanceDaysPlaceholder": "z. B. 25",
       "allowanceHint": "Umwandlung in Minuten anhand des aktuellen Durchschnitts ({{minutes}} Min./Tag).",
       "saveAllowance": "Anspruch speichern",
-      "carryover": "Übertrag dieses Jahr (Min.)",
+      "carryover": "Übertrag dieses Jahr (Tage)",
       "carryoverAria": "Übertrag dieses Jahr",
       "saveLeaveBalance": "Urlaubssaldo speichern"
     },
     "validation": {
       "nameRequired": "Name des Mitarbeiters ist erforderlich",
       "sortOrderNonNegative": "Sortierreihenfolge muss eine nicht negative Ganzzahl sein",
-      "leaveMinutesNonNegative": "Urlaubsminuten müssen eine nicht negative Ganzzahl sein",
       "leaveDaysNonNegative": "Urlaubstage müssen eine nicht negative Zahl sein",
-      "carryoverNonNegative": "Übertragsminuten müssen eine nicht negative Ganzzahl sein"
+      "carryoverNonNegative": "Übertrag muss eine nicht negative Zahl (Tage) sein"
     },
     "toast": {
       "updated": "Mitarbeiter aktualisiert",
@@ -247,7 +245,7 @@
     "cancelConfirmDescription": "Diese Urlaubsbuchung wirklich stornieren?",
     "columns": {
       "dateRange": "Zeitraum",
-      "chargedMin": "Verrechnet (Min.)",
+      "chargedDays": "Verrechnet (Tage)",
       "status": "Status",
       "note": "Notiz"
     },
@@ -268,7 +266,7 @@
       "employee": "Mitarbeiter",
       "start": "Beginn",
       "end": "Ende",
-      "chargedMin": "Verrechnet (Min.)",
+      "chargedDays": "Verrechnet (Tage)",
       "note": "Notiz",
       "notePlaceholder": "Optionale Notiz",
       "employeeFallback": "Mitarbeiter",
@@ -361,7 +359,7 @@
   },
   "leaveMinutes": {
     "min": "{{count}} Min.",
-    "approx_one": "≈ {{days}} Tag",
-    "approx_other": "≈ {{days}} Tage"
+    "days_one": "{{days}} Tag",
+    "days_other": "{{days}} Tage"
   }
 }

@@ -18,14 +18,18 @@ registerGermanUiForTests()
 // Matches apps/core-api/test/tenant-test-utils.ts
 const HR_TEST_ANNUAL_LEAVE_MINUTES = 12875
 const HR_TEST_ALLOWANCE_30_MINUTES = 15450
+const HR_TEST_ALLOWANCE_30_DAYS = 30
 const HR_TEST_CARRYOVER_3_MINUTES = 1545
+const HR_TEST_CARRYOVER_3_DAYS = 3
 const HR_TEST_CARRYOVER_4_MINUTES = 2060
+const HR_TEST_CARRYOVER_4_DAYS = 4
 const HR_TEST_REMAINING_22_MINUTES = 11330
 const HR_TEST_AVG_WORKDAY_MINUTES = 515
 
 const hireDateAria = (name: string) => `${deHr.employees.columns.hireDate} ${name}`
-const leaveMinAria = (name: string) => `${deHr.employees.columns.leaveMin} ${name}`
-const remainingChip = deHr.employees.minSuffix.replace('{{count}}', String(HR_TEST_REMAINING_22_MINUTES))
+const leaveDaysAria = (name: string) => `${deHr.employees.columns.leaveDays} ${name}`
+const daysText = (days: number) => deHr.leaveMinutes.days_other.replace('{{days}}', String(days))
+const remainingChip = daysText(22)
 
 const scheduleDays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -48,6 +52,7 @@ const employeeFixture: Employee = {
   carryoverMinutes: HR_TEST_CARRYOVER_3_MINUTES,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: HR_TEST_REMAINING_22_MINUTES,
+  averageWorkdayMinutes: HR_TEST_AVG_WORKDAY_MINUTES,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',
 }
@@ -170,6 +175,7 @@ beforeEach(() => {
     isPending: false,
   } as unknown as ReturnType<typeof useUpdateEmployee>)
   vi.mocked(useEmployeeWorkSchedule).mockReturnValue({
+    isSuccess: true,
     data: {
       current: {
         id: 'schedule-1',
@@ -199,12 +205,13 @@ describe('EmployeeTable', () => {
     renderEmployeeTable('OWNER')
 
     expect(screen.getByText(deHr.employees.columns.hireDate)).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.columns.leaveMin)).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.columns.remainingMin)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.leaveDays)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.remainingDays)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
     expect(screen.getByLabelText(hireDateAria('Ada Lovelace'))).toHaveValue('2024-03-01')
-    expect(screen.getByLabelText(leaveMinAria('Ada Lovelace'))).toHaveValue(HR_TEST_ANNUAL_LEAVE_MINUTES)
-    expect(screen.getByText(/11330/)).toBeInTheDocument()
+    expect(screen.getByLabelText(leaveDaysAria('Ada Lovelace'))).toHaveValue(25)
+    expect(screen.getByText(remainingChip)).toBeInTheDocument()
+    expect(screen.queryByText(/11330|12875/)).not.toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace (ada@example.com)')).toBeInTheDocument()
     expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
   })
@@ -279,17 +286,17 @@ describe('EmployeeTable', () => {
     renderEmployeeTable(role)
 
     expect(screen.getByLabelText(hireDateAria('Ada Lovelace'))).toBeEnabled()
-    expect(screen.getByLabelText(leaveMinAria('Ada Lovelace'))).toBeEnabled()
-    expect(screen.getByLabelText(leaveMinAria('Ada Lovelace'))).toHaveAttribute('min', '0')
+    expect(screen.getByLabelText(leaveDaysAria('Ada Lovelace'))).toBeEnabled()
+    expect(screen.getByLabelText(leaveDaysAria('Ada Lovelace'))).toHaveAttribute('min', '0')
   })
 
   it('SALES sees hire date and allowance as read-only values', () => {
     renderEmployeeTable('SALES')
 
     expect(screen.queryByLabelText(hireDateAria('Ada Lovelace'))).not.toBeInTheDocument()
-    expect(screen.queryByLabelText(leaveMinAria('Ada Lovelace'))).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(leaveDaysAria('Ada Lovelace'))).not.toBeInTheDocument()
     expect(screen.getByText('2024-03-01')).toBeInTheDocument()
-    expect(screen.getByText(String(HR_TEST_ANNUAL_LEAVE_MINUTES))).toBeInTheDocument()
+    expect(screen.getByText('25')).toBeInTheDocument()
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s sees Not set and can edit a missing hire date', (role) => {
@@ -329,8 +336,8 @@ describe('EmployeeTable', () => {
   it('ADMIN saves allowance on blur', async () => {
     renderEmployeeTable('ADMIN')
 
-    const input = screen.getByLabelText(leaveMinAria('Ada Lovelace'))
-    fireEvent.change(input, { target: { value: String(HR_TEST_ALLOWANCE_30_MINUTES) } })
+    const input = screen.getByLabelText(leaveDaysAria('Ada Lovelace'))
+    fireEvent.change(input, { target: { value: String(HR_TEST_ALLOWANCE_30_DAYS) } })
     fireEvent.blur(input)
 
     await waitFor(() => {
@@ -346,7 +353,7 @@ describe('EmployeeTable', () => {
 
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
-    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_MINUTES) } })
+    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_DAYS) } })
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
 
     await waitFor(() => {
@@ -365,7 +372,7 @@ describe('EmployeeTable', () => {
 
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
-    expect(carryoverInput).toHaveValue(HR_TEST_CARRYOVER_3_MINUTES)
+    expect(carryoverInput).toHaveValue(HR_TEST_CARRYOVER_3_DAYS)
 
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
 
@@ -379,22 +386,22 @@ describe('EmployeeTable', () => {
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
     const detailSheet = screen.getByTestId('employee-detail-sheet')
 
-    expect(within(detailSheet).getByText(/11330/)).toBeInTheDocument()
+    expect(within(detailSheet).getAllByText(remainingChip).length).toBeGreaterThan(0)
 
-    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_MINUTES) } })
+    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_DAYS) } })
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(1)
-      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain('11845')
+      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(daysText(23))
     })
 
-    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_3_MINUTES) } })
+    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_3_DAYS) } })
     fireEvent.click(screen.getByRole('button', { name: deHr.employees.detailSheet.saveLeaveBalance }))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(2)
-      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain('11330')
+      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(remainingChip)
     })
     expect(patchLeaveBalance).toHaveBeenLastCalledWith({
       employeeId: employeeFixture.id,
