@@ -433,7 +433,7 @@
   "scanner": {
     "infoLabel": "Hinweise zu autoscan",
     "infoAvv": "Vor der Aktivierung ist ein AVV mit der AUTOSCAN GmbH nötig (Cloud-Service).",
-    "infoEndpoint": "Endpoint in autoscan: <Cloud-Run-URL>/api/integrations/autoscan/soap",
+    "endpointLabel": "Endpunkt-URL in autoscan",
     "createButton": "+ Integration",
     "loadFailed": "Scanner-Integrationen konnten nicht geladen werden",
     "retry": "Erneut versuchen",

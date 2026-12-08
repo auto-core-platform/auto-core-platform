@@ -512,6 +512,18 @@
       "urgent": "Dringend",
       "open": "Reifensatz {{label}} öffnen"
     },
+    "bookingMenu": {
+      "open": "Aktionen für {{orderNumber}}",
+      "openOrder": "Auftrag öffnen",
+      "changeMechanic": "Mechaniker ändern",
+      "noMechanics": "Keine Mechaniker",
+      "away": "Abwesend",
+      "orders_one": "{{count}} Auftrag",
+      "orders_other": "{{count}} Aufträge",
+      "free_one": "{{hours}} h frei · {{count}} Auftrag",
+      "free_other": "{{hours}} h frei · {{count}} Aufträge",
+      "unassign": "Zuweisung entfernen"
+    },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
       "plus30": "+30 Min",

@@ -30,7 +30,8 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ScannerDuplicateWritesSection } from './ScannerDuplicateWritesSection'
 import { ScannerIntegrationCard } from './ScannerIntegrationCard'
-import { ScannerSecretsDialog } from './ScannerSecretsDialog'
+import { scannerEndpointUrl } from './scanner-endpoint'
+import { ScannerSecretsDialog, CopyField } from './ScannerSecretsDialog'
 
 type CreateDialogProps = { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (secrets: ScannerSecrets) => void }
 
@@ -118,7 +119,9 @@ export function ScannerSettingsTab() {
           <SettingsSectionHeading title={t('settings:scanner.heading')} />
           <InfoHint label={t('settings:scanner.infoLabel')}>
             <p>{t('settings:scanner.infoAvv')}</p>
-            <p className='mt-2 break-all'>{t('settings:scanner.infoEndpoint')}</p>
+            <div className='mt-2'>
+              <CopyField id='scanner-endpoint' label={t('settings:scanner.endpointLabel')} value={scannerEndpointUrl()} />
+            </div>
           </InfoHint>
         </div>
         <Button className='min-h-11' onClick={() => setCreateOpen(true)}>{t('settings:scanner.createButton')}</Button>
