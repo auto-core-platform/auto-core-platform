@@ -8,7 +8,6 @@ import { AuthService } from '../src/auth/auth.service.js';
 import {
   createMemberBearer,
   createTenantAwarePrisma,
-  createTestAuthToken,
   createTestTenant,
   runWithTenantContext,
 } from './tenant-test-utils.js';
@@ -92,7 +91,7 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
         createMemberBearer(basePrisma, authService, tenantA, role),
       ),
     );
-    ownerB = `Bearer ${createTestAuthToken(authService, tenantB)}`;
+    ownerB = await createMemberBearer(basePrisma, authService, tenantB, 'OWNER');
 
     await runWithTenantContext(tenantAId, async () => {
       const entity = await prismaA.legalEntity.findFirstOrThrow({
