@@ -54,6 +54,7 @@ export default function CreditNotesPage() {
     () => [
       {
         accessorKey: 'creditNumber',
+        meta: { mobile: 'title' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.creditNumber')} />
         ),
@@ -66,6 +67,7 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'date',
+        meta: { mobile: 'subtitle' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.date')} />
         ),
@@ -73,6 +75,7 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'reason',
+        meta: { mobile: 'details' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.reason')} />
         ),
@@ -82,17 +85,19 @@ export default function CreditNotesPage() {
       },
       {
         accessorKey: 'totalGross',
+        meta: { mobile: 'trailing', numeric: true },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.total')} />
         ),
         cell: ({ row }) => (
-          <div className="text-right font-medium">
+          <div className="font-medium">
             {formatCurrency(Number(row.original.totalGross))}
           </div>
         ),
       },
       {
         accessorKey: 'status',
+        meta: { mobile: 'status' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('columns.status')} />
         ),

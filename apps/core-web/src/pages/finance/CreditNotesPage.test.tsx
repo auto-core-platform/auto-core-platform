@@ -33,6 +33,10 @@ function renderPage() {
   )
 }
 
+function setPhone(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+}
+
 describe('CreditNotesPage', () => {
   beforeEach(() => {
     asMock(creditNoteListApi.useCreditNoteListState).mockReturnValue({
@@ -54,5 +58,24 @@ describe('CreditNotesPage', () => {
     )
 
     expect(screen.getByText('Sales invoices list')).toBeInTheDocument()
+  })
+
+  it('shows number, status, amount and reason on the phone card (AUT-1345)', () => {
+    const original = window.innerWidth
+    setPhone(390)
+    asMock(creditNoteListApi.useCreditNoteListState).mockReturnValue({
+      notes: [
+        { id: 'abcdef123456', status: 'DRAFT', creditNumber: null, date: '2026-12-06', reason: 'Kulanz', totalGross: '120.00' },
+      ],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+    renderPage()
+
+    const row = document.querySelector('[data-table-list] li') as HTMLElement
+    expect(row).toHaveTextContent('abcdef12')
+    expect(row).toHaveTextContent('Kulanz')
+    expect(row).toHaveTextContent('120')
+    expect(row).toHaveTextContent(/Entwurf/)
+    setPhone(original)
   })
 })
